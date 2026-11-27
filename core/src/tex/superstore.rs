@@ -488,3 +488,41 @@ fn kit(im: &mut Img) {
     let (x, y, w, h) = KIT_ALU;
     brushed(&mut p, x, y, w, h, false);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::probe::*;
+    use super::*;
+
+    fn part(slot: usize, wm: f32, hm: f32, r: (f32, f32, f32, f32)) -> Rect {
+        let (_, u0, v0, u1, v1) = slot_uv(slot);
+        let (su, sv) = ((u1 - u0) / wm, (v1 - v0) / hm);
+        (u0 + r.0 * su, v0 + r.1 * sv, u0 + (r.0 + r.2) * su, v0 + (r.1 + r.3) * sv)
+    }
+
+    /// The two stores' windows are not the same window; the glazing stops at the sill with the
+    /// brick under it; every piece of the kit sheet the builder cuts out is painted where its
+    /// constant says, on the grey ground between them.
+    #[test]
+    fn the_windows_differ_and_every_kit_piece_is_where_it_is_cut_from() {
+        let mut im = Img::new(2048, 2048).with_em();
+        paint(&mut im);
+        let o = out(&im, 0.0, false, 0.85);
+        let glazing = (0.2, HEAD + 0.1, 5.6, SILL - HEAD - 0.2);
+        let (a, b) = (part(F_SUPER_WIN_A, WIN_M.0, WIN_M.1, glazing), part(F_SUPER_WIN_B, WIN_M.0, WIN_M.1, glazing));
+        assert!(differ(&o, a, b) > 0.1, "the two windows are alike");
+        for s in [F_SUPER_WIN_A, F_SUPER_WIN_B] {
+            let brick = mean(&o, part(s, WIN_M.0, WIN_M.1, (0.2, SILL + 0.2, 5.6, WIN_M.1 - SILL - 0.25)));
+            assert!(brick[0] > brick[2] + 0.05, "slot {s}: no brick under the sill: {:?}", brick);
+        }
+        assert!(spread(&o, part(F_SUPER_LOBBY, LOBBY_M.0, LOBBY_M.1, (0.0, 0.0, LOBBY_M.0, LOBBY_M.1))) > 0.03);
+        let ground = hex(0x808080);
+        for (n, r) in [("auto", KIT_AUTO), ("mind", KIT_MIND), ("sensor", KIT_SENSOR), ("strip", KIT_STRIP), ("transom", KIT_TRANSOM), ("mat", KIT_MAT), ("alu", KIT_ALU)] {
+            let inset = (r.0 + 0.02, r.1 + 0.02, r.2 - 0.04, r.3 - 0.04);
+            let m = mean(&o, part(F_SUPER_KIT, KIT_M.0, KIT_M.1, inset));
+            assert!(dist(m, ground) > 0.12, "kit piece {n} is not painted: {:?}", m);
+        }
+        let gap = mean(&o, part(F_SUPER_KIT, KIT_M.0, KIT_M.1, (5.0, 0.15, 0.8, 0.5)));
+        assert!(dist(gap, ground) < 0.05, "the kit's ground is {:?}", gap);
+    }
+}

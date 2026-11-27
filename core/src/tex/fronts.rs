@@ -1060,3 +1060,40 @@ pub(super) fn atlas3() -> TexOut {
     super::superstore::paint(&mut im);
     out(&im, 5.0, false, 0.85)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::probe::*;
+    use super::*;
+
+    /// A rectangle of a front (metres from its slot's top left) in the atlas.
+    fn part(slot: usize, wm: f32, hm: f32, r: (f32, f32, f32, f32)) -> Rect {
+        let (_, u0, v0, u1, v1) = slot_uv(slot);
+        let (su, sv) = ((u1 - u0) / wm, (v1 - v0) / hm);
+        (u0 + r.0 * su, v0 + r.1 * sv, u0 + (r.0 + r.2) * su, v0 + (r.1 + r.3) * sv)
+    }
+
+    /// Every shop front has its own window display and lettering on its fascia; the door's glass
+    /// is glossy and shows the shop lit inside after dark, but for the two that shut at night.
+    #[test]
+    fn every_front_has_its_own_window_and_lights_as_it_should() {
+        let o = atlas3();
+        assert_eq!((o.w, o.h), (2048, 2048));
+        let (em, rough) = (o.emission.as_ref().unwrap(), o.rough_map.as_ref().unwrap());
+        let shops: Vec<usize> = (F_BARBER..=F_CHEGGS).collect();
+        let win = |s: usize| part(s, 6.0, 3.6, (WIN.0 + 0.1, WIN.1 + 0.1, WIN.2 - 0.2, WIN.3 - 0.2));
+        let (dx, dw) = DOOR;
+        let glass = |s: usize| part(s, 6.0, 3.6, (dx + 0.15, WIN.1 + 0.15, dw - 0.3, (3.6 - WIN.1) * 0.55 - 0.1));
+        for (k, s) in shops.iter().enumerate() {
+            assert!(spread(&o, part(*s, 6.0, 3.6, (0.3, 0.15, 5.4, 0.6))) > 0.05, "slot {s}: a blank fascia");
+            for t in &shops[..k] {
+                assert!(differ(&o, win(*s), win(*t)) > 0.08, "slots {t} and {s} have the same window");
+            }
+            let lit = ![F_BOOKIES_B, F_CHARITY].contains(s);
+            let glow = mean_of(&o, em, glass(*s)).iter().sum::<f32>();
+            assert_eq!(glow > 0.1, lit, "slot {s}: the door glows {glow:.2}");
+            let g = texels(&o, glass(*s));
+            assert!(g.iter().all(|i| (1..60).contains(&rough[*i])), "slot {s}: the door's glass is not glossy");
+        }
+    }
+}

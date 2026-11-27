@@ -519,3 +519,45 @@ pub(crate) fn hedge_atlas() -> TexOut {
     o.alpha = true;
     o
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::probe::*;
+    use super::*;
+
+    /// Each cell holds what it is named for: the sprays and the verge cards cut out round their
+    /// leaves with their feet at the bottom, the bodies solid and repeating across without a
+    /// seam, the swatches their colours; and no cell reaches into another.
+    #[test]
+    fn every_cell_of_the_hedge_atlas_is_painted_as_it_is_used() {
+        let o = hedge_atlas();
+        assert_eq!((o.w, o.h, o.alpha), (SIZE as u32, SIZE as u32, true));
+        for c in [HAWTHORN, HAWS, BLACKTHORN, HAZEL, HOLLY, ELDER, ROSE, BRAMBLE, VERGE, STEMS, NETTLES] {
+            let r = cell_uv(c);
+            let k = opaque(&o, r);
+            assert!((0.05..0.9).contains(&k), "card {:?}: {:.2} of it solid", c, k);
+            assert!(spread(&o, r) > 0.04, "card {:?} is one flat colour", c);
+            let (low, top) = (opaque(&o, (r.0, (r.1 + r.3) / 2.0, r.2, r.3)), opaque(&o, (r.0, r.1, r.2, r.1 + 0.01)));
+            assert!(low > top, "card {:?} stands on its head ({:.2} below, {:.2} along the top)", c, low, top);
+        }
+        for c in [BODY_THORN, BODY_DARK, BODY_HAZEL, BODY_CUT] {
+            let cell = (c.0 as f32 / 4.0, c.1 as f32 / 4.0, (c.0 + 1) as f32 / 4.0, (c.1 + 1) as f32 / 4.0);
+            assert!(opaque(&o, cell) > 0.999, "body {:?} has holes", c);
+            let (across, _) = seams_in(&o, cell);
+            assert!(across < 1.6, "body {:?} shows a seam where it repeats ({:.2})", c, across);
+        }
+        let lum = |c: (u8, u8)| mean(&o, cell_uv(c)).iter().sum::<f32>();
+        assert!(lum(HOLLY) < lum(HAZEL) && lum(BODY_DARK) < lum(BODY_THORN));
+        for (s, col) in SWATCH_COLS.iter().enumerate() {
+            let (u, v) = swatch_uv(s as u8);
+            let m = mean(&o, (u - 0.01, v - 0.01, u + 0.01, v + 0.01));
+            assert!(dist(m, hex(*col)) < 0.1, "swatch {s}: {:?} not {:06x}", m, col);
+        }
+        for a in 0..4u8 {
+            for b in 0..4u8 {
+                let r = cell_uv((a, b));
+                assert!(r.0 > a as f32 / 4.0 && r.2 < (a + 1) as f32 / 4.0 && r.1 > b as f32 / 4.0 && r.3 < (b + 1) as f32 / 4.0);
+            }
+        }
+    }
+}

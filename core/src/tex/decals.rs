@@ -456,3 +456,49 @@ pub(crate) fn burnt_tile() -> TexOut {
     }
     out(&im, 2.0, true, 0.92)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::probe::*;
+    use super::*;
+
+    /// Every board fills its rectangle and nothing is painted under it in its cell; every piece
+    /// of graffiti is cut out round its letters, in the middle of its cell; neighbouring boards
+    /// differ; the shop boards are the ones that say so.
+    #[test]
+    fn every_board_and_tag_is_where_its_uv_says() {
+        let o = atlas();
+        assert_eq!((o.w, o.h, o.alpha), (W as u32, H as u32, true));
+        for i in 0..BOARDS {
+            let r = board_uv(i);
+            assert!(r.0 >= 0.0 && r.2 <= 1.0 && r.3 <= 0.5, "board {i} at {:?}", r);
+            assert!(opaque(&o, r) > 0.97, "board {i} has holes: {:.2}", opaque(&o, r));
+            let under = (r.0, r.3 + 2.0 / H as f32, r.2, r.1 + 254.0 / H as f32);
+            assert!(opaque(&o, under) < 0.01, "board {i} spills under itself");
+            if i > 0 {
+                assert!(differ(&o, r, board_uv(i - 1)) > 0.1, "boards {} and {i} alike", i - 1);
+            }
+        }
+        for i in 0..TAGS {
+            let r = tag_uv(i);
+            assert!(r.1 >= 0.5 && r.3 <= 1.0, "tag {i} at {:?}", r);
+            let k = opaque(&o, r);
+            assert!((0.03..0.9).contains(&k), "tag {i}: {:.2} of it painted", k);
+            // painted about the middle of its cell, across and down
+            let t: Vec<usize> = texels(&o, r).into_iter().filter(|j| o.rgba[j * 4 + 3] >= 128).collect();
+            let (mx, my) = t.iter().fold((0.0, 0.0), |a, j| (a.0 + (j % W) as f32 / t.len() as f32, a.1 + (j / W) as f32 / t.len() as f32));
+            let (cx, cy) = ((r.0 + r.2) * 0.5 * W as f32, (r.1 + r.3) * 0.5 * H as f32);
+            assert!((mx - cx).abs() < 40.0 && (my - cy).abs() < 24.0, "tag {i} painted off its middle: ({mx:.0}, {my:.0}) not ({cx:.0}, {cy:.0})");
+        }
+        let shops: Vec<usize> = (0..BOARDS).filter(|i| board_for_shop(*i)).collect();
+        assert_eq!(shops, vec![2, 9, 12]);
+        assert_eq!(board_uv(BOARDS + 3), board_uv(3));
+    }
+
+    /// The burnt finish repeats without a seam either way.
+    #[test]
+    fn the_burnt_finish_tiles_without_a_seam() {
+        let (a, b) = seams(&burnt_tile());
+        assert!(a < 1.6 && b < 1.6, "seams {a:.2} across, {b:.2} down");
+    }
+}

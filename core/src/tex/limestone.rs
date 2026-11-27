@@ -207,3 +207,32 @@ pub(super) fn limestone_top_tile() -> TexOut {
     im.rg = rough;
     out(&im, 4.0, true, 0.88)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::probe::*;
+    use super::*;
+
+    /// Both the rock's faces and its tops repeat without a seam (but the faces' down: a parting
+    /// is on the edge); the faces' beds lie level (rows alike along, unlike down), the partings
+    /// run the repeat end to end, and the damp in the cracks is glossier than the stone.
+    #[test]
+    fn the_limestone_tiles_and_its_beds_lie_level() {
+        let (face, top) = (limestone_tile(), limestone_top_tile());
+        for (n, o) in [("face", &face), ("top", &top)] {
+            let (a, b) = seams(o);
+            assert!(a < 1.6 && (b < 1.6 || n == "face"), "{n}: seams {a:.2} across, {b:.2} down");
+            let r = o.rough_map.as_ref().unwrap();
+            assert!(r.iter().any(|x| *x < 200) && r.iter().any(|x| *x > 215), "{n}: one roughness all over");
+        }
+        // the faces' rows (along the beds) vary more from one to the next down than the columns
+        // do from one to the next across
+        let rows: Vec<f32> = (0..64).map(|k| mean(&face, (0.0, k as f32 / 64.0, 1.0, (k + 1) as f32 / 64.0)).iter().sum()).collect();
+        let cols: Vec<f32> = (0..64).map(|k| mean(&face, (k as f32 / 64.0, 0.0, (k + 1) as f32 / 64.0, 1.0)).iter().sum()).collect();
+        let swing = |v: &[f32]| v.iter().cloned().fold(f32::MIN, f32::max) - v.iter().cloned().fold(f32::MAX, f32::min);
+        assert!(swing(&rows) > 1.5 * swing(&cols), "beds not level: rows swing {:.2}, columns {:.2}",swing(&rows), swing(&cols));
+        assert_eq!(partings()[0], 0.0);
+        assert_eq!(partings()[7], 1.0);
+        assert!(partings().windows(2).all(|w| w[1] > w[0] + 0.05));
+    }
+}

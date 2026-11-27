@@ -439,3 +439,43 @@ pub(crate) fn atlas() -> TexOut {
     }
     out(&im, 4.0, false, 0.6)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::probe::*;
+    use super::*;
+
+    /// Every door is painted in its own cell in (about) its own paint, the bare one rusty, with
+    /// relief and a roughness of its own here and there; the doors stand along a street in no
+    /// pattern and every one is used.
+    #[test]
+    fn every_door_is_painted_in_its_cell_and_used() {
+        let o = atlas();
+        assert_eq!((o.w, o.h), (4 * CELL as u32, 4 * CELL as u32));
+        assert!(o.normal.is_some() && o.rough_map.as_ref().is_some_and(|r| r.iter().any(|x| *x != 0)));
+        for (i, d) in SET.iter().enumerate() {
+            let r = door_uv(i);
+            assert!(r.0 > (i % 4) as f32 * 0.25 && r.2 < (i % 4 + 1) as f32 * 0.25 && r.1 > (i / 4) as f32 * 0.25 && r.3 < (i / 4 + 1) as f32 * 0.25);
+            // the middle of the door, clear of the frame and the rust along its foot
+            let mid = (r.0 + 0.06, r.1 + 0.05, r.2 - 0.06, r.1 + 0.15);
+            let m = mean(&o, mid);
+            let want = hex(d.paint);
+            assert!(spread(&o, r) > 0.03, "door {i} is one flat colour");
+            if d.kind == Kind::Bare {
+                assert!(m[0] > m[2] + 0.15, "the bare door is not rusty: {:?}", m);
+            } else {
+                assert!(dist(m, want) < 0.45, "door {i} is {:?}, not near its paint {:06x}", m, d.paint);
+            }
+            if i > 0 {
+                assert!(differ(&o, r, door_uv(i - 1)) > 0.05, "doors {} and {i} alike", i - 1);
+            }
+        }
+        // along a row of lock-ups: every door turns up, and none twice running more than now and then
+        let row: Vec<usize> = (0..400).map(|k| door_for(k as f32 * 3.1, 17.0)).collect();
+        assert!((0..DOORS).all(|d| row.contains(&d)), "a door never used");
+        assert!(row.windows(2).filter(|w| w[0] == w[1]).count() < 60);
+        assert_eq!(door_for(12.1, -3.0), door_for(12.1, -3.0));
+        assert_eq!(SET.iter().filter(|d| d.kind == Kind::Timber).count(), 2);
+        assert!(kind(DOORS + 7) == SET[7].kind);
+    }
+}

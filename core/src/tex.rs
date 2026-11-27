@@ -2141,6 +2141,108 @@ pub fn generate(t: usize) -> TexOut {
     }
 }
 
+/// Measures of a generated texture, for the tests of each painter (in its own file).
+#[cfg(test)]
+pub(crate) mod probe {
+    use super::TexOut;
+
+    /// (u0, v0, u1, v1), v down the image.
+    pub(crate) type Rect = (f32, f32, f32, f32);
+
+    /// The texels of a rectangle, by index.
+    pub(crate) fn texels(o: &TexOut, r: Rect) -> Vec<usize> {
+        let (w, h) = (o.w as usize, o.h as usize);
+        let px = |a: f32, n: usize| ((a * n as f32).round() as usize).min(n);
+        let (x0, y0, x1, y1) = (px(r.0, w), px(r.1, h), px(r.2, w), px(r.3, h));
+        (y0..y1).flat_map(|y| (x0..x1).map(move |x| y * w + x)).collect()
+    }
+
+    pub(crate) fn rgb(b: &[u8], i: usize) -> [f32; 3] {
+        [0, 1, 2].map(|k| b[i * 4 + k] as f32 / 255.0)
+    }
+
+    /// The share of a rectangle's texels that are not cut away.
+    pub(crate) fn opaque(o: &TexOut, r: Rect) -> f32 {
+        let t = texels(o, r);
+        t.iter().filter(|i| o.rgba[**i * 4 + 3] >= 128).count() as f32 / t.len().max(1) as f32
+    }
+
+    /// The mean colour of a rectangle's texels that are not cut away (`b`: the colour, or the
+    /// emission).
+    pub(crate) fn mean_of(o: &TexOut, b: &[u8], r: Rect) -> [f32; 3] {
+        let t: Vec<usize> = texels(o, r).into_iter().filter(|i| o.rgba[*i * 4 + 3] >= 128).collect();
+        let mut m = [0.0; 3];
+        for i in &t {
+            let c = rgb(b, *i);
+            (0..3).for_each(|k| m[k] += c[k] / t.len() as f32);
+        }
+        m
+    }
+
+    pub(crate) fn mean(o: &TexOut, r: Rect) -> [f32; 3] {
+        mean_of(o, &o.rgba, r)
+    }
+
+    /// How much the colour of a rectangle varies: the mean distance of its texels (those not
+    /// cut away) from their mean, summed over the channels.
+    pub(crate) fn spread(o: &TexOut, r: Rect) -> f32 {
+        let m = mean(o, r);
+        let t: Vec<usize> = texels(o, r).into_iter().filter(|i| o.rgba[*i * 4 + 3] >= 128).collect();
+        t.iter().map(|i| rgb(&o.rgba, *i).iter().zip(m).map(|(a, b)| (a - b).abs()).sum::<f32>()).sum::<f32>() / t.len().max(1) as f32
+    }
+
+    /// The mean difference (summed over the channels) between two rectangles of the same size.
+    pub(crate) fn differ(o: &TexOut, a: Rect, b: Rect) -> f32 {
+        let (ta, tb) = (texels(o, a), texels(o, b));
+        let n = ta.len().min(tb.len());
+        (0..n).map(|k| rgb(&o.rgba, ta[k]).iter().zip(rgb(&o.rgba, tb[k])).map(|(x, y)| (x - y).abs()).sum::<f32>()).sum::<f32>() / n.max(1) as f32
+    }
+
+    pub(crate) fn dist(a: [f32; 3], b: [f32; 3]) -> f32 {
+        a.iter().zip(b).map(|(x, y)| (x - y).abs()).sum()
+    }
+
+    pub(crate) fn hex(c: u32) -> [f32; 3] {
+        [(c >> 16) & 255, (c >> 8) & 255, c & 255].map(|k| k as f32 / 255.0)
+    }
+
+    /// How a tiling texture meets itself: the difference between strips 4 texels wide either
+    /// side of its edge (the last and the first columns; then rows), against the same either
+    /// side of lines inside it. About 1 where it tiles without a seam.
+    pub(crate) fn seams(o: &TexOut) -> (f32, f32) {
+        seams_in(o, (0.0, 0.0, 1.0, 1.0))
+    }
+
+    /// `seams` for a part of a texture that tiles in itself (an atlas cell).
+    pub(crate) fn seams_in(o: &TexOut, r: Rect) -> (f32, f32) {
+        let (ox, oy) = ((r.0 * o.w as f32).round() as usize, (r.1 * o.h as f32).round() as usize);
+        let (w, h) = ((r.2 * o.w as f32).round() as usize - ox, (r.3 * o.h as f32).round() as usize - oy);
+        // mean colour of a strip of columns [x0, x0 + 4) (wrapping) over the rows [y0, y0 + 8)
+        let block = |x0: usize, y0: usize, across: bool| {
+            let mut m = [0.0f32; 3];
+            for a in 0..4 {
+                for b in 0..8 {
+                    let (x, y) = if across { ((x0 + a) % w, (y0 + b) % h) } else { ((y0 + b) % w, (x0 + a) % h) };
+                    let c = rgb(&o.rgba, (oy + y) * o.w as usize + ox + x);
+                    (0..3).for_each(|k| m[k] += c[k] / 32.0);
+                }
+            }
+            m
+        };
+        let line = |at: usize, across: bool| {
+            let n = if across { h } else { w };
+            let along = if across { w } else { h };
+            (0..n / 8).map(|j| dist(block((at + along - 4) % along, j * 8, across), block(at % along, j * 8, across))).sum::<f32>() / (n / 8) as f32
+        };
+        let ratio = |across: bool| {
+            let n = if across { w } else { h };
+            let inside = (1..8).map(|k| line(k * n / 8, across)).sum::<f32>() / 7.0;
+            line(0, across) / inside.max(1e-4)
+        };
+        (ratio(true), ratio(false))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

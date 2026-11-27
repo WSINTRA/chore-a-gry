@@ -158,3 +158,36 @@ pub(super) fn dial_tile() -> TexOut {
     }
     out(&im, 2.0, false, 0.3)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::probe::*;
+    use super::*;
+
+    /// The dial is where `clocks.rs` turns its hands over it: the numerals round it at their
+    /// hours (the wide ones with more ink than the I), the enamel pale between them and in the
+    /// middle, the brass bezel round the edge.
+    #[test]
+    fn the_numerals_stand_at_their_hours_on_a_pale_face() {
+        let o = dial_tile();
+        let at = |a: f32, b: f32, half: f32| (0.5 + 0.5 * (a - half), 0.5 - 0.5 * (b + half), 0.5 + 0.5 * (a + half), 0.5 - 0.5 * (b - half));
+        let lum = |r: Rect| mean(&o, r).iter().sum::<f32>();
+        let ink = |k: usize| {
+            let t = k as f32 * std::f32::consts::TAU / 12.0;
+            lum(at(t.sin() * NUM_R, t.cos() * NUM_R, NUM_H * 0.5))
+        };
+        let face = lum(at(0.25, 0.25, 0.05));
+        assert!(face > 2.2, "the enamel is not pale: {face:.2}");
+        for k in 0..12 {
+            // between this hour and the next, at the numerals' radius: bare enamel
+            let t = (k as f32 + 0.5) * std::f32::consts::TAU / 12.0;
+            let gap = lum(at(t.sin() * NUM_R, t.cos() * NUM_R, 0.03));
+            assert!(ink(k) < gap - 0.15, "no numeral at hour {k}: {:.2} against {:.2} between", ink(k), gap);
+        }
+        // IIII (at four) and VIII carry more ink than I
+        assert!(ink(4) < ink(1) && ink(8) < ink(1));
+        // brass round the edge: warm, and darker than the enamel
+        let bezel = mean(&o, at(0.0, 0.93, 0.02));
+        assert!(bezel[0] > bezel[2] + 0.2 && bezel.iter().sum::<f32>() < face, "the bezel is {:?}", bezel);
+    }
+}

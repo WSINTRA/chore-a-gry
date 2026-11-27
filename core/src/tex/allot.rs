@@ -495,3 +495,56 @@ pub(crate) fn soil_tile() -> TexOut {
     });
     out(&im, 4.0, true, 0.95)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::probe::*;
+    use super::*;
+
+    /// Each plant's card is cut out round it with its foot at the bottom, the colour under what
+    /// is cut away is the mid leaf green (so the edges do not darken in the mips), the swatches
+    /// are their colours, and no cell reaches into another.
+    #[test]
+    fn every_card_of_the_allotment_atlas_is_cut_out_round_its_plant() {
+        let o = allot_atlas();
+        assert_eq!((o.w, o.h, o.alpha), (SIZE as u32, SIZE as u32, true));
+        for c in [BEAN, BEAN_FLOWER, BEAN_POD, SWEETPEA, CABBAGE, RHUBARB, ONION, LEEK, POTATO, SUN_HEAD, SUN_LEAF, NET, WEEDS] {
+            let r = cell_uv(c);
+            let k = opaque(&o, r);
+            assert!((0.02..0.97).contains(&k), "card {:?}: {:.2} of it solid", c, k);
+            assert!(spread(&o, r) > 0.02, "card {:?} is one flat colour", c);
+        }
+        // (the old carpets laid over a plot are a solid sheet)
+        for c in [CARPET, CARPET_B] {
+            assert!(opaque(&o, cell_uv(c)) > 0.5 && spread(&o, cell_uv(c)) > 0.02, "carpet {:?}", c);
+        }
+        // the low plants: more of them at the foot of the card than along its top (the beans
+        // and sweet peas climb their canes to the top)
+        for c in [ONION, LEEK, POTATO, WEEDS] {
+            let r = cell_uv(c);
+            let (low, top) = (opaque(&o, (r.0, (r.1 + r.3) / 2.0, r.2, r.3)), opaque(&o, (r.0, r.1, r.2, r.1 + 0.01)));
+            assert!(low > top, "card {:?} stands on its head", c);
+        }
+        let leaf = hex(0x3e6026);
+        let cut: Vec<usize> = (0..o.rgba.len() / 4).filter(|i| o.rgba[i * 4 + 3] < 128).collect();
+        assert!(cut.iter().all(|i| dist(rgb(&o.rgba, *i), leaf) < 0.02), "a cut-away texel that is not leaf green");
+        for (s, col) in SWATCH_COLS.iter().enumerate() {
+            let (u, v) = swatch_uv(s as u8);
+            let m = mean(&o, (u - 0.01, v - 0.01, u + 0.01, v + 0.01));
+            assert!(dist(m, hex(*col)) < 0.1, "swatch {s}: {:?} not {:06x}", m, col);
+        }
+        for a in 0..4u8 {
+            for b in 0..4u8 {
+                let r = cell_uv((a, b));
+                assert!(r.0 > a as f32 / 4.0 && r.2 < (a + 1) as f32 / 4.0 && r.1 > b as f32 / 4.0 && r.3 < (b + 1) as f32 / 4.0);
+            }
+        }
+    }
+
+    /// The soil repeats without a seam either way.
+    #[test]
+    fn the_soil_tiles_without_a_seam() {
+        let (a, b) = seams(&soil_tile());
+        assert!(a < 1.6 && b < 1.6, "seams {a:.2} across, {b:.2} down");
+    }
+}

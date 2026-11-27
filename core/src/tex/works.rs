@@ -194,3 +194,27 @@ pub(crate) fn tower_tile() -> TexOut {
     });
     out(&im, 2.0, true, 0.9)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::probe::*;
+    use super::*;
+
+    /// The rubble, the gas holder and the cooling tower each repeat without a seam (but down the
+    /// holder and the tower: a joint between courses, a lift line, is on the edge), and each has
+    /// the relief its normal map is made from.
+    #[test]
+    fn the_works_surfaces_tile_without_a_seam() {
+        for (n, o) in [("rubble", rubble_tile()), ("holder", holder_tile()), ("tower", tower_tile())] {
+            let (a, b) = seams(&o);
+            assert!(a < 1.6 && (b < 1.6 || n != "rubble"),"{n}: seams {a:.2} across, {b:.2} down");
+            let nm = o.normal.as_ref().unwrap();
+            assert!(nm.chunks(4).any(|p| p[0].abs_diff(128) > 10), "{n}: flat");
+            assert!(spread(&o, (0.0, 0.0, 1.0, 1.0)) > 0.03, "{n}: one flat colour");
+        }
+        // the rubble is greener (moss) towards the foot of the wall than at its top
+        let rub = rubble_tile();
+        let (top, foot) = (mean(&rub, (0.0, 0.0, 1.0, 0.25)), mean(&rub, (0.0, 0.75, 1.0, 1.0)));
+        assert!(foot[1] - foot[0] > top[1] - top[0], "no more moss low down: {:?} top, {:?} foot", top, foot);
+    }
+}
