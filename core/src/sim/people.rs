@@ -999,6 +999,8 @@ impl Sim {
                             let h = &mut self.humans[hi];
                             h.x = nxp;
                             h.z = nzp;
+                            // CARRY HOOK: not out of the vehicle into a wall, nor the pram
+                            Self::out_of_walls(&self.world, h);
                         }
                         if relv > 5.0 && hit_cd <= 0.0 {
                             {

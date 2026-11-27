@@ -43,9 +43,10 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   older cases (Herring Street, 04's allotment path, the Market Place saloon) are not re-checked.
   Note: `sim::carry::tests::a_crowd_with_prams_never_overlaps_and_still_gets_about` is
   seed-fragile. Since M7 (per-subsystem streams, integration I) it runs seeds 41 and 46. Over
-  seeds 30-59 on the merged tree, 9 fail its kerb ratio (pram-pushers off the kerb more than the
-  others: 33, 42, 44, 45, 50, 52, 53, 59, plus 33's stuck ratio), and 3 (32, 40, 49) put a pram
-  in a house wall on the High Street (-742, -612), where a parked van leaves 0.86 m.
+  seeds 30-59, 9 fail its kerb ratio (pram-pushers off the kerb more than the others: 42, 44,
+  45, 49, 50, 52, 53, 59) or its stuck ratio (33); none overlaps by more than 0.031 m. (Seeds
+  32, 40 and 49 also put a pram in a house wall on the High Street (-742, -612), where a parked
+  van leaves 0.86 m; fixed by `Sim::out_of_walls`.) The kerb ratio is the open fault.
 - [x] **P28 A fingerpost stands in the middle of a junction; Sophi's van drives through it.**
   `gpu-1/06-market-day` 1:36 (`frames/t00096.jpg`). Likely `core/src/town/signs.rs`. Fixed when:
   every fingerpost stands on a pavement or verge.
