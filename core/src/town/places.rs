@@ -26,6 +26,7 @@ mod postoffice;
 mod r#pub;
 mod scrapyard;
 mod shops;
+mod supermarket;
 
 /// Every kind of named place, a line each; what each is and how it is built is in its own file
 /// (`PlaceKind`). A new kind of place is a new file here and a line in this table.
@@ -43,7 +44,7 @@ pub(in crate::town) const KINDS: &[&PlaceKind] = &[
     &postoffice::KIND,
     &chippy::KIND,
     &shops::KIND,
-    &PlaceKind { name: "supermarket", ..PlaceKind::SITE },
+    &supermarket::KIND,
     &PlaceKind { name: "power", sign: Some((3, Some("Beckfoot Works"))), ..PlaceKind::SITE },
     &PlaceKind { name: "gasworks", ..PlaceKind::SITE },
     &PlaceKind { name: "warehouse", ..PlaceKind::SITE },
