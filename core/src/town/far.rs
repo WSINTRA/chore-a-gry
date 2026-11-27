@@ -237,20 +237,6 @@ fn old_far(out: &mut FarCell, pl: &roads::layout::Place) {
                 far::col(&mut out.hard, 0x77736a).cuboid(v3(x, ground_y(x, z) + 0.7, z), v3(0.36, 1.4, 0.36));
             }
         }
-        "hide" => {
-            super::camp::far(out, pl.x, pl.z, pl.face);
-            // the fence round its grazing, as low strips where the real tile is not
-            let n = roads::net();
-            for a in n.layout.areas.iter().filter(|a| a.kind == "paddock" && dist(roads::poly_centroid(&a.poly), [pl.x, pl.z]) < 200.0) {
-                for k in 0..a.poly.len() {
-                    let (p, q) = (a.poly[k], a.poly[(k + 1) % a.poly.len()]);
-                    let m = lerp(p, q, 0.5);
-                    let d = unit(sub(q, p));
-                    let fr = F::free(m[0], m[1], d[0], d[1]);
-                    far::col(&mut out.soft, 0x6b5236).cuboid_m(&fr.mat(0.0, ground_y(m[0], m[1]) + 0.8, 0.0), v3(dist(p, q), 0.5, 0.08), (1.0, 1.0, 1.0));
-                }
-            }
-        }
         // the shooting box: its walls and dome, a little inside the real ones, always drawn
         // (a light box on the hillside from the town; it must not pop in at 320 m)
         "folly" => {

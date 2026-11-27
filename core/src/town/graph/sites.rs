@@ -54,7 +54,6 @@ fn old_spot(g: &mut Gen, n: &Net, k: usize) {
     let pl = &n.layout.places[k];
     let (x, z) = (pl.x, pl.z);
     match pl.kind.as_str() {
-        "hide" => super::camp::camp(g, n, k),
         "phonebox" => phone_kiosk(g, x, z, pl.face),
         "gate" => gateposts(g, n, x, z, pl.face),
         "folly" => places::folly(g, x, z, folly_face(n, x, z)),
