@@ -2015,7 +2015,10 @@ class HumanSkeleton:
                 c[0, [i for i, b in enumerate(self.bones) if b["kind"] != 0]] = 0.0
                 W[:, int(np.argmax(c[0]))] = 1.0
                 return W
-            W[:, I.get("head" if part == "face" else part, 0)] = 1.0
+            # (a finger's part names the finger, not a bone: a ring goes on its first joint. It
+            # fell through to bone 0, the trunk, and stayed by the hip while the hand swung)
+            bone = limb + "1_" + part[-1] if limb in ("idx", "fng") else "head" if part == "face" else part
+            W[:, I.get(bone, 0)] = 1.0
             return W
         if not each and limb not in self.FLEX and n and float(np.linalg.norm(co.max(axis=0) - co.min(axis=0))) < self.small:
             return np.repeat(self.weights(((co.max(axis=0) + co.min(axis=0)) / 2.0)[None, :], part, each=True), n, axis=0)

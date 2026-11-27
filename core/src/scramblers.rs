@@ -13,7 +13,7 @@
 //! They come on only out of sight (or well off) and go when he is far away (`pops`).
 //! Posed by `render/motos.rs`.
 use crate::boxing::Style;
-use crate::look::Look;
+use crate::look::{CastId, Look};
 use crate::math::{hash, wrap_angle};
 use crate::sim::{moto, CarKind, Driver, Fx, HKind, Phase, Sim, Step};
 use std::sync::OnceLock;
@@ -53,7 +53,8 @@ pub const DUMPS: [Dump; 5] = [
 ];
 
 /// One of the lads: who says his lines (`story/cast.txt`, the dialogue of the `barks` scene named
-/// after him) and how he looks.
+/// after him) and how he looks: the three who talk in models of their own (`look::CastId`), with
+/// the estate's late-nineties gold on them (assets/people.py `dazza`, `kev`, `shaun`).
 pub struct Lad {
     pub who: &'static str,
     pub look: Look,
@@ -61,9 +62,9 @@ pub struct Lad {
 
 /// The lads, in the order they are put on the recs (each rec starts at its own place in this).
 pub const LADS: [Lad; 4] = [
-    Lad { who: "dazza", look: Look::Town(50) },
-    Lad { who: "kev", look: Look::Town(11) },
-    Lad { who: "shaun", look: Look::Town(38) },
+    Lad { who: "dazza", look: Look::Cast(CastId::Dazza) },
+    Lad { who: "kev", look: Look::Cast(CastId::Kev) },
+    Lad { who: "shaun", look: Look::Cast(CastId::Shaun) },
     // (a fourth, who leaves the talking to the others)
     Lad { who: "", look: Look::Town(73) },
 ];

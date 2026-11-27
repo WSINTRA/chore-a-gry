@@ -231,16 +231,51 @@ dark; the first set were all one pink that burnt out to white in the sun.
 | `person_postie` | 13670 | `bloke` | dark brown, lined; grizzled number-two crop | `number2` | solid, a little belly | pale blue short-sleeved shirt; navy shorts, dark socks, black shoes; a big red canvas bag on his left hip, its strap over his right shoulder (no badge or lettering) |
 | `person_headscarf` | 16614 | `woman` | brown (South Asian), lined; black hair under the scarf | a dark red print headscarf (`hood`) tied under the chin, its ends wrapped round the neck | female, fuller | long oatmeal cardigan open over a long print kameez (skirt halves) and loose cream trousers; flat shoes; a carrier bag of shopping in each hand (rigid on the forearms) |
 | `person_goth` | 19388 | `lass` | very pale; long black hair with a heavy fringe; kohl, plum lips | `bob` to the shoulders; Walkman headphones over it | female, slight | black jumper with long sleeves over her hands; short dark tartan skirt (skirt halves); purple and black striped tights; tall black boots; the Walkman at her waist and its lead |
+| `person_dazza` | 21798 | `dazza` | pale, a few freckles; mousy brown crop, gelled | `crop` | slim | royal blue tracksuit open down the chest over a white T-shirt, two white stripes, white piping; a chunky gold curb chain over both; a sovereign ring on each hand's third finger and a smaller one on his right index finger; a gold ID bracelet (right wrist); a gold sleeper in his left ear; white trainers |
+| `person_kev` | 18287 | `kev` | fair, freckled; blond | red baseball cap; locks under it | slight, a boy (hands 0.94) | black shell suit two sizes too big (it stands off him, bags at the hem, long in the sleeve), jade and hot pink flashes, zipped to the collar; a thin gold chain over it, lying on the collar's foot; one sovereign, too big, on his right hand; white trainers |
+| `person_shaun` | 19755 | `shaun` | fair to ruddy; brown | navy baseball cap; locks under it | slim | white T-shirt with a crew neck; a chunky gold belcher chain over it; a big gold-look watch (left wrist); grey marl trackie bottoms; white trainers |
 | `person_busker` | 17390 | `wiry` | fair and ruddy, weathered; brown hair to the collar, a week's stubble | `curtains` | average | dark red and black check shirt open over a grey T-shirt; faded jeans; brown boots; plays the guitar (`prop_folk` `guitar`), its case open on the pavement (`case`) |
 <!-- /people -->
 
-The last six are the townsfolk (`look::FolkId`; each person model is one row of `map/src/look.rs`'s `PEOPLE`: its file, size, stoop, pace and gun):
+The last three are the lads on the scramblers (`look::CastId` `Dazza`, `Kev`, `Shaun`;
+`scramblers::LADS`; their fourth, who does not talk, is a passer-by in the red-and-white shirt).
+
+The six before them are the townsfolk (`look::FolkId`; each person model is one row of `map/src/look.rs`'s `PEOPLE`: its file, size, stoop, pace and gun):
 the game makes passers-by and people at places into the five who walk the town by district
 (`sim::folk_look`: pensioners and women with their shopping about the shops, mums with prams on
 the estates and terraces, the postman where houses are, teenagers on the estates and in town; at
 the docks and the works more working men, `person_workman`), and walks the pensioner, the mum
 and the woman with her shopping slower (`Person::pace`). The busker only plays in Skelby
 Market Place, from eight until dusk (`crowd::Act::Busk`, the gesture `strum`).
+
+## Gold
+
+The estate lads' gold (late nineties; `people.py`, after `jeans_mat`) is built by a few helpers
+any builder can call once the clothes are on:
+
+- `gold_mat()`: bright yellow gold (0.95, 0.66, 0.20 linear), roughness 0.16, `surf="metal"`, so
+  `_r.png` carries metallic 1 there and the WebGPU client (which takes metallic and roughness
+  per texel from it, `mats.rs` `apply_maps`) shades it as polished metal lit by the sky;
+- `neck_loop(B, front_z, back_z, r)`: where a chain round the neck lies: rays from above and
+  outside round the back (so it settles where the collar or the neck meets the shoulders), level
+  at the front (so it hangs on the chest), against everything on the trunk and head built so far
+  but the hair; then smoothed and kept `r` plus 2.5 mm off the cloth. On the trunk, it is skinned
+  as the cloth under it is, so it moves with it and does not fight it;
+- `chain_links(name, loop, mat, L, W, wire, twist, belcher)`: real links in one mesh (64 triangles
+  a link): a curb (Dazza's, links lying nearly flat, leaning in turn) or a belcher (Shaun's, every
+  other link stood up); `loop_tube` a fine chain (Kev's);
+- `sovereign(B, s, finger, mat, face)`: a heavy band and a big round face on the back of the
+  finger (a boss, a sunk field, a raised rim: no coin's design), rigid on the finger's bone. Two
+  faces this size on fingers side by side would touch, so no more than one a hand on the
+  middle three fingers;
+- `sleeper(H, s, mat)` (in `Head.build`'s extras): a plain hoop through one lobe;
+- `id_bracelet(B, s, mat)`, `watch(B, s, mat)`: rigid on the forearm at the wrist, as Mallone's
+  watch is.
+
+All of it is a little bigger than life (Dazza's chain is 2.4 cm links of 2.8 mm wire; a sovereign's
+face is 2.2 cm across), so it reads at game distance. Who wears gold follows `docs/STORY.md`: it
+is a send-up of the estate lads' fashion and Mallone's vanity, and none of the Romani characters
+is given any.
 
 Bodies (`person_kit.Body`): `sh`, `waist`, `hip` scale shoulder, waist and hip widths of the
 player's torso; `depth` scales front-to-back; `belly`, `bust`, `seat`, `chest` add to the front or

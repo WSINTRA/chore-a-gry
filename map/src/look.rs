@@ -160,13 +160,45 @@ pub enum CastId {
     LadTwo,
     Dealer,
     Brenda,
+    // the lads on the scramblers (`scramblers::LADS`)
+    Dazza,
+    Kev,
+    Shaun,
 }
 
 impl CastId {
-    pub const ALL: [CastId; 10] = [CastId::Abraham, CastId::Sophi, CastId::Maureen, CastId::Lieutenant, CastId::Mallone, CastId::Constable, CastId::LadOne, CastId::LadTwo, CastId::Dealer, CastId::Brenda];
+    pub const ALL: [CastId; 13] = [
+        CastId::Abraham,
+        CastId::Sophi,
+        CastId::Maureen,
+        CastId::Lieutenant,
+        CastId::Mallone,
+        CastId::Constable,
+        CastId::LadOne,
+        CastId::LadTwo,
+        CastId::Dealer,
+        CastId::Brenda,
+        CastId::Dazza,
+        CastId::Kev,
+        CastId::Shaun,
+    ];
     /// Their models' files, in the order of `ALL` (`person_<name>`).
-    const FILES: [&'static str; 10] = ["person_abraham", "person_sophi", "person_maureen", "person_lieutenant", "person_mallone", "person_constable", "person_lad_one", "person_lad_two", "person_dealer", "person_brenda"];
-    const PERSON: [usize; 10] = by_files(Self::FILES);
+    const FILES: [&'static str; 13] = [
+        "person_abraham",
+        "person_sophi",
+        "person_maureen",
+        "person_lieutenant",
+        "person_mallone",
+        "person_constable",
+        "person_lad_one",
+        "person_lad_two",
+        "person_dealer",
+        "person_brenda",
+        "person_dazza",
+        "person_kev",
+        "person_shaun",
+    ];
+    const PERSON: [usize; 13] = by_files(Self::FILES);
 
     /// Their name in `story/cast.txt` (`person:<name>`) and in the harness (`ped cast <name>`).
     pub fn name(self) -> &'static str {
@@ -244,7 +276,7 @@ const fn woman(file: &'static str) -> Person {
 /// Every person model, one row each. The order is the one they have always been loaded in; a
 /// look finds its row by file (`TOWN`, `BOBBIES`, `ARMED`, `CastId`, `FolkId`), so a new model
 /// is a new row and the look that wears it.
-pub const PEOPLE: [Person; 29] = [
+pub const PEOPLE: [Person; 32] = [
     man("person_trackie"),
     man("person_shell"),
     man("person_stripes"),
@@ -278,6 +310,10 @@ pub const PEOPLE: [Person; 29] = [
     woman("person_goth"),
     // (he stands up straight to play)
     Person { hunch: Some(0.2), ..man("person_busker") },
+    // the lads on the scramblers, gold and all (last, so that nothing renumbers)
+    man("person_dazza"),
+    man("person_kev"),
+    man("person_shaun"),
 ];
 
 /// The person models' files, in the order of `PEOPLE`.
