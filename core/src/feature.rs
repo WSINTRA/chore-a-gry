@@ -3,6 +3,16 @@
 //! which harness commands it answers and runs them, writes its snapshot fields, puts its part of
 //! the page's panels, and tells the page what it needs to at the start and on every frame. Its
 //! state stays where it is (mostly in `Sim`); a `Feature` is the shell's handle on it.
+//!
+//! The order of play is declared here too. A system of the step is a
+//! `(sim::Phase, fn(&mut Sim, &Input, dt))` in a `STEPS` list in its own file (`gang.rs`:
+//! `(Phase::Features, |s, _, dt| s.update_gang(dt))`), and a prompt for the use key a
+//! `fn(&mut Sim) -> Option<&'static str>` in a `PROMPTS` list; a new feature adds its lists to
+//! `STEPS` or `PROMPTS` below, at the end, and does not edit `Sim::step`. Phases run in order
+//! and, within one, the systems in the order of these lists. Posing is the same, with
+//! `render::Pass` and a `POSES` list in the feature's `render/` file, listed in
+//! `render::POSING` beside the field of `Render` that holds its state; `Render::sync` is not
+//! edited.
 use crate::json::Obj;
 use crate::sim::Sim;
 use crate::story::Director;
@@ -81,6 +91,27 @@ impl Page {
         }
     }
 }
+
+/// The systems of the simulation's step (`Sim::step`), each file's own list, in registration
+/// order. The step runs the phases in order (`sim::Phase::ALL`) and, within a phase, the systems
+/// in this order: these lists one after another, each from its first entry. The told golden
+/// (`app/tests.rs`) pins it: do not reorder; add a new list at the end and give its systems the
+/// phase they belong to (a new phase in `sim::Phase` only where the order needs one).
+pub(crate) const STEPS: &[&[(crate::sim::Phase, crate::sim::Step)]] = &[
+    crate::sim::STEPS,
+    crate::fight::STEPS,
+    crate::gang::STEPS,
+    crate::prejudice::STEPS,
+    crate::driven::STEPS,
+    crate::stealth::STEPS,
+    crate::sim::carry::STEPS,
+    crate::animals::STEPS,
+    crate::jobs::STEPS,
+];
+
+/// The features' prompts for the use key (`Sim::prompt`), each file's own list: the first that
+/// has one wins, over the vehicle's.
+pub(crate) const PROMPTS: &[&[crate::sim::Prompt]] = &[crate::fight::PROMPTS, crate::prejudice::PROMPTS, crate::stealth::PROMPTS];
 
 /// The features the shell holds.
 pub(crate) type Features = Vec<Box<dyn Feature>>;

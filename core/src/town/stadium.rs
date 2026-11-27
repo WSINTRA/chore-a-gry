@@ -191,7 +191,7 @@ fn on_land(g: &mut Gen, c: &F, x: f32, z: f32, f: impl FnOnce(&mut Gen)) {
     g.lifted(ground_y(wx, wz), f);
 }
 
-/// Beck Lane Ground on its site (`places::build`, `Kind::Football`).
+/// Beck Lane Ground on its site (`places/football.rs`).
 pub(super) fn build(g: &mut Gen, c: &F) {
     let base = level(c);
     g.lifted(base, |g| {
@@ -402,6 +402,8 @@ fn stand(g: &mut Gen, c: &F, s: &Stand) {
         let x = k * l;
         g.cbox(&f, 0xc4c8cb, x - 1.8, s.back, x + 1.8, s.back + 1.4, DEEP, s.yb - 0.9);
         g.gbox(&f, 0x4a5c68, x - 0.5, s.back + 1.38, x + 0.5, s.back + 1.45, 1.0, s.yb - 2.6);
+        // (solid of its own: it stands 1.2 m out past the back wall's collider)
+        g.coll(&f, x - 1.8, s.back, x + 1.8, s.back + 1.4, s.yb - 0.9, true);
     }
     // doors out of the back at the level of the land there: exits and the stores' shutters
     if !s.main {
@@ -741,7 +743,7 @@ pub(super) fn car_park(g: &mut Gen, n: &crate::roads::Net, poly: &[[f32; 2]], x0
     }
 }
 
-/// The far map's stand-in for the ground (`far::place_far`; and on the skyline, `far::SKYLINE_KINDS`):
+/// The far map's stand-in for the ground (`places/football.rs`; and on the skyline, `PlaceKind::skyline`):
 /// each stand as a block up to under its roof with the roof over it as a slab, the pitch green
 /// between, drawn only where the real tile is not; after dark the floodlights along the roofs'
 /// edges as specks, so the ground shows lit across the town at night.

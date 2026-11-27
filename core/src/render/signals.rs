@@ -64,6 +64,9 @@ fn boom_surfs(mats: &Mats, len: f32) -> Surfs {
     vec![(g.build(), mats.solid.clone())]
 }
 
+/// The signals' posing (`render::POSING`).
+pub(crate) const POSES: &[(Pass, Pose)] = &[(Pass::Street, |r, cx| r.signals.sync(cx.scene, &r.mats, cx.sim, cx.sim.cam.pos))];
+
 impl SignalsGfx {
     pub(super) fn sync(&mut self, scene: &mut Scene, mats: &Mats, sim: &Sim, cam: V3) {
         if self.discs.is_empty() {

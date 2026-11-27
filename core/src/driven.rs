@@ -4,7 +4,7 @@
 //! for people; this only tells it which turning to take (the shortest way on the road graph)
 //! and where to pull up. Hooks in `sim.rs` and `render.rs` are marked `DRIVEN HOOK`.
 use crate::roads;
-use crate::sim::{Ai, Driver, Sim};
+use crate::sim::{Ai, Driver, Phase, Sim, Step};
 
 pub struct Driven {
     pub(crate) car: u32,
@@ -65,6 +65,9 @@ fn route(a: u32, b: u32) -> Vec<u32> {
     }
     path
 }
+
+/// DRIVEN's system in the step (`feature::STEPS`): a ride.
+pub(crate) const STEPS: &[(Phase, Step)] = &[(Phase::Features, |s, _, dt| s.update_driven(dt))];
 
 impl Sim {
     /// Sets a vehicle off for a point with somebody else at the wheel and the player beside

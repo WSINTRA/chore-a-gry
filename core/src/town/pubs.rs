@@ -1,4 +1,4 @@
-//! The pubs (`Kind::Pub`, `places::build`): the house on the front corner of its site, its car
+//! The pubs (`places/pub.rs`): the house on the front corner of its site, its car
 //! park beside it, the beer garden behind it (`garden.rs`; with the outdoor screen where the pub
 //! has one), the bowling green and its pavilion, the sign on its post by the road.
 //!
@@ -341,14 +341,7 @@ fn beer_garden(g: &mut Gen, c: &F, screen: bool) {
 pub(super) fn pub_cell(g: &mut Gen, c: &F, name: &str) {
     g.pub_house(&sub(c, -27.0, -28.0), Some(name));
     g.top(c, T_TARMAC, -12.0, -30.0, 30.0, -6.0, 0.115);
-    for k in 0..6 {
-        let x = -9.0 + k as f32 * 6.4;
-        g.gline(c, 0xdcdcd4, (x + 3.2, -13.5), (x + 3.2, -7.5), 0.12, 0.14);
-        if g.rng.chance(0.55) {
-            let (wx, wz) = c.p(x, -10.5);
-            g.c.parked.push((wx, wz, c.heading()));
-        }
-    }
+    SiteKit::bays(g, c, &Bays { x0: -9.0, w: 6.4, n: 6, z: (-13.5, -7.5), y: 0.14, line: 0.12, car_z: -10.5, chance: 0.55, heading: c.heading(), edge: 1.0 });
     beer_garden(g, c, crate::garden::has_screen(name));
     // the bowling green and its pavilion: a square of mown turf in a low hedge
     g.top(c, T_GRASS, -30.0, 2.0, 30.0, 30.0, 0.12);

@@ -84,9 +84,11 @@ pub use water::outfall_at;
 pub(crate) use station::station_spots;
 /// Where a signal head's lenses are (`render/signals.rs` lights them).
 pub(crate) use furniture::{SIGNAL_LENS, SIGNAL_LENS_OUT};
-use superstore::supermarket;
 /// Half the side of Beck Lane Ground's site (`stadium.rs`; `roads::layout::site_half`).
 pub(crate) use stadium::HALF as STADIUM_HALF;
+/// What each kind of named place is (`places::KINDS`).
+pub(crate) use places::{place_kind, Track};
+use places::{At, Bays, SiteKit};
 
 impl F {
     /// rot 0 faces north (-z), 1 south (+z), 2 west (-x), 3 east (+x).

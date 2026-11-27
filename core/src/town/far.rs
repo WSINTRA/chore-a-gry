@@ -5,7 +5,7 @@
 //! strips that the renderer leaves out wherever the real cell is drawn (`render.rs`,
 //! `far_terrain`).
 use super::*;
-use super::graph::{abutment_square, field_at, field_land, field_poly, flats_on, folly_face, front_bulbs, gate_half, ground_tex, hill_cover, hill_wood, in_allotments, in_coursing, inside, lamp_off, lamp_spots, off_road, pieces, scatter, terrace_garden, viaduct_piers, water_kind, water_square, Flats, FIELD, FLATS_DECK, FLATS_TOWER, VIADUCT_PIER};
+use super::graph::{abutment_square, field_at, field_land, field_poly, flats_on, front_bulbs, ground_tex, hill_cover, hill_wood, inside, kept_clear, lamp_off, lamp_spots, off_road, pieces, scatter, terrace_garden, viaduct_piers, water_kind, water_square, Flats, FIELD, FLATS_DECK, FLATS_TOWER, VIADUCT_PIER};
 use crate::grid::{road_x, road_z, CELL};
 use crate::math::hash;
 use crate::meshgen::Geo;
@@ -49,23 +49,22 @@ pub(super) fn blob(g: &mut Geo, x: f32, z: f32, h: f32, pine: bool, shade: u32) 
     }
 }
 
-/// Kinds of named place that stand on the skyline: the tile each stands in is drawn by the
-/// distant map from anywhere, beyond the far map's square (`skyline_cells`). Besides the hills,
-/// Beck Lane Ground, whose stands and floodlit roofs are seen from across the town; a tall
-/// landmark (the power station's cooling towers, the mast on Raven Howe) is one line here, its
-/// stand-in being `far::place_far`'s as ever.
-pub(crate) const SKYLINE_KINDS: &[&str] = &["football"];
-
 /// The skyline: the tiles the distant map draws wherever the camera is (`render::far`, its own
 /// layer of nodes beside the square of tiles round the camera, so that the client culls it as a
 /// whole when it is out of view): every tile a `hill` covers, and the tiles of the named places
-/// of `SKYLINE_KINDS`. Their stand-ins are the ordinary far tiles (`far_cell`), which lie inside
+/// whose kind stands on the skyline (`PlaceKind::skyline`: Beck Lane Ground, whose stands and
+/// floodlit roofs are seen from across the town; a tall landmark, the power station's cooling
+/// towers or the mast on Raven Howe, would be that flag on its kind, its stand-in being its
+/// kind's `far` as ever). Their stand-ins are the ordinary far tiles (`far_cell`), which lie inside
 /// or under the real things, so nothing pops or shows through when the real tiles load. Not the
 /// camera's far plane: on WebGPU that only ever bounded the culling frustum, which Bevy tests
 /// without its far plane, and the projection has none (`webgpu/src/sky.rs`).
 pub fn skyline_cells() -> &'static Vec<(i32, i32)> {
     static C: std::sync::OnceLock<Vec<(i32, i32)>> = std::sync::OnceLock::new();
-    C.get_or_init(|| skyline_of(crate::roads::net(), SKYLINE_KINDS))
+    C.get_or_init(|| {
+        let kinds: Vec<&str> = super::places::KINDS.iter().filter(|k| k.skyline).map(|k| k.name).collect();
+        skyline_of(crate::roads::net(), &kinds)
+    })
 }
 
 /// The skyline of a network with these kinds of place on it (`skyline_cells`).
@@ -165,152 +164,19 @@ pub fn far_ground_graph(p: &mut Parts, ci: i32, cj: i32, sink: f32) {
 }
 
 /// A speck of light for the far map's night: a small box at a point, `w` wide.
-fn speck(g: &mut crate::meshgen::Geo, hex: u32, c: V3, w: f32) {
+pub(super) fn speck(g: &mut crate::meshgen::Geo, hex: u32, c: V3, w: f32) {
     far::col(g, hex).cuboid(c, v3(w, w, w));
 }
 
-/// A box in a site's frame from (x0, z0) to (x1, z1), `h` high, set on the ground at its middle
-/// and a little inside the real thing.
-fn site_box(g: &mut crate::meshgen::Geo, f: &F, (x0, z0, x1, z1): (f32, f32, f32, f32), h: f32, hex: u32) {
-    let (mx, mz) = f.p((x0 + x1) * 0.5, (z0 + z1) * 0.5);
-    let gy = ground_y(mx, mz);
-    g.uv_fix = Some(pal_uv(hex));
-    g.cuboid_m(&f.mat((x0 + x1) * 0.5, gy + h * 0.5 - 0.6, (z0 + z1) * 0.5), v3((x1 - x0 - 1.2).max(0.4), h, (z1 - z0 - 1.2).max(0.4)), (1.0, 1.0, 1.0));
-}
-
-/// The far map's stand-in for a landmark. The cooling towers and the gas holder are drums a
-/// little lower and smaller than the real thing (`hard`: they show from kilometres off); the
-/// lower buildings are boxes that are drawn only where the real tile is not (`soft`), so that
-/// they are there from a distance and never show through the real thing close to. After dark the
-/// stack and the towers carry red warning lights (`lit`).
+/// The far map's stand-in for a named place: its kind's (`PlaceKind::far`, in
+/// `places/<kind>.rs`). A tall thing (the cooling towers, the gas holder) is a drum a little lower
+/// and smaller than the real thing (`hard`: it shows from kilometres off); the lower buildings are
+/// boxes drawn only where the real tile is not (`soft`, `SiteKit::far_box`), so that they are
+/// there from a distance and never show through the real thing close to; what is lit after dark
+/// is specks (`lit`). A kind with none (a door: the house has its own box) stands in for nothing.
 fn place_far(out: &mut FarCell, pl: &roads::layout::Place) {
-    let f = F::facing(pl.x, pl.z, pl.face);
-    const STONE: u32 = 0x8a857a;
-    const BRICK: u32 = 0x8a5a48;
-    const SLATE: u32 = 0x4a4e55;
-    match pl.kind.as_str() {
-        "power" => {
-            for (x, z) in [(pl.x - 13.0, pl.z - 8.0), (pl.x + 12.0, pl.z - 12.0)] {
-                let gy = ground_y(x, z);
-                far::col(&mut out.hard, 0xb8b4aa).prism(&tr(x, gy, z), 9.0, 7.0, 34.0, 10, false);
-                for a in [0.0f32, 2.1, 4.2] {
-                    speck(&mut out.lit, 0xff2a10, v3(x + 11.2 * a.cos(), gy + 38.3, z + 11.2 * a.sin()), 0.7);
-                }
-            }
-            let (x, z) = (pl.x + 18.0, pl.z + 16.0);
-            let gy = ground_y(x, z);
-            for y in [30.0, 55.4] {
-                speck(&mut out.lit, 0xff2a10, v3(x, gy + y, z), if y > 50.0 { 1.2 } else { 0.9 });
-            }
-        }
-        "gasworks" => {
-            let (x, z) = (pl.x - 6.0, pl.z - 4.0);
-            far::col(&mut out.hard, 0x6a7a6a).prism(&tr(x, ground_y(x, z), z), 12.0, 12.0, 12.0, 12, false);
-        }
-        "church" => {
-            site_box(&mut out.soft, &f, (-8.0, -2.0, 16.0, 10.0), 11.0, STONE);
-            site_box(&mut out.soft, &f, (16.0, 0.5, 22.0, 7.5), 8.0, STONE);
-            site_box(&mut out.soft, &f, (-14.0, 1.0, -8.0, 7.0), 19.0, STONE);
-        }
-        "market" => {
-            site_box(&mut out.soft, &f, (-24.0, 20.5, 24.0, 30.5), 9.6, BRICK);
-            site_box(&mut out.soft, &f, (-31.0, -24.0, -21.0, 18.0), 9.6, BRICK);
-        }
-        "postoffice" | "chippy" => {
-            site_box(&mut out.soft, &f, (-24.0, -28.5, 24.0, -18.5), 7.5, BRICK);
-            site_box(&mut out.soft, &f, (-24.0, 18.5, 24.0, 28.5), 6.6, BRICK);
-        }
-        "shops" => site_box(&mut out.soft, &f, (-24.0, -14.0, 24.0, -4.0), 6.6, BRICK),
-        "pub" => site_box(&mut out.soft, &f, (-27.0, -28.0, -15.0, -18.0), 8.0, BRICK),
-        "busstation" => site_box(&mut out.soft, &f, (-26.0, 1.0, 26.0, 9.0), 4.2, SLATE),
-        // the plots' sheds and lofts, and their bean rows and sunflowers, as low boxes
-        "allotments" => {
-            for (r, h, hex) in super::places::allot::far_boxes(&f) {
-                site_box(&mut out.soft, &f, r, h, hex);
-            }
-        }
-        // the gatehouse (`town/gatehouse.rs`) and its lodge wings
-        "prison" => {
-            site_box(&mut out.soft, &f, (-8.6, -29.6, 8.6, -19.4), 10.0, STONE);
-            site_box(&mut out.soft, &f, (-14.6, -28.4, 14.6, -21.4), 6.0, STONE);
-        }
-        "station" => station::station_far(out, pl.x, pl.z),
-        "football" => super::stadium::far(out, pl),
-        // the places without a site of their own (`far_tile` asks for those in its tile)
-        "viaduct" => {
-            // the deck as a slab and the piers as posts, inside the real ones; its lamps
-            let (n, gr) = (roads::net(), ground::ground());
-            let Some(d) = gr.decks.iter().filter(|d| d.viaduct).min_by(|a, b| dist(a.at, [pl.x, pl.z]).total_cmp(&dist(b.at, [pl.x, pl.z]))) else { return };
-            let ed = &n.edges[d.e as usize];
-            let w = ground::viaduct_half(ed.class) - 0.3;
-            let piers = viaduct_piers(d);
-            for (i, p) in piers.windows(2).enumerate() {
-                let ((a, dir), (b, _)) = (ed.at(p[0]), ed.at(p[1]));
-                let (ya, yb) = (gr.profile(n, d.e, p[0]), gr.profile(n, d.e, p[1]));
-                let m = lerp(a, b, 0.5);
-                let y = (ya + yb) * 0.5;
-                let fr = F::free(m[0], m[1], dir[0], dir[1]);
-                far::col(&mut out.hard, BRICK).cuboid_m(&fr.mat(0.0, y - 1.2, 0.0), v3(dist(a, b), 1.8, w * 2.0), (1.0, 1.0, 1.0));
-                if i > 0 {
-                    let foot = ground::land(a[0], a[1]) - 1.0;
-                    if ya - 2.0 > foot + 1.0 {
-                        let fp = F::free(a[0], a[1], dir[0], dir[1]);
-                        far::col(&mut out.hard, BRICK).cuboid_m(&fp.mat(0.0, (foot + ya - 2.0) * 0.5, 0.0), v3(VIADUCT_PIER * 1.6, ya - 2.0 - foot, w * 2.0), (1.0, 1.0, 1.0));
-                    }
-                }
-                if i % 2 == 0 {
-                    let side = if i % 4 == 0 { 1.0 } else { -1.0 };
-                    let q = add(m, mul(left(dir), side * (ed.class.corridor() - 0.35)));
-                    speck(&mut out.lit_soft, 0xffb45a, v3(q[0], y + 7.93, q[1]), 1.1);
-                }
-            }
-        }
-        "phonebox" => {
-            let gy = ground_y(pl.x, pl.z) + PAVE_Y;
-            far::col(&mut out.hard, 0x8a1810).cuboid(v3(pl.x, gy + 1.15, pl.z), v3(0.8, 2.3, 0.8));
-            speck(&mut out.lit, 0xfff2d8, v3(pl.x, gy + 1.5, pl.z), 0.6);
-        }
-        "gate" => {
-            let (l, half) = (left(pl.face), gate_half(roads::net(), pl.x, pl.z));
-            for side in [-1.0f32, 1.0] {
-                let (x, z) = (pl.x + l[0] * side * half, pl.z + l[1] * side * half);
-                far::col(&mut out.hard, 0x77736a).cuboid(v3(x, ground_y(x, z) + 0.7, z), v3(0.36, 1.4, 0.36));
-            }
-        }
-        "hide" => {
-            super::camp::far(out, pl.x, pl.z, pl.face);
-            // the fence round its grazing, as low strips where the real tile is not
-            let n = roads::net();
-            for a in n.layout.areas.iter().filter(|a| a.kind == "paddock" && dist(roads::poly_centroid(&a.poly), [pl.x, pl.z]) < 200.0) {
-                for k in 0..a.poly.len() {
-                    let (p, q) = (a.poly[k], a.poly[(k + 1) % a.poly.len()]);
-                    let m = lerp(p, q, 0.5);
-                    let d = unit(sub(q, p));
-                    let fr = F::free(m[0], m[1], d[0], d[1]);
-                    far::col(&mut out.soft, 0x6b5236).cuboid_m(&fr.mat(0.0, ground_y(m[0], m[1]) + 0.8, 0.0), v3(dist(p, q), 0.5, 0.08), (1.0, 1.0, 1.0));
-                }
-            }
-        }
-        // the shooting box: its walls and dome, a little inside the real ones, always drawn
-        // (a light box on the hillside from the town; it must not pop in at 320 m)
-        "folly" => {
-            let f = F::facing(pl.x, pl.z, folly_face(roads::net(), pl.x, pl.z));
-            let gy = places::folly_base(&f);
-            far::col(&mut out.hard, 0xb0a07e).cuboid_m(&f.mat(0.0, gy + 1.7, 0.0), v3(4.3, 3.6, 4.3), (1.0, 1.0, 1.0));
-            let quarter = UnitQuaternion::from_axis_angle(&Vector3::y_axis(), PI / 4.0).to_homogeneous();
-            far::col(&mut out.hard, 0xa8987a).prism(&(f.mat(0.0, gy + 3.5, 0.0) * quarter), 2.8, 0.2, 2.1, 4, true);
-        }
-        // the soft clocks' dead oak: a grey pole inside its trunk, where the real tile is not (in
-        // the pines' blobs it is hardly seen; the clocks themselves are too small to stand in)
-        "clocks" => {
-            if let Some(l) = crate::clocks::layout() {
-                far::col(&mut out.soft, 0x77736a).cuboid(v3(pl.x, l.y + 2.2, pl.z), v3(0.5, 4.4, 0.5));
-            }
-        }
-        // the farmhouse and the barns (`town/farm.rs`)
-        "farm" => super::farm::far(out, pl),
-        // a door is the house's, which has its own box
-        _ => {}
+    if let Some(far) = place_kind(&pl.kind).far {
+        far(out, pl);
     }
 }
 
@@ -505,7 +371,7 @@ fn far_hedges(g: &mut crate::meshgen::Geo, n: &Net, x0: f32, z0: f32) {
                 for (s0, s1, _, _) in pieces(0.0, len) {
                     let mid = add(p, mul(d, (s0 + s1) * 0.5));
                     // (nor on the railway or in a farmstead, as the tile's own hedges, `field_boundaries`)
-                    if !inside(x0, z0, mid) || !open(mid) || ruggedness(mid[0], mid[1]) > 0.4 || !off_road(n, mid, 1.5) || in_allotments(mid) || in_coursing(mid) || lay.rail_dist(mid, RAIL_HEDGE_CLEAR) < RAIL_HEDGE_CLEAR || super::farm::in_farmstead(mid, 1.0) {
+                    if !inside(x0, z0, mid) || !open(mid) || ruggedness(mid[0], mid[1]) > 0.4 || !off_road(n, mid, 1.5) || kept_clear(mid) || lay.rail_dist(mid, RAIL_HEDGE_CLEAR) < RAIL_HEDGE_CLEAR || super::farm::in_farmstead(mid, 1.0) {
                         continue;
                     }
                     let (h, w) = l.far_shape((s0 + s1) * 0.5);

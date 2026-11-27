@@ -9,7 +9,7 @@ use crate::boxing::{Fighter, Hit, Move, Style, RISE};
 use crate::ragdoll::fall::{self, Fall};
 use crate::crowd::{Act, Spot, Stay};
 use crate::math::{V3, v3};
-use crate::sim::{Fx, HKind, Human, Input, Sim};
+use crate::sim::{Fx, HKind, Human, Input, Phase, Prompt, Sim, Step};
 use crate::math::lerp_angle;
 use crate::world::*;
 use std::f32::consts::PI;
@@ -525,6 +525,12 @@ pub(crate) fn resolve(att: &mut Fighter, vic: &mut Fighter, mv: Move, extra: f32
 
 /// The men on the bill at a fair fight, easiest first: style, name, purse.
 const BILL: [(Style, &str, i64); 4] = [(Style::Coward, "Dobber", 15), (Style::Brawler, "Micky Raw", 30), (Style::Boxer, "The Clerk", 50), (Style::BigLad, "Big Eck", 80)];
+
+/// BOXING's systems in the step (`feature::STEPS`): punches landing, turns, fair fights; the
+/// camera holding the two of them when squared up.
+pub(crate) const STEPS: &[(Phase, Step)] = &[(Phase::Features, |s, _, dt| s.update_boxing(dt)), (Phase::Camera, |s, inp, dt| s.box_camera(inp, dt))];
+/// BOXING's prompt (`feature::PROMPTS`): a fight to be had.
+pub(crate) const PROMPTS: &[Prompt] = &[|s| s.box_prompt()];
 
 impl Sim {
     // ------------------------------------------------------------------ the player's hands

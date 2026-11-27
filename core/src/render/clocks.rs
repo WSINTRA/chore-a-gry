@@ -89,6 +89,9 @@ fn ant_at(d: &Dial, k: usize, t: f32) -> (f32, f32) {
     (a1 * c + b1 * s, -a1 * s + b1 * c)
 }
 
+/// The clocks' posing (`render::POSING`).
+pub(crate) const POSES: &[(Pass, Pose)] = &[(Pass::Street, |r, cx| r.clocks.sync(cx.scene, &r.mats, cx.sim))];
+
 impl ClocksGfx {
     fn clear(&mut self, scene: &mut Scene) {
         for h in self.hands.drain(..).chain(self.ants.drain(..)) {

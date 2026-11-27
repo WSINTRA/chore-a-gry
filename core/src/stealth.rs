@@ -35,7 +35,7 @@
 //! snapshot carries `stealth_snapshot`, and the HUD a small mark for each guard near him.
 use crate::docks::{self, Lighting, Spot};
 use crate::math::v3;
-use crate::sim::{CarKind, Driver, Fx, HKind, Input, Sim};
+use crate::sim::{CarKind, Driver, Fx, HKind, Input, Phase, Prompt, Sim, Step};
 use crate::math::lerp_angle;
 use crate::world::*;
 use crate::math::{hash, wrap_angle};
@@ -507,6 +507,11 @@ fn nearest_node(w: &World, x: f32, z: f32) -> Option<usize> {
 pub(crate) fn deep(x: f32, z: f32) -> bool {
     crate::roads::ground::water_y(x, z).is_some_and(|w| w - ground_y(x, z) > 0.9)
 }
+
+/// STEALTH's system in the step (`feature::STEPS`): guards, dogs, noises, the store room's door.
+pub(crate) const STEPS: &[(Phase, Step)] = &[(Phase::Features, |s, inp, dt| s.update_stealth(inp, dt))];
+/// STEALTH's prompt (`feature::PROMPTS`).
+pub(crate) const PROMPTS: &[Prompt] = &[|s| s.stealth_prompt()];
 
 impl Sim {
     fn guard_index(&self, id: u32) -> Option<usize> {

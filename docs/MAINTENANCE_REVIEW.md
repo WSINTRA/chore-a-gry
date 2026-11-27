@@ -606,7 +606,7 @@ value per effort; dependencies are noted.
   - Size M. Risk medium (snapshot `look` fields; keep their numbers stable).
   - Depends on M8 for model names.
   - Verify: told golden unchanged; `people`, `townsfolk` and `story-01-out` scenarios.
-- [ ] **M10 Place kit: one file and one table row per place kind.**
+- [x] **M10 Place kit: one file and one table row per place kind.**
   - Problem: kind strings are matched in 8+ files; no shared site helpers; `town/graph.rs` is
     the hub (3,409 lines).
   - Change: `PlaceKind { name, half, square, unpaved, sign, colour, skyline, build, far, spots }`
@@ -617,7 +617,24 @@ value per effort; dependencies are noted.
     to a lookup.
   - Verify: tile goldens and `town::graph::tests` unchanged per migrated kind; `new-aerial`,
     `supermarket`, `garages` and `sitepave` by eye.
-- [ ] **M11 Step and pose order as a declared list.** (AGILE 10.6 step 1)
+  - Done 2026-11-27: `PlaceKind` (`places/kind.rs`: name, half, square, unpaved, resite, track,
+    snap, sign, skyline, reach, build, far, paved, clear) and the table `places::KINDS`, one line
+    a kind; 36 kinds have a file `places/<kind>.rs` (the big builders stay in `stadium.rs`,
+    `superstore.rs`, `works.rs`, `farm.rs`, `camp.rs` ... and the kind's file calls them); the
+    name-only kinds (`bridge`, `place`, `docks`, `amusements`, `door`) are a table line only.
+    `SiteKit` (`places/kit.rs`): paving round the builder, a works' yard, perimeter, wall, fascia,
+    parking bays, far boxes. `build_site`, `build_spot` and `place_far` are lookups; so are
+    `layout::site_half`/`free_site`, the farms' and moor tops' tracks, `resite`, `snap_spots`,
+    the fingerposts' destinations, the skyline, `gen_tile`'s reach, `paved_list` and the hedges'
+    `kept_clear`. One commit a kind; every tile, texture and told golden unchanged throughout.
+    `places.rs` 1,486 lines to 324, `graph/sites.rs` 206 to 73, `far.rs` 525 to 391. Not moved:
+    `colour` (the roads picture colours areas, not places) and `spots` (`crowd::place_spots`, in
+    `crowd.rs`, outside the town); the kind's own modules still find their places by name (a
+    farm's boards, the docks' warehouse, the school's warning signs, the harbour's landing, the
+    pier's z). The prison's gate lodge in `build_spot` was dead (a prison has a site) and is gone.
+    Then the stadium's stair cores got colliders of their own and the football invariant is back
+    to 0.3 m (only the stadium tile's `site football` layer re-blessed).
+- [x] **M11 Step and pose order as a declared list.** (AGILE 10.6 step 1)
   - Problem: `Sim::step` (202 lines) and `Render::sync` are hand-ordered and edited by every
     feature.
   - Change: `enum Phase { Input, Player, Ai, People, Features, Physics, Manage, Animals, Jobs,
@@ -626,6 +643,21 @@ value per effort; dependencies are noted.
   - Size M. Risk low if the order is reproduced exactly.
   - Unlocks: new features stop editing `sim.rs` and `render.rs`.
   - Verify: told golden byte-identical.
+  - Done 2026-11-27. The phases are the ones the code had: `sim::Phase` { Start, Player, Cars,
+    People, Features, Contact, Settle, Hazards, Manage, Animals, Jobs, Heat, Prompts, Camera,
+    End } (`Contact`/`Settle` and `Camera`/`End` are split where the old order interleaved
+    `sim` and `carry`, and the camera and `watch_pops` round `box_camera`); `render::Pass`
+    { Ground, Around, Far, Street, Player }, with `Posing` carrying `moved`, the views and the
+    seats from one pass to the next. Each file has its `STEPS`/`POSES` (and `PROMPTS`: the
+    use-key prompts of boxing, prejudice and stealth, first wins); `feature::STEPS`/`PROMPTS`
+    list the files' step lists, `render::POSING` the posing lists (in `render.rs`, beside the
+    `Render` field a feature's posing needs anyway: listing them in `feature.rs` pulled
+    `render` and `beasts` into the largest cycle, 28 → 30 of 44). `Sim::step` and `Render::sync` are loops now; the bodies they held are
+    `step_start`/`step_player`/`step_cars`/`step_people`/`step_heat`/`step_prompts` in `sim.rs`.
+    Left inline: the per-human dispatch in `step_people` (boxing fighters, stealth guards,
+    story actors) and the work board and `box_auto` filters in `step_player`. A new
+    renderer still needs its field on `Render`. Told channels, tile and texture goldens
+    unchanged; 348 core tests pass.
 - [ ] **M12 Cut the upward edges.**
   - Problem: the largest cycle is 26/40; `world`/`roads` → `town`; `town` → `crowd`, `garden`,
     `animals`, `bus`; `sim` ↔ `story`.

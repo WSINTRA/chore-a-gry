@@ -124,7 +124,7 @@ const GOLDEN: &[(&str, &str, u64)] = &[
     ("beck lane ground", "ground",
         0xd714ec2df87169e9),
     ("beck lane ground", "site football",
-        0x168b0317fca9ee85),
+        0xdab41a9314e9ca81),
     ("beck lane ground", "far",
         0xeb5f321462f74a8f),
     ("viaduct", "ground",
@@ -242,7 +242,8 @@ fn every_golden_tile_of_the_landmarks_is_built_as_it_was() {
 /// stacks are not all alike.
 #[test]
 fn the_scrapyards_cars_lie_on_each_other_and_on_the_ground() {
-    use super::{scrap_floor, scrap_stacks, shell_bounds, shells, F};
+    use super::scrapyard::{scrap_floor, scrap_stacks, shell_bounds, shells};
+    use super::F;
     let n = crate::roads::net();
     let pl = n.layout.places.iter().find(|p| p.kind == "scrapyard").expect("Hartwell's Yard is on the map");
     let stacks = scrap_stacks(&F::facing(pl.x, pl.z, pl.face));

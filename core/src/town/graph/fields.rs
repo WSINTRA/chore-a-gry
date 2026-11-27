@@ -263,22 +263,10 @@ pub(in crate::town) fn pieces(a: f32, b: f32) -> impl Iterator<Item = (f32, f32,
     (0..n).map(move |i| (a + (b - a) * i as f32 / n as f32, a + (b - a) * (i + 1) as f32 / n as f32, i == 0, i + 1 == n))
 }
 
-/// Inside a coursing field (and a few metres round it): no field hedge runs across the course
-/// (the field is laid out from the place's point, `build_spot`).
-pub(in crate::town) fn in_coursing(c: P) -> bool {
-    roads::net().layout.places.iter().any(|p| {
-        let (along, right) = (p.z + 24.0 - c[1], c[0] - p.x);
-        p.kind == "coursing" && (-4.0..60.0).contains(&along) && right.abs() < 24.0 + super::hedge::REACH + 1.0
-    })
-}
-
-/// Within an allotments' site (and a metre round it): a field hedge does not run on through its
-/// plots (one ran up Pigeon Bank's middle path from the gate and across its plots).
-pub(in crate::town) fn in_allotments(c: P) -> bool {
-    roads::net().layout.places.iter().any(|p| {
-        let (dx, dz) = (c[0] - p.x, c[1] - p.z);
-        p.kind == "allotments" && (dx * p.face[0] + dz * p.face[1]).abs() < p.half + 1.0 && (dz * p.face[0] - dx * p.face[1]).abs() < p.half + 1.0
-    })
+/// Is this point kept clear of field hedges and walls for a named place (`PlaceKind::clear`: the
+/// allotments' plots, a coursing field)?
+pub(in crate::town) fn kept_clear(c: P) -> bool {
+    roads::net().layout.places.iter().any(|p| place_kind(&p.kind).clear.is_some_and(|f| f(p, c)))
 }
 
 /// A field boundary as `field_boundaries` hands it out: its ends, the lands either side, where
@@ -335,7 +323,7 @@ pub(super) fn field_boundaries(n: &Net, gr: &ground::Ground, x0: f32, z0: f32, x
                 let gh = hash(fi * 7 + nb.0, fj * 7 + nb.1, 412);
                 let (runs, gate) = boundary_runs(len, gh, |s| {
                     let c = add(p, mul(d, s));
-                    open(c) && off_road(n, c, 1.0) && gr.water(n, c[0], c[1]) <= 0.2 && !in_allotments(c) && !in_coursing(c) && lay.rail_dist(c, RAIL_HEDGE_CLEAR) >= RAIL_HEDGE_CLEAR && !super::farm::in_farmstead(c, 1.0)
+                    open(c) && off_road(n, c, 1.0) && gr.water(n, c[0], c[1]) <= 0.2 && !kept_clear(c) && lay.rail_dist(c, RAIL_HEDGE_CLEAR) >= RAIL_HEDGE_CLEAR && !super::farm::in_farmstead(c, 1.0)
                 });
                 if !runs.is_empty() {
                     f(Boundary { p, q, me, other, runs, gate });

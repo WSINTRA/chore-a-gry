@@ -198,6 +198,11 @@ impl Give {
     }
 }
 
+/// CARRY's systems in the step (`feature::STEPS`): prams and trolleys against vehicles and the
+/// street furniture, and set apart again after the furniture has moved people (everybody is set
+/// apart, `separate_humans`, by the simulation's own `sim::STEPS`).
+pub(crate) const STEPS: &[(Phase, Step)] = &[(Phase::Contact, |s, _, _| s.gear_vs_things()), (Phase::Settle, |s, _, _| s.separate_gear())];
+
 impl Sim {
     /// The busker's case for each busker at his place: (his id, where it lies).
     pub(crate) fn cases(&self) -> Vec<(u32, Capsule)> {

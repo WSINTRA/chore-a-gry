@@ -38,6 +38,9 @@ pub(super) fn far_ground(p: &mut Parts, ci: i32, cj: i32, _inner: usize) {
     crate::town::far_ground_graph(p, ci, cj, FAR_SINK);
 }
 
+/// The far map's posing (`render::POSING`).
+pub(crate) const POSES: &[(Pass, Pose)] = &[(Pass::Far, |r, cx| r.far.sync(cx.scene, &r.mats, cx.sim, cx.moved, cx.lamps_on))];
+
 impl Far {
     /// Brings the distant map up to date with where the player is and which cells are loaded.
     /// `moved`: cells were loaded or dropped this frame.
