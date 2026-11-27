@@ -1,6 +1,7 @@
-# The car radio, Skel FM: silent on foot, the ident then the track's title on getting into a motor, N for the next track, the same broadcast further on in a second motor, down under dialogue, R off and on, nothing on the horse and trap, and quietly from a pub's open door of an evening (test tones stand in for the author's tracks, which the build machine does not have)
+# The car radio, Skel FM: silent on foot, the ident then the track's title on getting into a motor, N for the next track, the same broadcast further on in a second motor, down under dialogue, R off and on, nothing on the horse and trap or the bike, and quietly from a pub's open door of an evening (test tones stand in for the author's tracks, which the build machine does not have)
 radio tone 40
-tp -71.6 16 0
+spawn sports at -75 24 0
+tp -71.6 24 0
 wait 1
 expect radio_ready == true
 expect radio_tracks == 3
@@ -64,6 +65,13 @@ wait 1
 expect radio_heard == 0
 expect radio_vol == 0
 shot on-the-trap
+# nor on his scrambler, the start bike
+tp -72.7 16 0
+tap f
+until moto_on == true 6
+wait 1
+expect radio_heard == 0
+expect radio_vol == 0
 # a pub's open door of an evening
 time 20
 place drovers

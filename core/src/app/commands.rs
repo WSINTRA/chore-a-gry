@@ -442,8 +442,9 @@ fn tp(s: &mut Sim, a: &[f32]) {
     }
 }
 
-/// `spawn <kind> [coat]`: a vehicle in front of the player; `spawn bus`: the bus, coming up to
-/// the stop before him.
+/// `spawn <kind> [coat]`: a vehicle in front of the player; `spawn <kind> at <x> <z> [heading]`:
+/// one stood there (a car at a kerb to get into); `spawn bus`: the bus, coming up to the stop
+/// before him.
 fn spawn(s: &mut Sim, word: &str, line: &str, a: &[f32]) {
     if word == "bus" {
         let (x, z) = (s.player.x, s.player.z);
@@ -464,17 +465,26 @@ fn spawn(s: &mut Sim, word: &str, line: &str, a: &[f32]) {
         "moto" => Moto,
         _ => return js::error(&format!("unknown vehicle: \"{line}\"")),
     };
+    let at = line.split_whitespace().nth(2) == Some("at");
+    if at && a.len() < 2 {
+        return js::error(&format!("spawn at wants x and z: \"{line}\""));
+    }
     let (h, x, z) = (s.player.heading, s.player.x, s.player.z);
     // a trap takes a coat (`coats`: 0 piebald, 1 bay, 2 skewbald, 3 grey, ...) and
-    // stands square across
+    // stands square across (stood `at` a place: the first coat or colour, turned to `heading`)
+    let coat = if at { 0.0 } else { arg(a, 0, 0.0) };
     let (col, yaw) = if kind == Trap {
-        (arg(a, 0, 0.0) as u32, h + std::f32::consts::FRAC_PI_2)
+        (coat as u32, h + std::f32::consts::FRAC_PI_2)
     } else if kind == Moto {
-        (crate::scramblers::MOTO_COLORS[arg(a, 0, 0.0) as usize % crate::scramblers::MOTO_COLORS.len()], h + 1.2)
+        (crate::scramblers::MOTO_COLORS[coat as usize % crate::scramblers::MOTO_COLORS.len()], h + 1.2)
     } else {
         (sim::CAR_COLORS[(s.cars.len() * 5 + 3) % 12], h + 1.2)
     };
-    s.spawn_car(kind, x + h.sin() * 5.0, z + h.cos() * 5.0, yaw, col);
+    if at {
+        s.spawn_car(kind, a[0], a[1], arg(a, 2, 0.0), col);
+    } else {
+        s.spawn_car(kind, x + h.sin() * 5.0, z + h.cos() * 5.0, yaw, col);
+    }
 }
 
 /// `goto <what> [...]`: the player stood somewhere to look at something.
