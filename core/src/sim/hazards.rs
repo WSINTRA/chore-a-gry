@@ -638,7 +638,7 @@ impl Sim {
                             pr.tumble = q + k * PI;
                         }
                     }
-                    pr.x = pr.x.min(MAX_X);
+                    pr.x = pr.x.min(crate::world::east_limit(pr.x, pr.z, 0.0));
                 }
                 _ => {}
             }

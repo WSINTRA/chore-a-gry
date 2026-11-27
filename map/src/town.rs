@@ -92,6 +92,7 @@ pub use furniture::{SIGNAL_LENS, SIGNAL_LENS_OUT};
 pub use crate::roads::sites::STADIUM_HALF;
 /// What each kind of named place is (`places::KINDS`).
 pub(crate) use places::place_kind;
+pub(crate) use places::{spire_keep, spire_level};
 use places::{At, Bays, SiteKit};
 
 impl F {
@@ -1803,7 +1804,7 @@ fn gen_beach(g: &mut Gen, ci: i32, cj: i32, cz: f32) {
     let pier = pz.is_some();
     let mut gaps: Vec<(f32, f32)> = vec![(17.0, 23.0), (57.0, 63.0)];
     if let Some(z) = pz {
-        let (a, b) = (z - z0 - 7.0, z - z0 + 7.0);
+        let (a, b) = (z - z0 - 8.2, z - z0 + 8.2);
         gaps.retain(|g| g.1 < a || g.0 > b);
         gaps.push((a, b));
         gaps.sort_by(|x, y| x.0.total_cmp(&y.0));
@@ -1823,7 +1824,8 @@ fn gen_beach(g: &mut Gen, ci: i32, cj: i32, cz: f32) {
         g.lamp(170.0 + (0.45 - clear).max(0.0), z0 + k);
     }
     // seafront shelter
-    if hash(ci, cj, 36) % 2 == 0 && !pier {
+    let spire = places::spire_on_tile(z0);
+    if hash(ci, cj, 36) % 2 == 0 && !pier && !spire {
         let f = F::new(188.0, cz - 6.0, 3);
         g.cbox(&f, 0x1c3a34, 0.0, 0.0, 5.0, 0.12, 0.1, 2.4);
         g.cbox(&f, 0x1c3a34, -0.3, -1.4, 5.3, 1.4, 2.4, 2.55);
@@ -1837,12 +1839,18 @@ fn gen_beach(g: &mut Gen, ci: i32, cj: i32, cz: f32) {
     for k in [28.0f32, 52.0] {
         g.prop(PropKind::Bench, 192.5, z0 + k, PI / 2.0, 0x4a3a2a);
     }
-    g.prop(PropKind::Bin, 180.5, z0 + 40.0, 0.0, 0x33363a);
+    if !spire {
+        g.prop(PropKind::Bin, 180.5, z0 + 40.0, 0.0, 0x33363a);
+    }
     // windbreaks and towels on the sand
     let ucols = [0xd8322e, 0x2f5fa8, 0xf2d23c, 0xf08a2a, 0x3aa06a, 0xf2f2ee];
     for _ in 0..4 {
         let (x, z) = (g.rng.range(203.0, 244.0), cz + g.rng.range(-38.0, 38.0));
         let c = ucols[g.rng.idx(6)];
+        // (not under the pier)
+        if pz.is_some_and(|p| (z - p).abs() < PIER_LANDING_HALF + 3.0) {
+            continue;
+        }
         g.prop(PropKind::Windbreak, x, z, 0.0, c);
         let c2 = ucols[g.rng.idx(6)];
         let (ox, oz) = (g.rng.range(-1.5, 1.5), g.rng.range(-1.5, 1.5));

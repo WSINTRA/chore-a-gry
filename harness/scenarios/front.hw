@@ -1,0 +1,150 @@
+# The Front: Skelby Pier (map/src/town/places/pier.rs) from the promenade, on its deck (the ramp, the landing's tea room, the neck, the head's pavilion and anglers), from the sands (its legs and underside), walked, ridden and driven onto and off it at the shore end, everyone standing on the deck (y, car_y 3.2); and the Millennium Spire (places/spire.rs) from the promenade, the sands, across town and from its look-out, climbed from the foot of its stair (y on the treads, 20.1 at the top)
+hud off
+time 11
+# --- the pier from the promenade, its gateway and the ramp up
+tp 176 -506 2.4
+wait 3
+photo 178 1.7 -508 214 3.2 -520
+wait 1.5
+shot pier-gateway
+photo off
+# --- on the deck: the neck, its lamps and seats, the pavilion ahead
+tp 256 -520 1.571
+wait 2
+state deck-neck
+expect y > 3.15
+expect y < 3.25
+expect on == ground
+orbit 180 7 2.4 1.6
+wait 1
+shot deck-neck
+# --- the landing over the sands: the tea room and the kiosk
+tp 238 -517 0
+wait 1.5
+expect y > 3.15
+orbit 120 9 2.5 1.6
+wait 1
+shot landing-tea-rooms
+# --- the head: anglers at the rail by their rods, the shelter, the light on the end
+tp 306 -514 1.571
+wait 2
+expect y > 3.15
+expect y < 3.25
+photo 307 7.5 -511.5 318 5 -524
+wait 1
+shot head-anglers
+photo off
+# --- from the sands: the legs, the bracing and the underside
+tp 232 -490 3.14
+wait 2
+photo 232 1.6 -494 262 2.5 -520
+wait 1.5
+shot pier-from-the-sands
+photo 286 2.5 -480 250 2.0 -520
+wait 1.5
+shot pier-legs-at-the-tideline
+photo off
+# --- walked on from the promenade, up the ramp
+# (after `tp`, W walks him away from the heading given: the camera's)
+tp 188 -520 -1.571
+wait 1.5
+hold w 4
+state walked-on
+expect x > 203
+expect y > 0.7
+# --- ridden on: the bike up the ramp and along the deck, then back off onto the promenade
+tp 186 -520 1.571
+wait 1.5
+moto ride
+wait 1
+hold w 3.2
+wait 1.5
+state bike-on-deck
+expect moto_on == true
+expect car_y > 3.15
+expect car_y < 3.25
+expect car_wet < 0.01
+orbit 160 6 2.2 1.2
+wait 1
+shot bike-on-deck
+orbit off
+cartp 262 -520 -1.571
+wait 0.5
+hold w 2.6
+wait 2.5
+state bike-off-again
+expect x < 194
+expect moto_on == true
+expect car_y < 0.5
+orbit 30 7 2.5 1
+wait 1
+shot bike-back-on-the-promenade
+orbit off
+# --- a car put on the deck stands on it
+tp 230 -520 1.571
+spawn hatch
+mount
+until in_car == true 4
+cartp 262 -520 1.571
+wait 1
+state car-on-deck
+expect car_y > 3.15
+expect car_tilt < 2
+tap f
+wait 2
+# --- the Millennium Spire from the promenade and the sands
+tp 172 -468 0.3
+wait 3
+photo 172 1.7 -470 183 11 -440
+wait 1.5
+shot spire-from-the-promenade
+photo 214 1.6 -420 183 12 -440
+wait 1.5
+shot spire-from-the-sands
+photo off
+# --- climbed: from the promenade onto the foot of its stair, then up it
+# (W with the camera turned as he goes: he follows the stair round)
+tp 179.3 -440.8 -0.2
+wait 1.5
+key w down
+mouse 2900 0 26
+key w up
+state spire-climb
+expect y > 5
+expect move == ground
+shot spire-on-the-stair
+# --- on the look-out: the town and the sea from the top
+tp 183 -443.8 0 30
+wait 2
+state spire-top
+expect y > 19.9
+expect y < 20.2
+wait 2
+expect y > 19.9
+photo 185.5 22.4 -437.5 183 21 -444
+wait 1
+shot spire-look-out
+photo 184 21.9 -444.5 60 4 -470
+wait 1
+shot spire-view-of-the-town
+photo 182 21.9 -444.5 260 2 -520
+wait 1
+shot spire-view-of-the-pier
+photo off
+# --- across town: its silhouette along the coast from the Coble Landing, over the roofs from Whinney Lane and Staithe Bank
+tp 112 -870 0
+wait 3
+photo 112 5 -872 183 14 -440
+wait 2
+shot spire-from-the-coble-landing
+tp 60 -255 3.14
+wait 3
+photo 60 5 -258 183 14 -440
+wait 2
+shot spire-from-whinney-lane
+tp -250 -640 1.571
+wait 3
+photo -250 6 -642 183 14 -440
+wait 2
+shot spire-from-staithe-bank
+photo off

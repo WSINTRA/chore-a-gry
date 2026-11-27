@@ -952,7 +952,7 @@ impl Sim {
             let (sh, ch) = (c.h.sin(), c.h.cos());
             let mut vf = c.vx * sh + c.vz * ch;
             let mut vl = -c.vx * ch + c.vz * sh;
-            let on_sand = c.x > BEACH0;
+            let on_sand = c.x > BEACH0 && !crate::world::on_pier(c.x, c.z);
             let max = sp.max * (1.0 + c.boost) * if c.hp < 35.0 { 0.6 } else { 1.0 } * if on_sand { 0.75 } else { 1.0 };
             let th = if c.burn >= 0.0 { 0.0 } else { c.throttle };
             let trap = c.kind == CarKind::Trap;
@@ -1002,7 +1002,7 @@ impl Sim {
                     (0.0, 1.6)
                 };
                 vf += (tgt - vf).clamp(-rate * dt, rate * dt);
-                if c.x > SHORE {
+                if c.x > SHORE && !crate::world::on_pier(c.x, c.z) {
                     vf -= vf * 3.0 * dt;
                 }
                 vl *= (-12.0 * dt).exp();
@@ -1024,7 +1024,7 @@ impl Sim {
             }
             if !trap && !moto {
                 vf -= vf * if th == 0.0 { 0.7 } else { 0.25 } * dt + if c.soft { vf * super::moto::SOFT_DRAG * dt } else { 0.0 };
-                if c.x > SHORE {
+                if c.x > SHORE && !crate::world::on_pier(c.x, c.z) {
                     vf -= vf * 3.0 * dt;
                 }
                 if c.hb {
@@ -1061,8 +1061,9 @@ impl Sim {
                     }
                 }
             }
-            if c.x > MAX_X {
-                c.x = MAX_X;
+            let east = crate::world::east_limit(c.x, c.z, 0.0);
+            if c.x > east {
+                c.x = east;
                 c.vx = c.vx.min(0.0);
             }
 

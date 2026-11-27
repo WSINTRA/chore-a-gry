@@ -248,7 +248,7 @@ impl Steer {
         }
         let moving = l > 0.01;
         let push = l.min(1.0);
-        let wade = if p.moves.swim { SWIM } else if p.x > SHORE { 0.55 } else { 1.0 };
+        let wade = if p.moves.swim { SWIM } else if p.x > SHORE && !crate::world::on_pier(p.x, p.z) { 0.55 } else { 1.0 };
         Steer { sy, cy, mx, mz, moving, push, wade }
     }
 }
@@ -511,11 +511,18 @@ fn swim(p: &mut Player, x: f32, z: f32, foot_y: f32, y: &mut f32, vy: &mut f32) 
 }
 
 impl Sim {
-    /// The highest thing he can stand on at a point no higher than `reach`: the ground, the top
-    /// of a wall, shed or flat roof, or a vehicle. (height, what: 0 ground 1 built 2 vehicle, the vehicle)
+    /// The highest thing he can stand on at a point no higher than `reach`: the ground (or the
+    /// pier's deck, `world::floor_y`), the top of a wall, shed or flat roof, a tread of the spire's
+    /// stair (`world::level_under`), or a vehicle. (height, what: 0 ground 1 built 2 vehicle, the
+    /// vehicle)
     pub(crate) fn footing(&self, x: f32, z: f32, reach: f32) -> (f32, u8, Option<u32>) {
-        let mut best = (ground_y(x, z), 0u8, None);
+        let mut best = (crate::world::floor_y(x, z), 0u8, None);
         if let Some(t) = self.world.top_under(x, z, FOOTING, reach) {
+            if t > best.0 {
+                best = (t, 1, None);
+            }
+        }
+        if let Some(t) = crate::world::level_under(x, z, reach) {
             if t > best.0 {
                 best = (t, 1, None);
             }
@@ -684,7 +691,7 @@ impl Sim {
         let reach = p.y + STEP;
         let want = (p.x, p.z);
         self.world.collide_circle_at(&mut p.x, &mut p.z, RADIUS, reach);
-        p.x = p.x.min(MAX_X - 12.0);
+        p.x = p.x.min(crate::world::east_limit(p.x, p.z, 12.0));
         self.keep_out_of_cars();
         // STEALTH HOOK: the store room's door, while it is locked
         {
@@ -980,7 +987,7 @@ impl Sim {
             state,
             m.stamina,
             m.blown,
-            p.y - ground_y(p.x, p.z),
+            p.y - crate::world::floor_y(p.x, p.z),
             m.last_peak,
             m.last_land,
             on,
