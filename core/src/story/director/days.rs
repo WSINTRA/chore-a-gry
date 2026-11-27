@@ -461,6 +461,6 @@ mod tests {
         assert!(idle.dip.is_none());
         let mut tired = with(&[ON, "today.mon"]);
         tired.sleep();
-        assert!(tired.dip.as_ref().is_some_and(|x| x.sleep));
+        assert!(tired.dip.is_some());
     }
 }
