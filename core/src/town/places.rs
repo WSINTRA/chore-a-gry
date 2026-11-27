@@ -23,6 +23,7 @@ mod football;
 mod market;
 mod school;
 mod scrapyard;
+mod shops;
 
 /// Every kind of named place, a line each; what each is and how it is built is in its own file
 /// (`PlaceKind`). A new kind of place is a new file here and a line in this table.
@@ -39,7 +40,7 @@ pub(in crate::town) const KINDS: &[&PlaceKind] = &[
     &PlaceKind { name: "pub", ..PlaceKind::FREE_SITE },
     &PlaceKind { name: "postoffice", ..PlaceKind::FREE_SITE },
     &PlaceKind { name: "chippy", ..PlaceKind::FREE_SITE },
-    &PlaceKind { name: "shops", ..PlaceKind::FREE_SITE },
+    &shops::KIND,
     &PlaceKind { name: "supermarket", ..PlaceKind::SITE },
     &PlaceKind { name: "power", sign: Some((3, Some("Beckfoot Works"))), ..PlaceKind::SITE },
     &PlaceKind { name: "gasworks", ..PlaceKind::SITE },
@@ -255,12 +256,11 @@ pub(super) fn build(g: &mut Gen, lm: &Landmark, c: &F) {
             });
         }
         Kind::Chippy => centre_block(g, &c, Some(F_SHOP_CHIPPY)),
-        Kind::Shops => shops(g, &c),
         _ => {}
     }
     // its name, where the builder has not written it up itself
     match lm.kind {
-        Kind::Chippy | Kind::Shops => {
+        Kind::Chippy => {
             g.name_board(&c, &lm.name, -6.0, -30.7, 0x1f3a2c, 0xe8d9a0);
         }
         _ => {}
@@ -323,40 +323,6 @@ fn graves(g: &mut Gen, f: &F, x0: f32, z0: f32, x1: f32, z1: f32, keep: f32) {
         }
         z += 3.4;
     }
-}
-
-/// A parade of shops on an estate: the chippy first, flats over, parking in front and a
-/// patch of worn grass behind with the bottle banks.
-fn shops(g: &mut Gen, c: &F) {
-    g.top(c, T_TARMAC, -30.0, -30.0, 30.0, -16.0, 0.115);
-    for k in 0..8 {
-        let x = -21.0 + k as f32 * 6.0;
-        g.gline(c, 0xdcdcd4, (x + 3.0, -29.5), (x + 3.0, -24.0), 0.12, 0.14);
-        if g.rng.chance(0.4) {
-            let (wx, wz) = c.p(x, -26.7);
-            g.c.parked.push((wx, wz, c.heading() + PI));
-        }
-    }
-    g.parade(&sub(c, -24.0, -14.0), 8, 1, Some(F_SHOP_CHIPPY), &super::shopfronts::ESTATE_SHOPS);
-    g.top(c, T_GRASS, -30.0, 2.0, 30.0, 30.0, 0.12);
-    g.garage_row(&sub(c, -26.0, 20.0), 3, true);
-    for (k, col) in [0x2f6a3f, 0x6a4a2a, 0xdedede].iter().enumerate() {
-        let (x, z) = c.p(22.0 + k as f32 * 2.6, -1.0);
-        on_ground(g, x, z, |g| {
-            g.p.col(*col).prism(&tr(x, -0.5, z), 1.1, 0.9, 2.5, 8, true);
-            g.c.colliders.push(Collider { min_x: x - 1.0, max_x: x + 1.0, min_z: z - 1.0, max_z: z + 1.0, h: 2.0, los: false });
-        });
-    }
-    let (x, z) = c.p(-28.0, -18.0);
-    g.phone_box(x, z);
-    let (x, z) = c.p(26.5, -18.5);
-    g.prop(PropKind::Postbox, x, z, 0.0, 0xc01c1c);
-    for (x, z, h) in [(14.0, 22.0, 9.0), (24.0, 14.0, 7.5)] {
-        let (wx, wz) = c.p(x, z);
-        g.tree(wx, wz, h);
-    }
-    let (x, z) = c.p(8.0, 10.0);
-    g.c.pickups.push((x, z));
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -218,7 +218,6 @@ fn old_far(out: &mut FarCell, pl: &roads::layout::Place) {
             site_box(&mut out.soft, &f, (-24.0, -28.5, 24.0, -18.5), 7.5, BRICK);
             site_box(&mut out.soft, &f, (-24.0, 18.5, 24.0, 28.5), 6.6, BRICK);
         }
-        "shops" => site_box(&mut out.soft, &f, (-24.0, -14.0, 24.0, -4.0), 6.6, BRICK),
         "pub" => site_box(&mut out.soft, &f, (-27.0, -28.0, -15.0, -18.0), 8.0, BRICK),
         // the gatehouse (`town/gatehouse.rs`) and its lodge wings
         "prison" => {
