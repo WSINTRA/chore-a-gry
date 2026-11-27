@@ -92,9 +92,10 @@ mod tests {
     fn every_kind_is_found_by_its_word_with_its_site() {
         for k in KINDS {
             let f = place_kind(k.name);
-            // (a builder by whether there is one: one function's address may differ from one
-            // copy of a `const` to the next, as `newbuild`'s did once the crate around it changed)
-            assert!(f.name == k.name && f.build.is_some() == k.build.is_some() && f.skyline == k.skyline, "{} not found", k.name);
+            // (by what it has, not by the builder's address: a function's address is not one
+            // and the same across a build's codegen units, and `newbuild`'s small builder came
+            // out at two once another kind was added)
+            assert!(f.name == k.name && f.build.is_some() == k.build.is_some() && f.far.is_some() == k.far.is_some() && f.skyline == k.skyline, "{} not found", k.name);
             assert_eq!(k.site().name, k.name, "{} has no line in roads::sites::SITES", k.name);
         }
         let u = place_kind("no-such-kind");

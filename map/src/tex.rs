@@ -1338,6 +1338,7 @@ textures! {
     "crag" T_CRAG: Gen(crag_tile), S.tile(4.0, 4.0);
     "crop" T_CROP: Gen(crop_tile), S.tile(6.0, 6.0).country(2);
     "decals" T_DECALS: Gen(decals::atlas), S.flat();
+    "deck" T_DECK: Gen(deck_tile), S.tile(2.4, 2.4).flat();
     "dial" T_DIAL: Gen(dial::dial_tile), S;
     "felt" T_FELT: Gen(felt_tile), S.tile(4.0, 4.0);
     "fence" T_FENCE: Gen(fence_tile), S.tile(1.8, 1.8);
@@ -1754,6 +1755,42 @@ fn fence_tile() -> TexOut {
         (mul(c, if gap { 0.35 } else { 1.0 }), if gap { 0.25 } else if rail { 0.7 } else { 0.5 + 0.1 * grain })
     });
     out(&im, 4.0, true, 0.9)
+}
+
+/// A pier's decking: weathered softwood boards laid across the deck (along u), 20 cm wide with
+/// a finger's gap between, their ends butted over a joist here and there; a few boards newer than
+/// the rest where they have been replaced, and the nail heads in lines over the joists.
+fn deck_tile() -> TexOut {
+    let im = tile(256, |x, y, u, v| {
+        const BOARDS: f32 = 12.0;
+        let b = (v * BOARDS).floor();
+        let fv = (v * BOARDS).fract();
+        // a butt joint across this board, at one of the joists (every 0.6 m: a quarter tile)
+        let joint = h2(b as i32, 3, 131);
+        let ju = (joint * 4.0).floor() / 4.0;
+        let du = (u - ju).rem_euclid(1.0);
+        let piece = if du < 0.5 { 0 } else { 1 };
+        let r = h2(b as i32, piece, 132);
+        let grain = fbm(u * 0.8 + r * 3.0, v * 9.0, 10, 3, 133 + b as u32);
+        let streak = fbm(u * 0.3, v * 12.0 + r, 3, 2, 134);
+        let base = if r > 0.93 { mix3(hx(0x84705a), hx(0x917a60), grain) } else { mix3(hx(0x6f6252), hx(0x8a7a64), r * 0.6 + streak * 0.4) };
+        let mut c = mul(base, 0.78 + 0.34 * grain);
+        let gap = fv < 0.05 || fv > 0.985;
+        let butt = joint > 0.45 && (du < 0.004 || du > 0.996);
+        // the nail heads, two a board over each joist
+        let ju4 = (u * 4.0).fract();
+        let nail = (ju4 < 0.012 || ju4 > 0.988) && ((fv - 0.25).abs() < 0.035 || (fv - 0.75).abs() < 0.035);
+        if nail {
+            c = mul(c, 0.45);
+        }
+        // the edges of a board are worn darker
+        if fv < 0.09 || fv > 0.95 {
+            c = mul(c, 0.86);
+        }
+        let _ = (x, y);
+        (mul(c, if gap || butt { 0.3 } else { 1.0 }), if gap || butt { 0.2 } else { 0.55 + 0.15 * grain })
+    });
+    out(&im, 3.0, true, 0.86)
 }
 
 fn hedge_tile() -> TexOut {
@@ -2416,6 +2453,7 @@ mod tests {
         ("crag", 0xf2e9b9ecbeb63ace),
         ("crop", 0x9a3ee8ea57245729),
         ("decals", 0xea7babd2eab41c83),
+        ("deck", 0x8ac54e70bf9cea0b),
         ("dial", 0x8f9b5e7da9b2f305),
         ("felt", 0x74c1c9fdce4c6022),
         ("fence", 0xfbcfc24b69d5f49b),

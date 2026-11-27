@@ -332,6 +332,8 @@ fn what_the_page_is_told_is_as_it_was() {
     js::record(true);
     let mut a = App::new();
     a.fixed_step = true;
+    // (as under the harness: the time of day stopped until a scenario runs it)
+    a.day.running = false;
     let channels = told::Channels::new(&a);
     // (frame, command): a pub door at night for the radio, a job, a fight squared up, the
     // gang and the constable, a motor, the warehouse, the moves, a scene of the story

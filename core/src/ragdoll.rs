@@ -2,7 +2,7 @@
 //! Used when a character is knocked down or killed, so bodies tumble, slide off cars and settle
 //! against walls instead of playing a canned animation.
 use crate::math::{V3, v3};
-use crate::world::{ground_y, World};
+use crate::world::{floor_y as ground_y, World};
 use crate::math::Rng;
 
 pub mod fall;

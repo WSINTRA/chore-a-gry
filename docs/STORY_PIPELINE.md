@@ -15,6 +15,8 @@ and a line here):
 - [sight.md](story/sight.md): nothing pops in view; the hour never changes in view
 - [days.md](story/days.md): the days before the fair
 - [runtime.md](story/runtime.md): what the director does with the scenes in the game
+- [actions.md](story/actions.md): what he does when a stage gets him somewhere (`act`): examine,
+  peer, kindle, lift, set down; the tether prop
 
 ## The steps
 
@@ -117,8 +119,8 @@ Header lines:
 | `mark <id> <place> front <right> <forward>` | a point in metres from the pavement in front of the place, facing it (for a front door, a `door` place, the pavement straight out from the door past its front garden, 6.5 m from it: `front 0 5` is on its path a step from the door) |
 | `mark <id> <place> centre <east> <south>` | a point in metres from the place's middle (the green's wagon and horses are laid out this way in both towns) |
 | `cast <id> at <mark> [face <target>] [face <expression>] [pose <pose>] [gesture <g>] [hand <pose>] [on <vehicle>]` | someone in the scene, on a mark from its start. `face` followed by a target is where they turn: `place`, `away`, `bearing <deg>`, or a mark, cast member or vehicle; followed by an expression (`docs/story/performance.md`) it is the face they pull. `pose`, `gesture`, `hand`: see `docs/story/performance.md`. `on`: Ladjo only, sat on a scene vehicle |
-| `vehicle <id> <kind> at <mark> [face <target>] [colour <n>\|coat <n>]` | a vehicle for the scene: `hatch mini sedan sports jeep van police swat trap bus`. A `bus` is the town's bus (the 12: a 9 m midibus, `assets/bus.py`; its entrance is 3.7 m ahead of its middle on the nearside) with a driver at the wheel, held for the scene: nobody else gets in, it moves only when a cut scene drives it, and it is not put out when the scene begins but when a cut scene first drives it (on the drive's `from`, or its mark) |
-| `prop <id> <kind> at <mark> [face <target>]` | a loose thing: `bin postbox cone bench trolley fridge washer cooker bale stall`, and things a scene's lines are about, built in code (`models.rs`): `brazier` (an allotment brazier with the kettle on), `butt` (a water butt), `patrin` (sticks laid pointing the way, `face` the way, and a stick with a red rag), `fire` (a camp fire, alight). A scene's props stay while it runs, wherever he goes |
+| `vehicle <id> <kind> at <mark> [face <target>] [colour <n>\|coat <n>] [unhitched]` | a vehicle for the scene: `hatch mini sedan sports jeep van police swat trap bus`. A `trap` comes with a horse in its shafts (`coat`: its coat, `map/src/coats.rs`) unless it is `unhitched`: then it stands empty, tipped forward with the shaft tips on the ground, nobody can get up on it and a `ride` cannot use it (the trap Mallone's lads burn in 05, the cob away with Maureen's mare). A `bus` is the town's bus (the 12: a 9 m midibus, `assets/bus.py`; its entrance is 3.7 m ahead of its middle on the nearside) with a driver at the wheel, held for the scene: nobody else gets in, it moves only when a cut scene drives it, and it is not put out when the scene begins but when a cut scene first drives it (on the drive's `from`, or its mark) |
+| `prop <id> <kind> at <mark> [face <target>]` | a loose thing: `bin postbox cone bench trolley fridge washer cooker bale stall`, and things a scene's lines are about, built in code (`models.rs`): `brazier` (an allotment brazier with the kettle on), `butt` (a water butt), `patrin` (sticks laid pointing the way, `face` the way, and a stick with a red rag), `fire` (a camp fire, alight); `tether` (the rope cut from his cob's tether stake on The Green, lying towards `face`: [docs/story/actions.md](story/actions.md)). A scene's props stay while it runs, wherever he goes |
 | `clear <mark> <radius>` | the road round a mark is the scene's while it runs: no traffic, traps or passers-by are sent onto a road that passes within `radius` metres of it, and those already there go once out of sight, or all at once when a cut scene begins (`Sim::closed`, `sight.rs`). The cars at the kerbs, his own motor and the scene's own stay |
 | `clear <mark> <radius> traps` | the same for horses and traps only: the town's traps are kept off the roads within `radius` metres and those on them go (out of sight, or at a cut); cars and people come and go as ever (01-out's prison road) |
 | `backdrop <mark>` | the scene's `fight` is a set piece: its camera comes in lower and closer and looks towards the mark, past the nearer man, so that what is there stands behind the far one, whichever of them that is (11-the-viaduct: the town's lights below the deck). The page leaves the map and the rest of the HUD out of any story fight, set piece or not (`fight.rs` `box_camera`, snapshot `box_set`) |
@@ -133,6 +135,7 @@ Stages run one after another (a stage whose `if` does not hold is passed over):
       text "<objective>"        # what the HUD says; {word|english} shows the English until the word is known
       if <flag> | if !<flag>
       start <effects>           # when the stage begins
+      act <action> <mark>       # (go, fetch, deliver) what he does there: docs/story/actions.md
       then <effects>            # when it is done
 
 | Verb | The player | Built on |
@@ -193,7 +196,8 @@ or Maureen's mare walks off its tether on The Green to the mark, a horsebox's ba
 in there; `flag cob.gone` / `flag mare.gone` keep it away after), `label <word> <subject> <secs>` (the word floats over the thing and is
 *met*), `park <vehicle> <mark> <bearing>`, `board <vehicle>` (Ladjo gets in beside its driver:
 see `drive` in `docs/story/cuts.md`), `burn <subject> [secs]` (flames and smoke for that long
-over a vehicle, mark or cast member: a trap is left with a wheel off, a car a burnt-out wreck;
+over a vehicle, mark or cast member: a trap is left with a wheel off, its horse in the shafts
+until it is charred (place it `unhitched` if no horse should be seen by it), a car a burnt-out wreck;
 `burn <mark> <secs> low` is a camp fire lit in a hearth, low flames and pale smoke, nothing harmed),
 `gazette` (the flags `gazette.1` .. `gazette.<n>` for the run's n front pages: see `docs/story/narrators.md`).
 
@@ -258,7 +262,7 @@ scenes before it set worked out from the files (`story jump <scene> [stage]`,
 `core/src/story/director/jump.rs`): a new scene needs nothing added there.
 
 Snapshot fields: `story_scene story_stage story_stage_id story_n` (stages done in this scene)
-`story_mode` (`none play job approach talk narrate choose cut`) `story_cut story_shot story_line
+`story_mode` (`none play job approach act talk narrate choose cut`) `story_cut story_shot story_line
 story_text story_flags story_known story_words story_done story_control story_errors story_me`
 (whom the player is: `ladjo`, or whom the scene is played as); the days' fields are in
 [docs/story/days.md](story/days.md).

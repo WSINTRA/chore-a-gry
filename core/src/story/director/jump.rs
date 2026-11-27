@@ -162,6 +162,10 @@ fn replay(b: &mut Before, sc: &Scene, pages: usize) {
                 }
             }
         }
+        // (a fire its action lit is kept alight: `act.rs`)
+        if let Some((_, mark, _)) = st.act.as_ref().filter(|a| a.0 == "kindle") {
+            b.st.flags.insert(super::act::lit_flag(&sc.id, mark));
+        }
         effects(b, sc, &st.then, &mut goto, pages);
         i = match &st.verb {
             Verb::Goto { stage } => sc.stage_index(stage).unwrap_or(i + 1),

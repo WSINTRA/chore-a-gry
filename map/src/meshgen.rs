@@ -553,6 +553,7 @@ shipped! {
     "prop_signs",
     "prop_skip",
     "prop_stall",
+    "prop_tether",
     "prop_trolley",
     "prop_washer",
     "prop_wheelie",
@@ -669,8 +670,12 @@ pub enum PropModel {
     /// HMP North Sands' gatehouse (assets/prison_gate.py): the arch's dressings, the gates
     /// (parts `gate_l`, `gate_r`, `wicket`), windows, the visitors' door, its fittings, the sign.
     PrisonGate,
+    /// A tether stake with the rope knotted to its ring (assets/props.py `tether`): parts
+    /// `stake`, and `rope` and `rope_end`, the pieces its rope is drawn with (each from its own
+    /// origin along +z), the rope's end cut clean.
+    Tether,
 }
-const PROP_KINDS: usize = PropModel::PrisonGate as usize + 1;
+const PROP_KINDS: usize = PropModel::Tether as usize + 1;
 /// The props' files, in the order of `PropModel`.
 const PROP_FILES: [&str; PROP_KINDS] = [
     "prop_fridge",
@@ -701,6 +706,7 @@ const PROP_FILES: [&str; PROP_KINDS] = [
     "bs_dockcrane",
     "bs_prison",
     "prop_prisongate",
+    "prop_tether",
 ];
 const M_PROP: [usize; PROP_KINDS] = model_ids(PROP_FILES);
 const PROP_TEX: [usize; PROP_KINDS] = crate::tex::ids(PROP_FILES);

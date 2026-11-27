@@ -118,6 +118,7 @@ pub(super) fn put_prop(run: &mut Run, sim: &mut Sim, k: usize) {
         "butt" => K::Butt,
         "patrin" => K::Patrin,
         "fire" => K::Campfire,
+        "tether" => K::Tether,
         _ => K::Bale,
     };
     let yaw = face_heading(run, sim, &pr.face, (x, z), h);
@@ -154,7 +155,8 @@ pub(super) fn adopt_vehicle(run: &mut Run, sim: &mut Sim, k: usize) -> bool {
     let Some(&(x, z, _)) = run.marks.get(&v.mark) else { return false };
     let kind = vehicle_kind(&v.kind);
     let pc = sim.player.car;
-    let near = |c: &crate::sim::Car| c.kind == kind && !c.asleep && !c.wreck && c.burn < 0.0 && !c.broken() && !c.job && sim.jobs.own_of(c.id) == 0 && (c.x - x).hypot(c.z - z) < 8.0;
+    // (an unhitched trap is never one he has brought: that one has a horse in its shafts)
+    let near = |c: &crate::sim::Car| c.kind == kind && c.unhitched == v.unhitched && !c.asleep && !c.wreck && c.burn < 0.0 && !c.broken() && !c.job && sim.jobs.own_of(c.id) == 0 && (c.x - x).hypot(c.z - z) < 8.0;
     let pick = sim.cars.iter().filter(|c| near(c) && (Some(c.id) == pc || c.driver == Driver::None)).min_by_key(|c| (Some(c.id) != pc, ((c.x - x).hypot(c.z - z) * 10.0) as i32)).map(|c| c.id);
     let Some(id) = pick else { return false };
     if run.vehicles.iter().any(|q| q.1 == id) {
@@ -204,6 +206,7 @@ fn put_vehicle_at(run: &mut Run, sim: &mut Sim, k: usize, at: Option<(f32, f32, 
     if let Some(c) = sim.cars.iter_mut().find(|c| c.id == id) {
         c.pristine = false;
         c.job = true;
+        c.unhitched = v.unhitched;
         if bus {
             c.driver = Driver::Ai;
             c.held = true;

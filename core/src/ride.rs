@@ -101,7 +101,7 @@ impl Sim {
             return;
         }
         let id = self.cars[i].id;
-        self.player.board = Some(Board { car: id, leaving: false, t: 0.0, total: 0.0, path, n, len, side: -1.0, trap: true, latch: false, ride: true });
+        self.player.board = Some(Board { car: id, leaving: false, t: 0.0, total: 0.0, path, n, len, side: -1.0, trap: true, latch: false, ride: true, moto: None });
         self.player.kx = 0.0;
         self.player.kz = 0.0;
     }
@@ -199,7 +199,7 @@ impl Sim {
         let mut path = [(seat.0, seat.1); 4];
         path[1] = (door.0 - 0.12, door.1);
         let len = (path[1].0 - path[0].0).hypot(path[1].1 - path[0].1);
-        self.player.board = Some(Board { car: id, leaving: true, t: 0.0, total: 0.0, path, n: 2, len, side: -1.0, trap: true, latch: false, ride: true });
+        self.player.board = Some(Board { car: id, leaving: true, t: 0.0, total: 0.0, path, n: 2, len, side: -1.0, trap: true, latch: false, ride: true, moto: None });
         let (x, z) = self.cars[i].local(seat.0, seat.1);
         let p = &mut self.player;
         (p.x, p.z) = (x, z);

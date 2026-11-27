@@ -108,7 +108,7 @@ The frame-time overlay: `?perf=1` in the page's address, or the key left of 1 (`
 Shift, the counts start again), in play or under the harness (`hwTest.perf(true)`; it is never up
 in a run that does not ask). It shows the frame rate now, the mean and the 1% low, the worst frame
 of the last 10 s, the last 300 frame times with lines at 33 and 50 ms, the frames over 50 and 100
-ms, and what the last of those was doing: a far-map rebuild, tiles built, a GPU upload or new GPU
+ms, and what the last of those was doing: far-map chunks made, tiles built, a GPU upload or new GPU
 buffers, else the game's own frame or what was outside it (`executor-wasm/main.js`, `perf`; the
 core's part is `core/src/app/perf.rs`). Down, it costs nothing: no loop, no element, no timing.
 
@@ -145,7 +145,7 @@ the High Street, a crescent, a close, a roundabout, the docks, the bypass), `new
 (the grade-separated junction from the air, driven over and under), `bus` (the 12 Circular
 doing two stops), `boards` (every work board), `estate` (a dense council estate, for the look
 and the frame rate), `signs` (a name plate, a fingerpost, a town sign, a bus stop close up), `backyards` (shop yards and coal houses on Coble Row, sculleries and yard doors along a back alley, nobody inside a wall). `parked`: the cars at the kerb (`core/src/sim/parking.rs`) on terraced streets, Garth Road, an estate and the centre, day and night, a burnt-out wreck, and one got into and driven off.
-`boundaries`: walking and driving across the tiles' edges (Seam Row, Garth Road, the High Street), nothing coming or going near the camera in view (`pops`, `core/src/sim/pops.rs`); `green-horses`: the horses on The Green stay while he stands and walks 40 to 80 m from them (`horses_near`).
+`front`: Skelby Pier and the Millennium Spire on the Front (the deck walked, ridden and driven onto and stood on, from the sands and the promenade; the spire's stair climbed, its look-out, its silhouette from along the coast and over the town). `boundaries`: walking and driving across the tiles' edges (Seam Row, Garth Road, the High Street), nothing coming or going near the camera in view (`pops`, `core/src/sim/pops.rs`); `green-horses`: the horses on The Green stay while he stands and walks 40 to 80 m from them (`horses_near`).
 Fighting and the town's answer to him: `boxing` (the moves in slow motion, a hit taken, a
 knockdown and getting up, three men taking turns, onlookers, the police), `fair-fight` (the ring
 behind a pub and on the Fair Field, the bill, the count, the purse), `fight-feel` (the HUD's one
@@ -428,7 +428,8 @@ tethered at the Fair Field (-290, 432) and nine more in a line behind them, so t
 | Staithe Bank terraces | -200, -650 | | Raven Howe Mast (Skelby Moor) | -1880, -1320 |
 | Staithe Fisheries (chippy) | -39, -504 | | Howe Top (trig point) | -1560, -1240 |
 | Coronation Amusements | 130, -500 | | Blea Rigg Mine (engine house) | -1640, 840 |
-| Skelby Pier | 196..300, -520 | | Langrigg School and field | -938, -145 and -1004, -132 |
+| Skelby Pier | 196..318, -520 | | Langrigg School and field | -938, -145 and -1004, -132 |
+| The Millennium Spire (its look-out: `tp 183 -443.8 0 30`) | 183, -440 | | | |
 | Whinney Garth Shops | -125, 41 | | The Heights (tower blocks) | -980, -680 |
 | Pigeon Bank Allotments | -110, 343 | | Howe Bank Estate and Parade | -763, -1267 |
 | Howe Hill Cemetery | -424, 370 | | Fair Field (horse fair) | -290, 432 |

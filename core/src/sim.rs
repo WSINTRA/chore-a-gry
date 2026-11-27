@@ -73,8 +73,9 @@ pub enum Fx {
     Explosion { p: V3, size: f32 },
     Smoke { p: V3, dark: bool },
     Fire { p: V3 },
-    /// A small flame: a camp fire in its hearth (`story` `burn ... low`).
-    Hearth { p: V3 },
+    /// A small flame: a camp fire in its hearth (`story` `burn ... low`, `act kindle`), `k` how
+    /// far it has taken, 0..1 (a fire just catching is a flicker of small tongues and little light).
+    Hearth { p: V3, k: f32 },
     Spark { p: V3 },
     Blood { p: V3 },
     Tracer { a: V3, b: V3, cop: bool },
@@ -240,6 +241,7 @@ impl Sim {
                 perf: Default::default(),
                 moves: Default::default(),
                 look: None,
+                carry: false,
             },
             cars: vec![],
             humans: vec![],
@@ -363,7 +365,7 @@ impl Sim {
         self.player.board = None;
         self.player.x = x;
         self.player.z = z;
-        self.player.y = crate::world::ground_y(x, z);
+        self.player.y = crate::world::floor_y(x, z);
         self.player.heading = h;
         self.cam.yaw = h + std::f32::consts::PI;
         self.world.ensure(x, z, 10_000);
@@ -630,7 +632,7 @@ impl Sim {
             let c = &self.cars[i];
             let vl = (-c.vx * c.h.cos() + c.vz * c.h.sin()).abs();
             let braking = if c.hb && c.speed() > 6.0 { 0.7 } else { 0.0 };
-            self.skid = if c.is_trap() || (c.is_moto() && c.soft) { 0.0 } else { ((vl - 2.5) / 8.0).clamp(0.0, 1.0).max(braking) * if c.x > BEACH0 { 0.3 } else { 1.0 } };
+            self.skid = if c.is_trap() || (c.is_moto() && c.soft) { 0.0 } else { ((vl - 2.5) / 8.0).clamp(0.0, 1.0).max(braking) * if c.x > BEACH0 && !on_pier(c.x, c.z) { 0.3 } else { 1.0 } };
             let p = &mut self.player;
             p.x = c.x;
             p.z = c.z;
@@ -645,14 +647,14 @@ impl Sim {
     /// The ragdolls, his and theirs, and the townspeople and police.
     fn step_people(&mut self, dt: f32) {
         self.scream_cd -= dt;
-        let snaps: Vec<CarSnap> = self.cars.iter().map(|c| CarSnap { x: c.x, z: c.z, sh: c.h.sin(), ch: c.h.cos(), off: c.off, rad: c.rad, vx: c.vx, vz: c.vz, top: ground_y(c.x, c.z) + 0.34 + c.kind.spec().h + 0.5 }).collect();
+        let snaps: Vec<CarSnap> = self.cars.iter().map(|c| CarSnap { x: c.x, z: c.z, sh: c.h.sin(), ch: c.h.cos(), off: c.off, rad: c.rad, vx: c.vx, vz: c.vz, top: road_y(c.x, c.z, c.upper) + 0.34 + c.kind.spec().h + 0.5 }).collect();
         if let Some(mut rd) = self.player.rag.take() {
             rd.step(&self.world, &snaps, dt);
             let hp = rd.hips();
             let p = &mut self.player;
             p.x = hp.x;
             p.z = hp.z;
-            p.y = ground_y(hp.x, hp.z);
+            p.y = floor_y(hp.x, hp.z);
             p.vx = 0.0;
             p.vz = 0.0;
             p.kx = 0.0;
@@ -681,7 +683,7 @@ impl Sim {
                 let hp = rd.hips();
                 h.x = hp.x;
                 h.z = hp.z;
-                h.y = ground_y(hp.x, hp.z);
+                h.y = floor_y(hp.x, hp.z);
                 h.kx = 0.0;
                 h.kz = 0.0;
                 h.vy = 0.0;
@@ -767,7 +769,7 @@ impl Sim {
                 }
             } else if self.player.board.is_none() {
                 let (px, pz) = (self.player.x, self.player.z);
-                let near = self.cars.iter().enumerate().filter(|(_, c)| !c.wreck && c.burn < 0.0).map(|(i, c)| ((c.x - px).hypot(c.z - pz), c.kind, i)).filter(|c| c.0 < 4.4).min_by(|a, b| a.0.total_cmp(&b.0));
+                let near = self.cars.iter().enumerate().filter(|(_, c)| !c.wreck && c.burn < 0.0 && !c.unhitched).map(|(i, c)| ((c.x - px).hypot(c.z - pz), c.kind, i)).filter(|c| c.0 < 4.4).min_by(|a, b| a.0.total_cmp(&b.0));
                 if let Some((_, kind, i)) = near {
                     self.prompt = match kind {
                         // RIDE HOOK: somebody else's trap, with them on it: a ride, not a theft

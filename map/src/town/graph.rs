@@ -69,9 +69,13 @@ pub(super) fn inside(x0: f32, z0: f32, p: P) -> bool {
 
 /// Colliders belong to the tile their middle is in.
 fn keep_own(c: &mut Cell, x0: f32, z0: f32) {
-    c.colliders.retain(|k| inside(x0, z0, [(k.min_x + k.max_x) * 0.5, (k.min_z + k.max_z) * 0.5]));
-    c.obbs.retain(|k| inside(x0, z0, [k.cx, k.cz]));
-    c.screens.retain(|k| inside(x0, z0, [k.0.cx, k.0.cz]));
+    // (the tile of the sands keeps the pier's railings, seats and pavilion east of it too, out
+    // over the sea, where the tiles build nothing: `gen_beach` builds the pier)
+    let pier = |p: [f32; 2]| crate::world::pier_z().is_some_and(|z| (p[1] - z).abs() < 12.0 && x0 < crate::world::BEACH0 && x0 + CELL > crate::world::BEACH0);
+    let own = |p: [f32; 2]| inside(x0, z0, p) || (p[0] >= x0 + CELL && p[1] >= z0 && p[1] < z0 + CELL && pier(p));
+    c.colliders.retain(|k| own([(k.min_x + k.max_x) * 0.5, (k.min_z + k.max_z) * 0.5]));
+    c.obbs.retain(|k| own([k.cx, k.cz]));
+    c.screens.retain(|k| own([k.0.cx, k.0.cz]));
 }
 
 /// The layer a plot is built in (`layers`): the plots', or its named place's site's.

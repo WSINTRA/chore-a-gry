@@ -38,6 +38,8 @@ pub struct App {
     pub time_scale: f32,
     /// Hour of the day, 0-24 (`time` command). Only the WebGPU client lights the world by it.
     pub hour: f32,
+    /// The time of day moving on by itself (`daytime.rs`; `clock` command).
+    pub(crate) day: crate::daytime::DayClock,
     /// `gfx <name> <value>` commands waiting for the client to take them.
     pub gfx: Vec<(String, f32)>,
     /// Camera override: Orbit(angle from the player's facing, distance, camera height, target height)
@@ -89,6 +91,9 @@ pub const MPH: f32 = 3600.0 / 1609.344;
 pub const SNAPSHOT_KEYS: &[&str] = &[
     // App::snapshot_json
     "t", "clock", "fps", "x", "y", "z", "heading", "speed", "phase", "hp", "armor", "cash", "weapon", "dead", "ragdoll", "in_car", "car_kmh", "car_mph", "car_hp", "car_upper", "car_y", "car_tilt", "car_wet", "heat", "cars", "humans", "humans_in_walls", "in_wall", "cops", "props", "cells", "district", "prompt", "cam", "cam_yaw", "cam_pitch", "time_scale", "hour", "nodes", "place", "street",
+    // the time of day moving on (`daytime.rs`): running, held this frame, how fast, the watch's
+    // reading and the days' hint under it
+    "clock_run", "clock_held", "clock_speed", "clock_min", "clock_text", "day_hint", "lamps_on",
     // the cars left at the kerb (`sim/parking.rs`)
     "parked", "parked_wrecks", "car_parked", "parked_seen", "cars_gone_in_sight",
     // anything that came, went or jumped near the camera in view (`sim/pops.rs`)
@@ -151,7 +156,7 @@ impl App {
         let mut o = String::with_capacity(512);
         let _ = write!(
             o,
-            "{{\"t\":{:.2},\"clock\":{:.3},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_mph\":{:.0},\"car_hp\":{:.0},\"car_upper\":{},\"car_y\":{:.2},\"car_tilt\":{:.1},\"car_wet\":{:.2},\"heat\":{},\"cars\":{},\"humans\":{},\"humans_in_walls\":{},\"in_wall\":\"{}\",\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"place\":\"{}\",\"street\":\"{}\",\"parked\":{},\"parked_wrecks\":{},\"car_parked\":{},\"parked_seen\":{},\"cars_gone_in_sight\":{},\"pops\":{},\"pop_last\":\"{}\",\"people_pops\":{},\"mouth\":{:.2},\"mouth_other\":{:.2},\"lips\":{:.2},\"lips_other\":{:.2}{}{}{}}}",
+            "{{\"t\":{:.2},\"clock\":{:.3},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_mph\":{:.0},\"car_hp\":{:.0},\"car_upper\":{},\"car_y\":{:.2},\"car_tilt\":{:.1},\"car_wet\":{:.2},\"heat\":{},\"cars\":{},\"humans\":{},\"humans_in_walls\":{},\"in_wall\":\"{}\",\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"place\":\"{}\",\"street\":\"{}\",\"parked\":{},\"parked_wrecks\":{},\"car_parked\":{},\"parked_seen\":{},\"cars_gone_in_sight\":{},\"pops\":{},\"pop_last\":\"{}\",\"people_pops\":{},\"mouth\":{:.2},\"mouth_other\":{:.2},\"lips\":{:.2},\"lips_other\":{:.2},\"clock_run\":{},\"clock_held\":{},\"clock_speed\":{},\"clock_min\":{},\"clock_text\":\"{}\",\"day_hint\":\"{}\",\"lamps_on\":{}{}{}{}}}",
             s.time,
             self.clock,
             self.fps,
@@ -207,6 +212,13 @@ impl App {
             self.render.mouths().1,
             self.render.mouths().2,
             self.render.mouths().3,
+            self.day.running,
+            self.day.held,
+            self.day.speed,
+            self.day.minutes,
+            crate::daytime::clock_text(self.hour),
+            self.story.day_hint().unwrap_or(""),
+            crate::daytime::lamps_on(self.hour),
             self.ground_snapshot(),
             s.animals_snapshot(),
             // the features' fields
@@ -291,10 +303,14 @@ impl App {
         // sprinting (shown when it is not full), and whether he is blown
         let _ = write!(
             o,
-            "],\"street\":{},\"stamina\":{:.3},\"blown\":{}}}",
+            "],\"street\":{},\"stamina\":{:.3},\"blown\":{},\"clock\":{},\"dayhint\":{}}}",
             crate::json::string(world::street_at(p.x, p.z).unwrap_or("")),
             if p.car.is_some() { 1.0 } else { p.moves.stamina },
-            p.moves.blown
+            p.moves.blown,
+            // the time of day, as his watch has it, and what the evening or the small hours want
+            // of him (`daytime.rs`, `days.rs`); neither in a conversation (its choices want the room)
+            crate::json::string(&if self.story.control { String::new() } else { crate::daytime::clock_text(self.hour) }),
+            crate::json::string(&if self.story.control { String::new() } else { self.story.swap_hud(self.story.day_hint().unwrap_or("")) }),
         );
         o
     }
@@ -371,7 +387,14 @@ impl App {
             f.start(&mut Cx::new(&mut sim, &mut story, &mut hour));
         }
         js::key_table(&js::keys_json());
-        let app = App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour, gfx: vec![], photo: Photo::Off, snap_t: 0.0, wall_t: 0.0, frames: 0, fps: 0.0, fixed_step: js::fixed_step(), cap: Default::default(), clock: 0.0, story, puppets: Default::default(), last_ped: None, features };
+        // the hour the game was saved at (a scene it was in sets its own when it starts again)
+        if let Some(h) = crate::daytime::saved_hour(&saved) {
+            hour = h;
+        }
+        // (under the harness the clock starts stopped: `clock run` sets it going)
+        let fixed_step = js::fixed_step();
+        let day = crate::daytime::DayClock { running: !fixed_step, ..Default::default() };
+        let app = App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour, day, gfx: vec![], photo: Photo::Off, snap_t: 0.0, wall_t: 0.0, frames: 0, fps: 0.0, fixed_step, cap: Default::default(), clock: 0.0, story, puppets: Default::default(), last_ped: None, features };
         let names: Vec<String> = app.commands().iter().map(|c| format!("\"{c}\"")).collect();
         js::commands(&format!("[{}]", names.join(",")));
         app
@@ -501,6 +524,16 @@ impl App {
             self.story.voice = (take, pos);
             self.story.update(&mut self.sim, dt);
         }
+        // the time of day moves on, unless the page is not in play (paused, a menu, loading),
+        // the world is held, or the story holds it (`Director::holds_clock`); a scene's hour set
+        // this frame (`after_story`) comes after it
+        self.day.held = !js::active() || dt_world <= 0.0 || self.story.holds_clock();
+        let was = self.hour;
+        self.hour = self.day.advance(self.hour, dt_world);
+        if self.hour.floor() != was.floor() {
+            // (saved on the hour)
+            self.sim.jobs.dirty = true;
+        }
         self.each_feature(|f, cx| f.after_story(cx));
         // MOVES HOOK: the view widens a little in a sprint (sim/moves.rs)
         self.sim.cam.fov = crate::story::director::GAME_FOV * if self.photo_off() { sim::moves::fov_scale(&self.sim.player) } else { 1.0 };
@@ -546,7 +579,7 @@ impl App {
         if self.sim.jobs.dirty {
             self.sim.jobs.dirty = false;
             // (BOXING HOOK, GANG HOOK: the ground he knows, his fair-fight record)
-            js::save(&format!("{};{};{}", self.sim.save_string(), self.story.st.save(), self.sim.extra_save()));
+            js::save(&format!("{};{};{};hr={:.3}", self.sim.save_string(), self.story.st.save(), self.sim.extra_save(), self.hour));
         }
         self.hud_t -= real_dt;
         if self.hud_t <= 0.0 {

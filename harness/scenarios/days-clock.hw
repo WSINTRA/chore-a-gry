@@ -1,0 +1,60 @@
+# "Till the fair" left to the clock (core/src/daytime.rs, story/director/days.rs): from Monday morning he never goes to bed, and the clock runs sixty times as fast (an hour every 2 s). Each day's evening comes at 17:00, he nods off at five in the morning and wakes at the varder the next day; Wednesday's evening brings 05 on its own (held at its hour while it plays, skipped through here: it is its own scenario); Thursday's night runs the days out and the fair's day begins with 06. Scenario `days` plays the same week going to bed.
+story reset
+dev noheat 1
+story days mon
+wait 2.5
+expect story_day == mon
+clock 60
+# --- Monday to Tuesday by the clock alone
+until story_flags ~ evening.mon 30
+shot 01-monday-evening
+until story_day == tue 40
+wait 2.5
+expect hour < 8
+expect story_bark == dozed
+shot 02-tuesday-morning
+# --- Tuesday to Wednesday
+until story_flags ~ evening.tue 30
+until story_day == wed 40
+wait 2.5
+shot 03-wednesday-morning
+# --- Wednesday's evening: Mallone stops waiting, and 05 follows on, at its hour
+until story_scene == 05-crossing-over 40
+wait 2.5
+expect story_day == wed
+expect clock_held == true
+state 05-begins
+shot 04-05-on-its-own
+story skip
+wait 0.5
+story skip
+wait 0.5
+story skip
+wait 0.5
+story skip
+wait 0.5
+story skip
+wait 0.5
+story skip
+wait 0.5
+story skip
+wait 0.5
+story skip
+wait 0.5
+story skip
+wait 0.5
+story skip
+until story_done ~ 05-crossing-over 15
+expect story_flags ~ trap.burnt
+# --- after 05, the night runs on to Thursday
+until story_day == thu 40
+wait 2.5
+expect story_daytext == Thursday, the fair's tomorrow
+shot 05-thursday-morning
+# --- Thursday's night runs the days out: the fair's day, and 06
+until story_scene == 06-market-day 60
+wait 2.5
+expect story_day == fair
+expect story_daytext == Friday, the day of the fair
+shot 06-the-fair-day
+expect story_errors == 0

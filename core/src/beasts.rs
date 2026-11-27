@@ -131,6 +131,9 @@ pub(crate) struct HorseAnim {
     pub(crate) harness: bool,
     /// turning, radians a second (left positive): the neck bends into it
     pub(crate) turn: f32,
+    /// STORY HOOK: at hay put down for it (`Horse::feed`): head down in it, pulling at it and
+    /// chewing, now and then lifting its head to chew a mouthful
+    pub(crate) feed: bool,
 }
 
 /// Points on the horse in world space that the reins run through.
@@ -202,6 +205,11 @@ pub(crate) fn animate_horse(scene: &mut Scene, g: &mut HorseGfx, a: &HorseAnim, 
     let cyc = t % 26.0;
     let (up, graze) = if a.harness {
         (1.0, 0.0)
+    } else if a.feed {
+        // (a mouthful pulled, then the head half up to chew it, every eight seconds or so)
+        let c = t % 8.3;
+        let up = 0.32 * (smooth(c, 5.2, 5.8) - smooth(c, 7.4, 8.1));
+        (up, 1.0 - up)
     } else {
         let up = smooth(cyc, 13.0, 14.6) - smooth(cyc, 20.0, 21.8);
         (up, 1.0 - up)
@@ -210,7 +218,9 @@ pub(crate) fn animate_horse(scene: &mut Scene, g: &mut HorseGfx, a: &HorseAnim, 
     let look = up * if a.harness { 0.22 * (t * 0.23).sin() + 0.1 * (t * 0.61).sin() } else { 0.5 * ((cyc - 14.0) * 0.8).sin() };
     let neck_idle = rot_y(look + graze * 0.12 * (t * 0.23).sin()) * rot_z(-1.72 * graze + 0.1 * up + reach * graze);
     let tear = graze * (0.07 * (t * 5.5).sin().max(0.0) + 0.04 * (t * 1.3).sin());
-    let head_idle = rot_y(look * 0.6) * rot_z(0.82 * graze - 0.12 * up + tear);
+    // (chewing: the head working with the jaw)
+    let chew = if a.feed { 0.035 * (t * 9.0).sin() * (0.4 + up * 2.0) } else { 0.0 };
+    let head_idle = rot_y(look * 0.6) * rot_z(0.82 * graze - 0.12 * up + tear + chew);
     // a foreleg steps forward every so often while grazing; a hind leg rests when settled
     let step_i = ((t / 6.5) as i32).rem_euclid(2);
     let sph = (t % 6.5) / 1.1;
@@ -878,7 +888,7 @@ mod tests {
                 for f in 0..(30.0 / DT) as usize {
                     let t = f as f32 * DT;
                     stride += speed * DT / (1.7 + 0.3 * speed);
-                    let a = HorseAnim { x, z, heading: 0.7, speed, stride, t, harness, turn: 0.3 * (t * 0.5).sin() };
+                    let a = HorseAnim { x, z, heading: 0.7, speed, stride, t, harness, turn: 0.3 * (t * 0.5).sin(), feed: false };
                     let pts = animate_horse(&mut scene, &mut g, &a, DT);
                     all_finite(&scene, &what);
                     for leg in ["fl", "fr", "hl", "hr"] {

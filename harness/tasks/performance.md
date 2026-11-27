@@ -531,7 +531,7 @@ different files and can run in parallel; tasks in one lane go in order.
 
 ### Medium (a day or two each)
 
-- [ ] **PF7 Far map in chunks.** Even with PF1–PF2 a rebuild is one frame of 2,304 cells and a
+- [x] **PF7 Far map in chunks.** Even with PF1–PF2 a rebuild is one frame of 2,304 cells and a
   35–56 MB upload. Split each far layer (ground, buildings, woods, lit windows, lamps) into 8 × 8
   cell chunks, kept while inside the square, built one chunk a frame as they come in (nearest
   first), dropped as they leave; the near-vegetation pass the same way (only the chunks whose
@@ -542,6 +542,47 @@ different files and can run in parallel; tasks in one lane go in order.
   `views`, `new-aerial`, `night` shots unchanged. Lane F, after PF1–PF2. Size 1–2 days.
   Trade-off: more draws and more code in `far.rs`; the far map may be a chunk behind for a few
   frames 1.9 km away.
+  **Done 11-27.** `render/far.rs` draws the square as chunks of 8 × 8 cells (`FAR_CHUNK`) on a
+  fixed grid, each four nodes (ground with the stand-in buildings, lit windows, trees and hedges,
+  their lamps), the chunks at the square's edge cut by it where it is off the grid (every other
+  tile, and the shorter reaches of PF11's presets). When the square moves (a re-centring, or a
+  change of reach from the quality menu) only the chunks that are new or cut differently are
+  made, out of sight, under a work budget counted in units, never in time (`FAR_BUDGET` 128 a
+  frame: a cell put into a chunk is one, a cell new to the square, whose stand-in and ground are
+  made first, eight: so at most two chunks or 16 new cells a frame), and none in a frame that
+  loaded or dropped tiles unless they have waited 30 frames. The old chunks stay drawn until the
+  last new one is made; then all of them change places in one frame, with the skyline, so there
+  is never a hole or a cell drawn twice. A re-centring brings ~200 new cells, so it takes some
+  15 frames or more (a quarter of a second, ~8 m at 120 km/h, against a 160 m dead band). A jump (over 30 m between frames: the start, `tp`, `cartp`, a story's cut) builds it
+  all at once, as before. The near-trees layer is gone: each chunk leaves out the trees of its
+  loaded cells and makes its trees again when they change (on the first frame with no tile
+  change, as before). The overlay's cause is now "far-map chunks" (`Render::far_made`, a count of
+  chunks made). Core tests `render::far::tests::the_far_map_is_built_a_few_chunks_a_frame_and_shown_whole`
+  (at 120 km/h up Garth Road and along the High Street: no frame makes over 8 MB of far map, the
+  old square is drawn whole and unchanged until the new is ready, and the result is the map made
+  at once there) and `the_far_map_reaches_as_far_as_asked` (a change of reach is chunked too).
+  Told golden `shell_town` re-blessed: `nodes` +89 from frame 1 on (the chunks), nothing else.
+  Shipped build, 120 km/h, `--overlay` (its causes name the far map's frames):
+
+  | Route | Load | > 50 / > 100 ms | Worst ms | 1% low fps | Far-map frames > 50 ms (worst) | Largest upload in a frame |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | garth, before (`5436749`) | 9–12 | 8 / 6 | 169 | 18.4 | 6 (111–159) | 35 MB |
+  | garth, after (two runs) | 7–9; 23–27 | 1 / 0; 0 / 0 | 54; 47 | 26.0; 26.7 | 0; 0 | 12.7 MB (tiles) |
+  | centre, before | 12–15 | 14 / 5 | 185 | 15.7 | 4 (128–168) | 38 MB |
+  | centre, after (two runs) | 7–9; 23–27 | 7 / 0; 1 / 0 | 99; 81 | 21.6; 26.4 | 0; 0 | 4.5 MB |
+  | south, before | 14–18 | 23 / 13 | 199 | 20.1 | 18 (up to 187) | 36 MB |
+  | south, after | 23–30 | 1 / 0 | 57 | 27.1 | 0 | 12.7 MB (tiles) |
+  | west, before | 14–18 | 35 / 20 | 286 | 16.1 | 24 (up to 281) | 44 MB |
+  | west, after | 23–30 | 4 / 0 | 77 | 26.0 | 0 | 13.1 MB (tiles) |
+
+  ("after" is the merged build with PF8, PF11 and PF16 in; a run of the chunks alone, before the
+  new cells were weighted, still had one 102–122 ms frame on `south` at its turn, 128 new cells
+  of country ground in one frame: hence `FAR_NEW`.) The frames over 8 MB left are tiles' (the
+  same 7 on `garth` as before); the far map's are 2–4.5 MB. `gpuprobe` (load 10–25, same day,
+  before against after): `wide-aerial` draws 2,258 → 2,379 (+121), main thread 2.46 → 2.38 ms,
+  GPU busy 25.3 → 25.3 ms; `centre-street` 1,515 → 1,648. `views`, `new-aerial`, `night` and a
+  run of 23 aerial shots every 40 m up Garth Road and Staithe Bank across three re-centrings show
+  the far map whole to the horizon, no hole at a chunk edge or at the square's.
 - [x] **PF8 A height cache for unloaded ground.** `roads::ground::land` on an unloaded tile does
   four `Ground::exact` evaluations per point; tile building and the far map spend most of their
   time there (`exact_dry_as` ~30 ms of a slow frame). Keep the 4 m lattice of each tile once

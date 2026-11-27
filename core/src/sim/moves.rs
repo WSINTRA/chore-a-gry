@@ -13,6 +13,8 @@ use super::*;
 /// sprint once he is blown.
 pub const WALK: f32 = 4.2;
 pub(crate) const SPRINT: f32 = 8.6;
+/// How fast he walks with a bale in his arms, m/s.
+pub(crate) const CARRY_V: f32 = 1.45;
 pub(crate) const BLOWN: f32 = 6.0;
 /// Seconds of flat-out sprint on a full bar, and seconds to fill it again from empty.
 pub(crate) const STAMINA_S: f32 = 5.5;
@@ -246,7 +248,7 @@ impl Steer {
         }
         let moving = l > 0.01;
         let push = l.min(1.0);
-        let wade = if p.moves.swim { SWIM } else if p.x > SHORE { 0.55 } else { 1.0 };
+        let wade = if p.moves.swim { SWIM } else if p.x > SHORE && !crate::world::on_pier(p.x, p.z) { 0.55 } else { 1.0 };
         Steer { sy, cy, mx, mz, moving, push, wade }
     }
 }
@@ -509,11 +511,18 @@ fn swim(p: &mut Player, x: f32, z: f32, foot_y: f32, y: &mut f32, vy: &mut f32) 
 }
 
 impl Sim {
-    /// The highest thing he can stand on at a point no higher than `reach`: the ground, the top
-    /// of a wall, shed or flat roof, or a vehicle. (height, what: 0 ground 1 built 2 vehicle, the vehicle)
+    /// The highest thing he can stand on at a point no higher than `reach`: the ground (or the
+    /// pier's deck, `world::floor_y`), the top of a wall, shed or flat roof, a tread of the spire's
+    /// stair (`world::level_under`), or a vehicle. (height, what: 0 ground 1 built 2 vehicle, the
+    /// vehicle)
     pub(crate) fn footing(&self, x: f32, z: f32, reach: f32) -> (f32, u8, Option<u32>) {
-        let mut best = (ground_y(x, z), 0u8, None);
+        let mut best = (crate::world::floor_y(x, z), 0u8, None);
         if let Some(t) = self.world.top_under(x, z, FOOTING, reach) {
+            if t > best.0 {
+                best = (t, 1, None);
+            }
+        }
+        if let Some(t) = crate::world::level_under(x, z, reach) {
             if t > best.0 {
                 best = (t, 1, None);
             }
@@ -588,6 +597,8 @@ impl Sim {
         let (roll, jump_now) = self.foot_keys(inp, box_frame.is_some(), dt);
         // (and with his hands up he moves as a fighter does: no faster than his stance allows)
         let box_top = self.box_speed(1.0e6, inp.sprint);
+        // (a bale in his arms: a steady walk, no running with it)
+        let box_top = if self.player.carry { box_top.min(CARRY_V) } else { box_top };
 
         let mut sound: Option<(&'static str, f32)> = None;
         {
@@ -680,7 +691,7 @@ impl Sim {
         let reach = p.y + STEP;
         let want = (p.x, p.z);
         self.world.collide_circle_at(&mut p.x, &mut p.z, RADIUS, reach);
-        p.x = p.x.min(MAX_X - 12.0);
+        p.x = p.x.min(crate::world::east_limit(p.x, p.z, 12.0));
         self.keep_out_of_cars();
         // STEALTH HOOK: the store room's door, while it is locked
         {
@@ -976,7 +987,7 @@ impl Sim {
             state,
             m.stamina,
             m.blown,
-            p.y - ground_y(p.x, p.z),
+            p.y - crate::world::floor_y(p.x, p.z),
             m.last_peak,
             m.last_land,
             on,

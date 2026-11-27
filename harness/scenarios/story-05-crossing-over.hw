@@ -98,6 +98,9 @@ wait 0.3
 mount
 until in_car == true 4
 until gang_cars >= 1 15
+until gang_cars >= 2 15
+until gang_car_dist < 30 20
+expect gang_car_dist >= 0
 wait 0.5
 shot 06-chase-chased
 story goto

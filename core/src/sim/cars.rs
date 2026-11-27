@@ -242,6 +242,9 @@ pub struct Car {
     pub(crate) pace: f32,
     /// Stride count (see `horse_stride`); the fraction is where the legs are in the stride.
     pub(crate) stride: f32,
+    /// STORY HOOK: no horse in its shafts (`vehicle <id> trap ... unhitched`): the shafts rest on
+    /// the ground, nobody can get up on it, and it goes nowhere.
+    pub(crate) unhitched: bool,
     // --- left at the kerb (`sim/parking.rs`) ---
     /// Came from a kerb spot.
     pub(crate) kerb: bool,
@@ -256,6 +259,13 @@ pub struct Car {
     // --- the scrambler only (`sim/moto.rs`) ---
     /// Leaned over, radians, positive to its left (into a turn the way `yaw_rate` is positive).
     pub(crate) lean: f32,
+    /// How fast it is leaning over, radians a second.
+    pub(crate) lean_v: f32,
+    /// The bars turned, radians to its left (the front wheel's angle).
+    pub(crate) lock: f32,
+    /// Held upright off its side stand by somebody getting on or off it, 0..1 (set while they
+    /// do, fading once they are done: `sim/moto/mount.rs`).
+    pub(crate) held_up: f32,
     /// Its front up off the ground (a wheelie), radians.
     pub(crate) pitch: f32,
     /// Down on its side, 0..1 (dropped when its rider came off); picked up when somebody gets on.
@@ -368,7 +378,7 @@ impl Sim {
     /// Harness: sits the player on the nearest vehicle at once, no getting in.
     pub fn mount_nearest(&mut self) {
         let (px, pz) = (self.player.x, self.player.z);
-        let best = (0..self.cars.len()).filter(|i| !self.cars[*i].wreck && self.cars[*i].burn < 0.0).min_by(|a, b| (self.cars[*a].x - px).hypot(self.cars[*a].z - pz).total_cmp(&(self.cars[*b].x - px).hypot(self.cars[*b].z - pz)));
+        let best = (0..self.cars.len()).filter(|i| !self.cars[*i].wreck && self.cars[*i].burn < 0.0 && !self.cars[*i].unhitched).min_by(|a, b| (self.cars[*a].x - px).hypot(self.cars[*a].z - pz).total_cmp(&(self.cars[*b].x - px).hypot(self.cars[*b].z - pz)));
         if let Some(i) = best {
             if let Some(j) = self.player_car() {
                 self.cars[j].driver = Driver::None;
@@ -634,7 +644,8 @@ impl Sim {
             self.heat.seen = true;
         }
         let ps = self.player.vx.hypot(self.player.vz);
-        if gang && ai.see && d < 48.0 {
+        // (in a story's chase from further off: it is to be seen on his tail, not round the block)
+        if gang && ai.see && d < if self.gang.forced.is_some() { 75.0 } else { 48.0 } {
             // GANG HOOK: close and in sight, it boxes him in rather than ramming him
             ai.direct = true;
             let (t, s, h, o) = self.gang_drive(i);
@@ -941,7 +952,7 @@ impl Sim {
             let (sh, ch) = (c.h.sin(), c.h.cos());
             let mut vf = c.vx * sh + c.vz * ch;
             let mut vl = -c.vx * ch + c.vz * sh;
-            let on_sand = c.x > BEACH0;
+            let on_sand = c.x > BEACH0 && !crate::world::on_pier(c.x, c.z);
             let max = sp.max * (1.0 + c.boost) * if c.hp < 35.0 { 0.6 } else { 1.0 } * if on_sand { 0.75 } else { 1.0 };
             let th = if c.burn >= 0.0 { 0.0 } else { c.throttle };
             let trap = c.kind == CarKind::Trap;
@@ -991,7 +1002,7 @@ impl Sim {
                     (0.0, 1.6)
                 };
                 vf += (tgt - vf).clamp(-rate * dt, rate * dt);
-                if c.x > SHORE {
+                if c.x > SHORE && !crate::world::on_pier(c.x, c.z) {
                     vf -= vf * 3.0 * dt;
                 }
                 vl *= (-12.0 * dt).exp();
@@ -1013,7 +1024,7 @@ impl Sim {
             }
             if !trap && !moto {
                 vf -= vf * if th == 0.0 { 0.7 } else { 0.25 } * dt + if c.soft { vf * super::moto::SOFT_DRAG * dt } else { 0.0 };
-                if c.x > SHORE {
+                if c.x > SHORE && !crate::world::on_pier(c.x, c.z) {
                     vf -= vf * 3.0 * dt;
                 }
                 if c.hb {
@@ -1050,8 +1061,9 @@ impl Sim {
                     }
                 }
             }
-            if c.x > MAX_X {
-                c.x = MAX_X;
+            let east = crate::world::east_limit(c.x, c.z, 0.0);
+            if c.x > east {
+                c.x = east;
                 c.vx = c.vx.min(0.0);
             }
 

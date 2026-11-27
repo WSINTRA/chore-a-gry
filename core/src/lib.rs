@@ -3,12 +3,15 @@
 //! the map crate `chore_map` (the plan, roads, world and town generators, procedural textures and
 //! meshes as plain data, and the description of what must be drawn, `gfx::Scene`).
 //! No engine types: vectors are `nalgebra`.
+pub mod act;
 pub mod animals;
 pub mod app;
 mod beasts;
 pub mod boxing;
 pub mod bus;
 pub mod crowd;
+/// The time of day moving on by itself (`App::day`).
+pub mod daytime;
 mod dev;
 pub mod driven;
 mod feature;

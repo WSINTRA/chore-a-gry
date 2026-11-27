@@ -36,7 +36,9 @@ menu's focus, `gamepad.js`) all work it.
 - **Switches**: invulnerable (`dev god`), no police (`dev noheat`), the frame-time overlay (as
   `?perf=1` and the § key).
 - **Money**: +£100, +£1,000, +£10,000, none (`cash`).
-- **Time of day**: from 05:00 to 02:00 (`time`).
+- **Time of day**: from 05:00 to 02:00 (`time`); the clock carries on from the hour set.
+- **Clock**: the time of day running ×1 (two real minutes to the game hour), ×10 or ×60 (an hour
+  every two seconds), or stopped (`clock <speed>`, `clock stop|run`; `core/src/daytime.rs`).
 - **Teleport**: the marks of the scene under way (`story tp`) and every place a scene names
   (`place`).
 - **Dev saves**: the game as it is now saved to a named slot (in this browser's storage), loaded

@@ -756,6 +756,18 @@ fn check_stages(c: &mut C, sc: &Scene, flags: &BTreeSet<String>) -> (BTreeSet<St
         }
         c.effects(sc, st.line, &st.start);
         c.effects(sc, st.line, &st.then);
+        // (what he does when he gets there: docs/story/actions.md)
+        if let Some((action, m, line)) = &st.act {
+            if !ACTIONS.contains(&action.as_str()) {
+                c.err(f, *line, format!("unknown action \"{}\" ({})", action, ACTIONS.join(" ")));
+            }
+            if sc.mark(m).is_none() {
+                c.err(f, *line, format!("unknown mark \"{}\"", m));
+            }
+            if !matches!(st.verb, Verb::Go { .. } | Verb::Fetch { .. } | Verb::Deliver { .. }) {
+                c.err(f, *line, format!("act: only a stage that ends at a place (go, fetch, deliver) has him do something there, not {}", st.verb.name()));
+            }
+        }
     }
     for (i, ok) in reachable(sc).iter().enumerate() {
         if !ok {
@@ -783,8 +795,10 @@ fn check_stage_verb(c: &mut C, sc: &Scene, st: &StageDef, used_d: &mut BTreeSet<
         Verb::Go { mark: m, .. } | Verb::Drive { mark: m, .. } | Verb::Fetch { mark: m, .. } | Verb::Deliver { mark: m, .. } => mark(c, m),
         Verb::Ride { vehicle, mark: m, .. } => {
             mark(c, m);
-            if !sc.vehicles.iter().any(|v| &v.id == vehicle) {
-                c.err(f, st.line, format!("unknown vehicle \"{}\"", vehicle));
+            match sc.vehicles.iter().find(|v| &v.id == vehicle) {
+                None => c.err(f, st.line, format!("unknown vehicle \"{}\"", vehicle)),
+                Some(v) if v.unhitched => c.err(f, st.line, format!("ride: \"{}\" is unhitched, with no horse in its shafts to pull it", vehicle)),
+                Some(_) => {}
             }
         }
         Verb::Talk { cast, dialogue } => {

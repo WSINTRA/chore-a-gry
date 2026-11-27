@@ -48,6 +48,9 @@ mod r#pub;
 mod school;
 mod scrapyard;
 mod shops;
+mod spire;
+pub(crate) use spire::{keep as spire_keep, level_under as spire_level};
+pub(super) use spire::on_tile as spire_on_tile;
 mod station;
 mod supermarket;
 mod trig;
@@ -99,6 +102,7 @@ pub(in crate::town) const KINDS: &[&PlaceKind] = &[
     &folly::KIND,
     &clocks::KIND,
     &newbuild::KIND,
+    &spire::KIND,
 ];
 
 /// A frame at a point of another frame, facing the same way.

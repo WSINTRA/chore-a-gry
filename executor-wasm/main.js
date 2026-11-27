@@ -11,6 +11,8 @@ import './controls.js'
 import * as quality from './quality.js'
 // the developer's menu (`?dev=1`): nothing at all without it
 import * as dev from './dev.js'
+// how fast the day goes by (core/src/daytime.rs)
+import { CLOCK_MINUTES } from './config.js'
 
 const $ = (id) => document.getElementById(id)
 const params = new URLSearchParams(location.search)
@@ -283,6 +285,11 @@ class Sfx {
       case 'yap': for (let k = 0; k < 3; k++) { this.tone(780 + Math.random() * 140, 480, 0.055, 0.24 * v, 'sawtooth', k * 0.12); this.burst(0.05, 1700, 0.18 * v, 'bandpass', 2, k * 0.12) } break
       case 'bark': for (let k = 0; k < 2; k++) { this.tone(420 + Math.random() * 80, 230, 0.09, 0.32 * v, 'sawtooth', k * 0.16); this.burst(0.08, 900, 0.25 * v, 'bandpass', 1.5, k * 0.16) } break
       case 'splash': this.burst(0.6, 1400, 0.7 * v, 'lowpass', 0.7); this.burst(0.35, 3500, 0.25 * v, 'highpass', 1, 0.05); break
+      // a match struck on its box and catching; a breath blown on kindling; a camp fire's
+      // crackle (story `act kindle`, core/src/story/director/act.rs)
+      case 'strike': this.burst(0.09, 3200, 0.35 * v, 'bandpass', 1.2); this.burst(0.35, 1500, 0.12 * v, 'bandpass', 0.7, 0.07); break
+      case 'blow': this.burst(0.55, 700, 0.16 * v, 'lowpass', 0.6); this.burst(0.4, 1900, 0.05 * v, 'bandpass', 0.8, 0.05); break
+      case 'crackle': for (let k = 0, n = 1 + Math.floor(Math.random() * 3); k < n; k++) this.burst(0.012 + Math.random() * 0.02, 2200 + Math.random() * 2600, (0.08 + Math.random() * 0.12) * v, 'bandpass', 2.5, Math.random() * 0.25); break
       case 'creak': this.tone(210, 150, 0.16, 0.12 * v, 'sawtooth'); this.tone(320, 260, 0.1, 0.07 * v, 'sawtooth', 0.09); this.burst(0.05, 500, 0.2 * v, 'lowpass', 2, 0.14); break
     }
   }
@@ -382,7 +389,7 @@ document.addEventListener('pointerlockchange', () => {
 const el = {
   hud: $('hud'), heat: $('heat'), cash: $('cash'), weapon: $('weapon'), hp: $('hp').firstElementChild, ar: $('ar').firstElementChild,
   br: $('br'), spd: $('spd'), st: $('st'), carhp: $('carhp').firstElementChild, prompt: $('prompt'), toast: $('toast'), big: $('big'), vig: $('vig'),
-  district: $('district'), street: $('street'), cross: $('cross'), map: $('map'),
+  district: $('district'), street: $('street'), clock: $('clock'), dayhint: $('dayhint'), cross: $('cross'), map: $('map'),
   rep: $('rep').firstElementChild, repBar: $('rep').lastElementChild.firstElementChild,
   job: $('job'), jobTitle: $('job').querySelector('h3'), jobText: $('jobtext'), jobSub: $('jobsub'), jobTimer: $('jobtimer'), jobCond: $('jobcond'),
   jobCondLabel: $('jobcond').firstElementChild, jobCondBar: $('jobcond').lastElementChild.firstElementChild, jobLoad: $('jobload'), jobDist: $('jobdist'),
@@ -737,6 +744,10 @@ window.hw = {
       el.prompt.innerHTML = '<kbd data-pad="X">F</kbd>' + h.prompt
     }
     setText(el.district, 'district', h.district)
+    // his watch, and what the evening or the small hours want of him (daytime.rs, days.rs)
+    // (not while the harness's layout demo has them: `fillHud`)
+    if (el.clock && !lay.fill) setText(el.clock, 'clock', h.clock)
+    if (el.dayhint && !lay.fill) setText(el.dayhint, 'dayhint', h.dayhint)
     if (el.street) setText(el.street, 'street', h.street)
     px = h.x
     drawMap(px, h.z, h.heading, h.blips)
@@ -1083,6 +1094,8 @@ function fillHud() {
   // (the result banner comes up as a job ends: the job panel has gone)
   show(el.job, m === 'talk')
   show(el.br, m === 'play')
+  // his watch and the days' hint under the money in play; neither in a conversation (as the game has it)
+  for (const [e, k, t] of [[el.clock, 'clock', '01:40'], [el.dayhint, 'dayhint', 'Get some sleep at the varder']]) { if (e) { e.textContent = m === 'play' ? t : ''; last[k] = undefined } }
   $('radio').classList.toggle('on', m === 'play')
   set($('radio'), '<b>The Boot That Kicks In Your Face</b><span>96.4 SKEL FM</span>')
   st.hint.textContent = m === 'cut' ? 'SPACE SKIPS' : ''
@@ -1600,7 +1613,7 @@ const perf = {
     for (const e of this.said) if (e.at >= t0 && e.at < t1) { s.n++; s.step += e.step; s.pose += e.pose; s.tiles += e.tiles; s.far ||= e.far; s.up += e.up; s.made += e.made }
     const MB = (b) => (b / 1048576).toFixed(b < 10485760 ? 1 : 0)
     const why = []
-    if (s.far) why.push(`far-map rebuild (posing ${Math.round(s.pose)} ms)`)
+    if (s.far) why.push(`far-map chunks (posing ${Math.round(s.pose)} ms)`)
     if (s.tiles) why.push(`${s.tiles} tile${s.tiles > 1 ? 's' : ''} built (${Math.round(s.step)} ms)`)
     if (s.made >= 32 << 20) why.push(`new GPU buffers ${MB(s.made)} MB`)
     if (s.up >= 4 << 20) why.push(`GPU upload ${MB(s.up)} MB`)
@@ -1760,6 +1773,8 @@ $('reset').addEventListener('click', (e) => {
   try { localStorage.removeItem(SAVE_KEY) } catch (err) { /* nothing saved */ }
   location.reload()
 })
+// the day's clock at the rate config.js sets (the harness's starts stopped at the core's rate)
+if (!TEST) test.cmds.push('clock rate ' + CLOCK_MINUTES)
 // ?story=<scene id> starts that scene once the game is running (for writers)
 if (params.get('story') && params.get('story') !== '0') test.cmds.push('story start ' + params.get('story'))
 if (AUTO) moduleGame.then(() => { input.started = true; $('menu').style.display = 'none'; return moduleGame }).then((main) => main()).catch(() => { /* told above */ })

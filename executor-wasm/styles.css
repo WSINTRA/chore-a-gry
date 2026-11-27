@@ -11,6 +11,9 @@ canvas:not(#map):not(#perfg) { position:fixed !important; inset:0; width:100vw !
 /* the calendar of the week before the fair: a line in a pocket diary, plain, under the money */
 #day { display:none; margin-top:4px; font:italic 600 15px/1.2 Georgia,"Times New Roman",serif; color:#f4ecd6; letter-spacing:.3px; text-shadow:0 1px 3px rgba(0,0,0,.85); }
 #day.on { display:block; }
+#clock { margin-top:2px; font:600 15px/1.2 Georgia,"Times New Roman",serif; font-variant-numeric:tabular-nums; color:#f4ecd6; letter-spacing:1px; text-shadow:0 1px 3px rgba(0,0,0,.85); }
+#clock:empty, #dayhint:empty { display:none; }
+#dayhint { margin-top:2px; font:italic 13px/1.25 Georgia,"Times New Roman",serif; color:#ffd98a; text-shadow:0 1px 3px rgba(0,0,0,.85); max-width:260px; margin-left:auto; }
 #cash { font-size:34px; font-weight:800; font-style:italic; color:#8dffb0; letter-spacing:.5px; }
 #weapon { font-size:20px; font-weight:700; margin-top:2px; }
 #weapon b { color:var(--gold); }

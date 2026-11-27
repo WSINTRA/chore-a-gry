@@ -134,6 +134,7 @@ pub(crate) const COMMANDS: &[&str] = &[
     "carhp",
     "cartp",
     "cash",
+    "clock",
     "cobs",
     "course",
     "face",
@@ -209,6 +210,14 @@ impl App {
                 self.render.fx.reseed(n);
             }
             "time" => self.hour = g(0, DEFAULT_HOUR).rem_euclid(24.0),
+            // `clock run|stop`, `clock <speed>` (x1, x10, x60 ...), `clock rate <real minutes to
+            // the game hour>`: the time of day moving on by itself (`daytime.rs`)
+            "clock" => {
+                let args: Vec<&str> = line.split_whitespace().skip(1).collect();
+                if !self.day.command(&args) {
+                    js::error(&format!("clock: run, stop, <speed> or rate <minutes>, not \"{line}\""));
+                }
+            }
             // `cap on|rain|off`: the cloud on The Quarry's top, and the rain in town after it
             // (`weather::Cap`)
             "cap" => self.cap.command(word),
@@ -444,7 +453,13 @@ fn tp(s: &mut Sim, a: &[f32]) {
     }
     s.player.x = a[0];
     s.player.z = a[1];
-    s.player.y = world::ground_y(a[0], a[1]);
+    // (on what is there to stand on at ground level, the pier's deck; given a height, on the
+    // highest level under it there: a tread of the spire's stair, its look-out)
+    s.player.y = world::floor_y(a[0], a[1]);
+    if let Some(y) = a.get(3).and_then(|y| world::level_under(a[0], a[1], *y)) {
+        s.player.y = s.player.y.max(y);
+    }
+    s.player.vy = 0.0;
     s.player.car = None;
     s.player.rag = None;
     s.player.board = None;

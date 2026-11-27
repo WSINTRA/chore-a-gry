@@ -1,6 +1,6 @@
 VOICE: abraham-old (parts: The Puro, years on)
 Made by the story pipeline. Do not edit.
-79 takes, 79 recorded.
+80 takes, 79 recorded.
 
 take     01-out.n0
 scene    01-out "Out"
@@ -561,4 +561,12 @@ line     The morning after, he fed the cob and kept his back to where the trap h
 note     quiet; let it sit
 only     on one branch of a choice
 file     voice/takes/days-chores.k-thu.opus  (recorded)
+
+take     days-night.dozed
+scene    days-night "The small hours"
+speaker  The Puro, years on (narrator)
+line     He never did get to his bed that night. Woke at the varder all the same, with the cob looking at him like he'd something to answer for.
+romanes  varder = VAR-der (wagon)
+note     old Abraham, fond; a man who knew where he'd been
+file     voice/takes/days-night.dozed.wav  (not recorded yet)
 
