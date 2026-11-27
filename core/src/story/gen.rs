@@ -547,3 +547,129 @@ pub fn status_lines(story: &Story, report: &super::check::Report, takes: &[Strin
     }
     o
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const CAST: &str = "ladjo \"Ladjo\" player ladjo #e8c070\nnarrator \"Narrator\" none narrator #ffffff\nabraham \"Abraham\" ped:4 abe #9fd0ff\nsophi \"Sophi\" person:sophi abe #ffc0c0\n";
+    const WORDS: &str = "gry \"gry\" \"horse\" \"GRY\" animals \"horse\" docs\nyog \"yog\" \"fire\" \"YOG\" home \"fire\" docs\n";
+    const MUSIC: &str = "out \"x/out.opus\"\nhome \"x/home.opus\"\n";
+
+    /// A scene whose way through has a choice, a stage only on the other branch, a goto over a
+    /// stage, a cut scene, and words learned on the way.
+    const SCENE: &str = r#"scene 01-a
+title "A"
+start gate
+place green "The Green"
+mark gate green front 0 0
+mark wagon green centre -20 -16
+cast abraham at wagon
+cast sophi at gate
+stage walk go wagon
+  text "Walk to the {gry}"
+  then learn gry
+stage chat talk abraham hello
+stage no go gate
+  if !hello.yes
+  text "Back"
+stage skip goto pic
+stage never go gate
+  text "Never"
+stage pic cut look
+stage last end
+dialogue hello
+  say h1 abraham "Where's your {gry}?" note "dry"
+  choose pick
+    option yes "Tell him" then flag told; flag tmp
+    option no "Say nothing"
+  say h2 sophi "By the {yog}." if told
+dialogue more
+  say h3 abraham "Late."
+cut look
+  0 shot 2 wide on wagon
+  0 do unflag tmp; learn yog
+  2 end
+done flag 01-a.done
+"#;
+
+    fn story() -> Story {
+        parse_story(CAST, WORDS, "", MUSIC, &[("story/scenes/01-a.txt", SCENE)])
+    }
+
+    /// A take is found by its id whatever kind of sound file it is, and only a sound file.
+    #[test]
+    fn a_take_is_its_id_in_a_sound_file() {
+        let takes: Vec<String> = ["01-a.h1.WAV", "01-a.h2.txt", "01-a.h20.ogg", "01-a.h3.flac"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(take_file(&takes, "01-a.h1").map(|s| s.as_str()), Some("01-a.h1.WAV"));
+        assert_eq!(take_file(&takes, "01-a.h2"), None);
+        assert_eq!(take_file(&takes, "01-a.h3").map(|s| s.as_str()), Some("01-a.h3.flac"));
+        assert_eq!(take_file(&takes, "01-a.h"), None);
+        let s = story();
+        assert_eq!(spoken(&s, "The {gry|cob}'s by the {yog} and {zzz}."), "The gry's by the yog and zzz.");
+    }
+
+    /// The way a scenario plays the scene: the first option of every choice, the stages whose
+    /// conditions hold on it, a goto followed and an end obeyed; the flags set by then (less any
+    /// let go of) and the words learned, the scene's `done` with them.
+    #[test]
+    fn the_default_path_takes_the_first_option_and_follows_gotos() {
+        let s = story();
+        let sc = &s.scenes[0];
+        let (path, flags, learned) = default_path(sc);
+        let ids: Vec<&str> = path.iter().map(|i| sc.stages[*i].id.as_str()).collect();
+        assert_eq!(ids, vec!["walk", "chat", "skip", "pic", "last"]);
+        assert_eq!(flags, vec!["hello.yes", "told", "01-a.done"]);
+        assert_eq!(learned, vec!["gry", "yog"]);
+    }
+
+    /// The scenario starts the scene, takes a shot of each stage (and of each shot of its cut,
+    /// and of its choice), and expects the flags and words of the way through.
+    #[test]
+    fn the_scenario_plays_the_way_through_and_expects_what_it_leaves() {
+        let s = story();
+        let o = scenario(&s, &s.scenes[0]);
+        let lines: Vec<&str> = o.lines().collect();
+        assert!(lines[0].starts_with("# Story scene 01-a \"A\""));
+        assert_eq!(&lines[1..4], &["story reset", "story start 01-a", "until story_scene == 01-a 10"]);
+        let shots: Vec<&str> = lines.iter().filter_map(|l| l.strip_prefix("shot ")).collect();
+        assert_eq!(shots, vec!["01-walk-objective", "01-walk-there", "02-chat-talk", "02-chat-choice1", "04-pic-look-01-wide-wagon", "06-end"]);
+        // the cut is held on its first frame when the stage before it arrives (none here) ...
+        assert!(!o.contains("story seek 0\n"));
+        for want in ["expect story_flags ~ hello.yes", "expect story_flags ~ told", "expect story_known ~ gry", "expect story_known ~ yog", "expect story_errors == 0", "until story_done ~ 01-a 20"] {
+            assert!(lines.contains(&want), "no `{want}` in:\n{o}");
+        }
+        assert!(!o.contains("story_flags ~ tmp") && !o.contains("record demo"));
+        // played as Sophi, it says so at both ends; with the Gazette's pages, it sets up a run
+        let s2 = parse_story(CAST, WORDS, "", MUSIC, &[("story/scenes/01-a.txt", &SCENE.replace("start gate", "start gate\nplay sophi").replace("  then learn gry", "  then learn gry; gazette"))]);
+        let o2 = scenario(&s2, &s2.scenes[0]);
+        assert!(o2.contains("expect story_me == sophi\n") && o2.contains("until story_me == ladjo 20\n") && o2.contains("record demo chaotic\n"));
+        assert!(o2.contains("expect story_flags ~ gazette.6"));
+    }
+
+    /// The voice scripts: a scene's every take in order with what to say and how, which are
+    /// recorded; one script per voice across the scenes (Abraham and Sophi share a voice); the
+    /// manifest lists only the takes and music there are.
+    #[test]
+    fn the_scripts_and_manifest_list_every_take_and_what_is_recorded() {
+        let s = story();
+        let takes = vec!["01-a.h2.ogg".to_string()];
+        let v = voice_script(&s, &s.scenes[0], &takes);
+        assert!(v.contains("3 takes, 1 recorded."), "{v}");
+        let block = |id: &str| v.split("\n\n").find(|b| b.starts_with(&format!("take     01-a.{id}"))).unwrap().to_string();
+        let h1 = block("h1");
+        assert!(h1.contains("speaker  Abraham (abraham)\nline     Where's your gry?\nromanes  gry = GRY (horse)\nnote     dry\nfile     voice/takes/01-a.h1.wav  (not recorded yet)"), "{h1}");
+        assert!(block("h2").contains("only     on one branch of a choice\nfile     voice/takes/01-a.h2.ogg  (recorded)"));
+        assert!(v.find("take     01-a.h1").unwrap() < v.find("take     01-a.h2").unwrap() && v.find("take     01-a.h2").unwrap() < v.find("take     01-a.h3").unwrap());
+        let by = actor_scripts(&s, &takes);
+        assert_eq!(by.keys().collect::<Vec<_>>(), vec!["abe"]);
+        assert!(by["abe"].starts_with("VOICE: abe (parts: Abraham, Sophi)\n") && by["abe"].contains("3 takes, 1 recorded.") && by["abe"].contains("scene    01-a \"A\""));
+        let m = manifest(&s, &takes, &["x/home.opus".to_string(), "x/other.opus".to_string()]);
+        assert_eq!(m, "{\n  \"takes\": {\n    \"01-a.h2\": \"01-a.h2.ogg\"\n  },\n  \"music\": [\"x/home.opus\"]\n}\n");
+        assert_eq!(manifest(&s, &[], &[]), "{\n  \"takes\": {},\n  \"music\": []\n}\n");
+        let paths: Vec<String> = outputs(&s, &takes, &[]).into_iter().map(|p| p.0).collect();
+        assert_eq!(paths, vec!["voice/scripts/01-a.txt", "voice/scripts/_by_actor/abe.txt", "voice/manifest.json", "harness/scenarios/story-01-a.hw"]);
+        let status = status_lines(&s, &super::super::check::check(&s), &takes);
+        assert!(status.starts_with("01-a\tA\t") && status.trim_end().ends_with("\t3\t1\t6"), "{status}");
+    }
+}
