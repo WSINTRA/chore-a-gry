@@ -54,7 +54,6 @@ fn old_spot(g: &mut Gen, n: &Net, k: usize) {
     let pl = &n.layout.places[k];
     let (x, z) = (pl.x, pl.z);
     match pl.kind.as_str() {
-        "enginehouse" => places::moor_top(g, Kind::EngineHouse, x, z),
         "fair" => places::fair(g, x, z),
         "horses" => {
             for k in 0..3 {
