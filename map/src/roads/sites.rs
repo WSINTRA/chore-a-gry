@@ -27,7 +27,25 @@ pub(crate) struct Site {
     pub(crate) track: Track,
     /// It is moved onto the road furniture it stands on (`layout::snap_spots`).
     pub(crate) snap: Snap,
+    /// The surfaces its builder lays on its site higher than the site's paving (`Gen::top`
+    /// over `world::PAVE_Y`), which people stand on (`world::surface_y`): the builder lays each
+    /// from here, so that the ground stood on is the ground drawn.
+    pub(crate) raised: &'static [Raised],
 }
+
+/// A level of a site its builder lays draped over the land higher than the paving: a
+/// rectangle in the site's frame (`spots::local`: x along its front, z into it, the front at
+/// z = -half), standing `y` above the ground.
+pub(crate) struct Raised {
+    pub(crate) rect: (f32, f32, f32, f32),
+    pub(crate) y: f32,
+}
+
+/// The bus station's concourse: the island under its canopy, its paving 0.2 above the ground
+/// (`town/places/busstation.rs`).
+pub(crate) const CONCOURSE: Raised = Raised { rect: (-26.0, 1.0, 26.0, 9.0), y: 0.2 };
+/// A pub's bowling green, its turf 0.17 above the ground (`town/pubs.rs`).
+pub(crate) const BOWLING_GREEN: Raised = Raised { rect: (-25.0, 6.0, 7.0, 27.0), y: 0.17 };
 
 /// Whether, and how, a track is laid from a place to the nearest road (`layout::tracks`).
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -45,7 +63,7 @@ pub const STADIUM_HALF: f32 = 52.0;
 
 impl Site {
     /// A kind with no site: a name on the map, or something built at its point.
-    pub(crate) const NAME: Site = Site { name: "", half: 0.0, square: true, unpaved: false, resite: true, track: Track::None, snap: Snap::None };
+    pub(crate) const NAME: Site = Site { name: "", half: 0.0, square: true, unpaved: false, resite: true, track: Track::None, snap: Snap::None, raised: &[] };
     /// A kind with a 64 m site square to the map, paved round what is built on it.
     pub(crate) const SITE: Site = Site { half: 32.0, ..Site::NAME };
     /// A kind with a 64 m site that faces its road at any angle.
@@ -56,14 +74,14 @@ impl Site {
 pub(crate) const SITES: &[Site] = &[
     Site { name: "church", ..Site::FREE_SITE },
     Site { name: "market", ..Site::FREE_SITE },
-    Site { name: "busstation", ..Site::FREE_SITE },
+    Site { name: "busstation", raised: &[CONCOURSE], ..Site::FREE_SITE },
     Site { name: "scrapyard", ..Site::FREE_SITE },
     Site { name: "football", half: STADIUM_HALF, ..Site::FREE_SITE },
     Site { name: "allotments", ..Site::FREE_SITE },
     Site { name: "cemetery", ..Site::FREE_SITE },
     Site { name: "school", ..Site::FREE_SITE },
     Site { name: "field", ..Site::FREE_SITE },
-    Site { name: "pub", ..Site::FREE_SITE },
+    Site { name: "pub", raised: &[BOWLING_GREEN], ..Site::FREE_SITE },
     Site { name: "postoffice", ..Site::FREE_SITE },
     Site { name: "chippy", ..Site::FREE_SITE },
     Site { name: "shops", ..Site::FREE_SITE },

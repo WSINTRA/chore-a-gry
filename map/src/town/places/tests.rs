@@ -349,3 +349,88 @@ fn allotments_planting_is_cheap() {
     assert!(tris[0] < plots * 3500, "{tris:?}");
     assert!(tris[1] * 3 < tris[0] && tris[2] * 3 < tris[1], "{tris:?}");
 }
+
+/// The highest surface of atlas `t` a tile draws over a point, if any.
+fn drawn_y(parts: &crate::meshgen::Parts, t: usize, x: f32, z: f32) -> Option<f32> {
+    let mut best: Option<f32> = None;
+    for (_, g) in parts.tex.iter().filter(|(k, _)| *k == t) {
+        for tri in &g.t {
+            let [a, b, c] = tri.0.map(|i| g.v[i as usize].position);
+            let det = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z);
+            if det.abs() < 1e-9 {
+                continue;
+            }
+            let s = ((x - a.x) * (c.z - a.z) - (c.x - a.x) * (z - a.z)) / det;
+            let u = ((b.x - a.x) * (z - a.z) - (x - a.x) * (b.z - a.z)) / det;
+            if s >= -1e-4 && u >= -1e-4 && s + u <= 1.0 + 1e-4 {
+                let y = a.y + (b.y - a.y) * s + (c.y - a.y) * u;
+                best = Some(best.map_or(y, |b: f32| b.max(y)));
+            }
+        }
+    }
+    best
+}
+
+/// A person stood on the bus station's concourse stands on its paving, not 0.1 m in it: the
+/// height people are put at there (`world::surface_y`) is the paving the tile draws under them,
+/// 0.2 above the ground, along the whole island as the ground falls; down on the apron, the
+/// apron's height.
+#[test]
+fn a_person_on_the_bus_station_concourse_stands_on_its_paving() {
+    use crate::world::{ground_y, surface_y};
+    let n = crate::roads::net();
+    let pl = n.layout.places.iter().find(|p| p.kind == "busstation").expect("no bus station");
+    let mut tiles = std::collections::HashMap::new();
+    for (lx, lz) in [(-24.0f32, 2.0f32), (-12.0, 5.0), (0.0, 5.0), (12.0, 8.0), (24.0, 3.0)] {
+        let [x, z] = crate::roads::spots::local(pl, lx, lz);
+        let parts = tiles.entry(crate::grid::cell_of(x, z)).or_insert_with_key(|&(ci, cj)| crate::town::gen_cell(ci, cj).1);
+        let drawn = drawn_y(parts, crate::tex::T_PAVE, x, z).expect("no paving drawn on the concourse");
+        let stood = surface_y(x, z);
+        println!("concourse at {x:.1}, {z:.1}: ground {:.3} paving {drawn:.3} stood {stood:.3}", ground_y(x, z));
+        assert!((stood - ground_y(x, z) - 0.2).abs() < 1e-3, "at {x:.1}, {z:.1}: stood {:.3} above the ground", stood - ground_y(x, z));
+        assert!((stood - drawn).abs() < 0.02, "at {x:.1}, {z:.1}: stood {stood:.3}, the paving drawn at {drawn:.3}");
+    }
+    // in front of it, on the apron where the buses stand
+    let [x, z] = crate::roads::spots::local(pl, 0.0, -6.0);
+    assert!((surface_y(x, z) - ground_y(x, z) - crate::world::PAVE_Y).abs() < 1e-3);
+}
+
+/// Whatever a named place's builder lays on its site higher than the site's paving is stood
+/// on at that height: every surface (`Gen::top`) more than 5 cm over `PAVE_Y`, wherever it is
+/// off the roads, is `world::surface_y` there (declared in `roads::sites::Site::raised`).
+#[test]
+fn every_raised_surface_a_site_lays_is_stood_on() {
+    use crate::world::{ground_y, surface_y, PAVE_Y};
+    let n = crate::roads::net();
+    let (mut checked, mut raised) = (0, 0);
+    for (k, pl) in n.layout.places.iter().enumerate() {
+        let kind = super::place_kind(&pl.kind);
+        let Some(build) = kind.build else { continue };
+        if pl.half <= 0.0 || kind.site().unpaved {
+            continue;
+        }
+        let (ci, cj) = crate::grid::cell_of(pl.x, pl.z);
+        let mut g = crate::town::new_gen(ci, cj, crate::world::cell_kind(ci, cj));
+        g.site = Some(crate::town::sitepave::SiteClip::new(n, pl));
+        build(&mut g, n, &super::At::new(n, k));
+        let sc = g.site.take().unwrap();
+        checked += 1;
+        for (q, y) in sc.laid.iter().filter(|(_, y)| *y > PAVE_Y + 0.05) {
+            raised += 1;
+            for i in 1..8 {
+                for j in 1..8 {
+                    let (a, b) = (i as f32 / 8.0, j as f32 / 8.0);
+                    let x = (q[0].0 * (1.0 - a) + q[1].0 * a) * (1.0 - b) + (q[3].0 * (1.0 - a) + q[2].0 * a) * b;
+                    let z = (q[0].1 * (1.0 - a) + q[1].1 * a) * (1.0 - b) + (q[3].1 * (1.0 - a) + q[2].1 * a) * b;
+                    if n.surface(x, z).0 != crate::roads::Surface::Off {
+                        continue;
+                    }
+                    let up = surface_y(x, z) - ground_y(x, z);
+                    assert!(up >= y - 1e-3, "{} ({}): a surface laid {y} above the ground at {x:.1}, {z:.1}, stood on {up:.3} above it", pl.name, pl.kind);
+                }
+            }
+        }
+    }
+    println!("{checked} sites built, {raised} raised surfaces");
+    assert!(checked > 10 && raised >= 2);
+}

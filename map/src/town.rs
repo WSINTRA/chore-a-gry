@@ -486,6 +486,8 @@ impl Gen {
         // on a named place's site: kept (the site is paved round it), and where a road comes
         // onto the site, laid only off it (`sitepave`)
         if let Some(mut sc) = self.site.take() {
+            #[cfg(test)]
+            sc.laid.push(([(x0, z0), (x1, z0), (x1, z1), (x0, z1)].map(|(x, z)| f.p(x, z)), y));
             let r = sc.local_rect(f, x0, z0, x1, z1);
             if let Some(r) = r {
                 sc.tops.push(r);

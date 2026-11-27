@@ -145,15 +145,36 @@ pub fn surface_y(x: f32, z: f32) -> f32 {
         (Surface::Pavement, _) => gy + PAVE_Y,
         (Surface::Verge, Some(h)) if n.edges[h.edge as usize].class == Class::Estate => gy + PAVE_Y,
         (Surface::Median, _) => gy + 0.16,
-        (Surface::Off, _) => {
-            if on_paved_site(x, z) {
-                gy + PAVE_Y
-            } else {
-                gy
-            }
-        }
+        (Surface::Off, _) => gy + site_rise(x, z),
         _ => gy,
     }
+}
+
+/// How far above the land people stand at a point off the roads on a named place's site: on
+/// the highest raised level its builder lays there (`roads::sites::Site::raised`: the bus
+/// station's concourse, a pub's bowling green), else on its paving (`PAVE_Y`) if it is paved;
+/// 0 off every site.
+fn site_rise(x: f32, z: f32) -> f32 {
+    let mut rise = 0.0f32;
+    for p in crate::roads::net().layout.places.iter().filter(|p| p.half > 0.0) {
+        let (dx, dz) = (x - p.x, z - p.z);
+        // in the site's frame (`roads::spots::local`): x along its front, z into it
+        let (lx, lz) = (dz * p.face[0] - dx * p.face[1], -(dx * p.face[0] + dz * p.face[1]));
+        if lx.abs() >= p.half || lz.abs() >= p.half {
+            continue;
+        }
+        let site = crate::roads::sites::site(&p.kind);
+        if !site.unpaved {
+            rise = rise.max(PAVE_Y);
+        }
+        for r in site.raised {
+            let (x0, z0, x1, z1) = r.rect;
+            if lx > x0 && lx < x1 && lz > z0 && lz < z1 {
+                rise = rise.max(r.y);
+            }
+        }
+    }
+    rise
 }
 
 /// On the square of a named place's paved site. `town::graph::site_paving` paves all of it, or
