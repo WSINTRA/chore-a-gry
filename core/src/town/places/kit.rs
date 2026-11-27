@@ -5,6 +5,11 @@
 use super::*;
 use crate::roads::layout::Place;
 
+/// The far map's boxes' colours (`SiteKit::far_box`): stone, brick and slate.
+pub(in crate::town) const FAR_STONE: u32 = 0x8a857a;
+pub(in crate::town) const FAR_BRICK: u32 = 0x8a5a48;
+pub(in crate::town) const FAR_SLATE: u32 = 0x4a4e55;
+
 /// The shared pieces of a site's builder (associated functions only).
 pub(in crate::town) struct SiteKit;
 

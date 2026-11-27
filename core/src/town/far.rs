@@ -214,11 +214,6 @@ fn old_far(out: &mut FarCell, pl: &roads::layout::Place) {
             let (x, z) = (pl.x - 6.0, pl.z - 4.0);
             far::col(&mut out.hard, 0x6a7a6a).prism(&tr(x, ground_y(x, z), z), 12.0, 12.0, 12.0, 12, false);
         }
-        "church" => {
-            site_box(&mut out.soft, &f, (-8.0, -2.0, 16.0, 10.0), 11.0, STONE);
-            site_box(&mut out.soft, &f, (16.0, 0.5, 22.0, 7.5), 8.0, STONE);
-            site_box(&mut out.soft, &f, (-14.0, 1.0, -8.0, 7.0), 19.0, STONE);
-        }
         "market" => {
             site_box(&mut out.soft, &f, (-24.0, 20.5, 24.0, 30.5), 9.6, BRICK);
             site_box(&mut out.soft, &f, (-31.0, -24.0, -21.0, 18.0), 9.6, BRICK);
