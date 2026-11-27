@@ -206,6 +206,9 @@ pub struct Scram {
     pub(crate) barks: u32,
     /// Lads put on and taken off within 80 m in view (the harness's `scram_pops`: none).
     pub(crate) pops: u32,
+    /// The last time he got on or off a bike: which, where it stood then, and how
+    /// (`moto::Mount::key`): the harness's `moto_mount` and `moto_shift`.
+    pub(crate) mount: Option<(u32, f32, f32, &'static str)>,
     t: f32,
 }
 
@@ -705,6 +708,22 @@ impl Sim {
                 let col = MOTO_COLORS[n(1, 0.0) as usize % MOTO_COLORS.len()];
                 self.spawn_car(CarKind::Moto, x + h.sin() * 3.0, z + h.cos() * 3.0, h + 1.4, col);
             }
+            // `moto put <x> <z> <heading> [colour]`: a bike stood at a point, on its stand
+            "put" if args.len() >= 4 => {
+                let col = MOTO_COLORS[n(4, 0.0) as usize % MOTO_COLORS.len()];
+                self.spawn_car(CarKind::Moto, n(1, 0.0), n(2, 0.0), n(3, 0.0), col);
+            }
+            // `moto at <right> <ahead>`: him stood that far from the nearest bike nobody is on
+            // (metres to its right and ahead of its middle), facing it
+            "at" if args.len() >= 3 => {
+                let (px, pz) = (self.player.x, self.player.z);
+                let Some(c) = self.cars.iter().filter(|c| c.is_moto() && c.driver == Driver::None).min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz))) else { return crate::js::error("moto at: no bike") };
+                let (cx, cz) = (c.x, c.z);
+                let (x, z) = c.local(n(1, 0.0), n(2, 0.0));
+                let h = (cx - x).atan2(cz - z);
+                self.stand(x, z, h);
+                self.cam.yaw = h;
+            }
             // `moto ride [colour]`: a bike under him, facing his way, and him on it at once
             "ride" => {
                 let (h, x, z) = (self.player.heading, self.player.x, self.player.z);
@@ -742,7 +761,7 @@ impl Sim {
                     self.cars[i].knock = n(1, 9.0);
                 }
             }
-            w => crate::js::error(&format!("moto: unknown \"{w}\"")),
+            w => crate::js::error(&format!("moto: unknown \"{w}\" (or too few numbers)")),
         }
     }
 
@@ -753,9 +772,11 @@ impl Sim {
         let near_rec = recs().iter().enumerate().map(|(k, r)| (k, (r.x - px).hypot(r.z - pz))).min_by(|a, b| a.1.total_cmp(&b.1));
         let bikes = self.cars.iter().filter(|c| c.is_moto());
         let near = bikes.clone().filter(|c| Some(c.id) != self.player.car).map(|c| (c.x - px).hypot(c.z - pz)).fold(-1.0f32, |m, d| if m < 0.0 || d < m { d } else { m });
+        // (the bike he last got on or off, and where it stood then)
+        let mounted = self.scram.mount.and_then(|(id, x, z, _)| self.car_index(id).map(|i| (&self.cars[i], x, z)));
         let nearest_rider = self.scram.riders.iter().min_by(|a, b| self.dist_to(a.id, px, pz).total_cmp(&self.dist_to(b.id, px, pz)));
         format!(
-            ",\"moto_on\":{},\"moto_kmh\":{:.0},\"moto_lean\":{:.1},\"moto_wheelie\":{:.1},\"moto_soft\":{},\"moto_thrown\":{},\"moto_near\":{:.1},\"motos\":{},\"moto_parked\":{},\"moto_down\":{},\"car_soft\":{},\"scram_rec\":\"{}\",\"scram_rec_dist\":{:.0},\"scram_riders\":{},\"scram_mode\":\"{}\",\"scram_moving\":{},\"scram_off\":{},\"scram_angry\":{},\"scram_bark\":\"{}\",\"scram_barks\":{},\"scram_pops\":{},\"dumps_gone\":{}",
+            ",\"moto_on\":{},\"moto_kmh\":{:.0},\"moto_lean\":{:.1},\"moto_wheelie\":{:.1},\"moto_soft\":{},\"moto_thrown\":{},\"moto_near\":{:.1},\"motos\":{},\"moto_parked\":{},\"moto_down\":{},\"car_soft\":{},\"scram_rec\":\"{}\",\"scram_rec_dist\":{:.0},\"scram_riders\":{},\"scram_mode\":\"{}\",\"scram_moving\":{},\"scram_off\":{},\"scram_angry\":{},\"scram_bark\":\"{}\",\"scram_barks\":{},\"scram_pops\":{},\"dumps_gone\":{},\"moto_lock\":{:.1},\"moto_mount\":\"{}\",\"moto_shift\":{:.2},\"moto_mount_lean\":{:.1}",
             mine.is_some(),
             mine.map_or(0.0, |c| c.speed() * 3.6),
             mine.map_or(0.0, |c| c.lean.to_degrees()),
@@ -778,13 +799,17 @@ impl Sim {
             self.scram.barks,
             self.scram.pops,
             self.scram.dumps.iter().filter(|d| d.1).count(),
+            mine.map_or(0.0, |c| c.lock.to_degrees()),
+            self.scram.mount.map_or("", |m| m.3),
+            mounted.map_or(-1.0, |(c, x, z)| (c.x - x).hypot(c.z - z)),
+            mounted.map_or(0.0, |(c, _, _)| c.lean.to_degrees()),
         )
     }
 }
 
 /// The snapshot fields the scramblers add.
 pub(crate) const SNAPSHOT_KEYS: &[&str] = &[
-    "moto_on", "moto_kmh", "moto_lean", "moto_wheelie", "moto_soft", "moto_thrown", "moto_near", "motos", "moto_parked", "moto_down", "car_soft", "scram_rec", "scram_rec_dist", "scram_riders", "scram_mode", "scram_moving", "scram_off", "scram_angry", "scram_bark", "scram_barks", "scram_pops", "dumps_gone",
+    "moto_on", "moto_kmh", "moto_lean", "moto_wheelie", "moto_soft", "moto_thrown", "moto_near", "motos", "moto_parked", "moto_down", "car_soft", "scram_rec", "scram_rec_dist", "scram_riders", "scram_mode", "scram_moving", "scram_off", "scram_angry", "scram_bark", "scram_barks", "scram_pops", "dumps_gone", "moto_lock", "moto_mount", "moto_shift", "moto_mount_lean",
 ];
 
 /// The shell's handle on the bikes and the lads (`feature::Feature`).

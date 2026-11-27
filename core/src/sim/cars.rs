@@ -256,6 +256,13 @@ pub struct Car {
     // --- the scrambler only (`sim/moto.rs`) ---
     /// Leaned over, radians, positive to its left (into a turn the way `yaw_rate` is positive).
     pub(crate) lean: f32,
+    /// How fast it is leaning over, radians a second.
+    pub(crate) lean_v: f32,
+    /// The bars turned, radians to its left (the front wheel's angle).
+    pub(crate) lock: f32,
+    /// Held upright off its side stand by somebody getting on or off it, 0..1 (set while they
+    /// do, fading once they are done: `sim/moto/mount.rs`).
+    pub(crate) held_up: f32,
     /// Its front up off the ground (a wheelie), radians.
     pub(crate) pitch: f32,
     /// Down on its side, 0..1 (dropped when its rider came off); picked up when somebody gets on.

@@ -1,7 +1,7 @@
-# A scrambler ridden (core/src/sim/moto.rs, render/motos.rs): across Carr Lane Rec at half seven in the morning (before the lads are out), flat out on the grass (soft, barely slowed), leaned into a left and a right, a wheelie; then on Garth Road (on the road, quicker still), braked to a stop and got off (it stands on its side stand); got on again and thrown off by a hard knock (in a heap, the bike down); and the bike left behind the lock-ups off Beck Drive.
+# A scrambler ridden (core/src/sim/moto.rs, render/motos.rs): across Carr Lane Rec at half seven in the morning (before the lads are out), flat out on the grass (soft, barely slowed), leaned well into a left off the throttle within half a second (the bars hardly turned at speed) and a right on it, a wheelie; then on Garth Road (on the road, quicker still), braked to a stop and got off (it stands on its side stand); got on again and thrown off by a hard knock (in a heap, the bike down); and the bike left behind the lock-ups off Beck Drive.
 hud on
 time 7.5
-tp -695 25 3.1416
+tp -672 25 3.1416
 moto ride 0
 wait 0.5
 expect moto_on == true
@@ -15,17 +15,23 @@ shot grass-flat-out
 # (off the throttle into the turns, or the rec runs out)
 key w up
 key a down
-wait 0.9
+wait 0.45
+expect moto_lean > 20
+expect moto_lock > 0
+expect moto_lock < 10
+wait 0.45
 state lean-left
-expect moto_lean > 12
+expect moto_lean > 25
 shot lean-left
 key a up
 key d down
+key w down
 wait 1.1
 state lean-right
 expect moto_lean < -12
 shot lean-right
 key d up
+key w up
 key s down
 until moto_kmh < 12 4
 key s up
@@ -50,6 +56,12 @@ key w up
 key s down
 until moto_kmh < 2 6
 key s up
+# stood, the bars turned well over (the front wheel with them), a foot down
+key a down
+wait 0.4
+expect moto_lock > 25
+shot bars-over
+key a up
 wait 0.5
 tap f
 wait 2
