@@ -1,4 +1,4 @@
-# The townsfolk (assets/PEOPLE.md, `meshgen::FOLK`): the pensioner with her tartan trolley, the mum with the pram, the postman, the woman in the headscarf with her shopping, the goth girl with her Walkman, each close and walking; the town centre's mix at midday; the busker in Skelby Market Place by day (close, and wide in the square) heard near and not across the square; the square at dusk once he has packed up and gone
+# The townsfolk (assets/PEOPLE.md, `look::FolkId`): the pensioner with her tartan trolley, the mum with the pram, the postman, the woman in the headscarf with her shopping, the goth girl with her Walkman, each close and walking; the town centre's mix at midday; the busker in Skelby Market Place by day (close, and wide in the square) heard near and not across the square; the square at dusk once he has packed up and gone
 hud off
 time 11.5
 street high street

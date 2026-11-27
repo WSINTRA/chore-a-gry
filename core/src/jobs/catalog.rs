@@ -733,7 +733,7 @@ fn job_lift(j: &mut Job, origin: (f32, f32), seed: u32, _tier: usize, bonus: f32
     j.cond_rate = 3.0;
     j.cond_from = 1;
     j.heat_drain = 7.0;
-    j.rider = Some(Rider { x: origin.0, z: origin.1, heading: 0.0, phase: 0.0, speed: 0.0, look: hash(seed as i32, 9, 31) % 10, state: RiderState::Wait, t: 0.0 });
+    j.rider = Some(Rider { x: origin.0, z: origin.1, heading: 0.0, phase: 0.0, speed: 0.0, look: crate::look::Look::Town(hash(seed as i32, 9, 31) % 10), state: RiderState::Wait, t: 0.0 });
     j.pay = ((14.0 + j.dist / 13.0) * bonus) as i64;
     j.rep = 5;
     Some(())
@@ -937,7 +937,7 @@ fn job_match(j: &mut Job, origin: (f32, f32), seed: u32, _tier: usize, bonus: f3
     j.cond_rate = 3.0;
     j.cond_from = 1;
     j.heat_drain = 7.0;
-    j.rider = Some(Rider { x: origin.0, z: origin.1, heading: 0.0, phase: 0.0, speed: 0.0, look: [2, 3, 2, 3, 0, 8][(hash(seed as i32, 9, 31) % 6) as usize], state: RiderState::Wait, t: 0.0 });
+    j.rider = Some(Rider { x: origin.0, z: origin.1, heading: 0.0, phase: 0.0, speed: 0.0, look: crate::look::Look::Town([2, 3, 2, 3, 0, 8][(hash(seed as i32, 9, 31) % 6) as usize]), state: RiderState::Wait, t: 0.0 });
     j.pay = ((20.0 + j.dist / 10.0) * bonus) as i64;
     j.rep = 6;
     Some(())

@@ -298,7 +298,7 @@ builds and bakes; the user's own Blender (9876) only when they should see the re
   without maps at all (`prop_beacon`) is listed in `webgpu/src/mats.rs` `maps_name`.
 - Game side: `core/src/meshgen.rs` (`parse_hwm`, the `shipped!` list, sorted by name, that becomes
   `MODEL_FILES` and gives each model its atlas, the texture of the same name; `*_models()`,
-  `car_info`, `split_glass`; the person and prop files by kind, `PERSON_FILES`, `PROP_FILES`),
+  `car_info`, `split_glass`; the prop files by kind, `PROP_FILES`; the person models are the rows of `core/src/look.rs` `PEOPLE`),
   `core/src/tex.rs` (`tex::shipped_png`; a coat that shares a model's mesh is a line of its own in
   the texture table, `textures!`), placement in `town.rs` (`Gen::model0` for fixed
   scenery), moving parts in `render.rs`. The WebGL client compiles the files in (core features
@@ -380,7 +380,7 @@ In a plain `tp x z heading` shot the follow camera may not end up looking along 
 The core (`core/src/`):
 
 - `models.rs` - the joints every character shares, the four weapon shapes (`weapon_geo`), the windbreak
-- `render.rs` - poses the scene description (`gfx.rs`): cars (`car_surf`, `build_car`: tinted paint, wheels, doors, lamps, roof lights, wrecks, the simple far form), people (`person_surf`, `ped_model`, `build_human`: rigid parts or one skinned mesh on the same part nodes, `pose_human`: walk/aim/sit animation, `pose_helpers`: the skin's joint bones, `seated_gait`: at the wheel), `board_pose` (getting in and out), the passenger of a lift, loads on a roof (`sync_load`), job markers (`build_marker`), `sync_trap`, `pose_ragdoll`, particles, the far terrain
+- `render.rs` - poses the scene description (`gfx.rs`): cars (`car_surf`, `build_car`: tinted paint, wheels, doors, lamps, roof lights, wrecks, the simple far form), people (`person_surf`, `look_surf` (the model and size of a `look::Look`), `build_human`: rigid parts or one skinned mesh on the same part nodes, `pose_human`: walk/aim/sit animation, `pose_helpers`: the skin's joint bones, `seated_gait`: at the wheel), `board_pose` (getting in and out), the passenger of a lift, loads on a roof (`sync_load`), job markers (`build_marker`), `sync_trap`, `pose_ragdoll`, particles, the far terrain
 - `beasts.rs` - the animals' nodes and gaits: `animate_horse` (graze, walk, trot, canter), `animate_dog`, `animate_hare`, the harness
 - `animals.rs` - simulation of horses on greens and in fields and of the coursing, `find_place`, and their tests
 - `roads.rs`, `roads/*.rs` + `core/map/network.txt` (`core/MAP.md`) - the road network: the graph, its district generators and plots (`layout.rs`, `patterns.rs`), the ground graded to it and its bridges (`ground.rs`), points beside the roads for whatever needs somewhere to be (`spots.rs`), the map pictures (`picture.rs`)

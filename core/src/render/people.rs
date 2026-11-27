@@ -68,7 +68,7 @@ pub(super) struct HumanGfx {
     /// Skeleton v2's trunk and feet, when the file has them (`assets/MAPS.md`).
     pub(super) trunk: Option<Trunk>,
     /// How much of `HUNCH` this one carries: 1 for the player, each townsperson their own
-    /// (`look_hunch`).
+    /// (`Look::hunch`).
     pub(super) hunch: f32,
     /// What one of the townsfolk carries (`folk.rs`), and the busker's nod: the seconds since he
     /// last nodded, and until he may again.
@@ -169,12 +169,6 @@ impl HumanGfx {
         self.hunch = hunch;
         self
     }
-}
-
-/// How stooped a townsperson of this look stands, from upright (0) to a little more than the
-/// player (1.2): fixed for a look, so the same person always carries themselves the same way.
-pub(super) fn look_hunch(look: u32) -> f32 {
-    (look.wrapping_mul(2654435761) >> 16) as f32 % 13.0 / 10.0
 }
 
 /// The bones of skeleton v2 (`assets/hwm.py` `HumanSkeleton`): the back in four above the pelvis
@@ -279,27 +273,6 @@ pub(super) fn person_surf(models: &[Model], bones: &[Bone], tex: Mat, guns: Vec<
         hand: Some(s("hand_r")),
         skin: None,
     }
-}
-
-/// Which model a pedestrian look is, and how tall they stand. There are ten models; the look
-/// also picks one of eight heights so that two of the same do not match.
-pub(super) fn ped_model(look: u32) -> (usize, f32) {
-    // one of the townsfolk (`sim::folk_look`), at one of eight heights; the pensioner a little
-    // smaller than the other women
-    if let Some(k) = crate::sim::folk_of(look) {
-        let m = meshgen::PERSON_FOLK + k;
-        let vary = 0.965 + 0.01 * ((look >> 8) % 8) as f32;
-        let base = if k == meshgen::FOLK_PENSIONER { 0.90 } else if meshgen::PERSON_WOMEN.contains(&m) { 0.93 } else { 1.0 };
-        return (m, base * vary);
-    }
-    // one of the story's named people (`sim::NAMED_LOOK`): their own model, their own height
-    if look & crate::sim::NAMED_LOOK != 0 {
-        let m = meshgen::cast_person((look & 0xff) as usize % meshgen::CAST_MODELS.len());
-        return (m, if meshgen::PERSON_WOMEN.contains(&m) { 0.93 } else { 1.0 });
-    }
-    let m = (look % 10) as usize;
-    let vary = 0.965 + 0.01 * ((look / 10) % 8) as f32;
-    (m, if meshgen::PERSON_WOMEN.contains(&m) { 0.93 * vary } else { vary })
 }
 
 pub(super) fn build_human(scene: &mut Scene, hs: &HumanSurf, scale: f32) -> HumanGfx {
@@ -1232,31 +1205,22 @@ pub(super) fn pose_ragdoll(scene: &mut Scene, g: &HumanGfx, rd: &Ragdoll, armed:
 }
 
 impl Render {
+    /// Person model `model` (`look::PEOPLE`), with the gun its row holds (the bobbies' pistol,
+    /// armed response's SMG).
     pub(super) fn person(&mut self, model: usize) -> HumanSurf {
         let (mats, guns) = (&self.mats, &self.gun_surf);
         self.human_surf
             .entry(model)
             .or_insert_with(|| {
-                // the bobbies carry a pistol, armed response an SMG
-                let held = if model == meshgen::PERSON_ARMED { vec![1] } else if (meshgen::PERSON_BOBBY..meshgen::PERSON_COUNT).contains(&model) { vec![0] } else { vec![] };
-                person_surf(meshgen::person_models(model), meshgen::person_bones(model), mats.tex[meshgen::person_tex(model)], held.into_iter().map(|w| (w, (guns[w].clone(), mats.solid))).collect())
+                let held = crate::look::PEOPLE[model].gun.map(|w| (w, (guns[w].clone(), mats.solid)));
+                person_surf(meshgen::person_models(model), meshgen::person_bones(model), mats.tex[meshgen::person_tex(model)], held.into_iter().collect())
             })
             .clone()
     }
 
-    /// The model and size of a pedestrian look.
-    pub(super) fn ped_surf(&mut self, look: u32) -> (HumanSurf, f32) {
-        let (m, scale) = ped_model(look);
-        (self.person(m), scale)
-    }
-
-    /// The model and size of a character of the simulation.
-    pub(super) fn human_surf(&mut self, kind: HKind, look: u32) -> (HumanSurf, f32) {
-        match kind {
-            HKind::Ped => self.ped_surf(look),
-            HKind::Cop => (self.person(meshgen::PERSON_BOBBY + (look % 2) as usize), 0.98 + 0.015 * ((look / 2) % 5) as f32),
-            HKind::Swat => (self.person(meshgen::PERSON_ARMED), 1.0 + 0.01 * (look % 5) as f32),
-        }
+    /// The model and size of a look.
+    pub(super) fn look_surf(&mut self, look: Look) -> (HumanSurf, f32) {
+        (self.person(look.person()), look.size())
     }
 }
 
@@ -1269,10 +1233,8 @@ impl Render {
         for h in &sim.humans {
             seen.insert(h.id);
             if !self.humans.contains_key(&h.id) {
-                let (hs, size) = self.human_surf(h.kind, h.look);
-                // (the busker stands up straight to play)
-                let hunch = if crate::sim::folk_of(h.look) == Some(meshgen::FOLK_BUSKER) { 0.2 } else { look_hunch(h.look) };
-                let mut g = build_human(scene, &hs, size).with_hunch(hunch);
+                let (hs, size) = self.look_surf(h.look);
+                let mut g = build_human(scene, &hs, size).with_hunch(h.look.hunch());
                 if h.kind == HKind::Ped {
                     self.dress_folk(scene, &mut g, h.look);
                     if h.scarf {
@@ -1345,8 +1307,8 @@ impl Render {
                     }
                 }
                 if self.rider.is_none() {
-                    let (hs, size) = self.ped_surf(r.look);
-                    self.rider = Some((r.look, build_human(scene, &hs, size).with_hunch(look_hunch(r.look))));
+                    let (hs, size) = self.look_surf(r.look);
+                    self.rider = Some((r.look, build_human(scene, &hs, size).with_hunch(r.look.hunch())));
                 }
                 let car = r.car.and_then(|id| sim.cars.iter().find(|c| c.id == id));
                 let g = &mut self.rider.as_mut().unwrap().1;
@@ -1384,7 +1346,7 @@ impl Render {
     /// PLAY-AS HOOK: the player drawn as whom he is now (`Player::look`): Ladjo's model, or a
     /// story character's own on the same rig, with the same things to hold. The one he was is
     /// hidden and kept for when he is that one again.
-    fn play_look(&mut self, scene: &mut Scene, look: Option<u32>) {
+    fn play_look(&mut self, scene: &mut Scene, look: Option<CastId>) {
         if look == self.player_look {
             return;
         }
@@ -1393,8 +1355,8 @@ impl Render {
             None => {
                 let held: Vec<(usize, Surf)> = self.gun_surf.iter().enumerate().map(|(w, m)| (w, (m.clone(), self.mats.solid))).chain(std::iter::once((crate::models::RECEIVER, (crate::models::receiver_geo().build(), self.mats.solid)))).collect();
                 let (models, bones, tex, scale) = match look {
-                    Some(l) => {
-                        let (m, scale) = ped_model(l);
+                    Some(c) => {
+                        let (m, scale) = (c.person(), Look::Cast(c).size());
                         (meshgen::person_models(m), meshgen::person_bones(m), self.mats.tex[meshgen::person_tex(m)], scale)
                     }
                     None => (meshgen::player_models(), meshgen::player_bones(), self.mats.tex[crate::tex::T_PLAYER], 1.0),

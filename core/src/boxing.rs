@@ -133,19 +133,20 @@ pub(crate) struct StyleSpec {
     pub(crate) block: f32,
     /// Knockdowns he gets up from in a fair fight before he stays down.
     pub(crate) ups: u8,
-    /// The townsperson model he is (`render::ped_model`).
-    pub(crate) look: u32,
+    /// The townsperson he is (a town model and height, `Look::town`).
+    pub(crate) look: crate::look::Look,
 }
 
 impl Style {
     pub(crate) fn spec(self) -> StyleSpec {
+        use crate::look::Look;
         match self {
-            Style::Brawler => StyleSpec { name: "brawler", speed: 2.3, think: 0.34, range: 1.0, hurt: 1.0, power: 1.1, pace: 1.0, cost: 1.35, slip: 0.05, block: 0.3, ups: 1, look: 8 },
-            Style::Boxer => StyleSpec { name: "boxer", speed: 2.5, think: 0.22, range: 1.22, hurt: 0.95, power: 0.95, pace: 0.92, cost: 0.85, slip: 0.5, block: 0.35, ups: 1, look: 3 },
-            Style::BigLad => StyleSpec { name: "big lad", speed: 1.7, think: 0.45, range: 1.05, hurt: 0.55, power: 1.45, pace: 1.28, cost: 1.1, slip: 0.0, block: 0.5, ups: 2, look: 77 },
-            Style::Coward => StyleSpec { name: "coward", speed: 2.6, think: 0.3, range: 1.5, hurt: 1.3, power: 0.8, pace: 1.0, cost: 1.0, slip: 0.1, block: 0.6, ups: 0, look: 0 },
-            Style::Ladjo => StyleSpec { name: "ladjo", speed: 2.5, think: 0.2, range: 1.15, hurt: 0.8, power: 1.1, pace: 0.95, cost: 0.9, slip: 0.3, block: 0.4, ups: 2, look: 0 },
-            Style::Bystander => StyleSpec { name: "bystander", speed: 2.0, think: 0.5, range: 2.0, hurt: 1.6, power: 0.6, pace: 1.1, cost: 1.0, slip: 0.0, block: 0.2, ups: 0, look: 0 },
+            Style::Brawler => StyleSpec { name: "brawler", speed: 2.3, think: 0.34, range: 1.0, hurt: 1.0, power: 1.1, pace: 1.0, cost: 1.35, slip: 0.05, block: 0.3, ups: 1, look: Look::town(8, 0) },
+            Style::Boxer => StyleSpec { name: "boxer", speed: 2.5, think: 0.22, range: 1.22, hurt: 0.95, power: 0.95, pace: 0.92, cost: 0.85, slip: 0.5, block: 0.35, ups: 1, look: Look::town(3, 0) },
+            Style::BigLad => StyleSpec { name: "big lad", speed: 1.7, think: 0.45, range: 1.05, hurt: 0.55, power: 1.45, pace: 1.28, cost: 1.1, slip: 0.0, block: 0.5, ups: 2, look: Look::town(7, 7) },
+            Style::Coward => StyleSpec { name: "coward", speed: 2.6, think: 0.3, range: 1.5, hurt: 1.3, power: 0.8, pace: 1.0, cost: 1.0, slip: 0.1, block: 0.6, ups: 0, look: Look::town(0, 0) },
+            Style::Ladjo => StyleSpec { name: "ladjo", speed: 2.5, think: 0.2, range: 1.15, hurt: 0.8, power: 1.1, pace: 0.95, cost: 0.9, slip: 0.3, block: 0.4, ups: 2, look: Look::town(0, 0) },
+            Style::Bystander => StyleSpec { name: "bystander", speed: 2.0, think: 0.5, range: 2.0, hurt: 1.6, power: 0.6, pace: 1.1, cost: 1.0, slip: 0.0, block: 0.2, ups: 0, look: Look::town(0, 0) },
         }
     }
     pub fn from_key(s: &str) -> Option<Style> {

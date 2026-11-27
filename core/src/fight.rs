@@ -9,7 +9,7 @@ use crate::boxing::{Fighter, Hit, Move, Style, RISE};
 use crate::ragdoll::fall::{self, Fall};
 use crate::crowd::{Act, Spot, Stay};
 use crate::math::{V3, v3};
-use crate::sim::{Fx, HKind, Human, Input, Phase, Prompt, Sim, Step};
+use crate::sim::{Fx, HKind, Human, Input, Look, Phase, Prompt, Sim, Step};
 use crate::math::lerp_angle;
 use crate::world::*;
 use std::f32::consts::PI;
@@ -1577,7 +1577,7 @@ impl Sim {
         let (rx, rz) = (x - uz * (RING - 1.0), z + ux * (RING - 1.0));
         let j = self.spawn_human(HKind::Ped, rx, rz);
         let h = &mut self.humans[j];
-        h.look = 27;
+        h.look = Look::town(7, 2);
         h.actor = true;
         h.y = ground_y(rx, rz);
         h.heading = (x - rx).atan2(z - rz);
@@ -1953,7 +1953,7 @@ impl Sim {
     pub fn spawn_fighter(&mut self, style: Style, x: f32, z: f32) -> usize {
         let i = self.spawn_human(HKind::Ped, x, z);
         let h = &mut self.humans[i];
-        h.look = style.spec().look + 10 * (h.id % 7);
+        h.look = style.spec().look.taller(h.id % 7);
         h.y = ground_y(x, z);
         h.node = None;
         h.heading = (self.player.x - x).atan2(self.player.z - z);
@@ -2062,7 +2062,7 @@ impl Sim {
                 }).unwrap_or(self.player.heading);
                 self.player.heading = h;
                 let i = self.spawn_human(HKind::Ped, x + h.sin() * 1.1, z + h.cos() * 1.1);
-                self.humans[i].look = num(1, 4.0) as u32;
+                self.humans[i].look = HKind::Ped.wear(num(1, 4.0) as u32);
                 self.humans[i].heading = h + PI;
                 let id = self.humans[i].id;
                 self.boxing.lock_on(id);

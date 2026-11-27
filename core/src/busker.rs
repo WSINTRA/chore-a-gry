@@ -108,7 +108,7 @@ mod tests {
         for _ in 0..(20 * 30) {
             s.step(&inp, 1.0 / 30.0);
         }
-        let busker = |s: &Sim| s.humans.iter().find(|h| crate::sim::folk_of(h.look) == Some(crate::meshgen::FOLK_BUSKER)).map(|h| (h.id, h.x, h.z));
+        let busker = |s: &Sim| s.humans.iter().find(|h| h.look.folk() == Some(crate::look::FolkId::Busker)).map(|h| (h.id, h.x, h.z));
         let (id, bx, bz) = busker(&s).expect("a busker in the market place");
         let (d, v, _) = heard(&s).expect("he is playing");
         assert!(d < 12.0 && v > 0.15, "near: {d:.1} m, {v:.2}");

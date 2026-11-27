@@ -74,9 +74,10 @@ pub(super) fn put_cast(run: &mut Run, sim: &mut Sim, k: usize, adopt: Option<u32
         Some(i) => i,
         None => {
             let (kind, look) = match kc.look {
-                Look::Cop(l) => (HKind::Cop, l),
-                Look::Ped(l) => (HKind::Ped, l),
-                _ => (HKind::Ped, 0),
+                Look::Wears(l @ crate::look::Look::Bobby(_)) => (HKind::Cop, l),
+                Look::Wears(l @ crate::look::Look::Armed(_)) => (HKind::Swat, l),
+                Look::Wears(l) => (HKind::Ped, l),
+                _ => (HKind::Ped, crate::look::Look::Town(0)),
             };
             let (sx, sz) = from.unwrap_or((x, z));
             let i = sim.spawn_human(kind, sx, sz);

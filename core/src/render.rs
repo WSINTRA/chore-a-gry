@@ -244,7 +244,7 @@ pub struct Render {
     /// the weapons, by shape (`models::weapon_geo`)
     gun_surf: Vec<Mesh>,
     /// whoever is being given a lift
-    rider: Option<(u32, HumanGfx)>,
+    rider: Option<(Look, HumanGfx)>,
     /// the bale in the player's arms
     bale: H,
     /// job markers: the whole thing and the beacon that turns in it
@@ -278,8 +278,8 @@ pub struct Render {
     player: HumanGfx,
     /// PLAY-AS HOOK: whom `player` is drawn as (`Player::look`), and the others built so far,
     /// hidden, by look (`render/people.rs`, `play_look`).
-    player_look: Option<u32>,
-    player_others: Vec<(Option<u32>, HumanGfx)>,
+    player_look: Option<CastId>,
+    player_others: Vec<(Option<CastId>, HumanGfx)>,
     props: HashMap<u32, H>,
     prop_surf: HashMap<(PropKind, u32), Surfs>,
     load_surf: HashMap<PropKind, Surfs>,
@@ -951,7 +951,7 @@ mod tests {
     #[test]
     fn every_shipped_character_builds_and_a_skinned_one_starts_on_its_bind_pose() {
         let mut all: Vec<(&[Model], &[Bone])> = vec![(meshgen::player_models(), meshgen::player_bones())];
-        all.extend((0..meshgen::PERSON_FOLK + meshgen::FOLK_COUNT).map(|i| (meshgen::person_models(i), meshgen::person_bones(i))));
+        all.extend((0..crate::look::PEOPLE.len()).map(|i| (meshgen::person_models(i), meshgen::person_bones(i))));
         for (i, (models, bones)) in all.into_iter().enumerate() {
             let hs = person_surf(models, bones, Mat::Solid, vec![]);
             let mut scene = Scene::new();
@@ -1070,7 +1070,7 @@ mod tests {
     }
 
     /// Every gesture of the story syntax, held or at its moments, on Ladjo and on each of the cast
-    /// (their own models on the shared rig, `meshgen::CAST_MODELS`): the forearms (elbow to the
+    /// (their own models on the shared rig, `look::CastId`): the forearms (elbow to the
     /// curled fingers) stay out of the chest and out of each other, and the fingers out of the
     /// head. Measured in the chest's rest frame (the trunk hunches and leans; the head stays
     /// level), against the shipped player's chest (0.145 m deep at the middle, 0.09 m at 0.15 m
@@ -1080,9 +1080,9 @@ mod tests {
     fn every_gesture_keeps_the_hands_out_of_the_body() {
         use crate::gesture::{body, once, GESTURES};
         let mut figures: Vec<(&str, &[Model], &[Bone])> = vec![("ladjo", meshgen::player_models(), meshgen::player_bones())];
-        for (i, name) in meshgen::CAST_MODELS.iter().enumerate() {
-            let m = meshgen::cast_person(i);
-            figures.push((name, meshgen::person_models(m), meshgen::person_bones(m)));
+        for c in CastId::ALL {
+            let m = c.person();
+            figures.push((c.name(), meshgen::person_models(m), meshgen::person_bones(m)));
         }
         let dt = 1.0 / 60.0;
         let mut checked = 0;
@@ -1339,8 +1339,9 @@ mod tests {
             s.spawn_car(kind, x - 14.0 + k as f32 * 4.2, z - 9.0, 0.5, CAR_COLORS[k]);
         }
         for k in 0..13 {
-            let i = s.spawn_human(if k < 10 { HKind::Ped } else if k < 12 { HKind::Cop } else { HKind::Swat }, x - 6.0 + k as f32, z - 4.0);
-            s.humans[i].look = k;
+            let kind = if k < 10 { HKind::Ped } else if k < 12 { HKind::Cop } else { HKind::Swat };
+            let i = s.spawn_human(kind, x - 6.0 + k as f32, z - 4.0);
+            s.humans[i].look = kind.wear(k);
         }
         run(&mut s, &mut scene, &mut r, 0.5);
         let n = scene.len();

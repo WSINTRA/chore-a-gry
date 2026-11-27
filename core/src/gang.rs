@@ -10,7 +10,7 @@
 use crate::boxing::{Fighter, Style};
 use crate::crowd::{Act, Spot, Stay};
 use crate::roads::P;
-use crate::sim::{Ai, CarKind, Driver, Fx, HKind, Phase, Sim, Step, CAR_COLORS};
+use crate::sim::{Ai, CarKind, Driver, Fx, HKind, Look, Phase, Sim, Step, CAR_COLORS};
 use crate::world::*;
 use std::f32::consts::PI;
 use std::fmt::Write as _;
@@ -24,7 +24,7 @@ pub(crate) struct Turf {
     /// The lieutenant who runs it, how he fights and what he looks like.
     pub(crate) boss: &'static str,
     pub(crate) style: Style,
-    pub(crate) look: u32,
+    pub(crate) look: Look,
     pub(crate) polys: Vec<Vec<P>>,
     pub(crate) bb: (f32, f32, f32, f32),
     /// Corners a lookout stands on: where, and the heading he faces.
@@ -53,11 +53,11 @@ pub struct Front {
     pub(crate) turf: usize,
 }
 
-const DEFS: [(&str, &str, &str, Style, u32, &[&str]); 4] = [
-    ("beckfoot", "Beckfoot", "Nev Raistrick", Style::Boxer, 13, &["Beckfoot Works"]),
-    ("docks", "The Docks", "Col Hebden", Style::BigLad, 47, &["The Staithe", "Fish Quay"]),
-    ("howe", "Howe Bank", "Daz Peart", Style::Brawler, 28, &["Howe Bank Estate"]),
-    ("carr", "Carr Lane", "Stu Lowther", Style::Brawler, 31, &["Carr Lane Estate"]),
+const DEFS: [(&str, &str, &str, Style, Look, &[&str]); 4] = [
+    ("beckfoot", "Beckfoot", "Nev Raistrick", Style::Boxer, Look::town(3, 1), &["Beckfoot Works"]),
+    ("docks", "The Docks", "Col Hebden", Style::BigLad, Look::town(7, 4), &["The Staithe", "Fish Quay"]),
+    ("howe", "Howe Bank", "Daz Peart", Style::Brawler, Look::town(8, 2), &["Howe Bank Estate"]),
+    ("carr", "Carr Lane", "Stu Lowther", Style::Brawler, Look::town(1, 3), &["Carr Lane Estate"]),
 ];
 
 /// Mallone's ground, from the road network's districts and areas of those names.
@@ -520,7 +520,7 @@ impl Sim {
                 }
                 let i = self.spawn_human(HKind::Ped, c.0, c.1);
                 let h = &mut self.humans[i];
-                h.look = if hash(ti as i32, ci as i32, 912) % 2 == 0 { 8 } else { 20 } + 10 * (ci as u32 % 3);
+                h.look = if hash(ti as i32, ci as i32, 912) % 2 == 0 { Look::town(8, 0) } else { Look::town(0, 2) }.taller(ci as u32 % 3);
                 h.heading = c.2;
                 h.y = ground_y(c.0, c.1);
                 self.crowd.set_stay(h.id, Some(Stay { cell: cell_of(c.0, c.1), idx: u16::MAX - 1, spot: Spot { x: c.0, z: c.1, face: c.2, act: Act::Lean, r: 1.0, when: 15, kit: crate::crowd::Kit::Plain }, to: (c.0, c.1), t: 2.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
@@ -611,7 +611,7 @@ impl Sim {
             f.name = turfs()[t].boss;
             h.look = turfs()[t].look;
         } else {
-            h.look = [8, 0, 18, 9, 30][(h.id % 5) as usize];
+            h.look = Look::Town([8, 0, 18, 9, 30][(h.id % 5) as usize]);
         }
         self.gang.sent += 1;
     }
@@ -765,7 +765,7 @@ impl Sim {
             let style = [Style::Brawler, Style::Boxer, Style::BigLad][(self.gang.sent as usize) % 3];
             let j = self.spawn_fighter(style, x + lx * 2.0 * side, z + lz * 2.0 * side);
             let hm = &mut self.humans[j];
-            hm.look = [8, 0, 18, 9, 30][(hm.id % 5) as usize];
+            hm.look = Look::Town([8, 0, 18, 9, 30][(hm.id % 5) as usize]);
             self.boxing.fighter_mut(hm.id).unwrap().gang = true;
             self.gang.sent += 1;
         }
@@ -892,7 +892,7 @@ impl Sim {
                 let turf = self.gang.on_turf.unwrap_or(0);
                 let i = self.spawn_human(HKind::Ped, x, z);
                 let hm = &mut self.humans[i];
-                hm.look = 8;
+                hm.look = Look::town(8, 0);
                 hm.y = ground_y(x, z);
                 hm.heading = (px - x).atan2(pz - z);
                 self.crowd.set_stay(hm.id, Some(Stay { cell: cell_of(x, z), idx: u16::MAX - 1, spot: Spot { x, z, face: hm.heading, act: Act::Stand, r: 1.0, when: 15, kit: crate::crowd::Kit::Plain }, to: (x, z), t: 2.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));

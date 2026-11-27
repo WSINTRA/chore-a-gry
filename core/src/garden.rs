@@ -12,7 +12,7 @@
 //! afternoon and the evening, when the garden is busy; in the morning it is shut and empty.
 use crate::feature::{Cx, Feature};
 use crate::math::hash;
-use crate::sim::Sim;
+use crate::sim::{Look, Sim};
 
 /// The beer garden's plan: where the tables and the screen stand on a pub's site, and which pubs
 /// have the screen (`town/pubs.rs`, which builds them).
@@ -192,15 +192,14 @@ pub(crate) fn supports(id: u32) -> u8 {
     }
 }
 
-/// Who drinks in a beer garden: one of the ordinary townspeople (`render::ped_model`: the ten
-/// looks, not the townsfolk with their prams and trolleys), a woman at one table spot in five
-/// and otherwise a man, by where they sit, at their own height.
-pub(crate) fn drinker_look(look: u32, x: f32, z: f32) -> u32 {
+/// Who drinks in a beer garden: one of the ordinary townspeople (`look::TOWN`: the ten models,
+/// not the townsfolk with their prams and trolleys), a woman at one table spot in five and
+/// otherwise a man, by where they sit, at their own height.
+pub(crate) fn drinker_look(look: Look, x: f32, z: f32) -> Look {
     const MEN: [u32; 8] = [0, 1, 2, 3, 4, 7, 8, 9];
     let h = hash((x * 4.0).round() as i32, (z * 4.0).round() as i32, 957);
     let model = if h % 5 == 0 { 5 + (h >> 8) % 2 } else { MEN[((h >> 8) % 8) as usize] };
-    let base = look & 0xffff;
-    base - base % 10 + model
+    Look::Town(look.to_u32() & 0xffff).wearing(model)
 }
 
 /// What a drinker's hands are doing at the screen (`gesture`): a cheer for their side's goal or
@@ -376,17 +375,17 @@ mod tests {
         for _ in 0..(12 * 30) {
             s.step(&inp, 1.0 / 30.0);
         }
-        let drinkers = |s: &Sim| -> Vec<(u32, u8, f32, f32, u32)> {
+        let drinkers = |s: &Sim| -> Vec<(u32, u8, f32, f32, Option<u32>)> {
             s.humans
                 .iter()
                 .filter(|h| s.crowd.stay(h.id).is_some_and(|q| matches!(q.spot.act, crate::crowd::Act::Drink | crate::crowd::Act::DrinkSat)))
                 .filter(|h| !h.dead)
-                .map(|h| (h.id, h.gesture, h.x, h.z, h.look))
+                .map(|h| (h.id, h.gesture, h.x, h.z, h.look.town_model()))
                 .collect()
         };
         let d = drinkers(&s);
         assert!(d.len() >= 8, "{} drinkers in the afternoon", d.len());
-        let women = d.iter().filter(|q| matches!(q.4 % 10, 5 | 6)).count();
+        let women = d.iter().filter(|q| matches!(q.4, Some(5 | 6))).count();
         assert!(women * 2 < d.len(), "{women} of {} drinkers are women", d.len());
         for q in &d {
             assert!(crate::gesture::holds_pint(q.1), "a drinker without a pint (gesture {})", q.1);

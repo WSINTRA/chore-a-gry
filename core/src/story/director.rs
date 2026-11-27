@@ -1338,9 +1338,9 @@ pub(crate) const SOUNDS: [&str; 12] = ["door", "latch", "creak", "clank", "thud"
 
 /// PLAY-AS HOOK: the look the player has as a cast member (`None` for Ladjo, or anyone without
 /// a model of their own: the checker allows only those who have one).
-pub(crate) fn look_of(who: &str) -> Option<u32> {
+pub(crate) fn look_of(who: &str) -> Option<crate::look::CastId> {
     match story().cast(who).map(|k| &k.look) {
-        Some(Look::Ped(l)) if l & crate::sim::NAMED_LOOK != 0 => Some(*l),
+        Some(Look::Wears(l)) => l.cast(),
         _ => None,
     }
 }

@@ -191,7 +191,7 @@ high cheeks, small nose), `woman` (middle-aged woman, rounder). The named cast o
 (`abraham sophi maureen lieutenant mallone constable`, after `armed` in `people.PEOPLE`, and
 `lad_one lad_two dealer brenda` after them: Mallone's two lads, the horse-dealer and Brenda the
 stallholder, who wore townspeople's models until 2026-11-25, so a stranger in the street looked
-like them; their files come last in `meshgen::MODEL_FILES`, see `meshgen::cast_person`) each have
+like them; their rows come after the first cast's in `look::PEOPLE`, see `look::CastId`) each have
 a sculpt of their own, keyed by their name; `person_kit.trilby` is Abraham's hat. Skin tone, hair,
 stubble, freckles, lines, lipstick and eye colour are painted per character; every face also has
 blotches of warmer and cooler skin, and `weather=` (Abraham, the workman, the old lad, the
@@ -234,12 +234,12 @@ dark; the first set were all one pink that burnt out to white in the sun.
 | `person_busker` | 17390 | `wiry` | fair and ruddy, weathered; brown hair to the collar, a week's stubble | `curtains` | average | dark red and black check shirt open over a grey T-shirt; faded jeans; brown boots; plays the guitar (`prop_folk` `guitar`), its case open on the pavement (`case`) |
 <!-- /people -->
 
-The last six are the townsfolk (`meshgen::FOLK`, after every other file, the later cast's included, so nothing renumbers):
+The last six are the townsfolk (`look::FolkId`; each person model is one row of `core/src/look.rs`'s `PEOPLE`: its file, size, stoop, pace and gun):
 the game makes passers-by and people at places into the five who walk the town by district
 (`sim::folk_look`: pensioners and women with their shopping about the shops, mums with prams on
 the estates and terraces, the postman where houses are, teenagers on the estates and in town; at
 the docks and the works more working men, `person_workman`), and walks the pensioner, the mum
-and the woman with her shopping slower (`sim::walk_pace`). The busker only plays in Skelby
+and the woman with her shopping slower (`Person::pace`). The busker only plays in Skelby
 Market Place, from eight until dusk (`crowd::Act::Busk`, the gesture `strum`).
 
 Bodies (`person_kit.Body`): `sh`, `waist`, `hip` scale shoulder, waist and hip widths of the

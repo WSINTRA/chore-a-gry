@@ -93,11 +93,11 @@ impl Render {
     }
 
     /// Gives a new figure of one of the townsfolk what they carry (nothing for the others).
-    pub(super) fn dress_folk(&mut self, scene: &mut Scene, g: &mut HumanGfx, look: u32) {
-        let (thing, name) = match crate::sim::folk_of(look) {
-            Some(meshgen::FOLK_MUM) => (Thing::Pram, "pram"),
-            Some(meshgen::FOLK_PENSIONER) => (Thing::Trolley, "shoptrolley"),
-            Some(meshgen::FOLK_BUSKER) => (Thing::Guitar, "guitar"),
+    pub(super) fn dress_folk(&mut self, scene: &mut Scene, g: &mut HumanGfx, look: Look) {
+        let (thing, name) = match look.folk() {
+            Some(FolkId::Mum) => (Thing::Pram, "pram"),
+            Some(FolkId::Pensioner) => (Thing::Trolley, "shoptrolley"),
+            Some(FolkId::Busker) => (Thing::Guitar, "guitar"),
             _ => return,
         };
         let node = mesh_node(scene, self.folk_part(name), true);
@@ -261,12 +261,11 @@ mod tests {
     fn the_townsfolk_carry_their_things() {
         let mut scene = Scene::new();
         let mut r = Render::new(&mut scene);
-        for (k, thing) in [(meshgen::FOLK_MUM, Some(Thing::Pram)), (meshgen::FOLK_PENSIONER, Some(Thing::Trolley)), (meshgen::FOLK_BUSKER, Some(Thing::Guitar)), (meshgen::FOLK_GOTH, None)] {
-            let look = crate::sim::folk(k, 0x1234_5600);
-            let (m, size) = ped_model(look);
-            assert_eq!(m, meshgen::PERSON_FOLK + k);
-            assert!((0.85..1.1).contains(&size));
-            let (hs, size) = r.ped_surf(look);
+        for (k, thing) in [(FolkId::Mum, Some(Thing::Pram)), (FolkId::Pensioner, Some(Thing::Trolley)), (FolkId::Busker, Some(Thing::Guitar)), (FolkId::Goth, None)] {
+            let look = Look::Folk(k, 0x56);
+            assert_eq!(crate::look::PEOPLE[look.person()].file, format!("person_{}", k.name()));
+            assert!((0.85..1.1).contains(&look.size()));
+            let (hs, size) = r.look_surf(look);
             let mut g = build_human(&mut scene, &hs, size);
             r.dress_folk(&mut scene, &mut g, look);
             assert_eq!(g.carry.as_ref().map(|c| c.thing), thing);
@@ -277,18 +276,18 @@ mod tests {
         // the room they take on the ground (`sim/carry.rs`) covers the pram and the trolley
         // where they are drawn: the pram from its bar to its front wheels, the trolley from her
         // hand to its wheels behind
-        let inside = |look: u32, p: (f32, f32)| crate::sim::gear_at(look, 0.0, 0.0, 0.0).is_some_and(|c| c.gap(&crate::sim::Capsule::disc(p.0, p.1, 0.0)) <= 0.0);
-        let mum = crate::sim::folk(meshgen::FOLK_MUM, 0);
+        let inside = |look: Look, p: (f32, f32)| crate::sim::gear_at(look, 0.0, 0.0, 0.0).is_some_and(|c| c.gap(&crate::sim::Capsule::disc(p.0, p.1, 0.0)) <= 0.0);
+        let mum = Look::Folk(FolkId::Mum, 0);
         for (x, z) in [(0.0, PRAM_AT[2] + 0.05), (0.0, PRAM_AT[2] + 0.9), (0.25, PRAM_AT[2] + 0.5), (-0.25, PRAM_AT[2] + 0.5)] {
             assert!(inside(mum, (x, z)), "the pram at {x}, {z} is outside its room");
         }
-        let gran = crate::sim::folk(meshgen::FOLK_PENSIONER, 0);
+        let gran = Look::Folk(FolkId::Pensioner, 0);
         for (x, z) in [(TROLLEY_AT[0], TROLLEY_AT[2] - 0.3), (TROLLEY_AT[0], TROLLEY_AT[2] - 0.7), (TROLLEY_AT[0] + 0.18, TROLLEY_AT[2] - 0.5)] {
             assert!(inside(gran, (x, z)), "the trolley at {x}, {z} is outside its room");
         }
         // no random look is one of them
-        for look in [0u32, 7, 0xffff_ffff & !NAMED_LOOK, 0x2000_0000, 0xdead_beef & !NAMED_LOOK] {
-            assert!(crate::sim::folk_of(look).is_none());
+        for look in [0u32, 7, 0xffff_ffff & !crate::look::CAST_BIT, 0x2000_0000, 0xdead_beef & !crate::look::CAST_BIT] {
+            assert!(Look::from_u32(look).folk().is_none());
         }
     }
 }

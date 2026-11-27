@@ -10,7 +10,7 @@
 //! pavements (`Sim::stay_update`), steps out of the way of a moving vehicle, and runs from
 //! gunfire like anyone else and then goes back.
 use crate::plan::Kind;
-use crate::sim::{HKind, Human, Sim};
+use crate::sim::{FolkId, HKind, Human, Look, Sim};
 use crate::world::*;
 use std::f32::consts::PI;
 use crate::grid::{CELL, cell_of, road_x, road_z};
@@ -490,7 +490,7 @@ const SIT_DOWN: f32 = 1.4;
 pub(crate) const CROWD_MAX: usize = 84;
 const FILL_R: i32 = 2;
 
-/// The ten passers-by's models (`render::ped_model`, `look % 10`) a fan may be in their own
+/// The ten passers-by's models (`look::TOWN`, `Look::town_model`) a fan may be in their own
 /// clothes: not the two football shirts (2 the away side's, 3 the club's), not the workman's
 /// hi-vis (7: that is the stewards').
 const FAN_OWN: [u32; 7] = [0, 1, 4, 5, 6, 8, 9];
@@ -501,21 +501,20 @@ impl Sim {
     /// club's striped shirt and one in ten in the away side's; the rest in their own clothes, each
     /// at a height of their own. Nobody is dressed as a fan within a few metres of them already is
     /// (it was one in three in the same shirt and shorts, and a queue of them side by side: V43).
-    fn fan_look(&self, me: usize, x: f32, z: f32) -> u32 {
+    fn fan_look(&self, me: usize, x: f32, z: f32) -> Look {
         let key = hash((x * 4.0).round() as i32, (z * 4.0).round() as i32, 8411);
-        let near: Vec<u32> = self.humans.iter().enumerate().filter(|(k, o)| *k != me && o.scarf && (o.x - x).hypot(o.z - z) < 4.5).map(|(_, o)| o.look % 10).collect();
+        let near: Vec<u32> = self.humans.iter().enumerate().filter(|(k, o)| *k != me && o.scarf && (o.x - x).hypot(o.z - z) < 4.5).filter_map(|(_, o)| o.look.town_model()).collect();
         // (height and the rest of the look from the key; never one of the townsfolk or the cast)
-        let base = (key >> 4) & !crate::sim::NAMED_LOOK;
-        let base = base - base % 10;
+        let base = Look::Town((key >> 4) & !crate::look::CAST_BIT);
         let first = match key % 100 {
-            0..=24 => 3,
-            25..=34 => 2,
+            0..=24 => crate::look::CLUB_SHIRT,
+            25..=34 => crate::look::AWAY_SHIRT,
             r => FAN_OWN[(r as usize + (key >> 12) as usize) % FAN_OWN.len()],
         };
         // the first choice, or the next of the own-clothes models nobody near is in
         let start = FAN_OWN.iter().position(|m| *m == first).unwrap_or((key >> 20) as usize % FAN_OWN.len());
         let pick = std::iter::once(first).chain((1..=FAN_OWN.len()).map(|k| FAN_OWN[(start + k) % FAN_OWN.len()])).find(|m| !near.contains(m)).unwrap_or(first);
-        base + pick
+        base.wearing(pick)
     }
 
     /// Fills the spots of the blocks round the player and empties those left behind. Blocks two
@@ -628,13 +627,14 @@ impl Sim {
         // queue, where there is no room for it, or plays football)
         let raw = h.look;
         h.look = match s.act {
-            Act::Busk => crate::sim::folk(crate::meshgen::FOLK_BUSKER, h.look),
+            // (at the height he was given)
+            Act::Busk => Look::Folk(FolkId::Busker, (h.look.to_u32() >> 8) as u8),
             Act::Kick => h.look,
             // the drinkers: ordinary townspeople, mostly men
             Act::Drink | Act::DrinkSat => crate::garden::drinker_look(h.look, s.x, s.z),
             _ => {
                 let l = crate::sim::folk_look(h.look, s.x, s.z);
-                let carts = matches!(crate::sim::folk_of(l), Some(crate::meshgen::FOLK_MUM | crate::meshgen::FOLK_PENSIONER));
+                let carts = matches!(l.folk(), Some(FolkId::Mum | FolkId::Pensioner));
                 let room = crate::sim::gear_at(l, s.x, s.z, s.face).map_or(true, |c| c.discs().iter().all(|d| !self.world.blocked(d.0, d.1, c.r)));
                 if carts && (matches!(s.act, Act::Sit | Act::Queue) || !room) { h.look } else { l }
             }
@@ -646,7 +646,7 @@ impl Sim {
                 h.look = fan.unwrap_or(raw);
                 h.scarf = true;
             }
-            Kit::Steward => h.look = raw - raw % 10 + 7,
+            Kit::Steward => h.look = raw.wearing(crate::look::WORKMAN),
             Kit::Plain => {}
         }
         h.heading = s.face;
@@ -706,7 +706,7 @@ impl Sim {
         };
         let home_d = (h.x - s.x).hypot(h.z - s.z);
         let idle = |h: &mut Human, face: f32, dt: f32| h.heading = crate::math::lerp_angle(h.heading, face, (4.0 * dt).min(1.0));
-        let pace = crate::sim::walk_pace(h.look);
+        let pace = h.look.pace();
         // the busker at dusk: he packs up and goes, a passer-by from now on
         if s.act == Act::Busk && !busking(self.hour) {
             h.gesture = 0;

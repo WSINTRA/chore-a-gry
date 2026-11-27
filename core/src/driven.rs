@@ -4,7 +4,7 @@
 //! for people; this only tells it which turning to take (the shortest way on the road graph)
 //! and where to pull up. Hooks in `sim.rs` and `render.rs` are marked `DRIVEN HOOK`.
 use crate::roads;
-use crate::sim::{Ai, Driver, Phase, Sim, Step};
+use crate::sim::{Ai, Driver, Look, Phase, Sim, Step};
 
 pub struct Driven {
     pub(crate) car: u32,
@@ -12,8 +12,8 @@ pub struct Driven {
     /// Where it pulls up: the point of the road it is driving along nearest `to` (a place's
     /// front can be well back from the kerb, so `to` itself may never be passed close).
     pub(crate) stop: (f32, f32),
-    /// Who is at the wheel (a townsperson look, `render::ped_model`).
-    pub(crate) look: u32,
+    /// Who is at the wheel.
+    pub(crate) look: Look,
     /// The junctions to pass, in order.
     path: Vec<u32>,
     pub(crate) arrived: bool,
@@ -74,7 +74,7 @@ impl Sim {
     /// them (he must be sat in it already). It sets off whichever way along its road makes the
     /// shorter journey: a vehicle pointing the wrong way is turned round where it stands first
     /// (a story scene starts this behind a cut), since nobody does a three-point turn in traffic.
-    pub fn driven_start(&mut self, car: u32, to: (f32, f32), look: u32) -> bool {
+    pub fn driven_start(&mut self, car: u32, to: (f32, f32), look: Look) -> bool {
         let n = roads::net();
         let Some(ci) = self.car_index(car) else { return false };
         let (cx, cz, ch) = (self.cars[ci].x, self.cars[ci].z, self.cars[ci].h);
@@ -183,7 +183,7 @@ impl Sim {
     }
 
     /// The vehicle the player is being driven in.
-    pub fn driven_car(&self) -> Option<(u32, u32)> {
+    pub fn driven_car(&self) -> Option<(u32, Look)> {
         self.driven.as_ref().map(|d| (d.car, d.look))
     }
 
@@ -232,7 +232,7 @@ mod tests {
         s.player.x = p[0] + 1.0;
         s.player.z = p[1];
         s.mount_nearest();
-        assert!(s.driven_start(id, (to.x, to.z), 5));
+        assert!(s.driven_start(id, (to.x, to.z), Look::Town(5)));
         let start = (p[0] - to.x).hypot(p[1] - to.z);
         let mut inp = Input::default();
         // the player's own hands do nothing to it
@@ -273,7 +273,7 @@ mod tests {
         s.player.x = p[0] + 1.0;
         s.player.z = p[1];
         s.mount_nearest();
-        assert!(s.driven_start(id, to, 5));
+        assert!(s.driven_start(id, to, Look::Town(5)));
         let inp = Input::default();
         let (mut t, mut closest) = (0.0, f32::MAX);
         while !s.driven_done() && t < 200.0 {
