@@ -20,7 +20,7 @@ pub(super) fn build_site(g: &mut Gen, n: &Net, k: usize) {
 fn old_site(g: &mut Gen, n: &Net, at: &At) {
     let (pl, f, rot) = (at.pl, at.f, at.rot);
     let (cx, cz) = (pl.x, pl.z);
-    match (pl.kind.as_str(), crate::plan::kind_of(&pl.kind)) {
+    match (pl.kind.as_str(), ()) {
         ("supermarket", _) => supermarket(g, &f, &pl.name),
         ("power", _) => {
             g.top(&WORLD, T_CONCRETE, cx - 30.0, cz - 30.0, cx + 30.0, cz + 30.0, 0.115);
@@ -40,7 +40,6 @@ fn old_site(g: &mut Gen, n: &Net, at: &At) {
         // the gatehouse forward of the perimeter wall, its arch and gates to the road
         ("prison", _) => super::gatehouse::gatehouse(g, &f),
         ("station", _) => station::station(g, n, pl),
-        (_, Some(kind)) => places::build(g, &Landmark { kind, ci: g.ci, cj: g.cj, rot, name: pl.name.clone() }, &f),
         _ => {}
     }
 }

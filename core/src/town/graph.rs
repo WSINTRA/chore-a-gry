@@ -6,7 +6,6 @@
 //! country. The houses, shops, sheds and landmarks are the same builders the lattice town uses,
 //! handed a frame at the plot's own angle.
 use super::*;
-use crate::plan::Landmark;
 use crate::roads::layout::{Land as Use2, Pattern, PlotKind};
 use crate::roads::{self, add, dist, dot, ground, left, lerp, mul, seg_dist, sub, unit, Class, Net, NodeKind, Surface, P};
 use crate::roads::hill::Cover;

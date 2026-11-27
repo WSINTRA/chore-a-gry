@@ -6,7 +6,6 @@
 //! Town landmarks are built in a frame centred on their block with the front at local -z
 //! (`F::new(cx, cz, rot)`), inside the pavement the block already has (`frame_town`).
 use super::*;
-use crate::plan::Landmark;
 use crate::signfont::{self, Face};
 
 mod kind;
@@ -24,6 +23,7 @@ mod football;
 mod market;
 mod school;
 mod postoffice;
+mod r#pub;
 mod scrapyard;
 mod shops;
 
@@ -39,7 +39,7 @@ pub(in crate::town) const KINDS: &[&PlaceKind] = &[
     &cemetery::KIND,
     &school::KIND,
     &field::KIND,
-    &PlaceKind { name: "pub", ..PlaceKind::FREE_SITE },
+    &r#pub::KIND,
     &postoffice::KIND,
     &chippy::KIND,
     &shops::KIND,
@@ -234,18 +234,6 @@ fn sign_scale(text: &str, px: f32) -> (f32, f32) {
 /// How wide `Gen::sign` letters the text, in metres.
 pub(super) fn sign_w(text: &str, px: f32) -> f32 {
     signfont::width(text) * sign_scale(text, px).0
-}
-
-/// Builds the landmark that has taken a town block.
-/// Builds a landmark in its frame `c`: origin at the middle of its 64 m site, its front at local
-/// z = -32 (a lattice-square frame or one at any angle; the football ground's site is larger,
-/// `stadium::HALF`).
-pub(super) fn build(g: &mut Gen, lm: &Landmark, c: &F) {
-    let c = *c;
-    match lm.kind {
-        Kind::Pub => super::pubs::pub_cell(g, &c, &lm.name),
-        _ => {}
-    }
 }
 
 // ---------------------------------------------------------------------------------------------

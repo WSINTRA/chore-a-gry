@@ -89,7 +89,7 @@ use superstore::supermarket;
 pub(crate) use stadium::HALF as STADIUM_HALF;
 /// What each kind of named place is (`places::KINDS`).
 pub(crate) use places::{place_kind, Track};
-use places::{At, SiteKit};
+use places::{At, Bays, SiteKit};
 
 impl F {
     /// rot 0 faces north (-z), 1 south (+z), 2 west (-x), 3 east (+x).
