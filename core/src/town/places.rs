@@ -17,6 +17,7 @@ pub(in crate::town) use kit::{Bays, SiteKit, FAR_BRICK, FAR_SLATE, FAR_STONE};
 
 mod busstation;
 mod church;
+mod football;
 mod market;
 mod scrapyard;
 
@@ -27,7 +28,7 @@ pub(in crate::town) const KINDS: &[&PlaceKind] = &[
     &market::KIND,
     &busstation::KIND,
     &scrapyard::KIND,
-    &PlaceKind { name: "football", half: super::STADIUM_HALF, sign: Some((3, Some("Football Ground"))), skyline: true, ..PlaceKind::FREE_SITE },
+    &football::KIND,
     &PlaceKind { name: "allotments", sign: Some((5, None)), ..PlaceKind::FREE_SITE },
     &PlaceKind { name: "cemetery", sign: Some((5, None)), ..PlaceKind::FREE_SITE },
     &PlaceKind { name: "school", sign: Some((5, None)), ..PlaceKind::FREE_SITE },
@@ -236,7 +237,6 @@ pub(super) fn sign_w(text: &str, px: f32) -> f32 {
 pub(super) fn build(g: &mut Gen, lm: &Landmark, c: &F) {
     let c = *c;
     match lm.kind {
-        Kind::Football => super::stadium::build(g, &c),
         Kind::Allotments => allot::allotments(g, &c),
         Kind::Cemetery => cemetery(g, &c),
         Kind::School => school(g, &c),

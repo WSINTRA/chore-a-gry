@@ -232,7 +232,6 @@ fn old_far(out: &mut FarCell, pl: &roads::layout::Place) {
             site_box(&mut out.soft, &f, (-14.6, -28.4, 14.6, -21.4), 6.0, STONE);
         }
         "station" => station::station_far(out, pl.x, pl.z),
-        "football" => super::stadium::far(out, pl),
         // the places without a site of their own (`far_tile` asks for those in its tile)
         "viaduct" => {
             // the deck as a slab and the piers as posts, inside the real ones; its lamps
