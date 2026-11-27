@@ -16,16 +16,13 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { options } from './lib/args.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '..')
 const OUT = path.join(HERE, 'out', 'story')
-const argv = process.argv.slice(2)
-const flag = (name, dflt) => { const i = argv.indexOf('--' + name); if (i < 0) return dflt; const v = argv[i + 1]; argv.splice(i, 2); return v }
-const has = (name) => { const i = argv.indexOf('--' + name); if (i < 0) return false; argv.splice(i, 1); return true }
-// `--client webgpu` is still taken, and ignored, so that old command lines work (as in hw.mjs)
-const oldClient = flag('client', 'webgpu')
-if (oldClient !== 'webgpu') { console.error(`--client ${oldClient}: the WebGL (Fyrox) client is retired; the game is the WebGPU client`); process.exit(2) }
+// (`--client webgpu` is still taken, and ignored, so that old command lines work: lib/args.mjs)
+const { argv, has } = options()
 const local = has('local'), noBuild = has('no-build'), noRun = has('no-run')
 const env = { ...process.env, CAG_SLOT: process.env.CAG_SLOT || 'story' }
 

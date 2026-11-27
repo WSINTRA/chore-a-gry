@@ -10,14 +10,14 @@
 //                                            new voice script, or with takes recorded: re-render
 //                                            the scenes instead to put the takes on the sound track)
 //
-// Options: --client webgpu (webgpu), --size 1280x720, --hud (keep the game's HUD),
+// Options: --size 1280x720, --hud (keep the game's HUD),
 //          --keep-frames (leave the captured frames in out/cutscenes/.work/),
 //          --setup "<steps>" (game commands, `;`-separated, run just before the scene starts: a
 //          run record for 12-the-papers, `record demo peaceful`), --as <name> (write the video
 //          as <scene>-<name>.* instead, so two runs of one scene sit side by side)
 // Output: out/cutscenes/<scene>.mp4, <scene>.vtt, <scene>.json (timings) and index.html.
 // Run it on the build machine after a build:
-//   CAG_SLOT=cutscenes harness/remote.sh build --client webgpu --no-test
+//   CAG_SLOT=cutscenes harness/remote.sh build --no-test
 //   CAG_SLOT=cutscenes harness/remote.sh sh 'cd harness && node cutscenes.mjs'
 //
 // How it films: the page runs under ?auto=test, where every frame is 1/60 s of game time however
@@ -29,15 +29,15 @@
 // It does not touch hw.mjs, the page or the core: the scenario steps are re-played here (the same
 // steps as hw.mjs, through window.hwTest), changed so that cut scenes play out instead of being
 // sought and skipped, and conversations run at their own pace instead of being clicked through.
-import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
+import { HARNESS as HERE, ROOT, needBuild, serve } from './lib/serve.mjs'
+import { launch, onErrors, openGame, screencast } from './lib/browser.mjs'
+import { compare, inputStep, stepLines } from './lib/steps.mjs'
+import { game } from './lib/snap.mjs'
+import { options } from './lib/args.mjs'
 
-const HERE = path.dirname(fileURLToPath(import.meta.url))
-const ROOT = path.resolve(HERE, '..')
-const WEB = path.join(ROOT, 'executor-wasm')
 const OUT = path.join(HERE, 'out', 'cutscenes')
 const SCRIPTS = path.join(ROOT, 'voice', 'scripts')
 const FPS = 30 // of the videos
@@ -45,10 +45,7 @@ const TITLE_SECS = 3 // the title card in front of each video
 const MAX_MB = 58
 
 // ------------------------------------------------------------------ options
-const argv = process.argv.slice(2)
-const flag = (name, dflt) => { const i = argv.indexOf('--' + name); if (i < 0) return dflt; const v = argv[i + 1]; argv.splice(i, 2); return v }
-const has = (name) => { const i = argv.indexOf('--' + name); if (i < 0) return false; argv.splice(i, 1); return true }
-const client = flag('client', process.env.HW_CLIENT || 'webgpu')
+const { argv, flag, has } = options()
 const [W, H] = flag('size', '1280x720').split('x').map(Number)
 const pageOnly = has('page')
 const keepHud = has('hud')
@@ -128,7 +125,7 @@ function takeFile(take) {
 // screen for a moment before the first option is taken, and before the scenario jumps the player
 // on (`story goto`, `job goto`) any line still showing is let finish.
 function filmSteps(text) {
-  const raw = text.split('\n').flatMap((l) => l.replace(/#.*/, '').split(';')).map((l) => l.trim()).filter(Boolean)
+  const raw = stepLines(text)
   const steps = []
   for (let i = 0; i < raw.length; i++) {
     const l = raw[i]
@@ -156,68 +153,17 @@ function filmSteps(text) {
   return steps
 }
 
-function compare(actual, op, wanted) {
-  if (actual === undefined) return false
-  const w = wanted === 'true' ? true : wanted === 'false' ? false : isNaN(Number(wanted)) ? wanted : Number(wanted)
-  switch (op) {
-    case '==': case '=': return actual === w
-    case '!=': return actual !== w
-    case '>': return actual > w
-    case '<': return actual < w
-    case '>=': return actual >= w
-    case '<=': return actual <= w
-    case '~': return String(actual).toLowerCase().includes(String(w).toLowerCase())
-  }
-  return false
-}
-
-// ------------------------------------------------------------------ static server (as hw.mjs serves the page)
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.png': 'image/png', '.json': 'application/json', '.registry': 'application/json', '.hwm': 'application/octet-stream', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.flac': 'audio/flac' }
-function serve() {
-  const server = http.createServer((req, res) => {
-    const p = decodeURIComponent(new URL(req.url, 'http://x').pathname)
-    const file = path.join(WEB, p === '/' ? 'index.html' : p)
-    if (!file.startsWith(WEB)) { res.writeHead(403); return res.end() }
-    if (p === '/music/index.json' && !fs.existsSync(file)) {
-      const list = []
-      const walk = (dir, rel) => { for (const f of fs.readdirSync(dir, { withFileTypes: true })) { if (f.isDirectory()) walk(path.join(dir, f.name), rel + f.name + '/'); else if (/\.(opus|ogg|mp3|m4a|flac|wav)$/i.test(f.name)) list.push(rel + f.name) } }
-      try { walk(path.join(WEB, 'music'), '') } catch (e) { /* no music on this machine */ }
-      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
-      return res.end(JSON.stringify(list))
-    }
-    fs.readFile(file, (err, data) => {
-      if (err) { res.writeHead(404); return res.end('not found') }
-      const head = { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store', 'accept-ranges': 'bytes' }
-      const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '')
-      if (m && (m[1] || m[2]) && data.length) {
-        const a = m[1] ? Number(m[1]) : Math.max(0, data.length - Number(m[2]))
-        const b = m[1] && m[2] ? Math.min(Number(m[2]), data.length - 1) : data.length - 1
-        if (a > b) { res.writeHead(416, { 'content-range': `bytes */${data.length}` }); return res.end() }
-        res.writeHead(206, { ...head, 'content-range': `bytes ${a}-${b}/${data.length}` })
-        return res.end(data.subarray(a, b + 1))
-      }
-      res.writeHead(200, head)
-      res.end(data)
-    })
-  })
-  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port })))
-}
-
 // ------------------------------------------------------------------ filming one scene
 async function film(browser, base, scene, work) {
   const steps = filmSteps(fs.readFileSync(path.join(HERE, 'scenarios', `story-${scene.id}.hw`), 'utf8'))
   const warnings = []
   const page = await browser.newPage({ viewport: { width: W, height: H } })
-  page.on('console', (m) => { const t = m.text(); if ((m.type() === 'error' || /panicked|RuntimeError/.test(t)) && !/AudioContext|resources\.registry/.test(t)) warnings.push('console: ' + t.slice(0, 300)) })
-  page.on('pageerror', (e) => warnings.push('page error: ' + String(e).slice(0, 300)))
-  await page.goto(`${base}/?auto=test&client=${client}`)
-  await page.waitForFunction(() => window.__hwReady && window.__hwSnap, null, { timeout: 180000 })
+  onErrors(page, (t) => warnings.push('console: ' + t.slice(0, 300)), (e) => warnings.push('page error: ' + e.slice(0, 300)))
+  await openGame(page, base)
 
-  const snap = () => page.evaluate(() => window.hwTest.snapshot())
-  const call = (fn, ...a) => page.evaluate(([fn, a]) => window.hwTest[fn](...a), [fn, a])
-  // every command the game knows (`App::commands`): a step named by one goes to the game
-  const commands = new Set(await call('commands'))
-  const wait = async (secs) => { if (!(await call('after', secs, 60))) throw new Error(`the game clock stopped (waiting ${secs} s)`) }
+  const g = game(page, { stall: 60 })
+  const { snap, call, wait } = g
+  const commands = await g.commands()
   await wait(0.6)
   if (!keepHud) await page.evaluate(() => { document.getElementById('hud').style.visibility = 'hidden' })
 
@@ -234,18 +180,8 @@ async function film(browser, base, scene, work) {
 
   // every painted frame, with the wall time it was painted at
   fs.mkdirSync(work, { recursive: true })
-  const frames = []
-  const writes = []
-  const cdp = await page.context().newCDPSession(page)
-  cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
-    cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {})
-    const now = Date.now()
-    const ts = metadata && metadata.timestamp && Math.abs(metadata.timestamp * 1000 - now) < 5000 ? metadata.timestamp * 1000 : now
-    const file = path.join(work, `f${String(frames.length).padStart(6, '0')}.jpg`)
-    frames.push({ wall: ts, file })
-    writes.push(fs.promises.writeFile(file, Buffer.from(data, 'base64')))
-  })
-  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 88, maxWidth: W, maxHeight: H, everyNthFrame: 1 })
+  const cast = await screencast(page, work, { width: W, height: H, quality: 88 })
+  await cast.start()
 
   let startClock = null
   const t0 = Date.now()
@@ -254,47 +190,25 @@ async function film(browser, base, scene, work) {
     if (Date.now() - t0 > WALL_LIMIT) { warnings.push('stopped: the scene ran past 40 minutes of real time'); break }
     const a = st.args
     try {
+      if (await inputStep(g, st)) continue
       switch (st.op) {
-        case 'wait': await wait(Number(a[0])); break
-        case 'key': await call(a[1] === 'up' ? 'up' : 'down', a[0]); break
-        case 'hold': { const keys = a[0].split('+'); for (const k of keys) await call('down', k); await wait(Number(a[1] ?? 1)); for (const k of keys) await call('up', k); break }
-        case 'tap': await call('tap', a[0]); await wait(0.12); break
-        case 'fire': await call('down', 'fire'); await wait(Number(a[0] ?? 0.15)); await call('up', 'fire'); break
-        case 'click': await call('down', 'fire'); await wait(0.12); await call('up', 'fire'); break
-        case 'mouse': { const [dx, dy, secs] = [Number(a[0]), Number(a[1] ?? 0), Number(a[2] ?? 0.4)]; const k = Math.max(1, Math.round(secs * 30)); for (let i = 0; i < k; i++) { await call('mouse', dx / k, dy / k); await wait(1 / 30) } break }
-        case 'release': await call('releaseAll'); break
-        case 'quiet': {
-          // let a line that is showing finish (bounded), so that a jump does not cut it off
-          const limit = (await call('clock')) + 90
-          let calm = 0
-          while ((await call('clock')) < limit) {
-            const s = await snap()
-            calm = s.story_line ? 0 : calm + 1
-            if (calm >= 3) break
-            await wait(0.25)
-          }
-          break
-        }
+        // let a line that is showing finish (bounded), so that a jump does not cut it off
+        case 'quiet': await g.quiet(90); break
         case 'until': {
-          const limit = (await call('clock')) + Number(a[3] ?? 15)
-          let ok = false, s
           const n0 = (await snap()).story_n
-          for (;;) {
-            s = await snap(); ok = compare(s[a[0]], a[1], a[2])
+          const { ok, s } = await g.until((s) => {
             // the scene may run ahead of the scenario now that nothing is skipped: waiting for a
             // stage to begin is over once it has been and gone, and every wait once the scene is done
             const over = String(s.story_done || '').split(',').includes(scene.id)
-            if (!ok && a[0].startsWith('story_') && a[0] !== 'story_done' && (over || ((a[0] === 'story_control' || a[0] === 'story_mode' || a[0] === 'story_cut') && s.story_n > n0))) ok = true
-            if (ok || (await call('clock')) >= limit) break
-            await wait(1 / 60)
-          }
+            return compare(s[a[0]], a[1], a[2]) || (a[0].startsWith('story_') && a[0] !== 'story_done' && (over || ((a[0] === 'story_control' || a[0] === 'story_mode' || a[0] === 'story_cut') && s.story_n > n0)))
+          }, Number(a[3] ?? 15))
           if (!ok) { warnings.push(`timed out: ${st.raw} (it was ${JSON.stringify(s && s[a[0]])})`); console.log(`   ! timed out: ${st.raw} (it was ${JSON.stringify(s && s[a[0]])}; stage ${s && s.story_stage_id}, mode ${s && s.story_mode})`) }
           break
         }
         default:
           if (commands.has(st.op)) {
             if (st.op === 'story' && a[0] === 'start') startClock = await call('clock')
-            await call('cmd', st.raw); await wait(0.08)
+            await g.cmd(st.raw)
           } else warnings.push(`step not understood: ${st.raw}`)
       }
     } catch (e) {
@@ -303,11 +217,12 @@ async function film(browser, base, scene, work) {
     }
   }
   const endClock = await call('clock')
-  await cdp.send('Page.stopScreencast').catch(() => {})
+  await cast.stop()
   const log = await page.evaluate(() => window.__cs)
   const final = await snap()
   await page.close()
-  await Promise.all(writes)
+  await cast.done()
+  const frames = cast.frames
   if (!final || !String(final.story_done || '').includes(scene.id)) warnings.push(`the scene did not finish (story_done "${final && final.story_done}", stage "${final && final.story_stage_id}")`)
   return { log, frames, startClock: startClock ?? (log[0] ? log[0][1] : 0), endClock, warnings }
 }
@@ -458,7 +373,7 @@ async function render(browser, base, scene) {
   }
   fs.writeFileSync(path.join(OUT, `${scene.id}.vtt`), vtt.join('\n'))
   const info = {
-    scene: scene.id, title: scene.title, rendered: new Date().toISOString(), client, size: `${W}x${H}`,
+    scene: scene.id, title: scene.title, rendered: new Date().toISOString(), client: 'webgpu', size: `${W}x${H}`,
     seconds: Math.round(enc.total * 10) / 10, gameSeconds: Math.round((endClock - shot.startClock) * 10) / 10,
     mb: Math.round((fs.statSync(enc.mp4).size / 1048576) * 10) / 10, frames: enc.frames, takesOnSoundtrack: enc.audio,
     realSeconds: Math.round((Date.now() - t0) / 1000), segments: segs, lines, warnings: shot.warnings,
@@ -603,12 +518,10 @@ if (!pageOnly) {
   const all = readScenes().filter((s) => fs.existsSync(path.join(HERE, 'scenarios', `story-${s.id}.hw`)))
   const todo = wanted.length ? all.filter((s) => wanted.some((w) => s.id === w || s.id.startsWith(w))) : all
   if (!todo.length) { console.error('no such scene: ' + wanted.join(' ')); process.exit(2) }
-  const wasm = path.join('pkg-webgpu', 'chore_client_bg.wasm')
-  if (!fs.existsSync(path.join(WEB, wasm))) { console.error(`no build found: run \`node hw.mjs build\` first`); process.exit(2) }
+  needBuild()
   if (spawnSync('ffmpeg', ['-version']).status !== 0) { console.error('ffmpeg is needed'); process.exit(2) }
-  const { server, port } = await serve()
-  const { chromium } = await import('playwright')
-  const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--enable-features=WebGPU'] })
+  const { server, base } = await serve()
+  const browser = await launch()
   let failed = 0
   for (const sc of todo) {
     console.log(`== ${sc.id} "${sc.title}"${asName ? ` as ${sc.id}-${asName}` : ''}`)
@@ -616,7 +529,7 @@ if (!pageOnly) {
     const outs = ['mp4', 'vtt', 'json'].map((x) => [path.join(OUT, `${sc.id}.${x}`), path.join(OUT, `${sc.id}-${asName}.${x}`)])
     if (asName) for (const [f] of outs) if (fs.existsSync(f)) fs.renameSync(f, f + '.keep')
     try {
-      const r = await render(browser, `http://127.0.0.1:${port}`, sc)
+      const r = await render(browser, base, sc)
       console.log(`   ${r.seconds} s of video (${r.gameSeconds} s played), ${r.mb} MB, ${r.lines.length} lines shown, ${r.frames} frames, ${r.realSeconds} s to make`)
       for (const w of r.warnings) console.log('   ! ' + w)
     } catch (e) {

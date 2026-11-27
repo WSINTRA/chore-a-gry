@@ -6,7 +6,7 @@
 // subset at night and in rain), then lays the shots out on contact sheets with a manifest.
 // See docs/patrol.md.
 //
-//   node patrol.mjs [--client webgpu] [--batch name] [--only text] [--limit N]
+//   node patrol.mjs [--batch name] [--only text] [--limit N]
 //                   [--size 1280x720] [--jpeg 80] [--per-sheet 4] [--no-weather] [--headed]
 //   node patrol.mjs --list [--only text] [--limit N]        the locations, without running
 //   node patrol.mjs --report <batch>                        findings.json -> report.html
@@ -16,19 +16,18 @@
 // It uses only the harness's game commands (tp, place, goto, photo, time, gfx, seed) and the
 // page's window.hwTest hooks, the way hw.mjs drives them, under ?auto=test (fixed steps, one
 // seed), so the same command shoots the same frames. Shots go to out/patrol/<batch>/.
-import { chromium } from 'playwright'
-import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { HARNESS as HERE, ROOT, WEB as PAGE, needBuild, serve } from './lib/serve.mjs'
+import { launch, onErrors, openGame } from './lib/browser.mjs'
+import { game } from './lib/snap.mjs'
+import { options } from './lib/args.mjs'
 
-const HERE = path.dirname(fileURLToPath(import.meta.url))
-const ROOT = path.resolve(HERE, '..')
-const WEB = process.env.HW_WEB || path.join(ROOT, 'executor-wasm')
+const WEB = process.env.HW_WEB || PAGE
+const client = 'webgpu'
 // PATROL_OUT: another folder for the batches (default out/patrol), e.g. a checkout's that the shots were copied to
 const PATROL = path.resolve(process.env.PATROL_OUT || path.join(HERE, 'out', 'patrol'))
 const OUT = path.dirname(PATROL)
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.registry': 'application/json', '.hwm': 'application/octet-stream', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.mp3': 'audio/mpeg' }
 
 // ------------------------------------------------------------------ the map, read from core/map
 const r1 = (v) => Math.round(v * 10) / 10
@@ -249,31 +248,16 @@ function viewSteps(loc, P, D, C, dy, half, front, weather, idx) {
 }
 
 // ------------------------------------------------------------------ the page
-function serve() {
-  const server = http.createServer((req, res) => {
-    const p = decodeURIComponent(new URL(req.url, 'http://x').pathname)
-    const file = p.startsWith('/__out/') ? path.join(OUT, p.slice(7)) : path.join(WEB, p === '/' ? 'index.html' : p)
-    if (!file.startsWith(OUT) && !file.startsWith(WEB)) { res.writeHead(403); return res.end() }
-    if (p === '/music/index.json' && !fs.existsSync(file)) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('[]') }
-    fs.readFile(file, (err, data) => {
-      if (err) { res.writeHead(404); return res.end('not found') }
-      res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' })
-      res.end(data)
-    })
-  })
-  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port })))
-}
+// the game and the batch folder (the contact sheets show the shots); the radio silent
+const server = () => serve({ web: WEB, mounts: { '/__out/': OUT }, music: 'none' })
 
-async function openGame(browser, base, client, size, log) {
+async function openPage(browser, base, size, log) {
   const page = await browser.newPage({ viewport: size })
-  page.on('console', (m) => { const t = m.text(); if ((m.type() === 'error' || /panicked|RuntimeError/.test(t)) && !/AudioContext|resources\.registry/.test(t)) log.push(t.slice(0, 300)) })
-  page.on('pageerror', (e) => log.push('PAGEERROR ' + String(e).slice(0, 400)))
-  await page.goto(`${base}/?auto=test&client=${client}`)
-  await page.waitForFunction(() => window.__hwReady && window.__hwSnap, null, { timeout: 180000 })
-  const call = (fn, ...a) => page.evaluate(([fn, a]) => window.hwTest[fn](...a), [fn, a])
-  const wait = async (s) => { if (!(await call('after', s, Math.max(60, 30 * s)))) throw new Error(`the game clock stopped (waiting ${s} s)`) }
-  await wait(0.6)
-  return { page, call, wait, snap: () => page.evaluate(() => window.hwTest.snapshot()) }
+  onErrors(page, (t) => log.push(t.slice(0, 300)), (e) => log.push('PAGEERROR ' + e.slice(0, 400)))
+  await openGame(page, base)
+  const g = game(page, { stall: (s) => Math.max(60, 30 * s) })
+  await g.wait(0.6)
+  return g
 }
 
 // runs hw steps (the subset patrol writes: game commands, wait, hud) on the page
@@ -282,7 +266,7 @@ async function runSteps(g, steps) {
     const [op, ...a] = raw.split(/\s+/)
     if (op === 'wait') await g.wait(Number(a[0]))
     else if (op === 'hud') await g.page.evaluate((on) => { const h = document.getElementById('hud'); if (h) h.style.visibility = on ? 'visible' : 'hidden' }, a[0] !== 'off')
-    else { await g.call('cmd', raw); await g.wait(0.08) }
+    else await g.cmd(raw)
   }
 }
 
@@ -292,16 +276,14 @@ async function sweep(opts) {
   if (opts.only) { const w = opts.only.toLowerCase(); list = list.filter((l) => [l.slug, l.name, l.district, l.kind].some((s) => String(s).toLowerCase().includes(w))) }
   if (opts.limit && list.length > opts.limit) { const k = list.length / opts.limit; list = Array.from({ length: opts.limit }, (_, i) => list[Math.floor(i * k)]) }
   if (opts.listOnly) { for (const [i, l] of list.entries()) console.log(`${String(i).padStart(3)} ${l.kind.padEnd(10)} ${l.slug.padEnd(52)} ${r1(l.at[0])},${r1(l.at[1])}  ${l.district}`); console.log(`${list.length} locations`); return }
-  const client = opts.client, weather = opts.weather && client === 'webgpu'
+  const weather = opts.weather
   const dir = path.join(PATROL, opts.batch)
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(path.join(dir, 'shots'), { recursive: true })
-  const wasm = 'pkg-webgpu/chore_client_bg.wasm'
-  if (!fs.existsSync(path.join(WEB, wasm))) { console.error(`no ${client} build: node hw.mjs build --client ${client}`); process.exit(2) }
+  needBuild(WEB)
   const t0 = Date.now()
-  const { server, port } = await serve()
-  const base = `http://127.0.0.1:${port}`
-  const browser = await chromium.launch({ headless: !opts.headed, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--enable-features=WebGPU'] })
+  const { server: srv, base } = await server()
+  const browser = await launch({ headed: opts.headed })
   const manifest = { batch: opts.batch, client, size: opts.size, started: new Date().toISOString(), command: process.argv.slice(2).join(' '), locations: [], shots: [] }
   let log = [], g = null, sinceLoad = 0
   const save = () => fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest, null, 1))
@@ -310,7 +292,7 @@ async function sweep(opts) {
     if (!g || sinceLoad >= opts.reloadEvery) {
       if (g) await g.page.close().catch(() => {})
       log = []
-      g = await openGame(browser, base, client, opts.size, log)
+      g = await openPage(browser, base, opts.size, log)
       sinceLoad = 0
     }
     sinceLoad++
@@ -382,7 +364,7 @@ async function sweep(opts) {
   fs.writeFileSync(path.join(dir, 'batch.hw'), `# patrol ${opts.batch} (${client}): ${manifest.locations.length} locations, generated by patrol.mjs\n` + manifest.locations.map((l) => `# ${l.id} ${l.name}\n` + l.steps.join('\n')).join('\n') + '\n')
   await contactSheets(browser, base, dir, manifest, opts.perSheet)
   await browser.close()
-  server.close()
+  srv.close()
   const failed = manifest.locations.filter((l) => l.errors.length)
   console.log(`patrol ${opts.batch} [${client}]: ${manifest.locations.length} locations, ${manifest.shots.length} shots, ${manifest.seconds} s, ${failed.length} with errors -> ${dir}`)
   for (const l of failed) console.log(`  ! ${l.id} ${l.slug}: ${l.errors[0]}`)
@@ -465,23 +447,19 @@ function repro(batch, which, view) {
 }
 
 // ------------------------------------------------------------------ CLI
-const argv = process.argv.slice(2)
-const flag = (name, dflt) => { const i = argv.indexOf('--' + name); if (i < 0) return dflt; const v = argv[i + 1]; argv.splice(i, 2); return v }
-const has = (name) => { const i = argv.indexOf('--' + name); if (i < 0) return false; argv.splice(i, 1); return true }
+const { argv, flag, has } = options()
 const rep = flag('report', null), rp = flag('repro', null), sh = flag('sheets', null)
 if (rep) report(rep)
 else if (rp) process.stdout.write(repro(rp, argv[0], argv[1]))
 else if (sh) {
   const dir = path.join(PATROL, sh), m = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'))
-  const { server, port } = await serve(), browser = await chromium.launch()
+  const { server: srv, base } = await server(), browser = await launch()
   fs.rmSync(path.join(dir, 'sheets'), { recursive: true, force: true })
-  await contactSheets(browser, `http://127.0.0.1:${port}`, dir, m, Number(flag('per-sheet', 4)))
-  await browser.close(); server.close()
+  await contactSheets(browser, base, dir, m, Number(flag('per-sheet', 4)))
+  await browser.close(); srv.close()
 } else {
-  const client = flag('client', process.env.HW_CLIENT || 'webgpu')
-  if (client !== 'webgpu') { console.error('--client webgpu (the WebGL client is retired)'); process.exit(2) }
   const [w, h] = flag('size', '1280x720').split('x').map(Number)
-  const opts = { client, batch: flag('batch', null), only: flag('only', null), limit: Number(flag('limit', 0)), size: { width: w, height: h }, jpeg: Number(flag('jpeg', 80)), perSheet: Number(flag('per-sheet', 4)), reloadEvery: Number(flag('reload-every', 40)), weather: !has('no-weather'), headed: has('headed'), listOnly: has('list') }
+  const opts = { batch: flag('batch', null), only: flag('only', null), limit: Number(flag('limit', 0)), size: { width: w, height: h }, jpeg: Number(flag('jpeg', 80)), perSheet: Number(flag('per-sheet', 4)), reloadEvery: Number(flag('reload-every', 40)), weather: !has('no-weather'), headed: has('headed'), listOnly: has('list') }
   opts.batch ||= `${client}-${new Date().toISOString().slice(0, 10)}`
   await sweep(opts)
 }
