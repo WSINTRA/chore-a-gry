@@ -301,7 +301,7 @@ and they already cover it with a cut).
 
 ### The steady frame (rendering)
 
-- **Quality ladder.** Today `quality=low|high`. Add a middle and make the low lower, chosen once
+- **Quality ladder.** (Built as PF11, with the tufts kept and no start-up probe: see there.) Today `quality=low|high`. Add a middle and make the low lower, chosen once
   from a 3-second probe at start (or by hand in the menu): *high* as now; *medium*: SSAO off,
   shadows to 120 m with 3 cascades, bloom with fewer mips, lights 40, grass density ½;
   *low*: also render at 0.75 of the CSS size with CAS (`?mpix=`), shadows 2 cascades to 80 m,
@@ -609,6 +609,64 @@ different files and can run in parallel; tasks in one lane go in order.
   confirmed by the author, see the questions), and the author signs off the look of each. Lane Q.
   Size 1–2 days. Trade-off: the look at `low`; one more setting to test (`--quality` in the harness
   already exists).
+
+  Built (11-27; left open for the Air's numbers and the author's look of each) as the author
+  decided: no start-up probe (the game starts on `high` unless the
+  player chose otherwise before), and `low` keeps the grass tufts. The presets (`webgpu/src/quality.rs`):
+
+  | | high | medium | low |
+  | --- | --- | --- | --- |
+  | Render scale | 1 | 1 | 0.75 each way (TAA and CAS kept) |
+  | Sun shadows | 4 cascades to 240 m, small things to 60 m | 3 to 140 m, small to 45 m | 2 to 80 m (first to 12 m), small to 30 m |
+  | SSAO; contact shadows | on; nearest 2 lamps | off; off | off; off |
+  | Headlamp and fire shadows | yes | yes | no |
+  | Lights after dark (of lamps, fronts, car lamps, police) | 86 | 51 | 21 |
+  | Far map (`App::set_far_reach`, read by `far.rs`) | 24 cells, 1.9 km | 20, 1.6 km | 16, 1.3 km |
+  | Heat haze over fires | yes | no | no |
+  | Wet-road reflections, puddles, water, wind in trees | yes | yes | no (from the next reload) |
+  | Grass tufts | yes | yes | yes |
+
+  Chosen on the title screen and the pause menu (the "Graphics" button under More controls, with
+  a line of what the preset gives up): a click, Enter or Space steps it down (high, medium, low,
+  round), left and right on the keyboard or the pad lower and raise it, A on the pad steps it; it
+  sits between More controls and the beta's row in the pad's focus order. `?quality=` in the
+  address wins for that visit (not kept); a menu choice is kept in the browser
+  (`chore-a-gry-quality`, `executor-wasm/quality.js`). Everything applies at once while the game
+  runs, but the wet roads', the water's and the trees' extended materials, made once at start-up:
+  they follow the preset the page started on, and the menu says so ("stay as high until you reload
+  the page"). The debug info's `Quality:` line says the preset, where it came from and what the
+  page started on; the snapshot has `quality`, `quality_boot`, `quality_reload`. The far map's
+  reach is a parameter `Far::set_reach` reads in `sync` (the square's size only), so PF7's chunks
+  can take it as the radius.
+
+  Studio (M2 Ultra, Chromium headless, 1280×720 CSS at ratio 1, `gpuprobe --repeat 2 --secs 4`,
+  load 10–15; GPU busy is the union of the frame's GPU work, `gpuBusyMs`, p50; the main thread is
+  `wasm`, the game's own frame, mean):
+
+  | Spot | Preset | Canvas | Draws | Triangles | GPU busy ms | Main thread ms |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | centre-street | high | 1280×720 | 1,516 | 5.4 M | 2.89 | 2.33 |
+  | centre-street | medium | 1280×720 | 1,175 | 4.0 M | 2.29 | 2.30 |
+  | centre-street | low | 960×540 | 966 | 2.8 M | 2.13 | 1.87 |
+  | fair-crowd | high | 1280×720 | 2,427 | 11.3 M | 4.08 | 2.74 |
+  | fair-crowd | medium | 1280×720 | 1,982 | 8.9 M | 3.04 | 2.44 |
+  | fair-crowd | low | 960×540 | 1,486 | 6.4 M | 2.56 | 2.08 |
+
+  So medium takes ~20–25% off the GPU's frame and low ~25–37% at this size on the Studio, and
+  low ~0.5–0.7 ms off the main thread (the shadow cascades' draws). Frames were paced near 60 fps
+  throughout (PF6), so the frame rate says nothing here.
+
+  The Air (an estimate, not measured): it holds 60 fps steady on `high` at its own window,
+  1470×746 (1.1 M pixels), so its GPU frame at `high` is under 16.7 ms there and the presets do not
+  matter for it as it is; its stutter is the hitches (PF1–PF4, PF7–PF9), which no preset touches
+  beyond the smaller far map's rebuilds (×0.44 the cells at `low`). They matter for weaker machines
+  and larger windows: the pixel-bound part of the frame grows with the window (a 1920×1080 window
+  is 1.9× the Air's pixels, and the cap `MPIX` 2.1 stops there), where `high` would be expected
+  near or over 16.7 ms on the Air, `medium` ~20–25% under it and `low` (0.56× the pixels as well)
+  roughly half. To be confirmed on the Air with the overlay (PF5) at a large window, and the look
+  of each signed off by the author (shots: `node hw.mjs run night haze materials --quality low`).
+  At `low` the far map ending at 1.3 km shows from the hills (`views`, Howe Top: the land fades
+  into the haze nearer); the author may prefer `medium`'s 1.6 km there.
 - [ ] **PF12 Collision queries by bucket.** `World::collide_circle_at`, `blocked`, `inside_solid`
   and the `near_cells` iterator are ~0.7–1.0 ms of a town frame. A per-cell grid of collider
   indices (10 m buckets) built with the tile. Run `gpuprobe --profile --spots centre-street,fair-crowd`.

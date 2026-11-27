@@ -58,11 +58,16 @@ the small model and texture faults of the playthrough, each where it was seen (a
 smoke; Abraham's hat; the shops' backs and
 fronts; a knockdown; puddles; a moor track).
 
-The WebGPU client has a quality setting, `?quality=low|high` in the page's address (high is the
-default); `--quality low` runs a scenario with it. Low turns off: reflections of the scene in wet
-ground and car paint (wet roads only darken and gloss), puddles, wind in trees, hedges and
-grass, grass tufts and flowers, headlamp shadows and contact shadows, and all but the nearest 21
-of the lights after dark (high: 86). `--uncapped` lifts the browser's 60 frames a second so that
+The WebGPU client has three quality presets, `low`, `medium` and `high` (`webgpu/src/quality.rs`
+says what each changes; `tasks/performance.md`, PF11): the player's choice on the menu's
+"Graphics" button (kept in the browser, `executor-wasm/quality.js`), or `?quality=` in the page's
+address, else `high`; `--quality low|medium` runs a scenario with it, and the snapshot's
+`quality`, `quality_boot` and `quality_reload` say what is in use. Medium drops SSAO and contact
+shadows, shortens the sun's shadows (3 cascades, 140 m) and the far map (1.6 km) and lights fewer
+lamps (51 of 86); low also draws at 0.75 of the pixels each way, has 2 cascades to 80 m, a 1.3 km
+far map, no headlamp or fire shadows, 21 lights, and, set at start-up only, no reflections of the
+scene in wet ground and car paint, no puddles and no wind in trees and hedges. The grass tufts
+stay at every preset. `--uncapped` lifts the browser's 60 frames a second so that
 a run shows what frames cost (`fps` in the report is then the real rate).
 
 `node load.mjs [--runs 3] [--pkg <folder>]` measures start-up: megabytes

@@ -12,6 +12,7 @@ mod grass;
 mod lights;
 mod mats;
 mod mirror;
+mod quality;
 mod rain;
 mod screen;
 mod sky;
@@ -27,17 +28,28 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use wasm_bindgen::prelude::*;
 
-/// How much the renderer spends: `?quality=low` in the page's address drops the expensive
-/// things (see each feature for what it does without), `?quality=high` is the default.
+/// How much the renderer spends: a preset the player chooses in the menu or in the page's
+/// address (`?quality=low|medium|high`), `high` unless chosen otherwise (`quality.rs`: what each
+/// one changes, and a change applied while the game runs).
 #[derive(Resource, Clone, Copy)]
 pub struct Quality {
-    pub high: bool,
+    /// the preset now
+    pub level: Level,
+    /// the preset the page started on: what is made once at start-up (the wet roads' and the
+    /// open water's materials, `surfaces.rs`) follows this one until the page is reloaded
+    pub boot: Level,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum Level {
+    Low,
+    Medium,
+    High,
 }
 
 impl Quality {
-    fn from_page() -> Self {
-        let search = web_sys::window().and_then(|w| w.location().search().ok()).unwrap_or_default();
-        Quality { high: !search.trim_start_matches('?').split('&').any(|kv| kv == "quality=low") }
+    pub fn high(&self) -> bool {
+        self.level == Level::High
     }
 }
 
@@ -424,8 +436,8 @@ fn frame(
 /// reported through `hw.loading`.
 #[wasm_bindgen]
 pub fn boot() {
-    let quality = Quality::from_page();
-    screen::install(!quality.high);
+    let quality = quality::at_boot();
+    screen::install();
     App::new()
         .add_plugins(
             DefaultPlugins
@@ -442,7 +454,7 @@ pub fn boot() {
         .init_resource::<Feed>()
         .init_resource::<grass::Grass>()
         .add_systems(Startup, ((sky::setup, surfaces::setup).chain(), mats::choose_family, lights::setup, rain::setup, stars::setup, fire::setup))
-        .add_systems(Update, (surfaces::update, character::update, frame, (mirror::recull, mirror::far_casters, sky::probe_gate, grade::apply, lights::apply, grass::update, rain::update, stars::update, fire::update)).chain())
+        .add_systems(Update, (quality::apply, surfaces::update, character::update, frame, (mirror::recull, mirror::far_casters, sky::probe_gate, grade::apply, lights::apply, grass::update, rain::update, stars::update, fire::update)).chain())
         .run();
 }
 

@@ -350,7 +350,7 @@ pub fn update(
         any = true;
         let _ = meshes.insert(&st.mesh, build(sprites, &st.order));
     }
-    if q.high && tune.heat > 0.0 {
+    if q.high() && tune.heat > 0.0 {
         st.order.clear();
         for (i, s) in sprites.iter().enumerate().filter(|(_, s)| s.kind == SpriteKind::Heat) {
             st.order.push(((Vec3::new(s.pos.x, s.pos.y, s.pos.z) - cam).length_squared(), i as u32));
@@ -370,7 +370,7 @@ pub fn update(
         if !any_heat && m.heat && st.shown.1 {
             let _ = meshes.insert(&st.heat_mesh, empty_mesh());
         }
-        let want = if !m.heat || q.high { Visibility::Visible } else { Visibility::Hidden };
+        let want = if !m.heat || q.high() { Visibility::Visible } else { Visibility::Hidden };
         if *v != want {
             *v = want;
         }

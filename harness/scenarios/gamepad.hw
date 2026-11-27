@@ -73,7 +73,7 @@ until job_stages >= 1 4
 expect at_board == false
 shot job-taken
 # the pause menu: Menu brings it up; down to the look speed, right raises it; on down past invert
-# and rumble to More controls, A opens them, B shuts them; down to the beta's row (Copy debug
+# and rumble to More controls, A opens them, B shuts them; down to Graphics; down to the beta's row (Copy debug
 # info, Credits: A opens the credits, B shuts them and the menu stays), down round to RESUME, A
 pad tap start
 expect menu_open == true
@@ -93,6 +93,22 @@ expect more_open == true
 shot more-pad
 pad tap b
 expect more_open == false
+# the graphics preset (quality.js): left lowers it, A steps it down, right raises it, live
+pad tap down
+expect pad_focus == quality
+expect quality == high
+pad tap left
+expect quality == medium
+pad tap a
+expect quality == low
+expect menu_open == true
+wait 1
+shot quality-low-pad
+pad tap right
+pad tap right
+expect quality == high
+pad tap right
+expect quality == high
 pad tap down
 expect pad_focus == bcopy
 pad tap down
