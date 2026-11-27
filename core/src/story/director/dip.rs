@@ -140,3 +140,53 @@ impl Director {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Hours apart either way round the clock, never more than twelve.
+    #[test]
+    fn hours_apart_go_the_short_way_round_the_clock() {
+        assert_eq!(hours_apart(23.0, 1.0), 2.0);
+        assert_eq!(hours_apart(1.0, 23.0), 2.0);
+        assert_eq!(hours_apart(7.0, 19.0), 12.0);
+        assert_eq!(hours_apart(9.5, 9.5), 0.0);
+        for k in 0..96 {
+            let (a, b) = (k as f32 * 0.25, (k * 7 % 96) as f32 * 0.25);
+            let h = hours_apart(a, b);
+            assert!((0.0..=12.0).contains(&h) && h == hours_apart(b, a));
+        }
+    }
+
+    /// A dip fades out, holds black, and fades in: none before it, all black at the hold, the
+    /// fade never outside 0 to 1, never lighter going out nor darker coming back.
+    #[test]
+    fn a_dip_fades_out_holds_black_and_fades_in() {
+        let mut d = Director::default();
+        assert_eq!(d.dip_fade(), 0.0);
+        d.dip_to(Some("days-tue".into()), false);
+        assert!(d.dip.as_ref().is_some_and(|x| x.scene.as_deref() == Some("days-tue") && !x.sleep && !x.black));
+        let mut last = 0.0;
+        let mut k = 0;
+        while k as f32 * 0.05 < OUT + HOLD + IN + 0.5 {
+            let t = k as f32 * 0.05;
+            d.dip.as_mut().unwrap().t = t;
+            let f = d.dip_fade();
+            assert!((0.0..=1.0).contains(&f));
+            if t <= OUT + HOLD {
+                assert!(f >= last - 1e-6, "lighter while going out at {t}");
+            } else {
+                assert!(f <= last + 1e-6, "darker while coming back at {t}");
+            }
+            if t >= OUT && t <= OUT + HOLD - 1e-3 {
+                assert_eq!(f, 1.0, "not black at {t}");
+            }
+            last = f;
+            k += 1;
+        }
+        assert_eq!(last, 0.0);
+        d.dip_to(None, true);
+        assert!(d.dip.as_ref().is_some_and(|x| x.sleep && x.scene.is_none()));
+    }
+}

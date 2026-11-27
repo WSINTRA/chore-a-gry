@@ -38,3 +38,14 @@ fn files() -> String {
     let music = crate::story::data::embedded::MUSIC;
     crate::json::strings(music.lines().filter(|l| !l.trim_start().starts_with('#')).filter_map(|l| l.split('"').nth(1)))
 }
+
+#[cfg(test)]
+mod tests {
+    /// The station plays every music cue, in the order `story/music.txt` gives them.
+    #[test]
+    fn the_station_plays_every_cue_in_order() {
+        let want: Vec<String> = crate::story::data::story().music.iter().map(|c| format!("\"{}\"", c.file)).collect();
+        assert!(!want.is_empty());
+        assert_eq!(super::files(), format!("[{}]", want.join(",")));
+    }
+}

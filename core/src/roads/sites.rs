@@ -105,3 +105,30 @@ static UNKNOWN: Site = Site { name: "?", ..Site::SITE };
 pub(crate) fn site(kind: &str) -> &'static Site {
     SITES.iter().find(|s| s.name == kind).unwrap_or(&UNKNOWN)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Each kind is in the table once; a kind is found by its word, an unknown word is a plain
+    /// paved square site; a site that faces its road at any angle has a site to face it with; the
+    /// football ground is as big as its builder builds.
+    #[test]
+    fn every_kind_has_one_site_and_an_unknown_one_a_plain_square() {
+        let mut names: Vec<&str> = SITES.iter().map(|s| s.name).collect();
+        names.sort();
+        let n = names.len();
+        names.dedup();
+        assert_eq!(names.len(), n, "a kind twice in the table");
+        for s in SITES {
+            let f = site(s.name);
+            assert!(f.name == s.name && f.half == s.half && f.square == s.square && f.unpaved == s.unpaved, "{} not found", s.name);
+            assert!(s.half >= 0.0 && (s.square || s.half > 0.0), "{}: faces its road with no site", s.name);
+        }
+        let u = site("no-such-kind");
+        assert_eq!((u.name, u.half, u.square, u.unpaved, u.resite), ("?", 32.0, true, false, true));
+        assert!(u.track == Track::None);
+        assert_eq!(site("football").half, STADIUM_HALF);
+        assert_eq!((Site::NAME.half, Site::SITE.half, Site::FREE_SITE.square), (0.0, 32.0, false));
+    }
+}

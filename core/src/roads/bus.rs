@@ -90,3 +90,46 @@ pub(crate) fn route() -> &'static Vec<Stop> {
 pub(crate) fn stops() -> impl Iterator<Item = &'static BusStop> {
     route().iter().filter_map(|s| s.stop.as_ref())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The 12 Circular is a loop of joined junctions that runs along each road of its route;
+    /// every stop is on it, in order round it, near where it is meant to be, clear of the
+    /// junctions at the ends of its road, on the bus's near side; and the stop off the route is
+    /// found on a road.
+    #[test]
+    fn the_circular_is_a_closed_loop_with_its_stops_in_order() {
+        let n = roads::net();
+        let r = route();
+        let m = r.len();
+        assert!(m > 10, "{m} junctions");
+        let mut names = std::collections::BTreeSet::new();
+        for k in 0..m {
+            let (a, b) = (r[(k + m - 1) % m].at.0 as u32, r[k].at.0 as u32);
+            let e = n.edge_between(a, b).unwrap_or_else(|| panic!("junctions {a} and {b} of the route are not joined"));
+            names.insert(n.name(e).to_string());
+        }
+        for (road, _) in ROUTE {
+            assert!(names.contains(road), "the route does not run along {road}");
+        }
+        let at: Vec<(usize, &BusStop)> = r.iter().enumerate().filter_map(|(k, s)| s.stop.as_ref().map(|b| (k, b))).collect();
+        assert_eq!(at.iter().map(|(_, b)| b.name).collect::<Vec<_>>(), STOPS.iter().map(|s| s.0).collect::<Vec<_>>(), "stops missing or out of order");
+        for (k, b) in &at {
+            let want = STOPS.iter().find(|s| s.0 == b.name).unwrap().1;
+            let ed = &n.edges[b.spot.e as usize];
+            let p = ed.at(b.spot.s).0;
+            assert!(roads::dist(p, want) < 80.0, "{} is {} m from where it should be", b.name, roads::dist(p, want));
+            assert!(b.spot.s >= ed.ta + 13.9 && b.spot.s <= ed.len - ed.tb - 21.9, "{} is in a junction", b.name);
+            let fwd = ed.a == r[(k + m - 1) % m].at.0 as u32;
+            assert_eq!(b.spot.side, if fwd { 1.0 } else { -1.0 }, "{} is on the far side", b.name);
+            assert!((b.s - if fwd { b.spot.s } else { ed.len - b.spot.s }).abs() < 1e-3);
+        }
+        assert_eq!(stops().count(), STOPS.len());
+        let out = out_stops();
+        assert_eq!(out.len(), OUT_STOPS.len());
+        let ed = &n.edges[out[0].0 as usize];
+        assert!(ed.class.traffic() && roads::dist(ed.at(out[0].1).0, OUT_STOPS[0].1) < 60.0 && out[0].3 == "12");
+    }
+}
