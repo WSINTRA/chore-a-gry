@@ -63,6 +63,19 @@ impl SiteKit {
         }
     }
 
+    /// A stone wall round the square `half` either way of the frame's origin, with a gateway
+    /// `gap` either side of the middle of its front: the front either side of the gateway, the
+    /// back, then the two sides.
+    pub(in crate::town) fn wall(g: &mut Gen, f: &F, half: f32, gap: f32) {
+        let s = half;
+        for (a, b) in [((-s, -s), (-gap, -s)), ((gap, -s), (s, -s)), ((-s, s), (s, s))] {
+            g.boundary(f, 5, a.0, a.1, b.0, a.1, true);
+        }
+        for x in [-s, s] {
+            g.boundary(f, 5, x, -s, x, s, true);
+        }
+    }
+
     /// The place's name on a board over its front (dark green, cream letters), centred at `x`, `z`.
     pub(in crate::town) fn fascia(g: &mut Gen, f: &F, text: &str, x: f32, z: f32) {
         g.name_board(f, text, x, z, 0x1f3a2c, 0xe8d9a0);

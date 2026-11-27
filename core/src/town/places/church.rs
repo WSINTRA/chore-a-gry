@@ -20,12 +20,7 @@ fn far(out: &mut FarCell, pl: &Place) {
 fn church(g: &mut Gen, c: &F) {
     g.top(c, T_GRASS, -30.0, -30.0, 30.0, 30.0, 0.12);
     // the churchyard wall, with a gateway on the front
-    for (a, b) in [((-29.5, -29.5), (-2.2, -29.5)), ((2.2, -29.5), (29.5, -29.5)), ((-29.5, 29.5), (29.5, 29.5))] {
-        g.boundary(c, 5, a.0, a.1, b.0, a.1, true);
-    }
-    for x in [-29.5f32, 29.5] {
-        g.boundary(c, 5, x, -29.5, x, 29.5, true);
-    }
+    SiteKit::wall(g, c, 29.5, 2.2);
     g.top(c, T_PAVE, -1.3, -30.0, 1.3, -5.0, 0.14);
     g.top(c, T_PAVE, -1.3, -6.2, 4.0, -5.0, 0.14);
     let base = g.level(c, -14.0, -5.0, 22.0, 10.0);
