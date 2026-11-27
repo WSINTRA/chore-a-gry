@@ -45,6 +45,7 @@ mod shops;
 mod station;
 mod supermarket;
 mod trig;
+mod viaduct;
 mod warehouse;
 
 /// Every kind of named place, a line each; what each is and how it is built is in its own file
@@ -79,7 +80,7 @@ pub(in crate::town) const KINDS: &[&PlaceKind] = &[
     &mast::KIND,
     &trig::KIND,
     &enginehouse::KIND,
-    &PlaceKind { name: "viaduct", ..PlaceKind::NAME },
+    &viaduct::KIND,
     &PlaceKind { name: "pier", sign: Some((1, Some("The Front"))), ..PlaceKind::NAME },
     &fair::KIND,
     &coursing::KIND,
