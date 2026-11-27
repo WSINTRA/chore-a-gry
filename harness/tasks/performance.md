@@ -420,13 +420,28 @@ different files and can run in parallel; tasks in one lane go in order.
   (extract ~20–30, mesh upload ~16–24, wgpu and JS glue) for the ~40 MB upload (PF3, PF7, PF10).
   The worst frames (218–226 ms) are a far rebuild in the same frame as tiles (`world.ensure`
   ~68 ms, PF4). Not met: the shipped `garth` worst frame under 200 ms (224–255; PF4 and PF7).
-- [ ] **PF3 Size Bevy's mesh slab up front.** The first far rebuild made a 448 MB vertex buffer
+- [x] **PF3 Size Bevy's mesh slab up front.** The first far rebuild made a 448 MB vertex buffer
   and copied the old into it. Code: `webgpu/src/lib.rs` (insert `MeshAllocatorSettings` with
   `slab_allocator_settings` tuned: try `large_threshold` 16 MB so the far map's meshes get buffers
   of their own, and `min_slab_size` 64 MB). Run `drive.mjs --route garth` (the recorder's
   `bufKB` per frame) and `gpuprobe` (`mem.bufMB`). Fixed when: no frame creates over 64 MB of
   buffers on `garth`, and buffer memory at `centre-street` is no higher. Lane M. Size 2–3 h.
   Trade-off: memory reserved up front; check on the Air (PF5).
+  **Done 11-27** (`webgpu/src/slabs.rs`): slabs of 8 MB growing once to a cap of 32 MB, then a
+  new one (`min_slab_size` 8, `max_slab_size` 32, `growth_factor` 4, `large_threshold` 16 MB).
+  The suggestion above was worse: `min_slab_size` 64 MB still grew one slab to 486 MB, and Bevy's
+  mesh buffers reached 772–934 MB, because every kind of slab (the characters' vertices, mesh
+  metadata, fire, rain) starts at the minimum. A low `large_threshold` (4 MB) gave the far map's
+  meshes (4–9 MB each, ~23 MB a rebuild) buffers of their own, which wgpu never `destroy`s on the
+  web (dropped buffers wait for the garbage collector), so they stay in the slabs. Studio, load
+  9–45, two runs each, before → after: `garth` largest buffers made in a frame 438 MB → 32 MB
+  (no frame over 64 MB), Bevy's mesh slabs 517 MB in 8 → ~420 MB in 17; `centre` 517 → 463 MB.
+  Frame times unchanged within noise on the Studio (`garth` over 100 ms 13/13 → 11/14, worst
+  406–447 → 437–491 ms, 1% low 7.5 → 7.4–7.7 fps; `centre` 33/32 → 31/30, 1% low 3.1–3.3 both):
+  the growth frame was a far rebuild anyway (PF1/PF2). `gpuprobe`'s `mem.bufMB` counts created
+  minus destroyed, and wgpu destroys nothing on the web, so it measures the garbage collector
+  (centre-street 547–683 MB either way); ~2 GB of unlabelled small buffers are made over a
+  2-minute drive (Bevy's per-frame buffers), left to the collector too.
 - [ ] **PF4 One tile a frame.** `World::ensure` builds two tiles a simulation step (four a frame,
   eight after a slow one). Make the budget one tile per frame (counted in `App::frame`, not per
   step), ahead of the player's heading first (sort the missing tiles of the ring by the dot

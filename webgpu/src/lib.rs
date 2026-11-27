@@ -15,6 +15,7 @@ mod mirror;
 mod rain;
 mod screen;
 mod sky;
+mod slabs;
 mod stars;
 mod surfaces;
 mod water;
@@ -377,7 +378,7 @@ pub fn boot() {
                 // nothing is loaded through Bevy's asset server, and it must not go looking for .meta files
                 .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() }),
         )
-        .add_plugins((mats::plugin, surfaces::plugin, fire::plugin, character::plugin, grade::plugin))
+        .add_plugins((mats::plugin, surfaces::plugin, fire::plugin, character::plugin, grade::plugin, slabs::plugin))
         .insert_non_send(Client::default())
         .insert_resource(quality)
         .init_resource::<Feed>()
