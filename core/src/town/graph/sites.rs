@@ -21,10 +21,6 @@ fn old_site(g: &mut Gen, n: &Net, at: &At) {
     let (pl, f, rot) = (at.pl, at.f, at.rot);
     let (cx, cz) = (pl.x, pl.z);
     match (pl.kind.as_str(), ()) {
-        ("gasworks", _) => {
-            g.top(&WORLD, T_CONCRETE, cx - 30.0, cz - 30.0, cx + 30.0, cz + 30.0, 0.115);
-            super::works::gas_works(g, cx, cz, pl.face);
-        }
         ("warehouse", _) => {
             g.top(&WORLD, T_CONCRETE, cx - 30.0, cz - 30.0, cx + 30.0, cz + 30.0, 0.115);
             g.shed(&F::new(cx - 24.0, cz - 20.0, rot), 4, 26.0, true);

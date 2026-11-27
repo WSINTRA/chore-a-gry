@@ -196,10 +196,6 @@ fn old_far(out: &mut FarCell, pl: &roads::layout::Place) {
     const BRICK: u32 = 0x8a5a48;
     const SLATE: u32 = 0x4a4e55;
     match pl.kind.as_str() {
-        "gasworks" => {
-            let (x, z) = (pl.x - 6.0, pl.z - 4.0);
-            far::col(&mut out.hard, 0x6a7a6a).prism(&tr(x, ground_y(x, z), z), 12.0, 12.0, 12.0, 12, false);
-        }
         // the gatehouse (`town/gatehouse.rs`) and its lodge wings
         "prison" => {
             site_box(&mut out.soft, &f, (-8.6, -29.6, 8.6, -19.4), 10.0, STONE);

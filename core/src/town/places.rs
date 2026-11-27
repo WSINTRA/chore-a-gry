@@ -20,6 +20,7 @@ mod chippy;
 mod church;
 mod field;
 mod football;
+mod gasworks;
 mod market;
 mod school;
 mod postoffice;
@@ -47,7 +48,7 @@ pub(in crate::town) const KINDS: &[&PlaceKind] = &[
     &shops::KIND,
     &supermarket::KIND,
     &power::KIND,
-    &PlaceKind { name: "gasworks", ..PlaceKind::SITE },
+    &gasworks::KIND,
     &PlaceKind { name: "warehouse", ..PlaceKind::SITE },
     &PlaceKind { name: "prison", ..PlaceKind::SITE },
     &PlaceKind { name: "station", unpaved: true, resite: false, sign: Some((2, Some("Station"))), ..PlaceKind::SITE },
