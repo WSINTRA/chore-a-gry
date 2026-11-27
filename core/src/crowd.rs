@@ -624,7 +624,7 @@ impl Sim {
     fn crowd_put(&mut self, k: (i32, i32), idx: usize, s: &Spot) {
         let i = self.spawn_human(HKind::Ped, s.x, s.z);
         let fan = (s.kit == Kit::Fan).then(|| self.fan_look(i, s.x, s.z));
-        let t = self.rng.range(1.0, 8.0);
+        let t = self.rngs.crowd.range(1.0, 8.0);
         let h = &mut self.humans[i];
         // the busker is himself; anybody else is somebody of this part of the
         // town (nobody with a pram or a trolley sits on a bench, stands in a
@@ -784,9 +784,9 @@ impl Sim {
                     if w.2 < 0.35 {
                         idle(h, s.face + ((h.id % 7) as f32 - 3.0) * 0.15, dt);
                         if st.t <= 0.0 {
-                            st.t = self.rng.range(5.0, 14.0);
-                            let a = self.rng.range(0.0, 2.0 * PI);
-                            let d = self.rng.range(0.3, 1.0) * s.r;
+                            st.t = self.rngs.crowd.range(5.0, 14.0);
+                            let a = self.rngs.crowd.range(0.0, 2.0 * PI);
+                            let d = self.rngs.crowd.range(0.3, 1.0) * s.r;
                             st.to = (s.x + a.sin() * d, s.z + a.cos() * d);
                         }
                     } else {
@@ -813,12 +813,12 @@ impl Sim {
                 Act::Kick => {
                     let w = walk_to(h, st.to, 3.6);
                     if w.2 < 0.35 || st.t <= 0.0 {
-                        st.t = self.rng.range(0.8, 2.6);
-                        let a = self.rng.range(0.0, 2.0 * PI);
-                        let d = self.rng.range(0.2, 1.0) * s.r;
+                        st.t = self.rngs.crowd.range(0.8, 2.6);
+                        let a = self.rngs.crowd.range(0.0, 2.0 * PI);
+                        let d = self.rngs.crowd.range(0.2, 1.0) * s.r;
                         // they all go after the same ball: a point that moves round the pitch
                         let (bx, bz) = ((self.time * 0.31 + s.x).sin() * s.r * 0.6, (self.time * 0.23 + s.z).cos() * s.r * 0.35);
-                        st.to = if self.rng.chance(0.6) { (s.x + bx + a.sin() * 1.5, s.z + bz + a.cos() * 1.5) } else { (s.x + a.sin() * d, s.z + a.cos() * d * 0.6) };
+                        st.to = if self.rngs.crowd.chance(0.6) { (s.x + bx + a.sin() * 1.5, s.z + bz + a.cos() * 1.5) } else { (s.x + a.sin() * d, s.z + a.cos() * d * 0.6) };
                     } else {
                         (vx, vz) = (w.0, w.1);
                     }

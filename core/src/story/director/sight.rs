@@ -145,12 +145,15 @@ fn vehicle_kind(kind: &str) -> CarKind {
 /// The scene's vehicle is already there: he is sat on (or has just left) one of its kind on or
 /// by its mark, brought there by the last scene (06's mare driven home to the very spot where 07
 /// keeps her). That one is the scene's: nothing is put out beside it, and nothing is cleared.
+/// A car left at the kerb nobody has touched (`sim/parking.rs`, asleep) is the town's, never the
+/// scene's (P27: a van two wheels up on the flags by the shops was taken for Sophi's, and she
+/// drove off along the pavement in it).
 pub(super) fn adopt_vehicle(run: &mut Run, sim: &mut Sim, k: usize) -> bool {
     let v = &story().scenes[run.sc].vehicles[k];
     let Some(&(x, z, _)) = run.marks.get(&v.mark) else { return false };
     let kind = vehicle_kind(&v.kind);
     let pc = sim.player.car;
-    let near = |c: &crate::sim::Car| c.kind == kind && !c.wreck && c.burn < 0.0 && !c.broken() && !c.job && sim.jobs.own_of(c.id) == 0 && (c.x - x).hypot(c.z - z) < 8.0;
+    let near = |c: &crate::sim::Car| c.kind == kind && !c.asleep && !c.wreck && c.burn < 0.0 && !c.broken() && !c.job && sim.jobs.own_of(c.id) == 0 && (c.x - x).hypot(c.z - z) < 8.0;
     let pick = sim.cars.iter().filter(|c| near(c) && (Some(c.id) == pc || c.driver == Driver::None)).min_by_key(|c| (Some(c.id) != pc, ((c.x - x).hypot(c.z - z) * 10.0) as i32)).map(|c| c.id);
     let Some(id) = pick else { return false };
     if run.vehicles.iter().any(|q| q.1 == id) {

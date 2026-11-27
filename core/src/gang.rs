@@ -580,8 +580,8 @@ impl Sim {
         // a pavement 22 to 40 m off, out of sight if there is one
         let mut pick = None;
         for attempt in 0..12 {
-            let a = self.rng.range(0.0, 2.0 * PI);
-            let r = self.rng.range(22.0, 40.0);
+            let a = self.rngs.gang.range(0.0, 2.0 * PI);
+            let r = self.rngs.gang.range(22.0, 40.0);
             let Some(sp) = n.spot_near([px + a.sin() * r, pz + a.cos() * r], 40.0) else { continue };
             let p = n.pave(sp);
             let d = (p[0] - px).hypot(p[1] - pz);
@@ -598,7 +598,7 @@ impl Sim {
         let boss = turf.filter(|t| lvl >= 3 && self.gang.boss_down[*t] <= 0.0 && !self.humans.iter().any(|h| self.boxing.fighter(h.id).is_some_and(|f| f.name == turfs()[*t].boss)));
         let style = match boss {
             Some(t) => turfs()[t].style,
-            None => [Style::Brawler, Style::Brawler, Style::Boxer, Style::Coward, Style::BigLad][(self.gang.sent as usize + self.rng.idx(2)) % 5],
+            None => [Style::Brawler, Style::Brawler, Style::Boxer, Style::Coward, Style::BigLad][(self.gang.sent as usize + self.rngs.gang.idx(2)) % 5],
         };
         let i = self.spawn_fighter(style, p[0], p[1]);
         let h = &mut self.humans[i];
@@ -632,7 +632,7 @@ impl Sim {
             if cand.is_empty() {
                 break;
             }
-            let k = cand[self.rng.idx(cand.len())];
+            let k = cand[self.rngs.gang.idx(cand.len())];
             let (x, z) = node_pos(k as i32, 0);
             if self.cars.iter().any(|c| !c.asleep && (c.x - x).abs() < 10.0 && (c.z - z).abs() < 10.0) || !self.world.cells.contains_key(&cell_of(x, z)) {
                 continue;

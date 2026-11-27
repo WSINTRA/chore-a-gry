@@ -193,7 +193,7 @@ pub struct Pack {
 /// The town's stray dogs (`Sim::strays`).
 pub struct Strays {
     pub(crate) packs: Vec<Pack>,
-    rng: Rng,
+    pub(crate) rng: Rng,
     next: u32,
     manage_t: f32,
     /// Where he was last step, and how fast he has been going (smoothed), for a run at them.

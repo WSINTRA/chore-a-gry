@@ -345,19 +345,19 @@ impl Sim {
             return false;
         }
         for _ in 0..8 {
-            let e = near[self.rng.idx(near.len())];
+            let e = near[self.rngs.traffic.idx(near.len())];
             let ed = &n.edges[e as usize];
             if !ed.class.traffic() || ed.len - ed.ta - ed.tb < 24.0 || self.closed_edge(e) {
                 continue;
             }
             // more of the traffic on the bigger roads
-            if matches!(ed.class, Class::Terrace | Class::Estate) && self.rng.chance(0.6) {
+            if matches!(ed.class, Class::Terrace | Class::Estate) && self.rngs.traffic.chance(0.6) {
                 continue;
             }
-            let fwd = ed.oneway || self.rng.chance(0.5);
+            let fwd = ed.oneway || self.rngs.traffic.chance(0.5);
             // (out of a dead end, not into it: there is nowhere to turn at the end of one)
             let fwd = if !ed.oneway && crate::world::dead_end(if fwd { ed.b } else { ed.a } as i32, if fwd { ed.a } else { ed.b } as i32) { !fwd } else { fwd };
-            let s = self.rng.range(ed.ta + 8.0, ed.len - ed.tb - 8.0);
+            let s = self.rngs.traffic.range(ed.ta + 8.0, ed.len - ed.tb - 8.0);
             let (p, hd) = n.lane(e, s, fwd);
             let d = (p[0] - px).hypot(p[1] - pz);
             if d < if initial { 25.0 } else { 80.0 } || d > 230.0 {
@@ -372,21 +372,21 @@ impl Sim {
             if self.cars.iter().any(|c| !c.asleep && (c.x - p[0]).abs() < 12.0 && (c.z - p[1]).abs() < 12.0) {
                 continue;
             }
-            let r = self.rng.f();
+            let r = self.rngs.traffic.f();
             let lanes = matches!(ed.class, Class::Lane);
             let none_about = !self.cars.iter().any(|c| c.is_trap() && c.driver == Driver::Ai);
             let p_trap = if ed.class == Class::Dual { 0.0 } else if lanes { 0.32 } else if none_about { 0.16 } else { 0.067 };
             // (a road a story scene keeps clear of traps gets a car instead: `clear ... traps`)
-            let trap = self.rng.chance(p_trap) && !self.closed_edge_to(e, true) || self.force_trap;
+            let trap = self.rngs.traffic.chance(p_trap) && !self.closed_edge_to(e, true) || self.force_trap;
             let kind = if trap { CarKind::Trap } else if r < 0.07 { CarKind::Police } else { civilian_kind((r - 0.07) / 0.93) };
             // (a trap's cob: a coat weighted to the coloured ones and markings of its own, by one
             // draw, as the coat always took)
             let col = if trap {
-                let key = (self.rng.f() * 16_777_216.0) as u32;
+                let key = (self.rngs.traffic.f() * 16_777_216.0) as u32;
                 let coat = crate::coats::pick(key);
                 crate::coats::trap_color(coat, crate::coats::Marks::pick(coat, key))
             } else {
-                CAR_COLORS[self.rng.idx(12)]
+                CAR_COLORS[self.rngs.traffic.idx(12)]
             };
             let id = self.spawn_car(kind, p[0], p[1], hd, col);
             let (from, to) = if fwd { (ed.a, ed.b) } else { (ed.b, ed.a) };
@@ -398,7 +398,7 @@ impl Sim {
             if nn[..nc].iter().all(|k| k.0 == from as i32) {
                 (nn, nc) = neighbors(to as i32, 0);
             }
-            let mut next = nn[self.rng.idx(nc)];
+            let mut next = nn[self.rngs.traffic.idx(nc)];
             if next.0 == from as i32 {
                 next = nn[(nn.iter().position(|k| *k == next).unwrap() + 1) % nc];
             }
@@ -432,8 +432,8 @@ impl Sim {
         let n = roads::net();
         let (px, pz) = (self.player.x, self.player.z);
         // the sands in front of the promenade keep their strollers
-        if px > 40.0 && self.rng.chance(0.25) && surface_y(180.0, pz) > 0.05 {
-            let (x, z) = (self.rng.range(172.0, 252.0), pz + self.rng.range(-190.0, 190.0));
+        if px > 40.0 && self.rngs.peds.chance(0.25) && surface_y(180.0, pz) > 0.05 {
+            let (x, z) = (self.rngs.peds.range(172.0, 252.0), pz + self.rngs.peds.range(-190.0, 190.0));
             if surface_y(180.0, z) > 0.05 && (x - px).hypot(z - pz) > if initial { 12.0 } else { 55.0 } {
                 let i = self.spawn_human(HKind::Ped, x, z);
                 self.humans[i].node = None;
@@ -447,15 +447,15 @@ impl Sim {
             return false;
         }
         for _ in 0..8 {
-            let e = near[self.rng.idx(near.len())];
+            let e = near[self.rngs.peds.idx(near.len())];
             let ed = &n.edges[e as usize];
-            if ed.class.pavement() <= 0.0 || ed.class == Class::A && !self.rng.chance(0.3) || ed.len - ed.ta - ed.tb < 12.0 || self.closed_edge(e) {
+            if ed.class.pavement() <= 0.0 || ed.class == Class::A && !self.rngs.peds.chance(0.3) || ed.len - ed.ta - ed.tb < 12.0 || self.closed_edge(e) {
                 continue;
             }
-            let s = self.rng.range(ed.ta + 2.0, ed.len - ed.tb - 2.0);
-            let side = self.rng.sign() as i32;
+            let s = self.rngs.peds.range(ed.ta + 2.0, ed.len - ed.tb - 2.0);
+            let side = self.rngs.peds.sign() as i32;
             let p = pavement(e, s, side);
-            if n.layout.district_at(p).is_none() && !self.rng.chance(0.15) {
+            if n.layout.district_at(p).is_none() && !self.rngs.peds.chance(0.15) {
                 continue;
             }
             let d = (p[0] - px).hypot(p[1] - pz);
@@ -469,7 +469,7 @@ impl Sim {
             let i = self.spawn_human(HKind::Ped, x, z);
             // (who walks here: the townsfolk of this part of the town)
             self.humans[i].look = super::folk_look(self.humans[i].look, x, z);
-            let toward_b = self.rng.chance(0.5) as i32;
+            let toward_b = self.rngs.peds.chance(0.5) as i32;
             self.humans[i].node = Some((e as i32, side, toward_b, s as i32));
             self.humans[i].beach = false;
             return true;
@@ -530,7 +530,17 @@ pub(super) fn next_target(rng: &mut Rng, h: &mut Human) {
     let (lo, hi) = (ed.ta + 1.0, (ed.len - ed.tb - 1.0).max(ed.ta + 1.0));
     s = if toward_b { (s + 22.0).min(hi) } else { (s - 22.0).max(lo) };
     h.node = Some((e as i32, side, toward_b as i32, s as i32));
-    let p = pavement(e, s, side);
+    let mut p = pavement(e, s, side);
+    // (at the mouth of a wide junction the pavement's end can lie in the other road: the point a
+    // metre or more back along it, so that nobody's way ends in the road and the next one runs
+    // along it)
+    for k in 1..=6 {
+        if !crate::strays::on_carriageway(p[0], p[1]) {
+            break;
+        }
+        let back = if toward_b { -(k as f32) } else { k as f32 };
+        p = pavement(e, (s + back).clamp(lo, hi.max(lo)), side);
+    }
     h.tx = p[0] + h.jx * 0.3;
     h.tz = p[1] + h.jz * 0.3;
 }

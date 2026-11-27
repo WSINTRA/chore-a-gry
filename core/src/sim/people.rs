@@ -364,11 +364,42 @@ impl Sim {
         self.player.look = look;
     }
 
+    /// The people, living and on their feet, who stand inside a wall, a shed or a house
+    /// (`world::inside_solid`): the snapshot's `humans_in_walls` counts them, `in_wall` names
+    /// the first (`who`, where).
+    pub(crate) fn in_walls(&self) -> impl Iterator<Item = &Human> {
+        self.humans.iter().filter(|h| !h.dead && h.rag.is_none() && self.world.inside_solid(h.x, h.z, 0.05))
+    }
+
+    /// Who somebody is, for a diagnosis: a story actor by their cast name, one of the people at
+    /// a place by what they do there, else a passer-by, a cop or the armed police; with their id.
+    pub(crate) fn who(&self, h: &Human) -> String {
+        let what = if h.actor {
+            if h.look & FOLK_LOOK != FOLK_LOOK && h.look & NAMED_LOOK != 0 {
+                format!("cast:{}", crate::meshgen::CAST_MODELS[(h.look & 0xff) as usize % crate::meshgen::CAST_MODELS.len()])
+            } else {
+                "cast:extra".to_string()
+            }
+        } else if let Some(st) = self.crowd.stay(h.id) {
+            format!("stay:{:?}", st.spot.act)
+        } else {
+            match h.kind {
+                HKind::Ped => "ped",
+                HKind::Cop => "cop",
+                HKind::Swat => "swat",
+            }
+            .to_string()
+        };
+        format!("{what}#{}", h.id)
+    }
+
     pub fn spawn_human(&mut self, kind: HKind, x: f32, z: f32) -> usize {
         let id = self.id();
+        // (their dice are their own: what came before does not change them)
+        let mut r = self.rngs.key(id, 0.0, 0x5ba7);
         // (never with the named-cast bit: half the town walked about as the story's people, a
         // constable among them by the trap burning in 05)
-        let look = (self.rng.0 ^ id.wrapping_mul(2654435761)) & !NAMED_LOOK;
+        let look = r.0 & !NAMED_LOOK;
         let hp = match kind {
             HKind::Ped => 40.0,
             HKind::Cop => 75.0,
@@ -381,11 +412,11 @@ impl Sim {
             x,
             z,
             hp,
-            heading: self.rng.range(-PI, PI),
-            phase: self.rng.range(0.0, 6.0),
-            fire_cd: self.rng.range(0.3, 1.2),
-            jx: self.rng.range(-0.9, 0.9),
-            jz: self.rng.range(-0.9, 0.9),
+            heading: r.range(-PI, PI),
+            phase: r.range(0.0, 6.0),
+            fire_cd: r.range(0.3, 1.2),
+            jx: r.range(-0.9, 0.9),
+            jz: r.range(-0.9, 0.9),
             tx: x,
             tz: z,
             lx: x,
@@ -838,7 +869,7 @@ impl Sim {
             dx /= d;
             dz /= d;
             if stuck {
-                h.turn = self.rng.sign();
+                h.turn = self.rngs.key(h.id, self.time, 0x7a2e).sign();
                 h.turn_t = 1.2;
             }
             if h.turn_t > 0.0 {
@@ -849,13 +880,13 @@ impl Sim {
             Self::move_human(&self.world, h, dx * 6.6, dz * 6.6, dt);
             if h.panic <= 0.0 {
                 h.node = None;
-                Self::next_target(&mut self.rng, h);
+                Self::next_target(&mut self.rngs.key(h.id, self.time, 0x91e7), h);
             }
         } else {
             let (dx, dz) = (h.tx - h.x, h.tz - h.z);
             let d = dx.hypot(dz);
             if d < 1.0 || stuck || (h.tx == h.x && h.tz == h.z) {
-                Self::next_target(&mut self.rng, h);
+                Self::next_target(&mut self.rngs.key(h.id, self.time, 0x91e7), h);
                 Self::move_human(&self.world, h, 0.0, 0.0, dt);
             } else {
                 let sp = (1.5 + (h.id % 5) as f32 * 0.12) * walk_pace(h.look);
@@ -968,6 +999,8 @@ impl Sim {
                             let h = &mut self.humans[hi];
                             h.x = nxp;
                             h.z = nzp;
+                            // CARRY HOOK: not out of the vehicle into a wall, nor the pram
+                            Self::out_of_walls(&self.world, h);
                         }
                         if relv > 5.0 && hit_cd <= 0.0 {
                             {

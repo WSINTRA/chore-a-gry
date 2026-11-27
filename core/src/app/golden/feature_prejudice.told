@@ -1,0 +1,14 @@
+0x5202e3444d03c93d
+gazette	0:#c4e74b31
+has_gun	0:false
+heat_bias	0:1.5
+heat_points	0:0.0	263:12.0	531:0.0
+mayhem	0:0
+search	0:""	200:"approach"	263:""
+search_found	0:0
+searches	0:0
+shop	0:""
+shop_mode	0:""
+shop_refused	0:0
+shop_served	0:0
+shop_standing	0:0

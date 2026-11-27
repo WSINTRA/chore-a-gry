@@ -319,7 +319,7 @@ impl Sim {
             h.give.side = 0.0;
             if let Some((e, side, tb, s)) = h.node {
                 h.node = Some((e, side, 1 - tb.clamp(0, 1), s));
-                Self::next_target(&mut self.rng, h);
+                Self::next_target(&mut self.rngs.key(h.id, self.time, 0x91e7), h);
             } else {
                 h.tx = h.x - ux * 15.0;
                 h.tz = h.z - uz * 15.0;
@@ -345,6 +345,15 @@ impl Sim {
             h.z += sz;
             world.collide_circle(&mut h.x, &mut h.z, 0.35);
         }
+    }
+
+    /// CARRY HOOK: somebody moved other than by their own steps (out of a vehicle, set apart
+    /// from somebody, off a pram that met a lamp post) is put out of walls, sheds and houses,
+    /// and what they carry with them: pinched between a parked van and a house front, the push
+    /// out of the van put the pram she had just turned back into the house.
+    pub(crate) fn out_of_walls(world: &World, h: &mut Human) {
+        world.collide_circle(&mut h.x, &mut h.z, 0.35);
+        Self::gear_vs_world(world, h);
     }
 
     /// CARRY HOOK: what people carry against vehicles (the pram never goes into a car: she is
@@ -384,7 +393,7 @@ impl Sim {
                 let h = &mut self.humans[hi];
                 h.x += shift.0;
                 h.z += shift.1;
-                self.world.collide_circle(&mut h.x, &mut h.z, 0.35);
+                Self::out_of_walls(&self.world, h);
             }
         }
     }
@@ -533,10 +542,11 @@ impl Sim {
                 }
             }
         }
-        // nobody set apart here is left shouldered into a wall, a cabinet or a house
+        // nobody set apart here is left shouldered into a wall, a cabinet or a house, nor what
+        // they carry
         for (h, b) in self.humans.iter_mut().zip(&before) {
             if (h.x, h.z) != *b {
-                self.world.collide_circle(&mut h.x, &mut h.z, 0.35);
+                Self::out_of_walls(&self.world, h);
             }
         }
         bumped
@@ -831,6 +841,32 @@ mod tests {
         }
     }
 
+    /// Pinched between a parked van and a house front on the High Street (a gap of 0.86 m), a
+    /// mum walking along the wall turns back: the pram swung round is never pushed into the
+    /// house, whether her steps, the van or the people about move her (the van pushed her
+    /// straight back into the wall her turn had just been taken out of).
+    #[test]
+    fn turning_a_pram_between_a_van_and_a_wall_never_puts_it_in_the_wall() {
+        let (x, z) = (-742.4, -612.1);
+        for (k, back) in [(crate::meshgen::FOLK_MUM, 1.0), (crate::meshgen::FOLK_MUM, -1.0), (crate::meshgen::FOLK_PENSIONER, 1.0)] {
+            let mut s = alone(x, z + 4.0, 0.0);
+            s.spawn_car(CarKind::Van, -743.52, -610.44, 1.71, 0xe8e6de);
+            let to = (x + 40.0 * back, z);
+            let id = put(&mut s, k, (x, z), (x - 40.0 * back, z));
+            assert!(gear_at(who(&s, id).look, x, z, who(&s, id).heading).unwrap().discs().iter().all(|d| !s.world.inside_solid(d.0, d.1, 0.05)), "put down in the wall");
+            s.humans[0].tx = to.0;
+            s.humans[0].tz = to.1;
+            for f in 0..(6.0 / DT) as usize {
+                s.step(&Input::default(), DT);
+                s.humans.retain(|h| h.id == id);
+                let h = who(&s, id);
+                let c = gear_at(h.look, h.x, h.z, h.heading).unwrap();
+                assert!(!s.world.inside_solid(h.x, h.z, 0.05), "folk {k} back {back}: in the wall at {:.2}, {:.2}, frame {f}", h.x, h.z);
+                assert!(c.discs().iter().all(|d| !s.world.inside_solid(d.0, d.1, 0.05)), "folk {k} back {back}: what she carries in the wall at {:.2}, {:.2} heading {:.2}, frame {f}", h.x, h.z, h.heading);
+            }
+        }
+    }
+
     /// A narrow terraced pavement with him stood on it: she waits behind him and gets by him if
     /// there is room, or turns back, but never takes the pram out into the road, into a wall or
     /// through him.
@@ -887,7 +923,7 @@ mod tests {
     /// a wall, and the pram-pushers get where they are going about as the others do.
     #[test]
     fn a_crowd_with_prams_never_overlaps_and_still_gets_about() {
-        for seed in [41, 44] {
+        for seed in [41, 46] {
             crowd_soak(seed);
         }
     }
