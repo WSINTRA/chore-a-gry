@@ -57,15 +57,6 @@ fn old_spot(g: &mut Gen, n: &Net, k: usize) {
         // the farmstead round the yard, whose open side looks at the farm's road
         // (`layout::farm_yard`): `town/farm.rs`
         "farm" => super::farm::farm(g, n, k),
-        "harbour" => {
-            // the cobles drawn up on the quay, keels on the setts, with their pots stacked by
-            for k in 0..3 {
-                let (cx, cz) = (x - 14.0 + k as f32 * 9.0, z + 4.0 + (k % 2) as f32 * 2.0);
-                let (sheer, hull) = [(0x2f6b8a, 0xd8d2c0), (0xb83a2a, 0x2f4f6a), (0x3a7a4a, 0xe0d8c4)][k];
-                water::beached(g, cx, cz, 1.2 + k as f32 * 0.15, 0.06, sheer, hull);
-                water::pots(g, cx + 3.0, cz - 3.5, 3 + k);
-            }
-        }
         "hide" => super::camp::camp(g, n, k),
         "phonebox" => phone_kiosk(g, x, z, pl.face),
         "gate" => gateposts(g, n, x, z, pl.face),
