@@ -433,8 +433,9 @@ NB12 and NB13 come last. Sizes are an agent's working hours.
   - Re-run the 04 and 09 contact sheets: what the cut cameras now see over the allotments'
     hedge.
   - Fix any mark that the site's colliders now cover.
-  - If the author keeps the stopping-place history, add the boulders and the council sign (NB5)
-    and leave the words to him.
+  - The council sign is in (the author, 11-27; NB5): "NO CAMPING · NO HORSES · BY ORDER", older
+    than the hoarding, by the old field gateway on Garth Road. The boulders wait on the author;
+    any words about the stopping ground are the author's to write.
 
   Fixed when the story scenarios pass and their contact sheets show nothing new in the way.
 
@@ -483,8 +484,9 @@ test):
 1. Which developer, and the estate's name: "The Meadows" or another?
 2. Does the site change through the story, with plots advancing act by act and Phase 2 started
    by the epilogue, or is it fixed?
-3. Is Whinney Ings the families' old fair-time stopping ground? If so, the boulders and the
-   council sign; and does Abraham or the Gazette say anything?
+3. Is Whinney Ings the families' old fair-time stopping ground? **Partly decided (11-27): the
+   council "NO CAMPING · NO HORSES · BY ORDER" sign goes in.** Still open: the boulders across
+   the old gateway, and whether Abraham or the Gazette says anything.
 4. Should Mallone's skips (his "respectable front") be on the site? It is an easy hook for act
    two.
 5. Which plant: the two needed (360 and dumper) or the backhoe, telehandler and mixer as well?
