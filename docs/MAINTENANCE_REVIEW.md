@@ -679,7 +679,7 @@ value per effort; dependencies are noted.
     - one native test in `webgpu/` for the material table (after M8).
   - Size M. Risk none.
   - Verify: `tests.py` untested share back under 18%.
-- [ ] **M16 Break the long functions.**
+- [x] **M16 Break the long functions.**
   - Problem: 18 functions over 200 lines.
   - Evidence: `story/check.rs:327` (430 lines, 194 decision points), `strays.rs:568` (384,
     nesting 10), `sim/moves.rs:292` (410), `app/commands.rs:114` (330 lines, 41 arms),
@@ -689,6 +689,19 @@ value per effort; dependencies are noted.
     `place`, `cartp`, `spawn` stay).
   - Size M. Risk low.
   - Verify: told golden unchanged; `contracts.py` command count unchanged.
+  - Done 2026-11-27 (Studio slot `m16`), one commit per function, behaviour-preserving moves
+    only (random draws in the same order; told, tile and texture goldens unchanged; commands
+    still 54). Split: `check` (one function per rule), `pack_step` (one per pack state),
+    `foot`, `command`, `build_job` (one per job kind), `pose_human`, `car_ai`, `fx::update`,
+    `update_guards`, `boxing::pose`, `Director::tick` (one per phase), `parse_scene`,
+    `story::gen::scenario`, `planarize`. Only `weapon` belonged to a feature (`Fists`, which
+    has the guns); every other shell command is either nobody's or a word several share
+    (`goto`, `watch`), so it stays. `complexity.py`: functions over 200 lines 18 → 4, longest
+    430 → 279, p99 161 → 133, over 100 decision points 9 → 2, over 50 32 → 21, nested 7+
+    deep 17 → 11. The four left are
+    `town/graph/nodes.rs::node_surface`, `town/graph/edges.rs::edge_surface`,
+    `town/station.rs::station` (left to M10, which is working in `town/`) and `Sim::step`
+    (left to M11, which is reordering it).
 - [x] **M17 Shrink and speed up the client build.** *QW (measure first)*
   - Done 2026-11-26 (Studio slot `m17`, load average 3-20 from other agents, so the build before,
     `wasm-opt` and core `"s"` were measured twice, an hour apart). Kept: `wasm-opt -O2` (it needs the features rustc
