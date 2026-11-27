@@ -1,0 +1,26 @@
+0xa4544a3224f86886
+story_bark	0:""
+story_control	0:false	532:true	580:false
+story_cut	0:""	531:"release"	580:""
+story_day	0:""
+story_daytext	0:""
+story_done	0:""
+story_errors	0:0
+story_flags	0:""	531:"cob.gone"
+story_known	0:""
+story_line	0:""
+story_me	0:"ladjo"
+story_mode	0:"none"	530:"play"	531:"cut"	580:"play"	581:"job"
+story_mouth_px	0:0.0
+story_n	0:0	580:1
+story_offer	0:""
+story_offers	0:""
+story_scene	0:""	530:"01-out"
+story_shot	0:-1	531:0	580:-1
+story_stage	0:-1	530:0	580:1
+story_stage_id	0:""	530:"release"	580:"tostop"
+story_text	0:""	580:#fa510899
+story_want	0:""
+story_want_x	0:0.0
+story_want_z	0:0.0
+story_words	0:0

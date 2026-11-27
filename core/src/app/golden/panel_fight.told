@@ -1,0 +1,23 @@
+0x8abef3f00877776a
+backing	0:false	162:true	342:false
+bias	264:1.5
+block	0:false
+dz	0:0.00	243:0.18	381:0.17	399:0.16	417:0.15	432:0.14	450:0.13	468:0.12	486:0.11	501:0.10	519:0.09	537:0.08	552:0.07	570:0.06	588:0.05	606:0.04	621:0.03	639:0.02
+fists	0:true
+foe	90:#08f7933a	156:#b55ab8e9	192:#34479ce9	198:#554ddbe8	204:#a2627091	213:#4181afca	219:#f04e6000	225:#1c8c3f16
+fronts	0:[]	324:#a30c5a0f
+gazette	0:#c4e74b31
+gd	0:1.00	168:0.91	174:0.92	177:0.93	180:0.94	183:0.95	189:0.96	192:0.97	195:0.98	198:0.99	204:1.00
+keys	0:false	90:true	624:false
+lock	0:false	90:true	264:false
+on	0:false	90:true
+search	201:#09d2bad8
+seen	0:false	165:true	324:false	480:true	516:false
+set	0:false
+st	0:1.00
+stealth	0:null	342:#1ffd13cc	354:#79248362	369:#916a5c84	402:#2054c7a3	408:#f1240f05	411:#2466ff25	414:#81aefcbe	417:#8da2da04	423:#4a11d584	426:#de5d9d92	429:#ee992d8c	432:#69af048a	438:#c1b9d47f	441:#2b94ff2b	444:#c4380a71	447:#bb6cfe3a	453:#b57c7df0	456:#fb1e6de8	462:null
+story	0:false
+threat	0:0	162:2	342:0
+turf	0:""
+turfs	0:[]	324:#b7b373aa
+venue	0:#421aa3db

@@ -3,6 +3,8 @@
 use crate::sun::sun_at;
 use super::*;
 
+mod told;
+
 #[test]
 fn default_hour_puts_the_sun_where_the_painted_sky_has_it() {
     // at the opening hour the sun is just up, on the painted sky's bearing (the painted sun stands
@@ -318,18 +320,18 @@ fn sorted_fields(line: &str) -> String {
 
 /// Everything the game tells the page and the harness (the snapshot without `fps`, the HUD,
 /// the panels, the radio, sounds, toasts, saves, the story's page), over a run that wakes
-/// every feature, as one hash. It pins what the app shell sends while its features move
-/// onto `feature::Feature` (AGILE.md, epic 9); App::new's calls count as the first frame's.
-/// Set `TOLD_GOLDEN` to print the hash, and
-/// `TOLD_DUMP=<file>` to write what was told, a call a line, to compare two versions.
-/// To re-bless: diff the two TOLD_DUMPs (before and after), check only the fields meant to
-/// change differ, paste the new hash, and say what differs in the commit message, not here.
+/// every feature, hashed by channel (`told.rs`: a feature's snapshot fields, a group of the
+/// shell's, the HUD, a panel, audio, the story's page ...), one file each in
+/// `core/src/app/golden/`; App::new's calls count as the first frame's. A channel that differs
+/// names its first differing frame and field. To re-bless: run it with `TOLD_BLESS=1`, which
+/// rewrites the files, check only the channels meant to change did, and say why in the commit.
 #[test]
 fn what_the_page_is_told_is_as_it_was() {
-    const GOLDEN: u64 = 0xfd65fb88e24f296e;
+    const OLD_SINGLE_HASH: u64 = 0xfd65fb88e24f296e;
     js::record(true);
     let mut a = App::new();
     a.fixed_step = true;
+    let channels = told::Channels::new(&a);
     // (frame, command): a pub door at night for the radio, a job, a fight squared up, the
     // gang and the constable, a motor, the warehouse, the moves, a scene of the story
     let script: &[(usize, &str)] = &[
@@ -351,8 +353,9 @@ fn what_the_page_is_told_is_as_it_was() {
         (530, "story start 01-out"),
         (580, "story skip"),
     ];
-    let mut lines = vec![];
-    for f in 0..640 {
+    const FRAMES: usize = 640;
+    let (mut lines, mut frames) = (vec![], vec![]);
+    for f in 0..FRAMES {
         for (_, c) in script.iter().filter(|s| s.0 == f) {
             a.command(c);
         }
@@ -368,23 +371,49 @@ fn what_the_page_is_told_is_as_it_was() {
         // nor in which order an object's fields come
         let mut frame: Vec<String> = js::told().into_iter().map(|l| if l.starts_with("snapshot ") { without_fps(&l) } else { l }).map(|l| sorted_fields(&l)).collect();
         frame.sort();
+        frames.push(channels.frame(&frame));
         lines.extend(frame);
     }
     js::record(false);
+    for want in ["panel radioList ", "panel radio {\"motor\":0,\"near\":0.", "panel job {", "panel fight {", "panel story {", "keyTable "] {
+        assert!(lines.iter().any(|l| l.starts_with(want)), "nothing told as `{want}`");
+    }
     let mut h = 0xcbf2_9ce4_8422_2325u64;
     for b in lines.iter().flat_map(|l| l.bytes().chain([b'\n'])) {
         h = (h ^ b as u64).wrapping_mul(0x0100_0000_01b3);
     }
-    if let Ok(f) = std::env::var("TOLD_DUMP") {
-        std::fs::write(f, lines.join("\n")).unwrap();
+    assert_eq!(h, OLD_SINGLE_HASH, "the single hash the channels replace");
+    let tracks = told::tracks(&frames);
+    let bless = std::env::var("TOLD_BLESS").is_ok();
+    let mut wrong = vec![];
+    for (ch, t) in &tracks {
+        let path = format!("{}/{ch}.told", told::DIR);
+        let hash = format!("0x{:016x}", t.hash(FRAMES));
+        let was = std::fs::read_to_string(&path).unwrap_or_default();
+        let (head, old_dump) = was.split_once('\n').unwrap_or((&was, ""));
+        if head == hash {
+            continue;
+        }
+        if bless {
+            std::fs::create_dir_all(told::DIR).unwrap();
+            std::fs::write(&path, format!("{hash}\n{}", t.dump())).unwrap();
+            println!("told: re-blessed {ch}");
+        } else if was.is_empty() {
+            wrong.push(format!("{ch}: new, no golden/{ch}.told"));
+        } else {
+            wrong.push(format!("{ch}: {}", told::first_difference(old_dump, t, FRAMES)));
+        }
     }
-    if std::env::var("TOLD_GOLDEN").is_ok() {
-        println!("const GOLDEN: u64 = 0x{h:016x}; ({} calls)", lines.len());
+    let on_disk = std::fs::read_dir(told::DIR).map_or(vec![], |d| d.filter_map(|e| e.ok()?.file_name().to_str()?.strip_suffix(".told").map(String::from)).collect::<Vec<_>>());
+    for ch in on_disk.iter().filter(|c| !tracks.contains_key(c.as_str())) {
+        if bless {
+            std::fs::remove_file(format!("{}/{ch}.told", told::DIR)).unwrap();
+            println!("told: removed {ch}");
+        } else {
+            wrong.push(format!("{ch}: told nothing this run"));
+        }
     }
-    for want in ["panel radioList ", "panel radio {\"motor\":0,\"near\":0.", "panel job {", "panel fight {", "panel story {", "keyTable "] {
-        assert!(lines.iter().any(|l| l.starts_with(want)), "nothing told as `{want}`");
-    }
-    assert_eq!(h, GOLDEN, "the page and the harness are told something else (TOLD_DUMP writes it out)");
+    assert!(wrong.is_empty(), "the page and the harness are told something else (TOLD_BLESS=1 re-blesses):\n  {}", wrong.join("\n  "));
 }
 
 /// Seeded randomness: 600 frames from the same seed come out the same, traffic, the
