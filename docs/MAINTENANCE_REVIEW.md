@@ -555,7 +555,7 @@ value per effort; dependencies are noted.
   - Unlocks: goldens stable across unrelated features; fewer seed-sensitive tests.
   - Verify: `the_same_seed_gives_the_same_game`, `fixed_step_runs_the_same...`; full scenario
     set; the told golden re-blessed once in its own commit.
-- [ ] **M8 Textures and models by name; surface traits in core.**
+- [x] **M8 Textures and models by name; surface traits in core.**
   - Problem: the `T_*` chain and the `shipped!` order force renumbering at merges. The client
     keeps per-slot material data.
   - Evidence: `tex.rs:1240-1319`, the "integration E" note, `meshgen.rs:467-501`,
@@ -567,6 +567,15 @@ value per effort; dependencies are noted.
     so judge `materials` and `photo-mats` by eye.
   - Unlocks: adding a texture or a model is one line in a sorted list plus its generator.
   - Verify: tex goldens equal by name; `materials`, `photo-mats` and `smoke` look the same.
+  - Done 2026-11-26: `tex.rs`'s `textures!` (one line a texture: name, `T_*` constant, `Gen` /
+    `File` / `photo!`, `SurfaceTraits`) and `meshgen.rs`'s `shipped!` (one line a model, its
+    atlas the texture of its name) are sorted by name and checked so at compile time; ids are
+    places in the merged list, held by name (`tex::id`, `find`, `name`; `model_id`). Persons and
+    props by file (`PERSON_FILES`, `PROP_FILES`); `T_RESERVED_21`, the sky and every range
+    (`T_CARS`, `T_PEOPLE`, `T_PROPS`, `T_BLENDSWAP`, `T_CAST_MORE`, `T_FOLK`, `T_HORSE_MORE`,
+    `M_*` offsets) gone. The client's per-slot tables (roughness, ground, country, flat for
+    shadows, grass) read `tex::traits`; `gfx r<name>`. Tile hashes (near and far) take texture
+    names; tex goldens keyed by name, unchanged, 8 untested surfaces added; told unchanged.
 - [ ] **M9 A `Look` type and a person catalogue.**
   - Problem: looks are bit-packed `u32`s (`NAMED_LOOK`, `FOLK_LOOK`, `look - look % 10 + 7`).
     Person models are index ranges spread over `meshgen`, `sim/people`, `render/people` and

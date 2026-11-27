@@ -365,18 +365,19 @@ ambientCG and Poly Haven (`assets/textures/CREDITS.md` lists each one's source a
    `nor_gl`), `rough`, and if the set has them `ao` and `metal` (`.jpg` or `.png`; greyscale or
    RGB). Commit them at 1K (1024 px); the 2K-8K originals are not needed. Add a line to
    `assets/textures/CREDITS.md`.
-2. Add one line to the `photo!` list in `core/src/tex.rs`: the slot, the set, and the metres one
-   repeat covers across and down (measure it: a brick course is 75 mm, a concrete block course
-   225 mm, a pantile about 0.27 m across; Poly Haven gives each set's size). A new kind of surface
-   needs a new slot constant (after `T_PANEL`, before `T_COUNT`), a stand-in in `generate` and
-   `tile_m`, and a builder that uses it (`core/src/town*.rs`, `g.wall(f, T_<SLOT>, ...)`).
+2. In the texture table of `core/src/tex.rs` (`textures!`), give the surface's line the source
+   `photo!("<set>", u, v, <stand-in>)`: the set, the metres one repeat covers across and down
+   (measure it: a brick course is 75 mm, a concrete block course 225 mm, a pantile about 0.27 m
+   across; Poly Haven gives each set's size) and the generator that stands in for it. A new kind
+   of surface is a new line, in order of name, and a builder that uses it (`core/src/town*.rs`,
+   `g.wall(f, T_<NAME>, ...)`).
 3. `cargo run --release --manifest-path tools/maps/Cargo.toml -- --surf` (seconds). It writes
    `game/assets/surf_<set>.png` and `game/assets-webgpu/surf_<set>_n.png`, `_r.png`.
 4. Rebuild both clients. Re-bless the texture goldens (below) and look at scenario
    `photo-mats` on both.
 
-A slot without a line in `photo!` stays generated (`tex::generate`), and every slot keeps its
-generated stand-in for when its set is taken out.
+A surface whose source is `Gen(..)` stays generated (`tex::generate`), and every photographic
+one keeps its generated stand-in for when its set is taken out.
 
 ### What `tools/maps` makes of a set (`tools/maps/src/surf.rs`)
 
@@ -392,16 +393,16 @@ older than their folder; `--all` forces).
 
 ### How the clients use them
 
-- `tex::PHOTO` (made by `photo!`) gives each slot its file and size; `tex::tile_m` answers the
-  set's metres, so every builder's UVs follow; `meshgen::shipped_png` names the colour file as
-  for a model's atlas.
+- `tex::photo` (from the line's `photo!`) gives each surface its file and size; `tex::tile_m`
+  answers the set's metres, so every builder's UVs follow; `tex::shipped_png` names the colour
+  file as for a model's atlas.
 - WebGPU: the slot is loaded like a model's atlas (`webgpu/src/lib.rs`, `load_step`): colour
   from `assets/`, the maps from `assets-webgpu/` by `mats::maps_name` (`surf_<set>`), full PBR
   through `mats::apply_maps` (roughness and metallic from the map, the normal map's spread
   roughening the far mips). Ground slots (`surfaces::is_ground`: the setts) still get the wet
   ground material on top. `gfx maps 0` shows them flat, as for the models.
 - WebGL: colour and normal map compiled in (`tex::photo_embedded`, feature `embed-textures`),
-  with a flat roughness (`meshgen::shipped_rough`, 0.85).
+  with a flat roughness (`tex::shipped_rough`, 0.85).
 
 ### The goldens
 

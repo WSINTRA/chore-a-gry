@@ -295,10 +295,11 @@ builds and bakes; the user's own Blender (9876) only when they should see the re
   `<name>.hwm.z` (the mesh, zlib). Sizes are in `normal_size` / `orm_size` in `tools/maps/src/main.rs`.
   A model whose files are missing there fails the WebGPU client's loading with its name; a model
   without maps at all (`prop_beacon`) is listed in `webgpu/src/mats.rs` `maps_name`.
-- Game side: `core/src/meshgen.rs` (`parse_hwm`, the `shipped!` list that becomes `MODEL_FILES`,
-  `*_models()`, `shipped_png`, `car_info`, `split_glass`), a texture id in `core/src/tex.rs`
-  (`T_VARDO`, `T_HORSE` and the other coats, `T_CART`, `T_HOUND`, `T_HARE`, `T_TREES`, `T_PLAYER`,
-  and the ranges `T_CARS`, `T_PEOPLE`, `T_PROPS`), placement in `town.rs` (`Gen::model0` for fixed
+- Game side: `core/src/meshgen.rs` (`parse_hwm`, the `shipped!` list, sorted by name, that becomes
+  `MODEL_FILES` and gives each model its atlas, the texture of the same name; `*_models()`,
+  `car_info`, `split_glass`; the person and prop files by kind, `PERSON_FILES`, `PROP_FILES`),
+  `core/src/tex.rs` (`tex::shipped_png`; a coat that shares a model's mesh is a line of its own in
+  the texture table, `textures!`), placement in `town.rs` (`Gen::model0` for fixed
   scenery), moving parts in `render.rs`. The WebGL client compiles the files in (core features
   `embed-models` and `embed-textures`, `meshgen::embedded_png`); the WebGPU client downloads
   `assets/<name>.png`, the cars' `.json`, and `assets-webgpu/<name>.hwm.z`, `_n.png`, `_r.png` at start-up (`webgpu/src/lib.rs`, `load_step`),

@@ -66,7 +66,7 @@ pub struct Seen {
 impl Seen {
     /// Is this a surface grass grows on?
     pub fn wanted(m: &Mat) -> bool {
-        matches!(m, Mat::Tex(tex::T_GRASS) | Mat::Tex(tex::T_FIELD))
+        matches!(m, Mat::Tex(t) if tex::traits(*t).grass > 0.0)
     }
 }
 
@@ -91,7 +91,10 @@ impl Grass {
         for (node, surfs) in seen.made.drain(..) {
             let mut keys: Vec<(i32, i32)> = vec![];
             for (mesh, mat) in &surfs {
-                let lush = if *mat == Mat::Tex(tex::T_FIELD) { 0.55 } else { 1.0 };
+                let lush = match mat {
+                    Mat::Tex(t) => tex::traits(*t).grass,
+                    _ => 1.0,
+                };
                 for t in &mesh.t {
                     let p = t.0.map(|i| crate::mirror::v3(&mesh.v[i as usize].position));
                     // the distant land is drawn in great slabs, sunk under the real ground: not that

@@ -22,13 +22,19 @@ use bevy::{
     prelude::*,
 };
 
+/// A texture by its name (`chore_core::tex::TEXTURES`) or its id.
+fn texture(s: &str) -> Option<usize> {
+    chore_core::tex::find(s).or_else(|| s.parse().ok().filter(|t| *t < chore_core::tex::T_COUNT))
+}
+
 /// Renderer settings. Defaults are the shipped look; `gfx <name> <value>` overrides one.
 macro_rules! tune {
     ($($(#[$m:meta])* $name:ident: $val:expr,)*) => {
         #[derive(Resource, Clone, PartialEq)]
         pub struct Tune {
             $($(#[$m])* pub $name: f32,)*
-            /// roughness multipliers for single generated textures: `gfx r<texture id> <value>`
+            /// roughness multipliers for single generated textures: `gfx r<texture name> <value>`
+            /// (or `r<texture id>`)
             pub rough: std::collections::HashMap<usize, f32>,
         }
         impl Default for Tune {
@@ -40,10 +46,12 @@ macro_rules! tune {
             pub fn set(&mut self, name: &str, v: f32) {
                 match name {
                     $(stringify!($name) => self.$name = v,)*
-                    _ if name.strip_prefix('r').is_some_and(|t| t.parse::<usize>().is_ok()) => {
-                        self.rough.insert(name[1..].parse().unwrap_or(0), v);
-                    }
-                    _ => warn!("gfx: no setting called {name}"),
+                    _ => match name.strip_prefix('r').and_then(texture) {
+                        Some(t) => {
+                            self.rough.insert(t, v);
+                        }
+                        None => warn!("gfx: no setting called {name}"),
+                    },
                 }
             }
         }

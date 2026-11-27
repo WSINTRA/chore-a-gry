@@ -111,11 +111,11 @@ is not shipped.
 A model only becomes part of the build once its files exist, because `meshgen.rs` compiles every
 shipped model in. For each model:
 
-1. Add `"bs_<name>"` to the `shipped!` list and a variant to `PropModel` (`core/src/meshgen.rs`).
-2. Add its texture id in `core/src/tex.rs`; the props take a range, `T_PROPS`.
-3. Add a `const BLENDSWAP_<NAME>: bool` beside its builder in `core/src/town.rs`. The bus shelter
+1. Add `"bs_<name>"` to the `shipped!` list, in order of name, a variant to `PropModel` and its
+   file to `PROP_FILES` (`core/src/meshgen.rs`). Its atlas is the texture of the same name.
+2. Add a `const BLENDSWAP_<NAME>: bool` beside its builder in `core/src/town.rs`. The bus shelter
    builder is `bus_shelter0`. When the const is on, it places the model with `self.model0(...)`.
    When it is off, it keeps the old geometry.
-4. Run `tools/maps` and rebuild both clients. Then shoot the same places with the const on and
+3. Run `tools/maps` and rebuild both clients. Then shoot the same places with the const on and
    off: `bus`, `landmarks` and `districts`, at morning, noon, dusk and night.
-5. Credit the model in `CREDITS.md`, and add it to the props table in `assets/PEOPLE.md`.
+4. Credit the model in `CREDITS.md`, and add it to the props table in `assets/PEOPLE.md`.

@@ -23,6 +23,10 @@ impl Hash {
     pub(crate) fn m(&mut self, v: f32) {
         self.n((v as f64 * 1000.0).round() as i64);
     }
+    /// A texture, by name (its id moves when a texture is added).
+    pub(crate) fn tex(&mut self, t: usize) {
+        self.bytes(crate::tex::name(t).as_bytes());
+    }
     /// A direction, an angle or a texture coordinate, to a thousandth.
     pub(crate) fn k(&mut self, v: f32) {
         self.n((v as f64 * 1000.0).round() as i64);
@@ -48,7 +52,7 @@ impl Hash {
             self.geo(g);
         }
         for (t, g) in &p.tex {
-            self.n(*t as i64);
+            self.tex(*t);
             self.geo(g);
         }
         // (nothing for a tile without planting, so those hash as they did before there was any)
@@ -56,7 +60,7 @@ impl Hash {
             for (t, g) in lod {
                 self.bytes(b"veg");
                 self.n(l as i64);
-                self.n(*t as i64);
+                self.tex(*t);
                 self.geo(g);
             }
         }
@@ -68,7 +72,7 @@ impl Hash {
         // (nothing for a tile without glass, so those hash as they did before there was any)
         for (t, g) in &p.glass {
             self.bytes(b"glass");
-            self.n(*t as i64);
+            self.tex(*t);
             self.geo(g);
         }
         for l in &p.lights {
@@ -145,8 +149,8 @@ pub(crate) fn tile_hashes(tiles: &[(&'static str, f32, f32)]) -> Vec<(&'static s
                     for g in [&far.hard, &far.soft, &far.lit, &far.lit_soft] {
                         f.geo(g);
                     }
-                    f.n(far.inner as i64);
-                    f.n(far.verge as i64);
+                    f.tex(far.inner);
+                    f.tex(far.verge);
                     (name, h.0, f.0)
                 })
             })
@@ -194,22 +198,22 @@ const TILES: &[(&str, f32, f32)] = &[
 /// updates its line: run `TILE_GOLDEN=1 cargo test -p chore_core --release golden_tile -- --nocapture`,
 /// paste the table it prints, and say which tiles changed and why in the commit message, not here.
 const GOLDEN: &[(&str, u64, u64)] = &[
-    ("start", 0x0d80376f619653ab, 0xa88d215d2742d813),
-    ("the green", 0x884b65ab6e1bd0a4, 0x6a22427e66cb412c),
-    ("high street", 0xd73f16f21ee162fc, 0xac7d156488723ec9),
-    ("staithe bank terraces", 0x72779d5cea299b82, 0xf97986198e3886c5),
-    ("the heights", 0x496a7f33f1b9c1b1, 0xca97f32f223de009),
-    ("howe bank estate", 0xae8f9d92936dd7df, 0xf55882629c5bbbe3),
-    ("bypass bridge", 0xcfbebb31b6a5e5a9, 0x74276293fc31419d),
-    ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
-    ("howe top", 0x82f9bba8e6adfb81, 0x51522236395725a5),
-    ("blea rigg mine", 0x6926485b9dca033b, 0x51522236395725a5),
-    ("the soft hour", 0xd6590184fd3d50a2, 0x39cb43bd39ff4abc),
-    ("raven gill lane deer track", 0x1076a33f4c9deb49, 0x775fe7f65b8dc666),
-    ("the quarry crag", 0x89fd312256861726, 0x12b4ab6065aa820a),
-    ("the quarry crag east", 0xa9dd38bf092a72d5, 0xa0d9e48b9dc778d0),
-    ("the quarry summit", 0x35f378ead8f1a886, 0x51522236395725a5),
-    ("the quarry scree", 0xea5a2137d5118901, 0xa15948993fa4b83a),
+    ("start", 0xf5e4095c57fb6306, 0xa3f99aad639f962b),
+    ("the green", 0x2a8fbd3b6cbba30f, 0x7ad83b1494af0d34),
+    ("high street", 0x348cb0315bfdfc51, 0x01ae456d858948e9),
+    ("staithe bank terraces", 0xa450442dea27b3ab, 0xba5ff4044cdc0665),
+    ("the heights", 0xfecb23516221538b, 0x084032900311d729),
+    ("howe bank estate", 0x853f7c74a59d6941, 0xe6625a3f1e86a67b),
+    ("bypass bridge", 0xc5dcea2b513cd1c8, 0xf6fadbeeb7433fbd),
+    ("hare ings", 0x468f1773879fe0a8, 0x5441a958f1a17445),
+    ("howe top", 0x289114ee903c9fbd, 0x5441a958f1a17445),
+    ("blea rigg mine", 0x0a5ce30f1e67b879, 0x5441a958f1a17445),
+    ("the soft hour", 0x75bfd6b5a5c76271, 0x744706eeecd12444),
+    ("raven gill lane deer track", 0xa637c650fe41a7d5, 0x221cd9238e233c9e),
+    ("the quarry crag", 0xbae60f915fe0d67c, 0x253520ae0aefd0c2),
+    ("the quarry crag east", 0xf1c009ba74802147, 0x8651435c970d5878),
+    ("the quarry summit", 0xed1c647d66cf4fce, 0x5441a958f1a17445),
+    ("the quarry scree", 0xa13dc57b4372ae08, 0x040b919d1a456d72),
 ];
 
 /// Characterisation: every ordinary tile of `TILES` is built as it was.

@@ -1725,10 +1725,10 @@ mod tests {
     /// kept (without that, cold keld far is 0x7e523b101c4f21e6 and gill head far
     /// 0xab6edad6893e12e1, ridges across their yards).
     const GOLDEN: &[(&str, u64, u64)] = &[
-        ("howe farm", 0x1a5572f2e6a3f3d6, 0xf3d0abe92b1215ed),
-        ("gill head farm", 0x6682264b8c36d64d, 0xb999fe35fb3e45a4),
-        ("cold keld farm", 0x04a95994d632390a, 0xfabf6cd954ee71c1),
-        ("ings farm", 0x225a701e24637a9d, 0x0a6c40468b4e308f),
+        ("howe farm", 0xc29af263d101b3c5, 0x9f6d56d61e1effcd),
+        ("gill head farm", 0xdb666b205ba5244c, 0x161948e0f2a11b0c),
+        ("cold keld farm", 0xbb245351e4752e2a, 0xebffb0d10eb5fd61),
+        ("ings farm", 0x39e3505b60f3678a, 0xd9c0c7d1dade5a17),
     ];
 
     /// Characterisation: every farm tile of `TILES` is built as it was.

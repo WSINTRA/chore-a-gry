@@ -42,7 +42,7 @@ fn shadow_free(mat: &gfx::Mat, range: Option<(f32, f32)>) -> bool {
     }
     match mat {
         gfx::Mat::Glow | gfx::Mat::Lamp | gfx::Mat::CarLamp | gfx::Mat::Beam => true,
-        gfx::Mat::Tex(t) => matches!(*t, tex::T_TARMAC | tex::T_PAVE | tex::T_GRASS | tex::T_SAND | tex::T_COBBLE | tex::T_WATER | tex::T_FIELD | tex::T_BANK | tex::T_WETSAND | tex::T_BRACKEN | tex::T_SCAR | tex::T_SOIL | tex::T_DECALS),
+        gfx::Mat::Tex(t) => tex::traits(*t).flat,
         _ => false,
     }
 }
