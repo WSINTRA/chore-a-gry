@@ -914,3 +914,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-24 | (this) | 10.6 re-measured; recommendation: systems and events not now (System list and named world changes first); final runs | 6.2 | 21/35 | 615 | 5% | 0 |
 | 2026-11-24 | (this) | merged into main (glass, quay edge, JOB LOST fix, voice, patrol, Blendswap); roof-loads scenario steadied | 6.3 | 21/35 | 618 | 5% | 0 |
 | 2026-11-26 | (this) | MAINTENANCE_REVIEW M14 (WebGL residue gone, tools/maint without Fyrox, contracts.py reads the page's `*.state()`) and M20 (asset freshness test) | 5.9 | 28/44 | 754 | 6% | 0 |
+| 2026-11-26 | (this) | MAINTENANCE_REVIEW M5 (told golden by channel, first-difference report) and M7 (per-subsystem random streams, entity-keyed draws) | 5.9 | 28/44 | 755 | 6% | 0 |
