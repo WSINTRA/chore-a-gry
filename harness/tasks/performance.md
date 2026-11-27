@@ -475,8 +475,16 @@ different files and can run in parallel; tasks in one lane go in order.
 
   | Route (Air) | Window | Frames | p50 ms | p99 ms | Worst ms | 1% low fps | > 50 ms | > 100 ms | Time in frames > 33 ms |
   | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-  | garth, before PF1–PF4 | | | | | | | | | |
-  | centre, before PF1–PF4 | | | | | | | | | |
+  | garth, before PF1–PF4 (4d9cbe2) | 1470×746 @1 | 4172 | 16.7 | 51.4 | 423 | 7.18 | 42 | 16 | 10.35% |
+  | centre, before PF1–PF4 (4d9cbe2) | 1470×746 @1 | 2980 | 16.7 | 112.9 | 521.2 | 3.34 | 47 | 31 | 18.46% |
+
+  The author's run, 11-27, Playwright's Chromium on the M2 Air (16 GB), vsync, quality high. The
+  steady frame holds 60 fps (p50 16.7 ms) at the Air's own window: the GPU is not the limit at
+  this size, against the estimate above. Every stutter is a hitch. The overlay's causes of the
+  frames over 50 ms: garth, tiles built 30, GPU upload 30, far-map rebuild 6; centre, GPU upload
+  40, tiles built 36–39, far-map rebuild 19. Buffers made over the drive: 2.6 GB on garth (76 s)
+  and 1.5 GB on centre (60 s), with uploads of 2.5 and 2.1 GB: the per-frame churn PF3 noted.
+  Two 404s in the page log (a file the build of that day did not have).
 - [ ] **PF6 Measure the steady frame again on a quiet Studio, and flag paced runs.** Today's
   tables were taken under load 9–70, with frames paced near 60 fps or alternating ~8/~28 ms while
   the main thread's time stayed the same, and `gpuprobe`'s `wasm` column read low against the
