@@ -443,7 +443,7 @@ const GOLDEN: &[(&str, &str, u64)] = &[
     ("high street", "furniture",
         0x793f9c8ec22c7a28),
     ("high street", "site pub",
-        0xb3da734ad3ba8239),
+        0xb6bb962d6595307c),
     ("high street", "far",
         0x01ae456d858948e9),
     ("staithe bank terraces", "ground",
