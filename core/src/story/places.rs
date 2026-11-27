@@ -63,3 +63,48 @@ pub fn find(name: &str) -> Option<Spot> {
     let f = crate::roads::unit(crate::roads::sub(look, p));
     Some(Spot { cx: pl.x, cz: pl.z, x: p[0], z: p[1], fx: f[0], fz: f[1] })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A spot's frame: straight ahead is towards the place, `right` the right hand of someone
+    /// stood there facing it (the game's x runs to the left of +z), and the heading the way
+    /// they face.
+    #[test]
+    fn a_spot_faces_its_place_with_right_on_its_right() {
+        let s = Spot { cx: 0.0, cz: 10.0, x: 0.0, z: 0.0, fx: 0.0, fz: 1.0 };
+        assert_eq!(s.front(0.0, 3.0), (0.0, 3.0));
+        assert_eq!(s.front(2.0, 0.0), (-2.0, 0.0));
+        assert_eq!(s.heading(), 0.0);
+        let e = Spot { fx: 1.0, fz: 0.0, ..s };
+        assert_eq!(e.front(2.0, 1.0), (1.0, 2.0));
+        assert!((e.heading() - std::f32::consts::FRAC_PI_2).abs() < 1e-6);
+    }
+
+    /// Every place on the map is found by its name in any case, with a spot near it facing it
+    /// (a site's from just inside its front); nothing is found for no name or one the map does
+    /// not have.
+    #[test]
+    fn every_place_is_found_by_name_with_a_spot_facing_it() {
+        assert_eq!(find(""), None);
+        assert_eq!(find("   "), None);
+        assert_eq!(find("Nowhere At All Street"), None);
+        let n = crate::roads::net();
+        let mut own = 0;
+        for pl in &n.layout.places {
+            let s = find(&pl.name).unwrap_or_else(|| panic!("{} not found", pl.name));
+            assert_eq!(find(&pl.name.to_uppercase()), Some(s), "{}: not found by its name in capitals", pl.name);
+            assert!((s.fx.hypot(s.fz) - 1.0).abs() < 1e-3, "{}: facing {:?}", pl.name, (s.fx, s.fz));
+            if (s.cx, s.cz) == (pl.x, pl.z) {
+                own += 1;
+                let d = (s.cx - s.x).hypot(s.cz - s.z);
+                assert!(d < 120.0, "{}: the spot is {d} m from the place", pl.name);
+                if pl.half > 0.0 {
+                    assert!((s.cx - s.x) * s.fx + (s.cz - s.z) * s.fz > 0.0, "{}: the spot faces away from its site", pl.name);
+                }
+            }
+        }
+        assert!(own * 10 >= n.layout.places.len() * 9, "only {own} of {} places found as themselves", n.layout.places.len());
+    }
+}

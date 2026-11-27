@@ -85,3 +85,41 @@ pub(crate) fn terrain_base(x: f32, z: f32) -> f32 {
         terrain_plan(x, z) * w + terrain_proc(x, z) * (1.0 - w)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The noise is in 0..1 and smooth; the land is sea level at and past the shore, never
+    /// steeper than a hill can be anywhere (across the seam of the plan and the hills round it
+    /// as well), the coast strip gentle, the ruggedness in 0..1.
+    #[test]
+    fn the_land_is_smooth_and_level_at_the_sea() {
+        for k in 0..2000 {
+            let (x, z) = (k as f32 * 13.7 - 9000.0, k as f32 * -7.3 + 3000.0);
+            let v = vnoise(x, z, 115.0, 3);
+            assert!((0.0..=1.0).contains(&v));
+            assert!((vnoise(x + 0.5, z, 115.0, 3) - v).abs() < 0.02, "noise jumps at ({x}, {z})");
+        }
+        assert_eq!(terrain_base(SHORE, 100.0), 0.0);
+        assert_eq!(terrain_base(150.0, -500.0), 0.0);
+        let mut steepest: (f32, f32, f32) = (0.0, 0.0, 0.0);
+        for i in 0..240 {
+            for j in 0..240 {
+                let (x, z) = (-6000.0 + i as f32 * 25.0, -6000.0 + j as f32 * 25.0);
+                let h = terrain_base(x, z);
+                assert!(h.is_finite() && h > -1.0 && h < 200.0, "{h} m at ({x}, {z})");
+                let slope = (terrain_base(x + 2.0, z) - h).abs().max((terrain_base(x, z + 2.0) - h).abs()) / 2.0;
+                if slope > steepest.0 {
+                    steepest = (slope, x, z);
+                }
+                let r = ruggedness(x, z);
+                assert!((0.0..=1.0).contains(&r));
+                if x > 150.0 {
+                    assert_eq!(rugged_proc(x, z), 0.0);
+                }
+            }
+        }
+        assert!(steepest.0 < 1.2, "a slope of {:.2} at ({}, {})", steepest.0, steepest.1, steepest.2);
+    }
+}
