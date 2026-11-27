@@ -261,71 +261,8 @@ pub fn scenario(story: &Story, sc: &Scene) -> String {
         let label = format!("{:02}-{}", k + 1, slug(&st.id));
         let _ = writeln!(o, "# stage {} ({} {})", st.id, st.verb.name(), k + 1);
         match &st.verb {
-            Verb::Cut { cut } => {
-                let _ = writeln!(o, "until story_mode == cut 10");
-                if let Some(c) = sc.cut(cut) {
-                    let mut n = 0;
-                    for e in &c.events {
-                        if let Ev::Shot(s) = &e.ev {
-                            n += 1;
-                            // somewhere past the middle of the shot, but not while the picture
-                            // is faded out: the clearest of a few moments in it
-                            let level = |t: f32| c.events.iter().filter(|f| f.t <= t).filter_map(|f| if let Ev::Fade { out, secs } = &f.ev { Some((f.t, *out, *secs)) } else { None }).last().map_or(0.0, |(t0, out, secs)| {
-                                let k = ((t - t0) / secs.max(0.01)).clamp(0.0, 1.0);
-                                if out { k } else { 1.0 - k }
-                            });
-                            let mid = [0.6f32, 0.5, 0.7, 0.4, 0.8, 0.3, 0.9, 0.2, 0.1].into_iter().map(|f| e.t + s.dur * f).min_by(|a, b| (level(*a).max(0.05)).total_cmp(&level(*b).max(0.05))).unwrap_or(e.t);
-                            // (sought twice: a cut scene that has only just begun can let the
-                            // first go by and play on into its fade)
-                            let _ = writeln!(o, "story seek {:.2}", mid);
-                            let _ = writeln!(o, "wait 0.3");
-                            let _ = writeln!(o, "story seek {:.2}", mid);
-                            let _ = writeln!(o, "wait 0.9");
-                            let _ = writeln!(o, "shot {}-{}-{:02}-{}-{}", label, slug(cut), n, s.framing, slug(&s.on.join("-")));
-                        }
-                    }
-                }
-                let _ = writeln!(o, "story play");
-                let _ = writeln!(o, "wait 0.4");
-                // skipped the way a player skips it
-                let _ = writeln!(o, "tap space");
-                // (a cut straight after a cut: the mode stays `cut`, the cut changes)
-                match path.get(k + 1).map(|n| &sc.stages[*n].verb) {
-                    Some(Verb::Cut { cut: next }) if next != cut => {
-                        let _ = writeln!(o, "until story_cut == {} 5", next);
-                    }
-                    _ => {
-                        let _ = writeln!(o, "until story_mode != cut 5");
-                    }
-                }
-            }
-            Verb::Talk { .. } | Verb::Say { .. } => {
-                if matches!(st.verb, Verb::Talk { .. }) {
-                    let _ = writeln!(o, "story goto");
-                }
-                let _ = writeln!(o, "until story_control == true 10");
-                let _ = writeln!(o, "wait 0.9");
-                let _ = writeln!(o, "shot {}-talk", label);
-                let dlg = match &st.verb {
-                    Verb::Talk { dialogue, .. } | Verb::Say { dialogue } => sc.dialogue(dialogue),
-                    _ => None,
-                };
-                let mut choices = 0;
-                if let Some(d) = dlg {
-                    for it in &d.items {
-                        if let DItem::Choose { .. } = it {
-                            choices += 1;
-                            let _ = writeln!(o, "until story_mode == choose 60");
-                            let _ = writeln!(o, "wait 0.5");
-                            let _ = writeln!(o, "shot {}-choice{}", label, choices);
-                            let _ = writeln!(o, "tap 1");
-                        } else {
-                            let _ = writeln!(o, "wait 0.7");
-                            let _ = writeln!(o, "story next");
-                        }
-                    }
-                }
-            }
+            Verb::Cut { cut } => cut_steps(&mut o, sc, &path, k, &label, cut),
+            Verb::Talk { .. } | Verb::Say { .. } => talk_steps(&mut o, sc, st, &label),
             Verb::Narrate { .. } => {
                 let _ = writeln!(o, "wait 1.0");
                 let _ = writeln!(o, "shot {}-narration", label);
@@ -365,39 +302,7 @@ pub fn scenario(story: &Story, sc: &Scene) -> String {
                 let _ = writeln!(o, "wait 1.5");
                 let _ = writeln!(o, "shot {}-there", label);
             }
-            Verb::Job { kind, .. } => {
-                let _ = writeln!(o, "until job == {} 6", kind);
-                let _ = writeln!(o, "wait 0.6");
-                let _ = writeln!(o, "shot {}-job", label);
-                if ["gry", "fetch", "fair"].contains(&kind.as_str()) {
-                    // find the vehicle, get in, take it home
-                    let _ = writeln!(o, "job goto");
-                    let _ = writeln!(o, "wait 1.0");
-                    let _ = writeln!(o, "shot {}-found", label);
-                    let _ = writeln!(o, "tap f");
-                    let _ = writeln!(o, "until job_in_car == true 6");
-                    let _ = writeln!(o, "until job_stage == 1 4");
-                    let _ = writeln!(o, "job goto");
-                } else if kind == "stall" {
-                    // behind the stall, a sale (three seconds stood there), a box from the van, and so on
-                    let _ = writeln!(o, "job goto");
-                    let _ = writeln!(o, "until job_stage == 1 6");
-                    let _ = writeln!(o, "until job_stage == 2 12");
-                    for st in [3, 4, 5] {
-                        let _ = writeln!(o, "job goto");
-                        let _ = writeln!(o, "until job_stage >= {} 12", st);
-                    }
-                    let _ = writeln!(o, "job goto");
-                } else {
-                    for _ in 0..5 {
-                        let _ = writeln!(o, "job goto");
-                        let _ = writeln!(o, "wait 1.2");
-                    }
-                }
-                let _ = writeln!(o, "until job_last == done:{} {}", kind, if kind == "stall" { 40 } else { 20 });
-                let _ = writeln!(o, "wait 0.8");
-                let _ = writeln!(o, "shot {}-done", label);
-            }
+            Verb::Job { kind, .. } => job_steps(&mut o, kind, &label),
             Verb::Work { n } => {
                 for _ in 0..*n {
                     let _ = writeln!(o, "job start chippy 1");
@@ -410,42 +315,8 @@ pub fn scenario(story: &Story, sc: &Scene) -> String {
                 }
                 let _ = writeln!(o, "shot {}-worked", label);
             }
-            Verb::Fight { .. } => {
-                // he fights it out by himself (`box auto`), a shade harder than a player would:
-                // enough to win it, not so much that it is over in two punches
-                let _ = writeln!(o, "box auto on");
-                let _ = writeln!(o, "box edge 2");
-                let _ = writeln!(o, "until box_lock == true 10");
-                let _ = writeln!(o, "wait 1.5");
-                let _ = writeln!(o, "shot {}-squared-up", label);
-                let _ = writeln!(o, "until box_landed >= 3 30");
-                let _ = writeln!(o, "shot {}-fight", label);
-                let _ = writeln!(o, "until box_kos >= 1 60");
-                let _ = writeln!(o, "wait 0.6");
-                let _ = writeln!(o, "shot {}-down", label);
-                let _ = writeln!(o, "until story_n >= {} 120", k + 1);
-                let _ = writeln!(o, "box auto off");
-                let _ = writeln!(o, "box edge 1");
-                let _ = writeln!(o, "expect dead == false");
-            }
-            Verb::Bout { .. } => {
-                let _ = writeln!(o, "until bout ~ gather 10");
-                let _ = writeln!(o, "wait 1.5");
-                let _ = writeln!(o, "shot {}-ring", label);
-                let _ = writeln!(o, "box auto on");
-                let _ = writeln!(o, "box edge 4");
-                let _ = writeln!(o, "until bout == round 10");
-                let _ = writeln!(o, "wait 2.5");
-                let _ = writeln!(o, "shot {}-round", label);
-                let _ = writeln!(o, "until bout == count 90");
-                let _ = writeln!(o, "wait 1.5");
-                let _ = writeln!(o, "shot {}-count", label);
-                let _ = writeln!(o, "until bout_result == won 120");
-                let _ = writeln!(o, "wait 0.6");
-                let _ = writeln!(o, "shot {}-won", label);
-                let _ = writeln!(o, "box auto off");
-                let _ = writeln!(o, "box edge 1");
-            }
+            Verb::Fight { .. } => fight_steps(&mut o, k, &label),
+            Verb::Bout { .. } => bout_steps(&mut o, &label),
             Verb::Chase { .. } => {
                 let _ = writeln!(o, "spawn hatch");
                 let _ = writeln!(o, "wait 0.3");
@@ -494,6 +365,154 @@ pub fn scenario(story: &Story, sc: &Scene) -> String {
         let _ = writeln!(o, "until story_me == ladjo 20");
     }
     o
+}
+
+/// A cut-scene stage: a shot of every one of its shots (sought to its clearest moment), then
+/// skipped the way a player skips it.
+fn cut_steps(o: &mut String, sc: &Scene, path: &[usize], k: usize, label: &str, cut: &str) {
+    let _ = writeln!(o, "until story_mode == cut 10");
+    if let Some(c) = sc.cut(cut) {
+        let mut n = 0;
+        for e in &c.events {
+            if let Ev::Shot(s) = &e.ev {
+                n += 1;
+                // somewhere past the middle of the shot, but not while the picture
+                // is faded out: the clearest of a few moments in it
+                let level = |t: f32| c.events.iter().filter(|f| f.t <= t).filter_map(|f| if let Ev::Fade { out, secs } = &f.ev { Some((f.t, *out, *secs)) } else { None }).last().map_or(0.0, |(t0, out, secs)| {
+                    let k = ((t - t0) / secs.max(0.01)).clamp(0.0, 1.0);
+                    if out { k } else { 1.0 - k }
+                });
+                let mid = [0.6f32, 0.5, 0.7, 0.4, 0.8, 0.3, 0.9, 0.2, 0.1].into_iter().map(|f| e.t + s.dur * f).min_by(|a, b| (level(*a).max(0.05)).total_cmp(&level(*b).max(0.05))).unwrap_or(e.t);
+                // (sought twice: a cut scene that has only just begun can let the
+                // first go by and play on into its fade)
+                let _ = writeln!(o, "story seek {:.2}", mid);
+                let _ = writeln!(o, "wait 0.3");
+                let _ = writeln!(o, "story seek {:.2}", mid);
+                let _ = writeln!(o, "wait 0.9");
+                let _ = writeln!(o, "shot {}-{}-{:02}-{}-{}", label, slug(cut), n, s.framing, slug(&s.on.join("-")));
+            }
+        }
+    }
+    let _ = writeln!(o, "story play");
+    let _ = writeln!(o, "wait 0.4");
+    // skipped the way a player skips it
+    let _ = writeln!(o, "tap space");
+    // (a cut straight after a cut: the mode stays `cut`, the cut changes)
+    match path.get(k + 1).map(|n| &sc.stages[*n].verb) {
+        Some(Verb::Cut { cut: next }) if next != cut => {
+            let _ = writeln!(o, "until story_cut == {} 5", next);
+        }
+        _ => {
+            let _ = writeln!(o, "until story_mode != cut 5");
+        }
+    }
+}
+
+/// A talk or say stage: a shot of the talk, each line on, and the first option of every choice
+/// taken (with a shot of it).
+fn talk_steps(o: &mut String, sc: &Scene, st: &StageDef, label: &str) {
+    if matches!(st.verb, Verb::Talk { .. }) {
+        let _ = writeln!(o, "story goto");
+    }
+    let _ = writeln!(o, "until story_control == true 10");
+    let _ = writeln!(o, "wait 0.9");
+    let _ = writeln!(o, "shot {}-talk", label);
+    let dlg = match &st.verb {
+        Verb::Talk { dialogue, .. } | Verb::Say { dialogue } => sc.dialogue(dialogue),
+        _ => None,
+    };
+    let mut choices = 0;
+    if let Some(d) = dlg {
+        for it in &d.items {
+            if let DItem::Choose { .. } = it {
+                choices += 1;
+                let _ = writeln!(o, "until story_mode == choose 60");
+                let _ = writeln!(o, "wait 0.5");
+                let _ = writeln!(o, "shot {}-choice{}", label, choices);
+                let _ = writeln!(o, "tap 1");
+            } else {
+                let _ = writeln!(o, "wait 0.7");
+                let _ = writeln!(o, "story next");
+            }
+        }
+    }
+}
+
+/// A job stage: the job done by going to each of its targets (a vehicle found and taken home,
+/// a stall's sales) until it is done.
+fn job_steps(o: &mut String, kind: &str, label: &str) {
+    let _ = writeln!(o, "until job == {} 6", kind);
+    let _ = writeln!(o, "wait 0.6");
+    let _ = writeln!(o, "shot {}-job", label);
+    if ["gry", "fetch", "fair"].contains(&kind) {
+        // find the vehicle, get in, take it home
+        let _ = writeln!(o, "job goto");
+        let _ = writeln!(o, "wait 1.0");
+        let _ = writeln!(o, "shot {}-found", label);
+        let _ = writeln!(o, "tap f");
+        let _ = writeln!(o, "until job_in_car == true 6");
+        let _ = writeln!(o, "until job_stage == 1 4");
+        let _ = writeln!(o, "job goto");
+    } else if kind == "stall" {
+        // behind the stall, a sale (three seconds stood there), a box from the van, and so on
+        let _ = writeln!(o, "job goto");
+        let _ = writeln!(o, "until job_stage == 1 6");
+        let _ = writeln!(o, "until job_stage == 2 12");
+        for st in [3, 4, 5] {
+            let _ = writeln!(o, "job goto");
+            let _ = writeln!(o, "until job_stage >= {} 12", st);
+        }
+        let _ = writeln!(o, "job goto");
+    } else {
+        for _ in 0..5 {
+            let _ = writeln!(o, "job goto");
+            let _ = writeln!(o, "wait 1.2");
+        }
+    }
+    let _ = writeln!(o, "until job_last == done:{} {}", kind, if kind == "stall" { 40 } else { 20 });
+    let _ = writeln!(o, "wait 0.8");
+    let _ = writeln!(o, "shot {}-done", label);
+}
+
+/// A fight stage: he fights it out by himself (`box auto`), with a shot squared up, fighting and
+/// of a man down.
+fn fight_steps(o: &mut String, k: usize, label: &str) {
+    // he fights it out by himself (`box auto`), a shade harder than a player would:
+    // enough to win it, not so much that it is over in two punches
+    let _ = writeln!(o, "box auto on");
+    let _ = writeln!(o, "box edge 2");
+    let _ = writeln!(o, "until box_lock == true 10");
+    let _ = writeln!(o, "wait 1.5");
+    let _ = writeln!(o, "shot {}-squared-up", label);
+    let _ = writeln!(o, "until box_landed >= 3 30");
+    let _ = writeln!(o, "shot {}-fight", label);
+    let _ = writeln!(o, "until box_kos >= 1 60");
+    let _ = writeln!(o, "wait 0.6");
+    let _ = writeln!(o, "shot {}-down", label);
+    let _ = writeln!(o, "until story_n >= {} 120", k + 1);
+    let _ = writeln!(o, "box auto off");
+    let _ = writeln!(o, "box edge 1");
+    let _ = writeln!(o, "expect dead == false");
+}
+
+/// A bout stage: fought by himself, with a shot of the ring, a round, the count and the win.
+fn bout_steps(o: &mut String, label: &str) {
+    let _ = writeln!(o, "until bout ~ gather 10");
+    let _ = writeln!(o, "wait 1.5");
+    let _ = writeln!(o, "shot {}-ring", label);
+    let _ = writeln!(o, "box auto on");
+    let _ = writeln!(o, "box edge 4");
+    let _ = writeln!(o, "until bout == round 10");
+    let _ = writeln!(o, "wait 2.5");
+    let _ = writeln!(o, "shot {}-round", label);
+    let _ = writeln!(o, "until bout == count 90");
+    let _ = writeln!(o, "wait 1.5");
+    let _ = writeln!(o, "shot {}-count", label);
+    let _ = writeln!(o, "until bout_result == won 120");
+    let _ = writeln!(o, "wait 0.6");
+    let _ = writeln!(o, "shot {}-won", label);
+    let _ = writeln!(o, "box auto off");
+    let _ = writeln!(o, "box edge 1");
 }
 
 /// Every file the pipeline writes from the story, as (path from the repository root, contents),

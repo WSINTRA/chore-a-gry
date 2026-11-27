@@ -1073,51 +1073,7 @@ pub(crate) fn parse_scene(file: &str, text: &str, issues: &mut Vec<Issue>) -> Sc
     for (n, indented, t) in lines(text, &mut p) {
         let a = |i: usize| t.get(i).cloned().unwrap_or_default();
         if indented {
-            match block {
-                Block::None => p.err(n, "an indented line belongs to a stage, dialogue or cut above it"),
-                Block::Stage => {
-                    let st = s.stages.last_mut().unwrap();
-                    match t[0].as_str() {
-                        "text" => {
-                            st.text = a(1);
-                            st.text_line = n;
-                        }
-                        "if" => st.cond = parse_cond(&t[1..], &mut p, n),
-                        "then" => st.then.extend(parse_effects(&t[1..], &mut p, n)),
-                        "start" => st.start.extend(parse_effects(&t[1..], &mut p, n)),
-                        w => p.err(n, format!("unknown stage line \"{}\" (text, if, start, then)", w)),
-                    }
-                }
-                Block::Dialogue => {
-                    let d = s.dialogues.last_mut().unwrap();
-                    match t[0].as_str() {
-                        "say" if t.len() >= 4 => {
-                            let tl = tail(&t[4..], &mut p, n);
-                            d.items.push(DItem::Line(Line { key: a(1), speaker: a(2), text: a(3), note: tl.note, cond: tl.cond, then: tl.then, expr: tl.expr, gesture: tl.gesture, line: n }));
-                        }
-                        "choose" if t.len() >= 2 => d.items.push(DItem::Choose { key: a(1), options: vec![], line: n }),
-                        "option" if t.len() >= 3 => {
-                            let tl = tail(&t[3..], &mut p, n);
-                            match d.items.last_mut() {
-                                Some(DItem::Choose { options, .. }) => options.push(Opt { key: a(1), label: a(2), then: tl.then, line: n }),
-                                _ => p.err(n, "an option belongs straight after a `choose` line (or another option)"),
-                            }
-                        }
-                        _ => p.err(n, "a dialogue line is: say <key> <speaker> \"text\" [note \"...\"] [if <flag>] [then <effects>], or choose <key> followed by option <key> \"label\" [then <effects>] lines"),
-                    }
-                }
-                Block::Cut => {
-                    let c = s.cuts.last_mut().unwrap();
-                    if t[0] == "letterbox" {
-                        c.letterbox = a(1) != "off";
-                    } else if let Some(e) = parse_event(&t, &mut p, n) {
-                        if e.ev == Ev::End {
-                            c.end = e.t;
-                        }
-                        c.events.push(e);
-                    }
-                }
-            }
+            indented_line(&mut s, &block, &t, &mut p, n);
             continue;
         }
         block = Block::None;
@@ -1159,77 +1115,12 @@ pub(crate) fn parse_scene(file: &str, text: &str, issues: &mut Vec<Issue>) -> Sc
                 s.places.push(PlaceRef { alias: a(1), name: a(2), fallback, line: n });
             }
             "mark" if t.len() >= 6 => {
-                let frame = match t[3].as_str() {
-                    "front" => Frame::Front,
-                    "centre" | "center" => Frame::Centre,
-                    w => {
-                        p.err(n, format!("a mark's frame is front or centre, not \"{}\"", w));
-                        continue;
-                    }
-                };
-                s.marks.push(Mark { id: a(1), place: a(2), frame, a: num(t.get(4)).unwrap_or(0.0), b: num(t.get(5)).unwrap_or(0.0), line: n });
-            }
-            "cast" if t.len() >= 4 && t[2] == "at" => {
-                let mut pl = Placement { cast: a(1), mark: a(3), face: Face::Place, pose: Pose::Stand, gesture: "none".into(), expr: "neutral".into(), hand: "auto".into(), on: None, line: n };
-                let mut i = 4;
-                while i < t.len() {
-                    match t[i].as_str() {
-                        "face" if EXPRESSIONS.contains(&a(i + 1).as_str()) => {
-                            pl.expr = a(i + 1);
-                            i += 2;
-                        }
-                        "face" => {
-                            pl.face = parse_face(&t, i + 1).unwrap_or(Face::Place);
-                            i += if matches!(pl.face, Face::Bearing(_)) { 3 } else { 2 };
-                        }
-                        "hand" => {
-                            pl.hand = a(i + 1);
-                            i += 2;
-                        }
-                        "pose" => {
-                            match parse_pose(&a(i + 1)) {
-                                Some(q) => pl.pose = q,
-                                None => p.err(n, "pose is stand, sit, lean, sit-step, sit-bale, sit-seat or sit-ground"),
-                            }
-                            i += 2;
-                        }
-                        "gesture" => {
-                            pl.gesture = a(i + 1);
-                            i += 2;
-                        }
-                        "on" => {
-                            pl.on = Some(a(i + 1));
-                            i += 2;
-                        }
-                        w => {
-                            p.err(n, format!("unexpected \"{}\" in a cast line (face, pose, gesture, hand, on)", w));
-                            i += 1;
-                        }
-                    }
+                if let Some(m) = parse_mark(&t, &mut p, n) {
+                    s.marks.push(m);
                 }
-                s.cast.push(pl);
             }
-            "vehicle" if t.len() >= 5 && t[3] == "at" => {
-                let mut v = VehicleDef { id: a(1), kind: a(2), mark: a(4), face: Face::Place, colour: 0, line: n };
-                let mut i = 5;
-                while i < t.len() {
-                    match t[i].as_str() {
-                        "face" => {
-                            v.face = parse_face(&t, i + 1).unwrap_or(Face::Place);
-                            i += if matches!(v.face, Face::Bearing(_)) { 3 } else { 2 };
-                        }
-                        "colour" | "coat" => {
-                            v.colour = num(t.get(i + 1)).unwrap_or(0);
-                            i += 2;
-                        }
-                        w => {
-                            p.err(n, format!("unexpected \"{}\" in a vehicle line (face, colour)", w));
-                            i += 1;
-                        }
-                    }
-                }
-                s.vehicles.push(v);
-            }
+            "cast" if t.len() >= 4 && t[2] == "at" => s.cast.push(parse_placement(&t, &mut p, n)),
+            "vehicle" if t.len() >= 5 && t[3] == "at" => s.vehicles.push(parse_vehicle(&t, &mut p, n)),
             "clear" if t.len() >= 3 => {
                 let traps = match t.get(3).map(|w| w.as_str()) {
                     None => false,
@@ -1268,6 +1159,137 @@ pub(crate) fn parse_scene(file: &str, text: &str, issues: &mut Vec<Issue>) -> Sc
         p.err(1, "the file has no `scene <id>` line");
     }
     s
+}
+
+/// An indented line: one of the stage, dialogue or cut above it (`block`).
+fn indented_line(s: &mut Scene, block: &Block, t: &[String], p: &mut P, n: usize) {
+    let a = |i: usize| t.get(i).cloned().unwrap_or_default();
+    match block {
+        Block::None => p.err(n, "an indented line belongs to a stage, dialogue or cut above it"),
+        Block::Stage => {
+            let st = s.stages.last_mut().unwrap();
+            match t[0].as_str() {
+                "text" => {
+                    st.text = a(1);
+                    st.text_line = n;
+                }
+                "if" => st.cond = parse_cond(&t[1..], p, n),
+                "then" => st.then.extend(parse_effects(&t[1..], p, n)),
+                "start" => st.start.extend(parse_effects(&t[1..], p, n)),
+                w => p.err(n, format!("unknown stage line \"{}\" (text, if, start, then)", w)),
+            }
+        }
+        Block::Dialogue => {
+            let d = s.dialogues.last_mut().unwrap();
+            match t[0].as_str() {
+                "say" if t.len() >= 4 => {
+                    let tl = tail(&t[4..], p, n);
+                    d.items.push(DItem::Line(Line { key: a(1), speaker: a(2), text: a(3), note: tl.note, cond: tl.cond, then: tl.then, expr: tl.expr, gesture: tl.gesture, line: n }));
+                }
+                "choose" if t.len() >= 2 => d.items.push(DItem::Choose { key: a(1), options: vec![], line: n }),
+                "option" if t.len() >= 3 => {
+                    let tl = tail(&t[3..], p, n);
+                    match d.items.last_mut() {
+                        Some(DItem::Choose { options, .. }) => options.push(Opt { key: a(1), label: a(2), then: tl.then, line: n }),
+                        _ => p.err(n, "an option belongs straight after a `choose` line (or another option)"),
+                    }
+                }
+                _ => p.err(n, "a dialogue line is: say <key> <speaker> \"text\" [note \"...\"] [if <flag>] [then <effects>], or choose <key> followed by option <key> \"label\" [then <effects>] lines"),
+            }
+        }
+        Block::Cut => {
+            let c = s.cuts.last_mut().unwrap();
+            if t[0] == "letterbox" {
+                c.letterbox = a(1) != "off";
+            } else if let Some(e) = parse_event(&t, p, n) {
+                if e.ev == Ev::End {
+                    c.end = e.t;
+                }
+                c.events.push(e);
+            }
+        }
+    }
+}
+
+/// `mark <id> <place> front|centre <a> <b>`: None (and an error) for an unknown frame.
+fn parse_mark(t: &[String], p: &mut P, n: usize) -> Option<Mark> {
+    let a = |i: usize| t.get(i).cloned().unwrap_or_default();
+    let frame = match t[3].as_str() {
+        "front" => Frame::Front,
+        "centre" | "center" => Frame::Centre,
+        w => {
+            p.err(n, format!("a mark's frame is front or centre, not \"{}\"", w));
+            return None;
+        }
+    };
+    Some(Mark { id: a(1), place: a(2), frame, a: num(t.get(4)).unwrap_or(0.0), b: num(t.get(5)).unwrap_or(0.0), line: n })
+}
+
+/// `cast <who> at <mark> [face ...] [pose ...] [gesture ...] [hand ...] [on <vehicle>]`.
+fn parse_placement(t: &[String], p: &mut P, n: usize) -> Placement {
+    let a = |i: usize| t.get(i).cloned().unwrap_or_default();
+    let mut pl = Placement { cast: a(1), mark: a(3), face: Face::Place, pose: Pose::Stand, gesture: "none".into(), expr: "neutral".into(), hand: "auto".into(), on: None, line: n };
+    let mut i = 4;
+    while i < t.len() {
+        match t[i].as_str() {
+            "face" if EXPRESSIONS.contains(&a(i + 1).as_str()) => {
+                pl.expr = a(i + 1);
+                i += 2;
+            }
+            "face" => {
+                pl.face = parse_face(&t, i + 1).unwrap_or(Face::Place);
+                i += if matches!(pl.face, Face::Bearing(_)) { 3 } else { 2 };
+            }
+            "hand" => {
+                pl.hand = a(i + 1);
+                i += 2;
+            }
+            "pose" => {
+                match parse_pose(&a(i + 1)) {
+                    Some(q) => pl.pose = q,
+                    None => p.err(n, "pose is stand, sit, lean, sit-step, sit-bale, sit-seat or sit-ground"),
+                }
+                i += 2;
+            }
+            "gesture" => {
+                pl.gesture = a(i + 1);
+                i += 2;
+            }
+            "on" => {
+                pl.on = Some(a(i + 1));
+                i += 2;
+            }
+            w => {
+                p.err(n, format!("unexpected \"{}\" in a cast line (face, pose, gesture, hand, on)", w));
+                i += 1;
+            }
+        }
+    }
+    pl
+}
+
+/// `vehicle <id> <kind> at <mark> [face ...] [colour|coat <n>]`.
+fn parse_vehicle(t: &[String], p: &mut P, n: usize) -> VehicleDef {
+    let a = |i: usize| t.get(i).cloned().unwrap_or_default();
+    let mut v = VehicleDef { id: a(1), kind: a(2), mark: a(4), face: Face::Place, colour: 0, line: n };
+    let mut i = 5;
+    while i < t.len() {
+        match t[i].as_str() {
+            "face" => {
+                v.face = parse_face(&t, i + 1).unwrap_or(Face::Place);
+                i += if matches!(v.face, Face::Bearing(_)) { 3 } else { 2 };
+            }
+            "colour" | "coat" => {
+                v.colour = num(t.get(i + 1)).unwrap_or(0);
+                i += 2;
+            }
+            w => {
+                p.err(n, format!("unexpected \"{}\" in a vehicle line (face, colour)", w));
+                i += 1;
+            }
+        }
+    }
+    v
 }
 
 /// The story files as compiled into the game (a build picks up any edit to them).

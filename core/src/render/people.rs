@@ -691,6 +691,49 @@ pub(super) fn board_pose(g: &mut Gait, b: &BoardView) {
     }
 }
 
+/// What a figure's body is doing this frame, worked out once in `pose_human` for each of its
+/// parts.
+#[derive(Clone, Copy)]
+struct Motion {
+    /// Into a walk and into a run, 0..1; the leg's swing and the knee's; the stride's phase.
+    walk: f32,
+    run: f32,
+    amp: f32,
+    knee_swing: f32,
+    ph: f32,
+    aim: f32,
+    /// (BOXING HOOK) the knees' give and the feet apart.
+    bx_crouch: f32,
+    bx_stance: f32,
+    /// Stood still, his breath, and the weight going from foot to foot (the trunk's roll).
+    still: f32,
+    breath: f32,
+    roll: f32,
+    /// The trunk as one piece: lean forward, twist, tipped to the side.
+    lean: f32,
+    twist: f32,
+    side: f32,
+    /// (skeleton v2) the bones are there; the stride; the weight on the left foot (> 0); the
+    /// pelvis's turn, tip and sway.
+    v2: bool,
+    stride: f32,
+    stand: f32,
+    p_yaw: f32,
+    p_roll: f32,
+    sway: f32,
+}
+
+/// The trunk as posed (`pose_trunk`): the body's frame, the chest's (that the head, the shoulders
+/// and the gun hang from) and its pivot, the trunk's turn as one piece, and what turns the head.
+#[derive(Clone, Copy)]
+struct Torso {
+    body_f: (V3, UnitQuaternion<f32>),
+    chest_f: (V3, UnitQuaternion<f32>),
+    chest_at: V3,
+    qb: UnitQuaternion<f32>,
+    head_ref: UnitQuaternion<f32>,
+}
+
 pub(super) fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32) {
     let id = UnitQuaternion::identity();
     // ease in and out of walking and aiming so poses never snap
@@ -757,13 +800,66 @@ pub(super) fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32)
     let p_yaw = -0.09 * stride * ph.sin();
     let p_roll = -0.065 * stride * (1.0 - 0.5 * run) * swing_l + 0.055 * stand;
     let sway = -0.022 * stride * (1.0 - 0.6 * run) * swing_l + 0.03 * stand;
+    let m = Motion { walk, run, amp, knee_swing, ph, aim, bx_crouch, bx_stance, still, breath, roll, lean, twist, side, v2, stride, stand, p_yaw, p_roll, sway };
 
-    // legs: thigh angle forward of vertical, knee flexion; the lowest foot point sets the body height
+    let (legs, feet, splay, low) = leg_angles(g, p, &m);
+    let size = g.scale * p.shrink;
+    let lift = (-(HIP_Y + low) + run * 0.07 * ph.sin().powi(2)) * size;
+    let lift = lift + (p.seat - HIP_Y * size - lift) * sat + p.rise;
+    let (at, turn) = if p.dead {
+        (v3(p.x, p.y + 0.14, p.z), rot_y(p.heading) * rot_x(-PI / 2.0))
+    } else if let Some(f) = p.floor {
+        // BOXING HOOK: on the floor, turned about his hips, set on the ground by his own lowest
+        // point; as he comes up onto his feet or a knee, by them as a man stood is
+        let hip = p.y + f.hip * size + (lift + HIP_Y * size - f.hip * size) * f.upright;
+        (v3(p.x, hip, p.z) - f.turn * v3(0.0, HIP_Y * size, 0.0), f.turn)
+    } else {
+        (v3(p.x, p.y + lift, p.z), rot_y(p.heading))
+    };
+    match p.frame {
+        Some((o, q)) => set(scene, g.root, o + q * at, q * turn),
+        None => set(scene, g.root, at, turn),
+    }
+    scene.node(g.root).set_scale(v3(size, size, size));
+
+    let torso = pose_trunk(scene, g, &m);
+    let wrist_q = pose_limbs(scene, g, p, &m, &torso, &act, (legs, feet, splay));
+    // (STORY HOOK: the receiver of a call box, held to the ear, `gesture::PHONE`)
+    let phone = p.perf.gesture == crate::gesture::PHONE && !p.dead;
+    for (i, (w, h)) in g.guns.iter().enumerate() {
+        let want = if *w == crate::models::RECEIVER { phone } else { p.armed && !p.dead && !phone && i == p.weapon };
+        if scene.get(*h).is_some_and(|n| n.visible != want) {
+            scene.node(*h).set_visibility(want);
+        }
+    }
+
+    let head = g.head;
+    let gaze = match head {
+        Some(h) => pose_head(scene, g, p, h, &m, &torso, &act, (lift, size), dt),
+        None => (0.0, 0.0),
+    };
+    pose_face(scene, g, p, gaze, &act, &wrist_q, dt);
+    if let Some(t) = &g.tab {
+        pose_tab(scene, t, tab, p.t);
+    }
+    if let Some(rig) = &g.skin {
+        // the skinned mesh's bounds are about the root (a ragdoll leaves it elsewhere)
+        if scene.get(rig.node).is_some_and(|n| n.pos != V3::zeros() || n.rot != id) {
+            set(scene, rig.node, V3::zeros(), id);
+        }
+        pose_helpers(scene, g);
+    }
+}
+
+/// The legs: each thigh's angle forward of vertical and its knee's flexion, (skeleton v2) each
+/// foot's turn in its shin and the toes' in the foot, (BOXING HOOK) each thigh turned out to its
+/// side, and the lowest point of the feet, which sets the body's height.
+#[allow(clippy::type_complexity)]
+fn leg_angles(g: &HumanGfx, p: &Gait, m: &Motion) -> ([(f32, f32); 2], [(f32, f32); 2], [f32; 2], f32) {
+    let Motion { walk, run, amp, knee_swing, ph, bx_crouch, bx_stance, stride, stand, p_roll, v2, .. } = *m;
     let mut low = f32::MAX;
     let mut legs = [(0.0f32, 0.0f32); 2];
-    // (skeleton v2) each foot's turn in its shin, and the toes' in the foot
     let mut feet = [(0.0f32, 0.0f32); 2];
-    // (BOXING HOOK) each thigh turned out to its side
     let mut splay = [0.0f32; 2];
     let rx = |t: f32, y: f32, z: f32| (y * t.cos() - z * t.sin(), y * t.sin() + z * t.cos());
     for kx in 0..2 {
@@ -829,30 +925,15 @@ pub(super) fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32)
             }
         }
     }
-    let size = g.scale * p.shrink;
-    let lift = (-(HIP_Y + low) + run * 0.07 * ph.sin().powi(2)) * size;
-    let lift = lift + (p.seat - HIP_Y * size - lift) * sat + p.rise;
-    let (at, turn) = if p.dead {
-        (v3(p.x, p.y + 0.14, p.z), rot_y(p.heading) * rot_x(-PI / 2.0))
-    } else if let Some(f) = p.floor {
-        // BOXING HOOK: on the floor, turned about his hips, set on the ground by his own lowest
-        // point; as he comes up onto his feet or a knee, by them as a man stood is
-        let hip = p.y + f.hip * size + (lift + HIP_Y * size - f.hip * size) * f.upright;
-        (v3(p.x, hip, p.z) - f.turn * v3(0.0, HIP_Y * size, 0.0), f.turn)
-    } else {
-        (v3(p.x, p.y + lift, p.z), rot_y(p.heading))
-    };
-    match p.frame {
-        Some((o, q)) => set(scene, g.root, o + q * at, q * turn),
-        None => set(scene, g.root, at, turn),
-    }
-    scene.node(g.root).set_scale(v3(size, size, size));
+    (legs, feet, splay, low)
+}
 
-    // the trunk. Without skeleton v2 it is one piece turned about the hips; with it the pelvis
-    // takes some of the lean and its own walk, and the back the rest. `chest_f` is the frame (in the
-    // root's space) that the head, the shoulders and the gun hang from, `chest_at` its pivot
+/// The trunk. Without skeleton v2 it is one piece turned about the hips; with it the pelvis
+/// takes some of the lean and its own walk, and the back the rest.
+fn pose_trunk(scene: &mut Scene, g: &HumanGfx, m: &Motion) -> Torso {
+    let Motion { lean, twist, side, v2, p_yaw, p_roll, sway, aim, .. } = *m;
     let hip = v3(0.0, HIP_Y, 0.0);
-    let qb = rot_x(lean) * rot_y(twist) * rot_z(roll - side);
+    let qb = rot_x(lean) * rot_y(twist) * rot_z(m.roll - side);
     let (body_f, chest_f, chest_at) = match &g.trunk {
         Some(t) if v2 => {
             let qp = rot_y(p_yaw) * rot_z(p_roll) * rot_x(lean * PELVIS_LEAN);
@@ -882,6 +963,18 @@ pub(super) fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32)
     // what turns the head is worked out against the trunk as one piece (`qb`); the head then
     // hangs from the chest, so it stays as steady as that and keeps level when the pelvis tips
     let head_ref = if v2 { rot_x(lean) * rot_y(twist) * rot_z(-side) } else { qb };
+    Torso { body_f, chest_f, chest_at, qb, head_ref }
+}
+
+/// The legs and arms set on the skeleton: the legs from their angles (`leg_angles`), the arms
+/// swinging against them, on the gun when he aims and to a gesture's or a hold's hand targets.
+/// Returns the turn each wrist has from the arm (the gun squared to the line of fire).
+#[allow(clippy::type_complexity)]
+fn pose_limbs(scene: &mut Scene, g: &HumanGfx, p: &Gait, m: &Motion, torso: &Torso, act: &crate::gesture::Body, (legs, feet, splay): ([(f32, f32); 2], [(f32, f32); 2], [f32; 2])) -> [UnitQuaternion<f32>; 2] {
+    let id = UnitQuaternion::identity();
+    let Motion { walk, run, amp, ph, aim, twist, v2, stride, still, breath, .. } = *m;
+    let Torso { body_f, chest_f, chest_at, qb, .. } = *torso;
+    let hip = v3(0.0, HIP_Y, 0.0);
     // (a gesture's hands that go with the chest: where they are on him as he leans and hunches)
     let act_hands = act.hands.map(|(t, w)| (if act.chest { t.map(|x| chest_f.0 + chest_f.1 * (x - chest_at)) } else { t }, w));
     let hands_want = p.hands.or(act_hands);
@@ -972,87 +1065,71 @@ pub(super) fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32)
         }
         wrist_q[kx] = gq;
     }
-    // (STORY HOOK: the receiver of a call box, held to the ear, `gesture::PHONE`)
-    let phone = p.perf.gesture == crate::gesture::PHONE && !p.dead;
-    for (i, (w, h)) in g.guns.iter().enumerate() {
-        let want = if *w == crate::models::RECEIVER { phone } else { p.armed && !p.dead && !phone && i == p.weapon };
-        if scene.get(*h).is_some_and(|n| n.visible != want) {
-            scene.node(*h).set_visibility(want);
-        }
-    }
+    wrist_q
+}
 
-    // head: turns and tips to where he is looking, within what a neck allows; a look far over the
-    // shoulder is given up rather than held at the limit. At rest it drifts a little, and it
-    // settles onto the sights when he aims.
-    // where the eyes want to be, relative to the head, once it has turned
-    let mut gaze = (0.0, 0.0);
-    if let Some(h) = g.head {
-        // a point to look at (somebody's face) turns the head most of the way there and the
-        // eyes the rest; otherwise the head goes where `look` says
-        let target = p.perf.look.filter(|_| !p.dead && aim < 0.5).map(|t| {
-            // the target in the figure's own space (it may sit in a vehicle's frame)
-            let eye = v3(p.x, p.y + lift + (NECK.1 + 0.11) * size, p.z);
-            let t = v3(t[0], t[1], t[2]);
-            let t = match p.frame {
-                Some((o, q)) => q.inverse() * (t - o),
-                None => t,
-            };
-            let d = rot_y(-p.heading) * (t - eye);
-            (d.x.atan2(d.z), d.y.atan2(d.x.hypot(d.z)))
-        });
-        let (mut yaw, mut pitch) = match target {
-            Some((y, pt)) => {
-                // a look far over the shoulder is given up rather than held at the limit
-                let k = 1.0 - smooth(y.abs(), 2.0, 2.6);
-                ((y * 0.75).clamp(-1.0, 1.0) * k, (pt * 0.35).clamp(-0.22, 0.2) * k)
-            }
-            None => {
-                let (yaw, pitch) = p.look;
-                // the camera looks down on him from behind; he looks at the horizon unless he is aiming
-                (yaw.clamp(-1.05, 1.05) * (1.0 - smooth(yaw.abs(), 1.9, 2.7)) * 0.85, (pitch * (0.4 + 0.5 * aim)).clamp(-0.45, 0.5))
-            }
+/// The head: turns and tips to where he is looking, within what a neck allows; a look far over
+/// the shoulder is given up rather than held at the limit. At rest it drifts a little, and it
+/// settles onto the sights when he aims. Returns where the eyes want to be, relative to the head,
+/// once it has turned.
+#[allow(clippy::too_many_arguments)]
+fn pose_head(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, h: H, m: &Motion, torso: &Torso, act: &crate::gesture::Body, (lift, size): (f32, f32), dt: f32) -> (f32, f32) {
+    let Motion { walk, run, aim, twist, lean, .. } = *m;
+    // a point to look at (somebody's face) turns the head most of the way there and the
+    // eyes the rest; otherwise the head goes where `look` says
+    let target = p.perf.look.filter(|_| !p.dead && aim < 0.5).map(|t| {
+        // the target in the figure's own space (it may sit in a vehicle's frame)
+        let eye = v3(p.x, p.y + lift + (NECK.1 + 0.11) * size, p.z);
+        let t = v3(t[0], t[1], t[2]);
+        let t = match p.frame {
+            Some((o, q)) => q.inverse() * (t - o),
+            None => t,
         };
-        // (something done at his mouth: he keeps his head to it)
-        yaw *= 1.0 - act.steady;
-        pitch *= 1.0 - act.steady;
-        if let Some(b) = p.boxing {
-            // BOXING HOOK: chin down behind the guard, the head going with a punch taken
-            yaw += b.head.0;
-            pitch += b.head.1;
+        let d = rot_y(-p.heading) * (t - eye);
+        (d.x.atan2(d.z), d.y.atan2(d.x.hypot(d.z)))
+    });
+    let (mut yaw, mut pitch) = match target {
+        Some((y, pt)) => {
+            // a look far over the shoulder is given up rather than held at the limit
+            let k = 1.0 - smooth(y.abs(), 2.0, 2.6);
+            ((y * 0.75).clamp(-1.0, 1.0) * k, (pt * 0.35).clamp(-0.22, 0.2) * k)
         }
-        let rest = (1.0 - walk) * (1.0 - aim) * if target.is_some() { 0.3 } else { 1.0 } * (1.0 - act.steady);
-        yaw += rest * (0.10 * (p.t * 0.37).sin() + 0.05 * (p.t * 0.83 + 1.0).sin()) + act.head.0;
-        pitch += rest * 0.03 * (p.t * 0.51 + 2.0).sin() - 0.05 * run + act.head.1;
-        if p.dead {
-            (yaw, pitch) = (0.5, -0.1);
+        None => {
+            let (yaw, pitch) = p.look;
+            // the camera looks down on him from behind; he looks at the horizon unless he is aiming
+            (yaw.clamp(-1.05, 1.05) * (1.0 - smooth(yaw.abs(), 1.9, 2.7)) * 0.85, (pitch * (0.4 + 0.5 * aim)).clamp(-0.45, 0.5))
         }
-        let kh = (dt * if target.is_some() { 5.0 } else { 7.0 }).min(1.0);
-        g.look.0 += (yaw - g.look.0) * kh;
-        g.look.1 += (pitch - g.look.1) * kh;
-        gaze = match target {
-            Some((y, pt)) if y.abs() < 2.4 => (y - g.look.0, pt - g.look.1),
-            _ => ((p.look.0.clamp(-1.6, 1.6) * 0.85 - g.look.0) * 0.5, 0.0),
-        };
-        // the chest already leans and twists; the head stays level and steady over it
-        // (and nods with what he says: `face::Rig::nod`, a stressed syllable)
-        let nod = if p.near { g.face.as_ref().map_or(0.0, |f| f.nod()) } else { 0.0 };
-        // (BOXING HOOK: a head snapped by a blow goes at once, not eased as a look)
-        let snap = p.boxing.map_or((0.0, 0.0, 0.0), |b| b.snap);
-        let q = rot_y(g.look.0 + snap.0 - twist * 0.8) * rot_x(-g.look.1 - snap.1 - lean * 0.8 + nod) * rot_z(-0.10 * aim + act.head.2 + snap.2) * rot_y(-0.10 * aim);
-        // (that is the turn on a trunk of one piece; the head hangs from whatever the chest is)
-        scene.node(h).set_rotation(chest_f.1.inverse() * head_ref * q);
+    };
+    // (something done at his mouth: he keeps his head to it)
+    yaw *= 1.0 - act.steady;
+    pitch *= 1.0 - act.steady;
+    if let Some(b) = p.boxing {
+        // BOXING HOOK: chin down behind the guard, the head going with a punch taken
+        yaw += b.head.0;
+        pitch += b.head.1;
     }
-    pose_face(scene, g, p, gaze, &act, &wrist_q, dt);
-    if let Some(t) = &g.tab {
-        pose_tab(scene, t, tab, p.t);
+    let rest = (1.0 - walk) * (1.0 - aim) * if target.is_some() { 0.3 } else { 1.0 } * (1.0 - act.steady);
+    yaw += rest * (0.10 * (p.t * 0.37).sin() + 0.05 * (p.t * 0.83 + 1.0).sin()) + act.head.0;
+    pitch += rest * 0.03 * (p.t * 0.51 + 2.0).sin() - 0.05 * run + act.head.1;
+    if p.dead {
+        (yaw, pitch) = (0.5, -0.1);
     }
-    if let Some(rig) = &g.skin {
-        // the skinned mesh's bounds are about the root (a ragdoll leaves it elsewhere)
-        if scene.get(rig.node).is_some_and(|n| n.pos != V3::zeros() || n.rot != id) {
-            set(scene, rig.node, V3::zeros(), id);
-        }
-        pose_helpers(scene, g);
-    }
+    let kh = (dt * if target.is_some() { 5.0 } else { 7.0 }).min(1.0);
+    g.look.0 += (yaw - g.look.0) * kh;
+    g.look.1 += (pitch - g.look.1) * kh;
+    let gaze = match target {
+        Some((y, pt)) if y.abs() < 2.4 => (y - g.look.0, pt - g.look.1),
+        _ => ((p.look.0.clamp(-1.6, 1.6) * 0.85 - g.look.0) * 0.5, 0.0),
+    };
+    // the chest already leans and twists; the head stays level and steady over it
+    // (and nods with what he says: `face::Rig::nod`, a stressed syllable)
+    let nod = if p.near { g.face.as_ref().map_or(0.0, |f| f.nod()) } else { 0.0 };
+    // (BOXING HOOK: a head snapped by a blow goes at once, not eased as a look)
+    let snap = p.boxing.map_or((0.0, 0.0, 0.0), |b| b.snap);
+    let q = rot_y(g.look.0 + snap.0 - twist * 0.8) * rot_x(-g.look.1 - snap.1 - lean * 0.8 + nod) * rot_z(-0.10 * aim + act.head.2 + snap.2) * rot_y(-0.10 * aim);
+    // (that is the turn on a trunk of one piece; the head hangs from whatever the chest is)
+    scene.node(h).set_rotation(torso.chest_f.1.inverse() * torso.head_ref * q);
+    gaze
 }
 
 /// The face and the fingers (`face.rs`, `gesture.rs`) of a figure near the camera; further off

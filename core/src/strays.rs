@@ -300,6 +300,66 @@ fn way_at(x: f32, z: f32) -> Option<Way> {
     Some(Way { e: h.edge, side, fwd: true, s: h.s.clamp(ed.ta + 1.0, (ed.len - ed.tb - 1.0).max(ed.ta + 1.0)) })
 }
 
+/// What one dog of a pack goes by this step (`Sim::pack_step`): which it is (0 the leader), its
+/// place on the leader's trail, and how the leader is.
+struct DogCx {
+    k: usize,
+    follow: Option<(f32, f32)>,
+    lead_pos: (f32, f32),
+    lead_still: bool,
+    lead_lies: bool,
+    /// (the leader only) one behind has fallen back
+    lagging: bool,
+    home: (f32, f32),
+    dt: f32,
+}
+
+/// The place on the leader's trail dog `k` keeps to: `gap` back along it, and never a place in
+/// the road (on to the kerb the leader has reached).
+fn trail_spot(pack: &Pack, k: usize, lead_pos: (f32, f32)) -> (f32, f32) {
+    let gap = pack.dogs[k].gap;
+    let mut acc = 0.0;
+    let mut prev = lead_pos;
+    let n = pack.trail.len();
+    let mut at = 0;
+    for (j, p) in pack.trail.iter().enumerate().rev() {
+        acc += (p.0 - prev.0).hypot(p.1 - prev.1);
+        prev = *p;
+        at = j;
+        if acc >= gap {
+            break;
+        }
+    }
+    let mut q = pack.trail.get(at).copied();
+    while let Some(p) = q {
+        if !on_carriageway(p.0, p.1) {
+            break;
+        }
+        at += 1;
+        q = if at < n { pack.trail.get(at).copied() } else { None };
+    }
+    q.unwrap_or(lead_pos)
+}
+
+/// A pack's dogs keep a little room between them.
+fn pack_room(pack: &mut Pack, dt: f32) {
+    let n_dogs = pack.dogs.len();
+    for a in 0..n_dogs {
+        for b in (a + 1)..n_dogs {
+            let (dx, dz) = (pack.dogs[a].x - pack.dogs[b].x, pack.dogs[a].z - pack.dogs[b].z);
+            let d = dx.hypot(dz);
+            let room = 0.45 * (pack.dogs[a].scale + pack.dogs[b].scale);
+            if d < room && d > 1e-3 {
+                let push = (room - d) * 0.5 * (dt * 4.0).min(1.0);
+                pack.dogs[a].x += dx / d * push;
+                pack.dogs[a].z += dz / d * push;
+                pack.dogs[b].x -= dx / d * push;
+                pack.dogs[b].z -= dz / d * push;
+            }
+        }
+    }
+}
+
 impl Sim {
     fn in_keep(&self, x: f32, z: f32, m: f32) -> bool {
         self.keep_clear.iter().any(|&(kx, kz, r)| (x - kx).hypot(z - kz) < r + m) || self.closed.iter().any(|&(cx, cz, r, only)| !only && (x - cx).hypot(z - cz) < r + m)
@@ -583,106 +643,27 @@ impl Sim {
             (h.x, h.z)
         };
         pack.chase_cd -= dt;
-        // ---- he runs at them: they scatter
-        let psp = pv.0.hypot(pv.1);
-        // (a sprint: his walk is a brisk 4.2 m/s, `moves::WALK`)
-        if on_foot && psp > 6.0 {
-            let at = pack.dogs.iter().any(|d| {
-                let (dx, dz) = (d.x - px, d.z - pz);
-                let l = dx.hypot(dz);
-                l < 10.0 && l > 0.01 && (dx * pv.0 + dz * pv.1) / (l * psp) > 0.6 && !matches!(d.act, Act::Scatter | Act::Hide)
-            });
-            if at {
-                pack.scatters += 1;
-                for d in pack.dogs.iter_mut() {
-                    if matches!(d.act, Act::Scatter | Act::Hide) {
-                        continue;
-                    }
-                    d.home = (d.x, d.z);
-                    let (tx, tz) = self.scatter_to(d, rng);
-                    (d.tx, d.tz) = (tx, tz);
-                    d.act = Act::Scatter;
-                    d.t = 6.0;
-                    d.crossing = false;
-                }
-            }
+        if on_foot {
+            self.pack_run_at(pack, rng, pv);
         }
-        // ---- a horse and trap going by on their street: after it
-        let busy = pack.dogs.iter().any(|d| matches!(d.act, Act::Scatter | Act::Hide | Act::Bark | Act::Chase) || d.crossing);
-        if !story && !busy && pack.chase_cd <= 0.0 {
-            let lead = &pack.dogs[0];
-            let lw = way_at(lead.x, lead.z);
-            let n = roads::net();
-            let trap = self.cars.iter().find(|c| {
-                c.is_trap()
-                    && c.driver != Driver::None
-                    && !c.held
-                    && c.speed() > 1.5
-                    && (c.x - lead.x).hypot(c.z - lead.z) < 15.0
-                    && !self.in_keep(c.x, c.z, 4.0)
-                    && lw.is_some_and(|w| n.nearest_where(c.x, c.z, 8.0, |_, ed| ed.class.traffic()).is_some_and(|h| h.edge == w.e))
-            });
-            if let Some(c) = trap {
-                pack.chases += 1;
-                pack.chase_cd = rng.range(40.0, 80.0);
-                let t = rng.range(4.5, 7.0);
-                for d in pack.dogs.iter_mut() {
-                    d.home = (d.x, d.z);
-                    d.chase = c.id;
-                    d.act = Act::Chase;
-                    d.t = t;
-                    d.crossing = false;
-                }
-            }
-        }
-        // ---- he comes close on foot: barked at
+        self.pack_after_trap(pack, rng, story);
         if on_foot && !story {
-            for d in pack.dogs.iter_mut() {
-                let dp = (d.x - px).hypot(d.z - pz);
-                if dp < BARK_R && !matches!(d.act, Act::Scatter | Act::Hide | Act::Chase) && !d.crossing {
-                    if d.act != Act::Bark {
-                        d.bark_cd = rng.range(0.1, 0.5);
-                    }
-                    d.act = Act::Bark;
-                    d.t = 1.6;
-                }
-            }
+            self.pack_bark_at(pack, rng);
         }
         // ---- each dog
         let n_dogs = pack.dogs.len();
         for k in 0..n_dogs {
             let lead_pos = (pack.dogs[0].x, pack.dogs[0].z);
-            let lead_still = pack.dogs[0].speed < 0.3 && pack.dogs[0].act != Act::Trot;
-            let lead_lies = pack.dogs[0].act == Act::Lie;
-            // the place on the leader's trail this one keeps to
-            let follow = if k == 0 {
-                None
-            } else {
-                let gap = pack.dogs[k].gap;
-                let mut acc = 0.0;
-                let mut prev = lead_pos;
-                let n = pack.trail.len();
-                let mut at = 0;
-                for (j, p) in pack.trail.iter().enumerate().rev() {
-                    acc += (p.0 - prev.0).hypot(p.1 - prev.1);
-                    prev = *p;
-                    at = j;
-                    if acc >= gap {
-                        break;
-                    }
-                }
-                // (never a place in the road: on to the kerb the leader has reached)
-                let mut q = pack.trail.get(at).copied();
-                while let Some(p) = q {
-                    if !on_carriageway(p.0, p.1) {
-                        break;
-                    }
-                    at += 1;
-                    q = if at < n { pack.trail.get(at).copied() } else { None };
-                }
-                Some(q.unwrap_or(lead_pos))
+            let cx = DogCx {
+                k,
+                follow: if k == 0 { None } else { Some(trail_spot(pack, k, lead_pos)) },
+                lead_pos,
+                lead_still: pack.dogs[0].speed < 0.3 && pack.dogs[0].act != Act::Trot,
+                lead_lies: pack.dogs[0].act == Act::Lie,
+                lagging: k == 0 && pack.dogs.iter().skip(1).any(|f| (f.x - lead_pos.0).hypot(f.z - lead_pos.1) > 11.0 && !matches!(f.act, Act::Scatter | Act::Hide | Act::Bark)),
+                home,
+                dt,
             };
-            let lagging = k == 0 && pack.dogs.iter().skip(1).any(|f| (f.x - lead_pos.0).hypot(f.z - lead_pos.1) > 11.0 && !matches!(f.act, Act::Scatter | Act::Hide | Act::Bark));
             if k == 0 {
                 let settled = pack.dogs.iter().all(|f| !f.crossing && !on_carriageway(f.x, f.z));
                 let l = &mut pack.dogs[0];
@@ -693,253 +674,24 @@ impl Sim {
                 }
             }
             let d = &mut pack.dogs[k];
-            // (going nowhere for three seconds against a wall or a post: the leader takes another
-            // way from where it stands, and one behind makes straight for the leader)
-            let trying = matches!(d.act, Act::Trot | Act::Back | Act::Scatter) && (d.tx - d.x).hypot(d.tz - d.z) > 1.0;
-            if (d.x - d.was.0).hypot(d.z - d.was.1) > 0.6 || !trying {
-                d.was = (d.x, d.z);
-                d.stuck_t = 0.0;
-            } else {
-                d.stuck_t += dt;
-            }
-            // (stood in the road, whatever it was at: off it to the nearest pavement now)
-            if d.off_t > 0.7 && on_carriageway(d.x, d.z) && !matches!(d.act, Act::Trot | Act::Back | Act::Scatter | Act::Chase) {
-                d.act = Act::Trot;
-                if k == 0 {
-                    if let Some(w) = way_at(d.x, d.z) {
-                        d.way = Way { fwd: d.way.fwd, ..w };
-                        let p = walk_point(w.e, w.s, w.side);
-                        (d.tx, d.tz) = (p[0], p[1]);
-                    }
-                }
-                d.crossing = true;
-            }
-            if d.stuck_t > if on_carriageway(d.x, d.z) { 0.6 } else { 3.0 } {
-                d.stuck_t = 0.0;
-                if k == 0 {
-                    d.act = Act::Trot;
-                    d.crossing = false;
-                    if let Some(w) = way_at(d.x, d.z) {
-                        // (the nearest way off the road clear of the cars, either side, a little
-                        // along)
-                        let mut best: Option<(f32, Way, P)> = None;
-                        for side in [w.side, -w.side] {
-                            for ds in [0.0f32, -3.0, 3.0, -6.0, 6.0] {
-                                let ww = Way { s: w.s + ds, side, fwd: !d.way.fwd, e: w.e };
-                                let p = walk_point(ww.e, ww.s, ww.side);
-                                let l = (p[0] - d.x).hypot(p[1] - d.z);
-                                if self.no_car_between((d.x, d.z), (p[0], p[1])) && best.as_ref().map_or(true, |b| l < b.0) {
-                                    best = Some((l, ww, p));
-                                }
-                            }
-                        }
-                        let (ww, p) = best.map_or((Way { fwd: !d.way.fwd, ..w }, walk_point(w.e, w.s, w.side)), |b| (b.1, b.2));
-                        d.way = ww;
-                        (d.tx, d.tz) = (p[0], p[1]);
-                    }
-                }
-            }
+            self.dog_unstick(d, k, dt);
             d.since_bark += dt;
             d.look = None;
             d.t -= dt;
             match d.act {
-                Act::Bark => {
-                    d.look = Some((px, pz));
-                    let dp = (d.x - px).hypot(d.z - pz);
-                    if dp < KEEP {
-                        let (tx, tz) = self.back_off(d);
-                        self.dog_go(d, tx, tz, 2.6, dt);
-                    } else {
-                        Self::dog_face(d, px, pz, dt);
-                    }
-                    d.bark_cd -= dt;
-                    if d.bark_cd <= 0.0 {
-                        d.bark_cd = rng.range(0.45, 1.3);
-                        d.since_bark = 0.0;
-                        barks.push((d.x, d.z, d.coat));
-                    }
-                    if d.t <= 0.0 {
-                        d.act = Act::Back;
-                        d.home = if k == 0 { let p = walk_point(d.way.e, d.way.s, d.way.side); (p[0], p[1]) } else { lead_pos };
-                    }
-                }
-                Act::Scatter => {
-                    let (tx, tz) = (d.tx, d.tz);
-                    self.dog_go(d, tx, tz, RUN, dt);
-                    if (tx - d.x).hypot(tz - d.z) < 0.8 || d.t <= 0.0 {
-                        d.act = Act::Hide;
-                        d.t = rng.range(7.0, 13.0);
-                    }
-                }
-                Act::Hide => {
-                    d.look = Some((px, pz));
-                    Self::dog_face(d, px, pz, dt);
-                    if d.t <= 0.0 {
-                        d.act = Act::Back;
-                    }
-                }
-                Act::Chase => {
-                    match self.beside_trap(d, k) {
-                        Some((tx, tz, sp)) if (tx - d.x).hypot(tz - d.z) < 16.0 && (d.x - d.home.0).hypot(d.z - d.home.1) < 50.0 && d.t > 0.0 => {
-                            d.look = self.cars.iter().find(|c| c.id == d.chase).map(|c| (c.x, c.z));
-                            self.dog_go(d, tx, tz, (sp + 2.5).min(8.5), dt);
-                            d.bark_cd -= dt;
-                            if d.bark_cd <= 0.0 {
-                                d.bark_cd = rng.range(0.35, 0.8);
-                                d.since_bark = 0.0;
-                                barks.push((d.x, d.z, d.coat));
-                            }
-                        }
-                        // it has got away from them, or they have run far enough: give it up
-                        _ => {
-                            d.act = Act::Back;
-                            d.chase = 0;
-                        }
-                    }
-                }
-                Act::Back => {
-                    let (tx, tz) = if k == 0 { d.home } else { follow.unwrap_or(lead_pos) };
-                    let blocked = crosses((d.x, d.z), (tx, tz)) && !on_carriageway(d.x, d.z) && !self.road_clear((d.x, d.z), (tx, tz));
-                    if blocked {
-                        Self::dog_face(d, tx, tz, dt);
-                    } else {
-                        let top = if on_carriageway(d.x, d.z) || crosses((d.x, d.z), (tx, tz)) { CROSS } else { TROT + 0.6 };
-                        self.dog_go(d, tx, tz, top, dt);
-                    }
-                    if (tx - d.x).hypot(tz - d.z) < 1.0 {
-                        d.act = Act::Trot;
-                        if k == 0 {
-                            if let Some(w) = way_at(d.x, d.z) {
-                                d.way = Way { fwd: d.way.fwd, ..w };
-                            }
-                            self.next_leg(d, home, rng);
-                        }
-                    }
-                }
-                _ if k == 0 => {
-                    // ---- the leader: on its way, with its breathers
-                    match d.act {
-                        Act::Trot => {
-                            let (tx, tz) = (d.tx, d.tz);
-                            if !d.crossing && crosses((d.x, d.z), (tx, tz)) {
-                                // (already in the road: on over, never stood waiting in it)
-                                if on_carriageway(d.x, d.z) || self.road_clear((d.x, d.z), (tx, tz)) && !lagging {
-                                    d.crossing = true;
-                                } else {
-                                    d.act = Act::Wait;
-                                    d.t = 0.5;
-                                    d.waited = 0.0;
-                                }
-                            }
-                            if d.act == Act::Trot {
-                                self.dog_go(d, tx, tz, if d.crossing { CROSS } else { TROT }, dt);
-                                if (tx - d.x).hypot(tz - d.z) < 0.6 {
-                                    d.crossing = false;
-                                    let r = rng.f();
-                                    if lagging {
-                                        (d.act, d.t) = (Act::Sniff, rng.range(1.5, 3.0));
-                                    } else if r < 0.16 {
-                                        match self.sniff_spot(d.x, d.z) {
-                                            Some((sx, sz)) => {
-                                                (d.tx, d.tz) = (sx, sz);
-                                                (d.act, d.t) = (Act::Sniff, rng.range(2.5, 5.0));
-                                            }
-                                            None => self.next_leg(d, home, rng),
-                                        }
-                                    } else if r < 0.22 {
-                                        (d.act, d.t) = (Act::Scratch, rng.range(1.8, 3.2));
-                                    } else if r < 0.28 {
-                                        (d.act, d.t) = (Act::Sit, rng.range(4.0, 9.0));
-                                    } else if r < 0.34 && self.sunny(d.x, d.z) {
-                                        (d.act, d.t) = (Act::Lie, rng.range(15.0, 35.0));
-                                    } else {
-                                        self.next_leg(d, home, rng);
-                                    }
-                                }
-                            }
-                        }
-                        Act::Wait => {
-                            let (tx, tz) = (d.tx, d.tz);
-                            Self::dog_face(d, tx, tz, dt);
-                            d.waited += dt;
-                            if d.waited > 10.0 {
-                                // (a car stood in the way for good: it goes on along its own side)
-                                d.waited = 0.0;
-                                d.act = Act::Trot;
-                                if let Some(w) = way_at(d.x, d.z) {
-                                    d.way = Way { fwd: !d.way.fwd, ..w };
-                                }
-                                self.next_leg(d, home, rng);
-                            } else if d.t <= 0.0 {
-                                if self.road_clear((d.x, d.z), (tx, tz)) && !lagging {
-                                    d.act = Act::Trot;
-                                    d.crossing = true;
-                                } else {
-                                    d.t = 0.4;
-                                }
-                            }
-                        }
-                        Act::Sniff => {
-                            let (tx, tz) = (d.tx, d.tz);
-                            if (tx - d.x).hypot(tz - d.z) > 0.4 {
-                                self.dog_go(d, tx, tz, 1.4, dt);
-                            } else {
-                                Self::dog_face(d, tx + d.h.sin(), tz + d.h.cos(), dt);
-                            }
-                            if d.t <= 0.0 && !lagging {
-                                d.act = Act::Trot;
-                                if let Some(w) = way_at(d.x, d.z) {
-                                    d.way = Way { fwd: d.way.fwd, ..w };
-                                }
-                                self.next_leg(d, home, rng);
-                            }
-                        }
-                        _ => {
-                            // sit, scratch, lie
-                            let (hx, hz) = (d.x + d.h.sin(), d.z + d.h.cos());
-                            Self::dog_face(d, hx, hz, dt);
-                            if d.t <= 0.0 {
-                                d.act = Act::Trot;
-                                self.next_leg(d, home, rng);
-                            }
-                        }
-                    }
-                }
-                _ => {
-                    // ---- the others: after the leader, loosely, with breathers of their own
-                    let (tx, tz) = follow.unwrap_or(lead_pos);
-                    (d.tx, d.tz) = (tx, tz);
-                    let dist = (tx - d.x).hypot(tz - d.z);
-                    let cross = crosses((d.x, d.z), (tx, tz));
-                    let on_road = on_carriageway(d.x, d.z);
-                    match d.act {
-                        Act::Trot | Act::Wait => {
-                            if cross && !on_road && !d.crossing && !self.road_clear((d.x, d.z), (tx, tz)) {
-                                d.act = Act::Wait;
-                                Self::dog_face(d, tx, tz, dt);
-                            } else {
-                                d.act = Act::Trot;
-                                d.crossing = cross || on_road;
-                                let top = if d.crossing { CROSS } else if dist > 6.0 { 4.4 } else { TROT + 0.4 };
-                                self.dog_go(d, tx, tz, top, dt);
-                                if dist < 0.9 && lead_still {
-                                    d.crossing = false;
-                                    Self::idle(d, rng, lead_lies && self.sunny(d.x, d.z));
-                                }
-                            }
-                        }
-                        _ => {
-                            // sniff, scratch, sit, lie where it is till the leader moves on
-                            let (hx, hz) = (d.x + d.h.sin(), d.z + d.h.cos());
-                            Self::dog_face(d, hx, hz, dt);
-                            if dist > 2.5 || (d.t <= 0.0 && !lead_still) {
-                                d.act = Act::Trot;
-                            } else if d.t <= 0.0 {
-                                Self::idle(d, rng, lead_lies && self.sunny(d.x, d.z));
-                            }
-                        }
-                    }
-                }
+                Act::Bark => self.dog_bark(d, &cx, rng, barks),
+                Act::Scatter => self.dog_scatter(d, rng, dt),
+                Act::Hide => self.dog_hide(d, dt),
+                Act::Chase => self.dog_chase(d, k, rng, barks, dt),
+                Act::Back => self.dog_back(d, &cx, rng),
+                // ---- the leader: on its way, with its breathers
+                Act::Trot if k == 0 => self.leader_trot(d, &cx, rng),
+                Act::Wait if k == 0 => self.leader_wait(d, &cx, rng),
+                Act::Sniff if k == 0 => self.leader_sniff(d, &cx, rng),
+                _ if k == 0 => self.leader_rest(d, &cx, rng),
+                // ---- the others: after the leader, loosely, with breathers of their own
+                Act::Trot | Act::Wait => self.follower_trot(d, &cx, rng),
+                _ => self.follower_rest(d, &cx, rng),
             }
         }
         // ---- the leader's trail
@@ -956,20 +708,354 @@ impl Sim {
             let off = on_carriageway(d.x, d.z) || self.world.inside_solid(d.x, d.z, 0.05);
             d.off_t = if off { d.off_t + dt } else { 0.0 };
         }
-        // and they keep a little room between them
-        for a in 0..n_dogs {
-            for b in (a + 1)..n_dogs {
-                let (dx, dz) = (pack.dogs[a].x - pack.dogs[b].x, pack.dogs[a].z - pack.dogs[b].z);
-                let d = dx.hypot(dz);
-                let room = 0.45 * (pack.dogs[a].scale + pack.dogs[b].scale);
-                if d < room && d > 1e-3 {
-                    let push = (room - d) * 0.5 * (dt * 4.0).min(1.0);
-                    pack.dogs[a].x += dx / d * push;
-                    pack.dogs[a].z += dz / d * push;
-                    pack.dogs[b].x -= dx / d * push;
-                    pack.dogs[b].z -= dz / d * push;
+        pack_room(pack, dt);
+    }
+
+    /// He runs at them on foot: they scatter.
+    fn pack_run_at(&self, pack: &mut Pack, rng: &mut Rng, pv: (f32, f32)) {
+        let (px, pz) = (self.player.x, self.player.z);
+        let psp = pv.0.hypot(pv.1);
+        // (a sprint: his walk is a brisk 4.2 m/s, `moves::WALK`)
+        let sprint = psp > 6.0;
+        if !sprint {
+            return;
+        }
+        let at = pack.dogs.iter().any(|d| {
+            let (dx, dz) = (d.x - px, d.z - pz);
+            let l = dx.hypot(dz);
+            l < 10.0 && l > 0.01 && (dx * pv.0 + dz * pv.1) / (l * psp) > 0.6 && !matches!(d.act, Act::Scatter | Act::Hide)
+        });
+        if at {
+            pack.scatters += 1;
+            for d in pack.dogs.iter_mut() {
+                if matches!(d.act, Act::Scatter | Act::Hide) {
+                    continue;
+                }
+                d.home = (d.x, d.z);
+                let (tx, tz) = self.scatter_to(d, rng);
+                (d.tx, d.tz) = (tx, tz);
+                d.act = Act::Scatter;
+                d.t = 6.0;
+                d.crossing = false;
+            }
+        }
+    }
+
+    /// A horse and trap going by on their street: after it.
+    fn pack_after_trap(&self, pack: &mut Pack, rng: &mut Rng, story: bool) {
+        let busy = pack.dogs.iter().any(|d| matches!(d.act, Act::Scatter | Act::Hide | Act::Bark | Act::Chase) || d.crossing);
+        let free = !story && !busy && pack.chase_cd <= 0.0;
+        if !free {
+            return;
+        }
+        let lead = &pack.dogs[0];
+        let lw = way_at(lead.x, lead.z);
+        let n = roads::net();
+        let trap = self.cars.iter().find(|c| {
+            c.is_trap()
+                && c.driver != Driver::None
+                && !c.held
+                && c.speed() > 1.5
+                && (c.x - lead.x).hypot(c.z - lead.z) < 15.0
+                && !self.in_keep(c.x, c.z, 4.0)
+                && lw.is_some_and(|w| n.nearest_where(c.x, c.z, 8.0, |_, ed| ed.class.traffic()).is_some_and(|h| h.edge == w.e))
+        });
+        if let Some(c) = trap {
+            pack.chases += 1;
+            pack.chase_cd = rng.range(40.0, 80.0);
+            let t = rng.range(4.5, 7.0);
+            for d in pack.dogs.iter_mut() {
+                d.home = (d.x, d.z);
+                d.chase = c.id;
+                d.act = Act::Chase;
+                d.t = t;
+                d.crossing = false;
+            }
+        }
+    }
+
+    /// He comes close on foot: barked at.
+    fn pack_bark_at(&self, pack: &mut Pack, rng: &mut Rng) {
+        let (px, pz) = (self.player.x, self.player.z);
+        for d in pack.dogs.iter_mut() {
+            let dp = (d.x - px).hypot(d.z - pz);
+            if dp < BARK_R && !matches!(d.act, Act::Scatter | Act::Hide | Act::Chase) && !d.crossing {
+                if d.act != Act::Bark {
+                    d.bark_cd = rng.range(0.1, 0.5);
+                }
+                d.act = Act::Bark;
+                d.t = 1.6;
+            }
+        }
+    }
+
+    /// Going nowhere for three seconds against a wall or a post: the leader takes another way
+    /// from where it stands, and one behind makes straight for the leader. Stood in the road,
+    /// whatever it was at: off it to the nearest pavement now.
+    fn dog_unstick(&self, d: &mut Stray, k: usize, dt: f32) {
+        let trying = matches!(d.act, Act::Trot | Act::Back | Act::Scatter) && (d.tx - d.x).hypot(d.tz - d.z) > 1.0;
+        if (d.x - d.was.0).hypot(d.z - d.was.1) > 0.6 || !trying {
+            d.was = (d.x, d.z);
+            d.stuck_t = 0.0;
+        } else {
+            d.stuck_t += dt;
+        }
+        if d.off_t > 0.7 && on_carriageway(d.x, d.z) && !matches!(d.act, Act::Trot | Act::Back | Act::Scatter | Act::Chase) {
+            d.act = Act::Trot;
+            if k == 0 {
+                if let Some(w) = way_at(d.x, d.z) {
+                    d.way = Way { fwd: d.way.fwd, ..w };
+                    let p = walk_point(w.e, w.s, w.side);
+                    (d.tx, d.tz) = (p[0], p[1]);
                 }
             }
+            d.crossing = true;
+        }
+        if d.stuck_t > if on_carriageway(d.x, d.z) { 0.6 } else { 3.0 } {
+            d.stuck_t = 0.0;
+            if k == 0 {
+                d.act = Act::Trot;
+                d.crossing = false;
+                if let Some(w) = way_at(d.x, d.z) {
+                    // (the nearest way off the road clear of the cars, either side, a little
+                    // along)
+                    let mut best: Option<(f32, Way, P)> = None;
+                    for side in [w.side, -w.side] {
+                        for ds in [0.0f32, -3.0, 3.0, -6.0, 6.0] {
+                            let ww = Way { s: w.s + ds, side, fwd: !d.way.fwd, e: w.e };
+                            let p = walk_point(ww.e, ww.s, ww.side);
+                            let l = (p[0] - d.x).hypot(p[1] - d.z);
+                            if self.no_car_between((d.x, d.z), (p[0], p[1])) && best.as_ref().map_or(true, |b| l < b.0) {
+                                best = Some((l, ww, p));
+                            }
+                        }
+                    }
+                    let (ww, p) = best.map_or((Way { fwd: !d.way.fwd, ..w }, walk_point(w.e, w.s, w.side)), |b| (b.1, b.2));
+                    d.way = ww;
+                    (d.tx, d.tz) = (p[0], p[1]);
+                }
+            }
+        }
+    }
+
+    /// `Act::Bark`: at him, backing off if he is too close, then back to where it was.
+    fn dog_bark(&self, d: &mut Stray, cx: &DogCx, rng: &mut Rng, barks: &mut Vec<(f32, f32, u8)>) {
+        let (px, pz) = (self.player.x, self.player.z);
+        let dt = cx.dt;
+        d.look = Some((px, pz));
+        let dp = (d.x - px).hypot(d.z - pz);
+        if dp < KEEP {
+            let (tx, tz) = self.back_off(d);
+            self.dog_go(d, tx, tz, 2.6, dt);
+        } else {
+            Self::dog_face(d, px, pz, dt);
+        }
+        d.bark_cd -= dt;
+        if d.bark_cd <= 0.0 {
+            d.bark_cd = rng.range(0.45, 1.3);
+            d.since_bark = 0.0;
+            barks.push((d.x, d.z, d.coat));
+        }
+        if d.t <= 0.0 {
+            d.act = Act::Back;
+            d.home = if cx.k == 0 { let p = walk_point(d.way.e, d.way.s, d.way.side); (p[0], p[1]) } else { cx.lead_pos };
+        }
+    }
+
+    /// `Act::Scatter`: flat out to where it is going, then hides.
+    fn dog_scatter(&self, d: &mut Stray, rng: &mut Rng, dt: f32) {
+        let (tx, tz) = (d.tx, d.tz);
+        self.dog_go(d, tx, tz, RUN, dt);
+        if (tx - d.x).hypot(tz - d.z) < 0.8 || d.t <= 0.0 {
+            d.act = Act::Hide;
+            d.t = rng.range(7.0, 13.0);
+        }
+    }
+
+    /// `Act::Hide`: watching him till it is time to go back.
+    fn dog_hide(&self, d: &mut Stray, dt: f32) {
+        let (px, pz) = (self.player.x, self.player.z);
+        d.look = Some((px, pz));
+        Self::dog_face(d, px, pz, dt);
+        if d.t <= 0.0 {
+            d.act = Act::Back;
+        }
+    }
+
+    /// `Act::Chase`: alongside the trap, barking, till it gets away or they have run far enough.
+    fn dog_chase(&self, d: &mut Stray, k: usize, rng: &mut Rng, barks: &mut Vec<(f32, f32, u8)>, dt: f32) {
+        match self.beside_trap(d, k) {
+            Some((tx, tz, sp)) if (tx - d.x).hypot(tz - d.z) < 16.0 && (d.x - d.home.0).hypot(d.z - d.home.1) < 50.0 && d.t > 0.0 => {
+                d.look = self.cars.iter().find(|c| c.id == d.chase).map(|c| (c.x, c.z));
+                self.dog_go(d, tx, tz, (sp + 2.5).min(8.5), dt);
+                d.bark_cd -= dt;
+                if d.bark_cd <= 0.0 {
+                    d.bark_cd = rng.range(0.35, 0.8);
+                    d.since_bark = 0.0;
+                    barks.push((d.x, d.z, d.coat));
+                }
+            }
+            // it has got away from them, or they have run far enough: give it up
+            _ => {
+                d.act = Act::Back;
+                d.chase = 0;
+            }
+        }
+    }
+
+    /// `Act::Back`: to where it was (the leader) or to its place behind the leader, then on.
+    fn dog_back(&self, d: &mut Stray, cx: &DogCx, rng: &mut Rng) {
+        let dt = cx.dt;
+        let (tx, tz) = if cx.k == 0 { d.home } else { cx.follow.unwrap_or(cx.lead_pos) };
+        let blocked = crosses((d.x, d.z), (tx, tz)) && !on_carriageway(d.x, d.z) && !self.road_clear((d.x, d.z), (tx, tz));
+        if blocked {
+            Self::dog_face(d, tx, tz, dt);
+        } else {
+            let top = if on_carriageway(d.x, d.z) || crosses((d.x, d.z), (tx, tz)) { CROSS } else { TROT + 0.6 };
+            self.dog_go(d, tx, tz, top, dt);
+        }
+        if (tx - d.x).hypot(tz - d.z) < 1.0 {
+            d.act = Act::Trot;
+            if cx.k == 0 {
+                if let Some(w) = way_at(d.x, d.z) {
+                    d.way = Way { fwd: d.way.fwd, ..w };
+                }
+                self.next_leg(d, cx.home, rng);
+            }
+        }
+    }
+
+    /// The leader's `Act::Trot`: along its way, over a road when it is clear, and at the end of
+    /// a leg a breather or the next leg.
+    fn leader_trot(&self, d: &mut Stray, cx: &DogCx, rng: &mut Rng) {
+        let (dt, lagging, home) = (cx.dt, cx.lagging, cx.home);
+        let (tx, tz) = (d.tx, d.tz);
+        if !d.crossing && crosses((d.x, d.z), (tx, tz)) {
+            // (already in the road: on over, never stood waiting in it)
+            if on_carriageway(d.x, d.z) || self.road_clear((d.x, d.z), (tx, tz)) && !lagging {
+                d.crossing = true;
+            } else {
+                d.act = Act::Wait;
+                d.t = 0.5;
+                d.waited = 0.0;
+            }
+        }
+        if d.act == Act::Trot {
+            self.dog_go(d, tx, tz, if d.crossing { CROSS } else { TROT }, dt);
+            if (tx - d.x).hypot(tz - d.z) < 0.6 {
+                d.crossing = false;
+                let r = rng.f();
+                if lagging {
+                    (d.act, d.t) = (Act::Sniff, rng.range(1.5, 3.0));
+                } else if r < 0.16 {
+                    match self.sniff_spot(d.x, d.z) {
+                        Some((sx, sz)) => {
+                            (d.tx, d.tz) = (sx, sz);
+                            (d.act, d.t) = (Act::Sniff, rng.range(2.5, 5.0));
+                        }
+                        None => self.next_leg(d, home, rng),
+                    }
+                } else if r < 0.22 {
+                    (d.act, d.t) = (Act::Scratch, rng.range(1.8, 3.2));
+                } else if r < 0.28 {
+                    (d.act, d.t) = (Act::Sit, rng.range(4.0, 9.0));
+                } else if r < 0.34 && self.sunny(d.x, d.z) {
+                    (d.act, d.t) = (Act::Lie, rng.range(15.0, 35.0));
+                } else {
+                    self.next_leg(d, home, rng);
+                }
+            }
+        }
+    }
+
+    /// The leader's `Act::Wait`: at the kerb till the road is clear (or for good, then on along
+    /// its own side).
+    fn leader_wait(&self, d: &mut Stray, cx: &DogCx, rng: &mut Rng) {
+        let dt = cx.dt;
+        let (tx, tz) = (d.tx, d.tz);
+        Self::dog_face(d, tx, tz, dt);
+        d.waited += dt;
+        if d.waited > 10.0 {
+            // (a car stood in the way for good: it goes on along its own side)
+            d.waited = 0.0;
+            d.act = Act::Trot;
+            if let Some(w) = way_at(d.x, d.z) {
+                d.way = Way { fwd: !d.way.fwd, ..w };
+            }
+            self.next_leg(d, cx.home, rng);
+        } else if d.t <= 0.0 {
+            if self.road_clear((d.x, d.z), (tx, tz)) && !cx.lagging {
+                d.act = Act::Trot;
+                d.crossing = true;
+            } else {
+                d.t = 0.4;
+            }
+        }
+    }
+
+    /// The leader's `Act::Sniff`: to the spot, nose down, then on.
+    fn leader_sniff(&self, d: &mut Stray, cx: &DogCx, rng: &mut Rng) {
+        let dt = cx.dt;
+        let (tx, tz) = (d.tx, d.tz);
+        if (tx - d.x).hypot(tz - d.z) > 0.4 {
+            self.dog_go(d, tx, tz, 1.4, dt);
+        } else {
+            Self::dog_face(d, tx + d.h.sin(), tz + d.h.cos(), dt);
+        }
+        if d.t <= 0.0 && !cx.lagging {
+            d.act = Act::Trot;
+            if let Some(w) = way_at(d.x, d.z) {
+                d.way = Way { fwd: d.way.fwd, ..w };
+            }
+            self.next_leg(d, cx.home, rng);
+        }
+    }
+
+    /// The leader sat, scratching or lying: till its time is up, then on.
+    fn leader_rest(&self, d: &mut Stray, cx: &DogCx, rng: &mut Rng) {
+        let (hx, hz) = (d.x + d.h.sin(), d.z + d.h.cos());
+        Self::dog_face(d, hx, hz, cx.dt);
+        if d.t <= 0.0 {
+            d.act = Act::Trot;
+            self.next_leg(d, cx.home, rng);
+        }
+    }
+
+    /// One behind trotting or waiting: after the leader, over a road only when it is clear, and a
+    /// breather of its own when it has caught up with a leader stood still.
+    fn follower_trot(&self, d: &mut Stray, cx: &DogCx, rng: &mut Rng) {
+        let dt = cx.dt;
+        let (tx, tz) = cx.follow.unwrap_or(cx.lead_pos);
+        (d.tx, d.tz) = (tx, tz);
+        let dist = (tx - d.x).hypot(tz - d.z);
+        let cross = crosses((d.x, d.z), (tx, tz));
+        let on_road = on_carriageway(d.x, d.z);
+        if cross && !on_road && !d.crossing && !self.road_clear((d.x, d.z), (tx, tz)) {
+            d.act = Act::Wait;
+            Self::dog_face(d, tx, tz, dt);
+        } else {
+            d.act = Act::Trot;
+            d.crossing = cross || on_road;
+            let top = if d.crossing { CROSS } else if dist > 6.0 { 4.4 } else { TROT + 0.4 };
+            self.dog_go(d, tx, tz, top, dt);
+            if dist < 0.9 && cx.lead_still {
+                d.crossing = false;
+                Self::idle(d, rng, cx.lead_lies && self.sunny(d.x, d.z));
+            }
+        }
+    }
+
+    /// One behind sniffing, scratching, sat or lying where it is till the leader moves on.
+    fn follower_rest(&self, d: &mut Stray, cx: &DogCx, rng: &mut Rng) {
+        let (tx, tz) = cx.follow.unwrap_or(cx.lead_pos);
+        (d.tx, d.tz) = (tx, tz);
+        let dist = (tx - d.x).hypot(tz - d.z);
+        let (hx, hz) = (d.x + d.h.sin(), d.z + d.h.cos());
+        Self::dog_face(d, hx, hz, cx.dt);
+        if dist > 2.5 || (d.t <= 0.0 && !cx.lead_still) {
+            d.act = Act::Trot;
+        } else if d.t <= 0.0 {
+            Self::idle(d, rng, cx.lead_lies && self.sunny(d.x, d.z));
         }
     }
 

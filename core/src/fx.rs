@@ -450,7 +450,6 @@ impl Effects {
     /// and fire lights.
     pub fn update(&mut self, scene: &mut Scene, cars: &[Car], cam: V3, dt: f32) {
         self.time += dt;
-        let t = self.time;
         scene.sprites.clear();
 
         // fires of the cars this frame
@@ -461,108 +460,129 @@ impl Effects {
         }
         let mut sprites = std::mem::take(&mut scene.sprites);
         for c in cars {
-            let n0 = self.fires.len();
-            let mut fires = std::mem::take(&mut self.fires);
-            car_fires(c, &mut fires);
-            self.fires = fires;
-            if self.fires.len() == n0 && !c.wreck && c.burn < 0.0 {
-                continue;
-            }
-            let d = (v3(c.x, cam.y, c.z) - cam).norm();
-            let lod = (self.tune.lod / d.max(1.0)).clamp(0.12, 1.0);
-            let mut b = self.burning.remove(&c.id).unwrap_or_default();
-            b.seen = true;
-            // light: where the flames are, as strong as they are
-            let (mut sum, mut at) = (0.0f32, V3::zeros());
-            for k in n0..self.fires.len() {
-                let f = self.fires[k];
-                let w = f.i * f.h;
-                sum += w;
-                at += (f.at + v3(0.0, f.h * f.i * 0.5, 0.0)) * w;
-            }
-            if sum > 0.05 {
-                let at = at / sum;
-                let power = (sum / 2.5).min(1.8) * flicker(t, c.id as f32 * 0.37) * self.tune.light;
-                self.glows.push((at, power));
-                scene.lights.push(Light { kind: LightKind::Fire, pos: at, dir: v3(0.0, -1.0, 0.0), color: 0xff8a3c, power });
-            }
-            // soot under it once it has burnt a while
-            let burnt = if c.wreck { 1.0 + c.wreck_t } else if c.burn >= 0.0 { (FUSE - c.burn) * 0.3 } else { 0.0 };
-            if burnt > 0.0 && d < 400.0 {
-                let sp = c.kind.spec();
-                let size = sp.len * 0.85 * (0.55 + 0.45 * smooth(burnt, 0.0, 15.0));
-                sprites.push(Sprite { kind: SpriteKind::Scorch, pos: v3(c.x, crate::world::surface_y(c.x, c.z) + 0.03, c.z), axis: V3::zeros(), size, rot: c.h + hash_n(c.id) * 0.6, age: 0.0, seed: hash_n(c.id + 7), color: [0.0, 0.0, 0.0, 0.92], glow: [0.0; 4] });
-            }
-            // emission
-            for k in n0..self.fires.len() {
-                let f = self.fires[k];
-                let slot = f.slot as usize;
-                let seed = c.id.wrapping_mul(16) + f.slot;
-                let owed = &mut b.owed[slot];
-                owed[0] += f.smoke * f.i * self.tune.smoke * lod * dt;
-                owed[1] += if f.h > 0.0 { 6.0 * f.i * lod * dt } else { 0.0 };
-                owed[2] += if f.h > 0.0 && d < 150.0 { 5.0 * f.i * self.tune.embers * lod.max(0.4) * dt } else { 0.0 };
-                let (mut ns, mut nt, mut ne) = (owed[0] as u32, owed[1] as u32, owed[2] as u32);
-                owed[0] -= ns as f32;
-                owed[1] -= nt as f32;
-                owed[2] -= ne as f32;
-                let grow = 1.0 / lod.sqrt();
-                let top = f.at + v3(0.0, f.h * f.i.sqrt() * 0.85 * self.tune.flame, 0.0);
-                while ns > 0 {
-                    ns -= 1;
-                    let o = v3(self.rs(), 0.0, self.rs()) * f.spread * 0.7;
-                    let v = v3(self.rs() * 0.5, self.range(1.5, 2.6), self.rs() * 0.5);
-                    let life = self.range(7.0, 11.0) * self.tune.smoke_life * if f.dark < 0.5 { 0.45 } else { 1.0 };
-                    let s0 = (0.35 + f.spread * 0.5) * grow;
-                    let s1 = self.range(3.2, 5.5) * self.tune.smoke_size * grow * if f.h > 0.0 { 1.0 } else { 0.55 };
-                    let op = if f.h > 0.0 { 0.92 } else { 0.35 + 0.5 * f.dark };
-                    self.puff(top + o, v, life, s0, s1, f.dark, op);
-                }
-                while nt > 0 {
-                    nt -= 1;
-                    let o = v3(self.rs(), 0.0, self.rs()) * f.spread * 0.6;
-                    let at = f.at + o + v3(0.0, f.h * f.i * 0.4 * self.tune.flame, 0.0);
-                    let v = v3(self.rs() * 0.4, self.range(2.2, 3.8), self.rs() * 0.4);
-                    let life = self.range(0.35, 0.65);
-                    let size = (0.18 + f.spread * 0.25) * (0.6 + 0.4 * f.i) * self.tune.flame;
-                    self.tongue(at, v, life, size, f.i);
-                }
-                while ne > 0 {
-                    ne -= 1;
-                    let o = v3(self.rs(), 0.0, self.rs()) * f.spread * 0.5;
-                    let v = v3(self.rs() * 1.2, self.range(2.0, 5.5), self.rs() * 1.2);
-                    let life = self.range(1.5, 3.5);
-                    self.ember(f.at + o + v3(0.0, f.h * f.i * 0.5, 0.0), v, life, f.i);
-                }
-                // the standing sheets of flame: the body of the fire, licking and swaying
-                if f.h > 0.0 {
-                    let n = (1.5 + f.spread * 3.2).round().clamp(2.0, 5.0) as u32;
-                    for j in 0..n {
-                        let h1 = hash_n(seed * 8 + j);
-                        let h2 = hash_n(seed * 8 + j + 101);
-                        let along = if n == 1 { 0.0 } else { j as f32 / (n - 1) as f32 * 2.0 - 1.0 };
-                        let wob = (t * (0.6 + h1) + h2 * 6.28).sin() * 0.12 * f.spread;
-                        let fwd = v3(c.h.sin(), 0.0, c.h.cos());
-                        let side = v3(c.h.cos(), 0.0, -c.h.sin());
-                        let o = side * (along * f.spread * 0.7 + wob) + fwd * ((h2 - 0.5) * f.spread * 0.6);
-                        let hgt = f.h * (0.55 + 0.45 * f.i) * f.i.sqrt() * (0.55 + 0.7 * h1) * self.tune.flame * (0.9 + 0.1 * flicker(t * 0.7, h2));
-                        let width = (0.3 + f.spread * 0.55) * (0.7 + 0.3 * f.i) * self.tune.flame * (0.8 + 0.4 * h2);
-                        // the wind leans the flames a little
-                        let lean = self.wind_at(hgt) * 0.09;
-                        let axis = (v3(0.0, 1.0, 0.0) + lean).normalize() * hgt * 0.5;
-                        let pos = f.at + o + axis * 0.92;
-                        sprites.push(Sprite { kind: SpriteKind::Flame, pos, axis, size: width, rot: 0.0, age: 0.0, seed: h1, color: [1.0, 1.0, 1.0, f.i], glow: [0.0; 4] });
-                        if j == 0 && f.i > 0.25 && d < 70.0 {
-                            let up = v3(0.0, 1.0, 0.0);
-                            sprites.push(Sprite { kind: SpriteKind::Heat, pos: f.at + up * (hgt + 0.9), axis: up * (0.9 + hgt * 0.4), size: f.spread + 0.5, rot: 0.0, age: 0.0, seed: h2, color: [1.0, 1.0, 1.0, f.i], glow: [0.0; 4] });
-                        }
-                    }
-                }
-            }
-            self.burning.insert(c.id, b);
+            self.car_fire(scene, &mut sprites, c, cam, dt);
         }
         self.burning.retain(|_, b| b.seen);
+        self.lights_and_soot(scene, &mut sprites, dt);
+        self.move_parts(dt);
+        self.part_sprites(&mut sprites);
+        scene.sprites = sprites;
+    }
 
+    /// One car's fires this frame: their light, the soot under it, and what they give off.
+    fn car_fire(&mut self, scene: &mut Scene, sprites: &mut Vec<Sprite>, c: &Car, cam: V3, dt: f32) {
+        let t = self.time;
+        let n0 = self.fires.len();
+        let mut fires = std::mem::take(&mut self.fires);
+        car_fires(c, &mut fires);
+        self.fires = fires;
+        if self.fires.len() == n0 && !c.wreck && c.burn < 0.0 {
+            return;
+        }
+        let d = (v3(c.x, cam.y, c.z) - cam).norm();
+        let lod = (self.tune.lod / d.max(1.0)).clamp(0.12, 1.0);
+        let mut b = self.burning.remove(&c.id).unwrap_or_default();
+        b.seen = true;
+        // light: where the flames are, as strong as they are
+        let (mut sum, mut at) = (0.0f32, V3::zeros());
+        for k in n0..self.fires.len() {
+            let f = self.fires[k];
+            let w = f.i * f.h;
+            sum += w;
+            at += (f.at + v3(0.0, f.h * f.i * 0.5, 0.0)) * w;
+        }
+        if sum > 0.05 {
+            let at = at / sum;
+            let power = (sum / 2.5).min(1.8) * flicker(t, c.id as f32 * 0.37) * self.tune.light;
+            self.glows.push((at, power));
+            scene.lights.push(Light { kind: LightKind::Fire, pos: at, dir: v3(0.0, -1.0, 0.0), color: 0xff8a3c, power });
+        }
+        // soot under it once it has burnt a while
+        let burnt = if c.wreck { 1.0 + c.wreck_t } else if c.burn >= 0.0 { (FUSE - c.burn) * 0.3 } else { 0.0 };
+        if burnt > 0.0 && d < 400.0 {
+            let sp = c.kind.spec();
+            let size = sp.len * 0.85 * (0.55 + 0.45 * smooth(burnt, 0.0, 15.0));
+            sprites.push(Sprite { kind: SpriteKind::Scorch, pos: v3(c.x, crate::world::surface_y(c.x, c.z) + 0.03, c.z), axis: V3::zeros(), size, rot: c.h + hash_n(c.id) * 0.6, age: 0.0, seed: hash_n(c.id + 7), color: [0.0, 0.0, 0.0, 0.92], glow: [0.0; 4] });
+        }
+        // emission
+        for k in n0..self.fires.len() {
+            let f = self.fires[k];
+            self.emit(c, f, &mut b, (lod, d), sprites, dt);
+        }
+        self.burning.insert(c.id, b);
+    }
+
+    /// What one of a car's fires gives off this frame (`lod`: the detail kept at the distance `d`
+    /// from the camera): the puffs, tongues and embers owed, and its standing sheets of flame.
+    fn emit(&mut self, c: &Car, f: Fire, b: &mut Burning, (lod, d): (f32, f32), sprites: &mut Vec<Sprite>, dt: f32) {
+        let t = self.time;
+        let slot = f.slot as usize;
+        let seed = c.id.wrapping_mul(16) + f.slot;
+        let owed = &mut b.owed[slot];
+        owed[0] += f.smoke * f.i * self.tune.smoke * lod * dt;
+        owed[1] += if f.h > 0.0 { 6.0 * f.i * lod * dt } else { 0.0 };
+        owed[2] += if f.h > 0.0 && d < 150.0 { 5.0 * f.i * self.tune.embers * lod.max(0.4) * dt } else { 0.0 };
+        let (mut ns, mut nt, mut ne) = (owed[0] as u32, owed[1] as u32, owed[2] as u32);
+        owed[0] -= ns as f32;
+        owed[1] -= nt as f32;
+        owed[2] -= ne as f32;
+        let grow = 1.0 / lod.sqrt();
+        let top = f.at + v3(0.0, f.h * f.i.sqrt() * 0.85 * self.tune.flame, 0.0);
+        while ns > 0 {
+            ns -= 1;
+            let o = v3(self.rs(), 0.0, self.rs()) * f.spread * 0.7;
+            let v = v3(self.rs() * 0.5, self.range(1.5, 2.6), self.rs() * 0.5);
+            let life = self.range(7.0, 11.0) * self.tune.smoke_life * if f.dark < 0.5 { 0.45 } else { 1.0 };
+            let s0 = (0.35 + f.spread * 0.5) * grow;
+            let s1 = self.range(3.2, 5.5) * self.tune.smoke_size * grow * if f.h > 0.0 { 1.0 } else { 0.55 };
+            let op = if f.h > 0.0 { 0.92 } else { 0.35 + 0.5 * f.dark };
+            self.puff(top + o, v, life, s0, s1, f.dark, op);
+        }
+        while nt > 0 {
+            nt -= 1;
+            let o = v3(self.rs(), 0.0, self.rs()) * f.spread * 0.6;
+            let at = f.at + o + v3(0.0, f.h * f.i * 0.4 * self.tune.flame, 0.0);
+            let v = v3(self.rs() * 0.4, self.range(2.2, 3.8), self.rs() * 0.4);
+            let life = self.range(0.35, 0.65);
+            let size = (0.18 + f.spread * 0.25) * (0.6 + 0.4 * f.i) * self.tune.flame;
+            self.tongue(at, v, life, size, f.i);
+        }
+        while ne > 0 {
+            ne -= 1;
+            let o = v3(self.rs(), 0.0, self.rs()) * f.spread * 0.5;
+            let v = v3(self.rs() * 1.2, self.range(2.0, 5.5), self.rs() * 1.2);
+            let life = self.range(1.5, 3.5);
+            self.ember(f.at + o + v3(0.0, f.h * f.i * 0.5, 0.0), v, life, f.i);
+        }
+        // the standing sheets of flame: the body of the fire, licking and swaying
+        if f.h > 0.0 {
+            let n = (1.5 + f.spread * 3.2).round().clamp(2.0, 5.0) as u32;
+            for j in 0..n {
+                let h1 = hash_n(seed * 8 + j);
+                let h2 = hash_n(seed * 8 + j + 101);
+                let along = if n == 1 { 0.0 } else { j as f32 / (n - 1) as f32 * 2.0 - 1.0 };
+                let wob = (t * (0.6 + h1) + h2 * 6.28).sin() * 0.12 * f.spread;
+                let fwd = v3(c.h.sin(), 0.0, c.h.cos());
+                let side = v3(c.h.cos(), 0.0, -c.h.sin());
+                let o = side * (along * f.spread * 0.7 + wob) + fwd * ((h2 - 0.5) * f.spread * 0.6);
+                let hgt = f.h * (0.55 + 0.45 * f.i) * f.i.sqrt() * (0.55 + 0.7 * h1) * self.tune.flame * (0.9 + 0.1 * flicker(t * 0.7, h2));
+                let width = (0.3 + f.spread * 0.55) * (0.7 + 0.3 * f.i) * self.tune.flame * (0.8 + 0.4 * h2);
+                // the wind leans the flames a little
+                let lean = self.wind_at(hgt) * 0.09;
+                let axis = (v3(0.0, 1.0, 0.0) + lean).normalize() * hgt * 0.5;
+                let pos = f.at + o + axis * 0.92;
+                sprites.push(Sprite { kind: SpriteKind::Flame, pos, axis, size: width, rot: 0.0, age: 0.0, seed: h1, color: [1.0, 1.0, 1.0, f.i], glow: [0.0; 4] });
+                if j == 0 && f.i > 0.25 && d < 70.0 {
+                    let up = v3(0.0, 1.0, 0.0);
+                    sprites.push(Sprite { kind: SpriteKind::Heat, pos: f.at + up * (hgt + 0.9), axis: up * (0.9 + hgt * 0.4), size: f.spread + 0.5, rot: 0.0, age: 0.0, seed: h2, color: [1.0, 1.0, 1.0, f.i], glow: [0.0; 4] });
+                }
+            }
+        }
+    }
+
+    /// The camp fires' light, explosions' flashes, and the soot they left.
+    fn lights_and_soot(&mut self, scene: &mut Scene, sprites: &mut Vec<Sprite>, dt: f32) {
+        let t = self.time;
         // camp fires: a low, warm light that flickers, for as long as they are fed flames
         self.hearths.retain(|h| t - h.1 < 0.6);
         for (k, &(p, _)) in self.hearths.iter().enumerate() {
@@ -592,8 +612,11 @@ impl Effects {
             let a = 0.85 * (1.0 - smooth(s.age, 60.0, 90.0));
             sprites.push(Sprite { kind: SpriteKind::Scorch, pos: s.p + v3(0.0, 0.03, 0.0), axis: V3::zeros(), size: s.size, rot: s.rot, age: 0.0, seed: s.rot / 6.28, color: [0.0, 0.0, 0.0, a], glow: [0.0; 4] });
         }
+    }
 
-        // move the particles
+    /// Ages the particles (the old ones go) and moves them: the wind, eddies, the ground.
+    fn move_parts(&mut self, dt: f32) {
+        let t = self.time;
         let mut i = 0;
         while i < self.parts.len() {
             let p = &mut self.parts[i];
@@ -641,8 +664,11 @@ impl Effects {
             }
             p.rot += p.spin * dt;
         }
+    }
 
-        // the sprites
+    /// The particles as this frame's sprites, smoke lit by the fires' glow.
+    fn part_sprites(&self, sprites: &mut Vec<Sprite>) {
+        let t = self.time;
         for p in &self.parts {
             let k = p.age / p.life;
             let (size, mut color, axis) = match p.kind {
@@ -694,8 +720,6 @@ impl Effects {
             }
             sprites.push(Sprite { kind: p.kind, pos: p.p, axis, size, rot: p.rot, age: k, seed: p.seed, color, glow });
         }
-
-        scene.sprites = sprites;
     }
 
     /// How many particles are alive (for tests and the frame-rate budget).

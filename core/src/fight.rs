@@ -2228,10 +2228,16 @@ impl crate::feature::Feature for Fists {
     }
 
     fn commands(&self) -> &'static [&'static str] {
-        &["box"]
+        &["box", "weapon"]
     }
 
-    fn command(&mut self, cx: &mut crate::feature::Cx, _line: &str, args: &[&str]) {
+    fn command(&mut self, cx: &mut crate::feature::Cx, line: &str, args: &[&str]) {
+        if line.split_whitespace().next() == Some("weapon") {
+            // `weapon <0-3>`: he is handed a gun and draws it
+            let n = args.iter().find_map(|v| v.parse::<f32>().ok()).unwrap_or(0.0);
+            cx.sim.hand_gun(n as usize);
+            return;
+        }
         cx.sim.box_command(args);
     }
 
