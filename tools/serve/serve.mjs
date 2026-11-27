@@ -34,7 +34,7 @@ const CACHE = path.resolve(flag('cache', process.env.XDG_CACHE_HOME ? path.join(
 // What the page asks for, and nothing else: the page itself, the two builds, the models and
 // textures, Fyrox's resource registry, the author's music, and the recorded takes the voice
 // manifest lists (not the raw recordings, scripts or effect trials beside them in voice/).
-const FILES = new Set(['/index.html', '/main.js', '/styles.css', '/voice/manifest.json'])
+const FILES = new Set(['/index.html', '/main.js', '/gamepad.js', '/styles.css', '/voice/manifest.json'])
 const DIRS = ['/pkg/', '/pkg-webgpu/', '/assets/', '/assets-webgpu/', '/data/', '/music/', '/voice/takes/', '/title/']
 const allowed = (p) => FILES.has(p) || DIRS.some((d) => p.startsWith(d))
 

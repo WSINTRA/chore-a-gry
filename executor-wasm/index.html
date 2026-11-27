@@ -26,7 +26,7 @@
         <div class="fside" id="fme"><b>LADJO</b><div class="bar"><div></div></div></div>
         <div class="fside" id="ffoe"><b></b><div class="bar"><div></div></div></div>
         <div id="fmid">
-          <div id="fkeys"><kbd>LMB</kbd>jab <kbd>Shift</kbd>+<kbd>LMB</kbd>hook <kbd>RMB</kbd>cross <kbd>Shift</kbd>+<kbd>RMB</kbd>body <kbd>Space</kbd>guard <kbd>C</kbd>slip (<kbd>A</kbd>/<kbd>D</kbd> a side, alone a duck) <kbd>V</kbd>shove <kbd>Q</kbd>square up / stand down</div>
+          <div id="fkeys"><span class="k-only"><kbd>LMB</kbd>jab <kbd>Shift</kbd>+<kbd>LMB</kbd>hook <kbd>RMB</kbd>cross <kbd>Shift</kbd>+<kbd>RMB</kbd>body <kbd>Space</kbd>guard <kbd>C</kbd>slip (<kbd>A</kbd>/<kbd>D</kbd> a side, alone a duck) <kbd>V</kbd>shove <kbd>Q</kbd>square up / stand down</span><span class="p-only"><kbd data-pad="RT">RT</kbd>jab <kbd data-pad="RB">RB</kbd>+<kbd data-pad="RT">RT</kbd>hook <kbd data-pad="LT">LT</kbd>cross <kbd data-pad="RB">RB</kbd>+<kbd data-pad="LT">LT</kbd>body <kbd data-pad="A">A</kbd>guard <kbd data-pad="B">B</kbd>slip (stick a side, alone a duck) <kbd data-pad="Y">Y</kbd>shove <kbd data-pad="R3">R3</kbd>square up / stand down</span></div>
           <div id="fbout"></div>
         </div>
       </div>
@@ -85,8 +85,24 @@
         <h1 class="logo"><span class="mast">Chore-A-Gry</span><span class="strap">Skelby &middot; the late nineties</span></h1>
         <p class="gloss">Angloromani for &ldquo;steal a horse&rdquo;</p>
         <button id="go" type="button">LOADING…</button>
-        <p class="free"><b>Free. In your browser.</b> Keyboard and mouse, on a browser with WebGPU.</p>
-        <div id="keys" class="keys">
+        <p class="free"><b>Free. In your browser.</b> Keyboard and mouse or a controller, on a browser with WebGPU.</p>
+        <!-- the controller's layout (gamepad.js, harness/docs/pad.md): shown in place of the keys while the pad is in use -->
+        <div id="padkeys" class="keys p-only">
+          <b>Left stick</b><span>Walk (part way over, slower) &nbsp;·&nbsp; click it to run &nbsp;·&nbsp; in a motor, steer</span>
+          <b>Right stick</b><span>Look round</span>
+          <b>A &nbsp;·&nbsp; B</b><span>Jump, skip a scene, choose &nbsp;·&nbsp; crouch, back &nbsp;·&nbsp; in a motor A is the handbrake</span>
+          <b>X &nbsp;·&nbsp; Y</b><span>Up on the trap, into a motor, out again &nbsp;·&nbsp; roll</span>
+          <b>RT &nbsp;·&nbsp; LT</b><span>Fire, aim (the fists: lead, rear) &nbsp;·&nbsp; in a motor, throttle and brake</span>
+          <b>LB &nbsp;·&nbsp; RB</b><span>The guns, back and on &nbsp;·&nbsp; in a motor LB fires, RB canters the cob or pulls a wheelie</span>
+          <b>D-pad</b><span>Up the map &nbsp;·&nbsp; at a board, up and down then A &nbsp;·&nbsp; in a motor, left and right the radio</span>
+          <b>View &nbsp;·&nbsp; Menu</b><span>The map of Skelby &nbsp;·&nbsp; pause</span>
+        </div>
+        <div id="padset" class="p-only">
+          <label for="padlook">Look speed <input id="padlook" type="range" min="0.3" max="2.5" step="0.1" value="1" /> <output id="padlookv">1.0×</output></label>
+          <button id="padinvert" type="button">Invert look: off</button>
+          <button id="padrumble" type="button">Rumble: on</button>
+        </div>
+        <div id="keys" class="keys k-only">
           <b>W A S D, mouse</b><span>Walk, and look round</span>
           <b>F</b><span>Up on the horse and trap, or into a motor &nbsp;·&nbsp; F again gets down</span>
           <b>On the trap</b><span>W trots &nbsp;·&nbsp; Shift canters while his wind lasts &nbsp;·&nbsp; Space pulls him up</span>
@@ -95,7 +111,15 @@
         </div>
         <details id="more">
           <summary>More controls</summary>
-          <div class="keys">
+          <div class="keys p-only">
+            <b>Click the left stick</b><span>Run while your breath lasts; it stops when you let the stick go</span>
+            <b>Y</b><span>Roll the way the stick points (or flick it twice to a side) &nbsp;·&nbsp; squared up, a shove</span>
+            <b>RB + RT &nbsp;·&nbsp; RB + LT</b><span>Squared up: a hook, a body shot &nbsp;·&nbsp; A holds a guard, B slips</span>
+            <b>Click the right stick</b><span>Square up to a man, and stand down again</span>
+            <b>D-pad</b><span>Down twice: jack the job in &nbsp;·&nbsp; left puts a gun away &nbsp;·&nbsp; right throws a bolt where you look &nbsp;·&nbsp; in a motor, left the radio off and on, right the next track</span>
+            <b>In a motor</b><span>RT throttle, LT brake then reverse, the stick steers, A the handbrake &nbsp;·&nbsp; the bike: RB with RT all the way pulls a wheelie, A slides the back &nbsp;·&nbsp; the trap: RT trots, RB canters, A holds him to a walk</span>
+          </div>
+          <div class="keys k-only">
             <b>Shift</b><span>Run while your breath lasts (the white bar) &nbsp;·&nbsp; in a car, Space is the handbrake</span>
             <b>Space</b><span>Jump: over a garden wall or a bonnet, onto a wall, a car roof or a shed, and run along it</span>
             <b>Z</b><span>Roll: left with A, right with D, else forward (or tap A or D twice)</span>

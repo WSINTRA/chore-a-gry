@@ -216,6 +216,7 @@ own `radio` and `map` steps) follow the wall clock. Playing by hand stays on rea
 | `mouse <dx> <dy> [s]` | move the mouse by pixels, spread over `s` seconds (turns the camera) |
 | `wheel <n>` | scroll the weapon wheel |
 | `release` | release every held key |
+| `pad connect\|disconnect\|release`, `pad <button> down\|up`, `pad tap\|hold ...`, `pad stick left\|right <x> <y> [s]`, `pad trigger lt\|rt <v> [s]` | the stand-in controller (`executor-wasm/gamepad.js`, [docs/pad.md](docs/pad.md)); scenario `gamepad` |
 | `reload` | reload the page in the same browser context: saved progress (localStorage) survives, everything else restarts |
 | `hud on\|off` | show or hide the HUD overlay in screenshots |
 | `radio tone [s]\|next\|on\|off\|key KeyR\|KeyN\|duck 1\|0` | the car radio (`executor-wasm/main.js`): `tone` puts three test tones of `s` seconds in place of the author's tracks (the build machine has no `assets/music`), `key` presses the real key, `duck` is what a line of dialogue does. Snapshot fields `radio_ready radio_tracks radio_on radio_heard` (0 none, 1 in a motor, 2 from a pub door) `radio_track radio_idx radio_pos radio_vol radio_hud radio_duck radio_quiet` (the story has the floor or its score is on: the radio is silent and shows no caption, `radio_heard` is 0) `radio_caption` (the caption is up) `radio_playing`, and the story's score: `score_cue` (the file the game last asked for, `""` once stopped) `score_on score_playing`; scenarios `radio`, `radio-story` |
@@ -258,6 +259,7 @@ step. A new subsystem adds a file there and a line here, rather than editing the
 | [record.md](docs/record.md) | `record` | the run record and the Gazette's front pages made from it |
 | [moves.md](docs/moves.md) | `goto wall`, `goto open`, `rush` | `move`, `stamina`, jumps, rolls |
 | [moto.md](docs/moto.md) | `moto` (the scramblers: a rec, a left bike, ride, aim, knock off, throw) | `moto_*` (the bike he is on, bikes about), `car_soft`, `scram_*` (the lads), `dumps_gone` |
+| [pad.md](docs/pad.md) | none: the runners' step `pad` drives a stand-in controller (the layout, dead zones, prompts, rumble, checking a real pad) | the page's `pad_*`, `menu_open`, `more_open` |
 | [patrol.md](docs/patrol.md) | none: `node patrol.mjs` sweeps the map for visual bugs (every place, junction, bridge, district edge; shots, sheets, manifest, findings report, repro scenarios) | none |
 | [playthrough.md](docs/playthrough.md) | none: `node playthrough.mjs` plays every story scene through at real speed (walked, driven, ridden; one by one or `--continuous`), films it as MP4, logs the game, checks the log for bugs and writes a report with videos, timelines and findings | none |
 
@@ -414,7 +416,7 @@ The core, two crates: `chore_map` in `map/src/` (`models.rs`, `roads.rs`, `plan.
 The client and the page:
 
 - `webgpu/src/lib.rs` (boot, loading, frame, the quality setting), `mirror.rs`, `mats.rs`, `sky.rs` (light, atmosphere, haze and fog, time of day, post-processing, every `gfx` setting), `lights.rs` (street lamps, shop fronts, headlamps as real lights), `surfaces.rs` + `ground.wesl` (wet ground that mirrors the scene) + `leaf.wesl` (foliage in the wind), `grass.rs` (tufts near the camera), `rain.rs`, `paint.wesl`, `fire.rs` + `fire.wesl` + `heat.wesl` (the sprites of `fx.rs`: flames, lit smoke, embers, soot, heat shimmer), `assets.rs`
-- `executor-wasm/main.js` - HUD, audio, input, loading the client, the `window.hwTest` hooks this harness calls
+- `executor-wasm/main.js` - HUD, audio, input, loading the client, the `window.hwTest` hooks this harness calls; `executor-wasm/gamepad.js` - the controller (`docs/pad.md`)
 
 The harness:
 
