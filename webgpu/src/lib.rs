@@ -335,7 +335,7 @@ fn frame(
         screen::set(tune.dpr, tune.mpix);
     }
     c.mirror.apply(&mut game.scene, tune.shadow_cull > 0.5, &mut mats, materials, paints, marked, &mut commands, meshes, binds, &mut nodes);
-    grass.note(&mut c.mirror.seen);
+    grass.note(&mut c.mirror.seen, &mats);
     let cam = game.camera();
     let (pos, target) = (mirror::v3(&cam.pos), mirror::v3(&cam.target));
     if let Ok((mut t, mut proj)) = camera.single_mut() {

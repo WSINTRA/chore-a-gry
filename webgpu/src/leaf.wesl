@@ -8,7 +8,8 @@
 // bark by where it is in the atlas (leaf sprays are the top half), leaves sway and flutter and
 // bark stands still. Grass meshes carry a colour per vertex: r = how far up the blade (0 at the
 // root, which stays put), g = a random number per tuft, b = the height of the tuft in metres,
-// so that tufts can sink into the ground as they near the edge of where grass is drawn.
+// so that tufts can sink into the ground as they near the edge of where grass is drawn, and
+// a = the mean colour of the ground they grow on (`grass.rs` `pack_colour`; below 0: none).
 import bevy_pbr::render::{
     mesh_functions,
     forward_io::{Vertex, VertexOutput, FragmentOutput, decompress_vertex},
@@ -75,6 +76,14 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
 }
     out.world_position = world;
     out.position = position_world_to_clip(world.xyz);
+    // The depth prepass (`leaf_prepass.wesl`) moves the same vertex the same way, but in another
+    // shader the GPU may round the result a hair differently, and where this pass came out a
+    // hair further away its fragment failed the depth test against the prepass's own: the ground
+    // behind had failed it too, so nothing was drawn there and the pixel stayed black. Leaf and
+    // grass cut-outs were full of black specks that moved with every frame of camera movement
+    // (the grass of The Green "active"). A few millionths nearer (reverse Z: larger, about 0.1
+    // mm at 30 m) always passes, and is too little to come through anything in front.
+    out.position.z = out.position.z * (1.0 + 4e-6);
 
 @if(VERTEX_UVS_A)
     out.uv = vertex.uv;
@@ -115,11 +124,13 @@ fn fragment(
 
     var up = 1.0;
     var seed = 0.5;
+    var ground = -1.0;
 @if(VERTEX_COLORS) {
     // the tuft's own shading is in its colour (root in shade, tip in the light); the vertex
     // colour is data, not paint
     up = in.color.r;
     seed = in.color.g;
+    ground = in.color.a;
     in.color = vec4<f32>(1.0);
 }
     var pbr_input = pbr_input_from_standard_material(in, is_front);
@@ -134,6 +145,25 @@ fn fragment(
 @if(VERTEX_COLORS) {
     // down among the stems it is dark; no two tufts are quite one green
     color = color * mix(0.5, 1.12, up) * (0.86 + 0.3 * seed);
+    // Further off a blade is narrower than a pixel, and the cut-out's edges land on other
+    // pixels every frame the camera moves: tufts darker and greener than the lawn under them
+    // (as the atlas's are, and more so on a pale pasture) made the grass beyond a few metres
+    // crawl, worst in a bright sun. So with distance a tuft takes the colour of the ground it
+    // grows on and the ground's upward normal, and reads as the lawn's own relief.
+    if ground >= 0.0 {
+        let p = u32(ground + 0.5);
+        let srgb = vec3<f32>(f32((p >> 12u) & 63u), f32((p >> 6u) & 63u), f32(p & 63u)) / 63.0;
+        let lawn = pow(srgb, vec3<f32>(2.2)) * (0.94 + 0.08 * up);
+        let even = smoothstep(4.0, 16.0, far);
+        color = mix(color, lawn, even);
+        pbr_input.N = normalize(mix(pbr_input.N, vec3<f32>(0.0, 1.0, 0.0), even));
+        // (and the lawn's light: a card that lets some through reflects that much less, and the
+        // ambient occlusion round cards standing on the ground, noisy where they are thinner
+        // than a pixel, darkened the far tufts in patches that came and went)
+        pbr_input.material.diffuse_transmission = pbr_input.material.diffuse_transmission * (1.0 - even);
+        pbr_input.diffuse_occlusion = mix(pbr_input.diffuse_occlusion, vec3<f32>(1.0), even);
+        pbr_input.specular_occlusion = mix(pbr_input.specular_occlusion, 1.0, even);
+    }
     pbr_input.material.perceptual_roughness = 0.85;
 } @else {
     // no two trees are quite one green either: a slow drift over the map
