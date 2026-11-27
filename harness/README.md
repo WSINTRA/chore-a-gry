@@ -351,6 +351,11 @@ builds and bakes; the user's own Blender (9876) only when they should see the re
   size shipped: 1024 for the player, wagon, horse and trees, 512 for cars, as delivered for the
   rest), `<name>_r.png` (roughness and metallic, occlusion channel blanked, 512 or 256) and
   `<name>.hwm.z` (the mesh, zlib). Sizes are in `normal_size` / `orm_size` in `tools/maps/src/main.rs`.
+  It also bakes the textures `map/src/tex.rs` generates into `game/assets-webgpu/ktx2/gen/`
+  (`tools/maps/src/gen.rs`; `-- --gen` does only that), which the client downloads instead of
+  generating them at start-up: after changing `tex.rs` (a new texture included) re-run it and
+  commit the folder; the core test `the_baked_textures_are_what_generate_makes` fails until you
+  do. Until then the client generates what is not baked, as it does all of them under `?tex=png`.
   A model whose files are missing there fails the WebGPU client's loading with its name; a model
   without maps at all (`prop_beacon`) is listed in `webgpu/src/mats.rs` `maps_name`.
 - Game side: `map/src/meshgen.rs` (`parse_hwm`, the `shipped!` list, sorted by name, that becomes
