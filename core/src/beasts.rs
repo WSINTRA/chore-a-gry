@@ -835,3 +835,191 @@ pub(crate) fn animate_stray(scene: &mut Scene, g: &mut StrayGfx, surf: &RigSurf,
     let tail = rot_y(0.3 * wag * (1.0 - gal) * (1.0 - ws - wl) + 0.25 * g.w[4] * (t * 14.0).sin()) * rot_z(-0.75 * gal - 0.2 * trot + 0.1 * still + 0.55 * g.w[4] - 0.8 * ws - 0.5 * wl);
     rig.turn(scene, "tail", tail);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::gfx::H;
+
+    const DT: f32 = 1.0 / 30.0;
+
+    /// Every node of the scene has a finite place, turn and size, and a unit turn.
+    fn all_finite(scene: &Scene, what: &str) {
+        for i in 0..scene.len() as u32 {
+            let n = scene.get(H(i)).unwrap();
+            let q = n.rot.quaternion().coords;
+            assert!(n.pos.iter().chain(q.iter()).chain(n.scale.iter()).all(|x| x.is_finite()), "{what}: node {i} {:?} {:?} {:?}", n.pos, n.rot, n.scale);
+            assert!((q.norm() - 1.0).abs() < 1e-3, "{what}: node {i} turn {:?}", q);
+        }
+    }
+
+    /// The signed turn about z of a rig part (every leg joint is a hinge about z), and how far it
+    /// is turned in all.
+    fn hinge(scene: &mut Scene, rig: &Rig, part: &str) -> (f32, f32) {
+        let q = scene.node(rig.parts[part]).rot;
+        (q.scaled_axis().z, q.angle())
+    }
+
+    /// A cob standing, grazing, at the walk, trot and canter, loose and in the shafts: nothing is
+    /// NaN, the knees and hocks only fold one way and no further than a leg can, the swing of
+    /// each leg and the turn of the neck stay within reach, and once it is going the lowest hoof
+    /// is on the ground and none goes into it.
+    #[test]
+    fn the_cob_is_posed_within_its_joints_at_every_gait() {
+        let surf = rig_surf(crate::meshgen::horse_models());
+        let (x, z) = (12.0, -30.0);
+        for harness in [false, true] {
+            for speed in [0.0f32, 1.4, 3.0, 4.6, 8.0] {
+                let mut scene = Scene::new();
+                let mut g = build_horse(&mut scene, 0, crate::coats::Marks::NONE, &surf, 1.0, 5.0, None);
+                let mut stride = 0.0;
+                let what = format!("speed {speed} harness {harness}");
+                for f in 0..(30.0 / DT) as usize {
+                    let t = f as f32 * DT;
+                    stride += speed * DT / (1.7 + 0.3 * speed);
+                    let a = HorseAnim { x, z, heading: 0.7, speed, stride, t, harness, turn: 0.3 * (t * 0.5).sin() };
+                    let pts = animate_horse(&mut scene, &mut g, &a, DT);
+                    all_finite(&scene, &what);
+                    for leg in ["fl", "fr", "hl", "hr"] {
+                        let (th, _) = hinge(&mut scene, &g.rig, &format!("{leg}_u"));
+                        let (fl, _) = hinge(&mut scene, &g.rig, &format!("{leg}_l"));
+                        assert!(th.abs() < 1.0, "{what} t {t}: {leg} swings {th}");
+                        assert!((-1.6..=1e-3).contains(&fl), "{what} t {t}: {leg} bends {fl}");
+                    }
+                    for part in ["neck", "head", "tail", "ear_l", "ear_r"] {
+                        let (_, ang) = hinge(&mut scene, &g.rig, part);
+                        assert!(ang < 2.0, "{what} t {t}: {part} turned {ang}");
+                    }
+                    let above: Vec<f32> = pts.hooves.iter().map(|h| h.y - ground_y(h.x, h.z)).collect();
+                    assert!(pts.hooves.iter().chain(&pts.bit).chain(&pts.terret).all(|p| p.iter().all(|c| c.is_finite())), "{what}");
+                    let low = above.iter().cloned().fold(f32::MAX, f32::min);
+                    assert!(low > -0.06, "{what} t {t}: a hoof {low} m into the ground");
+                    // (the canter has a moment of suspension, all four off the ground)
+                    if t > 2.0 && speed > 0.0 {
+                        assert!(low < if speed > 6.3 { 0.12 } else { 0.06 },"{what} t {t}: no hoof on the ground (lowest {low} m up)");
+                    }
+                }
+            }
+        }
+    }
+
+    /// A ewe near by at every pace, grazing, looking up and watching somebody, and far off as one
+    /// mesh: nothing is NaN, the legs swing within reach and are drawn up no shorter than the
+    /// hoof needs, and far off exactly one of her two whole meshes shows.
+    #[test]
+    fn the_sheep_is_posed_within_its_joints_at_every_pace() {
+        let models = crate::meshgen::sheep_models();
+        let (surf, whole) = (rig_surf(models), sheep_whole(models));
+        for speed in [0.0f32, 0.3, 1.0, 2.5] {
+            for watch in [None, Some(2.0)] {
+                let mut scene = Scene::new();
+                let mut g = build_sheep(&mut scene, &Mat::Tex(0), &whole, true, 0.9, 3.0, );
+                let mut stride = 0.0;
+                let what = format!("speed {speed} watch {watch:?}");
+                for f in 0..(40.0 / DT) as usize {
+                    let t = f as f32 * DT;
+                    stride += speed * DT / 0.9;
+                    let near = (f / 200) % 2 == 0;
+                    let a = SheepAnim { x: -40.0, z: 25.0, heading: -1.1, speed, stride, watch, t, near };
+                    animate_sheep(&mut scene, &mut g, &surf, &a, DT);
+                    all_finite(&scene, &what);
+                    let shown = g.far.iter().filter(|h| scene.get(**h).unwrap().visible).count();
+                    assert_eq!(shown, !near as usize, "{what} t {t}");
+                    let Some(rig) = g.rig.as_ref() else { continue };
+                    assert_eq!(scene.get(rig.root).unwrap().visible, near);
+                    if !near {
+                        continue;
+                    }
+                    for leg in ["fl", "fr", "hl", "hr"] {
+                        let (th, _) = hinge(&mut scene, rig, leg);
+                        let sy = scene.get(rig.parts[leg]).unwrap().scale.y;
+                        assert!(th.abs() < 0.6, "{what} t {t}: {leg} swings {th}");
+                        assert!((0.85..=1.0).contains(&sy), "{what} t {t}: {leg} drawn up to {sy}");
+                    }
+                    for part in ["neck", "head", "tail"] {
+                        let (_, ang) = hinge(&mut scene, rig, part);
+                        assert!(ang < 1.8, "{what} t {t}: {part} turned {ang}");
+                    }
+                }
+            }
+        }
+    }
+
+    /// The running dog's legs through a stride at every speed and mood: the lower legs only fold
+    /// one way, the upper swing within reach, and the lowest foot is never further from the
+    /// ground than the body can make up.
+    #[test]
+    fn the_running_dog_folds_its_legs_one_way_through_every_stride() {
+        for mood in [DogMood::Held, DogMood::Straining, DogMood::Casting, DogMood::Loose] {
+            for speed in [0.0f32, 0.6, 2.0, 5.0, 7.0, 12.0] {
+                for k in 0..100 {
+                    let stride = k as f32 / 100.0 + 3.0;
+                    let d = dog_legs(speed, stride, mood);
+                    for (i, (th, fl)) in d.legs.iter().enumerate() {
+                        assert!(th.is_finite() && fl.is_finite(), "{speed} {k}");
+                        assert!(th.abs() < 1.3, "speed {speed} stride {stride}: leg {i} swings {th}");
+                        assert!((-1.3..=1e-3).contains(fl), "speed {speed} stride {stride}: leg {i} bends {fl}");
+                    }
+                    assert!(d.low.is_finite() && d.low > -0.1 && d.low < 0.35, "speed {speed} stride {stride}: lowest foot {}", d.low);
+                    assert!((0.0..=1.0).contains(&(d.gal + d.trot)) && (0.0..=1.0).contains(&d.still), "{speed}");
+                }
+            }
+        }
+        // and posed on its rig, a hare beside it: nothing NaN
+        let mut scene = Scene::new();
+        let dog = build_rig(&mut scene, &Mat::Tex(0), &rig_surf(crate::meshgen::hound_models()), false);
+        let hare = build_rig(&mut scene, &Mat::Tex(0), &rig_surf(crate::meshgen::hare_models()), false);
+        for f in 0..300 {
+            let t = f as f32 * DT;
+            for (i, mood) in [DogMood::Held, DogMood::Straining, DogMood::Casting, DogMood::Loose].into_iter().enumerate() {
+                animate_dog(&mut scene, &dog, 5.0, 5.0, 1.0, i as f32 * 4.0, t * 2.0, mood, t);
+                all_finite(&scene, "dog");
+            }
+            for speed in [0.0, 3.0, 14.0] {
+                animate_hare(&mut scene, &hare, 6.0, 6.0, -0.5, speed, t * 3.0, 0.8);
+                all_finite(&scene, "hare");
+                for leg in ["fl", "fr", "hl", "hr"] {
+                    let (a, _) = hinge(&mut scene, &hare, leg);
+                    assert!(a.abs() < 1.3, "hare at {speed}, t {t}: {leg} at {a}");
+                }
+            }
+        }
+    }
+
+    /// A stray in every pose and at every speed, near and far: nothing is NaN, the joints stay
+    /// within a dog's reach (a sat dog's hocks are folded right under it, the most there is), and
+    /// far off one whole mesh shows.
+    #[test]
+    fn a_stray_is_posed_within_its_joints_in_every_pose() {
+        let models = crate::meshgen::hound_models();
+        let (surf, whole) = (rig_surf(models), dog_whole(models));
+        let poses = [StrayPose::Go, StrayPose::Sniff, StrayPose::Sit, StrayPose::Scratch, StrayPose::Alert, StrayPose::Lie, StrayPose::Bark];
+        for speed in [0.0f32, 1.2, 6.0] {
+            let mut scene = Scene::new();
+            let mut g = build_stray(&mut scene, &Mat::Tex(0), &whole, v3(0.8, 0.9, 1.1), 7.0);
+            let mut stride = 0.0;
+            for (pi, pose) in poses.iter().enumerate() {
+                for f in 0..120 {
+                    let t = (pi * 120 + f) as f32 * DT;
+                    stride += speed * DT / 1.3;
+                    let near = f % 40 < 30;
+                    let a = StrayAnim { x: 3.0, z: -8.0, heading: 2.0, speed, stride, pose: *pose, look: Some(1.0), since_bark: (f % 20) as f32 * DT, t, near };
+                    animate_stray(&mut scene, &mut g, &surf, &a, DT);
+                    let what = format!("{pose:?} at {speed}, t {t}");
+                    all_finite(&scene, &what);
+                    assert_eq!(g.far.iter().filter(|h| scene.get(**h).unwrap().visible).count(), !near as usize, "{what}");
+                    let Some(rig) = g.rig.as_ref() else { continue };
+                    if !near {
+                        continue;
+                    }
+                    for leg in ["fl", "fr", "hl", "hr"] {
+                        let (th, _) = hinge(&mut scene, rig, &format!("{leg}_u"));
+                        let (fl, _) = hinge(&mut scene, rig, &format!("{leg}_l"));
+                        assert!(th.abs() < 1.45, "{what}: {leg} swings {th}");
+                        assert!(fl.abs() < 2.2, "{what}: {leg} bends {fl}");
+                    }
+                }
+            }
+        }
+    }
+}
