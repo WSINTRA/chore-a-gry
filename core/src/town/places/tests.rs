@@ -242,7 +242,8 @@ fn every_golden_tile_of_the_landmarks_is_built_as_it_was() {
 /// stacks are not all alike.
 #[test]
 fn the_scrapyards_cars_lie_on_each_other_and_on_the_ground() {
-    use super::{scrap_floor, scrap_stacks, shell_bounds, shells, F};
+    use super::scrapyard::{scrap_floor, scrap_stacks, shell_bounds, shells};
+    use super::F;
     let n = crate::roads::net();
     let pl = n.layout.places.iter().find(|p| p.kind == "scrapyard").expect("Hartwell's Yard is on the map");
     let stacks = scrap_stacks(&F::facing(pl.x, pl.z, pl.face));

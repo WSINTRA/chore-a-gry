@@ -52,13 +52,14 @@ impl SiteKit {
         g.top(&WORLD, T_CONCRETE, cx - 30.0, cz - 30.0, cx + 30.0, cz + 30.0, 0.115);
     }
 
-    /// Railings `h` high round the square `half` either way of the frame's origin, solid, the
-    /// front (local z = -`half`) open from x `gap.0` to `gap.1` for the gate: the front either
-    /// side of it, then the right side, the back and the left side.
-    pub(in crate::town) fn perimeter(g: &mut Gen, f: &F, half: f32, h: f32, gap: (f32, f32)) {
+    /// A fence round the square `half` either way of the frame's origin, the front (local
+    /// z = -`half`) open from x `gap.0` to `gap.1` for the gate: `run` draws each length of it
+    /// from `a` to `b`, the front either side of the gate, then the right side, the back and the
+    /// left side.
+    pub(in crate::town) fn perimeter(g: &mut Gen, half: f32, gap: (f32, f32), mut run: impl FnMut(&mut Gen, (f32, f32), (f32, f32))) {
         let s = half;
         for (a, b) in [((-s, -s), (gap.0, -s)), ((gap.1, -s), (s, -s)), ((s, -s), (s, s)), ((s, s), (-s, s)), ((-s, s), (-s, -s))] {
-            g.railing(f, a, b, h, true);
+            run(g, a, b);
         }
     }
 
