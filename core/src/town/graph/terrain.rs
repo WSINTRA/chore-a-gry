@@ -138,13 +138,6 @@ pub(super) fn paved_list() -> &'static Vec<Paved> {
                     let y = roads::layout::FARM_YARD;
                     poly(&F::facing(pl.x, pl.z, pl.face), &rect(y.0, y.1, y.2, y.3))
                 }
-                "station" => {
-                    if let Some((f, rects)) = station::forecourt(n, pl.x, pl.z) {
-                        for (x0, z0, x1, z1) in rects {
-                            poly(&f, &rect(x0, z0, x1, z1));
-                        }
-                    }
-                }
                 _ => {}
             }
         }

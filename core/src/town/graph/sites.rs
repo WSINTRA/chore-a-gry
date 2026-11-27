@@ -2,7 +2,9 @@
 //! at a point without a site of their own (`build_spot`).
 use super::*;
 
-/// The landmark on a named place's site: the lattice town's builders, on a square of its own.
+/// What stands on a named place's site: its kind's builder (`PlaceKind::build`, in
+/// `places/<kind>.rs`), on its square, paved round what it lays unless the kind's site is
+/// `unpaved`.
 pub(super) fn build_site(g: &mut Gen, n: &Net, k: usize) {
     let pl = &n.layout.places[k];
     g.rng = Rng(hash(n.place_key(k), 91, 6));
@@ -10,20 +12,11 @@ pub(super) fn build_site(g: &mut Gen, n: &Net, k: usize) {
     // the kinds whose builders want that, at any angle for the rest: `PlaceKind::square`)
     let at = At::new(n, k);
     let kind = place_kind(&pl.kind);
-    SiteKit::paved(g, pl, kind.unpaved, |g| match kind.build {
-        Some(build) => build(g, n, &at),
-        None => old_site(g, n, &at),
+    SiteKit::paved(g, pl, kind.unpaved, |g| {
+        if let Some(build) = kind.build {
+            build(g, n, &at);
+        }
     });
-}
-
-/// The builders not yet in the table of kinds (`places::KINDS`).
-fn old_site(g: &mut Gen, n: &Net, at: &At) {
-    let (pl, f, rot) = (at.pl, at.f, at.rot);
-    let (cx, cz) = (pl.x, pl.z);
-    match (pl.kind.as_str(), ()) {
-        ("station", _) => station::station(g, n, pl),
-        _ => {}
-    }
 }
 
 /// The paving of a named place's site, in its frame (`F::facing` its point and face, the front
