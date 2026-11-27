@@ -309,7 +309,7 @@ fn they_take_nothing_from_the_traffic_or_the_people() {
         }
         let people: Vec<(u32, i32, i32)> = s.humans.iter().map(|h| (h.id, (h.x * 100.0) as i32, (h.z * 100.0) as i32)).collect();
         let cars: Vec<u32> = s.cars.iter().map(|c| c.id).collect();
-        (s.rng.0, s.id(), people, cars, s.strays.dogs().count())
+        ((s.rngs.traffic.0, s.rngs.peds.0, s.rngs.police.0), s.id(), people, cars, s.strays.dogs().count())
     };
     let (with, without) = (run(false), run(true));
     assert!(with.4 > 0 && without.4 == 0);

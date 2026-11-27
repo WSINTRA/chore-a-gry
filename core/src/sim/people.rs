@@ -395,9 +395,11 @@ impl Sim {
 
     pub fn spawn_human(&mut self, kind: HKind, x: f32, z: f32) -> usize {
         let id = self.id();
+        // (their dice are their own: what came before does not change them)
+        let mut r = self.rngs.key(id, 0.0, 0x5ba7);
         // (never with the named-cast bit: half the town walked about as the story's people, a
         // constable among them by the trap burning in 05)
-        let look = (self.rng.0 ^ id.wrapping_mul(2654435761)) & !NAMED_LOOK;
+        let look = r.0 & !NAMED_LOOK;
         let hp = match kind {
             HKind::Ped => 40.0,
             HKind::Cop => 75.0,
@@ -410,11 +412,11 @@ impl Sim {
             x,
             z,
             hp,
-            heading: self.rng.range(-PI, PI),
-            phase: self.rng.range(0.0, 6.0),
-            fire_cd: self.rng.range(0.3, 1.2),
-            jx: self.rng.range(-0.9, 0.9),
-            jz: self.rng.range(-0.9, 0.9),
+            heading: r.range(-PI, PI),
+            phase: r.range(0.0, 6.0),
+            fire_cd: r.range(0.3, 1.2),
+            jx: r.range(-0.9, 0.9),
+            jz: r.range(-0.9, 0.9),
             tx: x,
             tz: z,
             lx: x,
@@ -867,7 +869,7 @@ impl Sim {
             dx /= d;
             dz /= d;
             if stuck {
-                h.turn = self.rng.sign();
+                h.turn = self.rngs.key(h.id, self.time, 0x7a2e).sign();
                 h.turn_t = 1.2;
             }
             if h.turn_t > 0.0 {
@@ -878,13 +880,13 @@ impl Sim {
             Self::move_human(&self.world, h, dx * 6.6, dz * 6.6, dt);
             if h.panic <= 0.0 {
                 h.node = None;
-                Self::next_target(&mut self.rng, h);
+                Self::next_target(&mut self.rngs.key(h.id, self.time, 0x91e7), h);
             }
         } else {
             let (dx, dz) = (h.tx - h.x, h.tz - h.z);
             let d = dx.hypot(dz);
             if d < 1.0 || stuck || (h.tx == h.x && h.tz == h.z) {
-                Self::next_target(&mut self.rng, h);
+                Self::next_target(&mut self.rngs.key(h.id, self.time, 0x91e7), h);
                 Self::move_human(&self.world, h, 0.0, 0.0, dt);
             } else {
                 let sp = (1.5 + (h.id % 5) as f32 * 0.12) * walk_pace(h.look);

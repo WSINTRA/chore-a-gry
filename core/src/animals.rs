@@ -416,7 +416,7 @@ impl Sim {
         }
         let gone = (chored, self.jobs.mare_away);
         let unseen: Vec<bool> = self.horses.iter().map(|h| h.led.is_none() && green_gone(h, gone).is_some_and(|g| h.away != g) && !self.in_sight(h.x, h.z, 1.5)).collect();
-        let rng = &mut self.rng;
+        let rng = &mut self.rngs.animals;
         for (h, unseen) in self.horses.iter_mut().zip(unseen) {
             if unseen {
                 let g = green_gone(h, gone).unwrap_or(false);
@@ -580,7 +580,7 @@ impl Sim {
             }
         }
         self.update_sheep(dt);
-        let rng = &mut self.rng;
+        let rng = &mut self.rngs.animals;
         for c in self.courses.iter_mut() {
             // nothing happens until somebody is near enough to see it
             if (c.spot.x - px).hypot(c.spot.z - pz) < 260.0 || c.phase != CoursePhase::Wait {

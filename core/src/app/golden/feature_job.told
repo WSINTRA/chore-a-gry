@@ -1,0 +1,26 @@
+0xb635c75c0bae2c06
+at_board	0:false
+job	0:""	40:"tarmac"	260:""	581:"story"
+job_blocked	40:false
+job_cond	40:100	581:-1
+job_dist	40:5.0	169:5.1	177:5.2	188:5.3	214:5.4	218:5.5	222:5.6	228:5.7	236:5.8	250:5.9	581:30.0
+job_in_car	40:false
+job_items	40:0
+job_last	0:""	260:#6abb4ebd
+job_last_pay	0:0
+job_left	40:1
+job_lent	40:true	581:false
+job_place	40:"Unity Terrace"	581:""
+job_stage	0:-1	40:0	260:-1	581:0
+job_stages	40:2	581:1
+job_text	40:#6cf9bee6	581:#fa510899
+job_timer	40:-1.0
+job_tx	40:-583.6	581:117.1
+job_tz	40:-117.7	581:-2104.7
+jobs_done	0:0
+kit	0:0
+offers	0:""
+owned	0:1
+rep	0:0
+tier	0:0
+upgrades	0:0

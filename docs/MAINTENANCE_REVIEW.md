@@ -530,7 +530,7 @@ value per effort; dependencies are noted.
     it pins, how to re-bless); 604 comment lines out, no golden value changed. The 37 notes no
     commit message carried are kept, frozen, in `docs/GOLDEN_HISTORY.md`; CLAUDE.md says to
     explain a re-bless in the commit.
-- [ ] **M5 Told golden by channel, with an automatic first-difference report.**
+- [x] **M5 Told golden by channel, with an automatic first-difference report.**
   - Problem: one hash over everything; re-blessed 37 times in two days; diffing is manual.
   - Change: hash per group (each feature's `snapshot_keys`, shell snapshot groups, HUD, each
     panel, audio, story page), one constant per group in its own file. On mismatch, print the
@@ -538,6 +538,11 @@ value per effort; dependencies are noted.
   - Size M. Risk low (a re-bless once, when introduced).
   - Unlocks: a garden change re-blesses only the garden's line; reviews see what moved.
   - Verify: the old single hash still computable and unchanged at introduction.
+  - Done: 33 channels (each feature's fields, nine shell groups, the HUD, each panel, audio,
+    the story's page, the rest of the page), one file each in `core/src/app/golden/<channel>.told`:
+    the hash, then a dump of each field's changes (69 KB in all). A mismatch names each
+    channel's first differing frame and field, was and now; `TOLD_BLESS=1` rewrites the files.
+    The single hash held at introduction and was retired in the next commit.
 - [ ] **M6 Tile goldens by layer, plus invariants for new builders.**
   - Problem: one hash per tile; 49 commits edited hashes.
   - Change: hash ground, carriageway, pavements, plots, sites (per kind), furniture and far
@@ -546,7 +551,7 @@ value per effort; dependencies are noted.
   - Size M. Risk low.
   - Unlocks: a site change no longer re-blesses the whole tile.
   - Verify: the old per-tile hash unchanged at introduction.
-- [ ] **M7 Per-subsystem random streams.**
+- [x] **M7 Per-subsystem random streams.**
   - Problem: one `Sim::rng` (115 call sites); one extra draw shifts every later system.
   - Change: `Rngs { traffic, peds, police, crowd, strays, gang, jobs, fx }`, each seeded from
     `seed` and its name; entity-keyed draws (`hash(id, frame, salt)`) where order is incidental.
@@ -555,6 +560,13 @@ value per effort; dependencies are noted.
   - Unlocks: goldens stable across unrelated features; fewer seed-sensitive tests.
   - Verify: `the_same_seed_gives_the_same_game`, `fixed_step_runs_the_same...`; full scenario
     set; the told golden re-blessed once in its own commit.
+  - Done: `sim::Rngs` (`sim/rngs.rs`): traffic, parked, peds, police, crowd, gang, fight,
+    animals, bus, fx, each `Rng::named(seed, name)`; the strays' stream seeded from the game's
+    seed too. Entity-keyed draws (`Rngs::key(id, time, salt)`) for a person's looks and gait
+    when made, walkers' next targets and turns, officers' turns and shot intervals, a car's
+    back-off side. Jobs draw nothing from the sim's dice, so they have no stream. The told
+    golden re-blessed once (23 of 33 channels; the commit says why each); one unit test re-tuned
+    (the pram crowd's seeds).
 - [ ] **M8 Textures and models by name; surface traits in core.**
   - Problem: the `T_*` chain and the `shipped!` order force renumbering at merges. The client
     keeps per-slot material data.

@@ -1,0 +1,13 @@
+0xfcbb337ccf2666d9
+book	0:false
+day	0:""
+fade	0:0.00
+hint	531:"SPACE SKIPS"
+lb	0:false	530:true	580:false
+music	530:#ac6652c2
+obj	0:""
+on	0:false	530:true
+staged	530:1
+sub	579:#1eb725a4
+voice	579:01-out.n0
+words	0:[]

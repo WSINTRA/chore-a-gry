@@ -433,7 +433,7 @@ impl Sim {
             let mut bs = f32::MAX;
             for k in &nb[..n] {
                 let (x, z) = node_pos(k.0, k.1);
-                let mut sc = (x - self.player.x).hypot(z - self.player.z) + self.rng.range(0.0, 12.0);
+                let mut sc = (x - self.player.x).hypot(z - self.player.z) + self.rngs.police.range(0.0, 12.0);
                 if *k == (ai.fi, ai.fj) {
                     sc += 70.0;
                 }
@@ -479,13 +479,13 @@ impl Sim {
             if !self.closed.is_empty() {
                 let open: Vec<(i32, i32)> = on[..m].iter().copied().filter(|k| !self.closed_between_to(ai.ti, k.0, trap)).collect();
                 if !open.is_empty() && open.len() < m {
-                    return open[self.rng.idx(open.len())];
+                    return open[self.rngs.traffic.idx(open.len())];
                 }
             }
             if m == 0 {
                 from
             } else {
-                on[self.rng.idx(m)]
+                on[self.rngs.traffic.idx(m)]
             }
         }
     }
@@ -592,7 +592,7 @@ impl Sim {
             if !gang && self.heat.level >= 3 && ai.see && d < 34.0 {
                 ai.fire_cd -= dt;
                 if ai.fire_cd <= 0.0 {
-                    ai.fire_cd = 0.7 + self.rng.range(0.0, 0.6);
+                    ai.fire_cd = 0.7 + self.rngs.police.range(0.0, 0.6);
                     self.cop_shoot(v3(cx, ground_y(cx, cz) + 1.3, cz), d, 0.5, 6.0);
                 }
             }
@@ -785,7 +785,7 @@ impl Sim {
             self.gang_deploy(i);
             return;
         }
-        let rs = self.rng.sign();
+        let rs = self.rngs.key(self.cars[i].id, self.time, 0x0c42).sign();
         let c = &mut self.cars[i];
         if back_off && c.rev <= 0.0 {
             c.rev = 1.5;

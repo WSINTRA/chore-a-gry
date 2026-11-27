@@ -108,7 +108,7 @@ impl Sim {
         chance *= if ps > 12.0 { 0.45 } else if ps > 5.0 { 0.7 } else { 1.0 };
         let target = v3(self.player.x, self.player.y + 1.1, self.player.z);
         self.snd("copshot", from.x, from.z, 0.7);
-        if self.rng.chance(chance) {
+        if self.rngs.police.chance(chance) {
             self.fx.push(Fx::Tracer { a: from, b: target, cop: true });
             if let Some(ci) = car {
                 self.hurt_car(ci, dmg * 0.6, false);
@@ -117,7 +117,7 @@ impl Sim {
                 self.hurt_player(dmg);
             }
         } else {
-            let miss = target + v3(self.rng.range(-1.5, 1.5), self.rng.range(-0.8, 1.2), self.rng.range(-1.5, 1.5));
+            let miss = target + v3(self.rngs.police.range(-1.5, 1.5), self.rngs.police.range(-0.8, 1.2), self.rngs.police.range(-1.5, 1.5));
             let d = (miss - from).normalize();
             self.fx.push(Fx::Tracer { a: from, b: from + d * (dist + 12.0), cop: true });
         }
@@ -150,7 +150,7 @@ impl Sim {
         if h.stuck_t > 0.8 {
             h.stuck_t = 0.0;
             if d > stop && (h.x - h.lx).hypot(h.z - h.lz) < 0.4 {
-                h.turn = self.rng.sign();
+                h.turn = self.rngs.key(h.id, self.time, 0x7a2e).sign();
                 h.turn_t = 0.9;
             }
             h.lx = h.x;
@@ -178,7 +178,7 @@ impl Sim {
             h.fire_cd -= dt;
             if h.fire_cd <= 0.0 {
                 let fast = lvl >= 4 || h.kind == HKind::Swat;
-                h.fire_cd = if fast { 0.32 } else { 0.85 } + self.rng.range(0.0, 0.3);
+                h.fire_cd = if fast { 0.32 } else { 0.85 } + self.rngs.key(h.id, self.time, 0xf12e).range(0.0, 0.3);
                 self.cop_shoot(v3(h.x, h.y + 1.45, h.z), d, 1.0, if h.kind == HKind::Swat { 9.0 } else { 7.0 });
             }
         }
@@ -290,7 +290,7 @@ impl Sim {
             if cand.is_empty() {
                 break;
             }
-            let k = cand[self.rng.idx(cand.len())];
+            let k = cand[self.rngs.police.idx(cand.len())];
             let (x, z) = node_pos(k as i32, 0);
             if self.cars.iter().any(|c| !c.asleep && (c.x - x).abs() < 10.0 && (c.z - z).abs() < 10.0) {
                 continue;
@@ -312,7 +312,7 @@ impl Sim {
         let n2 = self.pick_next(&ai, true);
         ai.ni = n2.0;
         ai.nj = n2.1;
-        let kind = if lvl >= 5 && self.rng.chance(0.45) { CarKind::Swat } else { CarKind::Police };
+        let kind = if lvl >= 5 && self.rngs.police.chance(0.45) { CarKind::Swat } else { CarKind::Police };
         let (p, hd) = graph::leave(ai.fi as u32, ai.ti as u32, 10.0);
         let id = self.spawn_car(kind, p[0], p[1], hd, 0);
         let c = self.car_mut(id).unwrap();

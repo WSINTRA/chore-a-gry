@@ -118,7 +118,7 @@ impl Sim {
         }
         let r = route();
         let (px, pz) = (self.player.x, self.player.z);
-        let start = self.rng.idx(r.len());
+        let start = self.rngs.bus.idx(r.len());
         for o in 0..r.len() {
             let k = (start + o) % r.len();
             let (a, b, c) = (r[k].at, r[(k + 1) % r.len()].at, r[(k + 2) % r.len()].at);
