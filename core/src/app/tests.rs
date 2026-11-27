@@ -582,7 +582,7 @@ fn what_the_page_is_told_is_as_it_was() {
     // + integration F, the hedgerows over the fight fix: TOLD_DUMP against that merge's differs in
     // the snapshot's `sheep` (640, two fewer: kept clear of the hedges' reach) and `nodes` (639)
     // only, the same fields and lines as the branch's own TOLD_DUMP against its base
-    const GOLDEN: u64 = 0x94a392756fdbcc22;
+    const GOLDEN: u64 = 0x8016a8e3d624bce8;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

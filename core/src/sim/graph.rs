@@ -530,7 +530,17 @@ pub(super) fn next_target(rng: &mut Rng, h: &mut Human) {
     let (lo, hi) = (ed.ta + 1.0, (ed.len - ed.tb - 1.0).max(ed.ta + 1.0));
     s = if toward_b { (s + 22.0).min(hi) } else { (s - 22.0).max(lo) };
     h.node = Some((e as i32, side, toward_b as i32, s as i32));
-    let p = pavement(e, s, side);
+    let mut p = pavement(e, s, side);
+    // (at the mouth of a wide junction the pavement's end can lie in the other road: the point a
+    // metre or more back along it, so that nobody's way ends in the road and the next one runs
+    // along it)
+    for k in 1..=6 {
+        if !crate::strays::on_carriageway(p[0], p[1]) {
+            break;
+        }
+        let back = if toward_b { -(k as f32) } else { k as f32 };
+        p = pavement(e, (s + back).clamp(lo, hi.max(lo)), side);
+    }
     h.tx = p[0] + h.jx * 0.3;
     h.tz = p[1] + h.jz * 0.3;
 }

@@ -455,3 +455,38 @@ fn kerb_wheels_stand_on_what_is_under_them() {
     }
     assert!(bad.is_empty(), "{} wheels of {} off what is under them", bad.len(), all.len());
 }
+
+/// P27: a car left up on the pavement leaves room to walk past it. On Forge Street, on the walk
+/// home in 01, a sedan two wheels up beside a meter cabinet at the back of the flags shut the
+/// pavement; here, on that street and Staithe Bank's terraces, every kerb car up on the flags has
+/// a walker's way (a disc of 0.36 m, as he is) clear of everything solid along its outer side.
+#[test]
+fn a_car_up_on_the_pavement_leaves_room_to_walk_by() {
+    let mut s = Sim::new(20261);
+    let (mut looked, mut bad) = (0, vec![]);
+    for (x, z) in [(-764.0f32, -475.0f32), (-200.0, -650.0)] {
+        s.stand(x, z, 0.0);
+        run(&mut s, 1.0);
+        for spots in s.parking.cells.values() {
+            for (sp, st) in spots {
+                let State::Live(id) = st else { continue };
+                let Some(c) = s.cars.iter().find(|c| c.id == *id && !c.dead) else { continue };
+                if sp.up <= 0.0 {
+                    continue;
+                }
+                looked += 1;
+                let (w, len) = (c.kind.spec().w * 0.5, c.kind.spec().len * 0.5);
+                for k in -4..=4 {
+                    let a = k as f32 / 4.0 * len;
+                    let (px, pz) = (c.x + c.h.sin() * a + sp.out[0] * (w + 0.38), c.z + c.h.cos() * a + sp.out[1] * (w + 0.38));
+                    if s.world.blocked(px, pz, 0.36) {
+                        bad.push(format!("{:?} {id} at {:.1}, {:.1}: the way by it shut {a:.1} m along by {:?}", c.kind, c.x, c.z, s.world.solids_near(px, pz, 0.36)));
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    assert!(looked > 40, "only {looked} cars up on the flags");
+    assert!(bad.is_empty(), "{} of {looked} cars shut the pavement:\n{}", bad.len(), bad.join("\n"));
+}

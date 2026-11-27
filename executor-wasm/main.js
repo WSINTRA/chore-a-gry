@@ -860,6 +860,11 @@ function drawStory(j) {
   st.sbook.lastElementChild.innerHTML = html
   st.book.lastElementChild.innerHTML = html
   st.book.classList.toggle('some', words.length > 0)
+  // a subtitle, the choices or the letterbox come or go, or the line changes: lay the HUD out now,
+  // before the frame is drawn, not on the next one (the line came up for a frame at its last
+  // width, over the map, when the letterbox had hidden the map block: P57)
+  const shape = [j.sub ? j.sub.text + (j.sub.narr ? 1 : 0) + j.sub.who : '', j.ch ? j.ch.join() : '', !!j.lb, j.hint || '', j.obj || ''].join('|')
+  if (shape !== st.shape) { st.shape = shape; try { layoutHud() } catch (e) { /* not drawn yet */ } }
 }
 
 // ---------------------------------------------------------------- where the HUD's boxes go

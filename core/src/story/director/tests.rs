@@ -1575,3 +1575,93 @@ fn the_story_cameras_have_their_peoples_heads_in_the_picture() {
     assert!(bad.is_empty(), "heads out of the picture:\n{}", bad.join("\n"));
 }
 
+/// P58: nobody stands inside a wall, a stall or a house through 08's first stages on the market
+/// and 07's first at The Green (`humans_in_walls` stayed at 1 for minutes in a playthrough:
+/// Brenda in her stall's table, Abraham sat in the wagon), nor once 07's talk is over and
+/// Abraham gets up and walks off for the camp (he walked into the wagon).
+#[test]
+fn nobody_stands_in_a_wall_on_the_market_or_the_green() {
+    let mut bad = vec![];
+    for id in ["08-the-ordeal", "07-the-approach"] {
+        let mut sim = Sim::new(20261);
+        let mut d = Director::default();
+        assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+        for f in 0..(80.0 / DT) as usize {
+            if f == (60.0 / DT) as usize {
+                d.skip(&mut sim);
+            }
+            sim.step(&Input::default(), DT);
+            // (07: the camera on Abraham from across The Green, so that he walks off for his
+            // next mark rather than being put there out of sight)
+            if id == "07-the-approach" && f + 1 >= (60.0 / DT) as usize {
+                if let Some((ax, az, _)) = d.actor_pos(&sim, "abraham") {
+                    look(&mut sim, (ax + 14.0, az + 3.0), (ax, az));
+                }
+            }
+            d.update(&mut sim, DT);
+            if f % 15 == 0 {
+                for h in sim.in_walls() {
+                    let who = format!("{id} {}: {}", field(&d, "story_stage_id"), sim.who(h));
+                    if !bad.iter().any(|b: &String| b.starts_with(&who)) {
+                        bad.push(format!("{who} at {:.2}, {:.2} in {:?}", h.x, h.z, sim.world.solids_at(h.x, h.z)));
+                    }
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "inside a wall: {bad:?}");
+}
+
+/// P58, for every scene: its people, where each scene puts them at its start, stand clear of
+/// walls, stalls and houses.
+#[test]
+fn no_scene_starts_its_people_in_a_wall() {
+    let mut bad = vec![];
+    for sc in story().scenes.iter() {
+        let mut sim = Sim::new(20261);
+        let mut d = Director::default();
+        if !d.start(&mut sim, &sc.id, true) {
+            continue;
+        }
+        run(&mut d, &mut sim, 1.0);
+        for h in sim.in_walls().filter(|h| h.actor) {
+            bad.push(format!("{}: {} at {:.2}, {:.2} in {:?}", sc.id, sim.who(h), h.x, h.z, sim.world.solids_at(h.x, h.z)));
+        }
+    }
+    assert!(bad.is_empty(), "inside a wall:\n{}", bad.join("\n"));
+}
+
+/// P27: Sophi's van in 06 is her own, put at the kerb along the road, and she drives it off and
+/// to the market on the carriageway, never a wheel over the kerb (a kerb van two wheels up on the
+/// flags by the shops was taken for hers, and she drove off along the pavement in it).
+#[test]
+fn sophis_van_is_her_own_and_keeps_to_the_carriageway() {
+    let mut sim = Sim::new(20261);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "06-market-day", true), "{:?}", d.errors);
+    for _ in 0..20 {
+        d.update(&mut sim, DT);
+        if field(&d, "story_stage_id") == "ride" {
+            break;
+        }
+        d.skip(&mut sim);
+    }
+    assert_eq!(field(&d, "story_stage_id"), "ride");
+    let id = sim.driven_car().expect("she is not driving").0;
+    let c = sim.cars.iter().find(|c| c.id == id).unwrap();
+    assert!(!c.kerb, "a car left at the kerb was taken for her van");
+    let mut off = vec![];
+    for f in 0..(40.0 / DT) as usize {
+        sim.step(&Input::default(), DT);
+        d.update(&mut sim, DT);
+        let Some(c) = sim.cars.iter().find(|c| c.id == id) else { break };
+        let (w, l) = (c.kind.spec().w * 0.5, c.kind.spec().len * 0.5 - 0.2);
+        for (r, a) in [(w, l), (-w, l), (w, -l), (-w, -l)] {
+            let (x, z) = c.local(r, a);
+            if !crate::strays::on_carriageway(x, z) && off.len() < 5 {
+                off.push(format!("{:.1} s at {:.1}, {:.1} ({:.0} km/h): a corner at {x:.1}, {z:.1}", f as f32 * DT, c.x, c.z, c.speed() * 3.6));
+            }
+        }
+    }
+    assert!(off.is_empty(), "her van off the carriageway: {off:?}");
+}

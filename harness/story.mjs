@@ -127,8 +127,12 @@ if (cmd === 'status') {
     ? sh('cargo', ['test', '-p', 'chore_core', '--release', '--lib', 'story_pipeline', '--', '--ignored', '--nocapture'])
     : sh('harness/remote.sh', ['story'])
   if (!gen) { console.error('the story files have errors (above, and in harness/out/story/check.txt): fix them and run again'); status(); process.exit(1) }
-  const all = scenes().map((s) => s.id)
-  const want = !rest.length || rest.includes('all') ? all : all.filter((id) => rest.some((r) => id === r || id.startsWith(r)))
+  // (a scene of barks, days-neighbours, is never played as a scene: it has no scenario)
+  const all = scenes().map((s) => s.id).filter((id) => fs.existsSync(path.join(HERE, 'scenarios', `story-${id}.hw`)))
+  // (the scenes asked for are every word that is not a command: `story.mjs 02-the-green`)
+  const asked = cmd === undefined ? [] : argv
+  const want = !asked.length || asked.includes('all') ? all : all.filter((id) => asked.some((r) => id === r || id.startsWith(r)))
+  if (asked.length && !asked.includes('all') && !want.length) { console.error(`no scene ${asked.join(' ')} (scenes: ${all.join(' ')})`); process.exit(1) }
   // (b) compile the story into the game
   if (!noBuild) {
     const ok = local ? sh('node', ['hw.mjs', 'build', '--client', client, '--no-test'], { cwd: HERE }) : sh('harness/remote.sh', ['build', '--client', client, '--no-test'])

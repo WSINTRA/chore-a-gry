@@ -44,6 +44,9 @@ pub(crate) const DROP_R: f32 = 185.0;
 const JOB_BERTH: f32 = 6.0;
 /// Seconds between looks at the spots.
 const TICK: f32 = 0.25;
+/// Half the width of the way somebody on foot needs past a car up on the pavement (he is a disc
+/// of 0.36 m, `sim/carry.rs` `PLAYER_R`; a pram or a trolley a little more).
+const WALK_BY: f32 = 0.45;
 
 /// Tired late-90s paint: faded reds and maroons, bottle green, navy, white gone cream, silver,
 /// beige, teal, brown, grey-blue, mustard, gunmetal, a dull blue.
@@ -64,6 +67,10 @@ pub(crate) struct KerbSpot {
     pub(crate) wreck: bool,
     /// A wreck with its wheels gone, left up on bricks (`Car::bricks`).
     pub(crate) bricks: bool,
+    /// The way out from the road to the kerb it stands at (a unit vector on the map), and how
+    /// far its middle stands out beyond the kerb's line (over 0: up on the pavement).
+    pub(crate) out: [f32; 2],
+    pub(crate) up: f32,
 }
 
 /// One wheel of a kind of car, from its model: where the middle of its tread touches the ground
@@ -383,7 +390,7 @@ pub(crate) fn edge_spots(e: u32) -> Vec<KerbSpot> {
             let color = TIRED_COLORS[(r2 % TIRED_COLORS.len() as u32) as usize];
             let panel = if (r2 >> 8) % 9 == 0 { PANEL_COLORS[((r2 >> 12) % PANEL_COLORS.len() as u32) as usize] } else { 0 };
             let panel = if panel == color { 0x7c7e7a } else { panel };
-            out.push(KerbSpot { x: q[0], z: q[1], h: f[0].atan2(f[1]), kind, color, panel, wreck: false, bricks: false });
+            out.push(KerbSpot { x: q[0], z: q[1], h: f[0].atan2(f[1]), kind, color, panel, wreck: false, bricks: false, out: mul(left(d), side), up: line - c.half() });
             lines.push((p, mul(left(d), side), line));
         }
     }
@@ -395,7 +402,7 @@ pub(crate) fn edge_spots(e: u32) -> Vec<KerbSpot> {
         let line = if matches!(sp.kind, CarKind::Hatch | CarKind::Mini | CarKind::Sedan) { Some(lines[pick].2) } else { fit_line(c, kerb_line(c, off, CarKind::Hatch), CarKind::Hatch) };
         if let Some(line) = line {
             let q = add(lines[pick].0, mul(lines[pick].1, line));
-            (sp.x, sp.z) = (q[0], q[1]);
+            (sp.x, sp.z, sp.up) = (q[0], q[1], line - c.half());
             if !matches!(sp.kind, CarKind::Hatch | CarKind::Mini | CarKind::Sedan) {
                 sp.kind = CarKind::Hatch;
             }
@@ -534,7 +541,9 @@ impl Sim {
     }
 
     /// Nothing solid (a lamp column, a wall), no bin or postbox, and not the kerb in front of the
-    /// starter car.
+    /// starter car; and a car up on the pavement leaves somebody room to walk by it (P27: a
+    /// terrace's car two wheels up beside a meter cabinet at the back of the flags shut Forge
+    /// Street's pavement).
     fn kerb_free(&self, sp: &KerbSpot) -> bool {
         // keep the kerb ahead of the starter car clear so the first drive is not a crash
         if (sp.x + 74.0).abs() < 3.8 && (10.0..80.0).contains(&sp.z) {
@@ -549,7 +558,24 @@ impl Sim {
                 return false;
             }
         }
-        !self.props.iter().any(|p| (p.x - sp.x).hypot(p.z - sp.z) < s.len * 0.5 + 0.6)
+        if self.props.iter().any(|p| (p.x - sp.x).hypot(p.z - sp.z) < s.len * 0.5 + 0.6) {
+            return false;
+        }
+        sp.up <= 0.0 || self.walk_by(sp)
+    }
+
+    /// Somebody on foot can walk the pavement past a kerb car's outer side: a walker's width
+    /// (`WALK_BY`) along the whole of it is clear of anything solid and of the street's things.
+    fn walk_by(&self, sp: &KerbSpot) -> bool {
+        let s = sp.kind.spec();
+        let (ax, az) = (sp.h.sin(), sp.h.cos());
+        let o = s.w * 0.5 + WALK_BY;
+        let n = (s.len / 0.5).ceil() as i32;
+        (0..=n).all(|k| {
+            let a = (k as f32 / n as f32 - 0.5) * (s.len + 0.6);
+            let (x, z) = (sp.x + ax * a + sp.out[0] * o, sp.z + az * a + sp.out[1] * o);
+            !self.world.blocked(x, z, WALK_BY - 0.04) && !self.props.iter().any(|p| (p.x - x).hypot(p.z - z) < WALK_BY + 0.3)
+        })
     }
 
     /// A car at a kerb spot: asleep, and a cold wreck if it is one.

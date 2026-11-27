@@ -750,6 +750,30 @@ impl World {
         false
     }
 
+    /// The solid boxes `inside_solid` finds the point in, described (for a test's message).
+    #[cfg(test)]
+    pub(crate) fn solids_at(&self, x: f32, z: f32) -> Vec<String> {
+        self.solids_near(x, z, 0.0)
+    }
+
+    /// The solid boxes within `r` of the point, described (for a test's message).
+    #[cfg(test)]
+    pub(crate) fn solids_near(&self, x: f32, z: f32, r: f32) -> Vec<String> {
+        let mut v = vec![];
+        for c in self.near(x - r, z - r, x + r, z + r) {
+            if x > c.min_x - r && x < c.max_x + r && z > c.min_z - r && z < c.max_z + r && c.h > ground_y(x, z) + 0.3 {
+                v.push(format!("box x {:.2}..{:.2} z {:.2}..{:.2} top {:.2}", c.min_x, c.max_x, c.min_z, c.max_z, c.h - ground_y(x, z)));
+            }
+        }
+        for o in self.near_obbs(x - r, z - r, x + r, z + r) {
+            let (lx, lz) = o.local(x, z);
+            if lx.abs() < o.hx + r && lz.abs() < o.hz + r && o.h > ground_y(x, z) + 0.3 {
+                v.push(format!("obb at {:.2}, {:.2} half {:.2} x {:.2} axis {:.2},{:.2} top {:.2} (point at {lx:.2}, {lz:.2} in it)", o.cx, o.cz, o.hx, o.hz, o.ax, o.az, o.h - ground_y(x, z)));
+            }
+        }
+        v
+    }
+
     /// Would a circle of radius `r` at the point touch a solid box standing on the ground? (A
     /// walker's feeler: `sim/people.rs`, `Sim::steer_clear`.)
     pub fn blocked(&self, x: f32, z: f32, r: f32) -> bool {
