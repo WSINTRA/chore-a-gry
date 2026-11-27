@@ -17,9 +17,8 @@ struct Seen {
 /// a little more): beyond it nothing pops in or out in view.
 pub(crate) const SIGHT: f32 = 230.0;
 
-/// Where the three men stand at a coursing field, as (metres right of the slip, metres behind
-/// it) looking up the field. The first holds the dog.
-pub const COURSE_MEN: [(f32, f32); 3] = [(0.75, 0.35), (-1.7, 1.3), (2.3, 1.6)];
+/// Where the three men stand at a coursing field (`world::COURSE_MEN`).
+pub use crate::world::COURSE_MEN;
 
 pub struct Horse {
     pub(crate) id: u32,

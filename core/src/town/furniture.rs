@@ -273,8 +273,8 @@ pub(super) fn pole_spots(n: &Net, gr: &ground::Ground, e: u32) -> (f32, Vec<(f32
         let q = add(p, mul(l, side * off));
         // (none in another road: Leazes Gate runs beside Moor Road, and its poles stood in
         // the A-road's carriageway, `nothing_stands_in_a_carriageway`)
-        // (and none on the railway: `signals::off_railway`)
-        if n.clearance(q, |ed| ed.class.traffic(), |c| c.half()) >= 0.4 && crate::signals::off_railway(n, q) {
+        // (and none on the railway: `roads::signals::off_railway`)
+        if n.clearance(q, |ed| ed.class.traffic(), |c| c.half()) >= 0.4 && crate::roads::signals::off_railway(n, q) {
             poles.push((s1, q, [-l[1], l[0]]));
         }
         s += 42.0;
@@ -330,7 +330,7 @@ fn approach_spots(n: &Net, e: u32) -> Vec<(&'static str, P, P)> {
             let travel = if at_b { d } else { mul(d, -1.0) };
             let o = if c.pavement() > 0.0 && c.verge() == 0.0 { c.half() + c.pavement() - 0.5 } else { c.half() + c.verge().max(1.2) * 0.5 + clear };
             let q = add(p, mul(left(travel), o));
-            if crate::signals::off_railway(n, q) {
+            if crate::roads::signals::off_railway(n, q) {
                 out.push((part, q, mul(travel, -1.0)));
             }
         }
@@ -343,7 +343,7 @@ fn approach_spots(n: &Net, e: u32) -> Vec<(&'static str, P, P)> {
 /// controller cabinet on one corner. `arms` are (the arm's end, the way it leaves, its class).
 pub(super) fn signals(g: &mut Gen, arms: &[(P, P, Class)]) {
     for (p, d, cl) in arms {
-        let q = crate::signals::pole(*p, *d, *cl);
+        let q = crate::roads::signals::pole(*p, *d, *cl);
         if FURN_SIGNALS {
             g.signal_head(q, *d);
         }
@@ -416,14 +416,14 @@ mod tests {
         use crate::town::graph::{lamp_off, lamp_spots};
         let n = roads::net();
         let gr = ground::ground();
-        let rail_decks = gr.decks.iter().filter(|d| !d.viaduct && crate::signals::rail_dist(n, d.at, 5.0) < 1.0).count();
+        let rail_decks = gr.decks.iter().filter(|d| !d.viaduct && crate::roads::signals::rail_dist(n, d.at, 5.0) < 1.0).count();
         assert!(rail_decks >= 2, "the bridges over the railway: {rail_decks}");
         let mut bad: Vec<String> = vec![];
         let mut seen = 0;
         let mut check = |what: &str, p: P| {
             seen += 1;
-            if !crate::signals::off_railway(n, p) {
-                bad.push(format!("{what} at {:.1}, {:.1} ({:.1} m from the rails) {:?}", p[0], p[1], crate::signals::rail_dist(n, p, 30.0), crate::world::street_at(p[0], p[1])));
+            if !crate::roads::signals::off_railway(n, p) {
+                bad.push(format!("{what} at {:.1}, {:.1} ({:.1} m from the rails) {:?}", p[0], p[1], crate::roads::signals::rail_dist(n, p, 30.0), crate::world::street_at(p[0], p[1])));
             }
         };
         for e in 0..n.edges.len() as u32 {
@@ -465,7 +465,7 @@ mod tests {
             })
             .filter(|p| dist(*p, [-1310.0, 251.0]) < 40.0)
             .collect();
-        assert!(near.iter().all(|p| crate::signals::rail_dist(n, *p, 30.0) > 6.5), "{near:?}");
+        assert!(near.iter().all(|p| crate::roads::signals::rail_dist(n, *p, 30.0) > 6.5), "{near:?}");
     }
 
     /// Prints where to stand to see each kind of furniture (for the `furniture` scenario):

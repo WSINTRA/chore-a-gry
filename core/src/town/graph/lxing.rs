@@ -1,4 +1,4 @@
-//! The level crossings (`signals::crossings`): automatic half barriers as a late-90s branch line
+//! The level crossings (`roads::signals::crossings`): automatic half barriers as a late-90s branch line
 //! has them where a lane or a main road crosses it on the level. Across the road, dark rubber
 //! panels between and either side of the rails, flush with the road and its pavements or verges,
 //! the rails' heads in them with their flangeways (the ballast stops at the edge of the road,
@@ -10,7 +10,7 @@
 //! beyond them (`edge_surface`). The lamps' lit faces and the booms move: they are
 //! `render/signals.rs`'s; here are their dark lenses and the machine they turn on.
 use super::*;
-use crate::signals::{crossings, Approach, Crossing, BOOM_Y, LX_AMBER_Y, LX_LAMP_OUT, LX_RED_X, LX_RED_Y, PANEL};
+use crate::roads::signals::{crossings, Approach, Crossing, BOOM_Y, LX_AMBER_Y, LX_LAMP_OUT, LX_RED_X, LX_RED_Y, PANEL};
 
 /// The rubber of the panels, the joints between them, the rails' heads, the flangeways.
 const RUBBER: u32 = 0x33312e;

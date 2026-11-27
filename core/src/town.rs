@@ -52,6 +52,7 @@ const LAMP_CONCRETE_Z: f32 = 6.95;
 
 mod camp;
 mod clocks;
+pub(crate) mod softclocks;
 mod docks;
 mod drystone;
 mod far;
@@ -62,7 +63,10 @@ pub(crate) mod hedge;
 pub(crate) mod graph;
 mod layers;
 mod places;
+pub use places::market_stall;
 mod pubs;
+/// The beer garden's plan (`garden.rs` reads it).
+pub(crate) use pubs::{has_screen, BENCH_OFF, GARDEN, SCREEN, SCREENS, SCREEN_H, SCREEN_W, TABLES, TABLE_HALF};
 mod quarry;
 mod rock;
 mod dress;

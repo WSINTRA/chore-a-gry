@@ -533,6 +533,10 @@ pub struct SheepSpot {
     pub(crate) moor: bool,
 }
 
+/// Where the three men stand at a coursing field, as (metres right of the slip, metres behind
+/// it) looking up the field. The first holds the dog.
+pub const COURSE_MEN: [(f32, f32); 3] = [(0.75, 0.35), (-1.7, 1.3), (2.3, 1.6)];
+
 /// A coursing field: where the men stand with the dog, and the line the hare is run on.
 #[derive(Clone, Copy, Debug)]
 pub struct CourseSpot {

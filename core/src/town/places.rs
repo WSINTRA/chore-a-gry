@@ -36,6 +36,7 @@ mod harbour;
 mod hide;
 mod horses;
 mod market;
+pub use market::market_stall;
 mod mast;
 mod phonebox;
 mod pier;
