@@ -678,7 +678,7 @@ value per effort; dependencies are noted.
     story actors) and the work board and `box_auto` filters in `step_player`. A new
     renderer still needs its field on `Render`. Told channels, tile and texture goldens
     unchanged; 348 core tests pass.
-- [ ] **M12 Cut the upward edges.**
+- [x] **M12 Cut the upward edges.**
   - Problem: the largest cycle is 26/40; `world`/`roads` → `town`; `town` → `crowd`, `garden`,
     `animals`, `bus`; `sim` ↔ `story`.
   - Change: move `STADIUM_HALF` and site sizes into `roads::layout` (or the `PlaceKind` table);
@@ -688,6 +688,37 @@ value per effort; dependencies are noted.
   - Size M. Risk low (moves).
   - Unlocks: the crate split (M19); faster incremental builds.
   - Verify: `modgraph.py` cycle size falls; goldens unchanged.
+  - Done 2026-11-27, moves only, in four steps (largest component cycle, `modgraph.py`):
+    28/44 at the start; (a) the layout's part of each kind of place (site half, square,
+    unpaved, resite, track, snap, `STADIUM_HALF`) to `roads::sites::SITES`, a test keeping it
+    and `places::KINDS` to the same kinds: 28/44, `roads` → `town` gone; then `world` given
+    its tile source (`World::new(town::gen_cell)` in `Sim::new`) and taking the district
+    lookups, `surface_y`, `on_paved_site` and `front_range`, which only read the layout:
+    22/45, `world` → `town` gone, `plan`/`roads`/`world` a 3-cycle of their own; (b) the
+    town's reads of layer 3 moved below it: the beer garden's plan to `town/pubs.rs`,
+    `market_stall` to `town/places/market.rs`, `COURSE_MEN` to `world`, the 12's route and
+    stops to `roads/bus.rs`, what the signals and crossings show to `roads/signals.rs`, the
+    soft clocks' layout and drape to `town/softclocks.rs` (the feature files re-export them):
+    21/45, `town` out of the cycle; (c) the land before the roads (`vnoise`, the heights,
+    `terrain_base`, `ruggedness`, `SHORE`) to a new `terrain.rs`, `block_center` to `grid`,
+    `District` to `plan`: the 3-cycle gone; (d) `feature::StoryView` (active, flag, done,
+    standing, swap_hud, snapshot): `Feature::snapshot` takes it and `Cx` keeps the director
+    behind `Cx::story()`/`split()`, only `story::Scenes` reaching it (`Cx::director()`);
+    `line_secs` to `face`. Layer-3 components that use `story` 14 → 2. At the end: largest
+    cycle 21/46 (score.py 21/45), mutual pairs 44 → 34, upward edges (`layers.py`) 30 → 14
+    (`tools/maint` now counts `roads/tests_height.rs` as tests). Told, tile and texture
+    goldens unchanged; 349 core tests pass; WebGPU `people`, `districts`, `stadium`, `days`,
+    `story-01-out` pass on the release build.
+  - Left, each a redesign rather than a move: (1) `sim` → `feature` (`STEPS`/`PROMPTS`) and
+    the eleven features → `feature` (`impl Feature`), with `feature` → `story` (`Cx` holds the
+    director, `all()` lists `story::Scenes`): `story` leaves the cycle only when the `Feature`
+    trait and `Cx` move below it, which needs the story's own feature to reach the director
+    another way; (2) `sim` ↔ each feature (its state a `Sim` field, its behaviour `impl Sim`):
+    the god object, M10.6's systems question; (3) `prejudice` → `story::places`/`story::data`
+    and `radio` → `story::data::embedded`: the compiled story depends on `sim`
+    (`NAMED_LOOK`), `gesture` and `face`, so moving it under the features means splitting the
+    story's data from the director; (4) `story` → `sim` (the director writes `Sim`, risk 3).
+    Outside M12: `gfx`/`meshgen`/`models`/`tex` (4) and `render`/`beasts` (2).
 - [x] **M13 Split `town/graph.rs`.**
   - Problem: 3,409 lines, 89 fns, Ce 23, churn #1; `town/far.rs` is a pass-through while the
     far code lives in `graph.rs`.
