@@ -5,7 +5,8 @@
 //!
 //! Heights are defined on a 4 m lattice and interpolated between, so that every caller (the
 //! tile meshes, the simulation, the far map) sees exactly the same surface; the lattice values
-//! of loaded tiles are kept (`cache`), others are worked out when asked for.
+//! of loaded tiles are kept (`cache`), others are worked out when first asked for and kept
+//! while they are within the far map's square or so (`lattice`).
 use super::*;
 use crate::math::smooth01;
 use crate::terrain::SHORE;
@@ -1125,15 +1126,51 @@ pub fn ground() -> &'static Ground {
 
 thread_local! {
     static TILES: RefCell<HashMap<(i32, i32), Box<[f32]>>> = RefCell::new(HashMap::new());
+    static LATTICE: RefCell<HashMap<(i32, i32), Box<[f32]>>> = RefCell::new(HashMap::new());
+}
+
+/// Lattice points to a block of `LATTICE` a side (a tile's worth: the block of tile (ci, cj)
+/// holds its points but those on its east and south edges, which are the next blocks').
+const BLOCK: i32 = (CELL / STEP) as i32;
+/// How many blocks `LATTICE` keeps (each 1.6 KB): the far map's square, 48 cells a side, and a
+/// little more. Past it, those furthest from the block asked for go.
+const LATTICE_MAX: usize = 3000;
+const LATTICE_KEEP: i32 = 26;
+
+/// The exact height (`Ground::exact`) at the lattice point (`gx`, `gz`) (at `gx * STEP`,
+/// `gz * STEP`), worked out once and kept: the tiles, their neighbours' plots built over the
+/// edge (`gen_tile`) and the far map all ask for the same points of tiles that are not loaded,
+/// or not yet, many times over. The lattice's coordinates are whole metres, so a point is the
+/// same `f32`s whichever tile or far square asks for it, and the height kept is the height that
+/// would have been worked out.
+fn lattice(gx: i32, gz: i32) -> f32 {
+    let key = (gx.div_euclid(BLOCK), gz.div_euclid(BLOCK));
+    let k = (gz.rem_euclid(BLOCK) * BLOCK + gx.rem_euclid(BLOCK)) as usize;
+    if let Some(y) = LATTICE.with(|l| l.borrow().get(&key).map(|b| b[k])).filter(|y| !y.is_nan()) {
+        return y;
+    }
+    let y = ground().exact(net(), gx as f32 * STEP, gz as f32 * STEP);
+    LATTICE.with(|l| {
+        let mut l = l.borrow_mut();
+        if !l.contains_key(&key) && l.len() >= LATTICE_MAX {
+            l.retain(|b, _| (b.0 - key.0).abs().max((b.1 - key.1).abs()) <= LATTICE_KEEP);
+        }
+        l.entry(key).or_insert_with(|| vec![f32::NAN; (BLOCK * BLOCK) as usize].into_boxed_slice())[k] = y;
+    });
+    y
+}
+
+/// The lattice point at the corner (`i`, `j`) of the tile (`ci`, `cj`).
+fn corner(ci: i32, cj: i32, i: usize, j: usize) -> f32 {
+    let (x0, z0) = (crate::grid::road_x(ci), crate::grid::road_z(cj));
+    lattice((x0 / STEP) as i32 + i as i32, (z0 / STEP) as i32 + j as i32)
 }
 
 fn tile(ci: i32, cj: i32) -> Box<[f32]> {
-    let (g, n) = (ground(), net());
-    let (x0, z0) = (crate::grid::road_x(ci), crate::grid::road_z(cj));
     let mut v = Vec::with_capacity(N * N);
     for j in 0..N {
         for i in 0..N {
-            v.push(g.exact(n, x0 + i as f32 * STEP, z0 + j as f32 * STEP));
+            v.push(corner(ci, cj, i, j));
         }
     }
     v.into_boxed_slice()
@@ -1186,7 +1223,7 @@ pub fn land(x: f32, z: f32) -> f32 {
     let (a, b) = (fx - i as f32, fz - j as f32);
     let cached = TILES.with(|t| t.borrow().get(&(ci, cj)).map(|v| [v[j * N + i], v[j * N + i + 1], v[(j + 1) * N + i], v[(j + 1) * N + i + 1]]));
     let (g, n) = (ground(), net());
-    let mut c = cached.unwrap_or_else(|| [(i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1)].map(|(i, j)| g.exact(n, x0 + i as f32 * STEP, z0 + j as f32 * STEP)));
+    let mut c = cached.unwrap_or_else(|| [(i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1)].map(|(i, j)| corner(ci, cj, i, j)));
     // a square across the edge of the harbour: the quay goes on level to the edge, and the
     // floor of the basin starts under its wall (`town::graph::quay_square`, drawn in small
     // squares across the quay's levels at the corners as here)
@@ -1274,8 +1311,8 @@ fn far_bulge(si: i32, sj: i32) -> f32 {
     let k = (FAR_SQUARE / STEP) as usize;
     // (the lattice's own heights, as the tiles keep them: `exact`, not `land`, which would work
     // out the four corners of a lattice square for each point of a tile not loaded)
-    let (g, n) = (ground(), net());
-    let ys: Vec<f32> = (0..(k + 1) * (k + 1)).map(|q| g.exact(n, xa + (q % (k + 1)) as f32 * STEP, za + (q / (k + 1)) as f32 * STEP)).collect();
+    let (gx, gz) = ((xa / STEP) as i32, (za / STEP) as i32);
+    let ys: Vec<f32> = (0..(k + 1) * (k + 1)).map(|q| lattice(gx + (q % (k + 1)) as i32, gz + (q / (k + 1)) as i32)).collect();
     let c = [ys[0], ys[k], ys[k * (k + 1)], ys[(k + 1) * (k + 1) - 1]];
     let mut worst = 0.0f32;
     for j in 0..=k {
@@ -1515,5 +1552,62 @@ mod tests {
             let (l, _) = water_level(p[0], p[1]).unwrap_or_else(|| panic!("Skel Beck: no water at {p:?} on its way into the harbour"));
             assert!(land(p[0], p[1]) < l, "Skel Beck: dry at {p:?} on its way into the harbour ({:.2} over the water)", land(p[0], p[1]) - l);
         }
+    }
+
+    /// Not a check: how long the tiles take to build driving `drive.mjs`'s `south` route (Garth
+    /// Road, the bypass and South Road) at 120 km/h and 60 frames a second, one tile a frame as
+    /// `App::frame` builds them. Run it alone, on a quiet machine:
+    /// `cargo test -p chore_map --release tile_building_time -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn tile_building_time() {
+        use std::time::Instant;
+        let pts: [P; 17] = [
+            [-120.0, -559.0], [-102.0, -420.0], [-86.0, -280.0], [-80.0, -150.0], [-80.0, 60.0], [-92.0, 190.0], [-150.0, 300.0],
+            [-190.0, 420.0], [-210.0, 560.0], [-218.0, 668.0], [-60.0, 668.0], [30.0, 640.0], [-10.0, 820.0], [-70.0, 1050.0],
+            [-110.0, 1350.0], [-100.0, 1700.0], [-60.0, 2100.0],
+        ];
+        let (_, _) = (ground(), net());
+        let mut w = crate::world::World::new(crate::town::gen_cell);
+        let t = Instant::now();
+        w.ensure(pts[0][0], pts[0][1], 10_000);
+        let first = t.elapsed().as_secs_f64() * 1e3;
+        let first_n = w.cells.len();
+        let step = 120.0 / 3.6 / 60.0;
+        let mut ms: Vec<f64> = vec![];
+        for k in 0..pts.len() - 1 {
+            let (a, b) = (pts[k], pts[k + 1]);
+            let len = dist(a, b);
+            let dir = unit(sub(b, a));
+            let mut d = 0.0;
+            while d < len {
+                d += step;
+                let p = lerp(a, b, d.min(len) / len);
+                let before = w.cells.len() + w.dropped.len();
+                let t = Instant::now();
+                w.ensure_toward(p[0], p[1], (dir[0], dir[1]), 1);
+                let e = t.elapsed().as_secs_f64() * 1e3;
+                if w.cells.len() + w.dropped.len() != before {
+                    ms.push(e);
+                }
+                w.new_geo.clear();
+                w.fresh.clear();
+                w.dropped.clear();
+            }
+        }
+        ms.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let sum: f64 = ms.iter().sum();
+        let pc = |q: f64| ms[((ms.len() - 1) as f64 * q) as usize];
+        println!(
+            "first square: {first_n} tiles in {first:.0} ms; then {} tile frames: total {sum:.0} ms, mean {:.1}, p50 {:.1}, p90 {:.1}, p99 {:.1}, worst {:.1} ms; over 16 ms {}, over 25 ms {}",
+            ms.len(),
+            sum / ms.len() as f64,
+            pc(0.5),
+            pc(0.9),
+            pc(0.99),
+            ms[ms.len() - 1],
+            ms.iter().filter(|m| **m > 16.0).count(),
+            ms.iter().filter(|m| **m > 25.0).count()
+        );
     }
 }
