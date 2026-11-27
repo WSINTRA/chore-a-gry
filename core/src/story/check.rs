@@ -795,8 +795,10 @@ fn check_stage_verb(c: &mut C, sc: &Scene, st: &StageDef, used_d: &mut BTreeSet<
         Verb::Go { mark: m, .. } | Verb::Drive { mark: m, .. } | Verb::Fetch { mark: m, .. } | Verb::Deliver { mark: m, .. } => mark(c, m),
         Verb::Ride { vehicle, mark: m, .. } => {
             mark(c, m);
-            if !sc.vehicles.iter().any(|v| &v.id == vehicle) {
-                c.err(f, st.line, format!("unknown vehicle \"{}\"", vehicle));
+            match sc.vehicles.iter().find(|v| &v.id == vehicle) {
+                None => c.err(f, st.line, format!("unknown vehicle \"{}\"", vehicle)),
+                Some(v) if v.unhitched => c.err(f, st.line, format!("ride: \"{}\" is unhitched, with no horse in its shafts to pull it", vehicle)),
+                Some(_) => {}
             }
         }
         Verb::Talk { cast, dialogue } => {

@@ -1,0 +1,95 @@
+# Getting on and off a scrambler (core/src/sim/moto/mount.rs, render/motos.rs) on Carr Lane Rec at half seven in the morning (before the lads are out): over the bars from in front (seen from its side, slowed down), a leg swung over from its left (from in front of it, slowed down) and from its right on the pad's X (from behind), off again with a leg back over onto its left, a hop off at walking pace, and over the bars again at play distance behind the follow camera. Each ends with him sat on it, the bike upright and where it stood (`moto_shift`), and off it the bike back on its side stand.
+hud off
+time 7.5
+moto put -695 -40 0 1
+# over the bars from in front: the run-up, hands on the number board, the hop, the half turn
+moto at 0.1 2.9
+wait 1.2
+expect moto_near < 3.5
+expect moto_parked >= 1
+photo -690.6 1.0 -39.6 -695 1.0 -39.6
+shot front-before
+speed 0.2
+tap f
+burst front 20 0.1
+speed 1
+until moto_on == true 4
+wait 0.4
+state front
+expect moto_mount == front
+expect moto_shift < 0.05
+expect moto_mount_lean > -3
+expect moto_mount_lean < 3
+shot front-sat
+# off again: a leg back over the seat onto its left, the stand kicked down
+photo -691.5 1.1 -37.4 -695 0.9 -40
+speed 0.2
+tap f
+burst off 14 0.1
+speed 1
+wait 1.5
+state off
+expect moto_on == false
+expect moto_mount == off-left
+expect moto_shift < 0.05
+expect moto_mount_lean > 9
+shot off-stood
+# from its left: a hand on the grip, the foot up on the peg, the right leg swung over the back
+moto at -1.4 0.2
+wait 0.8
+speed 0.2
+tap f
+burst left 18 0.1
+speed 1
+until moto_on == true 4
+wait 0.4
+state left
+expect moto_mount == left
+expect moto_shift < 0.05
+expect moto_mount_lean > -3
+expect moto_mount_lean < 3
+shot left-sat
+tap f
+wait 1.5
+# from its right, on the pad's X, seen from behind it
+pad connect
+moto at 1.4 -0.1
+wait 0.8
+photo -695.6 1.3 -44.2 -695 0.9 -40
+speed 0.2
+pad tap x
+burst right 18 0.1
+speed 1
+until moto_on == true 4
+wait 0.4
+state right
+expect moto_mount == right
+expect moto_shift < 0.05
+expect moto_mount_lean > -3
+expect moto_mount_lean < 3
+shot right-sat
+pad disconnect
+# rolling at walking pace: a hop off
+photo off
+hold w 0.25
+wait 0.1
+state rolling
+expect moto_kmh > 4
+tap f
+burst hop 6 0.12
+wait 1
+expect moto_on == false
+expect moto_mount ~ hop
+shot hopped-off
+# at play distance, the follow camera: over the bars again
+moto put -705 -40 0 3
+tp -705 -35 3.1416
+moto at 0.2 3.2
+wait 1.2
+tap f
+burst play 8 0.15
+until moto_on == true 4
+expect moto_mount == front
+expect moto_shift < 0.05
+wait 0.5
+shot play-sat

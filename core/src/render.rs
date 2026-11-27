@@ -663,10 +663,10 @@ impl Render {
         }
     }
 
-    /// The far map's tile (`far::FAR_TILE` cells square) it was last built round: a change is a
-    /// rebuild (the frame-time overlay's cause, `app/perf.rs`).
-    pub(crate) fn far_tile(&self) -> Option<(i32, i32)> {
-        self.far.tile
+    /// How many chunks of the far map have been made so far: a frame that made any is named by
+    /// the frame-time overlay (`app/perf.rs`).
+    pub(crate) fn far_made(&self) -> u32 {
+        self.far.made
     }
 
     /// How far the far map reaches, cells each way (`App::set_far_reach`).
@@ -1352,7 +1352,9 @@ mod tests {
         let mut scene = Scene::new();
         let mut r = Render::new(&mut scene);
         r.sync(&mut scene, &mut s, 1.0 / 60.0);
-        assert!(r.far.nodes[..3].iter().all(|n| n.is_some()), "ground, buildings and far trees are there from the first frame");
+        // (the chunks out at sea, east of the town, have nothing)
+        assert!(r.far.chunks.len() >= 36 && r.far.chunks.values().filter(|c| c.nodes[0].is_some()).count() >= 20, "ground and buildings are there from the first frame");
+        assert!(r.far.chunks.values().filter(|c| c.nodes[2].is_some()).count() >= 20, "and far trees");
         assert!(r.far.cells.len() > 1000);
         // a stand-in box never rises above the buildings it stands in for: the tallest point of
         // each tile's stand-in against the tile's own solid things, over the town's districts
@@ -1370,7 +1372,8 @@ mod tests {
     }
 
     /// A shorter far map (the client's `low` and `medium` presets, `App::set_far_reach`): built
-    /// again on the next frame to the new square, its cells beyond it let go, and back to the
+    /// again to the new square from the next frame, a few chunks a frame like any re-centring
+    /// (the old square drawn until the new is whole), its cells beyond it let go, and back to the
     /// full square when asked; out of range is held to what the near trees need and `FAR_R`.
     #[test]
     fn the_far_map_reaches_as_far_as_asked() {
@@ -1379,9 +1382,25 @@ mod tests {
         let mut r = Render::new(&mut scene);
         r.sync(&mut scene, &mut s, 1.0 / 60.0);
         let (full, builds) = (r.far.cells.len(), r.far.builds);
+        let area = |r: &Render| r.far.chunks.values().map(|c| ((c.rect[2] - c.rect[0]) * (c.rect[3] - c.rect[1])) as usize).sum::<usize>();
+        // frames until the new square is drawn
+        let settle = |r: &mut Render, scene: &mut Scene, s: &mut Sim| {
+            let before = area(r);
+            let mut frames = 0;
+            loop {
+                r.sync(scene, s, 1.0 / 60.0);
+                frames += 1;
+                if r.far.todo.is_empty() && r.far.next.is_empty() {
+                    return frames;
+                }
+                assert_eq!(area(r), before, "the old square is drawn whole until the new is made");
+            }
+        };
         r.set_far_reach(16);
-        r.sync(&mut scene, &mut s, 1.0 / 60.0);
-        assert_eq!(r.far.builds, builds + 1, "built again at once");
+        // (the chunks inside the smaller square are kept: only those cut by its edge are made)
+        settle(&mut r, &mut scene, &mut s);
+        assert_eq!(r.far.builds, builds + 1, "built again");
+        assert_eq!(area(&r), 32 * 32);
         let short = r.far.cells.len();
         // (a square of 2 × 16 kept, and `FAR_TILE` round it, against 2 × 24 and the same)
         assert!(short < full * 8 / 10, "{short} cells kept of {full}");
@@ -1390,7 +1409,8 @@ mod tests {
         assert_eq!(r.far.builds, builds + 1, "the same reach again builds nothing");
         r.set_far_reach(100);
         assert_eq!(r.far.far_r(), far::FAR_R);
-        r.sync(&mut scene, &mut s, 1.0 / 60.0);
+        assert!(settle(&mut r, &mut scene, &mut s) > 1, "a few chunks a frame, not all at once");
+        assert_eq!(area(&r), 48 * 48);
         assert!(r.far.cells.len() >= full, "the full square again");
         r.set_far_reach(1);
         assert!(r.far.far_r() > far::FAR_NEAR);
@@ -1411,14 +1431,14 @@ mod tests {
         s.player.x = 176.0;
         s.player.z = -440.0;
         r.sync(&mut scene, &mut s, 1.0 / 60.0);
-        assert!(r.far.nodes[7].is_some() && r.far.nodes[8].is_some(), "from the pier the hill's ground and rock are drawn");
+        assert!(r.far.sky[0].is_some() && r.far.sky[1].is_some(), "from the pier the hill's ground and rock are drawn");
         let mut scene = Scene::new();
         let mut r = Render::new(&mut scene);
         let mut s = Sim::new(27);
         s.player.x = -1900.0;
         s.player.z = 200.0;
         r.sync(&mut scene, &mut s, 1.0 / 60.0);
-        assert!(r.far.nodes[7].is_none() && r.far.nodes[8].is_none(), "on the hill its tiles are the square's, not drawn again");
+        assert!(r.far.sky[0].is_none() && r.far.sky[1].is_none(), "on the hill its tiles are the square's, not drawn again");
         let n = crate::roads::net();
         let power = n.layout.places.iter().find(|p| p.kind == "power").expect("a power station");
         let with = crate::town::skyline_of(n, &["football", "power"]);

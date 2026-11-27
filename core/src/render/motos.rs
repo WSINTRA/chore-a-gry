@@ -1,14 +1,20 @@
 //! The scramblers (`CarKind::Moto`, assets/moto.py, `sim/moto.rs`): the bike leaned into its
-//! turns, up on its back wheel, down on its side or on its stand; the forks turning on the
-//! steering axis with the front wheel in them, the wheels rolling; and whoever rides it astride
-//! it, hands on the grips and feet on the pegs, leaning forward over the bars (a lad from the
-//! recs, `scramblers.rs`, or the player: `rider_gait`, posed by `sync_player`). Drawn here rather
-//! than with the cars (`sync_cars` passes them by).
+//! turns, up on its back wheel, down on its side or on its side stand (flicked up when it is
+//! ridden or held up); the forks turning on the steering axis with the front wheel in them, as far
+//! as `Car::lock` says, the wheels rolling, the suspension giving as somebody lands on it; and
+//! whoever rides it astride it, hands on the grips and feet on the pegs, leaning forward over the
+//! bars (a lad from the recs, `scramblers.rs`, or the player: `rider_gait`, posed by
+//! `sync_player`), a foot put down when it stops or turns tight at walking pace. Getting on and
+//! off it is posed here too (`mount_gait`, after `sim/moto/mount.rs`). Drawn here rather than
+//! with the cars (`sync_cars` passes them by).
 use super::*;
+use crate::sim::moto::{hips, track, Mount};
 
 /// Bikes further off than this are not drawn; their riders are drawn nearer than `RIDER_VIEW`.
 const VIEW: f32 = 260.0;
 const RIDER_VIEW: f32 = 90.0;
+
+type Frame = (V3, UnitQuaternion<f32>);
 
 /// The bike's meshes and the numbers its rider is posed by, in the model's frame (assets/CARS.md:
 /// +x ahead, +y up, +z its right) unless said.
@@ -22,12 +28,22 @@ pub(super) struct MotoSurf {
     /// the steering axis, upwards
     axis: Vector3<f32>,
     wheels: [(Mesh, V3); 2],
+    /// the side stand (made here: the model has none), hanging from `STAND_AT`
+    stand: Mesh,
     /// in the vehicle's frame (x to its left, y up, z ahead): the rider's hip point, the grips
-    /// (left first), the pegs (left first)
+    /// (left first), the pegs (left first), and where the hands go on the front number board
+    /// vaulting it from in front (his left hand first: the bike's right)
     seat: V3,
     bars: [V3; 2],
     pegs: [V3; 2],
+    board: [V3; 2],
 }
+
+/// Where the side stand hangs from (the model's frame), and how long it is.
+fn stand_at() -> V3 {
+    v3(-0.12, 0.33, -0.13)
+}
+const STAND_LEN: f32 = 0.33;
 
 fn moto_surf() -> MotoSurf {
     let i = CarKind::Moto as usize;
@@ -41,6 +57,13 @@ fn moto_surf() -> MotoSurf {
     let axis = info.and_then(|n| n.steer_axis).map_or(Vector3::new(-0.438, 0.899, 0.0), |a| -Vector3::new(a.z, a.y, -a.x)).normalize();
     let wheel = |name: &str| part(name).map(|m| (m.geo.clone().build(), m.pivot)).unwrap_or_else(|| panic!("car_moto has no {name}"));
     let two = |v: &[V3], or: [V3; 2]| if v.len() >= 2 { [v[0], v[1]] } else { or };
+    let stand = {
+        let mut g = Geo::default();
+        g.uv_fix = Some(crate::meshgen::pal_uv(0x2b2b2d));
+        g.cuboid(v3(0.0, -STAND_LEN * 0.5, 0.0), v3(0.028, STAND_LEN, 0.022));
+        g.cuboid(v3(0.0, -STAND_LEN, 0.0), v3(0.07, 0.014, 0.045));
+        g.build()
+    };
     MotoSurf {
         tex: meshgen::car_tex(i),
         body,
@@ -50,33 +73,45 @@ fn moto_surf() -> MotoSurf {
         fork_at,
         axis,
         wheels: [wheel("wheel_f"), wheel("wheel_r")],
+        stand,
         seat: info.map_or(v3(0.0, 1.03, -0.2), |n| n.seat),
         bars: two(info.map_or(&[][..], |n| &n.bars), [v3(0.34, 1.22, 0.29), v3(-0.34, 1.22, 0.29)]),
         pegs: two(info.map_or(&[][..], |n| &n.pegs), [v3(0.2, 0.385, -0.05), v3(-0.2, 0.385, -0.05)]),
+        board: [v3(-0.11, 1.05, 0.52), v3(0.11, 1.05, 0.52)],
     }
 }
 
 /// A bike as drawn: its root, the model under it, the fork (the front wheel in it), the back
-/// wheel, and a lad on it.
+/// wheel, the side stand, and a lad on it.
 struct MotoGfx {
     root: H,
     fork: H,
     wheels: [H; 2],
+    stand: H,
     rider: Option<(Look, HumanGfx)>,
     /// the fork's turn as drawn, radians (eased after the bars)
     lock: f32,
+    /// the stand: 1 down, 0 flicked up
+    stand_k: f32,
+    /// each foot (left, right) put down off its peg, 0..1
+    dab: [f32; 2],
 }
 
 #[derive(Default)]
 pub(crate) struct Motos {
     surf: Option<Rc<MotoSurf>>,
     bikes: HashMap<u32, MotoGfx>,
+    /// The bike the player is getting on or off: its id, its frame as drawn, and the same stood
+    /// upright on the ground (`mount_gait`).
+    board: Option<(u32, Frame, Frame)>,
+    /// The bike he rides: his feet put down, and his hips slid over towards the one down.
+    player_dab: ([f32; 2], f32),
 }
 
 /// The bikes' posing (`render::POSING`): with the street, after the cars have said where the
 /// player sits, which this puts right when he is on a bike.
 pub(crate) const POSES: &[(Pass, Pose)] = &[(Pass::Street, |r, cx| {
-    if let Some(seat) = r.sync_motos(cx.scene, cx.sim, cx.dt) {
+    if let Some(seat) = r.sync_motos(cx.scene, cx.sim, cx.board, cx.dt) {
         if let Some(s) = cx.seats.as_mut() {
             s.in_car = Some(seat);
         }
@@ -84,27 +119,54 @@ pub(crate) const POSES: &[(Pass, Pose)] = &[(Pass::Street, |r, cx| {
 })];
 
 /// Where a bike stands and how it is turned (+z ahead, +x its left, as `car_frame`): on the
-/// slope under it, leaned over by `Car::lean` about the line its tyres touch the ground along,
-/// its front up by `Car::pitch` about the back tyre (`rear` ahead of the middle, negative), and
-/// lifted a little as it goes down on its side so that the bars and pegs are not in the ground.
-pub(crate) fn moto_frame(c: &Car, rear: f32) -> (V3, UnitQuaternion<f32>) {
+/// slope under it, leaned over by `lean` (`Car::lean`, and as drawn a little more towards a foot
+/// put down) about the line its tyres touch the ground along, its front up by `Car::pitch` about
+/// the back tyre (`rear` ahead of the middle, negative), and lifted a little as it goes down on
+/// its side so that the bars and pegs are not in the ground.
+pub(crate) fn moto_frame(c: &Car, rear: f32, lean: f32) -> Frame {
     let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &crate::world::road_normal(c.x, c.z, c.upper)).unwrap_or_else(UnitQuaternion::identity);
-    let base = tilt * rot_y(c.h) * rot_z(-c.lean);
+    let base = tilt * rot_y(c.h) * rot_z(-lean);
     let q = base * rot_x(-c.pitch);
     let back = v3(0.0, 0.0, rear);
     let at = v3(c.x, crate::world::road_y(c.x, c.z, c.upper) + 0.26 * c.down, c.z) + base * back - q * back;
     (at, q)
 }
 
-/// The rider on a bike, in its frame: hips on the seat, hands on the grips where the bars are
-/// turned to `lock`, feet on the pegs, leaning forward over the bars (less with the front up).
-pub(super) fn rider_gait(s: &MotoSurf, frame: (V3, UnitQuaternion<f32>), lock: f32, pitch: f32, t: f32) -> Gait {
+/// A point of the bars (a grip, the number board) where they are turned to `lock`, in the
+/// vehicle's frame.
+fn turned(s: &MotoSurf, lock: f32, b: V3) -> V3 {
+    let turn = UnitQuaternion::from_axis_angle(&nalgebra::Unit::new_normalize(Vector3::new(-s.axis.z, s.axis.y, s.axis.x)), lock);
+    let pivot = v3(-s.fork_at.z, s.fork_at.y, s.fork_at.x);
+    pivot + turn * (b - pivot)
+}
+
+/// The thigh (forward of straight down), knee bend and thigh turn out (towards +x) that put a
+/// foot `d` from its hip, in the figure's own space (x his left, y up, z ahead).
+pub(super) fn leg_ik(d: V3) -> (f32, f32, f32) {
+    let splay = d.x.atan2(-d.y);
+    let down = d.x.hypot(d.y).max(0.05);
+    let l = d.z.hypot(down).clamp(0.2, KNEE + FOOT - 0.01);
+    let at_hip = ((KNEE * KNEE + l * l - FOOT * FOOT) / (2.0 * KNEE * l)).clamp(-1.0, 1.0).acos();
+    let at_knee = ((KNEE * KNEE + FOOT * FOOT - l * l) / (2.0 * KNEE * FOOT)).clamp(-1.0, 1.0).acos();
+    (d.z.atan2(down) + at_hip, PI - at_knee, splay)
+}
+
+fn mix3(a: (f32, f32, f32), b: (f32, f32, f32), w: f32) -> (f32, f32, f32) {
+    (a.0 + (b.0 - a.0) * w, a.1 + (b.1 - a.1) * w, a.2 + (b.2 - a.2) * w)
+}
+
+/// The rider on a bike, in its frame: hips on the seat (slid `slide` of the way off it towards a
+/// foot put down: + its left), hands on the grips where the bars are turned to `lock`, feet on
+/// the pegs, leaning forward over the bars (less with the front up); each foot `dab` of the way
+/// down to the ground beside it.
+pub(super) fn rider_gait(s: &MotoSurf, frame: Frame, lock: f32, pitch: f32, t: f32, dab: [f32; 2], slide: f32) -> Gait {
     let seat = s.seat;
-    let mut g = Gait::on_foot(seat.x, 0.0, seat.z, 0.0, 0.0, 0.0);
+    let off = v3(slide * 0.12, -slide.abs() * 0.06, 0.0);
+    let mut g = Gait::on_foot(seat.x + off.x, 0.0, seat.z, 0.0, 0.0, 0.0);
     g.frame = Some(frame);
     g.t = t;
     g.sit = [1.0, 1.0];
-    g.seat = seat.y;
+    g.seat = seat.y + off.y;
     // the legs folded to the pegs: the thigh and knee that put the sole there from the hip
     let peg = s.pegs[0];
     let (ahead, down) = (peg.z - seat.z, seat.y - peg.y);
@@ -115,25 +177,151 @@ pub(super) fn rider_gait(s: &MotoSurf, frame: (V3, UnitQuaternion<f32>), lock: f
     // knees out round the tank
     g.splay = 0.17;
     g.duck = 0.40 - pitch * 0.8;
+    // a foot down: reaching for the ground beside the bike, a little ahead of the hip
+    if dab[0] + dab[1] > 0.01 {
+        let hip = v3(g.x, g.seat, g.z);
+        let leg = |kx: usize| {
+            let sx = if kx == 0 { 1.0 } else { -1.0 };
+            let foot = v3(sx * 0.42, 0.02, seat.z + 0.16);
+            leg_ik(foot - hip - v3(sx * HIP_X, 0.0, 0.0))
+        };
+        g.legs = Some(([leg(0), leg(1)], [smooth(dab[0], 0.0, 1.0), smooth(dab[1], 0.0, 1.0)]));
+    }
     // the grips, turned with the bars about the steering axis (in the vehicle's frame)
-    let turn = UnitQuaternion::from_axis_angle(&nalgebra::Unit::new_normalize(Vector3::new(-s.axis.z, s.axis.y, s.axis.x)), lock);
-    let pivot = v3(-s.fork_at.z, s.fork_at.y, s.fork_at.x);
-    let base = v3(seat.x, seat.y - HIP_Y, seat.z);
-    let grip = |b: V3| pivot + turn * (b - pivot) - base;
-    g.hands = Some(([grip(s.bars[0]), grip(s.bars[1])], [1.0, 1.0]));
+    let base = v3(g.x, g.seat - HIP_Y, g.z);
+    g.hands = Some(([turned(s, lock, s.bars[0]) - base, turned(s, lock, s.bars[1]) - base], [1.0, 1.0]));
     g.grip = [crate::gesture::H_REINS; 2];
     g.look = (lock * 0.5, -0.1);
     g
 }
 
+/// Getting on (or, `leaving`, off) a bike, `u` of the way through it (`sim/moto/mount.rs`):
+/// `fb` is the bike as drawn, `fu` the same stood upright on the ground; `heading` is the way he
+/// faces, to the left of the bike's. He is posed in a frame that goes from the ground's to the
+/// bike's as he gets on, and ends exactly as `rider_gait` has him.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn mount_gait(s: &MotoSurf, fb: Frame, fu: Frame, m: Mount, leaving: bool, side: f32, u: f32, heading: f32, lock: f32, t: f32) -> Gait {
+    use crate::gesture::{H_OPEN, H_REINS};
+    let on = if leaving { 1.0 - u } else { u };
+    let hp = hips(m, leaving, side, [s.seat.x, s.seat.y, s.seat.z], u).0;
+    let hp = v3(hp[0], hp[1], hp[2]);
+    // how far he is on the bike rather than stood by it
+    let ws = smooth(on, if m == Mount::Front { 0.72 } else { 0.64 }, 1.0);
+    let frame = (fu.0 + (fb.0 - fu.0) * ws, blend(fu.1, fb.1, ws));
+    let inv = frame.1.inverse();
+    let on_bike = |p: V3| inv * (fb.0 + fb.1 * p - frame.0);
+    let on_ground = |p: V3| inv * (fu.0 + fu.1 * p - frame.0);
+    let hip = on_ground(hp) * (1.0 - ws) + on_bike(hp) * ws;
+    let rider = rider_gait(s, fb, lock, 0.0, t, [0.0; 2], 0.0);
+    let mut g = Gait::on_foot(hip.x, 0.0, hip.z, heading, 0.0, 0.0);
+    g.frame = Some(frame);
+    g.t = t;
+    g.sit = [1.0, 1.0];
+    g.seat = hip.y;
+    g.sit_legs = rider.sit_legs;
+    g.splay = rider.splay;
+    g.look = (0.0, -0.12);
+    let rq = rot_y(heading);
+    let root = v3(hip.x, hip.y - HIP_Y, hip.z);
+    let leg = |kx: usize, foot: V3| {
+        let sx = if kx == 0 { 1.0 } else { -1.0 };
+        let joint = hip + rq * v3(sx * HIP_X, 0.0, 0.0);
+        leg_ik(rq.inverse() * (foot - joint))
+    };
+    let grip = |k: usize| on_bike(turned(s, lock, s.bars[k]));
+    let peg = |k: usize| on_bike(s.pegs[k]);
+    let one = |x: f32, keys: &[(f32, [f32; 1])]| track(x, keys)[0];
+    let mut legs = [(0.0, 0.0, 0.0); 2];
+    let mut hands = [V3::zeros(); 2];
+    let (hw, grips, duck, lw);
+    match m {
+        Mount::Front => {
+            // the run-up's last step (his left foot, then his right), crouched on both feet
+            // with his hands on the number board, the hop with his knees tucked over the board
+            // and the bars, a half turn, knees apart, astride and his feet to the pegs
+            let lat = |sx: f32| rq * v3(sx * 0.11, 0.0, 0.0);
+            let lift = |a: f32, b: f32, h: f32| v3(0.0, h * (smooth(on, a, b) * PI).sin(), 0.0);
+            let fl = on_ground(v3(0.0, 0.0, one(on, &[(0.0, [1.72]), (0.12, [1.30])]))) + lat(1.0) + lift(0.0, 0.12, 0.14);
+            let fr = on_ground(v3(0.0, 0.0, one(on, &[(0.10, [1.64]), (0.21, [1.24])]))) + lat(-1.0) + lift(0.10, 0.21, 0.12);
+            let ground = [leg(0, fl), leg(1, fr)];
+            let tuck = track(on, &[(0.42, [1.7, 2.2, 0.08]), (0.56, [1.9, 2.4, 0.10]), (0.68, [1.5, 1.9, 0.30]), (0.78, [1.3, 1.6, 0.25])]);
+            let (w1, w2) = (smooth(on, 0.28, 0.42), smooth(on, 0.76, 0.90));
+            for kx in 0..2 {
+                let sx = if kx == 0 { 1.0 } else { -1.0 };
+                legs[kx] = mix3(mix3(ground[kx], (tuck[0], tuck[1], sx * tuck[2]), w1), leg(kx, peg(kx)), w2);
+                // the hands: on the board, let go over the bars and flung out wide, onto the
+                // grips as he lands
+                let board = on_bike(turned(s, lock, s.board[kx]));
+                let wide = root + rq * v3(sx * 0.55, 1.45, 0.05);
+                let p = board + (wide - board) * smooth(on, 0.50, 0.62);
+                hands[kx] = p + (grip(kx) - p) * smooth(on, 0.72, 0.86);
+            }
+            lw = 1.0 - smooth(on, 0.9, 1.0);
+            hw = smooth(on, 0.06, 0.18);
+            grips = if on > 0.8 { [H_REINS; 2] } else { [H_OPEN; 2] };
+            duck = one(on, &[(0.0, [0.08]), (0.1, [0.3]), (0.21, [0.7]), (0.30, [0.75]), (0.45, [0.55]), (0.58, [0.2]), (0.72, [-0.12]), (0.84, [0.3]), (1.0, [rider.duck])]);
+        }
+        Mount::Side | Mount::Hop => {
+            // the side he stands on (its left +x); the leg on that side steps up onto its peg,
+            // the other swings back over the seat
+            let sl = if side > 0.0 { -1.0 } else { 1.0 };
+            let (step, swing) = if sl > 0.0 { (0, 1) } else { (1, 0) };
+            let out = if swing == 0 { 1.0 } else { -1.0 };
+            let ground_step = on_ground(v3(sl * 0.62, 0.0, -0.18));
+            let ground_swing = on_ground(v3(sl * 0.40, 0.0, -0.34));
+            let k = smooth(on, 0.10, 0.28);
+            let foot = ground_step + (peg(step) - ground_step) * k + v3(0.0, 0.12 * (k * PI).sin(), 0.0);
+            legs[step] = leg(step, foot);
+            let keyed = track(on, &[(0.40, [-0.25, 0.7, 0.2]), (0.48, [-0.55, 1.1, 0.5]), (0.58, [-0.45, 1.7, 1.25]), (0.70, [0.5, 1.6, 0.9]), (0.80, [1.0, 1.4, 0.5])]);
+            let (w1, w2) = (smooth(on, 0.30, 0.44), smooth(on, 0.72, 0.88));
+            legs[swing] = mix3(mix3(leg(swing, ground_swing), (keyed[0], keyed[1], out * keyed[2]), w1), leg(swing, peg(swing)), w2);
+            lw = 1.0 - smooth(on, 0.88, 1.0);
+            // a hand on the near grip; the other on the seat, then over to its own grip
+            hands[step] = grip(step);
+            let seat = on_bike(v3(sl * 0.05, 1.07, -0.02));
+            hands[swing] = seat + (grip(swing) - seat) * smooth(on, 0.50, 0.74);
+            hw = smooth(on, 0.0, 0.14);
+            let mut g2 = [H_OPEN; 2];
+            g2[step] = H_REINS;
+            if on > 0.7 {
+                g2[swing] = H_REINS;
+            }
+            grips = g2;
+            duck = one(on, &[(0.0, [0.05]), (0.12, [0.3]), (0.48, [0.45]), (0.64, [0.35]), (0.80, [0.25]), (1.0, [rider.duck])]);
+        }
+    }
+    g.legs = Some((legs, [lw, lw]));
+    g.hands = Some((hands.map(|p| rq.inverse() * (p - root)), [hw, hw]));
+    g.grip = grips;
+    g.duck = duck;
+    g
+}
+
+/// How far the bike's suspension gives (metres) as he lands on it, `u` of the way through
+/// getting on or off; over the bars, a little as he pushes on the number board too.
+fn mount_dip(m: Mount, leaving: bool, u: f32) -> f32 {
+    let on = if leaving { 1.0 - u } else { u };
+    let bump = |c: f32, w: f32| (-((on - c) / w).powi(2)).exp();
+    match m {
+        Mount::Front => 0.055 * bump(0.84, 0.06) + 0.02 * bump(0.25, 0.05),
+        _ => 0.035 * bump(0.80, 0.07),
+    }
+}
+
+/// The side stand as drawn: down on the ground (1) or flicked up along the frame (0).
+fn stand_rot(k: f32) -> UnitQuaternion<f32> {
+    blend(rot_z(-1.5) * rot_x(0.15), rot_z(0.3) * rot_x(0.45), k)
+}
+
 impl Render {
     /// The bikes: built, posed, dropped; the lads riding them. Says where the player sits when he
     /// is on one (`Seats::in_car`).
-    fn sync_motos(&mut self, scene: &mut Scene, sim: &Sim, dt: f32) -> Option<((V3, UnitQuaternion<f32>), CarKind, f32)> {
+    fn sync_motos(&mut self, scene: &mut Scene, sim: &Sim, board: Option<BoardView>, dt: f32) -> Option<(Frame, CarKind, f32)> {
         let mut m = std::mem::take(&mut self.motos);
         let cam = sim.cam.pos;
         let mut seen: HashSet<u32> = HashSet::new();
         let mut seat = None;
+        m.board = None;
         for c in sim.cars.iter().filter(|c| c.is_moto()) {
             let near = (c.x - cam.x).hypot(c.z - cam.z);
             if near > VIEW && c.driver != Driver::Player {
@@ -157,26 +345,67 @@ impl Render {
                 }
             }
             let g = m.bikes.get_mut(&c.id).unwrap();
-            let rear = -s.wheels[1].1.x;
-            let frame = moto_frame(c, -rear.abs());
-            set(scene, g.root, frame.0, frame.1);
-            // the bars: turned well over at walking pace, hardly at all at speed
             let v = c.speed();
-            let want_lock = c.steer.clamp(-1.0, 1.0) * 0.55 / (1.0 + v / 4.0);
-            g.lock += (want_lock - g.lock) * (dt * 10.0).min(1.0);
+            let ridden = c.driver != Driver::None && c.down <= 0.0;
+            // a foot down: stopped, the left one; turning tight at walking pace, the inside one
+            let dab = if !ridden {
+                [0.0, 0.0]
+            } else if v < 0.5 {
+                [1.0, 0.0]
+            } else if v < 3.0 && c.lock.abs() > 0.3 {
+                if c.lock > 0.0 { [1.0, 0.0] } else { [0.0, 1.0] }
+            } else {
+                [0.0, 0.0]
+            };
+            for k in 0..2 {
+                g.dab[k] += (dab[k] - g.dab[k]) * (dt * 7.0).min(1.0);
+            }
+            // stopped with a foot down it leans a little onto it, and he slides over to it
+            let still = 1.0 - smooth(v, 0.2, 0.9);
+            let slide = (g.dab[0] - g.dab[1]) * still;
+            let rear = -s.wheels[1].1.x;
+            let mut frame = moto_frame(c, -rear.abs(), c.lean + slide * 0.14);
+            // getting on or off it: the suspension gives as he lands
+            let mine = board.filter(|b| b.car == c.id).and_then(|b| b.moto.map(|(mt, u)| (mt, u, b.leaving, b.stage)));
+            let dip = mine.filter(|x| x.3 != BoardStage::Approach).map_or(0.0, |(mt, u, leaving, _)| mount_dip(mt, leaving, u));
+            frame.0 -= frame.1 * v3(0.0, dip, 0.0);
+            set(scene, g.root, frame.0, frame.1);
+            // the bars: as far round as the bike says (`Car::lock`)
+            g.lock += (c.lock - g.lock) * (dt * 14.0).min(1.0);
             // (the fork turns about the steering axis, upwards; the model's wheels roll forward
-            // with a negative turn about their axles)
+            // with a negative turn about their axles; both stay on the ground as the suspension
+            // gives: the front along the forks)
             let axis = nalgebra::Unit::new_normalize(s.axis);
             scene.node(g.fork).set_rotation(UnitQuaternion::from_axis_angle(&axis, g.lock));
+            scene.node(g.wheels[0]).set_position(s.wheels[0].1 - s.fork_at + s.axis * (dip / s.axis.y.max(0.5)));
+            scene.node(g.wheels[1]).set_position(s.wheels[1].1 + v3(0.0, dip, 0.0));
             for (k, h) in g.wheels.iter().enumerate() {
                 let r = s.wheels[k].1.y.max(0.2);
                 scene.node(*h).set_rotation(rot_z(-(c.odo / r).rem_euclid(2.0 * PI)));
             }
+            // the side stand: down while it stands on it; flicked up when somebody takes it off
+            // it (getting on: once he has hold of it, or over the bars once he is down on it;
+            // getting off, kicked down before he swings off)
+            let down = match mine {
+                Some((mt, u, leaving, stage)) if stage != BoardStage::Approach => {
+                    let on = if leaving { 1.0 - u } else { u };
+                    on < if mt == Mount::Front { 0.84 } else if leaving { 0.75 } else { 0.3 }
+                }
+                _ => !ridden && c.down <= 0.0 && !c.wreck && v < 0.3 && c.held_up < 0.3,
+            };
+            let to = if down { 1.0 } else { 0.0 };
+            g.stand_k += (to - g.stand_k) * (dt * if down { 10.0 } else { 16.0 }).min(1.0);
+            scene.node(g.stand).set_rotation(stand_rot(g.stand_k));
             if c.driver == Driver::Player {
                 seat = Some((frame, CarKind::Moto, g.lock));
+                m.player_dab = (g.dab, slide);
+            }
+            if mine.is_some() {
+                let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &crate::world::road_normal(c.x, c.z, c.upper)).unwrap_or_else(UnitQuaternion::identity);
+                m.board = Some((c.id, frame, (v3(c.x, crate::world::road_y(c.x, c.z, c.upper), c.z), tilt * rot_y(c.h))));
             }
             if let Some((_, d)) = g.rider.as_mut() {
-                let mut gait = rider_gait(&s, frame, g.lock, c.pitch, self.time + c.id as f32);
+                let mut gait = rider_gait(&s, frame, g.lock, c.pitch, self.time + c.id as f32, g.dab, slide);
                 gait.near = near < crate::face::NEAR;
                 pose_human(scene, d, &gait, dt);
             }
@@ -195,14 +424,25 @@ impl Render {
     }
 
     /// The player on a bike: astride it (`rider_gait`), glancing where the camera looks.
-    pub(super) fn player_on_moto(&self, frame: (V3, UnitQuaternion<f32>), lock: f32, pitch: f32) -> Option<Gait> {
+    pub(super) fn player_on_moto(&self, frame: Frame, lock: f32, pitch: f32) -> Option<Gait> {
         let s = self.motos.surf.as_ref()?;
-        Some(rider_gait(s, frame, lock, pitch, self.time))
+        let (dab, slide) = self.motos.player_dab;
+        Some(rider_gait(s, frame, lock, pitch, self.time, dab, slide))
+    }
+
+    /// The player getting on or off a bike (past the walk round to it): `mount_gait`.
+    pub(super) fn player_mount(&self, sim: &Sim, b: &BoardView) -> Option<Gait> {
+        let (mt, u) = b.moto?;
+        let s = self.motos.surf.as_ref()?;
+        let (id, fb, fu) = self.motos.board.filter(|x| x.0 == b.car)?;
+        let c = sim.cars.iter().find(|c| c.id == id)?;
+        let lock = self.motos.bikes.get(&id).map_or(0.0, |g| g.lock);
+        Some(mount_gait(s, fb, fu, mt, b.leaving, b.side, u, crate::math::wrap_angle(sim.player.heading - c.h), lock, self.time))
     }
 }
 
 /// A bike's nodes: the model under the root (a quarter turn, its +x ahead), the fork on its pivot
-/// with the front wheel in it, the back wheel; the plastics in the bike's colour.
+/// with the front wheel in it, the back wheel, the side stand; the plastics in the bike's colour.
 fn build_moto(scene: &mut Scene, s: &MotoSurf, c: &Car) -> MotoGfx {
     let t = s.tex;
     let (plain, paint) = if c.wreck { (Mat::Burnt(t), Mat::Burnt(t)) } else { (Mat::Tex(t), Mat::Tint(t, c.color)) };
@@ -228,5 +468,50 @@ fn build_moto(scene: &mut Scene, s: &MotoSurf, c: &Car) -> MotoGfx {
     let back = mesh_node(scene, vec![(s.wheels[1].0.clone(), plain)], true);
     scene.node(back).set_position(s.wheels[1].1);
     scene.link(back, model);
-    MotoGfx { root, fork, wheels: [front, back], rider: None, lock: 0.0 }
+    let stand = mesh_node(scene, vec![(s.stand.clone(), if c.wreck { Mat::Burnt(t) } else { Mat::Solid })], true);
+    let k = if c.driver == Driver::None && c.down <= 0.0 { 1.0 } else { 0.0 };
+    scene.node(stand).set_position(stand_at()).set_rotation(stand_rot(k));
+    scene.link(stand, model);
+    MotoGfx { root, fork, wheels: [front, back], stand, rider: None, lock: 0.0, stand_k: k, dab: [0.0; 2] }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The leg reaching for a point puts the sole there (thigh `KNEE`, shin `FOOT`), the thigh
+    /// turned out as far as the point is to the side.
+    #[test]
+    fn a_leg_reaches_where_it_is_asked() {
+        for d in [v3(0.0, -0.7, 0.2), v3(0.25, -0.6, -0.1), v3(-0.3, -0.5, 0.3)] {
+            let (th, kn, sp) = leg_ik(d);
+            let knee = rot_z(sp) * rot_x(-th) * v3(0.0, -KNEE, 0.0);
+            let foot = knee + rot_z(sp) * rot_x(-th) * rot_x(kn) * v3(0.0, -FOOT, 0.0);
+            assert!((foot - d).norm() < 0.01, "{d:?}: reached {foot:?}");
+        }
+    }
+
+    /// Getting on from either side, the rider ends exactly as he rides; the two sides are each
+    /// other in a mirror.
+    #[test]
+    fn getting_on_ends_as_he_rides_and_the_sides_are_mirrored() {
+        let s = moto_surf();
+        let f: Frame = (V3::zeros(), UnitQuaternion::identity());
+        let ride = rider_gait(&s, f, 0.0, 0.0, 0.0, [0.0; 2], 0.0);
+        for m in [Mount::Side, Mount::Front] {
+            let g = mount_gait(&s, f, f, m, false, -1.0, 1.0, 0.0, 0.0, 0.0);
+            assert!((g.x - ride.x).abs() < 1e-3 && (g.z - ride.z).abs() < 1e-3 && (g.seat - ride.seat).abs() < 1e-3, "{m:?}: hips");
+            assert!(g.legs.unwrap().1.iter().all(|w| *w < 1e-3), "{m:?}: legs");
+            let (h, rh) = (g.hands.unwrap().0, ride.hands.unwrap().0);
+            assert!((h[0] - rh[0]).norm() < 1e-3 && (h[1] - rh[1]).norm() < 1e-3, "{m:?}: hands {h:?} {rh:?}");
+            assert!((g.duck - ride.duck).abs() < 1e-3);
+        }
+        for u in [0.1, 0.3, 0.5, 0.7] {
+            let l = mount_gait(&s, f, f, Mount::Side, false, -1.0, u, 0.0, 0.0, 0.0);
+            let r = mount_gait(&s, f, f, Mount::Side, false, 1.0, u, 0.0, 0.0, 0.0);
+            assert!((l.x + r.x).abs() < 1e-3 && (l.seat - r.seat).abs() < 1e-3, "at {u}: hips {} {}", l.x, r.x);
+            let (ll, rl) = (l.legs.unwrap().0, r.legs.unwrap().0);
+            assert!((ll[0].0 - rl[1].0).abs() < 1e-3 && (ll[0].1 - rl[1].1).abs() < 1e-3 && (ll[0].2 + rl[1].2).abs() < 1e-3, "at {u}: legs {ll:?} {rl:?}");
+        }
+    }
 }

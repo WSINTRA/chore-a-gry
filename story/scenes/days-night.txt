@@ -16,4 +16,4 @@ draft
 barks
 
 dialogue narrator
-  say dozed narrator "He never did get to his bed that night. Woke at the varder all the same, with the cob looking at him like he'd something to answer for." note "old Abraham, fond; a man who knew where he'd been"
+  say dozed narrator "He never did get to his bed that night. Woke at the {varder} all the same, with the cob looking at him like he'd something to answer for." note "old Abraham, fond; a man who knew where he'd been"

@@ -1,15 +1,23 @@
 //! The scrambler (`CarKind::Moto`, assets/moto.py): how a light two-stroke motocross bike goes.
 //! It is quick off the mark and quick to stop, turns tight at walking pace on the bars and at
-//! speed by leaning into the turn (as far over as the turn asks at that speed, up to `LEAN_MAX`),
+//! speed by leaning into the turn: the lean goes briskly (rate-limited, settling with a little
+//! give) to what the turn asks at that speed, up to `LEAN_MAX`, and the turn follows from the
+//! lean; the bars (`Car::lock`) are as far round as the turn takes, well over at walking pace and
+//! a few degrees at speed. It
 //! lifts its front when it is opened up hard from slow (a little by itself, right up with Shift),
 //! slides its back round on the rear brake (Space), and grass, fields and the moor barely slow it
 //! where a car bogs down (`soft_ground`, `soft_car`). A hard enough knock throws its rider off
 //! (`THROW`: `scramblers.rs`); then it goes down on its side and slides to a stop (`Car::down`),
 //! and is picked up when somebody gets on it. Stood with nobody on it, it leans on its side
 //! stand. Everything else (where it is, what it hits, damage, fire) is a vehicle's as ever
-//! (`sim/cars.rs`).
+//! (`sim/cars.rs`). Getting on and off it: `moto/mount.rs`.
 use super::*;
 
+mod mount;
+pub use mount::*;
+
+/// How fast the player's bars follow the keys (a share of full lock a second; a car's wheel 5).
+pub(crate) const STEER_RATE: f32 = 9.0;
 /// Top speed, m/s (about 68 mph), and the pull off the line, m/s^2.
 pub(crate) const MOTO_MAX: f32 = 30.5;
 pub(crate) const MOTO_ACC: f32 = 13.0;
@@ -25,7 +33,15 @@ pub const THROW: f32 = 7.0;
 /// The tightest it turns on the bars at walking pace (metres of radius), and the most it asks of
 /// its tyres sideways at speed, m/s^2 (on tarmac; grass gives less).
 const TURN_R: f32 = 1.8;
-const GRIP: f32 = 8.6;
+const GRIP: f32 = 10.5;
+/// The lean: how briskly it goes over (its natural frequency, rad/s, and damping: a little give
+/// as it settles) and the fastest it rolls, rad/s.
+const LEAN_W: f32 = 16.0;
+const LEAN_Z: f32 = 0.72;
+const ROLL_RATE: f32 = 6.0;
+/// The bars at full lock, radians (about 33 degrees), and the wheelbase, metres.
+pub const LOCK_MAX: f32 = 0.58;
+const WHEELBASE: f32 = 1.476;
 /// What grass, fields and the moor leave a bike (of its top speed) and take off it (a drag).
 pub const SOFT_MOTO: f32 = 0.92;
 const SOFT_MOTO_DRAG: f32 = 0.10;
@@ -61,6 +77,7 @@ pub(crate) fn ride(c: &mut Car, th: f32, mut vf: f32, mut vl: f32, sand: bool, d
         c.h += c.yaw_rate * dt;
         c.pitch = (c.pitch - dt * 3.0).max(0.0);
         c.lean += (if c.lean < 0.0 { -1.0 } else { 1.0 } * 1.45 - c.lean) * (dt * 6.0).min(1.0);
+        c.lean_v = 0.0;
         return (vf, vl);
     }
     let ridden = c.driver != Driver::None;
@@ -88,23 +105,51 @@ pub(crate) fn ride(c: &mut Car, th: f32, mut vf: f32, mut vl: f32, sand: bool, d
         // the back wheel locked
         vf -= vf.signum() * vf.abs().min(8.5 * dt);
     }
-    // it turns on the bars at walking pace and by leaning at speed: no tighter than the bars
-    // allow, no harder than the tyres hold; up on its back wheel it hardly steers
+    // the turn asked for: on the bars at walking pace (no tighter than they allow), by leaning at
+    // speed (no harder than the tyres hold); up on its back wheel it hardly steers
     let v = vf.abs();
+    let dir = if vf < 0.0 { -1.0 } else { 1.0 };
     let most = (v / TURN_R).min(GRIP * grip / v.max(0.1));
     let up = 1.0 - (c.pitch / WHEELIE_MAX).clamp(0.0, 1.0) * 0.7;
-    let mut want = c.steer * most * if vf < 0.0 { -1.0 } else { 1.0 } * up;
-    if c.hb && v > 4.0 {
-        // the back stepping out round a turn on the rear brake
-        want *= 1.4;
+    let want = c.steer * most * dir * up;
+    // the back stepping out: round a turn on the rear brake, or (the player) opened up on loose
+    // ground
+    let slide = if c.hb && v > 4.0 {
+        1.4
+    } else if (c.soft || sand) && th > 0.7 && v > 4.0 && c.driver == Driver::Player {
+        1.15
+    } else {
+        1.0
+    };
+    // the lean: briskly over to what that turn needs at this speed, with a little give as it
+    // settles (stood with nobody on it, on its side stand, unless somebody holds it up)
+    if !ridden && v < 0.3 {
+        c.lean += (STAND_LEAN * (1.0 - c.held_up) - c.lean) * (8.0 * dt).min(1.0);
+        c.lean_v = 0.0;
+    } else {
+        let lean = (v * want / 9.81).atan().clamp(-LEAN_MAX, LEAN_MAX);
+        let acc = LEAN_W * LEAN_W * (lean - c.lean) - 2.0 * LEAN_Z * LEAN_W * c.lean_v;
+        c.lean_v = (c.lean_v + acc * dt).clamp(-ROLL_RATE, ROLL_RATE);
+        c.lean = (c.lean + c.lean_v * dt).clamp(-LEAN_MAX, LEAN_MAX);
     }
-    c.yaw_rate += (want - c.yaw_rate) * (7.0 * dt).min(1.0);
+    c.held_up = (c.held_up - dt * 3.0).max(0.0);
+    // the turn: as the bars ask at walking pace, from the lean at speed (a lean of `a` at `v`
+    // carries it round at g tan a / v)
+    let w = if vf > 0.0 { smooth01((v - 3.0) / 8.0) } else { 0.0 };
+    let yaw = (want * (1.0 - w) + 9.81 * c.lean.tan() / v.max(0.5) * w) * slide;
+    // (a lad's steering is all or nothing, `scramblers.rs`: his turn follows a little softer, or
+    // he weaves into the goalposts)
+    c.yaw_rate += (yaw - c.yaw_rate) * (if c.driver == Driver::Ai { 7.0 } else { 20.0 } * dt).min(1.0);
     c.h += c.yaw_rate * dt;
     // it holds its line across unless the back is locked or the ground is loose
-    vl *= (-(if c.hb { 2.4 } else if sand { 4.0 } else if c.soft { 7.0 } else { 14.0 }) * dt).exp();
-    // leaned as far over as the turn asks at this speed (a stood bike on its stand)
-    let lean = if !ridden && v < 0.3 { STAND_LEAN } else { (v * c.yaw_rate / 9.81).atan().clamp(-LEAN_MAX, LEAN_MAX) };
-    c.lean += (lean - c.lean) * (6.0 * dt).min(1.0);
+    vl *= (-(if c.hb { 2.4 } else if sand { 4.0 } else if slide > 1.0 { 5.0 } else if c.soft { 7.0 } else { 14.0 }) * dt).exp();
+    // the bars: as far round as the turn takes at this speed (the wheelbase over its radius);
+    // stood, where they are held
+    let turn = (WHEELBASE * c.yaw_rate / slide / if vf < 0.0 { -v.max(0.3) } else { v.max(0.3) }).atan() * 0.85;
+    let held = c.steer * LOCK_MAX;
+    let k = smooth01(v / 0.8);
+    let lock = (held * (1.0 - k) + turn * k).clamp(-LOCK_MAX, LOCK_MAX);
+    c.lock += (lock - c.lock) * (14.0 * dt).min(1.0);
     // its front up: opened up hard from slow it lifts a little by itself; Shift holds it up
     let lift = if ridden && th > 0.85 && v > 0.8 && v < max * 0.75 {
         if c.push {
@@ -220,6 +265,100 @@ mod tests {
         c.driver = Driver::None;
         let v = run(&mut c, 0.0, 0.0, 3.0);
         assert!(v.abs() < 0.1 && c.down >= 1.0 && c.lean.abs() > 1.3, "down: {:.2} m/s, down {:.2}, lean {:.2}", v, c.down, c.lean);
+    }
+
+    /// Rides at `v0` m/s held by the throttle with the stick put hard over (`steer`, reached at
+    /// the player's rate), for `secs`; calls `each` every step with the time and the bike.
+    fn hold(v0: f32, steer: f32, rate: f32, secs: f32, mut each: impl FnMut(f32, &Car) -> bool) -> Car {
+        let mut c = bike(false);
+        c.vz = v0;
+        let (mut vf, mut vl) = (v0, 0.0);
+        let mut t = 0.0;
+        while t < secs {
+            let th = ((v0 - vf) * 2.0).clamp(-0.3, 1.0);
+            c.steer += (steer - c.steer).clamp(-rate * DT, rate * DT);
+            (vf, vl) = ride(&mut c, th, vf, vl, false, DT);
+            let (sh, ch) = (c.h.sin(), c.h.cos());
+            c.vx = sh * vf - ch * vl;
+            c.vz = ch * vf + sh * vl;
+            t += DT;
+            if !each(t, &c) {
+                break;
+            }
+        }
+        c
+    }
+
+    /// The bars turn well over at walking pace and when stood (where they are held), a few
+    /// degrees at speed (it leans instead), the way it turns.
+    #[test]
+    fn the_bars_turn_well_over_slow_and_hardly_at_speed() {
+        let mut stood = bike(false);
+        run(&mut stood, 0.0, 1.0, 0.6);
+        assert!(stood.lock > 0.5 && stood.lock <= LOCK_MAX + 1e-3, "stood: {:.1} deg", stood.lock.to_degrees());
+        let slow = hold(1.4, -1.0, STEER_RATE, 2.0, |_, _| true);
+        assert!(slow.lock < -0.45, "walking pace, right: {:.1} deg", slow.lock.to_degrees());
+        let fast = hold(60.0 / 3.6, 1.0, STEER_RATE, 2.0, |_, _| true);
+        assert!(fast.lock > 0.005 && fast.lock < 0.09, "60 km/h: {:.1} deg", fast.lock.to_degrees());
+    }
+
+    /// At speed the lean goes over quickly (most of the way in a quarter of a second or so, with
+    /// the bars put over at the player's rate), settles with little overshoot, and comes back up
+    /// as quickly when the bars are let go; the turn follows it.
+    #[test]
+    fn the_lean_follows_quickly_and_settles() {
+        let v = 60.0 / 3.6;
+        let settled = hold(v, 1.0, STEER_RATE, 3.0, |_, _| true);
+        let (mut t90, mut most) = (f32::NAN, 0.0f32);
+        hold(v, 1.0, STEER_RATE, 1.5, |t, c| {
+            if t90.is_nan() && c.lean >= settled.lean * 0.9 {
+                t90 = t;
+            }
+            most = most.max(c.lean);
+            true
+        });
+        assert!(t90 < 0.35, "90% of the lean in {t90:.2} s");
+        assert!(most < settled.lean * 1.1, "overshoot: {:.1} against {:.1} deg", most.to_degrees(), settled.lean.to_degrees());
+        assert!((settled.yaw_rate - 9.81 * settled.lean.tan() / settled.speed()).abs() < 0.05, "the turn is the lean's");
+        let lean = settled.lean;
+        let mut c = settled;
+        run(&mut c, 0.2, 0.0, 0.4);
+        assert!(c.lean.abs() < lean * 0.15, "let go: {:.1} deg after 0.4 s", c.lean.to_degrees());
+    }
+
+    /// The handling measured (harness/docs/moto.md): the time to a 45-degree change of heading
+    /// at 20 and 60 km/h, the tightest circle at walking pace and at 30 km/h, and how long the
+    /// lean takes to reach 90% of where it settles at 60 km/h. `cargo test -p chore_core
+    /// --release handling_numbers -- --ignored --nocapture` prints them.
+    #[test]
+    #[ignore]
+    fn handling_numbers() {
+        let rate = STEER_RATE;
+        for kmh in [20.0f32, 60.0] {
+            let mut at = f32::NAN;
+            hold(kmh / 3.6, 1.0, rate, 6.0, |t, c| {
+                if c.h.abs() >= std::f32::consts::FRAC_PI_4 {
+                    at = t;
+                    return false;
+                }
+                true
+            });
+            println!("45 degrees at {kmh} km/h: {at:.2} s");
+        }
+        for kmh in [5.0f32, 30.0] {
+            let c = hold(kmh / 3.6, 1.0, rate, 8.0, |_, _| true);
+            println!("circle at {kmh} km/h: {:.1} m across (lean {:.0} deg)", 2.0 * c.speed() / c.yaw_rate.abs().max(1e-3), c.lean.to_degrees());
+        }
+        let settled = hold(60.0 / 3.6, 1.0, rate, 4.0, |_, _| true).lean;
+        let mut at = f32::NAN;
+        hold(60.0 / 3.6, 1.0, rate, 4.0, |t, c| {
+            if c.lean >= settled * 0.9 {
+                at = t;
+                return false;
+            }
+            true
+        });
+        println!("lean to 90% of {:.0} deg at 60 km/h: {at:.2} s", settled.to_degrees());
     }
 
     /// Off the road is soft (The Green's grass, Hare Ings' pasture); the road is not.

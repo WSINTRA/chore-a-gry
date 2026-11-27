@@ -523,6 +523,10 @@ pub(super) struct Gait {
     pub(super) floor: Option<Floor>,
     /// Each thigh turned out to its side, radians (astride a bike: `render/motos.rs`).
     pub(super) splay: f32,
+    /// MOTO HOOK: each leg (left, right) set outright, (thigh forward, knee bend, thigh turned
+    /// out towards +x), taken over the rest by the weight given: getting on and off a bike, a
+    /// foot put down off its peg (`render/motos.rs`).
+    pub(super) legs: Option<([(f32, f32, f32); 2], [f32; 2])>,
 }
 
 /// How a man on the floor is turned and how high his hips are (`floor_gait`).
@@ -556,7 +560,7 @@ pub(super) fn floor_gait(f: &crate::ragdoll::fall::Fall, left: f32, t: f32) -> G
 impl Gait {
     /// Standing or walking on the ground.
     pub(super) fn on_foot(x: f32, y: f32, z: f32, heading: f32, phase: f32, speed: f32) -> Gait {
-        Gait { x, y, z, heading, phase, speed, aiming: false, elev: 0.0, armed: false, dead: false, look: (0.0, 0.0), t: 0.0, sit: [0.0; 2], seat: 0.0, rise: 0.0, duck: 0.0, hands: None, weapon: 0, drive: 0.0, shrink: 1.0, frame: None, sit_legs: (1.36, 1.28), perf: Default::default(), grip: [crate::gesture::H_RELAXED; 2], near: false, boxing: None, sneak: 0.0, floor: None, splay: 0.0 }
+        Gait { x, y, z, heading, phase, speed, aiming: false, elev: 0.0, armed: false, dead: false, look: (0.0, 0.0), t: 0.0, sit: [0.0; 2], seat: 0.0, rise: 0.0, duck: 0.0, hands: None, weapon: 0, drive: 0.0, shrink: 1.0, frame: None, sit_legs: (1.36, 1.28), perf: Default::default(), grip: [crate::gesture::H_RELAXED; 2], near: false, boxing: None, sneak: 0.0, floor: None, splay: 0.0, legs: None }
     }
 }
 
@@ -906,6 +910,13 @@ fn leg_angles(g: &HumanGfx, p: &Gait, m: &Motion, act: &crate::gesture::Body) ->
         }
         // (astride: the knees out)
         splay[kx] += sx * p.splay;
+        // MOTO HOOK: a leg set outright (on or off a bike, a foot down)
+        if let Some((lg, w)) = p.legs {
+            let w = w[kx];
+            th += (lg[kx].0 - th) * w;
+            kn += (lg[kx].1 - kn) * w;
+            splay[kx] += (lg[kx].2 - splay[kx]) * w;
+        }
         legs[kx] = (th, kn);
         let (a, b) = (-th, -th + kn);
         match &g.trunk {
@@ -1373,7 +1384,7 @@ impl Render {
                     }
                     (RiderState::Reach | RiderState::In, Some(c)) => {
                         let stage = if r.state == RiderState::Reach { BoardStage::Reach } else { BoardStage::In };
-                        board_pose(&mut gait, &BoardView { car: c.id, stage, k: r.k, trap: c.kind == CarKind::Trap, side: -1.0, seat_y: seat_local(c.kind).2 });
+                        board_pose(&mut gait, &BoardView { car: c.id, stage, k: r.k, trap: c.kind == CarKind::Trap, side: -1.0, seat_y: seat_local(c.kind).2, moto: None, leaving: false });
                     }
                     _ => {}
                 }
@@ -1518,6 +1529,11 @@ impl Render {
             gait.grip = [crate::gesture::H_REINS; 2];
             gait.perf = Perform { gesture: 0, pose: 0, ..sim.player.perf };
             gait.near = self.cam_near(frame.0);
+            pose_human(scene, &mut self.player, &gait, dt);
+        } else if let Some(mut gait) = board.filter(|b| b.moto.is_some() && b.stage != BoardStage::Approach && p.rag.is_none() && p.car.is_none()).and_then(|b| self.player_mount(sim, &b)) {
+            // MOTO HOOK: getting on or off a bike, past the walk round to it (`render/motos.rs`)
+            gait.perf = Perform { gesture: 0, pose: 0, hands: [0; 2], ..sim.player.perf };
+            gait.near = self.cam_near(v3(p.x, p.y, p.z));
             pose_human(scene, &mut self.player, &gait, dt);
         } else if p.car.is_none() {
             match p.rag.as_ref() {
