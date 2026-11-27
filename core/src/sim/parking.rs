@@ -289,6 +289,10 @@ pub(crate) fn edge_spots(e: u32) -> Vec<KerbSpot> {
     let c = ed.class;
     let mut out = vec![];
     let Some(off) = kerb_off(c) else { return out };
+    // (nobody lives on an unadopted estate road yet)
+    if ed.unadopted {
+        return out;
+    }
     let run = ed.len - ed.ta - ed.tb;
     // clear of the corners: the yellow lines on the streets and main roads, a little less on a
     // terrace (where nobody minds the Highway Code)

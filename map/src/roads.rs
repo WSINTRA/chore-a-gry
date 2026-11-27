@@ -377,6 +377,10 @@ pub struct Edge {
     pub name: u16,
     /// Traffic runs from `a` to `b` only.
     pub oneway: bool,
+    /// A developer's estate road not yet adopted by the council (`unadopted`): only the binder
+    /// course laid, its ironwork standing proud of it, no lines, lamp columns without their
+    /// heads, nobody parked at the kerb and no traffic; it ends in a turning head.
+    pub unadopted: bool,
     /// Made by a generator, not drawn in `network.txt`.
     pub gen: bool,
     /// Centre line from node `a` to node `b`, a point every four metres or so.

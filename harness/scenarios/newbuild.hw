@@ -1,0 +1,79 @@
+# Duck Pond Meadow: Harker Properties' estate building on Whinney Ings, the field inside Garth Road's
+# curve between Whinney Gill and Pigeon Bank Allotments (harness/tasks/building-site.md). Every shot
+# the tasks name, at noon unless a time is given; the player is stood at each viewpoint first so
+# that it is loaded.
+hud off
+time 13
+# --- from Garth Road: the Ings Road corner down the road front, and across the road at the gate
+tp -95 175 0
+wait 4
+photo -95 1.7 175 -60 2 260
+wait 3
+shot newbuild-from-garth-road
+tp -140 245 0
+wait 4
+photo -140 1.7 245 -110 2 258
+wait 3
+shot newbuild-gate
+tp -128 275 0
+wait 4
+photo -128 1.7 275 -100 3 262
+wait 3
+shot newbuild-show-homes
+# --- high over the allotments, and from them
+tp -150 330 0
+wait 4
+photo -150 14 330 20 0 240
+wait 3
+shot newbuild-over-the-site
+tp -115 340 0
+wait 4
+photo -115 1.7 340 -60 3 260
+wait 3
+shot newbuild-from-the-allotments
+# --- from the Coast Road and from the Fair Field
+tp 88 240 0
+wait 4
+photo 88 1.7 240 0 3 250
+wait 3
+shot newbuild-from-the-coast-road
+tp -290 420 0
+wait 4
+photo -290 2 420 -40 4 250
+wait 3
+shot newbuild-from-the-fair
+# --- inside: down Meadow Way, and the plots in a row
+tp -100 254 0
+wait 4
+photo -100 1.7 254 40 1 245
+wait 3
+shot newbuild-road
+tp -40 280 0
+wait 4
+photo -40 6 280 -10 3 240
+wait 3
+shot newbuild-plots
+# --- after dark: the gate and the compound (north of the gate, towards the gill); dusk from the
+# allotments
+tp -140 245 0
+wait 4
+time 23
+photo -140 1.7 245 -105 2 225
+wait 3
+shot newbuild-night
+tp -115 340 0
+wait 4
+time 21.3
+photo -115 1.7 340 -60 3 260
+wait 3
+shot newbuild-dusk
+photo off
+# --- the big map, stood at the gate
+time 13
+tp -115 252 0
+wait 2
+hud on
+map big
+wait 1
+shot newbuild-overview
+map small
