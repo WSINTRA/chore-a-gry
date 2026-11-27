@@ -65,6 +65,8 @@ const slots = () => { try { return JSON.parse(store.get(SLOTS_KEY) || '{}') } ca
 // the `dev` panel: the answer to `story list`
 export function panel(j) {
   if (!ON) return
+  // (another scene under way: its stages shown, the rest hidden, whatever was toggled before)
+  if (list && list.scene !== j.scene) toggled.clear()
   list = j
   if (isOpen) draw()
 }
