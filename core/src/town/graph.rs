@@ -13,6 +13,7 @@ use crate::roads::hill::Cover;
 use std::fmt::Write;
 use crate::grid::{CELL, cell_of, road_x, road_z};
 use crate::math::{Rng, hash, smooth01};
+use super::layers::{self, Layer};
 
 /// Height of a carriageway's skin above the graded ground under it, and of paint above that.
 const SKIN: f32 = 0.04;
@@ -913,6 +914,7 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
         let town = in_town(n, mid);
         let bare = unmarked(a.s) || unmarked(b.s);
         let dash = |period: f32, on: f32| !bare && ((a.s + b.s) * 0.5).rem_euclid(period) < on;
+        layers::mark(g, Layer::Carriageway);
         match c {
             Class::Dual => {
                 // (on a bridge the reservation and the verges are concrete)
@@ -921,7 +923,9 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
                 for s in [-1.0f32, 1.0] {
                     g.ribbon(T_TARMAC, a, b, (s * med).min(s * half), (s * med).max(s * half), SKIN);
                     g.kerb(a, b, s * med, 0.16);
+                    layers::mark(g, Layer::Pavements);
                     g.ribbon(green, a, b, (s * half).min(s * (half + verge)), (s * half).max(s * (half + verge)), 0.03);
+                    layers::mark(g, Layer::Carriageway);
                     // edge lines and lane dashes
                     for o in [med + 0.35, half - 0.35] {
                         g.stripe(WHITE, a, b, s * o - 0.07, s * o + 0.07);
@@ -942,6 +946,7 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
             _ => {
                 g.ribbon(T_TARMAC, a, b, -half, half, SKIN);
                 let paved = pave > 0.0 && (town || !matches!(c, Class::A));
+                layers::mark(g, Layer::Pavements);
                 for s in [-1.0f32, 1.0] {
                     let (k0, k1, k2) = (s * half, s * (half + verge), s * (half + verge + pave));
                     if verge > 0.0 {
@@ -961,6 +966,7 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
                         g.skirt(a, b, k2, PAVE_Y + SKIN);
                     }
                 }
+                layers::mark(g, Layer::Carriageway);
                 match c {
                     Class::A => {
                         if dash(9.0, 6.0) {
@@ -1009,6 +1015,7 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
     if secs.len() < 2 {
         return;
     }
+    layers::mark(g, Layer::Carriageway);
     let sec_at = |s: f32| {
         let (p, d) = ed.at(s);
         Sec { p, l: left(d), y: gr.profile(n, e, s), s }
@@ -1063,6 +1070,7 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
                 g.stripe(0xeeeeea, &sa, &sb, o, o + 0.6);
                 o += 1.2;
             }
+            layers::mark(g, Layer::Furniture);
             for s in [-1.0f32, 1.0] {
                 let p = add(sa.p, mul(sa.l, s * (half + 0.7)));
                 g.belisha(p[0], p[1]);
@@ -1086,9 +1094,11 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
         if !inside(x0, z0, m.p) {
             continue;
         }
+        layers::mark(g, Layer::Carriageway);
         for o in [half - 2.7, half - 0.3] {
             g.stripe(YELLOW, &sa, &sb, side * o - 0.06, side * o + 0.06);
         }
+        layers::mark(g, Layer::Furniture);
         let pave = c.verge() + c.pavement();
         let p = add(m.p, mul(m.l, side * (half + c.verge() + (pave - c.verge()).max(2.6) * 0.65)));
         // the shelter's open front (local -z) looks at the road
@@ -1107,6 +1117,7 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
     if zebra {
         keep.push((zs - 12.0, zs + 12.0));
     }
+    layers::mark(g, Layer::Furniture);
     super::furniture::edge(g, n, gr, e, x0, z0, zebra.then_some(zs), &keep);
     if !town_class && c != Class::A {
         return;
@@ -1280,6 +1291,7 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
         let a = k as f32 * TAU / steps as f32;
         [c[0] + a.cos() * r, c[1] + a.sin() * r]
     };
+    layers::mark(g, Layer::Carriageway);
     match nd.kind {
         NodeKind::Roundabout => {
             let (r, ri) = (nd.r + 0.4, (nd.r - 7.5).max(2.0));
@@ -1299,7 +1311,9 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
                 let _ = m;
                 let open = arms.iter().any(|(p, _, cl)| dist(*p, ring(r, k, steps)) < cl.corridor() + 2.5 || dist(*p, ring(r, k + 1, steps)) < cl.corridor() + 2.5);
                 if !open && town {
+                    layers::mark(g, Layer::Pavements);
                     g.patch(T_PAVE, [ring(r, k, steps), ring(r + 2.4, k, steps), ring(r + 2.4, k + 1, steps), ring(r, k + 1, steps)], y + PAVE_Y + SKIN);
+                    layers::mark(g, Layer::Carriageway);
                 }
             }
             // paint: a white line round the island's kerb, and a broken one round the outside
@@ -1321,6 +1335,7 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
             }
             // on the island, facing each road in: a board of white chevrons on black, pointing
             // the way the traffic goes round, and a lamp in the middle
+            layers::mark(g, Layer::Furniture);
             if ri > 4.0 {
                 for (p, d, cl) in &arms {
                     if !cl.traffic() {
@@ -1364,6 +1379,7 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
                 let ed = &n.edges[e as usize];
                 let cut = head_cut(nd.r, cl).min(ed.len * 0.45);
                 let ys = gr.profile(n, e, if at_b { ed.len - cut } else { cut });
+                layers::mark(g, Layer::Pavements);
                 head_kerb(g, c, d, cl, nd.r, y, (ys, ys));
             }
         }
@@ -1375,6 +1391,7 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
                 let (p, d) = ed.at(s);
                 // (the way on past the end)
                 let d = if at_b { d } else { mul(d, -1.0) };
+                layers::mark(g, Layer::Pavements);
                 end_kerb(g, p, d, ed.class, gr.profile(n, e, s));
             }
         }
@@ -1479,6 +1496,7 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
                     g.tri_y(mid_tex, [b0, a1, b1]);
                 }
             }
+            layers::mark(g, Layer::Pavements);
             for (kerb, back, paved) in &corners {
                 if !*paved {
                     // a grass verge round the corner (V6: nothing was drawn there, and the ground
@@ -1514,6 +1532,7 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
                 }
             }
             let y = mid;
+            layers::mark(g, Layer::Carriageway);
             // where slip roads leave or join a dual carriageway, its central reservation, its
             // kerbs and the lines along it run on through (V6: the reservation stopped either
             // side and the junction was a shapeless unmarked apron)
@@ -1553,6 +1572,7 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
                 }
                 NodeKind::Signals => {
                     // the signal heads, railings and controller of `town/furniture.rs`
+                    layers::mark(g, Layer::Furniture);
                     super::furniture::signals(g, &arms);
                     // (or, with the models switched off, the stand-in head on a pole at the left
                     // of each approach)
@@ -3111,6 +3131,12 @@ pub(crate) fn ground_squares(p: &mut Parts, ci: i32, cj: i32) {
     }
 }
 
+/// The layer a plot is built in (`layers`): the plots', or its named place's site's.
+fn plot_layer(n: &'static Net, i: u32) -> Layer {
+    let p = &n.plots[i as usize];
+    if p.kind == PlotKind::Place { Layer::Site(&n.layout.places[p.place as usize].kind) } else { Layer::Plots }
+}
+
 pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
     let n = roads::net();
     let gr = ground::ground();
@@ -3118,6 +3144,7 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
     let (cx, cz) = block_center(ci, cj);
     let kind = cell_kind(ci, cj);
     let mut g = new_gen(ci, cj, kind);
+    layers::mark(&g, Layer::Ground);
     if kind == CellKind::Sea {
         return (g.c, g.p);
     }
@@ -3131,19 +3158,25 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
             node_surface(&mut g, n, gr, ni);
         }
     }
+    layers::mark(&g, Layer::Structures);
     rails(&mut g, n, x0, z0);
     lxing::build(&mut g, n, gr, x0, z0);
     quay_walls(&mut g, n, x0, z0);
     bridges(&mut g, n, gr, x0, z0);
     beck_bridges(&mut g, n, gr, x0, z0);
     viaducts(&mut g, n, gr, x0, z0);
+    layers::mark(&g, Layer::Furniture);
     signs::tile_signs(&mut g, x0, z0);
+    layers::mark(&g, Layer::Site("farm"));
     super::farm::boards(&mut g, n, x0, z0);
     // the old seafront along the Front: promenade, railings, sands, huts, the pier
     if ci == 5 && promenade(cj) {
+        layers::mark(&g, Layer::Front);
         gen_beach(&mut g, ci, cj, cz);
     }
+    layers::mark(&g, Layer::Areas);
     areas(&mut g, n, x0, z0);
+    layers::mark(&g, Layer::Country);
     country(&mut g, n, gr, x0, z0);
     super::quarry::build(&mut g, n, x0, z0);
     // the soft clocks in their clearing, and the deer track to it (`town/clocks.rs`)
@@ -3152,13 +3185,16 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
     // so those of the neighbours' plots that reach over the edge are worked out here too
     let own: Vec<u32> = n.plots_in(x0, z0, x0 + CELL, z0 + CELL);
     for &i in &own {
+        layers::mark(&g, plot_layer(n, i));
         build_plot(&mut g, n, i);
     }
     for (k, pl) in n.layout.places.iter().enumerate() {
         if pl.half == 0.0 && inside(x0, z0, [pl.x, pl.z]) {
+            layers::mark(&g, Layer::Site(&pl.kind));
             build_spot(&mut g, n, k);
         }
     }
+    layers::mark(&g, Layer::Country);
     for (p, _) in verge_horses() {
         if inside(x0, z0, *p) {
             g.tethered(p[0], p[1]);
@@ -3166,8 +3202,10 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
     }
     // the docks on the staithe: Mallone's warehouse, inside and out (`town/docks.rs`)
     if crate::docks::origin().is_some_and(|o| inside(x0, z0, [o.0, o.1])) {
+        layers::mark(&g, Layer::Site("docks"));
         docks::build(&mut g);
     }
+    layers::raw(false, &g.c);
     keep_own(&mut g.c, x0, z0);
     let mut scratch = new_gen(ci, cj, kind);
     for i in n.plots_in(x0 - 48.0, z0 - 48.0, x0 + CELL + 48.0, z0 + CELL + 48.0) {
@@ -3178,16 +3216,19 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
         if own.contains(&i) || c[0] < x0 - reach || c[0] > x0 + CELL + reach || c[1] < z0 - reach || c[1] > z0 + CELL + reach {
             continue;
         }
+        layers::reach(&scratch, plot_layer(n, i));
         build_plot(&mut scratch, n, i);
         scratch.p = Parts::default();
     }
     // (and a farm next door, whose farmstead reaches over: `town/farm.rs`)
     for (k, pl) in n.layout.places.iter().enumerate() {
         if pl.kind == "farm" && !inside(x0, z0, [pl.x, pl.z]) && pl.x > x0 - 60.0 && pl.x < x0 + CELL + 60.0 && pl.z > z0 - 60.0 && pl.z < z0 + CELL + 60.0 {
+            layers::reach(&scratch, Layer::Site("farm"));
             build_spot(&mut scratch, n, k);
             scratch.p = Parts::default();
         }
     }
+    layers::raw(true, &scratch.c);
     keep_own(&mut scratch.c, x0, z0);
     g.c.colliders.append(&mut scratch.c.colliders);
     g.c.obbs.append(&mut scratch.c.obbs);

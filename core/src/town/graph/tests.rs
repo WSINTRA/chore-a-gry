@@ -4,8 +4,10 @@
 //! the millimetre and directions and texture coordinates to a thousandth, so the hashes do not
 //! hang on the last bit of a float.
 use crate::meshgen::{Geo, Parts};
+use crate::town::layers::rec::{geos, lens, record, Buf, Mark};
+use crate::town::layers::Layer;
 use crate::town::{far_cell, gen_cell};
-use crate::world::Cell;
+use crate::world::{Cell, Collider, Obb};
 
 /// FNV-1a, fed quantised numbers.
 pub(crate) struct Hash(pub(crate) u64);
@@ -72,58 +74,282 @@ impl Hash {
             self.geo(g);
         }
         for l in &p.lights {
-            self.bytes(format!("{:?}", l.kind).as_bytes());
-            [l.pos.x, l.pos.y, l.pos.z].map(|x| self.m(x));
-            [l.dir.x, l.dir.y, l.dir.z, l.power].map(|x| self.k(x));
-            self.n(l.color as i64);
+            self.light(l);
         }
         // (nothing for a tile without sliding doors either)
         for s in &p.sliders {
-            self.bytes(b"slider");
-            self.parts(&s.leaf);
-            [s.at.x, s.at.y, s.at.z, s.travel, s.sense.x, s.sense.y, s.sense.z].map(|x| self.m(x));
-            [s.dir.x, s.dir.z].map(|x| self.k(x));
+            self.slider(s);
         }
     }
     pub(crate) fn cell(&mut self, c: &Cell) {
         self.bytes(format!("{:?}", c.kind).as_bytes());
-        for o in &c.colliders {
-            [o.min_x, o.max_x, o.min_z, o.max_z, o.h].map(|x| self.m(x));
-            self.n(o.los as i64);
+        c.colliders.iter().for_each(|o| self.collider(o));
+        c.obbs.iter().for_each(|o| self.obb(o));
+        c.props.iter().for_each(|p| self.prop(p));
+        c.parked.iter().for_each(|p| self.parked(p));
+        c.pickups.iter().for_each(|p| self.pickup(p));
+        c.horses.iter().for_each(|h| self.horse(h));
+        c.sheep.iter().for_each(|s| self.sheep(s));
+        c.coursing.iter().for_each(|s| self.coursing(s));
+    }
+    /// The vertices `v` and triangles `t` of a geometry: its share of a layer (`layer_hashes`),
+    /// the triangles' corners counted from the first of those vertices, so that what other
+    /// layers put in the same buffer before it does not move it.
+    fn geo_part(&mut self, g: &Geo, v: std::ops::Range<usize>, t: std::ops::Range<usize>) {
+        self.n(v.len() as i64);
+        self.n(t.len() as i64);
+        for v in &g.v[v.clone()] {
+            let (p, t, n) = (v.position, v.tex_coord, v.normal);
+            [p.x, p.y, p.z].map(|x| self.m(x));
+            [t.x, t.y, n.x, n.y, n.z].map(|x| self.k(x));
         }
-        for o in &c.obbs {
-            [o.cx, o.cz, o.hx, o.hz, o.h].map(|x| self.m(x));
-            [o.ax, o.az].map(|x| self.k(x));
-            self.n(o.los as i64);
-        }
-        for p in &c.props {
-            self.bytes(format!("{:?}", p.kind).as_bytes());
-            [p.x, p.z].map(|x| self.m(x));
-            self.k(p.yaw);
-            self.n(p.color as i64);
-        }
-        for &(x, z, h) in &c.parked {
-            [x, z].map(|x| self.m(x));
-            self.k(h);
-        }
-        for &(x, z) in &c.pickups {
-            [x, z].map(|x| self.m(x));
-        }
-        for h in &c.horses {
-            [h.x, h.z, h.roam].map(|x| self.m(x));
-            [h.yaw, h.scale].map(|x| self.k(x));
-            self.n(h.coat as i64 | (h.marks.0 as i64) << 8);
-        }
-        for s in &c.sheep {
-            [s.x, s.z].map(|x| self.m(x));
-            [s.yaw, s.scale].map(|x| self.k(x));
-            self.n(s.coat as i64);
-        }
-        for s in &c.coursing {
-            [s.x, s.z, s.len, s.half].map(|x| self.m(x));
-            self.k(s.yaw);
+        for t in &g.t[t] {
+            t.0.map(|i| self.n(i as i64 - v.start as i64));
         }
     }
+    fn light(&mut self, l: &crate::gfx::Light) {
+        self.bytes(format!("{:?}", l.kind).as_bytes());
+        [l.pos.x, l.pos.y, l.pos.z].map(|x| self.m(x));
+        [l.dir.x, l.dir.y, l.dir.z, l.power].map(|x| self.k(x));
+        self.n(l.color as i64);
+    }
+    fn slider(&mut self, s: &crate::meshgen::Slider) {
+        self.bytes(b"slider");
+        self.parts(&s.leaf);
+        [s.at.x, s.at.y, s.at.z, s.travel, s.sense.x, s.sense.y, s.sense.z].map(|x| self.m(x));
+        [s.dir.x, s.dir.z].map(|x| self.k(x));
+    }
+    fn collider(&mut self, o: &Collider) {
+        [o.min_x, o.max_x, o.min_z, o.max_z, o.h].map(|x| self.m(x));
+        self.n(o.los as i64);
+    }
+    fn obb(&mut self, o: &Obb) {
+        [o.cx, o.cz, o.hx, o.hz, o.h].map(|x| self.m(x));
+        [o.ax, o.az].map(|x| self.k(x));
+        self.n(o.los as i64);
+    }
+    fn prop(&mut self, p: &crate::world::PropSpawn) {
+        self.bytes(format!("{:?}", p.kind).as_bytes());
+        [p.x, p.z].map(|x| self.m(x));
+        self.k(p.yaw);
+        self.n(p.color as i64);
+    }
+    fn parked(&mut self, &(x, z, h): &(f32, f32, f32)) {
+        [x, z].map(|x| self.m(x));
+        self.k(h);
+    }
+    fn pickup(&mut self, &(x, z): &(f32, f32)) {
+        [x, z].map(|x| self.m(x));
+    }
+    fn horse(&mut self, h: &crate::world::HorseSpot) {
+        [h.x, h.z, h.roam].map(|x| self.m(x));
+        [h.yaw, h.scale].map(|x| self.k(x));
+        self.n(h.coat as i64 | (h.marks.0 as i64) << 8);
+    }
+    fn sheep(&mut self, s: &crate::world::SheepSpot) {
+        [s.x, s.z].map(|x| self.m(x));
+        [s.yaw, s.scale].map(|x| self.k(x));
+        self.n(s.coat as i64);
+    }
+    fn coursing(&mut self, s: &crate::world::CourseSpot) {
+        [s.x, s.z, s.len, s.half].map(|x| self.m(x));
+        self.k(s.yaw);
+    }
+    /// A buffer's name in a layer's hash. A texture goes in by its slot number (`tex::T_*`):
+    /// when the textures have names (M8 in `docs/MAINTENANCE_REVIEW.md`), hash the name here, so
+    /// that renumbering the slots moves no layer.
+    fn buf(&mut self, b: &Buf) {
+        self.bytes(format!("{b:?}").as_bytes());
+    }
+}
+
+/// The far stand-in of a tile (`far_cell`), hashed.
+fn far_hash(ci: i32, cj: i32) -> u64 {
+    let far = far_cell(ci, cj);
+    let mut f = Hash(0xcbf2_9ce4_8422_2325);
+    for g in [&far.hard, &far.soft, &far.lit, &far.lit_soft] {
+        f.geo(g);
+    }
+    f.n(far.inner as i64);
+    f.n(far.verge as i64);
+    f.0
+}
+
+/// Builds the tile (`ci`, `cj`) and hashes each of its layers on its own (`town/layers.rs`): what
+/// it put in every buffer while it drew in that layer, and what of that `keep_own` kept (with the
+/// solid things of the neighbours' plots and farms that reach over, under their own layers), the
+/// far stand-in as the layer `far`. A layer with nothing in it has no line. Also the tile's whole
+/// near hash as it was before the layers (`Hash::cell` and `Hash::parts`).
+pub(crate) fn layer_hashes(ci: i32, cj: i32) -> (Vec<(String, u64)>, u64) {
+    let ((cell, parts), rec) = record(|| gen_cell(ci, cj));
+    let mut whole = Hash(0xcbf2_9ce4_8422_2325);
+    whole.cell(&cell);
+    whole.parts(&parts);
+    let (x0, z0) = (crate::grid::road_x(ci), crate::grid::road_z(cj));
+    let mut hs: std::collections::BTreeMap<Layer, (Hash, Option<Buf>)> = Default::default();
+    let mut put = |l: Layer, b: &Buf, f: &mut dyn FnMut(&mut Hash)| {
+        let (h, last) = hs.entry(l).or_insert((Hash(0xcbf2_9ce4_8422_2325), None));
+        if last.as_ref() != Some(b) {
+            h.buf(b);
+            *last = Some(b.clone());
+        }
+        f(h);
+    };
+    put(Layer::Ground, &Buf::Solid, &mut |h| h.bytes(format!("{:?}", cell.kind).as_bytes()));
+    // the tile's own builder: from each mark to the next, and to the end
+    let marks: Vec<&Mark> = rec.marks.iter().filter(|m| !m.reach).collect();
+    assert!(marks.first().is_some_and(|m| m.layer == Layer::Ground && m.lens.values().all(|l| *l == (0, 0))), "something was drawn before the first layer's mark");
+    let (raw_colliders, raw_obbs) = rec.raw[0].clone().unwrap_or_default();
+    let mut end = lens(&cell, &parts);
+    end.insert(Buf::Colliders, (raw_colliders.len(), raw_colliders.len()));
+    end.insert(Buf::Obbs, (raw_obbs.len(), raw_obbs.len()));
+    let geos = geos(&parts);
+    let blank = || crate::town::new_gen(ci, cj, cell.kind).c;
+    let (mut kept_c, mut kept_o) = (Hash(0), Hash(0));
+    for (b, &(v1, t1)) in &end {
+        for (i, m) in marks.iter().enumerate() {
+            let (v0, t0) = m.lens.get(b).copied().unwrap_or((0, 0));
+            let (va, ta) = marks.get(i + 1).map_or((v1, t1), |n| n.lens.get(b).copied().unwrap_or((0, 0)));
+            if va == v0 && ta == t0 {
+                continue;
+            }
+            assert!(va >= v0 && ta >= t0, "{b:?} shrank in layer {:?}", m.layer);
+            let mut f: Box<dyn FnMut(&mut Hash)> = match b {
+                Buf::Lights => Box::new(|h: &mut Hash| parts.lights[v0..va].iter().for_each(|l| h.light(l))),
+                Buf::Sliders => Box::new(|h: &mut Hash| parts.sliders[v0..va].iter().for_each(|s| h.slider(s))),
+                Buf::Colliders | Buf::Obbs => {
+                    let mut c = blank();
+                    if *b == Buf::Colliders {
+                        c.colliders = raw_colliders[v0..va].to_vec();
+                    } else {
+                        c.obbs = raw_obbs[v0..va].to_vec();
+                    }
+                    super::keep_own(&mut c, x0, z0);
+                    c.colliders.iter().for_each(|o| kept_c.collider(o));
+                    c.obbs.iter().for_each(|o| kept_o.obb(o));
+                    if c.colliders.is_empty() && c.obbs.is_empty() {
+                        continue;
+                    }
+                    Box::new(move |h: &mut Hash| {
+                        c.colliders.iter().for_each(|o| h.collider(o));
+                        c.obbs.iter().for_each(|o| h.obb(o));
+                    })
+                }
+                Buf::Props => Box::new(|h: &mut Hash| cell.props[v0..va].iter().for_each(|p| h.prop(p))),
+                Buf::Parked => Box::new(|h: &mut Hash| cell.parked[v0..va].iter().for_each(|p| h.parked(p))),
+                Buf::Pickups => Box::new(|h: &mut Hash| cell.pickups[v0..va].iter().for_each(|p| h.pickup(p))),
+                Buf::Horses => Box::new(|h: &mut Hash| cell.horses[v0..va].iter().for_each(|p| h.horse(p))),
+                Buf::Sheep => Box::new(|h: &mut Hash| cell.sheep[v0..va].iter().for_each(|p| h.sheep(p))),
+                Buf::Coursing => Box::new(|h: &mut Hash| cell.coursing[v0..va].iter().for_each(|p| h.coursing(p))),
+                _ => {
+                    let g = geos.iter().find(|(k, _)| k == b).unwrap().1;
+                    Box::new(move |h: &mut Hash| h.geo_part(g, v0..va, t0..ta))
+                }
+            };
+            put(m.layer, b, &mut *f);
+        }
+    }
+    // the neighbours' reach: their solid things, by the layers they were built in
+    let reach: Vec<&Mark> = rec.marks.iter().filter(|m| m.reach).collect();
+    let (rc, ro) = rec.raw[1].clone().unwrap_or_default();
+    for (b, len) in [(Buf::Colliders, rc.len()), (Buf::Obbs, ro.len())] {
+        for (i, m) in reach.iter().enumerate() {
+            let s0 = m.lens.get(&b).map_or(0, |l| l.0);
+            let s1 = reach.get(i + 1).map_or(len, |n| n.lens.get(&b).map_or(0, |l| l.0));
+            let mut c = blank();
+            if b == Buf::Colliders {
+                c.colliders = rc[s0..s1].to_vec();
+            } else {
+                c.obbs = ro[s0..s1].to_vec();
+            }
+            super::keep_own(&mut c, x0, z0);
+            c.colliders.iter().for_each(|o| kept_c.collider(o));
+            c.obbs.iter().for_each(|o| kept_o.obb(o));
+            if c.colliders.is_empty() && c.obbs.is_empty() {
+                continue;
+            }
+            put(m.layer, &b, &mut |h| {
+                h.bytes(b"reach");
+                c.colliders.iter().for_each(|o| h.collider(o));
+                c.obbs.iter().for_each(|o| h.obb(o));
+            });
+        }
+    }
+    // (the layers' shares of the solid things are the tile's, in order)
+    let (mut all_c, mut all_o) = (Hash(0), Hash(0));
+    cell.colliders.iter().for_each(|o| all_c.collider(o));
+    cell.obbs.iter().for_each(|o| all_o.obb(o));
+    assert!(kept_c.0 == all_c.0 && kept_o.0 == all_o.0, "the layers' solid things are not the tile's");
+    // (a geometry's texture-coordinate fix, should one ever be left set, with the ground)
+    for (b, g) in &geos {
+        if let Some((u, v)) = g.uv_fix {
+            put(Layer::Ground, b, &mut |h| {
+                h.k(u);
+                h.k(v);
+            });
+        }
+    }
+    let mut out: Vec<(String, u64)> = hs.into_iter().map(|(l, (h, _))| (l.name(), h.0)).collect();
+    out.push(("far".into(), far_hash(ci, cj)));
+    (out, whole.0)
+}
+
+/// Each tile's layers (the cell a point is in, `grid::cell_of`, so that a tile follows the map
+/// when the network is edited): (tile, layer, hash), and the tiles' whole near hashes.
+pub(crate) fn tile_layers(tiles: &[(&'static str, f32, f32)]) -> (Vec<(&'static str, String, u64)>, Vec<(&'static str, u64)>) {
+    std::thread::scope(|sc| {
+        let hs: Vec<_> = tiles
+            .iter()
+            .map(|&(name, x, z)| {
+                sc.spawn(move || {
+                    let (ci, cj) = crate::grid::cell_of(x, z);
+                    (name, layer_hashes(ci, cj))
+                })
+            })
+            .collect();
+        let mut rows = vec![];
+        let mut whole = vec![];
+        for h in hs {
+            let (name, (ls, w)) = h.join().unwrap();
+            rows.extend(ls.into_iter().map(|(l, v)| (name, l, v)));
+            whole.push((name, w));
+        }
+        (rows, whole)
+    })
+}
+
+/// Compares each tile's layers with the golden ones and names the layers that changed, came or
+/// went, by tile; with `TILE_GOLDEN` set, prints the table to paste (each entry on two lines, so
+/// that branches changing different layers of a tile, or different tiles, merge cleanly).
+pub(crate) fn check_layers(got: &[(&str, String, u64)], golden: &[(&str, &str, u64)]) {
+    if std::env::var("TILE_GOLDEN").is_ok() {
+        println!("const GOLDEN: &[(&str, &str, u64)] = &[");
+        for (name, l, h) in got {
+            println!("    ({name:?}, {l:?},\n        0x{h:016x}),");
+        }
+        println!("];");
+    }
+    let mut moved: Vec<(&str, String)> = vec![];
+    for (name, l, h) in got {
+        match golden.iter().find(|g| g.0 == *name && g.1 == l) {
+            Some(g) if g.2 == *h => {}
+            Some(_) => moved.push((name, format!("{l} changed"))),
+            None => moved.push((name, format!("{l} is new"))),
+        }
+    }
+    for g in golden {
+        if !got.iter().any(|(n, l, _)| *n == g.0 && l == g.1) {
+            moved.push((g.0, format!("{} is gone", g.1)));
+        }
+    }
+    let mut report = String::new();
+    for (name, _) in &moved {
+        if !report.contains(&format!("{name}: ")) {
+            let ls: Vec<&str> = moved.iter().filter(|m| m.0 == *name).map(|m| m.1.as_str()).collect();
+            report += &format!("\n  {name}: {}", ls.join(", "));
+        }
+    }
+    assert!(moved.is_empty(), "tiles built differently, by layer:{report}\n(update GOLDEN, when that is meant, from `TILE_GOLDEN=1 cargo test -p chore_core --release golden_ -- --nocapture`)");
 }
 
 /// Builds each tile (the cell a point is in, `grid::cell_of`, so that a tile follows the map
@@ -216,6 +442,181 @@ const GOLDEN: &[(&str, u64, u64)] = &[
 #[test]
 fn every_golden_tile_of_the_streets_is_built_as_it_was() {
     check(&tile_hashes(TILES), GOLDEN);
+}
+
+/// What each layer of each tile hashed to when this was written (`layer_hashes`). A change meant
+/// to alter a layer updates its line: run `TILE_GOLDEN=1 cargo test -p chore_core --release
+/// golden_tile -- --nocapture`, paste the table it prints (or only the lines that moved), and say
+/// which layers changed and why in the commit message, not here.
+const GOLDEN_LAYERS: &[(&str, &str, u64)] = &[
+    ("start", "ground",
+        0xce0374843399ba83),
+    ("start", "carriageway",
+        0x2263397312cc9020),
+    ("start", "pavements",
+        0xc0aee5d5e131e849),
+    ("start", "furniture",
+        0x6f21737808b0f0b4),
+    ("start", "plots",
+        0x098982ca7a38a555),
+    ("start", "far",
+        0xa88d215d2742d813),
+    ("the green", "ground",
+        0x5bda511b24f91d2c),
+    ("the green", "carriageway",
+        0xd0b3e6463a0311de),
+    ("the green", "pavements",
+        0x6a8bba7059e8a30f),
+    ("the green", "furniture",
+        0x753cddeec1c79fda),
+    ("the green", "areas",
+        0x6edfdb53684a52ef),
+    ("the green", "site camp",
+        0x3671c81656f92f77),
+    ("the green", "far",
+        0x6a22427e66cb412c),
+    ("high street", "ground",
+        0x579b21c1c4ba129d),
+    ("high street", "carriageway",
+        0x8e1f6fdebe2e7042),
+    ("high street", "pavements",
+        0x3275d4fb232f3a50),
+    ("high street", "furniture",
+        0xb5c768ef687f2b58),
+    ("high street", "site pub",
+        0x3637366bbc4b1a84),
+    ("high street", "far",
+        0xac7d156488723ec9),
+    ("staithe bank terraces", "ground",
+        0xfbab17e020a71bb1),
+    ("staithe bank terraces", "carriageway",
+        0xe4211552550ec59d),
+    ("staithe bank terraces", "pavements",
+        0xb2a0e460279ab479),
+    ("staithe bank terraces", "furniture",
+        0x12fcb0f1f53c557c),
+    ("staithe bank terraces", "plots",
+        0x3e476bedeff2e139),
+    ("staithe bank terraces", "site pub",
+        0x17e4abf499444e27),
+    ("staithe bank terraces", "far",
+        0xf97986198e3886c5),
+    ("the heights", "ground",
+        0x609df8fa4b177afd),
+    ("the heights", "carriageway",
+        0x2e2aebeda0cb1ef2),
+    ("the heights", "pavements",
+        0x93b443f8a0dc385b),
+    ("the heights", "plots",
+        0xab794991ff49bf08),
+    ("the heights", "far",
+        0xca97f32f223de009),
+    ("howe bank estate", "ground",
+        0x81c8fcdb24ce1455),
+    ("howe bank estate", "structures",
+        0x1bddf50919d3163f),
+    ("howe bank estate", "country",
+        0xa5037cbf5f8efc6b),
+    ("howe bank estate", "site shops",
+        0x0d95539d341167ab),
+    ("howe bank estate", "far",
+        0xf55882629c5bbbe3),
+    ("bypass bridge", "ground",
+        0xaafdd533008aec97),
+    ("bypass bridge", "carriageway",
+        0x7bc4056ab57b14b2),
+    ("bypass bridge", "pavements",
+        0x56ccd94cde209315),
+    ("bypass bridge", "furniture",
+        0x605428d828d3e6a8),
+    ("bypass bridge", "structures",
+        0x6adeb0b5ddef4c4b),
+    ("bypass bridge", "country",
+        0x2990cd7fe1e2daa7),
+    ("bypass bridge", "far",
+        0x74276293fc31419d),
+    ("hare ings", "ground",
+        0xb30a50a809f1f77c),
+    ("hare ings", "site coursing",
+        0x0d8c2d12eaa47a3f),
+    ("hare ings", "far",
+        0x51522236395725a5),
+    ("howe top", "ground",
+        0x4c951a71dd0efbbf),
+    ("howe top", "country",
+        0xd7975252bb3a61d2),
+    ("howe top", "site trig",
+        0x0d555de701127bf6),
+    ("howe top", "far",
+        0x51522236395725a5),
+    ("blea rigg mine", "ground",
+        0xe664e83d0d0e878e),
+    ("blea rigg mine", "carriageway",
+        0x811a8efd9a6ad196),
+    ("blea rigg mine", "pavements",
+        0xa34a1b57f2fe9f0b),
+    ("blea rigg mine", "furniture",
+        0xc5a3c83d59ecda12),
+    ("blea rigg mine", "country",
+        0x66235ebbdff19a77),
+    ("blea rigg mine", "site enginehouse",
+        0x372bfdacfef5bf61),
+    ("blea rigg mine", "far",
+        0x51522236395725a5),
+    ("the soft hour", "ground",
+        0xec1afea07e1edaaa),
+    ("the soft hour", "country",
+        0xcadabedbe252f125),
+    ("the soft hour", "far",
+        0x39cb43bd39ff4abc),
+    ("raven gill lane deer track", "ground",
+        0x6751606cb2935574),
+    ("raven gill lane deer track", "carriageway",
+        0x7b90ae7f24e07ac7),
+    ("raven gill lane deer track", "country",
+        0xe80e421a1cffae44),
+    ("raven gill lane deer track", "far",
+        0x775fe7f65b8dc666),
+    ("the quarry crag", "ground",
+        0x5d6db7c19eedb162),
+    ("the quarry crag", "country",
+        0xcb63c7a5995e7380),
+    ("the quarry crag", "far",
+        0x12b4ab6065aa820a),
+    ("the quarry crag east", "ground",
+        0xd41310673a2beee4),
+    ("the quarry crag east", "carriageway",
+        0x73a237c15c7b35d5),
+    ("the quarry crag east", "country",
+        0xad5de891f1e0c812),
+    ("the quarry crag east", "far",
+        0xa0d9e48b9dc778d0),
+    ("the quarry summit", "ground",
+        0x77cf0928e0c2523b),
+    ("the quarry summit", "carriageway",
+        0xbeaf64d9edd96c13),
+    ("the quarry summit", "country",
+        0x2803554bd0e21675),
+    ("the quarry summit", "site trig",
+        0xeb37b1f9b9e1ff81),
+    ("the quarry summit", "far",
+        0x51522236395725a5),
+    ("the quarry scree", "ground",
+        0xfe4540ef16f47286),
+    ("the quarry scree", "country",
+        0x923c607ea4a36e09),
+    ("the quarry scree", "far",
+        0xa15948993fa4b83a),
+];
+
+/// Characterisation: every layer of every ordinary tile of `TILES` is built as it was; and
+/// (once, as the layers came in) the whole tiles hash as they did.
+#[test]
+fn every_golden_tile_layer_of_the_streets_is_built_as_it_was() {
+    let (rows, whole) = tile_layers(TILES);
+    let old: Vec<(&str, u64)> = GOLDEN.iter().map(|g| (g.0, g.1)).collect();
+    assert_eq!(whole, old, "the tiles are not built as they were before the layers");
+    check_layers(&rows, GOLDEN_LAYERS);
 }
 
 

@@ -1737,6 +1737,65 @@ mod tests {
         check(&tile_hashes(TILES), GOLDEN);
     }
 
+    /// What each layer of each farm's tile hashed to when this was written (`TILE_GOLDEN=1 cargo
+    /// test -p chore_core --release golden_farm -- --nocapture` prints the table).
+    const GOLDEN_LAYERS: &[(&str, &str, u64)] = &[
+        ("howe farm", "ground",
+            0xa92a65af19c7666a),
+        ("howe farm", "carriageway",
+            0xa8894635f17b2f58),
+        ("howe farm", "country",
+            0xfbf80a272be0bd03),
+        ("howe farm", "site farm",
+            0xf6ad1cf710c1599e),
+        ("howe farm", "far",
+            0xf3d0abe92b1215ed),
+        ("gill head farm", "ground",
+            0x898f081a00a7393d),
+        ("gill head farm", "carriageway",
+            0x28721d9ba83129be),
+        ("gill head farm", "country",
+            0xc9a34f71a5df74d7),
+        ("gill head farm", "site farm",
+            0x142fdc05a1f04211),
+        ("gill head farm", "far",
+            0xb999fe35fb3e45a4),
+        ("cold keld farm", "ground",
+            0xc90ef097c1c48ab1),
+        ("cold keld farm", "carriageway",
+            0x63546951cae6bb5e),
+        ("cold keld farm", "pavements",
+            0x53942924d8a95798),
+        ("cold keld farm", "furniture",
+            0x6b3f5b92f369993b),
+        ("cold keld farm", "country",
+            0xb07012d2ac71e2ec),
+        ("cold keld farm", "site farm",
+            0xf864b41d1d2c4153),
+        ("cold keld farm", "far",
+            0xfabf6cd954ee71c1),
+        ("ings farm", "ground",
+            0x31ded237129f628d),
+        ("ings farm", "carriageway",
+            0x5b6fcc8e94979813),
+        ("ings farm", "country",
+            0xa248fc04578ffd28),
+        ("ings farm", "site farm",
+            0xe1c17eef029a2b89),
+        ("ings farm", "far",
+            0x0a6c40468b4e308f),
+    ];
+
+    /// Characterisation: every layer of every farm tile of `TILES` is built as it was; and (once,
+    /// as the layers came in) the whole tiles hash as they did.
+    #[test]
+    fn every_golden_farm_tile_layer_is_built_as_it_was() {
+        let (rows, whole) = crate::town::graph::tests::tile_layers(TILES);
+        let old: Vec<(&str, u64)> = GOLDEN.iter().map(|g| (g.0, g.1)).collect();
+        assert_eq!(whole, old, "the tiles are not built as they were before the layers");
+        crate::town::graph::tests::check_layers(&rows, GOLDEN_LAYERS);
+    }
+
     /// The farms are not alike: no two have the same house, barn, side and store, there are
     /// dairies, sheep farms and arable farms among them, and every one has its house and barn
     /// standing clear of the roads.

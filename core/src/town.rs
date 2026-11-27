@@ -60,6 +60,7 @@ mod furniture;
 mod gatehouse;
 pub(crate) mod hedge;
 pub(crate) mod graph;
+mod layers;
 mod places;
 mod pubs;
 mod quarry;
