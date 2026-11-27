@@ -1323,3 +1323,400 @@ pub fn story() -> &'static Story {
         parse_story(CAST, WORDS, RULES, MUSIC, SCENES)
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scene(text: &str) -> (Scene, Vec<Issue>) {
+        let mut issues = vec![];
+        let s = parse_scene("story/scenes/01-a.txt", text, &mut issues);
+        (s, issues)
+    }
+
+    fn clean(text: &str) -> Scene {
+        let (s, issues) = scene(text);
+        assert!(issues.is_empty(), "{:?}", issues);
+        s
+    }
+
+    fn s_(x: &str) -> String {
+        x.to_string()
+    }
+
+    /// Every word of the scene header and of the places, marks, cast, vehicles and props reads
+    /// into the field it names.
+    #[test]
+    fn a_scene_header_reads_into_its_fields() {
+        let s = clean(
+            r#"scene 01-a
+title "The Title"
+act 2
+beat 3
+draft
+errand
+barks
+hours 9 17.5
+needs 00-z flag:seen
+time 21.5
+play abraham
+music out hold
+start gate teleport
+place green "The Green" fallback "Market"
+place yard "Yard"
+mark gate green front 1.5 -2
+mark wagon green center -20 16
+cast abraham at wagon face bearing 90 pose sit-bale hand fist gesture nod
+cast sophi at gate face warm face away on trap
+vehicle trap trap at gate face bearing 45 colour 3
+vehicle van van at wagon face gate coat 2
+clear gate 30 traps
+clear wagon 12
+backdrop gate
+prop bale1 bale at gate face away
+prop bin1 bin at wagon
+"#,
+        );
+        assert_eq!((s.id.as_str(), s.line, s.title.as_str(), s.title_line), ("01-a", 1, "The Title", 2));
+        assert_eq!((s.act, s.beat, s.draft, s.errand, s.barks), (2, 3, true, true, true));
+        assert_eq!(s.hours, Some((9.0, 17.5)));
+        assert_eq!(s.needs, vec![(Need::Scene(s_("00-z")), 9), (Need::Flag(s_("seen")), 9)]);
+        assert_eq!(s.hour, Some(21.5));
+        assert_eq!(s.play, Some((s_("abraham"), 11)));
+        assert_eq!(s.me(), "abraham");
+        assert_eq!(s.music.as_deref(), Some("out hold"));
+        assert_eq!(s.start, Some(Start::Teleport(s_("gate"))));
+        let pl = &s.places[0];
+        assert_eq!((pl.alias.as_str(), pl.name.as_str(), pl.fallback.as_deref(), pl.line), ("green", "The Green", Some("Market"), 14));
+        assert_eq!(s.places[1].fallback, None);
+        let m = s.mark("gate").unwrap();
+        assert_eq!((m.place.as_str(), m.frame, m.a, m.b), ("green", Frame::Front, 1.5, -2.0));
+        let m = s.mark("wagon").unwrap();
+        assert_eq!((m.frame, m.a, m.b, m.line), (Frame::Centre, -20.0, 16.0, 17));
+        let a = &s.cast[0];
+        assert_eq!((a.cast.as_str(), a.mark.as_str(), &a.face, a.pose), ("abraham", "wagon", &Face::Bearing(90.0), Pose::SitBale));
+        assert_eq!((a.hand.as_str(), a.gesture.as_str(), a.expr.as_str(), a.on.as_deref()), ("fist", "nod", "neutral", None));
+        let b = &s.cast[1];
+        assert_eq!((b.expr.as_str(), &b.face, b.pose, b.hand.as_str(), b.gesture.as_str(), b.on.as_deref()), ("warm", &Face::Away, Pose::Stand, "auto", "none", Some("trap")));
+        let v = &s.vehicles[0];
+        assert_eq!((v.id.as_str(), v.kind.as_str(), v.mark.as_str(), &v.face, v.colour), ("trap", "trap", "gate", &Face::Bearing(45.0), 3));
+        let v = &s.vehicles[1];
+        assert_eq!((&v.face, v.colour), (&Face::To(s_("gate")), 2));
+        assert_eq!(s.clear, vec![(s_("gate"), 30.0, true, 22), (s_("wagon"), 12.0, false, 23)]);
+        assert_eq!(s.backdrop, Some((s_("gate"), 24)));
+        assert_eq!((s.props[0].kind.as_str(), &s.props[0].face), ("bale", &Face::Away));
+        assert_eq!((s.props[1].mark.as_str(), &s.props[1].face), ("wagon", &Face::Place));
+        // and the plain `start` is the one only a jump teleports to
+        assert_eq!(clean("scene x\nstart gate\nmusic out").start, Some(Start::At(s_("gate"))));
+    }
+
+    /// Every effect word reads into its effect, with its arguments and their defaults.
+    #[test]
+    fn every_effect_reads_into_its_effect() {
+        let s = clean(
+            r#"scene 01-a
+stage s end
+  then flag a; unflag b; learn gry; hear yog; standing estate -2; item rope 3; unlock trap; cash +40; rep -1; music out; music out hold; goto s; toast "Well done"; clock 2.5; teleport gate; put abraham gate; label gry abraham 6; park trap gate 90; board bus; play sophi; lead cob box; burn trap; burn gate 20; burn fire 30 low; gazette
+  start flag c
+done flag d; cash 5
+"#,
+        );
+        let st = &s.stages[0];
+        assert_eq!(
+            st.then,
+            vec![
+                Effect::Flag(s_("a")),
+                Effect::Unflag(s_("b")),
+                Effect::Learn(s_("gry")),
+                Effect::Hear(s_("yog")),
+                Effect::Standing(s_("estate"), -2),
+                Effect::Item(s_("rope"), 3),
+                Effect::Unlock(s_("trap")),
+                Effect::Cash(40),
+                Effect::Rep(-1),
+                Effect::Music(s_("out")),
+                Effect::Music(s_("out hold")),
+                Effect::Goto(s_("s")),
+                Effect::Toast(s_("Well done")),
+                Effect::Clock(2.5),
+                Effect::Teleport(s_("gate")),
+                Effect::Put(s_("abraham"), s_("gate")),
+                Effect::Label(s_("gry"), s_("abraham"), 6.0),
+                Effect::Park(s_("trap"), s_("gate"), 90.0),
+                Effect::Board(s_("bus")),
+                Effect::Play(s_("sophi")),
+                Effect::Lead(s_("cob"), s_("box")),
+                Effect::Burn(s_("trap"), 40.0, false),
+                Effect::Burn(s_("gate"), 20.0, false),
+                Effect::Burn(s_("fire"), 30.0, true),
+                Effect::Gazette,
+            ]
+        );
+        assert_eq!(st.start, vec![Effect::Flag(s_("c"))]);
+        assert_eq!(s.done, vec![Effect::Flag(s_("d")), Effect::Cash(5)]);
+    }
+
+    /// Every stage verb reads into its verb, with its arguments and their defaults.
+    #[test]
+    fn every_stage_verb_reads_into_its_verb() {
+        let s = clean(
+            r#"scene 01-a
+stage a go gate
+stage b go gate 2
+stage c drive gate
+stage d ride trap gate 5
+stage e talk abraham hello
+stage f say hello
+stage g narrate hello
+stage h cut look
+stage i wait 2.5
+stage j fetch rope gate
+stage k deliver rope gate
+stage l follow abraham gate
+stage m escape
+stage n fight abraham lad_one:boxer
+stage o bout abraham big gate
+stage p chase 3 gate
+stage q passenger bus abraham gate ride
+stage r job gry 4
+stage s work 2
+stage t goto a
+stage u end
+  text "Get {gry}"
+  if !told
+"#,
+        );
+        let v: Vec<&Verb> = s.stages.iter().map(|st| &st.verb).collect();
+        assert_eq!(
+            v,
+            vec![
+                &Verb::Go { mark: s_("gate"), r: 4.0 },
+                &Verb::Go { mark: s_("gate"), r: 2.0 },
+                &Verb::Drive { mark: s_("gate"), r: 8.0 },
+                &Verb::Ride { vehicle: s_("trap"), mark: s_("gate"), r: 5.0 },
+                &Verb::Talk { cast: s_("abraham"), dialogue: s_("hello") },
+                &Verb::Say { dialogue: s_("hello") },
+                &Verb::Narrate { dialogue: s_("hello") },
+                &Verb::Cut { cut: s_("look") },
+                &Verb::Wait { secs: 2.5 },
+                &Verb::Fetch { item: s_("rope"), mark: s_("gate") },
+                &Verb::Deliver { item: s_("rope"), mark: s_("gate") },
+                &Verb::Follow { cast: s_("abraham"), mark: s_("gate") },
+                &Verb::Escape,
+                &Verb::Fight { who: vec![(s_("abraham"), s_("brawler")), (s_("lad_one"), s_("boxer"))] },
+                &Verb::Bout { cast: s_("abraham"), style: s_("big"), mark: s_("gate") },
+                &Verb::Chase { cars: 3, mark: s_("gate"), r: 10.0 },
+                &Verb::Passenger { vehicle: s_("bus"), driver: s_("abraham"), mark: s_("gate"), dialogue: Some(s_("ride")) },
+                &Verb::Job { kind: s_("gry"), seed: 4 },
+                &Verb::Work { n: 2 },
+                &Verb::Goto { stage: s_("a") },
+                &Verb::End,
+            ]
+        );
+        // each stage keeps its line, and each verb's name is the word it is written with
+        let names = ["go", "go", "drive", "ride", "talk", "say", "narrate", "cut", "wait", "fetch", "deliver", "follow", "escape", "fight", "bout", "chase", "passenger", "job", "work", "goto", "end"];
+        for (i, st) in s.stages.iter().enumerate() {
+            assert_eq!((st.line, st.verb.name()), (i + 2, names[i]));
+        }
+        let u = s.stages.last().unwrap();
+        assert_eq!((u.text.as_str(), u.text_line, &u.cond), ("Get {gry}", 23, &Some(Cond::Not(s_("told")))));
+    }
+
+    /// Dialogue lines, choices and their options, and every timeline event, read in full.
+    #[test]
+    fn dialogues_and_every_timeline_event_read_in_full() {
+        let s = clean(
+            r#"scene 01-a
+dialogue hello
+  say h1 abraham "Now then." note "dry" face wary gesture nod if told then flag a
+  choose pick
+    option yes "Tell him" then flag told; cash 1
+    option no "Say nothing"
+cut look
+  letterbox off
+  0 shot 2 wide on abraham+wagon from gate lens 50 height 1.6 angle 30 push 2
+  2 shot 1 close on abraham pull 0.5
+  3 shot 1 medium on gate pan 20
+  4 shot 1 full on gate rise 3
+  0 move abraham to gate run
+  0 move abraham to gate
+  0 face abraham warm
+  0 face abraham bearing 90
+  0 face abraham gate
+  0 hand abraham fist left
+  0 hand abraham open
+  0 look abraham gate
+  0 pose abraham sit-bale
+  0 gesture abraham nod
+  0.5 line h1
+  0.5 sound whistle
+  0.5 music out hold
+  1 fade out 0.5
+  1 title "Big" "Small" 2
+  1 paper "Headline" 4
+  1 gazette 2 3
+  1 answer 2
+  1 drive trap from gate to wagon 3 on
+  1 drive trap to wagon 2
+  1 door trap open
+  1.5 do flag x; cash 5
+  5 end
+"#,
+        );
+        let d = s.dialogue("hello").unwrap();
+        let DItem::Line(l) = &d.items[0] else { panic!("{:?}", d.items[0]) };
+        assert_eq!((l.key.as_str(), l.speaker.as_str(), l.text.as_str(), l.note.as_str(), l.line), ("h1", "abraham", "Now then.", "dry", 3));
+        assert_eq!((l.expr.as_deref(), l.gesture.as_deref(), &l.cond, &l.then), (Some("wary"), Some("nod"), &Some(Cond::Flag(s_("told"))), &vec![Effect::Flag(s_("a"))]));
+        let DItem::Choose { key, options, line } = &d.items[1] else { panic!("{:?}", d.items[1]) };
+        assert_eq!((key.as_str(), *line, options.len()), ("pick", 4, 2));
+        assert_eq!((options[0].key.as_str(), options[0].label.as_str(), &options[0].then), ("yes", "Tell him", &vec![Effect::Flag(s_("told")), Effect::Cash(1)]));
+        assert!(options[1].then.is_empty());
+        assert_eq!(s.take_id("h1"), "01-a.h1");
+        assert_eq!(s.line_by_key("h1").unwrap().line, 3);
+
+        let c = s.cut("look").unwrap();
+        assert!(!c.letterbox);
+        assert_eq!(c.end, 5.0);
+        let shot = |dur, framing: &str, on: &[&str], from: Option<&str>, lens, height, angle, mv| Ev::Shot(Shot { dur, framing: s_(framing), on: on.iter().map(|x| s_(x)).collect(), from: from.map(s_), lens, height, angle, mv });
+        let want = vec![
+            (0.0, shot(2.0, "wide", &["abraham", "wagon"], Some("gate"), 50.0, 1.6, 30.0, CamMove::Push(2.0))),
+            (2.0, shot(1.0, "close", &["abraham"], None, 35.0, -1.0, 0.0, CamMove::Pull(0.5))),
+            (3.0, shot(1.0, "medium", &["gate"], None, 35.0, -1.0, 0.0, CamMove::Pan(20.0))),
+            (4.0, shot(1.0, "full", &["gate"], None, 35.0, -1.0, 0.0, CamMove::Rise(3.0))),
+            (0.0, Ev::Move { cast: s_("abraham"), mark: s_("gate"), speed: 4.6 }),
+            (0.0, Ev::Move { cast: s_("abraham"), mark: s_("gate"), speed: 1.45 }),
+            (0.0, Ev::Expr { cast: s_("abraham"), expr: s_("warm") }),
+            (0.0, Ev::Face { cast: s_("abraham"), face: Face::Bearing(90.0) }),
+            (0.0, Ev::Face { cast: s_("abraham"), face: Face::To(s_("gate")) }),
+            (0.0, Ev::Hand { cast: s_("abraham"), pose: s_("fist"), side: s_("left") }),
+            (0.0, Ev::Hand { cast: s_("abraham"), pose: s_("open"), side: s_("") }),
+            (0.0, Ev::Look { cast: s_("abraham"), at: s_("gate") }),
+            (0.0, Ev::Pose { cast: s_("abraham"), pose: Pose::SitBale }),
+            (0.0, Ev::Gesture { cast: s_("abraham"), gesture: s_("nod") }),
+            (0.5, Ev::Line { key: s_("h1") }),
+            (0.5, Ev::Sound { name: s_("whistle") }),
+            (0.5, Ev::Music { cue: s_("out hold") }),
+            (1.0, Ev::Fade { out: true, secs: 0.5 }),
+            (1.0, Ev::Title { a: s_("Big"), b: s_("Small"), secs: 2.0, paper: false }),
+            (1.0, Ev::Title { a: s_("Headline"), b: s_(""), secs: 4.0, paper: true }),
+            (1.0, Ev::Gazette { n: 2, secs: 3.0 }),
+            (1.0, Ev::Answer { n: 2 }),
+            (1.0, Ev::Drive { vehicle: s_("trap"), from: Some(s_("gate")), to: s_("wagon"), secs: 3.0, on: true }),
+            (1.0, Ev::Drive { vehicle: s_("trap"), from: None, to: s_("wagon"), secs: 2.0, on: false }),
+            (1.0, Ev::Door { vehicle: s_("trap"), open: true }),
+            (1.5, Ev::Do(vec![Effect::Flag(s_("x")), Effect::Cash(5)])),
+            (5.0, Ev::End),
+        ];
+        let got: Vec<(f32, Ev)> = c.events.iter().map(|e| (e.t, e.ev.clone())).collect();
+        assert_eq!(got, want);
+        // each event keeps its own line
+        assert!(c.events.iter().enumerate().all(|(i, e)| e.line == 9 + i));
+    }
+
+    /// The cast, words, rules and music files read into their lists.
+    #[test]
+    fn the_cast_words_rules_and_music_files_read() {
+        let s = parse_story(
+            "ladjo \"Ladjo\" player ladjo #e8c070\nsophi \"Sophi\" person:sophi me #ff0000\nbobby \"Bobby\" cop:1 me #00ff00\nlad \"Lad\" ped:24 me #0000ff\nnarrator \"N\" none me #ffffff\n",
+            "# a comment\ngry \"gry\" \"horse\" \"GRY\" animals \"Horse, Cob,-\" lav\n",
+            "ban-in-narration-and-hud Bad worse\nwarn-anywhere Fortune\n",
+            "out \"x/out.opus\"\n",
+            &[],
+        );
+        assert!(s.issues.is_empty(), "{:?}", s.issues);
+        let looks: Vec<&Look> = s.cast.iter().map(|c| &c.look).collect();
+        assert_eq!(looks, vec![&Look::Player, &Look::Ped(crate::sim::NAMED_LOOK | 1), &Look::Cop(1), &Look::Ped(24), &Look::None]);
+        let k = s.cast("sophi").unwrap();
+        assert_eq!((k.name.as_str(), k.voice.as_str(), k.colour.as_str(), k.line), ("Sophi", "me", "#ff0000", 2));
+        let w = s.word("gry").unwrap();
+        assert_eq!((w.spelling.as_str(), w.meaning.as_str(), w.respell.as_str(), w.theme.as_str(), w.source.as_str(), w.line), ("gry", "horse", "GRY", "animals", "lav", 2));
+        assert_eq!(w.hud, vec!["horse", "cob"]);
+        assert_eq!(s.rules.ban_text, vec!["bad", "worse"]);
+        assert_eq!(s.rules.warn_all, vec!["fortune"]);
+        assert_eq!(s.cue("out hold").unwrap().file, "x/out.opus");
+        assert_eq!(split_cue("out"), ("out", false));
+        assert_eq!(hand_sides("right"), Some([false, true]));
+        assert_eq!(hand_sides("up"), None);
+    }
+
+    /// Each line that cannot be read is an error on that line, with what is wrong, and the lines
+    /// after it are still read.
+    #[test]
+    fn a_bad_line_is_an_error_on_its_line_and_the_rest_is_read() {
+        let cases: &[(&str, &str)] = &[
+            ("title \"unclosed", "a quote is not closed"),
+            ("frobnicate 3", "cannot read \"frobnicate\" here"),
+            ("mark m green side 0 0", "a mark's frame is front or centre, not \"side\""),
+            ("cast a at m pose fly", "pose is stand, sit"),
+            ("cast a at m wave", "unexpected \"wave\" in a cast line"),
+            ("vehicle v van at m speed","unexpected \"speed\" in a vehicle line"),
+            ("clear m 10 cars", "clear is `clear <mark> <radius>`"),
+            ("stage s", "a stage is: stage <id> <verb>"),
+            ("stage s fly", "unknown verb \"fly\""),
+            ("stage s go", "`go` is: stage <id> go <mark>"),
+            ("stage s bout abraham big", "`bout` is: stage <id> bout"),
+            ("  text \"x\"", "an indented line belongs to a stage"),
+            ("done fly away", "cannot read the effect \"fly away\""),
+            ("done flag", "cannot read the effect \"flag\""),
+            ("done burn trap 4 high", "cannot read the effect \"burn trap 4 high\""),
+            ("stage s end\n  colour red", "unknown stage line \"colour\""),
+            ("stage s end\n  if", "`if` wants a flag"),
+            ("dialogue d\n  say k ladjo \"hi\" shout", "unexpected \"shout\""),
+            ("dialogue d\n  say k ladjo", "a dialogue line is:"),
+            ("dialogue d\n  option k \"x\"", "an option belongs straight after a `choose`"),
+            ("cut c\n  x shot", "starts with its time in seconds"),
+            ("cut c\n  0 shot 1 wide", "a shot is:"),
+            ("cut c\n  0 shot 1 huge on a", "unknown framing \"huge\""),
+            ("cut c\n  0 shot 0 wide on a", "a length in seconds above 0"),
+            ("cut c\n  0 shot 1 wide on a zoom 2", "unexpected \"zoom\" in a shot"),
+            ("cut c\n  0 pose a fly", "pose is stand, sit"),
+            ("cut c\n  0 drive v to m 0", "drive <vehicle> [from <mark>] to <mark> <secs> [on]"),
+            ("cut c\n  0 drive v to m 2 off", "drive <vehicle> [from <mark>] to <mark> <secs> [on]"),
+            ("cut c\n  0 juggle", "cannot read the timeline line \"juggle\""),
+        ];
+        for (bad, msg) in cases {
+            let text = format!("scene 01-a\n{}\ntitle \"After\"\n", bad);
+            let line = bad.lines().count() + 1;
+            let (s, issues) = scene(&text);
+            let want = format!("story/scenes/01-a.txt:{}: error: ", line);
+            assert!(issues.iter().any(|i| i.to_string().starts_with(&want) && i.msg.contains(msg)), "`{}`: expected `{}` ... {} in {:?}", bad, want, msg, issues);
+            assert_eq!(issues.len(), 1, "`{}`: {:?}", bad, issues);
+            assert_eq!((s.id.as_str(), s.title.as_str()), ("01-a", "After"), "`{}`", bad);
+        }
+        // a file with no `scene` line says so on its first line
+        let (_, issues) = scene("title \"T\"\n");
+        assert_eq!(issues.iter().map(|i| i.to_string()).collect::<Vec<_>>(), vec!["story/scenes/01-a.txt:1: error: the file has no `scene <id>` line"]);
+    }
+
+    /// The same for the cast, words, rules and music files: each bad line an error on it.
+    #[test]
+    fn a_bad_line_in_the_other_files_is_an_error_on_its_line() {
+        let ok = "ladjo \"Ladjo\" player ladjo #e8c070\n";
+        for (cast, line, msg) in [
+            ("x \"X\" player v\n", 1, "a cast line is"),
+            ("x \"X\" ped:q v #ffffff\n", 1, "look \"ped:q\": ped:<number>"),
+            ("x \"X\" person:nobody v #ffffff\n", 1, "look \"person:nobody\": person:<abraham|"),
+            ("x \"X\" alien v #ffffff\n", 1, "unknown look \"alien\""),
+            ("ladjo \"Ladjo\" player ladjo #e8c070\nladjo \"L\" player ladjo #e8c070\n", 2, "\"ladjo\" is in the cast twice"),
+        ] {
+            let s = parse_story(cast, "", "", "", &[]);
+            assert_eq!(s.issues.len(), 1, "{:?}", s.issues);
+            let i = &s.issues[0];
+            assert!(i.error && i.file == "story/cast.txt" && i.line == line && i.msg.contains(msg), "{} vs {}", i, msg);
+        }
+        for (words, line, msg) in [
+            ("gry \"gry\" \"horse\"\n", 1, "a word line is"),
+            ("gry \"gry\" \"horse\" \"GRY\" a \"-\" lav\n\ngry \"gry\" \"horse\" \"GRY\" a \"-\" lav\n", 3, "the word \"gry\" is listed twice"),
+        ] {
+            let s = parse_story(ok, words, "", "", &[]);
+            assert_eq!(s.issues.len(), 1, "{:?}", s.issues);
+            let i = &s.issues[0];
+            assert!(i.file == "story/words.txt" && i.line == line && i.msg.contains(msg), "{} vs {}", i, msg);
+        }
+        let s = parse_story(ok, "", "warn-anywhere x\nban-everything x\n", "cue\n", &[]);
+        let got: Vec<String> = s.issues.iter().map(|i| i.to_string()).collect();
+        assert_eq!(got.len(), 2, "{:?}", got);
+        assert!(got[0].starts_with("story/rules.txt:2: error: unknown rule \"ban-everything\""), "{:?}", got);
+        assert!(got[1].starts_with("story/music.txt:1: error: a music line is"), "{:?}", got);
+    }
+}
