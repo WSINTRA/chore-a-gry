@@ -444,7 +444,13 @@ fn tp(s: &mut Sim, a: &[f32]) {
     }
     s.player.x = a[0];
     s.player.z = a[1];
-    s.player.y = world::ground_y(a[0], a[1]);
+    // (on what is there to stand on at ground level, the pier's deck; given a height, on the
+    // highest level under it there: a tread of the spire's stair, its look-out)
+    s.player.y = world::floor_y(a[0], a[1]);
+    if let Some(y) = a.get(3).and_then(|y| world::level_under(a[0], a[1], *y)) {
+        s.player.y = s.player.y.max(y);
+    }
+    s.player.vy = 0.0;
     s.player.car = None;
     s.player.rag = None;
     s.player.board = None;

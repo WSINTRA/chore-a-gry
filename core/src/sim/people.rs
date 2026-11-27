@@ -840,7 +840,7 @@ impl Sim {
         if crate::sim::gear_at(h.look, h.x, h.z, h.heading).is_some_and(|c| c.discs().iter().any(|d| world.inside_solid(d.0, d.1, 0.05))) {
             (h.x, h.z, h.heading) = was;
         }
-        h.x = h.x.min(MAX_X - 16.0);
+        h.x = h.x.min(crate::world::east_limit(h.x, h.z, 16.0));
         let gy = ground_y(h.x, h.z);
         h.vy -= 18.0 * dt;
         h.y += h.vy * dt;

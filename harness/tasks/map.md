@@ -79,9 +79,11 @@ Still wrong, roughly by how much it shows:
   painted arch, not a span; the stepping stones are decoration (he wades); nothing floats; the
   channel is the same V in town as in the fields except at the Landing.
 - [ ] **M7 Nothing uses the viaduct or the pier.** The viaduct's deck cannot be reached or
-  walked; the pier can be walked (`world::pier_deck`) but his feet are really on the sand
-  below, so shots are fired from there and a jump looks odd, and the sands cannot be walked
-  under it.
+  walked. The pier part is done (scenario `front`): the deck is the floor in its footprint
+  (`world::floor_y`) for the player, vehicles, bodies and townspeople, closed all round, a ramp
+  up from the promenade; a test checks it against the planks drawn. Still: the sands cannot be
+  walked under it (it would need levels one over another, as the Millennium Spire's stair has
+  for the player alone, `world::level_under`, and the townspeople have none).
 - [ ] **M8 Stand-ins are guesses where the cell is random.** Partly done: park and hedgerow
   trees, the beck's trees and which market stalls are up are now chosen by hash and agree
   (`park_trees`, `hedge_trees`, `beck_trees`, `town::market_stall`), and the stand-ins know
@@ -155,8 +157,8 @@ Still wrong, roughly by how much it shows:
     junction corners, loops 60 m apart, rows of four and six, plots laid short first and gardens
     let out after, tight loop bends eased locally. The closes (Garth Park, Ings Park, Nab Rise)
     are still 7 to 9 to the hectare, which is what most of `estate` `estate-from-the-air` shows.
-  - [ ] **The pier** is still placed by `landmarks.txt` cells; it happens to stand off the
-    Front (z = -520) as the network has it, but moving it in `network.txt` does not move it. The
+  - [x] **The pier** is placed by its `place pier` in `network.txt` (`world::pier_z`); it is
+    built by the Front's tile (`gen_beach`) only where the promenade runs. The
     viaduct is done: Skelby Viaduct is a `viaduct` line in `network.txt` carrying Viaduct Road
     on arches over Skel Beck (the line north of the station is closed; scenario `viaduct`).
   - [x] **Paving in shade reads blue.** Done on WebGPU (`sky.rs`): the day's white balance is

@@ -325,12 +325,20 @@ pub(crate) fn place_spots(kind: Kind, cx: f32, cz: f32, face: [f32; 2], key: (i3
             }
         }
         Some(Kind::Pier) => {
-            // anglers at the rail of the pier head, and somebody taking the air
-            for (k, x) in [268.0f32, 274.0, 283.0, 291.0].into_iter().enumerate() {
-                let s = if k % 2 == 0 { -1.0 } else { 1.0 };
-                put(x, cz + s * 8.2, if s < 0.0 { PI } else { 0.0 }, Act::Stand, 0.7, if k < 2 { LIGHT } else { MORNING | EVENING });
+            // (`town::places::pier` builds the pier to `world`'s numbers: the rods propped at the
+            // head's rails, the seats down the neck)
+            use crate::world::PIER_HEAD;
+            // anglers at the rail of the pier head, by their rods, facing out to sea
+            let rods = [(28.0f32, -1.0f32, LIGHT), (29.5, 1.0, LIGHT), (31.5, -1.0, MORNING | EVENING), (33.5, 1.0, LIGHT | EVENING), (35.0, -1.0, MORNING | DAY)];
+            for (x, s, when) in rods {
+                put(PIER_HEAD + x - 0.6, cz + s * 9.6, if s < 0.0 { PI } else { 0.0 }, Act::Stand, 0.5, when);
             }
-            put(228.0, cz + 1.0, PI / 2.0, Act::Walk, 26.0, DAY | EVENING);
+            // folk taking the air down the neck and on the landing, two sat on the seats
+            put(262.0, cz + 1.0, PI / 2.0, Act::Walk, 14.0, DAY | EVENING);
+            put(268.0, cz - 1.5, PI / 2.0, Act::Walk, 10.0, LIGHT);
+            put(236.0, cz + 1.0, PI / 2.0, Act::Walk, 7.0, DAY);
+            put(264.5, cz + 3.85, PI, Act::Sit, 0.6, DAY | EVENING);
+            put(274.5, cz - 3.85, 0.0, Act::Sit, 0.6, LIGHT);
             put(184.0, cz - 14.0, 0.0, Act::Walk, 18.0, LIGHT);
         }
         _ => {}
