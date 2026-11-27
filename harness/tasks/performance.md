@@ -482,7 +482,10 @@ different files and can run in parallel; tasks in one lane go in order.
   frames out of town reach 55 ms: one tile of `gen_tile` on top of the frame, which PF9 takes
   apart. `pops` stays 0 in `green-horses` and `boundaries`; shots at 177 km/h along Garth Road,
   the bypass and South Road (chase camera 5 m past each cell edge, and aerials) show no hole and
-  nothing arriving in view.
+  nothing arriving in view. With PF1–PF3 merged too (load 2–4): `garth` 7 frames over 50 ms, 6
+  over 100, worst 173 ms, 1% low 18.2 fps; `centre` 12 over 50, 5 over 100, worst 194 ms, 1% low
+  15.7 fps. The frames over 100 ms are most likely the far rebuilds, which PF1's dead band now puts
+  on ordinary cell edges, where tiles are built too (not profiled).
 - [ ] **PF5 A frame-time overlay and a drive on the Air.** The Air cannot be measured from the
   Studio. Add `?perf=1` to the page (`executor-wasm/main.js`): a small corner graph of the last
   300 frame times from `requestAnimationFrame`, with p50, p99, the 1% low and a count of frames
