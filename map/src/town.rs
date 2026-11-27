@@ -851,6 +851,24 @@ impl Gen {
             _ => (T_STONE, 1.25, 0.28, 0x6e6a60),
         };
         let along_x = (x1 - x0).abs() > (z1 - z0).abs();
+        // on a named place's site that a road still comes onto (`layout::resite` could move it
+        // nowhere clear), only the runs of it off that road and its pavement (the back hedge of
+        // the Wagon and Horses' bowling green stood on Chapel Street's kerb, and the people on
+        // the pavement walked in the road round it)
+        if let Some(sc) = self.site.take() {
+            let runs = sc.off_road_runs(f, (x0, z0), (x1, z1), w);
+            self.site = Some(sc);
+            if runs != [(0.0, 1.0)] {
+                let at = |t: f32| (x0 + (x1 - x0) * t, z0 + (z1 - z0) * t);
+                let sc = self.site.take();
+                for (t0, t1) in runs {
+                    let (a, b) = (at(t0), at(t1));
+                    self.boundary(f, kind, a.0, a.1, b.0, b.1, solid);
+                }
+                self.site = sc;
+                return;
+            }
+        }
         // a dry-stone field wall follows the ground closely, metre by metre, goes down a little
         // into it (so that it never stands on air where the ground falls between two samples),
         // and is closed at its ends
