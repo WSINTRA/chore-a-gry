@@ -71,7 +71,18 @@ block-compressed KTX2 files `tools/maps` makes, BC where the GPU takes it, else 
 the WebGPU client costs at eight heavy spots: frame and wasm time, GPU time per pass (timestamp
 queries it adds itself), draws, triangles, GPU memory, and each renderer feature turned off in
 turn; `node gpu/report.mjs --import out/gpu/data` builds `out/gpu/report.html` from it
-(`tasks/gpu.md`).
+(`tasks/gpu.md`). It also stands at `the-green`, `gas-works-dusk`, `gas-works-night`,
+`police-chase`, `cut-scene` and `garth-road-moto` (moving: a spot's steps may hold a key, `key w down`).
+
+`node gpu/drive.mjs [--route garth|centre|south|west|moto] [--kmh 120] [--laps 2] [--profile]`
+`[--pkg <dir>] [--fixed] [--quality low]` finds the hitches of a fast drive (`tasks/performance.md`):
+every presented frame of a fixed route driven on rails at a set speed (`cartp lane` before each
+frame; `moto` rides the scrambler with the throttle held), with the pipelines, buffers and uploads
+asked of the GPU in it; the 1% lows, frames over 33/50/100 ms, and with `--profile` (a build with
+symbols, as for `gpuprobe --profile`) what the main thread did in the slow frames, each of the worst
+ten on its own. The game steps by the wall clock as in play (`&step=real` in the page's address;
+`--fixed` keeps the harness's 1/60 s a frame). Writes `out/gpu/drive/<tag>.json`, `.svg` (frame
+times along the drive) and `.cpuprofile`; `--analyse <tag>` attributes a saved run again.
 
 ## The town and where to stand in it
 
@@ -413,7 +424,7 @@ The harness:
   and `until`, the input and time steps), `snap.mjs` (the game on a page: snapshot, calls, waits on
   the game clock, `until`, letting a line finish), `args.mjs` (options; `--client webgpu` kept as
   a no-op)
-- `hw.mjs`, `cutscenes.mjs`, `mouth.mjs`, `patrol.mjs`, `load.mjs`, `gpu/gpuprobe.mjs` - the
+- `hw.mjs`, `cutscenes.mjs`, `mouth.mjs`, `patrol.mjs`, `load.mjs`, `gpu/gpuprobe.mjs`, `gpu/drive.mjs` - the
   runners, each on `lib/`; `playthrough.mjs` with its parts in `playthrough/` (`script.mjs` what is
   played, `play.mjs` playing it, `page.mjs` the logger and driver in the page, `route.mjs` routes
   on the road network, `film.mjs` the video, `analyse.mjs` the checks, `report.mjs` the report)

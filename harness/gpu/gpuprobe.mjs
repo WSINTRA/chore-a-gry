@@ -24,6 +24,7 @@ import { fileURLToPath } from 'node:url'
 import { HARNESS, serve } from '../lib/serve.mjs'
 import { launch, openGame, waitReady } from '../lib/browser.mjs'
 import { options } from '../lib/args.mjs'
+import { analyseProfile } from './profile.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const { argv, flag, has } = options()
@@ -47,75 +48,6 @@ const QUERY = flag('query', '')
 const PRE = flag('pre', '')
 const HEADED = has('headed')
 
-// Where a sampled stack's time goes. Self time by the crate of the innermost function; inclusive
-// time by stage, for a stack with any frame matching the pattern (first match of each stage).
-const STAGES = [
-  // (methods are named `<crate::Type>::method`)
-  ['core App::frame (sim + posing)', /chore_core::app::App>?::frame/],
-  ['  core sim', /chore_core::sim::Sim>?::(update|step)$/],
-  ['  core render posing', /chore_core::render::Render>?::/],
-  ['client Mirror::apply', /chore_client::mirror::Mirror>?::apply/],
-  ['client frame system (all)', /chore_client::frame/],
-  ['client lights/grass/fire/etc', /chore_client::(lights|grass|fire|rain|stars|surfaces|character)::/],
-  ['bevy extract (to render world)', /extract/i],
-  ['bevy visibility / culling', /check_visibility|calculate_bounds|visibility_range|update_frusta|check_dir_light_mesh_visibility|check_point_light_mesh_visibility/],
-  ['bevy transform propagation', /propagate|transform_system|sync_simple_transforms/],
-  ['bevy queue / specialize', /queue_material|specialize|queue_shadows|queue_prepass/i],
-  ['bevy prepare / batch', /batch_and_prepare|prepare_|write_batched_instance|collect_meshes|MeshInputUniform/i],
-  ['bevy render graph run (encode)', /RenderGraphRunner|render_system|ViewNode|::run::/],
-  ['wgpu (all)', /^wgpu|<wgpu/],
-  ['JS glue (__wbg)', /^__wbg|__wbindgen/],
-  ['native WebGPU calls', /^(draw|drawIndexed|setBindGroup|setPipeline|setVertexBuffer|setIndexBuffer|beginRenderPass|end|writeBuffer|submit|createBindGroup|finish|createCommandEncoder|beginComputePass|dispatchWorkgroups|setViewport|setScissorRect|createBuffer|createTexture|getCurrentTexture|copyBufferToBuffer|writeTexture|createView)$/],
-  ['garbage collector', /^\(garbage collector\)$/],
-  ['idle / program', /^\((idle|program)\)$/],
-]
-function analyseProfile(p) {
-  // (wasm function names carry the crate's hash: bevy_ecs[0123456789abcdef]::...)
-  for (const n of p.nodes) n.callFrame.functionName = (n.callFrame.functionName || '').replace(/\[[0-9a-f]{16}\]/g, '')
-  const byId = new Map(p.nodes.map((n) => [n.id, n]))
-  const parent = new Map()
-  for (const n of p.nodes) for (const c of n.children || []) parent.set(c, n.id)
-  const crate = (n) => {
-    const f = n.callFrame.functionName || '(anon)'
-    const url = n.callFrame.url || ''
-    if (/^\(/.test(f)) return f
-    if (url.endsWith('.wasm') || url.startsWith('wasm://')) {
-      const m = f.replace(/^<+/, '').match(/^([a-zA-Z_][a-zA-Z0-9_]*)::/)
-      return 'wasm ' + (m ? m[1] : f.startsWith('__wbg') ? 'wbg' : f.slice(0, 40))
-    }
-    if (url.includes('chore_client') || url.includes('pkg-webgpu')) return 'JS glue'
-    if (url.includes('probe-page') || url.startsWith('__playwright') || url === '') return url === '' ? 'native: ' + f : 'probe'
-    return 'JS page'
-  }
-  const self = {}, stage = {}, fns = {}, gameIncl = {}
-  let total = 0
-  for (let i = 0; i < p.samples.length; i++) {
-    const dt = (p.timeDeltas[i + 1] ?? 0) / 1000
-    const leaf = byId.get(p.samples[i])
-    if (!leaf) continue
-    total += dt
-    const c = crate(leaf)
-    self[c] = (self[c] || 0) + dt
-    const fname = leaf.callFrame.functionName
-    fns[fname] = (fns[fname] || 0) + dt
-    const hit = new Set()
-    for (let id = leaf.id; id !== undefined; id = parent.get(id)) {
-      const f = byId.get(id).callFrame.functionName
-      for (const [name, re] of STAGES) if (!hit.has(name) && re.test(f)) hit.add(name)
-    }
-    for (const h of hit) stage[h] = (stage[h] || 0) + dt
-    // inclusive time of the game's own functions (each counted once per sample)
-    const own = new Set()
-    for (let id = leaf.id; id !== undefined; id = parent.get(id)) {
-      const f = byId.get(id).callFrame.functionName
-      if (/chore_(client|core)/.test(f)) own.add(f.slice(0, 120))
-    }
-    for (const f of own) gameIncl[f] = (gameIncl[f] || 0) + dt
-  }
-  const sorted = (o, k = 30) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, k).map(([n, ms]) => [n, Math.round(ms)])
-  return { totalMs: Math.round(total), self: sorted(self, 25), stages: STAGES.map(([n]) => [n, Math.round(stage[n] || 0)]), topFunctions: sorted(fns, 40), gameInclusive: sorted(gameIncl, 30) }
-}
-
 // Where to stand. Each is steps for the game (`;`-separated commands, `wait <s>` of game time).
 const SPOTS = {
   'centre-street': { what: 'Market Place and High Street, street level, noon', steps: 'time 12; place market; wait 4; orbit 160 14 3 1.6; wait 2' },
@@ -130,6 +62,14 @@ const SPOTS = {
   'farm-hedges': { what: 'Cob Close\'s hedge from Garth Road, and the fields of Whinney Ings behind, 6:30', steps: 'time 6.5; tp -176 452 1.571; wait 4; orbit 200 9 1.7 1.2; wait 2' },
   'farm-lane': { what: 'A hedgerow lane under Hagg Wood at 15:30, looking along the hedges', steps: 'time 15.5; tp -1782 -760 3.14; wait 4; orbit 180 8 1.8 1.3; wait 2' },
   'farm-aerial': { what: 'The fields west of the bypass from 120 m, 13:00', steps: 'time 13; tp -900 600 0; wait 4; aerial 120 90 315; wait 3' },
+  // harness/tasks/performance.md: the rest of the places the author plays in
+  'the-green': { what: 'The Green with the wagons and horses, 12:00, street level', steps: 'time 12; place the green; wait 4; orbit 160 14 3 1.6; wait 2' },
+  'gas-works-dusk': { what: 'The gas works by the docks at 19:30', steps: 'time 19.5; place gas works; wait 4; orbit 180 22 4 4; wait 2' },
+  'gas-works-night': { what: 'The gas works by the docks at 22:30', steps: 'time 22.5; place gas works; wait 4; orbit 180 22 4 4; wait 2' },
+  // (`key w down` holds a key: the bike rides on through the windows, Garth Road southbound)
+  'garth-road-moto': { what: 'On the scrambler flat out down Garth Road, 12:00 (moving: new tiles stream in)', steps: 'time 12; tp -695 25 3.1416; moto ride 0; wait 0.5; cartp lane -80 -150 0; wait 0.3; key w down; wait 2' },
+  'police-chase': { what: 'In a car on the High Street at 15:00, wanted (3 stars), police closing in', steps: 'time 15; street high street; wait 4; spawn sports; wait 0.5; mount; wait 1.5; heat 3 60; wait 8' },
+  'cut-scene': { what: 'Scene 01 "Out" from its start: the prison gate cut scene', steps: 'story reset; story start 01-out; wait 6' },
 }
 
 // One at a time, measured against the spot as it stands. [label, commands to turn it off, to restore]
@@ -242,7 +182,9 @@ async function main() {
   const after = (s) => page.evaluate((s) => window.hwTest.after(s, 20), s)
   const steps = async (text) => {
     for (const st of text.split(';').map((s) => s.trim()).filter(Boolean)) {
-      if (!st.startsWith('wait ')) await page.evaluate((c) => window.hwTest.cmd(c), st)
+      const key = st.match(/^key (\S+) (down|up)$/)
+      if (key) await page.evaluate(([k, d]) => window.hwTest[d](k), [key[1], key[2]])
+      else if (!st.startsWith('wait ')) await page.evaluate((c) => window.hwTest.cmd(c), st)
       if (!(await after(st.startsWith('wait ') ? Number(st.slice(5)) : 0.08))) throw new Error(`the game stopped at "${st}"`)
     }
   }
@@ -330,6 +272,7 @@ async function main() {
       }
     }
     // put the spot's own settings back (the wet street, the fret)
+    await page.evaluate(() => window.hwTest.releaseAll())
     await steps('gfx wet 0.3; gfx rain 0; gfx fog 1.3; photo off; aerial off; orbit off')
     result.spots[name] = rec
     save()
