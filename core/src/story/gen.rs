@@ -325,12 +325,16 @@ pub fn scenario(story: &Story, sc: &Scene) -> String {
             }
             Verb::Fight { .. } => fight_steps(&mut o, k, &label),
             Verb::Bout { .. } => bout_steps(&mut o, &label),
-            Verb::Chase { .. } => {
+            Verb::Chase { cars, .. } => {
                 let _ = writeln!(o, "spawn hatch");
                 let _ = writeln!(o, "wait 0.3");
                 let _ = writeln!(o, "mount");
                 let _ = writeln!(o, "until in_car == true 4");
                 let _ = writeln!(o, "until gang_cars >= 1 15");
+                // (his motors all come, and come up to him, in the picture: not round the block)
+                let _ = writeln!(o, "until gang_cars >= {} 15", (*cars).clamp(1, 3));
+                let _ = writeln!(o, "until gang_car_dist < 30 20");
+                let _ = writeln!(o, "expect gang_car_dist >= 0");
                 let _ = writeln!(o, "wait 0.5");
                 let _ = writeln!(o, "shot {}-chased", label);
                 let _ = writeln!(o, "story goto");
