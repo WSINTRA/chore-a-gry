@@ -5,6 +5,17 @@
 //! (the game's own jobs), and an evening with Abraham (a lesson). It moves on when he sleeps at
 //! the varder: F at the back of the wagon, a dip to black, the next morning.
 //!
+//! The hour runs on by itself (`daytime.rs`), so the day also moves on its own:
+//! - At 17:00 the evening comes (`evening.<day>`), as going to bed does: 05 follows on Wednesday's.
+//! - From 02:00 (`TIRED`) he is tired: the HUD says to get some sleep at the varder.
+//! - Still up at 05:00 (`DOZE`), he dozes off where he is: a dip to black, and he wakes at the
+//!   varder the next morning, as if he had gone to bed, with nothing lost; once the picture is
+//!   back the narrator says a line (`days-night`, `dozed`). He nods off only on his own time: not
+//!   in a scene, on a job, with the police after him, or down.
+//! - The clock holds still for the story (`holds_clock`): a cut scene, a conversation, an `act`,
+//!   a dip, and the whole of a scene that has a `time` (it is played at its hour; a scene with no
+//!   `time` lets the day run on under it).
+//!
 //! The days are scenes and flags, no more:
 //! - `days.on` (set when 04 is done) starts the calendar; `today.<day>` says which day it is (one
 //!   at a time), `evening.<day>` that its evening has come (the hour has reached 17, or he has
@@ -42,12 +53,31 @@ pub(super) const OUT: &str = "days.out";
 pub(super) const WAKE: f32 = 7.0;
 const EVENING: f32 = 17.0;
 
+/// The small hours: from `TIRED` he is told to get some sleep; still up at `DOZE`, he nods off.
+pub(crate) const TIRED: f32 = 2.0;
+pub(crate) const DOZE: f32 = 5.0;
+
+/// What the HUD says under the clock (in the HUD's words: "wagon" is "varder" once he knows it).
+const HINT_EVENING: &str = "Abraham's expecting you at the allotments";
+const HINT_BED: &str = "Time to turn in at the wagon";
+const HINT_TIRED: &str = "Get some sleep at the wagon";
+
+/// The narrator's line when he wakes after nodding off (a `barks` scene's line: who, key).
+const DOZED: (&str, &str) = ("narrator", "dozed");
+
 /// How near, in metres, he stands to an errand's start, or to the bed, for F to begin it.
 const REACH: f32 = 2.4;
 
 /// Where he sleeps: a mark of the chores' scene (the back of the varder, clear of the wagon's
 /// board at its door).
 const BED: (&str, &str) = ("days-chores", "bed");
+
+/// He can nod off where he is: on his own time, not on a job, not with the police after him, not
+/// down (else he stays up until he is).
+fn can_doze(sim: &Sim) -> bool {
+    let p = &sim.player;
+    sim.jobs.active.is_none() && sim.heat.level == 0 && !p.dead && p.rag.is_none()
+}
 
 /// The flags the calendar sets (the checker counts them as set: `check::flags_set`).
 pub(crate) fn calendar_flags() -> Vec<String> {
@@ -86,6 +116,10 @@ pub(super) struct Days {
     board: Option<usize>,
     /// Start marks worked out once: (scene, mark) to (x, z, heading).
     marks: BTreeMap<(usize, String), Option<(f32, f32, f32)>>,
+    /// He has been up into the small hours (`TIRED`), not to bed yet: at `DOZE` he nods off.
+    up_late: bool,
+    /// He nodded off: the narrator's line is said once the picture is back.
+    dozed: bool,
 }
 
 impl Director {
@@ -109,6 +143,30 @@ impl Director {
             return Some(FAIR_DAY.to_string());
         }
         self.today().map(|d| format!("{}, {}", DAYS[d].1, DAYS[d].2))
+    }
+
+    /// The story holds the time of day still: a cut scene, a conversation or an `act` has the
+    /// controls, a dip is under way, or a scene with a `time` of its own is being played (it keeps
+    /// its hour through its stages, however long they take). A scene with no `time` lets it run.
+    pub(crate) fn holds_clock(&self) -> bool {
+        self.control || self.dip.is_some() || self.run.as_ref().is_some_and(|r| story().scenes[r.sc].hour.is_some())
+    }
+
+    /// The line under the clock on the HUD, in play during the days: the evening's errand is
+    /// waiting (Abraham), or it is evening and nothing is, so bed; in the small hours, sleep.
+    pub(crate) fn day_hint(&self) -> Option<&'static str> {
+        if !self.days_on() || self.run.is_some() || self.dip.is_some() || self.hour < 0.0 {
+            return None;
+        }
+        let h = self.hour;
+        if (TIRED..WAKE).contains(&h) {
+            return Some(HINT_TIRED);
+        }
+        if h >= EVENING || h < TIRED {
+            let abraham = (0..story().scenes.len()).any(|si| self.offered(si) && story().scenes[si].hour.is_some_and(|x| x >= EVENING));
+            return Some(if abraham { HINT_EVENING } else { HINT_BED });
+        }
+        None
     }
 
     /// Whether a scene's `needs` all hold.
@@ -175,6 +233,11 @@ impl Director {
         self.bark_tick(sim, dt);
         let press = std::mem::take(&mut self.days.press);
         self.days.at = None;
+        if self.days.dozed && self.dip.is_none() && self.run.is_none() {
+            // (awake at the varder, the picture back: the narrator's line, said in passing)
+            self.days.dozed = false;
+            sim.bark_ask = Some(DOZED);
+        }
         if !self.days_on() || self.dip.is_some() || self.run.is_some() {
             return;
         }
@@ -193,6 +256,18 @@ impl Director {
         if let Some(s) = self.next_scene() {
             let id = s.id.clone();
             self.follow_on(sim, &id);
+            return;
+        }
+        // the small hours, not yet in bed: tired from `TIRED`, nodding off at `DOZE`
+        if (TIRED..DOZE).contains(&self.hour) {
+            self.days.up_late = true;
+        } else if !(DOZE..WAKE).contains(&self.hour) {
+            self.days.up_late = false;
+        }
+        if self.days.up_late && (DOZE..WAKE).contains(&self.hour) && can_doze(sim) {
+            self.days.up_late = false;
+            self.days.dozed = true;
+            self.sleep();
             return;
         }
         // F where he stands: an errand's start, or the bed
@@ -270,6 +345,7 @@ impl Director {
             self.st.done.remove(&id);
         }
         self.days.greeted.clear();
+        self.days.up_late = false;
         self.out.push(Out::Hour(WAKE));
         self.hour = WAKE;
         if let Some((x, z, _)) = self.bed() {
@@ -313,6 +389,7 @@ impl Director {
         }
         self.out.push(Out::Hour(WAKE));
         self.hour = WAKE;
+        (self.days.up_late, self.days.dozed) = (false, false);
         if let Some((x, z, h)) = self.bed() {
             teleport(sim, x, z, h);
         }
@@ -425,6 +502,7 @@ impl Director {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::daytime::DayClock;
 
     fn with(flags: &[&str]) -> Director {
         let mut d = Director::default();
@@ -481,5 +559,90 @@ mod tests {
         let mut tired = with(&[ON, "today.mon"]);
         tired.sleep();
         assert!(tired.dip.is_some());
+    }
+
+    const DT: f32 = 1.0 / 30.0;
+
+    /// Runs the director and the game with the time of day running as the shell runs it
+    /// (`App::frame`): held while the story holds it, a scene's hour taken after it.
+    fn clocked(d: &mut Director, sim: &mut Sim, clock: DayClock, secs: f32) {
+        for _ in 0..(secs / DT).round() as usize {
+            sim.step(&Input::default(), DT);
+            d.update(sim, DT);
+            d.hour = DayClock { held: d.holds_clock(), ..clock }.advance(d.hour, DT);
+            for o in std::mem::take(&mut d.out) {
+                match o {
+                    Out::Hour(h) => d.hour = h.rem_euclid(24.0),
+                    Out::Clock(h) => d.hour = (d.hour + h).rem_euclid(24.0),
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    /// Runs until `done` holds, or panics after `secs`.
+    fn clocked_until(d: &mut Director, sim: &mut Sim, clock: DayClock, secs: f32, what: &str, done: impl Fn(&Director) -> bool) {
+        for _ in 0..(secs / 0.1) as usize {
+            if done(d) {
+                return;
+            }
+            clocked(d, sim, clock, 0.1);
+        }
+        panic!("{what}: not in {secs} s, at {:.2}: {}", d.hour, d.snapshot());
+    }
+
+    /// The day moves on by the clock alone (x60: an hour every two seconds): the evening comes at
+    /// 17:00 (the HUD says bed, with no evening's errand on a Monday); on Wednesday it brings 05,
+    /// whose hour the clock holds while it plays; in the small hours he is told to sleep, and
+    /// still up at 05:00 he nods off and wakes at the varder at 07:00 the next day, the
+    /// narrator's line said once the picture is back.
+    #[test]
+    fn the_clock_brings_the_evening_the_small_hours_and_the_next_morning() {
+        let fast = DayClock { speed: 60.0, ..Default::default() };
+        let mut sim = Sim::new(20269);
+        let mut d = with(&[]);
+        d.hour = 12.0;
+        d.set_day(&mut sim, "mon");
+        clocked(&mut d, &mut sim, DayClock { running: false, ..fast }, 0.2);
+        assert_eq!(d.hour, WAKE, "the clock ran while stopped");
+        assert_eq!(d.day_hint(), None, "a hint in the morning");
+        // Monday: to the evening by the clock
+        d.hour = 16.8;
+        clocked_until(&mut d, &mut sim, fast, 2.0, "Monday's evening", |d| d.st.flags.contains("evening.mon"));
+        assert!(d.hour >= EVENING && d.hour < EVENING + 0.1, "the evening came at {}", d.hour);
+        assert_eq!(d.day_hint(), Some(HINT_BED));
+        // Tuesday: the evening's errand waits (Abraham), and the small hours
+        d.set_day(&mut sim, "tue");
+        // (the morning the jump set, taken as the shell takes it, before the hour is set again)
+        clocked(&mut d, &mut sim, fast, DT);
+        d.hour = 17.5;
+        clocked(&mut d, &mut sim, fast, 0.2);
+        assert_eq!(d.day_hint(), Some(HINT_EVENING), "at {}: {}", d.hour, d.snapshot());
+        d.hour = 1.8;
+        clocked_until(&mut d, &mut sim, fast, 2.0, "tired", |d| d.day_hint() == Some(HINT_TIRED));
+        assert!(d.today() == Some(1) && d.dip.is_none(), "asleep before five");
+        clocked_until(&mut d, &mut sim, fast, 8.0, "nodding off", |d| d.dip.is_some());
+        assert!((DOZE..DOZE + 0.1).contains(&d.hour), "nodded off at {}", d.hour);
+        clocked_until(&mut d, &mut sim, fast, 6.0, "the next morning", |d| d.dip.is_none());
+        assert_eq!(d.today(), Some(2), "not Wednesday after nodding off");
+        assert!((d.hour - WAKE).abs() < 0.05, "woke at {}", d.hour);
+        let bed = d.bed().unwrap();
+        assert!((sim.player.x - bed.0).hypot(sim.player.z - bed.1) < 1.0, "not at the varder");
+        clocked(&mut d, &mut sim, fast, 0.2);
+        assert_eq!(field(&d, "story_bark"), DOZED.1, "no narration on waking: {}", d.snapshot());
+        // Wednesday's evening by the clock brings 05, at its hour, which holds while it plays
+        d.hour = 16.9;
+        clocked_until(&mut d, &mut sim, fast, 10.0, "05 on Wednesday's evening", |d| d.scene_id() == Some("05-crossing-over"));
+        let at = d.hour;
+        clocked(&mut d, &mut sim, fast, 2.0);
+        assert!(d.holds_clock() && d.hour == at, "05's hour moved from {at} to {}", d.hour);
+        assert!(d.errors.is_empty(), "{:?}", d.errors);
+    }
+
+    /// The days' own snapshot field, as text.
+    fn field(d: &Director, k: &str) -> String {
+        let snap = d.snapshot();
+        let r = snap.split(&format!("\"{k}\":")).nth(1).unwrap_or_else(|| panic!("no {k} in {snap}"));
+        r[..r.find(",\"").unwrap_or(r.len())].trim_matches('"').to_string()
     }
 }

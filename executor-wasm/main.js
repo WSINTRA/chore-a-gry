@@ -11,6 +11,8 @@ import './controls.js'
 import * as quality from './quality.js'
 // the developer's menu (`?dev=1`): nothing at all without it
 import * as dev from './dev.js'
+// how fast the day goes by (core/src/daytime.rs)
+import { CLOCK_MINUTES } from './config.js'
 
 const $ = (id) => document.getElementById(id)
 const params = new URLSearchParams(location.search)
@@ -387,7 +389,7 @@ document.addEventListener('pointerlockchange', () => {
 const el = {
   hud: $('hud'), heat: $('heat'), cash: $('cash'), weapon: $('weapon'), hp: $('hp').firstElementChild, ar: $('ar').firstElementChild,
   br: $('br'), spd: $('spd'), st: $('st'), carhp: $('carhp').firstElementChild, prompt: $('prompt'), toast: $('toast'), big: $('big'), vig: $('vig'),
-  district: $('district'), street: $('street'), cross: $('cross'), map: $('map'),
+  district: $('district'), street: $('street'), clock: $('clock'), dayhint: $('dayhint'), cross: $('cross'), map: $('map'),
   rep: $('rep').firstElementChild, repBar: $('rep').lastElementChild.firstElementChild,
   job: $('job'), jobTitle: $('job').querySelector('h3'), jobText: $('jobtext'), jobSub: $('jobsub'), jobTimer: $('jobtimer'), jobCond: $('jobcond'),
   jobCondLabel: $('jobcond').firstElementChild, jobCondBar: $('jobcond').lastElementChild.firstElementChild, jobLoad: $('jobload'), jobDist: $('jobdist'),
@@ -742,6 +744,10 @@ window.hw = {
       el.prompt.innerHTML = '<kbd data-pad="X">F</kbd>' + h.prompt
     }
     setText(el.district, 'district', h.district)
+    // his watch, and what the evening or the small hours want of him (daytime.rs, days.rs)
+    // (not while the harness's layout demo has them: `fillHud`)
+    if (el.clock && !lay.fill) setText(el.clock, 'clock', h.clock)
+    if (el.dayhint && !lay.fill) setText(el.dayhint, 'dayhint', h.dayhint)
     if (el.street) setText(el.street, 'street', h.street)
     px = h.x
     drawMap(px, h.z, h.heading, h.blips)
@@ -1088,6 +1094,8 @@ function fillHud() {
   // (the result banner comes up as a job ends: the job panel has gone)
   show(el.job, m === 'talk')
   show(el.br, m === 'play')
+  // his watch and the days' hint under the money in play; neither in a conversation (as the game has it)
+  for (const [e, k, t] of [[el.clock, 'clock', '01:40'], [el.dayhint, 'dayhint', 'Get some sleep at the varder']]) { if (e) { e.textContent = m === 'play' ? t : ''; last[k] = undefined } }
   $('radio').classList.toggle('on', m === 'play')
   set($('radio'), '<b>The Boot That Kicks In Your Face</b><span>96.4 SKEL FM</span>')
   st.hint.textContent = m === 'cut' ? 'SPACE SKIPS' : ''
@@ -1765,6 +1773,8 @@ $('reset').addEventListener('click', (e) => {
   try { localStorage.removeItem(SAVE_KEY) } catch (err) { /* nothing saved */ }
   location.reload()
 })
+// the day's clock at the rate config.js sets (the harness's starts stopped at the core's rate)
+if (!TEST) test.cmds.push('clock rate ' + CLOCK_MINUTES)
 // ?story=<scene id> starts that scene once the game is running (for writers)
 if (params.get('story') && params.get('story') !== '0') test.cmds.push('story start ' + params.get('story'))
 if (AUTO) moduleGame.then(() => { input.started = true; $('menu').style.display = 'none'; return moduleGame }).then((main) => main()).catch(() => { /* told above */ })

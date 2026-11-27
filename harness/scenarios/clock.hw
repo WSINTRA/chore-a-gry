@@ -1,0 +1,43 @@
+# The time of day running on by itself (core/src/daytime.rs, story/director/days.rs), sixty times as fast (an hour every 2 s): Monday from seven in the morning at the varder, the sun up and over, the evening at 17:00 (evening.mon, the HUD's "time to turn in"), the lamps lit at dusk, the small hours ("get some sleep"), and, still up at five, he nods off and wakes at the varder on Tuesday morning with the narrator's line. Under the harness the clock starts stopped.
+story reset
+story days mon
+wait 2.5
+expect story_day == mon
+expect clock_run == false
+expect hour == 7
+expect clock_text == 07:00
+wait 1
+expect hour == 7
+orbit 200 9 3 1.6
+shot 01-monday-0700
+clock 60
+expect clock_run == true
+expect clock_speed == 60
+until hour > 12.5 15
+expect lamps_on == false
+shot 02-midday
+until story_flags ~ evening.mon 15
+expect hour >= 17
+expect hour < 17.5
+expect day_hint ~ turn in
+shot 03-evening-1700
+until lamps_on == true 15
+expect hour > 20
+expect hour < 21.5
+shot 04-dusk-lamps-on
+until hour > 22.5 6
+shot 05-night
+until day_hint ~ sleep 15
+expect hour >= 2
+expect story_day == mon
+shot 06-small-hours
+until story_day == tue 15
+wait 2.5
+expect hour >= 7
+expect hour < 7.8
+expect story_bark == dozed
+shot 07-tuesday-morning
+clock stop
+wait 1
+expect clock_run == false
+expect story_errors == 0
