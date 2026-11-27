@@ -19,6 +19,7 @@ mod camp;
 mod cemetery;
 mod chippy;
 mod church;
+mod clocks;
 mod coursing;
 mod enginehouse;
 mod fair;
@@ -91,7 +92,7 @@ pub(in crate::town) const KINDS: &[&PlaceKind] = &[
     &PlaceKind { name: "door", snap: Snap::Door, ..PlaceKind::NAME },
     &gate::KIND,
     &folly::KIND,
-    &PlaceKind { name: "clocks", ..PlaceKind::NAME },
+    &clocks::KIND,
 ];
 
 /// A frame at a point of another frame, facing the same way.

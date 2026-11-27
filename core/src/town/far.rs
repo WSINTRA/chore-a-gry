@@ -168,43 +168,15 @@ pub(super) fn speck(g: &mut crate::meshgen::Geo, hex: u32, c: V3, w: f32) {
     far::col(g, hex).cuboid(c, v3(w, w, w));
 }
 
-/// A box in a site's frame from (x0, z0) to (x1, z1), `h` high, set on the ground at its middle
-/// and a little inside the real thing.
-fn site_box(g: &mut crate::meshgen::Geo, f: &F, (x0, z0, x1, z1): (f32, f32, f32, f32), h: f32, hex: u32) {
-    let (mx, mz) = f.p((x0 + x1) * 0.5, (z0 + z1) * 0.5);
-    let gy = ground_y(mx, mz);
-    g.uv_fix = Some(pal_uv(hex));
-    g.cuboid_m(&f.mat((x0 + x1) * 0.5, gy + h * 0.5 - 0.6, (z0 + z1) * 0.5), v3((x1 - x0 - 1.2).max(0.4), h, (z1 - z0 - 1.2).max(0.4)), (1.0, 1.0, 1.0));
-}
-
-/// The far map's stand-in for a landmark. The cooling towers and the gas holder are drums a
-/// little lower and smaller than the real thing (`hard`: they show from kilometres off); the
-/// lower buildings are boxes that are drawn only where the real tile is not (`soft`), so that
-/// they are there from a distance and never show through the real thing close to. After dark the
-/// stack and the towers carry red warning lights (`lit`).
+/// The far map's stand-in for a named place: its kind's (`PlaceKind::far`, in
+/// `places/<kind>.rs`). A tall thing (the cooling towers, the gas holder) is a drum a little lower
+/// and smaller than the real thing (`hard`: it shows from kilometres off); the lower buildings are
+/// boxes drawn only where the real tile is not (`soft`, `SiteKit::far_box`), so that they are
+/// there from a distance and never show through the real thing close to; what is lit after dark
+/// is specks (`lit`). A kind with none (a door: the house has its own box) stands in for nothing.
 fn place_far(out: &mut FarCell, pl: &roads::layout::Place) {
-    match place_kind(&pl.kind).far {
-        Some(far) => far(out, pl),
-        None => old_far(out, pl),
-    }
-}
-
-/// The stand-ins not yet in the table of kinds (`places::KINDS`).
-fn old_far(out: &mut FarCell, pl: &roads::layout::Place) {
-    let f = F::facing(pl.x, pl.z, pl.face);
-    const STONE: u32 = 0x8a857a;
-    const BRICK: u32 = 0x8a5a48;
-    const SLATE: u32 = 0x4a4e55;
-    match pl.kind.as_str() {
-        // the soft clocks' dead oak: a grey pole inside its trunk, where the real tile is not (in
-        // the pines' blobs it is hardly seen; the clocks themselves are too small to stand in)
-        "clocks" => {
-            if let Some(l) = crate::clocks::layout() {
-                far::col(&mut out.soft, 0x77736a).cuboid(v3(pl.x, l.y + 2.2, pl.z), v3(0.5, 4.4, 0.5));
-            }
-        }
-        // a door is the house's, which has its own box
-        _ => {}
+    if let Some(far) = place_kind(&pl.kind).far {
+        far(out, pl);
     }
 }
 
