@@ -21,8 +21,6 @@ fn old_site(g: &mut Gen, n: &Net, at: &At) {
     let (pl, f, rot) = (at.pl, at.f, at.rot);
     let (cx, cz) = (pl.x, pl.z);
     match (pl.kind.as_str(), ()) {
-        // the gatehouse forward of the perimeter wall, its arch and gates to the road
-        ("prison", _) => super::gatehouse::gatehouse(g, &f),
         ("station", _) => station::station(g, n, pl),
         _ => {}
     }
@@ -105,14 +103,6 @@ fn old_spot(g: &mut Gen, n: &Net, k: usize) {
         "phonebox" => phone_kiosk(g, x, z, pl.face),
         "gate" => gateposts(g, n, x, z, pl.face),
         "folly" => places::folly(g, x, z, folly_face(n, x, z)),
-        "prison" => {
-            // the gate lodge on the road side of its wall
-            let f = F::new(x - 44.0, z - 16.0, 2);
-            g.boxw(&f, T_PRISON_STONE, 0.0, 0.0, 32.0, 8.0, 0.0, 7.0);
-            g.slab(&f, T_FELT, 0.0, 0.0, 32.0, 8.0, 7.0);
-            g.cbox(&f, 0x2c3a44, 13.0, -0.1, 19.0, 0.2, 0.0, 4.2);
-            g.gcoll(&f, 0.0, 0.0, 32.0, 8.0, 7.0, true);
-        }
         _ => {}
     }
 }

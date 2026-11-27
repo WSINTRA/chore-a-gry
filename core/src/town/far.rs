@@ -196,11 +196,6 @@ fn old_far(out: &mut FarCell, pl: &roads::layout::Place) {
     const BRICK: u32 = 0x8a5a48;
     const SLATE: u32 = 0x4a4e55;
     match pl.kind.as_str() {
-        // the gatehouse (`town/gatehouse.rs`) and its lodge wings
-        "prison" => {
-            site_box(&mut out.soft, &f, (-8.6, -29.6, 8.6, -19.4), 10.0, STONE);
-            site_box(&mut out.soft, &f, (-14.6, -28.4, 14.6, -21.4), 6.0, STONE);
-        }
         "station" => station::station_far(out, pl.x, pl.z),
         // the places without a site of their own (`far_tile` asks for those in its tile)
         "viaduct" => {

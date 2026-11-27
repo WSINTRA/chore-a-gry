@@ -25,6 +25,7 @@ mod market;
 mod school;
 mod postoffice;
 mod power;
+mod prison;
 mod r#pub;
 mod scrapyard;
 mod shops;
@@ -51,7 +52,7 @@ pub(in crate::town) const KINDS: &[&PlaceKind] = &[
     &power::KIND,
     &gasworks::KIND,
     &warehouse::KIND,
-    &PlaceKind { name: "prison", ..PlaceKind::SITE },
+    &prison::KIND,
     &PlaceKind { name: "station", unpaved: true, resite: false, sign: Some((2, Some("Station"))), ..PlaceKind::SITE },
     &PlaceKind { name: "farm", track: Track::Yard, sign: Some((6, None)), reach: 60.0, ..PlaceKind::NAME },
     &PlaceKind { name: "green", ..PlaceKind::NAME },
