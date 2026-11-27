@@ -12,8 +12,9 @@ names. The developer is ours (below). The pictures in the research are reference
 downloaded, traced or committed.
 
 **Before you start.** Features are open again (the freeze ended 2026-11-25), but the author still
-has to settle the open questions at the foot of this file, the developer's name first. These
-tasks call the developer "the developer" and the estate "the Meadows".
+has to settle the open questions at the foot of this file. **Decided (11-27): the developer is
+Harker Properties and the estate is Duck Pond Meadow.** Where these tasks say "the developer" and
+"the Meadows", read Harker Properties and Duck Pond Meadow.
 
 **Checks for every task** (`map/MAP.md`):
 
@@ -153,6 +154,13 @@ detached, integral garage, mock-Tudor gable).
 | **Lowe & Behold Homes** | "Look What We've Done With the Place." | teal and tangerine (very 1997), a roof over a rising sun | "LOWE & BEHOLD · Executive Living Comes to Skelby · Free Carpets & Curtains* (*selected plots)" |
 | **Greenbelt Homes** | "Loosening the Belt Since 1974." | aubergine and silver, a belt buckle round a house | "GREENBELT HOMES · Rural Living, Minutes from the A-Road · Reserve Yours for £99" |
 
+**Chosen (the author, 11-27): Harker Properties, building Duck Pond Meadow.** The table above
+was the shortlist. Harker's slogan, colours, mark and copy are still to draft in the same register
+(NB3/NB5), e.g. hoarding "HARKER PROPERTIES · Duck Pond Meadow, Whinney Ings · 2, 3 & 4 Bedroom
+Homes · Show Home Open". Check that no real UK housebuilder or estate agent trades as "Harker
+Properties" with a look this could echo; if one does, keep the name (the author's choice) but make
+the livery plainly different, and tell the author.
+
 Before baking anything, check the final palette against the big builders' real liveries so it
 does not echo one.
 
@@ -198,7 +206,6 @@ nicking hooks (NB10) are built on.
   stopping places... They ditched them, fenced them, put boulders across the gateways", and on
   1994. Whinney Ings can be the families' old fair-time stopping ground, by the beck, now sold.
   Shown, not said:
-  - boulders across the old field gateway on Garth Road beside the new hoarding;
   - a council "NO CAMPING · NO HORSES · BY ORDER" sign that predates the hoarding;
   - the hoarding's "Rural Living" copy over it all.
   Any line about it, and any Gazette page, is the author's to write (representation rules: the
@@ -230,7 +237,7 @@ nicking hooks (NB10) are built on.
   then felted, then scaffolded, then blockwork, then footings.
 - Phase 2 is the eastern third: topsoil stripped, spoil heaps, plots pegged out, and a "PHASE 2
   COMING SOON" board facing the Coast Road over the Heras.
-- The place: `place newbuild "The Meadows" -105,262`. It is a name-only kind built on its area,
+- The place: `place newbuild "Duck Pond Meadow" -105,262`. It is a name-only kind built on its area,
   as `fair` and `hide` are, so `place meadows` stands you at the gate.
 
 **An alternative, if the author changes his mind.** The fields south of Ings Park against the
@@ -342,8 +349,8 @@ NB12 and NB13 come last. Sizes are an agent's working hours.
     ground eased;
   - pegs and string lines on Phase 2, and the "PHASE 2 COMING SOON" board to the Coast Road;
   - the silt fence along the gill;
-  - the old field gateway on Garth Road with boulders across it (if the author keeps the
-    stopping-place history).
+  - the old field gateway on Garth Road (no boulders) with the council "NO CAMPING · NO HORSES ·
+    BY ORDER" sign beside it, older and more weathered than the hoarding.
   Use the existing props where they fit (`Skip`, `Cone`, `Beacon`, `Board`, `Pole`).
 
   Fixed when `newbuild-gate`, `newbuild-from-garth-road` and `newbuild-over-the-site` read as a
@@ -434,8 +441,8 @@ NB12 and NB13 come last. Sizes are an agent's working hours.
     hedge.
   - Fix any mark that the site's colliders now cover.
   - The council sign is in (the author, 11-27; NB5): "NO CAMPING · NO HORSES · BY ORDER", older
-    than the hoarding, by the old field gateway on Garth Road. The boulders wait on the author;
-    any words about the stopping ground are the author's to write.
+    than the hoarding, by the old field gateway on Garth Road. No boulders (the author's
+    decision); any words about the stopping ground are the author's to write.
 
   Fixed when the story scenarios pass and their contact sheets show nothing new in the way.
 
@@ -481,12 +488,13 @@ test):
   or a core test fails.
 
 **Open questions for the author.**
-1. Which developer, and the estate's name: "The Meadows" or another?
+1. ~~Which developer, and the estate's name?~~ **Decided 11-27: Harker Properties, Duck Pond
+   Meadow.**
 2. Does the site change through the story, with plots advancing act by act and Phase 2 started
    by the epilogue, or is it fixed?
 3. Is Whinney Ings the families' old fair-time stopping ground? **Partly decided (11-27): the
-   council "NO CAMPING · NO HORSES · BY ORDER" sign goes in.** Still open: the boulders across
-   the old gateway, and whether Abraham or the Gazette says anything.
+   council "NO CAMPING · NO HORSES · BY ORDER" sign goes in.** No boulders (the author, 11-27).
+   Still open: whether Abraham or the Gazette says anything.
 4. Should Mallone's skips (his "respectable front") be on the site? It is an easy hook for act
    two.
 5. Which plant: the two needed (360 and dumper) or the backhoe, telehandler and mixer as well?
