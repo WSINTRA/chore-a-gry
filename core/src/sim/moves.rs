@@ -226,6 +226,9 @@ struct Steer {
     mx: f32,
     mz: f32,
     moving: bool,
+    /// How far over the stick is pushed, 0..1: a controller's left stick part way walks him
+    /// slower (the keys always give 1).
+    push: f32,
     /// What water slows him to.
     wade: f32,
 }
@@ -242,8 +245,9 @@ impl Steer {
             mz /= l;
         }
         let moving = l > 0.01;
+        let push = l.min(1.0);
         let wade = if p.moves.swim { SWIM } else if p.x > SHORE { 0.55 } else { 1.0 };
-        Steer { sy, cy, mx, mz, moving, wade }
+        Steer { sy, cy, mx, mz, moving, push, wade }
     }
 }
 
@@ -267,7 +271,7 @@ fn pace(m: &mut Moves, inp: &Input, st: &Steer, box_top: f32, hs: f32, dt: f32) 
     if m.blown && m.stamina >= UNBLOWN {
         m.blown = false;
     }
-    let top = if m.sprinting { if m.blown { BLOWN } else { SPRINT } } else { WALK } * st.wade;
+    let top = if m.sprinting { if m.blown { BLOWN } else { SPRINT } } else { WALK * st.push } * st.wade;
     let top = top.min(box_top);
     // STEALTH: crouched he creeps
     let top = if m.crouch && !m.sprinting { top.min(crate::stealth::CROUCH_V) } else { top };
@@ -623,7 +627,10 @@ impl Sim {
         }
         {
             let m = &mut self.player.moves;
-            for (k, down) in [inp.strafe < -0.5, inp.strafe > 0.5].into_iter().enumerate() {
+            // (held from past half way, let go below 0.3: a controller's stick resting near half
+            // way does not flicker into a double tap; the keys give 0 or 1 either way)
+            for (k, side) in [-inp.strafe, inp.strafe].into_iter().enumerate() {
+                let down = side > if m.held[k] { 0.3 } else { 0.5 };
                 if down && !m.held[k] {
                     if m.tap[k] < 0.22 {
                         roll |= if k == 0 { 1 } else { 2 };
@@ -1116,6 +1123,28 @@ mod tests {
             }
         }
         panic!("no open spot");
+    }
+
+    /// A controller's stick part way over walks him slower, all the way over at the full walk
+    /// (as a key does); a stick resting about half way across never makes a double-tap roll.
+    #[test]
+    fn a_stick_part_way_walks_him_slower_and_does_not_roll() {
+        let (x, z) = open_spot();
+        let pace = |fwd: f32| {
+            let mut s = alone(x, z);
+            run(&mut s, Input { fwd, ..Default::default() }, 1.5);
+            s.player.moves.vx.hypot(s.player.moves.vz)
+        };
+        let (half, full) = (pace(0.5), pace(1.0));
+        assert!((full - WALK).abs() < 0.3, "full stick {full} m/s");
+        assert!((half - WALK * 0.5).abs() < 0.3, "half stick {half} m/s");
+        let mut s = alone(x, z);
+        for k in 0..240 {
+            // jitter about half way across, as a resting thumb gives
+            let strafe = 0.5 + if k % 2 == 0 { 0.04 } else { -0.04 };
+            run(&mut s, Input { strafe, ..Default::default() }, 1.0 / 60.0);
+            assert_eq!(s.player.moves.state, Move::Ground, "rolled at step {k}");
+        }
     }
 
     #[test]

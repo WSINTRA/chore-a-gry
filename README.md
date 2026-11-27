@@ -94,6 +94,22 @@ the files that come from other people and keep their own licences.
 | R, N | in a motor: the radio off and on, the next track |
 | Esc | pause |
 
+A controller (an Xbox-style pad in the browser's "standard" mapping; `executor-wasm/gamepad.js`)
+plays it too, and the prompts show its buttons while it is the last thing used. The layout, what
+is analogue and how to check it on a real pad are in `harness/docs/pad.md`:
+
+| Pad | On foot | In a motor, on the bike or the trap |
+| --- | --- | --- |
+| Left stick | walk (part way over, slower); click it to run | steer |
+| Right stick | look round | look round |
+| RT, LT | fire, aim (the fists: lead, rear hand) | throttle, brake then reverse (analogue) |
+| A, B | jump (skip a scene, choose at a board), crouch (back at the yard) | handbrake / the bike's back-brake slide / the trap held to a walk |
+| X, Y | use: in or out, up on the trap (F); roll (squared up: shove) | out (F) |
+| LB, RB | the guns back and on (squared up: RB is the hook and body-shot modifier) | LB fires; RB: the bike's wheelie (with RT all the way), the trap's canter |
+| D-pad | up the map, down twice jack the job in, left put the gun away, right throw a bolt; at a board or a choice, up and down then A | up the map, down twice jack it in, left the radio off and on, right the next track |
+| R3 | square up / stand down | |
+| View, Menu | the map, pause | the map, pause |
+
 Horse-and-traps share the roads with the cars (about one vehicle in fifteen in town, more on the
 lanes) and can be taken like any motor. A trap cannot burn or blow up: knocked about enough it sheds
 a wheel and stops, and gunfire close by makes the horse bolt; the horse is never hurt. Cobs are
