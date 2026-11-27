@@ -13,7 +13,7 @@ import os
 
 LAYERS = [
     ("0 leaf", {"math", "grid", "sun", "json", "js", "(root)"}),
-    ("1 data and geometry", {"plan", "roads", "world", "tex", "meshgen", "models", "gfx", "weather", "face"}),
+    ("1 data and geometry", {"plan", "terrain", "roads", "world", "tex", "meshgen", "models", "gfx", "weather", "face"}),
     ("2 town builders", {"town", "docks"}),
     ("3 simulation", {"sim", "animals", "bus", "crowd", "driven", "fight", "boxing", "gang", "prejudice",
                       "stealth", "strays", "garden", "busker", "radio", "jobs", "ragdoll", "gesture", "fx", "record"}),

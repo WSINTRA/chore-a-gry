@@ -10,14 +10,18 @@
 use crate::meshgen::Parts;
 use crate::grid::{cell_of, road_x, road_z, CELL};
 use crate::math::hash;
-use crate::plan::{self, plan};
+use crate::plan::plan;
+/// The land itself and the blocks of the old lattice (`terrain.rs`, `grid.rs`, `plan.rs`).
+pub(crate) use crate::grid::block_center;
+pub use crate::plan::District;
+pub use crate::terrain::ruggedness;
+pub(crate) use crate::terrain::{vnoise, SHORE};
 use nalgebra::Vector3;
 use std::collections::HashMap;
 
 /// Index of the last north-south road (the beachfront drive).
 pub const MAX_I: i32 = 5;
 pub(crate) const BEACH0: f32 = 196.0;
-pub(crate) const SHORE: f32 = 262.0;
 pub(crate) const MAX_X: f32 = 288.0;
 pub const LANE: f32 = 4.0;
 pub(crate) const LOAD_R: i32 = 4;
@@ -33,91 +37,10 @@ pub fn node_pos(i: i32, _j: i32) -> (f32, f32) {
 pub(crate) fn nearest_node(x: f32, z: f32) -> (i32, i32) {
     (crate::roads::net().nearest_junction(x, z) as i32, 0)
 }
-pub(crate) fn block_center(bi: i32, bj: i32) -> (f32, f32) {
-    (-200.0 + CELL * bi as f32, -200.0 + CELL * bj as f32)
-}
-fn lattice(x: i32, z: i32, s: u32) -> f32 {
-    (hash(x, z, s) & 0xffff) as f32 / 65535.0
-}
-
-/// Smooth value noise in 0..1 with one lattice cell every `scale` metres.
-pub(crate) fn vnoise(x: f32, z: f32, scale: f32, s: u32) -> f32 {
-    let (u, v) = (x / scale, z / scale);
-    let (xi, zi) = (u.floor(), v.floor());
-    let (fx, fz) = (u - xi, v - zi);
-    // quintic fade: continuous slope, so cars do not feel creases
-    let (sx, sz) = (fx * fx * fx * (fx * (fx * 6.0 - 15.0) + 10.0), fz * fz * fz * (fz * (fz * 6.0 - 15.0) + 10.0));
-    let (xi, zi) = (xi as i32, zi as i32);
-    let a = lattice(xi, zi, s) + (lattice(xi + 1, zi, s) - lattice(xi, zi, s)) * sx;
-    let b = lattice(xi, zi + 1, s) + (lattice(xi + 1, zi + 1, s) - lattice(xi, zi + 1, s)) * sx;
-    a + (b - a) * sz
-}
-
-/// Procedural ruggedness, as used everywhere outside the planned heartland.
-fn rugged_proc(x: f32, z: f32) -> f32 {
-    let r = vnoise(x, z, 1500.0, 71) * 0.7 + vnoise(x, z, 640.0, 72) * 0.3;
-    // the coast strip is always gentle
-    let coast = ((150.0 - x) / 500.0).clamp(0.0, 1.0);
-    (((r - 0.38) * 2.6).clamp(0.0, 1.0)) * coast
-}
-
-/// How rugged the land is around a point, 0..1. Towns sit where this is low; high values are
-/// open hill country. Inside the plan it is where the plan says moor.
-pub fn ruggedness(x: f32, z: f32) -> f32 {
-    let w = plan::weight(x, z);
-    let p = if w > 0.0 { plan().moor(x, z) * 0.8 } else { 0.0 };
-    let r = if w < 1.0 { rugged_proc(x, z) } else { 0.0 };
-    p * w + r * (1.0 - w)
-}
-
-/// Procedural height of the land. Flat at the seafront, rolling inland, proper hills in rugged country.
-fn terrain_proc(x: f32, z: f32) -> f32 {
-    let coast = ((150.0 - x) / 380.0).clamp(0.0, 1.0);
-    let coast = coast * coast * (3.0 - 2.0 * coast);
-    let r = rugged_proc(x, z);
-    let roll = (vnoise(x, z, 820.0, 73) - 0.5) * 18.0 + (vnoise(x, z, 310.0, 74) - 0.5) * 6.0 + (vnoise(x, z, 115.0, 75) - 0.5) * 1.3;
-    let hills = r * r * 95.0 + r * (vnoise(x, z, 420.0, 76) - 0.3) * 30.0 + r * (vnoise(x, z, 140.0, 77) - 0.5) * 8.0;
-    // the hills round the planned heartland are held down, and grow to their full height
-    // over the first mile from its edge, so the plan does not sit in a pit
-    let out = (road_x(plan::I0) - x).max(road_z(plan::J0) - z).max(z - road_z(plan::J0 + plan::H)).max(0.0);
-    let t = (out / CALM).min(1.0);
-    let calm = 0.3 + 0.7 * t * t * (3.0 - 2.0 * t);
-    coast * (roll * (0.45 + 1.1 * r) + hills * calm + 6.0)
-}
-/// Distance from the plan's edge over which the procedural hills reach their full height, metres.
-pub(crate) const CALM: f32 = 1600.0;
-
-/// The plan's height: the surface through `height.txt`, a little small-scale roll so that it is
-/// not glass-smooth (more on the moor), and level ground at the front.
-fn terrain_plan(x: f32, z: f32) -> f32 {
-    let p = plan();
-    let coast = ((150.0 - x) / 120.0).clamp(0.0, 1.0);
-    let coast = coast * coast * (3.0 - 2.0 * coast);
-    let moor = p.moor(x, z);
-    let roll = (vnoise(x, z, 310.0, 74) - 0.5) * 2.4 + (vnoise(x, z, 115.0, 75) - 0.5) * 1.0 + moor * (vnoise(x, z, 140.0, 77) - 0.5) * 7.0;
-    coast * (p.height(x, z).max(0.0) + roll)
-}
-
-
 /// Height of the land: the plan inside the heartland, the procedural hills outside it, and a
 /// smooth mix of the two over the `plan::BLEND` metres inside the plan's edge.
 pub fn terrain(x: f32, z: f32) -> f32 {
     crate::roads::ground::height(x, z)
-}
-
-/// The land without the beck's channel or anything roads do to it: what `roads::ground` starts from.
-pub(crate) fn terrain_base(x: f32, z: f32) -> f32 {
-    if x >= 150.0 {
-        return 0.0;
-    }
-    let w = plan::weight(x, z);
-    if w <= 0.0 {
-        terrain_proc(x, z)
-    } else if w >= 1.0 {
-        terrain_plan(x, z)
-    } else {
-        terrain_plan(x, z) * w + terrain_proc(x, z) * (1.0 - w)
-    }
 }
 
 /// Ground height at a point: terrain inland, the beach falling into the sea to the east.
@@ -293,18 +216,6 @@ pub fn street_at(x: f32, z: f32) -> Option<&'static str> {
 
 
 
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum District {
-    Beach,
-    Downtown,
-    Midtown,
-    Suburb,
-    Industrial,
-    OldTown,
-    /// Open countryside: fields, hedges, woods and moor.
-    Country,
-}
 
 /// The district of a block: what the plan says inside the heartland; outside it districts are
 /// 4x4 blocks chosen by hash, the column next to the sea is always the seafront, and the first

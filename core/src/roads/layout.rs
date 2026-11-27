@@ -144,7 +144,7 @@ impl Layout {
     pub fn shore(&self, z: f32) -> f32 {
         let c = &self.coast;
         if c.is_empty() {
-            return crate::world::SHORE;
+            return crate::terrain::SHORE;
         }
         if z <= c[0][1] {
             return c[0][0];
@@ -454,7 +454,7 @@ fn lanes(ctx: &mut Ctx, layout: &Layout) {
         if layout.hills.iter().any(|hl| hl.keeps(p, 160.0)) {
             return None;
         }
-        if crate::world::ruggedness(p[0], p[1]) > 0.5 && (h >> 20) % 3 != 0 {
+        if crate::terrain::ruggedness(p[0], p[1]) > 0.5 && (h >> 20) % 3 != 0 {
             return None;
         }
         Some(p)
@@ -475,7 +475,7 @@ fn lanes(ctx: &mut Ctx, layout: &Layout) {
                 let ctrl = [p, add(lerp(p, q, 0.3), mul(perp, off(8) * 0.13 * d)), add(lerp(p, q, 0.68), mul(perp, off(16) * 0.13 * d)), q];
                 let line = spline(&ctrl, STEP);
                 let mid = lerp(p, q, 0.5);
-                let class = if crate::world::ruggedness(mid[0], mid[1]) > 0.45 { Class::Track } else { Class::Lane };
+                let class = if crate::terrain::ruggedness(mid[0], mid[1]) > 0.45 { Class::Track } else { Class::Lane };
                 k += 1;
                 let name = patterns::street_name(ctx, Theme::Country, 9000 + k * 7);
                 // the parts outside the town, each run on into it where it was cut off
