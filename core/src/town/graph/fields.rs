@@ -451,7 +451,7 @@ pub(super) fn country(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f3
             return;
         }
         // (none in the soft clocks' clearing, nor on the deer track to it)
-        if crate::clocks::keeps_clear(p) {
+        if crate::town::softclocks::keeps_clear(p) {
             return;
         }
         let land = if on_hill { Land::Wood } else { land };

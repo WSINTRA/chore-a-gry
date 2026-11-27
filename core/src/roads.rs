@@ -9,11 +9,14 @@
 //! file and runs the generators, `roads/build.rs` cuts every road where it meets another and
 //! joins the pieces into the graph. `core/MAP.md` describes the file.
 pub mod build;
+pub mod bus;
 pub mod ground;
 pub mod hill;
 pub mod layout;
 pub mod patterns;
 pub mod picture;
+pub mod signals;
+pub mod sites;
 pub mod spots;
 
 use std::f32::consts::{PI, TAU};

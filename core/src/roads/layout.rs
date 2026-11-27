@@ -5,7 +5,7 @@ use super::build::{planarize, Ctx, Raw, STEP};
 use super::patterns::{self, GridOpt, RingOpt, Theme};
 use super::*;
 use crate::math::hash;
-use crate::town::Track;
+use super::sites::{site, Track};
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -144,7 +144,7 @@ impl Layout {
     pub fn shore(&self, z: f32) -> f32 {
         let c = &self.coast;
         if c.is_empty() {
-            return crate::world::SHORE;
+            return crate::terrain::SHORE;
         }
         if z <= c[0][1] {
             return c[0][0];
@@ -288,15 +288,15 @@ fn words(l: &str) -> Vec<String> {
 }
 
 /// Kinds of landmark whose builders work in any frame, so that their site can face its road at
-/// whatever angle the road runs (`town::PlaceKind::square`).
+/// whatever angle the road runs (`sites::Site::square`).
 pub(crate) fn free_site(kind: &str) -> bool {
-    !crate::town::place_kind(kind).square
+    !site(kind).square
 }
 
 /// The site size of a kind of place (half the side of the square; 0: it takes none:
-/// `town::PlaceKind::half`).
+/// `sites::Site::half`).
 fn site_half(kind: &str) -> f32 {
-    crate::town::place_kind(kind).half
+    site(kind).half
 }
 
 /// How a place stands on the road furniture by it, to which `snap_spots` moves it.
@@ -454,7 +454,7 @@ fn lanes(ctx: &mut Ctx, layout: &Layout) {
         if layout.hills.iter().any(|hl| hl.keeps(p, 160.0)) {
             return None;
         }
-        if crate::world::ruggedness(p[0], p[1]) > 0.5 && (h >> 20) % 3 != 0 {
+        if crate::terrain::ruggedness(p[0], p[1]) > 0.5 && (h >> 20) % 3 != 0 {
             return None;
         }
         Some(p)
@@ -475,7 +475,7 @@ fn lanes(ctx: &mut Ctx, layout: &Layout) {
                 let ctrl = [p, add(lerp(p, q, 0.3), mul(perp, off(8) * 0.13 * d)), add(lerp(p, q, 0.68), mul(perp, off(16) * 0.13 * d)), q];
                 let line = spline(&ctrl, STEP);
                 let mid = lerp(p, q, 0.5);
-                let class = if crate::world::ruggedness(mid[0], mid[1]) > 0.45 { Class::Track } else { Class::Lane };
+                let class = if crate::terrain::ruggedness(mid[0], mid[1]) > 0.45 { Class::Track } else { Class::Lane };
                 k += 1;
                 let name = patterns::street_name(ctx, Theme::Country, 9000 + k * 7);
                 // the parts outside the town, each run on into it where it was cut off
@@ -542,7 +542,7 @@ fn nearest_for_track(ctx: &Ctx, p: P) -> Option<(f32, P)> {
 /// stands back from it, or aside, until none of the yard (`farm_yard`) is on a road or its verge:
 /// Cold Keld Farm's barn stood on Keld Lane, and a lane ran through Carr House Farm's house.
 fn stand_farms_back(ctx: &Ctx, layout: &mut Layout) {
-    for pl in layout.places.iter_mut().filter(|p| crate::town::place_kind(&p.kind).track == Track::Yard) {
+    for pl in layout.places.iter_mut().filter(|p| site(&p.kind).track == Track::Yard) {
         let p = [pl.x, pl.z];
         let Some((d, q)) = nearest_for_track(ctx, p) else { continue };
         if d < 1.0 || d > 900.0 {
@@ -561,7 +561,7 @@ fn stand_farms_back(ctx: &Ctx, layout: &mut Layout) {
 /// A track from each farm (and the like) to the nearest road.
 fn tracks(ctx: &mut Ctx, layout: &Layout) {
     for pl in layout.places.iter() {
-        let track = crate::town::place_kind(&pl.kind).track;
+        let track = site(&pl.kind).track;
         if track == Track::None {
             continue;
         }
@@ -652,7 +652,7 @@ pub fn build(text: &str) -> Result<Net, String> {
                     // where a site stands, and moving it first moves them too).
                     let hh = pl.half;
                     let clear = |c: P, m: f32| (0..=16).all(|i| (0..=16).all(|j| ctx.clear_of_roads(add(c, add(mul(ta, hh * (i as f32 / 8.0 - 1.0)), mul(fa, hh * (j as f32 / 8.0 - 1.0)))), 2.0) >= m));
-                    if crate::town::place_kind(&pl.kind).resite && !clear(c, -3.0) {
+                    if site(&pl.kind).resite && !clear(c, -3.0) {
                         let start = add(q, mul(fa, -(class.corridor() + 0.5 + pl.half)));
                         if let Some(t) = site_tries().into_iter().map(|t| add(start, add(mul(fa, -t.0), mul(ta, t.1)))).find(|c| clear(*c, 0.5)) {
                             c = t;
@@ -753,7 +753,7 @@ fn site_tries() -> Vec<(f32, f32)> {
 fn resite(net: &mut Net) {
     for k in 0..net.layout.places.len() {
         let pl = &net.layout.places[k];
-        if pl.half == 0.0 || !crate::town::place_kind(&pl.kind).resite {
+        if pl.half == 0.0 || !site(&pl.kind).resite {
             continue;
         }
         let (fa, ta, h) = (pl.face, [-pl.face[1], pl.face[0]], pl.half);
@@ -786,7 +786,7 @@ fn resite(net: &mut Net) {
 fn snap_spots(net: &mut Net) {
     for k in 0..net.layout.places.len() {
         let (kind, p) = (net.layout.places[k].kind.clone(), [net.layout.places[k].x, net.layout.places[k].z]);
-        let found: Option<(P, P)> = match crate::town::place_kind(&kind).snap {
+        let found: Option<(P, P)> = match site(&kind).snap {
             Snap::Door => {
                 let mut best: Option<(f32, P, P)> = None;
                 for i in net.plots_in(p[0] - 60.0, p[1] - 60.0, p[0] + 60.0, p[1] + 60.0) {

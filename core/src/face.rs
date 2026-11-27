@@ -605,6 +605,11 @@ pub fn loud_jaw(jaw: f32, press: f32, level: f32) -> f32 {
     jaw * (0.55 + 0.75 * l) + 0.35 * (1.0 - press.clamp(0.0, 1.0)) * track(l, 0.0).0
 }
 
+/// How long a line stays up when there is no recording: reading speed with a floor and a ceiling.
+pub fn line_secs(text: &str) -> f32 {
+    (1.4 + 0.062 * text.chars().count() as f32).clamp(2.2, 9.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

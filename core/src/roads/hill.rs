@@ -226,8 +226,8 @@ impl Hill {
     /// the face, the scree. Its edge wanders a few metres with the bearing.
     pub fn crag_lines(&self, b: f32) -> (f32, f32, f32) {
         let c = &self.crag;
-        let j = crate::world::vnoise(b, 0.0, 9.0, 931) - 0.5;
-        let k = crate::world::vnoise(b, 3.0, 5.0, 932) - 0.5;
+        let j = crate::terrain::vnoise(b, 0.0, 9.0, 931) - 0.5;
+        let k = crate::terrain::vnoise(b, 3.0, 5.0, 932) - 0.5;
         (c.r_top + j * 7.0, c.r_foot + j * 6.0 + k * 3.0, c.h_top + k * 3.0)
     }
 
@@ -265,7 +265,7 @@ impl Hill {
         let mut h = if cwt > 0.0 && d < self.crag.r_scree + 10.0 { base + (self.crag_h(b, de, base) - base) * cwt } else { base };
         // a little roll of its own, kept off the cap and the face
         let calm = (1.0 - cwt * (1.0 - crate::math::smooth(d, self.crag.r_scree, self.crag.r_scree + 40.0))) * crate::math::smooth(d, 30.0, 90.0);
-        h += ((crate::world::vnoise(p[0], p[1], 70.0, 933) - 0.5) * 3.0 + (crate::world::vnoise(p[0], p[1], 23.0, 934) - 0.5) * 0.8) * calm;
+        h += ((crate::terrain::vnoise(p[0], p[1], 70.0, 933) - 0.5) * 3.0 + (crate::terrain::vnoise(p[0], p[1], 23.0, 934) - 0.5) * 0.8) * calm;
         Some(h - (d - self.free).max(0.0) * self.fall)
     }
 
@@ -292,8 +292,8 @@ impl Hill {
         let (d, b) = self.polar(p);
         let (rt, _, _) = self.crag_lines(b);
         let cwt = self.crag_weight(b);
-        let n = crate::world::vnoise(p[0], p[1], 34.0, 935) - 0.5;
-        let m = crate::world::vnoise(p[0], p[1], 11.0, 936);
+        let n = crate::terrain::vnoise(p[0], p[1], 34.0, 935) - 0.5;
+        let m = crate::terrain::vnoise(p[0], p[1], 11.0, 936);
         if cwt > 0.5 && d > rt - 2.0 && d < self.crag.r_scree * (0.82 + 0.25 * n) {
             return Some(Cover::Rock);
         }

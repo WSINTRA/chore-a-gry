@@ -10,7 +10,28 @@
 //! each with a painting of its own made up from the name (`painting`).
 use super::places::sub;
 use super::*;
-use crate::garden::{BENCH_OFF, GARDEN, SCREEN, SCREEN_H, SCREEN_W, TABLES, TABLE_HALF};
+
+/// The pubs whose beer garden has the outdoor screen.
+pub(crate) const SCREENS: &[&str] = &["The Drovers Arms"];
+
+/// The beer garden on a pub's site, in the site's frame (`F::facing`: front at local z = -32,
+/// x along it): behind the house (`pub_cell`), fenced round, its gate by the car park.
+pub(crate) const GARDEN: (f32, f32, f32, f32) = (-30.0, -17.0, -13.0, -3.0);
+/// The picnic benches: the middle of each table (its length along x).
+pub(crate) const TABLES: [(f32, f32); 3] = [(-26.0, -11.5), (-17.6, -11.5), (-21.8, -14.6)];
+/// Half the length of a table, and how far from its middle line each bench's seat is.
+pub(crate) const TABLE_HALF: f32 = 0.9;
+pub(crate) const BENCH_OFF: f32 = 0.62;
+/// The screen: the middle of its face (x, z), the height of its middle, and its width and
+/// height (it faces local -z, towards the house and the tables).
+pub(crate) const SCREEN: (f32, f32, f32) = (-21.8, -3.62, 2.35);
+pub(crate) const SCREEN_W: f32 = 2.6;
+pub(crate) const SCREEN_H: f32 = 1.5;
+
+/// Does this pub have the screen?
+pub(crate) fn has_screen(name: &str) -> bool {
+    SCREENS.contains(&name)
+}
 
 /// A frame on the wall of a building from `a` to `b` (points of `f`): x along it, the wall's
 /// face at z = 0 looking to local -z, outwards when the walls are taken round the building
@@ -280,7 +301,7 @@ impl Gen {
         self.gcoll(f, x - TABLE_HALF, z - 0.24, x + TABLE_HALF, z + 0.24, 0.77, false);
     }
 
-    /// The outdoor screen under its lean-to at the back fence of a beer garden (`garden::SCREEN`):
+    /// The outdoor screen under its lean-to at the back fence of a beer garden (`SCREEN`):
     /// a big set in a black case on the timber back, a felt roof over on two posts, the
     /// speakers either side. The picture is `render/telly.rs`'s.
     fn garden_screen(&mut self, f: &F) {
@@ -342,7 +363,7 @@ pub(super) fn pub_cell(g: &mut Gen, c: &F, name: &str) {
     g.pub_house(&sub(c, -27.0, -28.0), Some(name));
     g.top(c, T_TARMAC, -12.0, -30.0, 30.0, -6.0, 0.115);
     SiteKit::bays(g, c, &Bays { x0: -9.0, w: 6.4, n: 6, z: (-13.5, -7.5), y: 0.14, line: 0.12, car_z: -10.5, chance: 0.55, heading: c.heading(), edge: 1.0 });
-    beer_garden(g, c, crate::garden::has_screen(name));
+    beer_garden(g, c, has_screen(name));
     // the bowling green and its pavilion: a square of mown turf in a low hedge
     g.top(c, T_GRASS, -30.0, 2.0, 30.0, 30.0, 0.12);
     g.top(c, T_FIELD, -25.0, 6.0, 7.0, 27.0, 0.17);

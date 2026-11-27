@@ -1014,14 +1014,14 @@ impl crate::feature::Feature for Work {
         SNAPSHOT_KEYS
     }
 
-    fn snapshot(&self, sim: &Sim, _story: &crate::story::Director) -> String {
+    fn snapshot(&self, sim: &Sim, _story: &dyn crate::feature::StoryView) -> String {
         sim.jobs_snapshot()
     }
 
     /// The job panel, the board's list and the map's markers; the Romanes words he knows take
     /// the place of the English ones (STORY HOOK).
     fn hud(&mut self, cx: &mut crate::feature::Cx, page: &mut crate::feature::Page) {
-        let json = cx.story.swap_hud(&cx.sim.jobs_json());
+        let json = cx.story().swap_hud(&cx.sim.jobs_json());
         page.panel("job").fields(json.strip_prefix('{').and_then(|j| j.strip_suffix('}')).unwrap_or(&json));
     }
 }

@@ -1486,7 +1486,7 @@ impl crate::feature::Feature for StrayDogs {
     fn snapshot_keys(&self) -> &'static [&'static str] {
         SNAPSHOT_KEYS
     }
-    fn snapshot(&self, sim: &Sim, _story: &crate::story::Director) -> String {
+    fn snapshot(&self, sim: &Sim, _story: &dyn crate::feature::StoryView) -> String {
         sim.strays_snapshot()
     }
 }

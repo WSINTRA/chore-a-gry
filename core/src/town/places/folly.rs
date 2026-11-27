@@ -5,7 +5,7 @@ use crate::roads::layout::Place;
 use crate::roads::{self, sub, unit, Net, P};
 use crate::town::far::col;
 
-pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "folly", build: Some(build), far: Some(far), ..PlaceKind::NAME };
+pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "folly", build: Some(build), far: Some(far), ..PlaceKind::PLAIN };
 
 fn build(g: &mut Gen, n: &Net, at: &At) {
     let (x, z) = (at.pl.x, at.pl.z);

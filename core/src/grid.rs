@@ -16,3 +16,9 @@ pub fn road_z(j: i32) -> f32 {
 pub fn cell_of(x: f32, z: f32) -> (i32, i32) {
     (((x + 240.0) / CELL).floor() as i32, ((z + 240.0) / CELL).floor() as i32)
 }
+
+/// The middle of block (`bi`, `bj`) of the old lattice, which the plan and the districts are
+/// still counted in.
+pub(crate) fn block_center(bi: i32, bj: i32) -> (f32, f32) {
+    (-200.0 + CELL * bi as f32, -200.0 + CELL * bj as f32)
+}

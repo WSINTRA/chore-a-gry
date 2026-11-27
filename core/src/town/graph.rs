@@ -182,47 +182,8 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// What `world.rs`, the far map and the page ask
+// What the far map, the wheels and the page ask
 // ---------------------------------------------------------------------------------------------
-
-/// Height of the walkable surface: pavements and kerbed verges a kerb above the road, the
-/// sites of the named places likewise, the promenade and the pier's deck as they were.
-pub fn surface_y_graph(x: f32, z: f32) -> f32 {
-    let (a, b) = front_range();
-    if x >= 168.0 && z > a && z < b {
-        if x >= 196.0 {
-            return pier_deck(x, z).unwrap_or_else(|| ground_y(x, z));
-        }
-        return PAVE_Y;
-    }
-    let n = roads::net();
-    let gy = ground_y(x, z);
-    match n.surface(x, z) {
-        (Surface::Pavement, _) => gy + PAVE_Y,
-        (Surface::Verge, Some(h)) if n.edges[h.edge as usize].class == Class::Estate => gy + PAVE_Y,
-        (Surface::Median, _) => gy + 0.16,
-        (Surface::Off, _) => {
-            if on_paved_site(x, z) {
-                gy + PAVE_Y
-            } else {
-                gy
-            }
-        }
-        _ => gy,
-    }
-}
-
-/// On the square of a named place's paved site. `site_paving` paves all of it, or where a street
-/// still crosses it only its part off the roads; the whole square is asked here all the same, so
-/// that no kerb car stands by such a site (`sim/parking.rs`): the road's edge beside one is not
-/// kerbed, and its verge can stand above the carriageway (Chapel Street by The Wagon and Horses,
-/// 8 cm).
-pub(crate) fn on_paved_site(x: f32, z: f32) -> bool {
-    roads::net().layout.places.iter().any(|p| {
-        let (dx, dz) = (x - p.x, z - p.z);
-        p.half > 0.0 && !site_unpaved(&p.kind) && (dx * p.face[0] + dz * p.face[1]).abs() < p.half && (dz * p.face[0] - dx * p.face[1]).abs() < p.half
-    })
-}
 
 /// Height of the road's surface as `edge_surface` draws it, for a wheel standing on it: the
 /// carriageway a skin above the road's profile, a pavement (or an estate's kerbed verge) a kerb
@@ -246,39 +207,6 @@ pub fn drawn_road_y(x: f32, z: f32) -> f32 {
     }
 }
 
-/// The district of a tile, for the rules that still think in tiles (who spawns where).
-pub fn district_graph(ci: i32, cj: i32) -> District {
-    let n = roads::net();
-    let (cx, cz) = block_center(ci, cj);
-    match n.layout.land([cx, cz]) {
-        Use2::Sea => District::Beach,
-        Use2::District(d) => match n.layout.districts[d as usize].pattern {
-            Pattern::Terraces => District::OldTown,
-            Pattern::Centre => District::Midtown,
-            Pattern::Works => District::Industrial,
-            Pattern::Towers => District::Downtown,
-            Pattern::Front => District::Beach,
-            _ => District::Suburb,
-        },
-        Use2::Area(a) => match n.layout.areas[a as usize].kind.as_str() {
-            "pasture" | "fair" | "wood" | "paddock" | "pitch" => District::Country,
-            "docks" | "quay" | "prison" | "carpark" => District::Industrial,
-            _ => District::Suburb,
-        },
-        Use2::Country => District::Country,
-    }
-}
-
-pub fn district_name_graph(ci: i32, cj: i32) -> Option<String> {
-    let n = roads::net();
-    let (cx, cz) = block_center(ci, cj);
-    match n.layout.land([cx, cz]) {
-        Use2::District(d) => Some(n.layout.districts[d as usize].name.clone()),
-        Use2::Area(a) if !n.layout.areas[a as usize].name.is_empty() => Some(n.layout.areas[a as usize].name.clone()),
-        _ => None,
-    }
-}
-
 /// The road network and the rest of the layout as JSON for the page's map: places as before,
 /// and every road as a polyline with its class and name.
 pub fn map_json() -> String {
@@ -299,7 +227,7 @@ pub fn map_json() -> String {
     };
     let mut o = String::from("{\"lm\":[");
     // (not the soft clocks: they are for finding, `clocks.rs`)
-    for (k, p) in n.layout.places.iter().filter(|p| p.kind != crate::clocks::KIND).enumerate() {
+    for (k, p) in n.layout.places.iter().filter(|p| p.kind != crate::town::softclocks::KIND).enumerate() {
         let _ = write!(o, "{}[{:.0},{:.0},\"{}\",\"{}\"]", if k == 0 { "" } else { "," }, p.x, p.z, esc(&p.kind), esc(&p.name));
     }
     o.push_str("],\"roads\":[],\"net\":[");

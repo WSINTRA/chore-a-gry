@@ -232,6 +232,15 @@ const GOLDEN: &[(&str, &str, u64)] = &[
 ];
 
 /// Characterisation: every layer of every landmark's tile is built as it was.
+/// The town's kinds of place (`places::KINDS`) and the layout's sites (`roads::sites::SITES`)
+/// name the same kinds, in the same order.
+#[test]
+fn every_kind_of_place_has_its_site() {
+    let kinds: Vec<&str> = super::KINDS.iter().map(|k| k.name).collect();
+    let sites: Vec<&str> = crate::roads::sites::SITES.iter().map(|s| s.name).collect();
+    assert_eq!(kinds, sites);
+}
+
 #[test]
 fn every_golden_tile_of_the_landmarks_is_built_as_it_was() {
     check_layers(&tile_layers(TILES).0, GOLDEN);

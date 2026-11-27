@@ -2,7 +2,7 @@
 use super::*;
 use crate::roads::Net;
 
-pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "enginehouse", track: Track::Point, sign: Some((4, Some("Blea Rigg"))), build: Some(build), ..PlaceKind::NAME };
+pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "enginehouse", sign: Some((4, Some("Blea Rigg"))), build: Some(build), ..PlaceKind::PLAIN };
 
 fn build(g: &mut Gen, _: &Net, at: &At) {
     engine_house(g, at.pl.x, at.pl.z);

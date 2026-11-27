@@ -9,10 +9,10 @@ pub(super) fn build_site(g: &mut Gen, n: &Net, k: usize) {
     let pl = &n.layout.places[k];
     g.rng = Rng(hash(n.place_key(k), 91, 6));
     // the site's frame: its front, at local z = -half, looks along `face` (square to the map for
-    // the kinds whose builders want that, at any angle for the rest: `PlaceKind::square`)
+    // the kinds whose builders want that, at any angle for the rest: `roads::sites::Site::square`)
     let at = At::new(n, k);
     let kind = place_kind(&pl.kind);
-    SiteKit::paved(g, pl, kind.unpaved, |g| {
+    SiteKit::paved(g, pl, kind.site().unpaved, |g| {
         if let Some(build) = kind.build {
             build(g, n, &at);
         }
@@ -35,7 +35,7 @@ pub(crate) const SITE_SLACK: f32 = 0.3;
 
 /// Is a named place's site left as the land it is on (and walked at ground level), not paved?
 pub(super) fn site_unpaved(kind: &str) -> bool {
-    place_kind(kind).unpaved
+    place_kind(kind).site().unpaved
 }
 
 /// What stands at a named point without taking a site (the wagon on the green, the mast, the

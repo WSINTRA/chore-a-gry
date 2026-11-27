@@ -5,12 +5,11 @@ use crate::roads::Net;
 
 pub(in crate::town) const KIND: PlaceKind = PlaceKind {
     name: "football",
-    half: crate::town::STADIUM_HALF,
     sign: Some((3, Some("Football Ground"))),
     skyline: true,
     build: Some(build),
     far: Some(crate::town::stadium::far),
-    ..PlaceKind::FREE_SITE
+    ..PlaceKind::PLAIN
 };
 
 fn build(g: &mut Gen, _: &Net, at: &At) {

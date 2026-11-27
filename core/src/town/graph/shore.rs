@@ -2,10 +2,7 @@
 use super::*;
 
 /// The z range in which the old promenade, sands and pier are built along the Front.
-pub(super) fn front_range() -> (f32, f32) {
-    static R: std::sync::OnceLock<(f32, f32)> = std::sync::OnceLock::new();
-    *R.get_or_init(|| roads::net().layout.districts.iter().filter(|d| d.pattern == Pattern::Front).fold((f32::MAX, f32::MIN), |r, d| (r.0.min(d.bb.1), r.1.max(d.bb.3))))
-}
+pub(super) use crate::world::front_range;
 
 pub(super) fn promenade(cj: i32) -> bool {
     let (a, b) = front_range();

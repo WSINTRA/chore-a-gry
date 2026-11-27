@@ -2245,7 +2245,7 @@ impl crate::feature::Feature for Fists {
         SNAPSHOT_KEYS
     }
 
-    fn snapshot(&self, sim: &Sim, _story: &crate::story::Director) -> String {
+    fn snapshot(&self, sim: &Sim, _story: &dyn crate::feature::StoryView) -> String {
         sim.boxing_snapshot()
     }
 

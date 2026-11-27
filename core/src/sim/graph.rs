@@ -236,7 +236,7 @@ impl Sim {
                     // (on its own arm still, short of the junction's mouth: one that went in on
                     // the amber is in the junction, and is given way to)
                     let behind = (o.x - node.x).hypot(o.z - node.z) > trim + 0.5;
-                    behind && crate::signals::arm_aspect(ai.ti as u32, e, self.time).is_some_and(|a| !matches!(a, crate::signals::Aspect::Green | crate::signals::Aspect::Amber))
+                    behind && crate::roads::signals::arm_aspect(ai.ti as u32, e, self.time).is_some_and(|a| !matches!(a, crate::roads::signals::Aspect::Green | crate::roads::signals::Aspect::Amber))
                 })
         };
         let Some(hit) = n.nearest_where(c.x, c.z, 30.0, |k, _| k == lg.e) else { return false };
@@ -296,7 +296,7 @@ impl Sim {
     /// On amber, red and amber, or a crossing's amber, a car too near the line to stop goes on;
     /// past the line, it goes on whatever.
     pub(super) fn stop_line(&self, ai: &Ai, s: f32, vf: f32) -> Option<f32> {
-        use crate::signals::{arm_aspect, crossing_on, Aspect};
+        use crate::roads::signals::{arm_aspect, crossing_on, Aspect};
         let n = roads::net();
         let lg = leg(ai)?;
         let ed = &n.edges[lg.e as usize];

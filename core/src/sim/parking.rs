@@ -25,7 +25,7 @@
 //! - gaps: 10 m (14 on streets and main roads, where the yellow lines are) from a junction's kerb
 //!   (back-alley mouths are junctions of the graph), 20 m round a bus stop, 16 m round a zebra, a
 //!   bridge's deck, bends tighter than a car can sit on, dropped kerbs (one place in eleven), a
-//!   place's paved site's square where it reaches the road (`graph::on_paved_site`, the whole
+//!   place's paved site's square where it reaches the road (`world::on_paved_site`, the whole
 //!   square even where `graph::site_paving` paves only its part off the roads), and,
 //!   when a car is made (`Sim::parking_tick`), anything solid (a lamp column, a wall), a bin or a
 //!   postbox, another car, room round a job's or a scene's vehicle, a story's marks and the
@@ -373,7 +373,7 @@ pub(crate) fn edge_spots(e: u32) -> Vec<KerbSpot> {
             // not where a place's paved site runs over the road (its paving is drawn over the kerb)
             let reach = mul(d, sp.len * 0.5 + 0.3);
             let side_r = mul(left(d), sp.w * 0.5 + 0.3);
-            if [add(q, add(reach, side_r)), add(q, sub(reach, side_r)), sub(q, sub(reach, side_r)), sub(q, add(reach, side_r))].iter().any(|k| crate::town::graph::on_paved_site(k[0], k[1])) {
+            if [add(q, add(reach, side_r)), add(q, sub(reach, side_r)), sub(q, sub(reach, side_r)), sub(q, add(reach, side_r))].iter().any(|k| crate::world::on_paved_site(k[0], k[1])) {
                 continue;
             }
             if prev.is_some_and(|(r, l)| roads::dist(q, r) < (l + sp.len) * 0.5 + 0.6) {

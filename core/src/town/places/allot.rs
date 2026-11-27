@@ -26,7 +26,7 @@ use crate::tex::allot::*;
 
 /// The allotments: on a site that faces its road at any angle, and no field hedge runs on
 /// through their plots.
-pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "allotments", sign: Some((5, None)), build: Some(build), far: Some(far), clear: Some(clear), ..PlaceKind::FREE_SITE };
+pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "allotments", sign: Some((5, None)), build: Some(build), far: Some(far), clear: Some(clear), ..PlaceKind::PLAIN };
 
 fn build(g: &mut Gen, _: &Net, at: &At) {
     allotments(g, &at.f);

@@ -673,7 +673,7 @@ impl crate::feature::Feature for Carrying {
         SNAPSHOT_KEYS
     }
 
-    fn snapshot(&self, sim: &Sim, _story: &crate::story::Director) -> String {
+    fn snapshot(&self, sim: &Sim, _story: &dyn crate::feature::StoryView) -> String {
         let w = self.walker.and_then(|(id, _)| sim.humans.iter().find(|h| h.id == id));
         let (speed, wait, rock) = w.map_or((-1.0, 0.0, 0.0), |w| (w.speed, w.give.wait, w.give.rock));
         let to = if w.is_some() { self.nearest } else { -1.0 };

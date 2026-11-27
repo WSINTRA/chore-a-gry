@@ -7,13 +7,11 @@ use crate::roads::Net;
 
 pub(in crate::town) const KIND: PlaceKind = PlaceKind {
     name: "station",
-    unpaved: true,
-    resite: false,
     sign: Some((2, Some("Station"))),
     build: Some(build),
     far: Some(far),
     paved: Some(paved),
-    ..PlaceKind::SITE
+    ..PlaceKind::PLAIN
 };
 
 fn build(g: &mut Gen, n: &Net, at: &At) {
