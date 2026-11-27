@@ -120,12 +120,24 @@ road, none of a site's surfaces in a carriageway or paved under its own tarmac o
 building on a road or its pavement (`town::graph::tests`). The church, market, bus station, scrapyard, football ground,
 allotments, cemetery, school, playing field, pubs, post office, chippy and shops
 (`layout::free_site`) face their road square on at whatever angle it runs; the supermarkets,
-the power station, the gas works, the warehouse and the station are square to the map. Their
-builders are in `core/src/town/places.rs` (the pubs in `town/pubs.rs`: a front with the name on
+the power station, the gas works, the warehouse and the station are square to the map.
+
+Each kind of place is one file, `core/src/town/places/<kind>.rs`, and one line in the table
+`places::KINDS`: its `PlaceKind` (`places/kind.rs`) says how big its site is (none: it is built at
+its point), whether it is square to the map, paved, moved off the roads, given a track, snapped
+onto a door, kerb or lane, where the fingerposts put it, whether it is on the skyline, and holds
+its builder, its stand-in for the distant map, any paving it lays besides its site and where it
+keeps field hedges off. `graph::build_site`, `build_spot` and `far::place_far` only look the kind
+up. What several builders do alike (paving the site round what they lay, a works' concrete yard,
+a fence or wall round the site with the gate in front, a name board, rows of parking bays, the
+far map's boxes) is `places/kit.rs`, `SiteKit`. The bigger builders keep files of their own in
+`town/` and the kind's file calls them: the pubs in `town/pubs.rs` (a front with the name on
 the fascia to the road, to the car park and to the beer garden, a sign painted from the name; the
 beer garden's drinkers and, where `garden::SCREENS` says, its outdoor screen with the match on
-are `core/src/garden.rs`) (and `town.rs`, `town/graph.rs` `build_site`); the
-tall works also have a stand-in for the distant map (`far::place_far`).
+are `core/src/garden.rs`), Beck Lane Ground (`stadium.rs`), the supermarkets (`superstore.rs`),
+the works (`works.rs`), the gatehouse (`gatehouse.rs`), the station (`station.rs`), the farms
+(`farm.rs`), the atching-place (`camp.rs`). A new kind of place is a new file and a line in the
+table; a word `network.txt` uses that names no kind is an empty site, square to the map.
 
 | Kind | What is built |
 | --- | --- |
@@ -142,7 +154,7 @@ tall works also have a stand-in for the distant map (`far::place_far`).
 | `farm` | a farmstead round the yard (`town/farm.rs`), drawn on the farm's name so that no two are alike: a detached stone or rendered farmhouse (one of four, porch, chimneys, sash or casement windows) behind a walled garden with the washing out; a steel portal barn of bales or a stone cart shed of arches across the back, the silage clamp beside it; down the far side a dairy's parlour and milk tank, a sheep farm's pens and trailer or an arable farm's grain store, then a Dutch barn of hay, and a slurry tank or feed silos; mud, puddles, gates, a tractor, trailer, quad, pickup, bales, muck heap, rusting machinery in nettles and a collie; the farm's name board at the lane end (some with eggs, logs or hay for sale). The yard's open side faces its nearest road and stands back from every road (`layout::farm_yard`); what stands outside the yard is put down only clear of the roads and water (`farm::blocks`); no field hedge, wood or flock runs into it (`farm::in_farmstead`); a track to the road from the gate; stand-ins in `place_far`; its small things drawn near by only (`Parts::near`) |
 | `green` `bridge` `place` `prison` | a name on the map (a green may have a tethered cob; the prison its gate lodge) |
 | `hide` | the atching-place the families keep (`town/camp.rs`): on its `pitch` area, a fire spot (blackened stones, a kettle iron with the kettle on, logs to sit on) towards the back away from the lane, two bow-top wagons drawn up behind it, a 90s touring caravan beside them, two cobs on tethers, harness over a rail, washing on a line, a wood pile, crates and a garden chair round the fire, and three cobs on the top of the nearest `paddock` (its highest ground through its middle), which is fenced post-and-rail; stand-ins for the wagons and the caravan in `place_far` |
-| `folly` | the shooting box (`places::folly`): a little domed stone prospect house on the point, its doorway down its hill (away from the nearest `hill`'s summit), dark inside, door and shutters gone; it wants a `pitch` area for its terrace; a stand-in always drawn in `place_far` |
+| `folly` | the shooting box (`places/folly.rs`): a little domed stone prospect house on the point, its doorway down its hill (away from the nearest `hill`'s summit), dark inside, door and shutters gone; it wants a `pitch` area for its terrace; a stand-in always drawn in `place_far` |
 | `gate` | gateposts: moved onto the nearest road's centre line (a lane, where it leaves a bigger road), two stone pillars either side of it with a few yards of dry-stone wall off each; its face looks along the lane, away from the road |
 | `phonebox` | a red kiosk (the `PhoneBox` prop), lit after dark by its own ceiling lamp and a spill of light from the door (its panes are real glass, their own surface: `assets/MAPS.md` "Glass"): moved to the back of the pavement of the nearest road that traffic uses, its door to the road |
 | `door` | a name on somebody's front door: moved onto the front door of the nearest council house (`Semi`, `Row` plots), its face to the road; nothing is built (`place` stands you on the pavement looking at it) |
@@ -276,7 +288,7 @@ is still read for what the network does not say:
 
 `core/src/town/graph.rs`, `far_tile` and `far_ground_graph`, give for any tile a cheap stand-in
 for what will be built there: its ground textures, its roads as strips, its houses as boxes,
-the cooling towers and the gas holder (`place_far`), its woods as blobs; (the house boxes are
+the cooling towers and the gas holder (`place_far`, each kind's `far`), its woods as blobs; (the house boxes are
 drawn whether or not the tile is loaded, so each lies wholly inside its real building: half a
 metre in from the walls, under the eaves, its roof the real roof's pitch half a metre lower,
 from the same frame the builder uses, `far_tile`, `far_roof`, `flats_on`); the low landmarks
@@ -288,11 +300,11 @@ Front and the red lights on the power station. The renderer draws these out to 1
 (`render.rs`, `Far`); and wherever the camera is, the skyline (`town::skyline_cells`, a layer of
 nodes of its own): the tiles a `hill` covers, so The Quarry stands on the skyline from the pier,
 2.3 km off, with its crag's face as a stand-in (the same rock, coarse, in one colour) always
-drawn a little inside the real one (`quarry::far`, `rock::Crag::far`), and the tiles of any kind of place listed in `far::SKYLINE_KINDS` (Beck Lane
+drawn a little inside the real one (`quarry::far`, `rock::Crag::far`), and the tiles of any kind of place whose `PlaceKind::skyline` is set (Beck Lane
 Ground, its stands, roofs and floodlights; another tall landmark seen across the town, the
-cooling towers or Raven Howe's mast, is one line there).
+cooling towers or Raven Howe's mast, is that flag in its kind's file).
 The client's camera does not cut these off: its far plane (2.4 km) only bounds a culling frustum
-that Bevy tests without it, under a projection with no far plane (`webgpu/src/sky.rs`). A new kind of place wants a line in `place_far` as well as its builder, or
+that Bevy tests without it, under a projection with no far plane (`webgpu/src/sky.rs`). A new kind of place wants a `far` stand-in in its file as well as its builder, or
 it will pop in at 320 m: `far_tile` asks it for the sites in a tile and for the places without a
 site whose point is in it (the viaduct's deck and piers and its lamps, the kiosk and its light,
 the gateposts, the camp's paddock fence).

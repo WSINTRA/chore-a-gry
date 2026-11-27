@@ -1,10 +1,11 @@
-//! Builders for the landmarks the plan places (`core/map/landmarks.txt`): the church, the market
-//! place, the bus station, Hartwell's scrapyard, the football ground (`stadium.rs`), allotments, the cemetery,
-//! the school and its field, pubs and parades, the beck with its bridges, the pier,
-//! the mast, trig points and the ruined engine house on the moors, and the horse-fair field.
+//! The kinds of named place (`place <kind> "<name>" x,z` in `network.txt`, `core/MAP.md`): one
+//! file each, `places/<kind>.rs`, which says what the kind is (`PlaceKind`, `places/kind.rs`) and
+//! holds its builder and its far stand-in, and one line each in `KINDS`. What several sites'
+//! builders share is `SiteKit` (`places/kit.rs`); what builders of every sort share (glass,
+//! blocks, signs and name boards, painted lines, graves) is here.
 //!
-//! Town landmarks are built in a frame centred on their block with the front at local -z
-//! (`F::new(cx, cz, rot)`), inside the pavement the block already has (`frame_town`).
+//! A site's builder works in its frame (`At::f`): the origin at the middle of the site, the front
+//! at local z = -`half`.
 use super::*;
 use crate::signfont::{self, Face};
 
