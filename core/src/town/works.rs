@@ -11,7 +11,7 @@
 //! the flue to the banded chimney and its warning lights, the coal stock with the conveyor up
 //! from its transfer tower, and the switchyard: transformers by the hall, gantries and a pylon
 //! taking the lines away; all inside a palisade. The towers and the chimney stand where the far
-//! map's stand-ins are (`graph::place_far`).
+//! map's stand-ins are (`far::place_far`).
 use super::*;
 use crate::roads::P;
 

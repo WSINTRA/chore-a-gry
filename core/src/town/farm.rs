@@ -25,7 +25,7 @@
 //! (`blocks`, `clear`), so that a farm hard by a lane loses a building rather than standing in
 //! it. The small things (window bars, the kit, gates, hurdles, tyres, nettles) are drawn near by
 //! only (`Parts::near`); the buildings have stand-ins on the distant map (`far`, from
-//! `graph::place_far`).
+//! `far::place_far`).
 use super::*;
 use crate::roads::layout::{name_key, Place, FARM_YARD};
 use crate::roads::{self, add, dist, ground, mul, sub, unit, Class, Net, P};
@@ -1679,7 +1679,7 @@ pub(super) fn boards(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
 // From afar
 // ---------------------------------------------------------------------------------------------
 
-/// The stand-ins for the distant map (`graph::place_far`): each building that stands as a box a
+/// The stand-ins for the distant map (`far::place_far`): each building that stands as a box a
 /// little inside it, drawn where the farm's tile is not.
 pub(super) fn far(out: &mut FarCell, pl: &Place) {
     let n = roads::net();
@@ -1696,7 +1696,7 @@ pub(super) fn far(out: &mut FarCell, pl: &Place) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::town::graph::tests::{check, tile_hashes};
+    use crate::town::graph::tests::{check_layers, tile_layers};
 
     /// The tile of each kind of farm, and one with a house of each kind (the farm's point: its
     /// house and barns, its yard, its stand-in from afar).
@@ -1707,34 +1707,59 @@ mod tests {
         ("ings farm", -680.0, 700.0),
     ];
 
-    /// What each farm's tile hashed to when this was written (`TILE_GOLDEN=1 cargo test -p
-    /// chore_core --release golden_farm -- --nocapture` prints the table).
-    /// Blessed: V38, the farmsteads as first built (a dairy, a sheep farm with a longhouse, an
-    /// arable farm with a rendered house, a sheep farm with a cart shed).
-    /// Re-blessed (integration F, the farms over the rest): every farm near tile and the far
-    /// stand-ins of howe, cold keld and ings farm, for three causes, checked by building main with
-    /// the ground and farm branches alone (merge-tree 6a68a13) and the sign font on top: (1) the
-    /// lattice ground under everything (that tree gives every far value here); (2) T_COLLIE is
-    /// slot T_PITCH + 16 here, not + 1, and the collie's `veg` part hashes its texture id (with it
-    /// renumbered so, that tree gives howe, gill head and ings near here exactly); (3) cold keld
-    /// near also has its lane-end name board lettered by `Gen::sign`, now in the sign font (the
-    /// sign font on top gives it exactly).
-    /// Re-blessed (integration F, the hedgerows over the farms): every farm tile near and far: the
-    /// shaped hedgerows round the farmsteads' fields (still out of the farmsteads) and the far
-    /// map's hedge ridges, which the merge keeps out of the farmsteads as the tile's hedges are
-    /// kept (without that, cold keld far is 0x7e523b101c4f21e6 and gill head far
-    /// 0xab6edad6893e12e1, ridges across their yards).
-    const GOLDEN: &[(&str, u64, u64)] = &[
-        ("howe farm", 0x1a5572f2e6a3f3d6, 0xf3d0abe92b1215ed),
-        ("gill head farm", 0x6682264b8c36d64d, 0xb999fe35fb3e45a4),
-        ("cold keld farm", 0x04a95994d632390a, 0xfabf6cd954ee71c1),
-        ("ings farm", 0x225a701e24637a9d, 0x0a6c40468b4e308f),
+    /// What each layer of each farm's tile hashed to when this was written (`TILE_GOLDEN=1 cargo
+    /// test -p chore_core --release golden_farm -- --nocapture` prints the table).
+    const GOLDEN: &[(&str, &str, u64)] = &[
+        ("howe farm", "ground",
+            0xa92a65af19c7666a),
+        ("howe farm", "carriageway",
+            0xa8894635f17b2f58),
+        ("howe farm", "country",
+            0xfbf80a272be0bd03),
+        ("howe farm", "site farm",
+            0xf6ad1cf710c1599e),
+        ("howe farm", "far",
+            0xf3d0abe92b1215ed),
+        ("gill head farm", "ground",
+            0x898f081a00a7393d),
+        ("gill head farm", "carriageway",
+            0x28721d9ba83129be),
+        ("gill head farm", "country",
+            0xc9a34f71a5df74d7),
+        ("gill head farm", "site farm",
+            0x142fdc05a1f04211),
+        ("gill head farm", "far",
+            0xb999fe35fb3e45a4),
+        ("cold keld farm", "ground",
+            0xc90ef097c1c48ab1),
+        ("cold keld farm", "carriageway",
+            0x63546951cae6bb5e),
+        ("cold keld farm", "pavements",
+            0x53942924d8a95798),
+        ("cold keld farm", "furniture",
+            0x6b3f5b92f369993b),
+        ("cold keld farm", "country",
+            0xb07012d2ac71e2ec),
+        ("cold keld farm", "site farm",
+            0xf864b41d1d2c4153),
+        ("cold keld farm", "far",
+            0xfabf6cd954ee71c1),
+        ("ings farm", "ground",
+            0x31ded237129f628d),
+        ("ings farm", "carriageway",
+            0x5b6fcc8e94979813),
+        ("ings farm", "country",
+            0xa248fc04578ffd28),
+        ("ings farm", "site farm",
+            0xe1c17eef029a2b89),
+        ("ings farm", "far",
+            0x0a6c40468b4e308f),
     ];
 
-    /// Characterisation: every farm tile of `TILES` is built as it was.
+    /// Characterisation: every layer of every farm tile of `TILES` is built as it was.
     #[test]
     fn every_golden_farm_tile_is_built_as_it_was() {
-        check(&tile_hashes(TILES), GOLDEN);
+        check_layers(&tile_layers(TILES).0, GOLDEN);
     }
 
     /// The farms are not alike: no two have the same house, barn, side and store, there are

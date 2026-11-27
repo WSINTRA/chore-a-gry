@@ -125,7 +125,7 @@ builders are in `core/src/town/places.rs` (the pubs in `town/pubs.rs`: a front w
 the fascia to the road, to the car park and to the beer garden, a sign painted from the name; the
 beer garden's drinkers and, where `garden::SCREENS` says, its outdoor screen with the match on
 are `core/src/garden.rs`) (and `town.rs`, `town/graph.rs` `build_site`); the
-tall works also have a stand-in for the distant map (`graph::place_far`).
+tall works also have a stand-in for the distant map (`far::place_far`).
 
 | Kind | What is built |
 | --- | --- |

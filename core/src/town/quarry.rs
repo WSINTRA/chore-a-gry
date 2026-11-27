@@ -224,7 +224,7 @@ fn pavement(g: &mut Gen, p: P, a: f32, key: u32) {
     }
 }
 
-/// The stand-ins for the distant map (`graph::far_tile`, always drawn): the crag's face, coarse
+/// The stand-ins for the distant map (`far::far_tile`, always drawn): the crag's face, coarse
 /// and in the stone's colour (`rock::Crag::far`), so that it reads as a pale notch in the outline
 /// from the town.
 pub(super) fn far(out: &mut crate::meshgen::Geo, n: &Net, x0: f32, z0: f32) {

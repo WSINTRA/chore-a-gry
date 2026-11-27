@@ -538,7 +538,7 @@ value per effort; dependencies are noted.
   - Size M. Risk low (a re-bless once, when introduced).
   - Unlocks: a garden change re-blesses only the garden's line; reviews see what moved.
   - Verify: the old single hash still computable and unchanged at introduction.
-- [ ] **M6 Tile goldens by layer, plus invariants for new builders.**
+- [x] **M6 Tile goldens by layer, plus invariants for new builders.**
   - Problem: one hash per tile; 49 commits edited hashes.
   - Change: hash ground, carriageway, pavements, plots, sites (per kind), furniture and far
     separately. Report changed layers. Add invariant tests for stadium, allotments, superstore,
@@ -546,6 +546,15 @@ value per effort; dependencies are noted.
   - Size M. Risk low.
   - Unlocks: a site change no longer re-blesses the whole tile.
   - Verify: the old per-tile hash unchanged at introduction.
+  - Done: `gen_tile` and the road builders mark the layer they draw in (`town/layers.rs`: also
+    structures, front, areas, country); the tests record the marks and hash each layer's share
+    of every buffer (`graph::tests::layer_hashes`). One golden entry per (tile, layer), on two
+    lines so neighbouring edits merge; a mismatch names the changed layers by tile. The first
+    commit asserted the instrumented build still hashed to every old near and far value; the
+    old tables are retired. Texture slots enter by number until M8 gives them names
+    (`Hash::buf`). Invariants in `town/graph/invariants.rs`, each checked to fail on a broken
+    builder. They found one real gap: Beck Lane Ground's stair cores stand 1.2 m out of the
+    back-wall collider (the football test allows 1.3 m for now).
 - [ ] **M7 Per-subsystem random streams.**
   - Problem: one `Sim::rng` (115 call sites); one extra draw shifts every later system.
   - Change: `Rngs { traffic, peds, police, crowd, strays, gang, jobs, fx }`, each seeded from
@@ -606,7 +615,7 @@ value per effort; dependencies are noted.
   - Size M. Risk low (moves).
   - Unlocks: the crate split (M19); faster incremental builds.
   - Verify: `modgraph.py` cycle size falls; goldens unchanged.
-- [ ] **M13 Split `town/graph.rs`.**
+- [x] **M13 Split `town/graph.rs`.**
   - Problem: 3,409 lines, 89 fns, Ce 23, churn #1; `town/far.rs` is a pass-through while the
     far code lives in `graph.rs`.
   - Change: mechanical moves into `graph/{edges,nodes,sites,bridges,viaducts,fields}.rs`, and
@@ -614,6 +623,17 @@ value per effort; dependencies are noted.
   - Size M. Risk low (mechanical; own commit per move).
   - Unlocks: parallel town work without one file.
   - Verify: tile goldens unchanged.
+  - Done 2026-11-26, on top of M6: `graph.rs` 3,889 lines before (with M6's `layers::mark`
+    calls), 350 after, holding the tile (`gen_tile`) and what `world.rs` and the page ask.
+    `far.rs` 87 → 525: `place_far`, `far_tile`, `far_roof`, `far_hedges`, `far_ground_graph`.
+    New under `graph/`: `terrain` 521 (cover, paving, ground squares, water), `fields` 505
+    (fields, hedges, flocks, country), `edges` 558, `paths` 104, `nodes` 327, `rails` 111,
+    `bridges` 166, `viaducts` 141, `plots` 228, `sites` 206, `areas` 104, `shore` 187 (the
+    Front and the quays). One commit per move; bodies unchanged, only visibility raised
+    (`pub(super)`, or `pub(in crate::town)` for what `far.rs` uses); the `layers::mark` calls
+    went with their code. Each kind's arm of `build_site` is already a call into its own
+    builder, so M10 can lift them as they are. Tile layer, farm, landmark, texture and told
+    goldens unchanged; 341 core tests pass, as before.
 - [x] **M14 Retire the WebGL residue and refresh the metrics.** *QW*
   - Problem: dead fallback paths and stale tooling.
   - Change: drop the `Caps` fields other than those the WebGPU client varies, `pose_diamonds`,

@@ -741,7 +741,7 @@ pub(super) fn car_park(g: &mut Gen, n: &crate::roads::Net, poly: &[[f32; 2]], x0
     }
 }
 
-/// The far map's stand-in for the ground (`graph::place_far`; and on the skyline, `far::SKYLINE_KINDS`):
+/// The far map's stand-in for the ground (`far::place_far`; and on the skyline, `far::SKYLINE_KINDS`):
 /// each stand as a block up to under its roof with the roof over it as a slab, the pitch green
 /// between, drawn only where the real tile is not; after dark the floodlights along the roofs'
 /// edges as specks, so the ground shows lit across the town at night.
