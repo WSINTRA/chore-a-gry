@@ -2206,7 +2206,7 @@ pub(crate) mod probe {
         [(c >> 16) & 255, (c >> 8) & 255, c & 255].map(|k| k as f32 / 255.0)
     }
 
-    /// How a tiling texture meets itself: the difference between strips 4 texels wide either
+    /// How a tiling texture meets itself: the difference between strips 6 texels wide either
     /// side of its edge (the last and the first columns; then rows), against the same either
     /// side of lines inside it. About 1 where it tiles without a seam.
     pub(crate) fn seams(o: &TexOut) -> (f32, f32) {
