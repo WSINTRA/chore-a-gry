@@ -2217,14 +2217,18 @@ pub(crate) mod probe {
     pub(crate) fn seams_in(o: &TexOut, r: Rect) -> (f32, f32) {
         let (ox, oy) = ((r.0 * o.w as f32).round() as usize, (r.1 * o.h as f32).round() as usize);
         let (w, h) = ((r.2 * o.w as f32).round() as usize - ox, (r.3 * o.h as f32).round() as usize - oy);
-        // mean colour of a strip of columns [x0, x0 + 4) (wrapping) over the rows [y0, y0 + 8)
+        // (blocks this wide either side of a line, this long along it: long enough that the
+        // texel-to-texel grain averages out and what is left is the picture's)
+        const S: usize = 6;
+        const L: usize = 32;
+        // mean colour of the columns [x0, x0 + S) (wrapping) over the rows [y0, y0 + L)
         let block = |x0: usize, y0: usize, across: bool| {
             let mut m = [0.0f32; 3];
-            for a in 0..4 {
-                for b in 0..8 {
+            for a in 0..S {
+                for b in 0..L {
                     let (x, y) = if across { ((x0 + a) % w, (y0 + b) % h) } else { ((y0 + b) % w, (x0 + a) % h) };
                     let c = rgb(&o.rgba, (oy + y) * o.w as usize + ox + x);
-                    (0..3).for_each(|k| m[k] += c[k] / 32.0);
+                    (0..3).for_each(|k| m[k] += c[k] / (S * L) as f32);
                 }
             }
             m
@@ -2232,11 +2236,11 @@ pub(crate) mod probe {
         let line = |at: usize, across: bool| {
             let n = if across { h } else { w };
             let along = if across { w } else { h };
-            (0..n / 8).map(|j| dist(block((at + along - 4) % along, j * 8, across), block(at % along, j * 8, across))).sum::<f32>() / (n / 8) as f32
+            (0..n / L).map(|j| dist(block((at + along - S) % along, j * L, across), block(at % along, j * L, across))).sum::<f32>() / (n / L) as f32
         };
         let ratio = |across: bool| {
             let n = if across { w } else { h };
-            let inside = (1..8).map(|k| line(k * n / 8, across)).sum::<f32>() / 7.0;
+            let inside = (1..16).map(|k| line(k * n / 16, across)).sum::<f32>() / 15.0;
             line(0, across) / inside.max(1e-4)
         };
         (ratio(true), ratio(false))
