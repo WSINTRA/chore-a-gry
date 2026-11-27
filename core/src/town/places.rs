@@ -22,6 +22,7 @@ mod field;
 mod football;
 mod market;
 mod school;
+mod postoffice;
 mod scrapyard;
 mod shops;
 
@@ -38,7 +39,7 @@ pub(in crate::town) const KINDS: &[&PlaceKind] = &[
     &school::KIND,
     &field::KIND,
     &PlaceKind { name: "pub", ..PlaceKind::FREE_SITE },
-    &PlaceKind { name: "postoffice", ..PlaceKind::FREE_SITE },
+    &postoffice::KIND,
     &PlaceKind { name: "chippy", ..PlaceKind::FREE_SITE },
     &shops::KIND,
     &PlaceKind { name: "supermarket", ..PlaceKind::SITE },
@@ -242,19 +243,6 @@ pub(super) fn build(g: &mut Gen, lm: &Landmark, c: &F) {
     let c = *c;
     match lm.kind {
         Kind::Pub => super::pubs::pub_cell(g, &c, &lm.name),
-        Kind::PostOffice => {
-            centre_block(g, &c, Some(F_SHOP_NEWS));
-            // the pillar box and a red board over the door
-            let (x, z) = c.p(-19.5, -31.0);
-            g.prop(PropKind::Postbox, x, z, 0.0, 0xc01c1c);
-            let (wx, wz) = c.p(-21.0, -28.5);
-            let base = g.level(&sub(&c, -24.0, -28.5), 0.0, 0.0, 48.0, 10.0);
-            let _ = (wx, wz);
-            g.lifted(base, |g| {
-                g.cbox(&c, 0xb01c1c, -24.0, -28.75, -18.0, -28.56, 2.75, 3.45);
-                g.sign(&c, "POST OFFICE", -21.0, 2.92, -28.78, 0.07, 0xf2efe2);
-            });
-        }
         Kind::Chippy => centre_block(g, &c, Some(F_SHOP_CHIPPY)),
         _ => {}
     }

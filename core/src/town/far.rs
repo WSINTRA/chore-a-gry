@@ -214,7 +214,7 @@ fn old_far(out: &mut FarCell, pl: &roads::layout::Place) {
             let (x, z) = (pl.x - 6.0, pl.z - 4.0);
             far::col(&mut out.hard, 0x6a7a6a).prism(&tr(x, ground_y(x, z), z), 12.0, 12.0, 12.0, 12, false);
         }
-        "postoffice" | "chippy" => {
+        "chippy" => {
             site_box(&mut out.soft, &f, (-24.0, -28.5, 24.0, -18.5), 7.5, BRICK);
             site_box(&mut out.soft, &f, (-24.0, 18.5, 24.0, 28.5), 6.6, BRICK);
         }

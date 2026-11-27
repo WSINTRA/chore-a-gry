@@ -98,6 +98,14 @@ impl SiteKit {
         }
     }
 
+    /// The far map's boxes for a town-centre block (`centre_block`: the post office, the chippy):
+    /// the parade along its front and the row along its back.
+    pub(in crate::town) fn centre_far(out: &mut FarCell, pl: &Place) {
+        let f = F::facing(pl.x, pl.z, pl.face);
+        SiteKit::far_box(&mut out.soft, &f, (-24.0, -28.5, 24.0, -18.5), 7.5, FAR_BRICK);
+        SiteKit::far_box(&mut out.soft, &f, (-24.0, 18.5, 24.0, 28.5), 6.6, FAR_BRICK);
+    }
+
     /// A box for the far map in a site's frame from (x0, z0) to (x1, z1), `h` high, set on the
     /// ground at its middle and a little inside the real thing.
     pub(in crate::town) fn far_box(g: &mut crate::meshgen::Geo, f: &F, (x0, z0, x1, z1): (f32, f32, f32, f32), h: f32, hex: u32) {
