@@ -107,7 +107,7 @@ fn layout(layout: &MeshVertexBufferLayoutRef, descriptor: &mut RenderPipelineDes
 
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone)]
 pub struct FxMat {
-    /// x: game time (s), y: flame brightness, z: soft depth (m), w: smoke lighting
+    /// x: unused (the shaders take Bevy's `globals.time`), y: flame brightness, z: soft depth (m), w: smoke lighting
     #[uniform(0)]
     pub a: Vec4,
     /// xyz: the wind's direction, w: fire light on smoke
@@ -378,17 +378,23 @@ pub fn update(
     st.shown = (any, any_heat);
     let flame = tune.flame + (tune.flame_night - tune.flame) * feed.dark;
     let wind = Vec3::new(chore_core::fx::WIND_DIR[0], 0.0, chore_core::fx::WIND_DIR[1]);
-    let a = Vec4::new(feed.time, flame, tune.soft, tune.smoke_lit);
+    let a = Vec4::new(0.0, flame, tune.soft, tune.smoke_lit);
     let b = wind.extend(tune.smoke_glow);
     let c = Vec4::new(tune.smoke_alpha, tune.heat, tune.ember * flame, feed.dark);
+    // A material touched with `get_mut` is made again by Bevy (new uniform buffers and bind
+    // group: performance.md, PF19), so only when a value has moved by over half a per cent (the
+    // flames follow the dusk in steps nobody sees); the time is Bevy's, in the shaders.
+    let moved = |m: [Vec4; 3]| m.iter().zip([a, b, c]).any(|(x, y)| (*x - y).abs().max_element() > 0.005 * y.abs().max_element().max(0.01));
     if any || st.shown.0 {
-        if let Some(mut m) = mats.get_mut(&st.mat) {
-            m.a = a;
-            m.b = b;
-            m.c = c;
+        if mats.get(&st.mat).is_some_and(|m| moved([m.a, m.b, m.c])) {
+            if let Some(mut m) = mats.get_mut(&st.mat) {
+                m.a = a;
+                m.b = b;
+                m.c = c;
+            }
         }
     }
-    if any_heat {
+    if any_heat && heats.get(&st.heat_mat).is_some_and(|m| moved([m.a, m.b, m.c])) {
         if let Some(mut m) = heats.get_mut(&st.heat_mat) {
             m.a = a;
             m.b = b;

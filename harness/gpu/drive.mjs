@@ -6,7 +6,7 @@
 //   node gpu/drive.mjs [--route garth|centre|south|west|moto[,..]] [--kmh 120] [--laps 1] [--secs 300]
 //                      [--fixed] [--capped] [--profile] [--pkg <dir>] [--size 1280x720|window]
 //                      [--quality low] [--query k=v&..] [--pre "gfx ..."] [--tag name]
-//                      [--headed] [--channel chrome] [--dpr 2] [--base http://..] [--overlay]
+//                      [--headed] [--channel chrome] [--dpr 2] [--base http://..] [--overlay] [--stacks]
 //   node gpu/drive.mjs --air               the author's MacBook Air (below)
 //   node gpu/drive.mjs --analyse <tag>     the slow frames of a saved run attributed again
 //
@@ -114,6 +114,8 @@ function summarise(frames) {
     stutterPc: r2((100 * ms.filter((m) => m > 33.3).reduce((a, b) => a + b, 0)) / Math.max(1, total)),
     busyMs: { mean: r2(mean(frames.map((f) => f.busy))), max: r2(Math.max(0, ...frames.map((f) => f.busy))) },
     gpuWork: { pipes: frames.reduce((a, f) => a + f.pipes, 0), shaders: frames.reduce((a, f) => a + f.shaders, 0), bufs: frames.reduce((a, f) => a + f.bufs, 0), bufMB: r2(frames.reduce((a, f) => a + f.bufKB, 0) / 1024), uploadMB: r2(frames.reduce((a, f) => a + f.upKB + f.texKB, 0) / 1024) },
+    // the churn (PF19): buffers made a second, and a frame's upload (KB) at the median and p90
+    churn: { bufsPerSec: r2((1000 * frames.reduce((a, f) => a + f.bufs, 0)) / Math.max(1, total)), bufMBPerSec: r2((1000 * frames.reduce((a, f) => a + f.bufKB, 0)) / 1024 / Math.max(1, total)), upKBp50: r2(q(frames.map((f) => f.upKB + f.texKB), 0.5)), upKBp90: r2(q(frames.map((f) => f.upKB + f.texKB), 0.9)), upKBmean: r2(mean(frames.map((f) => f.upKB + f.texKB))) },
   }
 }
 
@@ -183,6 +185,13 @@ function attribute(result, frames, profile) {
 function report(result) {
   const s = result.summary
   console.log(`${result.tag}: ${s.frames} frames in ${s.secs} s, ${s.fps} fps; ms p50 ${s.ms.p50} p95 ${s.ms.p95} p99 ${s.ms.p99} max ${s.ms.max}; 1% low ${s.lowFps1pc} fps; over 33 ms ${s.over['33ms']}, 50 ms ${s.over['50ms']}, 100 ms ${s.over['100ms']}; stutter ${s.stutterPc}% of the time`)
+  console.log(`  churn: ${JSON.stringify(s.churn)}`)
+  if (result.census) {
+    const secs = Math.max(1, s.secs)
+    const rows = (g) => g.slice(0, 15).map((e) => `    ${String(Math.round(e.n / secs)).padStart(6)}/s ${String(r2(e.bytes / 1048576 / secs)).padStart(8)} MB/s  ${e.k}`).join('\n')
+    console.log(`  buffers made, by label|size|usage (top 15 by bytes; destroyed ${result.census.destroyed}, ${r2((result.census.destroyedBytes || 0) / 1048576 / secs)} MB/s):\n${rows(result.census.made)}`)
+    console.log(`  writes, by the buffer's label|size|usage:\n${rows(result.census.writes)}`)
+  }
   console.log(`  gpu work: ${JSON.stringify(s.gpuWork)}; laps ${JSON.stringify((result.laps || []).map((l) => [l.ms.p50, l.ms.p99, l.ms.max, l.over['50ms'], l.gpuWork.pipes]))}`)
   for (const c of result.correlate) console.log(`  over ${c.threshold} ms: ${JSON.stringify(c)}`)
   if (result.profileSlow) {
@@ -254,6 +263,8 @@ async function drive(browser, base, name) {
   const cdp = PROFILE ? await page.context().newCDPSession(page) : null
   if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 1000 }); await cdp.send('Profiler.start') }
   const markAt = cdp ? await page.evaluate(() => window.__trace.mark()) : 0
+  // --stacks: the call stacks of each kind of buffer made (a symbols build names them)
+  if (has('stacks')) await page.evaluate(() => { window.__trace.stacks = true })
   const thrown0 = route.free ? (await page.evaluate(() => window.hwTest.snapshot())).moto_thrown || 0 : 0
   if (OVERLAY) await page.evaluate(() => window.hwTest.perf('reset'))
   if (route.free) await page.evaluate((p) => { window.__trace.setSteer(p); window.__trace.start(); window.hwTest.down('w') }, pts)
@@ -268,6 +279,7 @@ async function drive(browser, base, name) {
   // (the overlay as the drive ends: <tag>-overlay.png)
   if (OVERLAY) await page.screenshot({ path: path.join(OUT, `${tag}-overlay.png`) })
   const frames = await page.evaluate(() => { window.__trace.stop(); return window.__trace.take() })
+  const census = await page.evaluate(() => window.__trace.census && window.__trace.census(60))
   const end = await page.evaluate(() => window.hwTest.snapshot())
   const steered = route.free ? await page.evaluate(() => window.__trace.steer.s) : 0
   const overlay = OVERLAY ? await page.evaluate(() => window.hwTest.perfLog()) : null
@@ -281,6 +293,7 @@ async function drive(browser, base, name) {
     result.moto = { rode: Math.round(steered), of: Math.round(len), thrown: (end.moto_thrown || 0) - thrown0, on: end.moto_on, kmh: end.moto_kmh, x: end.x, z: end.z }
   }
   if (overlay) result.overlay = overlay
+  if (census) result.census = census
   // each lap on its own (the frames' distance along the route says which lap they are in)
   const lapLen = lap ? lap.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - lap[i - 1][0], p[1] - lap[i - 1][1]) : 0), 0) : 0
   result.summary = summarise(frames)

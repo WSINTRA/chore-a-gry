@@ -100,7 +100,7 @@
     const want = err > st.slack ? 'a' : err < -st.slack ? 'd' : ''
     if (want !== st.key) { if (st.key) k.up(st.key); if (want) k.down(want); st.key = want }
   }
-  tr.start = () => { tr.frames = []; tr.on = true; tr.t0 = now(); cur = null; tr.done = false }
+  tr.start = () => { tr.frames = []; tr.on = true; tr.t0 = now(); cur = null; tr.done = false; tr.resetCensus && tr.resetCensus() }
   tr.stop = () => { tr.on = false }
   tr.take = () => { const f = tr.frames; tr.frames = []; return f }
   tr.mark = function __cagMark() { const a = now(); while (now() - a < 25) { /* spin */ } return a }
@@ -129,9 +129,34 @@
   for (const n of ['createRenderPipeline', 'createRenderPipelineAsync', 'createComputePipeline', 'createComputePipelineAsync']) wrap(D, n, () => tr.c.pipes++)
   wrap(D, 'createShaderModule', () => tr.c.shaders++)
   wrap(D, 'createBindGroup', () => tr.c.groups++)
-  wrap(D, 'createBuffer', (d) => { tr.c.bufs++; tr.c.bufKB += (d.size || 0) / 1024 })
+  // The buffer census (performance.md PF19): every buffer made and every write, grouped by the
+  // buffer's label, size and usage, with (`__trace.stacks = true`, a symbols build) the call
+  // stack of the first few of each group; `destroy`s counted. __trace.census() reads it.
+  const meta = new WeakMap()
+  const census = (tr.cen = { made: {}, writes: {}, destroyed: 0, destroyedBytes: 0 })
+  const stackOf = () => { const l = Error.stackTraceLimit; Error.stackTraceLimit = 60; const s = new Error().stack; Error.stackTraceLimit = l; return s.split('\n').slice(3).map((x) => x.trim().replace(/^at /, '').replace(/\s*\(.*\)$/, '')).filter((x) => !/^(wasm-function|<anonymous>)/.test(x)).slice(0, 40) }
+  const keyOf = (d) => `${d.label || '?'}|${d.size}|${d.usage}${d.mappedAtCreation ? '|mapped' : ''}`
+  const bump = (g, k, bytes) => { const e = (g[k] ||= { n: 0, bytes: 0, stacks: [] }); e.n++; e.bytes += bytes; if (tr.stacks && e.stacks.length < 2) e.stacks.push(stackOf()) }
+  const ob = D.createBuffer
+  D.createBuffer = function (d) {
+    const b = ob.apply(this, arguments)
+    meta.set(b, keyOf(d))
+    if (tr.on) { tr.c.bufs++; tr.c.bufKB += (d.size || 0) / 1024; bump(census.made, keyOf(d), d.size || 0) }
+    return b
+  }
+  const od = GPUBuffer.prototype.destroy
+  GPUBuffer.prototype.destroy = function () { if (tr.on) { census.destroyed++; census.destroyedBytes += Number((meta.get(this) || '').split('|')[1]) || 0 } return od.apply(this, arguments) }
+  tr.census = (top = 40) => {
+    const sort = (g) => Object.entries(g).sort((a, b) => b[1].bytes - a[1].bytes || b[1].n - a[1].n).slice(0, top).map(([k, e]) => ({ k, ...e }))
+    return { made: sort(census.made), writes: sort(census.writes), destroyed: census.destroyed, destroyedBytes: census.destroyedBytes }
+  }
+  tr.resetCensus = () => { census.made = {}; census.writes = {}; census.destroyed = 0; census.destroyedBytes = 0 }
   wrap(D, 'createTexture', () => tr.c.texs++)
   const len = (x) => (x && (x.byteLength ?? x.length)) || 0
-  wrap(GPUQueue.prototype, 'writeBuffer', (b, off, data, dOff, size) => { tr.c.upKB += (size !== undefined ? size * (data.BYTES_PER_ELEMENT || 1) : len(data) - (dOff || 0) * (data.BYTES_PER_ELEMENT || 1)) / 1024 })
+  wrap(GPUQueue.prototype, 'writeBuffer', (b, off, data, dOff, size) => {
+    const bytes = size !== undefined ? size * (data.BYTES_PER_ELEMENT || 1) : len(data) - (dOff || 0) * (data.BYTES_PER_ELEMENT || 1)
+    tr.c.upKB += bytes / 1024
+    bump(census.writes, meta.get(b) || 'unknown', bytes)
+  })
   wrap(GPUQueue.prototype, 'writeTexture', (dst, data) => { tr.c.texKB += len(data) / 1024 })
 })()

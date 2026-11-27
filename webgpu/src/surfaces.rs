@@ -44,9 +44,13 @@ impl MaterialExtension for Wet {
     }
 }
 
-#[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
+/// Set once and when the settings change: the wind's time is Bevy's own (`globals.time` in the
+/// shaders), since a material changed every frame is made again by Bevy every frame, with new
+/// uniform buffers and a new bind group (performance.md, PF19: six buffers a frame for the three
+/// foliage materials).
+#[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default, PartialEq)]
 pub struct Leaf {
-    /// x: time, y: time a frame ago, z: wind strength, w: light through the leaves
+    /// x, y: unused, z: wind strength, w: light through the leaves
     #[uniform(100)]
     pub params: Vec4,
     /// xy: wind direction (x, z), zw: grass sinks away between these distances
@@ -95,7 +99,6 @@ pub struct Surfaces {
     reflect: Option<Handle<Shader>>,
     made: bool,
     tuned: Option<Tune>,
-    last_time: f32,
 }
 
 /// Which way the wind blows (x, z): off the sea.
@@ -112,15 +115,15 @@ fn wet_of(tune: &Tune, t: usize) -> Wet {
     Wet { params: Vec4::new(tune.wet.clamp(0.0, 1.0), tune.puddles, if tune.ssr > 0.5 { 1.0 } else { 0.0 }, tune.rain.clamp(0.0, 1.0)), more: Vec4::new(tune.ssr_steps.clamp(4.0, 64.0), tune.ssr_thick * GROUND_THICK, tune.ssr_reach, country_mode(t)) }
 }
 
-fn leaf_of(tune: &Tune, time: f32, before: f32) -> Leaf {
-    Leaf { params: Vec4::new(time, before, tune.wind, tune.leaf_glow), wind: Vec4::new(WIND.x, WIND.y, GRASS_FADE.0, GRASS_FADE.1) }
+fn leaf_of(tune: &Tune) -> Leaf {
+    Leaf { params: Vec4::new(0.0, 0.0, tune.wind, tune.leaf_glow), wind: Vec4::new(WIND.x, WIND.y, GRASS_FADE.0, GRASS_FADE.1) }
 }
 
 /// How much a hedge's sprays move to a tree's: a hedge is low, dense and out of the worst of it.
 const HEDGE_SWAY: f32 = 0.45;
 
-fn hedge_leaf_of(tune: &Tune, time: f32, before: f32) -> Leaf {
-    let mut l = leaf_of(tune, time, before);
+fn hedge_leaf_of(tune: &Tune) -> Leaf {
+    let mut l = leaf_of(tune);
     l.params.z *= HEDGE_SWAY;
     // (less light through a hedge than through a crown: it is thick)
     l.params.w *= 0.6;
@@ -193,14 +196,14 @@ pub fn update(
             }
         }
         if let Some(base) = materials.get(&mats.tex[tex::T_TREES]) {
-            s.trees = Some(leaves.add(Foliage { base: tree_base(base), extension: leaf_of(&tune, feed.time, feed.time) }));
+            s.trees = Some(leaves.add(Foliage { base: tree_base(base), extension: leaf_of(&tune) }));
         }
         s.haze = crate::sky::water_haze(feed.hour, &tune);
         for k in WaterKind::ALL {
             s.water.insert(k, waters.add(water::material(k, &tune, s.haze)));
         }
         if let Some(base) = materials.get(&mats.tex[tex::T_HEDGEROW]) {
-            s.hedges = Some(leaves.add(Foliage { base: hedge_base(base), extension: hedge_leaf_of(&tune, feed.time, feed.time) }));
+            s.hedges = Some(leaves.add(Foliage { base: hedge_base(base), extension: hedge_leaf_of(&tune) }));
         }
         mats.ground = s.ground.clone();
         mats.trees = s.trees.clone();
@@ -233,16 +236,21 @@ pub fn update(
             l.base = hedge_base(base);
         }
     }
-    // the wind needs the time, every frame (two small uniform buffers)
-    for h in s.trees.iter().chain(s.grass.iter()) {
-        if let Some(mut l) = leaves.get_mut(h) {
-            l.extension = leaf_of(&tune, feed.time, s.last_time);
+    // the wind's strength and the light through the leaves, when they change (and the grass's
+    // material once `grass.rs` has made it); touched only then (see `Leaf`)
+    let set = |leaves: &mut Assets<Foliage>, h: &Handle<Foliage>, want: Leaf| {
+        if leaves.get(h).is_some_and(|l| l.extension != want) {
+            if let Some(mut l) = leaves.get_mut(h) {
+                l.extension = want;
+            }
         }
+    };
+    for h in s.trees.iter().chain(s.grass.iter()) {
+        set(&mut leaves, h, leaf_of(&tune));
     }
-    if let Some(mut l) = s.hedges.as_ref().and_then(|h| leaves.get_mut(h)) {
-        l.extension = hedge_leaf_of(&tune, feed.time, s.last_time);
+    if let Some(h) = &s.hedges {
+        set(&mut leaves, h, hedge_leaf_of(&tune));
     }
-    s.last_time = feed.time;
 }
 
 /// The field hedges' plain material: a little light through the sprays, and a dull sheen. (The
