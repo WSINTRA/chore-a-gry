@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Chore-A-Gry</title>
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="beta.css" />
     <script type="module" defer src="main.js"></script>
   </head>
   <body>
@@ -86,55 +87,24 @@
         <p class="gloss">Angloromani for &ldquo;steal a horse&rdquo;</p>
         <button id="go" type="button">LOADING…</button>
         <p class="free"><b>Free. In your browser.</b> Keyboard and mouse or a controller, on a browser with WebGPU.</p>
-        <!-- the controller's layout (gamepad.js, harness/docs/pad.md): shown in place of the keys while the pad is in use -->
-        <div id="padkeys" class="keys p-only">
-          <b>Left stick</b><span>Walk (part way over, slower) &nbsp;·&nbsp; click it to run &nbsp;·&nbsp; in a motor, steer</span>
-          <b>Right stick</b><span>Look round</span>
-          <b>A &nbsp;·&nbsp; B</b><span>Jump, skip a scene, choose &nbsp;·&nbsp; crouch, back &nbsp;·&nbsp; in a motor A is the handbrake</span>
-          <b>X &nbsp;·&nbsp; Y</b><span>Up on the trap, into a motor, out again &nbsp;·&nbsp; roll</span>
-          <b>RT &nbsp;·&nbsp; LT</b><span>Fire, aim (the fists: lead, rear) &nbsp;·&nbsp; in a motor, throttle and brake</span>
-          <b>LB &nbsp;·&nbsp; RB</b><span>The guns, back and on &nbsp;·&nbsp; in a motor LB fires, RB canters the cob or pulls a wheelie</span>
-          <b>D-pad</b><span>Up the map &nbsp;·&nbsp; at a board, up and down then A &nbsp;·&nbsp; in a motor, left and right the radio</span>
-          <b>View &nbsp;·&nbsp; Menu</b><span>The map of Skelby &nbsp;·&nbsp; pause</span>
-        </div>
+        <!-- the controls, the keyboard's (.k-only) and the controller's (.p-only, shown in their place
+             while the pad is in use: gamepad.js), drawn from the one table in controls.js -->
+        <div id="padkeys" class="keys p-only"></div>
         <div id="padset" class="p-only">
           <label for="padlook">Look speed <input id="padlook" type="range" min="0.3" max="2.5" step="0.1" value="1" /> <output id="padlookv">1.0×</output></label>
           <button id="padinvert" type="button">Invert look: off</button>
           <button id="padrumble" type="button">Rumble: on</button>
         </div>
-        <div id="keys" class="keys k-only">
-          <b>W A S D, mouse</b><span>Walk, and look round</span>
-          <b>F</b><span>Up on the horse and trap, or into a motor &nbsp;·&nbsp; F again gets down</span>
-          <b>On the trap</b><span>W trots &nbsp;·&nbsp; Shift canters while his wind lasts &nbsp;·&nbsp; Space pulls him up</span>
-          <b>Talking</b><span>Walk up to someone &nbsp;·&nbsp; 1 – 4 answers &nbsp;·&nbsp; Space skips a scene</span>
-          <b>M &nbsp;·&nbsp; Esc</b><span>The map of Skelby &nbsp;·&nbsp; pause</span>
-        </div>
+        <div id="keys" class="keys k-only"></div>
         <details id="more">
           <summary>More controls</summary>
-          <div class="keys p-only">
-            <b>Click the left stick</b><span>Run while your breath lasts; it stops when you let the stick go</span>
-            <b>Y</b><span>Roll the way the stick points (or flick it twice to a side) &nbsp;·&nbsp; squared up, a shove</span>
-            <b>RB + RT &nbsp;·&nbsp; RB + LT</b><span>Squared up: a hook, a body shot &nbsp;·&nbsp; A holds a guard, B slips</span>
-            <b>Click the right stick</b><span>Square up to a man, and stand down again</span>
-            <b>D-pad</b><span>Down twice: jack the job in &nbsp;·&nbsp; left puts a gun away &nbsp;·&nbsp; right throws a bolt where you look &nbsp;·&nbsp; in a motor, left the radio off and on, right the next track</span>
-            <b>In a motor</b><span>RT throttle, LT brake then reverse, the stick steers, A the handbrake &nbsp;·&nbsp; the bike: RB with RT all the way pulls a wheelie, A slides the back &nbsp;·&nbsp; the trap: RT trots, RB canters, A holds him to a walk</span>
-          </div>
-          <div class="keys k-only">
-            <b>Shift</b><span>Run while your breath lasts (the white bar) &nbsp;·&nbsp; in a car, Space is the handbrake</span>
-            <b>Space</b><span>Jump: over a garden wall or a bonnet, onto a wall, a car roof or a shed, and run along it</span>
-            <b>Z</b><span>Roll: left with A, right with D, else forward (or tap A or D twice)</span>
-            <b>1 – 4 at a board</b><span>Take work &nbsp;·&nbsp; boards are the blue squares on the map, the wagon is gold</span>
-            <b>X twice</b><span>Jack the current job in</span>
-            <b>R &nbsp;·&nbsp; N</b><span>In a motor: the radio off and on &nbsp;·&nbsp; the next track</span>
-            <b>T</b><span>Throw a bolt where you look, to draw someone off</span>
-            <b>Fists</b><span>Left click jab, Shift + left click hook &nbsp;·&nbsp; right click cross, Shift + right click body shot</span>
-            <b>Q / Space / C / V</b><span>Square up to a man (Q again stands down) &nbsp;·&nbsp; hold Space for a guard &nbsp;·&nbsp; C slips (with A or D) or ducks &nbsp;·&nbsp; V shoves</span>
-            <b>F at a ring</b><span>Take a fair fight for the purse: the Fair Field and behind the pubs</span>
-            <b>1 – 4 / Wheel</b><span>A gun, if you have found one (pistol, SMG, shotgun, launcher) &nbsp;·&nbsp; left click fires &nbsp;·&nbsp; G puts it away</span>
-          </div>
+          <div class="keys p-only"></div>
+          <div class="keys k-only"></div>
         </details>
         <div id="book"><h3>WORDS YOU KNOW</h3><ol></ol></div>
         <p class="credits">Story, voices and music by the author &nbsp;·&nbsp; some models from Blend Swap (CC BY), textures from Poly Haven and ambientCG (CC0) &nbsp;·&nbsp; <a href="assets/CREDITS.txt" target="_blank" rel="noopener">Credits</a></p>
+        <!-- the beta's row: feedback, debug info, credits, the save to a file and back, the version (beta.js) -->
+        <div id="beta"></div>
         <button id="reset" type="button">Reset saved progress</button>
       </div>
     </div>

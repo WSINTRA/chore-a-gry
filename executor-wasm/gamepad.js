@@ -217,11 +217,23 @@ function decorate() {
 // ------------------------------------------------------------------ the title screen and the pause menu
 const menuOpen = () => { const m = $('menu'); return !!m && m.style.display !== 'none' && getComputedStyle(m).display !== 'none' }
 // (in the order they are on the page, so that down goes down)
-const menuItems = () => ['go', 'moresum', 'padlook', 'padinvert', 'padrumble'].map((id) => (id === 'moresum' ? $('more') && $('more').querySelector('summary') : $(id))).filter(shown)
+// (with the beta's row, beta.js: the credits, debug info and Export save. Not Send feedback, a new
+// window a pad's button may not open, nor Import save and the reset, which ask by confirm())
+const menuItems = () => ['go', 'moresum', 'padlook', 'padinvert', 'padrumble', 'bcopy', 'bcredits', 'bexport'].map((id) => (id === 'moresum' ? $('more') && $('more').querySelector('summary') : $(id))).filter(shown)
   .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
 
 function menu(hit, down, ls) {
   pad.list = 'menu'
+  // a panel over the menu (beta.js: the credits, debug info to copy): up and down scroll it, A or
+  // B closes it
+  const bp = $('bpanel')
+  if (bp) {
+    const d = down('up') || ls[1] < -0.6 ? -1 : down('down') || ls[1] > 0.6 ? 1 : 0
+    const box = bp.querySelector('.bbox')
+    if (d && box) box.scrollTop += d * 14
+    if (hit('a') || hit('b')) bp.remove()
+    return
+  }
   const items = menuItems()
   if (!items.length) return
   pad.menuFocus = Math.min(pad.menuFocus, items.length - 1)

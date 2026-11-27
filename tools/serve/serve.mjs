@@ -34,9 +34,11 @@ const CACHE = path.resolve(flag('cache', process.env.XDG_CACHE_HOME ? path.join(
 // What the page asks for, and nothing else: the page itself, the two builds, the models and
 // textures, Fyrox's resource registry, the author's music, and the recorded takes the voice
 // manifest lists (not the raw recordings, scripts or effect trials beside them in voice/).
-const FILES = new Set(['/index.html', '/main.js', '/gamepad.js', '/styles.css', '/voice/manifest.json'])
+const FILES = new Set(['/index.html', '/voice/manifest.json'])
 const DIRS = ['/pkg/', '/pkg-webgpu/', '/assets/', '/assets-webgpu/', '/data/', '/music/', '/voice/takes/', '/title/']
-const allowed = (p) => FILES.has(p) || DIRS.some((d) => p.startsWith(d))
+// and the page's own scripts and style sheets beside index.html (main.js, beta.js, styles.css ...)
+const PAGE_FILE = /^\/[a-z0-9-]+\.(js|css)$/
+const allowed = (p) => FILES.has(p) || PAGE_FILE.test(p) || DIRS.some((d) => p.startsWith(d))
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
@@ -128,6 +130,7 @@ function walkAllowed() {
     }
   }
   for (const p of FILES) out.push([p, path.join(ROOT, p)])
+  for (const f of fs.readdirSync(ROOT)) if (PAGE_FILE.test('/' + f)) out.push(['/' + f, path.join(ROOT, f)])
   for (const d of DIRS) walk(path.join(ROOT, d), d)
   return out.filter(([, f]) => fs.existsSync(f))
 }

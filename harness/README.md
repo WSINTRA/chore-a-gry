@@ -6,7 +6,7 @@ It exists so that changes can be judged by looking at the game, not by reading t
 
     cd harness
     npm install                      # once (Playwright)
-    node hw.mjs build                # cargo test (both core crates) + wasm-pack build of the client, about 4 minutes (--no-test to skip the tests)
+    node hw.mjs build                # cargo test (both core crates) + wasm-pack build of the client, about 4 minutes (--no-test to skip the tests); stamps the version the page shows (pkg-webgpu/version.json)
     node hw.mjs test                 # the core's tests alone (both crates' test binaries at once)
     node hw.mjs list                 # scenarios
     node hw.mjs run player walkcycle # run scenarios -> out/webgpu/<name>/
@@ -25,6 +25,14 @@ The game has one client, Bevy on WebGPU, built into `executor-wasm/pkg-webgpu/`.
 for old command lines, and any other value is refused. Each run prints the mean and lowest frame
 rate over its shots (also `fps` in `report.json`). Notes below that say "on WebGL" are about that
 retired client and are kept for the history of a fault.
+
+`--browser firefox` (or `webkit`; `HW_BROWSER`) runs a scenario in Playwright's own build of
+that browser instead (`npx playwright install firefox` once; WebGPU switched on by its prefs),
+into `out/webgpu-firefox/<scenario>/`. `node browsers.mjs probe [--browser firefox]` reports what
+a browser gives the game (the adapter, its features and limits) and the most the game uses of
+each limit; `node browsers.mjs pages` checks the public beta's page pieces (`executor-wasm/beta.js`:
+the version, feedback, debug info, credits, saves to a file, the page for a browser that cannot
+run the game) with shots (`tasks/beta.md`).
 
 `time <0-24>` changes the light, and `gfx <name> <value>` tunes the renderer live.
 `ladjo-ref` shows the player full length and close up at 11:00 and 17:00 for review against the concept art, and the noon framings milestone 1 is judged by (`node ladjo-sheet.mjs [--concept <image>] [--before <folder>]` lays them out; the concept stays outside the repository). Scenarios `haze` and `dusk` show them off, and `materials` is for judging surfaces: close views

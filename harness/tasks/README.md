@@ -31,4 +31,5 @@ ids (V1, P31, ...) never change when a file is split or a task moves.
 | [mouth.md](mouth.md) | Lip sync: mouths when they speak (`mouth.mjs`, scenario `lips`) |
 | [roseberry.md](roseberry.md) | Roseberry Topping: the replica hill on the west fields (research in `docs/ROSEBERRY.md`, scenario `topping`) |
 | [native.md](native.md) | A stand-alone native build (macOS first) beside the web build: measure first, then the host trait, threads, a shared Rust shell, packaging (research in `docs/NATIVE.md`, tasks N1–N16) |
+| [beta.md](beta.md) | The first public beta: the checklist (B1–B16), browser support, the licence audit, the known issues for testers (`harness/browsers.mjs`) |
 | [building-site.md](building-site.md) | The building site: a fictional volume builder's new estate on Whinney Ings, east of Garth Road (research, plan, tasks NB1–NB13, scenario `newbuild`) |

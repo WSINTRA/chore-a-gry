@@ -3,6 +3,11 @@
 // The controller is gamepad.js (`gp`): what it gives is added to the keyboard's and the mouse's.
 import { gp } from './gamepad.js'
 
+// the public beta's pieces (the browser check and its page, the version, feedback, debug info,
+// saves to a file, credits) and the controls the menu lists: their own files
+import * as beta from './beta.js'
+import './controls.js'
+
 const $ = (id) => document.getElementById(id)
 const params = new URLSearchParams(location.search)
 const AUTO = params.get('auto') // test hook: drive | walk | rampage | test (the harness)
@@ -644,6 +649,8 @@ window.hwTest = {
   perf(on) { if (on === 'reset') perf.reset(); else perf.show(!!on) },
   // its hitches since it went up: [{ ms, at (page ms), why }]
   perfLog() { return perf.log.map((h) => ({ ms: Math.round(h.ms * 10) / 10, at: Math.round(h.at), why: h.why })) },
+  // its counts while it is up (null when down): for the debug info (beta.js)
+  perfStats() { return perf.stats() },
   snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), ...media.state(), ...busker.state(), ...garden.state(), ...clocks.state(), ...gp.state(), hud_overlap: hudOverlap() } : null },
   // the HUD's layout: `fill` shows every panel at once with long text, `off` lets the game draw it again
   layout(what) {
@@ -738,7 +745,8 @@ window.hw = {
     try { draw(JSON.parse(s)) } catch (e) { console.error(name + ' json', e, s) }
   },
   save: (s) => { if (!noSave) try { localStorage.setItem(SAVE_KEY, s) } catch (e) { /* private mode: play on without saving */ } },
-  load: () => { try { return localStorage.getItem(SAVE_KEY) || '' } catch (e) { return '' } },
+  // (a save that is not one is put aside and the game starts fresh: beta.js `loadSave`)
+  load: () => beta.loadSave(SAVE_KEY),
   toast: (s) => {
     el.toast.innerHTML = gp.words(s); el.toast.style.opacity = 1
     clearTimeout(toastTimer); toastTimer = setTimeout(() => (el.toast.style.opacity = 0), 2600)
@@ -1533,6 +1541,12 @@ const perf = {
   // what the game said of each frame (`hw.perf`), with the GPU work that followed it
   // and the hitches since the counts started (the last 500), for a runner (`hwTest.perfLog`)
   said: [], hitch: null, log: [], origGpu: null,
+  stats() {
+    if (!this.on || !this.frames) return null
+    let want = Math.max(1, Math.floor(this.frames / 100)), n = 0, sum = 0
+    for (let i = 1000; i >= 0 && n < want; i--) { const k = Math.min(this.hist[i], want - n); n += k; sum += k * (i + 0.5) }
+    return { frames: this.frames, mean: Math.round((1000 * this.frames) / this.total), low: n ? Math.round((1000 * n) / sum) : 0, worst10: Math.round(this.recent.reduce((a, [, ms]) => Math.max(a, ms), 0)), over50: this.over50, over100: this.over100, hitches: this.log.slice(-3).map((h) => `${Math.round(h.ms)} ms ${h.why}`) }
+  },
   reset() { this.ring.fill(0); this.hist.fill(0); this.frames = 0; this.total = 0; this.over50 = 0; this.over100 = 0; this.recent = []; this.hitch = null; this.log = []; this.prev = 0 },
   show(on) {
     if (on === this.on) return
@@ -1688,9 +1702,11 @@ window.hw.loading = (p) => {
 // winit leaves the wasm entry point by throwing; that is not a failure
 const notAnError = (e) => String(e && e.message || e).includes('Using exceptions for control flow')
 const NO_WEBGPU = 'THIS BROWSER HAS NO WEBGPU'
-const moduleGame = !navigator.gpu
-  ? Promise.reject(new Error(NO_WEBGPU))
-  : import('./pkg-webgpu/chore_client.js').then(async ({ default: init, boot, main }) => {
+// first whether this browser can run it at all (beta.js: WebGPU, an adapter, what the game
+// needs of it); if not, a page that says so in place of the big download
+const moduleGame = beta.preflight()
+  .then((no) => { if (no) { beta.unsupported(no); throw new Error(NO_WEBGPU) } return import('./pkg-webgpu/chore_client.js') })
+  .then(async ({ default: init, boot, main }) => {
       await init()
       $('go').classList.add('loading')
       window.hw.loading(0)
@@ -1699,7 +1715,12 @@ const moduleGame = !navigator.gpu
       $('go').classList.remove('loading')
       return main
     })
-moduleGame.then(() => { $('go').textContent = 'CLICK TO PLAY'; if (!input.started) $('go').focus() }, (e) => { $('go').textContent = e && e.message === NO_WEBGPU ? NO_WEBGPU : 'FAILED TO LOAD'; console.error(e) })
+moduleGame.then(() => { $('go').textContent = 'CLICK TO PLAY'; if (!input.started) $('go').focus() }, (e) => {
+  const no = e && e.message === NO_WEBGPU
+  $('go').textContent = no ? NO_WEBGPU : 'FAILED TO LOAD'
+  if (no) console.warn(NO_WEBGPU, window.__hwUnsupported)
+  else { console.error(e); beta.unsupported({ why: 'load', detail: String(e && e.message || e) }) }
+})
 
 async function start() {
   sfx.init()
@@ -1710,10 +1731,12 @@ async function start() {
     // (Enter or Space on PLAY are the game's keys too: they are not carried into it)
     input.keys = 0; input.pressed = 0
     main()
+    // a new game: one line of the keys once he is in play (beta.js)
+    beta.freshGame()
   }
   if (!AUTO && !gp.byPad()) document.body.requestPointerLock()
 }
-$('menu').addEventListener('click', start)
+$('menu').addEventListener('click', () => start().catch(() => { /* cannot run: beta.js's page says why */ }))
 // The title screen: a click anywhere on it plays (PLAY is the button the keyboard reaches first),
 // but not one on "More controls", the credits link or the reset
 ;(function titleScreen() {
@@ -1728,4 +1751,4 @@ $('reset').addEventListener('click', (e) => {
 })
 // ?story=<scene id> starts that scene once the game is running (for writers)
 if (params.get('story') && params.get('story') !== '0') test.cmds.push('story start ' + params.get('story'))
-if (AUTO) moduleGame.then(() => { input.started = true; $('menu').style.display = 'none'; return moduleGame }).then((main) => main())
+if (AUTO) moduleGame.then(() => { input.started = true; $('menu').style.display = 'none'; return moduleGame }).then((main) => main()).catch(() => { /* told above */ })
