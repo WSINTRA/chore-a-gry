@@ -106,6 +106,8 @@ pub struct Sim {
     pub(crate) heat: Heat,
     /// STORY HOOK: the police stood down, him shielded, and where he goes back to (police.rs).
     pub(crate) story: StoryHold,
+    /// DEV HOOK: the dev menu's switches, invulnerable and no police (`dev.rs`); off in play.
+    pub(crate) dev: crate::dev::DevHold,
     /// PLAY-AS HOOK: Ladjo, put by while the player is somebody else (`Sim::play_as`).
     pub(crate) kept: Option<Box<people::Kept>>,
     /// Seconds of the fade back in after going down (`down_fade`).
@@ -250,6 +252,7 @@ impl Sim {
             heli: Heli::default(),
             heat: Heat::default(),
             story: StoryHold::default(),
+            dev: Default::default(),
             kept: None,
             wake_t: 0.0,
             tiles_each_step: 1,
@@ -576,7 +579,8 @@ impl Sim {
         self.heat.busting = false;
         // STORY HOOK: a scene's beats stand the police down: what heat there was is let go
         // quietly (the cars stop chasing, the officers go back to being people, the chopper leaves)
-        if self.story.stand_down && self.heat.level > 0 {
+        // (DEV HOOK: and with the dev menu's no-police switch, `dev.rs`)
+        if (self.story.stand_down || self.dev.no_heat) && self.heat.level > 0 {
             self.clear_heat(None);
         }
         self.wake_t = (self.wake_t - dt).max(0.0);

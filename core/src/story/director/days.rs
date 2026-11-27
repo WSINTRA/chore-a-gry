@@ -35,11 +35,11 @@ pub(crate) const DAYS: [(&str, &str, &str); 4] = [
 const FAIR_DAY: &str = "Friday, the day of the fair";
 
 /// The calendar has begun (04 sets it) and has run out (he slept the last day).
-const ON: &str = "days.on";
-const OUT: &str = "days.out";
+pub(super) const ON: &str = "days.on";
+pub(super) const OUT: &str = "days.out";
 
 /// The hour he wakes at; the hour the evening begins.
-const WAKE: f32 = 7.0;
+pub(super) const WAKE: f32 = 7.0;
 const EVENING: f32 = 17.0;
 
 /// How near, in metres, he stands to an errand's start, or to the bed, for F to begin it.

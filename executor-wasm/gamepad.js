@@ -108,7 +108,12 @@ function poll() {
   if (now.size || ls[2] > 0 || rs[2] > 0 || lt > 0.05 || rt > 0.05) setLast('pad')
   const hit = (n) => now.has(n) && !pad.held.has(n)
   const down = (n) => now.has(n)
-  if (menuOpen()) { zero(); menu(hit, down, ls) }
+  // the dev menu (dev.js, only with ?dev=1): both sticks clicked together open and close it;
+  // while it is up the d-pad or the stick, A and B are its, as they are the pause menu's
+  const dev = window.__devMenu
+  if (dev && down('l3') && down('r3') && (hit('l3') || hit('r3'))) { dev.toggle('pad'); zero(); pad.sprint = false; pad.held = now; return }
+  if (dev && dev.isOpen()) { zero(); devMenu(dev, hit, down, ls) }
+  else if (menuOpen()) { zero(); menu(hit, down, ls) }
   else if (ctx.started()) game(hit, down, ls, rs, lt, rt, g)
   else zero()
   pad.held = now
@@ -264,6 +269,28 @@ function menu(hit, down, ls) {
   if (hit('start') && ctx.started()) resume()
 }
 
+// The dev menu (dev.js): up and down (held: repeats) and left and right go through its buttons
+// in order, A presses the one focused, B or Menu closes it
+function devMenu(dev, hit, down, ls) {
+  pad.list = 'dev'
+  const items = dev.items()
+  if (!items.length) return
+  let i = items.findIndex((e) => e.classList.contains('pfocus'))
+  const dir = down('up') || ls[1] < -0.6 ? -1 : down('down') || ls[1] > 0.6 ? 1 : 0
+  const side = hit('left') ? -1 : hit('right') ? 1 : 0
+  const t = performance.now() / 1000
+  let step = side
+  if (dir !== pad.rep.dir) { pad.rep = { dir, t: t + TUNE.repeat[0] }; step = step || dir }
+  else if (dir && t >= pad.rep.t) { pad.rep.t = t + TUNE.repeat[1]; step = dir }
+  if (i < 0) i = Math.max(0, items.indexOf(document.activeElement))
+  else if (step) i = (i + step + items.length) % items.length
+  const el = items[i]
+  for (const e of items) if (e !== el && e.classList.contains('pfocus')) e.classList.remove('pfocus')
+  if (!el.classList.contains('pfocus')) { el.classList.add('pfocus'); el.scrollIntoView({ block: 'nearest' }); dev.focused(el) }
+  if (hit('a')) { if (el.tagName === 'INPUT') el.focus(); else el.click() }
+  if (hit('b') || hit('start')) dev.close()
+}
+
 // PLAY or RESUME from the pad: no pointer lock (a pad's button does not count as a click to the
 // browser), the game runs while the menu is down (`playing`)
 function resume() {
@@ -388,7 +415,7 @@ export const gp = {
   },
   mdy() { const v = pad.lookDy || 0; pad.lookDy = 0; return v },
   // started or resumed from the pad, and the menu is down
-  playing() { return pad.playing && !menuOpen() },
+  playing() { return pad.playing && !menuOpen() && !(window.__devMenu && window.__devMenu.isOpen()) },
   // main.js start(): the pad started it, so no pointer lock is asked for
   byPad() { return pad.playing },
   // a game sound or a hurt: rumble for the ones that should

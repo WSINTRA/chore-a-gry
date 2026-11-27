@@ -269,6 +269,8 @@ export function debugText() {
   const obj = ($('sobj') && $('sobj').textContent) || '', job = ($('job') && $('job').style.display !== 'none' && $('job').querySelector('h3').textContent) || ''
   L.push(`Story: scene ${sc && sc[1] ? sc[1] : '(none running)'}; ${sd && sd[1] ? sd[1].split('|').length : 0} scenes done${obj ? `; on screen: "${obj}"` : ''}${job ? `; job: ${job}` : ''}`)
   L.push(`Save: ${save ? save.length + ' characters' : 'none'}${saveNote ? ` (${saveNote})` : ''}`)
+  // (the developer's menu, dev.js: off for every player)
+  L.push(`Dev: ${window.__devOn ? 'on' : 'off'}`)
   L.push(`Errors (last ${errors.length}):${errors.length ? '\n  ' + errors.join('\n  ') : ' none'}`)
   return L.join('\n')
 }
