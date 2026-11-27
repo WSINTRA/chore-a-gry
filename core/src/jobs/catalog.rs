@@ -610,346 +610,404 @@ pub(super) fn walk_from(n: &Net, start: u32, seed: u32, lane: &dyn Fn(u32) -> bo
 /// and the tier, so offers are the same every time. None if the map has nowhere suitable in reach.
 pub(crate) fn build_job(kind: JobKind, seed: u32, origin: (f32, f32), tier: usize) -> Option<Job> {
     let o = cell_of(origin.0, origin.1);
-    let n = net();
     let mut j = Job::new(kind, seed, origin);
     // a board's work comes from its regular (G8); elsewhere, a neighbour
     j.giver = super::regular_at(origin).unwrap_or(NAMES[(hash(o.0, o.1, 88 + seed) % 12) as usize]).to_string();
     let bonus = 1.0 + 0.1 * tier as f32;
-    match kind {
-        JobKind::Chippy => {
-            let count = if tier >= 2 { 4 } else { 3 };
-            let mut lots = find_plots(origin, 0.0, 200.0, seed, count, Lot::Home);
-            if lots.len() < count {
-                lots = find_plots(origin, 0.0, 300.0, seed, count, Lot::Any);
-            }
-            if lots.len() < count {
-                return None;
-            }
-            let mut ts = vec![];
-            let (mut at, mut path) = (origin, 0.0);
-            for (k, i) in lots.iter().enumerate() {
-                let (_, _, _, (x, z)) = lot_spot(*i, seed + k as u32);
-                path += road_dist(at, (x, z));
-                at = (x, z);
-                ts.push(Target::at(x, z, 5.0, Mode::Any).act(Act::Drop));
-            }
-            j.place = lot_name(lots[0]);
-            j.dist = path;
-            let mut st = Stage::new("Suppers to the doors before they go cold", ts);
-            // sprinting pace with a bit over, so it can be done on foot
-            st.timer = Some(45.0 + path / 5.2);
-            j.stages.push(st);
-            j.pay = (9.0 * bonus) as i64;
-            j.rep = 4;
-        }
-        JobKind::Scrap => {
-            let count = 4 + tier.min(2);
-            let mut lots = find_plots(origin, 0.0, 280.0, seed, count, Lot::Home);
-            if lots.len() < count {
-                lots = find_plots(origin, 0.0, 360.0, seed, count, Lot::Any);
-            }
-            if lots.len() < 2 {
-                return None;
-            }
-            let mut ts = vec![];
-            for (k, i) in lots.iter().enumerate() {
-                let salt = seed + 7 * k as u32;
-                let (_, (x, z), (px, pz), _) = lot_spot(*i, salt);
-                // a dead fridge or a twin-tub left out for the scrap man
-                let pk = [PropKind::Fridge, PropKind::Washer, PropKind::Cooker][(hash(*i as i32, 2, salt) % 3) as usize];
-                let mut t = Target::at(x, z, 8.0, Mode::Drive).dwell(1.0).act(Act::Item);
-                // stood on the pavement facing the road, not quite square to it
-                let p = j.prop_facing(pk, px, pz, x, z);
-                j.props[p].yaw += (hash(*i as i32, 3, salt + 1) % 100) as f32 / 100.0 - 0.5;
-                t.prop = Some(p);
-                ts.push(t);
-            }
-            // the town has one scrap man: weigh in at his gate (or, failing him, at a works)
-            let ((yx, yz), place) = match named_place(origin, 0, 1.0, &[plan::Kind::Scrapyard]) {
-                Some((k, at)) => (at, n.layout.places[k].name.clone()),
-                None => {
-                    let w = find_plot(origin, 160.0, 1600.0, seed, Lot::Works, None)?;
-                    (lot_spot(w, seed + 3).1, lot_name(w))
-                }
-            };
-            j.place = place;
-            j.dist = road_dist(origin, (yx, yz));
-            j.stages.push(Stage::new("Get in the van", vec![Target::at(origin.0, origin.1, 0.0, Mode::Enter)]));
-            j.stages.push(Stage::new("Pull up by each lot of scrap left out on the pavement", ts));
-            let mut st = Stage::new(format!("Weigh in at {}", if j.place.to_lowercase().contains("yard") { j.place.clone() } else { format!("the yard, {}", j.place) }), vec![Target::at(yx, yz, 10.0, Mode::Drive).dwell(1.5)]);
-            st.clean = true;
-            j.stages.push(st);
-            j.pay = ((20.0 + j.dist / 90.0) * bonus) as i64;
-            j.rep = 6;
-        }
-        JobKind::Lift => {
-            let dest = match seed % 3 {
-                0 => find_plot(origin, 240.0, 2400.0, seed, Lot::Guest, None),
-                1 => find_plot(origin, 240.0, 1300.0, seed, Lot::Shop, None),
-                _ => find_plot(origin, 320.0, 720.0, seed, Lot::Home, None),
-            }
-            .or_else(|| find_plot(origin, 240.0, 1000.0, seed, Lot::Any, None))?;
-            let (_, (mut x, mut z), _, _) = lot_spot(dest, seed);
-            j.place = lot_name(dest);
-            // two fares in three are for somewhere with a name
-            if seed % 3 != 2 {
-                use plan::Kind::*;
-                if let Some((k, at)) = named_place(origin, seed, 240.0, &[Pier, Amusements, BusStation, Church, Market, Football, Cemetery, Pub, School]) {
-                    (x, z) = at;
-                    j.place = n.layout.places[k].name.clone();
-                }
-            }
-            j.dist = road_dist(origin, (x, z));
-            j.stages.push(Stage::new(format!("Pull up in a motor for {}", j.giver), vec![Target::at(origin.0, origin.1, 11.0, Mode::Drive).dwell(1.2)]));
-            j.stages.push(Stage::new(format!("Take {} to {}: mind the bumps", j.giver, j.place), vec![Target::at(x, z, 10.0, Mode::Drive).dwell(1.0)]));
-            j.cond = Some(100.0);
-            j.cond_label = "Patience";
-            j.cond_rate = 3.0;
-            j.cond_from = 1;
-            j.heat_drain = 7.0;
-            j.rider = Some(Rider { x: origin.0, z: origin.1, heading: 0.0, phase: 0.0, speed: 0.0, look: hash(seed as i32, 9, 31) % 10, state: RiderState::Wait, t: 0.0 });
-            j.pay = ((14.0 + j.dist / 13.0) * bonus) as i64;
-            j.rep = 5;
-        }
-        JobKind::Hay => {
-            // a farm with a name, one of the nearer ones by the seed; the bales wait on the verge
-            // of the road its track comes out on, beside the gateway
-            let mut farms: Vec<(f32, usize)> = n.layout.places.iter().enumerate().filter(|p| p.1.kind == "farm").map(|(k, p)| ((p.x - origin.0).hypot(p.z - origin.1), k)).filter(|q| q.0 > 80.0).collect();
-            farms.sort_by(|a, b| a.0.total_cmp(&b.0));
-            farms.truncate(4);
-            let (_, fk) = *farms.get((hash(seed as i32, farms.len() as i32, 65) % farms.len().max(1) as u32) as usize)?;
-            let farm = &n.layout.places[fk];
-            let gate = n.spot_near([farm.x, farm.z], 900.0)?;
-            let gp = n.kerb(gate);
-            let mut bales = vec![];
-            for k in 0..3 {
-                let b = n.pave(n.slide(gate, 9.0 + 6.0 * k as f32));
-                let mut bt = Target::at(b[0], b[1], 2.3, Mode::Foot).act(Act::Bale);
-                let i = j.prop(PropKind::Bale, 0, b[0], b[1]);
-                j.props[i].yaw = k as f32 * 0.7 + 0.3;
-                bt.prop = Some(i);
-                bales.push(bt);
-            }
-            j.place = farm.name.clone();
-            j.dist = road_dist(origin, (gp[0], gp[1])) + road_dist((gp[0], gp[1]), CAMP_KERB);
-            j.stages.push(Stage::new(format!("Drive out to the gate of {}", j.place), vec![Target::at(gp[0], gp[1], 11.0, Mode::Drive).dwell(0.5)]));
-            j.stages.push(Stage::new("Carry the bales from the verge to your motor", bales));
-            j.stages.push(Stage::new("Take the hay home to the green", vec![Target::at(CAMP_KERB.0, CAMP_KERB.1, 11.0, Mode::Drive).dwell(0.5)]));
-            j.stages.push(Stage::new("Fork the hay out for the cob", vec![Target::at(CAMP_BOARD.0 + 5.0, CAMP_BOARD.1, 3.6, Mode::Foot).dwell(1.5)]));
-            j.giver = "the farmer".into();
-            j.pay = ((28.0 + j.dist / 40.0) * bonus) as i64;
-            j.rep = 7;
-        }
-        JobKind::Tarmac => {
-            let dest = find_plot(origin, 320.0, 720.0, seed, Lot::Home, None).or_else(|| find_plot(origin, 240.0, 1000.0, seed, Lot::Any, None))?;
-            let salt = seed + 11;
-            let (sp, (x, z), (px, pz), _) = lot_spot(dest, salt);
-            let along = n.lane_dir(sp);
-            for k in [-1.0f32, 0.0, 1.0] {
-                j.prop(PropKind::Cone, 0xff6a1a, px + along[0] * k * 3.0, pz + along[1] * k * 3.0);
-            }
-            j.place = lot_name(dest);
-            j.dist = road_dist(origin, (x, z));
-            j.stages.push(Stage::new("Get in the van: the load is going off", vec![Target::at(origin.0, origin.1, 0.0, Mode::Enter)]));
-            let mut st = Stage::new(format!("Hot load to the drive on {} without spilling it", j.place), vec![Target::at(x, z, 9.0, Mode::Drive).dwell(2.0)]);
-            st.timer = Some(28.0 + j.dist / 10.0 - 2.0 * tier.min(3) as f32);
-            st.clean = true;
-            j.stages.push(st);
-            j.cond = Some(100.0);
-            j.cond_label = "Load";
-            j.cond_rate = 2.6;
-            j.cond_min = 35.0;
-            j.cond_from = 1;
-            j.pay = ((50.0 + j.dist / 8.0) * bonus) as i64;
-            j.rep = 7;
-        }
-        JobKind::Boot => {
-            let home = area_name(origin.0, origin.1);
-            let dest = find_plot(origin, 320.0, 1600.0, seed, Lot::Shop, Some(&home)).or_else(|| find_plot(origin, 400.0, 1000.0, seed, Lot::Any, None))?;
-            let (_, (mut x, mut z), (mut px, mut pz), _) = lot_spot(dest, seed + 5);
-            j.place = lot_name(dest);
-            // the pitch is on the market place, or at the horse-fair field
-            if let Some((k, at)) = named_place(origin, seed, 240.0, &[plan::Kind::Market, plan::Kind::Fair]) {
-                (x, z) = at;
-                // the stall stands on the pavement (or verge) beside where the motor pulls up
-                if let Some(sp) = n.place_spot(k) {
-                    let p = n.pave(n.slide(sp, (hash(k as i32, 5, seed) % 21) as f32 - 10.0));
-                    (px, pz) = (p[0], p[1]);
-                }
-                j.place = n.layout.places[k].name.clone();
-            }
-            j.prop_facing(PropKind::Stall, px, pz, x, z);
-            j.dist = road_dist(origin, (x, z));
-            j.stake = [30, 80, 200, 450][(seed as usize % 2 + tier.saturating_sub(1)).min(3)];
-            let mut st = Stage::new(format!("Run the stock to the pitch at {} in one piece", j.place), vec![Target::at(x, z, 10.0, Mode::Drive).dwell(1.5)]);
-            st.clean = true;
-            st.timer = Some(50.0 + j.dist / 8.5);
-            j.stages.push(st);
-            j.cond = Some(100.0);
-            j.cond_label = "Stock";
-            j.cond_rate = 2.2;
-            j.cond_min = 20.0;
-            j.rep = 6;
-        }
-        JobKind::Moor => {
-            // a way over the tops along the lanes: a gate every second junction (so a gate may
-            // be round a corner from the last)
-            let walk = moor_walk(origin, seed)?;
-            let pts: Vec<(f32, f32)> = walk.iter().step_by(2).map(|i| (n.nodes[*i as usize].x, n.nodes[*i as usize].z)).collect();
-            if pts.len() < 3 {
-                return None;
-            }
-            let p0 = pts[0];
-            j.place = area_name(p0.0, p0.1);
-            j.dist = walk.windows(2).filter_map(|w| n.edge_between(w[0], w[1])).map(|e| n.edges[e as usize].len).sum();
-            j.stages.push(Stage::new(format!("Get up to the lane end on {}", j.place), vec![Target::at(p0.0, p0.1, 14.0, Mode::Drive)]));
-            for (k, p) in pts.iter().enumerate().skip(1) {
-                let last = k == pts.len() - 1;
-                let mut st = Stage::new(if last { "Last gate: the vet's parcel to the hill farm".to_string() } else { format!("Over the tops: gate {} of {}", k, pts.len() - 1) }, vec![Target::at(p.0, p.1, 14.0, Mode::Drive)]);
-                if k == 1 {
-                    st.timer = Some(j.dist / 17.0 + 14.0 - tier.min(4) as f32);
-                }
-                j.stages.push(st);
-            }
-            for st in j.stages.iter_mut() {
-                st.targets[0].stop = false;
-            }
-            j.giver = "the vet".into();
-            j.pay = (70.0 * bonus) as i64;
-            j.rep = 9;
-        }
-        JobKind::Fetch => {
-            let dest = find_plot(origin, 240.0, 640.0, seed, Lot::Home, None).or_else(|| find_plot(origin, 240.0, 800.0, seed, Lot::Any, None))?;
-            let (_, (x, z), _, _) = lot_spot(dest, seed + 9);
-            let h = hash(dest as i32, 4, seed + 9);
-            let mut t = Target::at(x, z, 0.0, Mode::Enter);
-            t.hid = Some((x + (h % 90) as f32 - 45.0, z + ((h >> 8) % 90) as f32 - 45.0, 85.0));
-            j.fetch = ([CarKind::Sedan, CarKind::Hatch, CarKind::Mini, CarKind::Sedan][(h >> 4) as usize % 4], (h >> 12) as usize % 12);
-            j.place = lot_name(dest);
-            j.dist = road_dist(origin, (x, z));
-            j.stages.push(Stage::new(format!("Find {}'s {} {}, dumped round {}", j.giver, COLOR_NAMES[j.fetch.1], car_word(j.fetch.0), j.place), vec![t]));
-            j.stages.push(Stage::new(format!("Fetch it back to {} without another mark on it", j.giver), vec![Target::at(origin.0, origin.1, 11.0, Mode::Drive).dwell(1.0)]));
-            j.cond = Some(100.0);
-            j.cond_label = "Bodywork";
-            j.cond_rate = 2.5;
-            j.cond_min = 25.0;
-            j.cond_from = 1;
-            j.pay = ((55.0 + j.dist / 9.0) * bonus) as i64;
-            j.rep = 8;
-        }
-        JobKind::Stall => {
-            // a pitch on the market place: get behind it, then sell, fetching another box from
-            // the van between sales, until the stock or the clock runs out
-            let k = place_of(plan::Kind::Market)?;
-            let pl = &n.layout.places[k];
-            let at = |x: f32, z: f32| {
-                let p = spots::local(pl, x, z);
-                (p[0], p[1])
-            };
-            // (the gap in the middle row beside the market cross: `town::places::market`)
-            let (sx, sz) = at(5.5, -11.5);
-            let (bx, bz) = at(5.5, -10.2);
-            let (fx, fz) = at(5.5, -14.0);
-            let (vx, vz) = at(24.6, -9.0);
-            j.prop_facing(PropKind::Stall, sx, sz, fx, fz);
-            j.place = pl.name.clone();
-            j.dist = road_dist(origin, (bx, bz));
-            j.stages.push(Stage::new(format!("{} has a pitch for you on {}: get behind the stall", j.giver, j.place), vec![Target::at(bx, bz, 1.6, Mode::Foot)]));
-            let sales = 3 + tier.min(2);
-            for k in 0..sales {
-                let mut st = Stage::new(if k == 0 { "Sell: stand to the stall while they make their minds up".to_string() } else { format!("Sell: sale {} of {}", k + 1, sales) }, vec![Target::at(bx, bz, 1.6, Mode::Foot).dwell(3.0).act(Act::Drop)]);
-                if k == 0 {
-                    st.timer = Some(22.0 + 17.0 * sales as f32);
-                }
-                j.stages.push(st);
-                if k + 1 < sales {
-                    j.stages.push(Stage::new("Another box of stock from the van", vec![Target::at(vx, vz, 2.4, Mode::Foot).dwell(0.6)]));
-                }
-            }
-            j.pay = (8.0 * bonus) as i64;
-            j.rep = 5;
-        }
-        JobKind::Match => {
-            // the Lift job, for the football ground, against the kick-off
-            let k = place_of(plan::Kind::Football)?;
-            let (x, z) = pull_up(k, seed)?;
-            j.place = n.layout.places[k].name.clone();
-            j.dist = road_dist(origin, (x, z));
-            j.stages.push(Stage::new(format!("Pull up in a motor for {}: there's a ticket for the match", j.giver), vec![Target::at(origin.0, origin.1, 11.0, Mode::Drive).dwell(1.2)]));
-            let mut st = Stage::new(format!("Get {} to {} for kick-off, and mind the bumps", j.giver, j.place), vec![Target::at(x, z, 10.0, Mode::Drive).dwell(1.0)]);
-            st.timer = Some(30.0 + j.dist / 8.0);
-            j.stages.push(st);
-            j.cond = Some(100.0);
-            j.cond_label = "Patience";
-            j.cond_rate = 3.0;
-            j.cond_from = 1;
-            j.heat_drain = 7.0;
-            j.rider = Some(Rider { x: origin.0, z: origin.1, heading: 0.0, phase: 0.0, speed: 0.0, look: [2, 3, 2, 3, 0, 8][(hash(seed as i32, 9, 31) % 6) as usize], state: RiderState::Wait, t: 0.0 });
-            j.pay = ((20.0 + j.dist / 10.0) * bonus) as i64;
-            j.rep = 6;
-        }
-        JobKind::Fair => {
-            // the Gry job's trap, the other way about: fetched from where the cobs are turned
-            // out and driven to the fair to be shown
-            let fk = place_of(plan::Kind::Fair)?;
-            let fair = &n.layout.places[fk];
-            let from = n.layout.places.iter().enumerate().filter(|p| p.1.kind == "horses").min_by(|a, b| (a.1.x - fair.x).hypot(a.1.z - fair.z).total_cmp(&(b.1.x - fair.x).hypot(b.1.z - fair.z)))?;
-            let (x, z) = pull_up(from.0, seed)?;
-            let (fx, fz) = pull_up(fk, seed + 1)?;
-            j.fetch = (CarKind::Trap, 0);
-            j.place = fair.name.clone();
-            j.giver = NAMES[(hash(o.0, o.1, 89 + seed) % 12) as usize].to_string();
-            j.dist = road_dist(origin, (x, z)) + road_dist((x, z), (fx, fz));
-            j.stages.push(Stage::new(format!("{} has a cob to sell: he is in the trap at {}", j.giver, from.1.name), vec![Target::at(x, z, 0.0, Mode::Enter)]));
-            j.stages.push(Stage::new(format!("Drive him to {} and show him off: steady, a dealer will not buy a cob in a lather", j.place), vec![Target::at(fx, fz, 10.0, Mode::Drive).dwell(1.5)]));
-            j.cond = Some(100.0);
-            j.cond_label = "Cob's nerves";
-            j.cond_rate = 3.0;
-            j.cond_min = 20.0;
-            j.cond_from = 1;
-            j.heat_drain = 4.0;
-            j.pay = ((45.0 + j.dist / 14.0) * bonus) as i64;
-            j.rep = 8;
-        }
-        JobKind::Gry => {
-            // the Fetch job with the motor swapped for the player's own horse and trap: tied up
-            // out of the way on one of the estates' garage courts not too far off (the lock-ups
-            // nobody uses, where a stolen cob is left for collecting: 02-the-green's "tied up
-            // behind the garages on the Garth"), or else left on a kerb, to be driven home quietly
-            let (x, z, dest, court) = match garage_court(origin, 120.0, 480.0, seed) {
-                Some((i, x, z, h)) => {
-                    j.fetch_h = Some(h);
-                    (x, z, i, true)
-                }
-                None => {
-                    let dest = find_plot(origin, 160.0, 480.0, seed, Lot::Home, None).or_else(|| find_plot(origin, 160.0, 720.0, seed, Lot::Any, None))?;
-                    let (_, (x, z), _, _) = lot_spot(dest, seed + 9);
-                    (x, z, dest, false)
-                }
-            };
-            let h = hash(dest as i32, 4, seed + 9);
-            let mut t = Target::at(x, z, 0.0, Mode::Enter);
-            t.hid = Some((x + (h % 70) as f32 - 35.0, z + ((h >> 8) % 70) as f32 - 35.0, 70.0));
-            j.fetch = (CarKind::Trap, 0);
-            j.place = if court { format!("the garages on {}", lot_name(dest)) } else { lot_name(dest) };
-            j.giver = "the cob".into();
-            j.dist = road_dist(GRY_HOME, (x, z));
-            j.stages.push(Stage::new(format!("Somebody's had the cob away, trap and all. He was seen round {}", j.place), vec![t]));
-            j.stages.push(Stage::new("Drive him home to the green, steady: no knocks, no gavvers", vec![Target::at(GRY_HOME.0, GRY_HOME.1, 10.0, Mode::Drive).dwell(1.0)]));
-            j.cond = Some(100.0);
-            j.cond_label = "Cob's nerves";
-            j.cond_rate = 3.0;
-            j.cond_min = 20.0;
-            j.cond_from = 1;
-            j.heat_drain = 4.0;
-            j.pay = ((30.0 + j.dist / 12.0) * bonus) as i64;
-            j.rep = 9;
-        }
+    let made = match kind {
+        JobKind::Chippy => job_chippy(&mut j, origin, seed, tier, bonus),
+        JobKind::Scrap => job_scrap(&mut j, origin, seed, tier, bonus),
+        JobKind::Lift => job_lift(&mut j, origin, seed, tier, bonus),
+        JobKind::Hay => job_hay(&mut j, origin, seed, tier, bonus),
+        JobKind::Tarmac => job_tarmac(&mut j, origin, seed, tier, bonus),
+        JobKind::Boot => job_boot(&mut j, origin, seed, tier, bonus),
+        JobKind::Moor => job_moor(&mut j, origin, seed, tier, bonus),
+        JobKind::Fetch => job_fetch(&mut j, origin, seed, tier, bonus),
+        JobKind::Stall => job_stall(&mut j, origin, seed, tier, bonus),
+        JobKind::Match => job_match(&mut j, origin, seed, tier, bonus),
+        JobKind::Fair => job_fair(&mut j, origin, seed, tier, bonus),
+        JobKind::Gry => job_gry(&mut j, origin, seed, tier, bonus),
         // story stages are made by `Sim::job_story`, never from a board
-        JobKind::Story => return None,
-    }
-    Some(j)
+        JobKind::Story => None,
+    };
+    made.map(|()| j)
 }
+
+/// Suppers to three or four doors before they go cold, against the clock.
+fn job_chippy(j: &mut Job, origin: (f32, f32), seed: u32, tier: usize, bonus: f32) -> Option<()> {
+    let count = if tier >= 2 { 4 } else { 3 };
+    let mut lots = find_plots(origin, 0.0, 200.0, seed, count, Lot::Home);
+    if lots.len() < count {
+        lots = find_plots(origin, 0.0, 300.0, seed, count, Lot::Any);
+    }
+    if lots.len() < count {
+        return None;
+    }
+    let mut ts = vec![];
+    let (mut at, mut path) = (origin, 0.0);
+    for (k, i) in lots.iter().enumerate() {
+        let (_, _, _, (x, z)) = lot_spot(*i, seed + k as u32);
+        path += road_dist(at, (x, z));
+        at = (x, z);
+        ts.push(Target::at(x, z, 5.0, Mode::Any).act(Act::Drop));
+    }
+    j.place = lot_name(lots[0]);
+    j.dist = path;
+    let mut st = Stage::new("Suppers to the doors before they go cold", ts);
+    // sprinting pace with a bit over, so it can be done on foot
+    st.timer = Some(45.0 + path / 5.2);
+    j.stages.push(st);
+    j.pay = (9.0 * bonus) as i64;
+    j.rep = 4;
+    Some(())
+}
+
+/// The scrap round in the van: lots left out on the pavement, weighed in at the yard.
+fn job_scrap(j: &mut Job, origin: (f32, f32), seed: u32, tier: usize, bonus: f32) -> Option<()> {
+    let n = net();
+    let count = 4 + tier.min(2);
+    let mut lots = find_plots(origin, 0.0, 280.0, seed, count, Lot::Home);
+    if lots.len() < count {
+        lots = find_plots(origin, 0.0, 360.0, seed, count, Lot::Any);
+    }
+    if lots.len() < 2 {
+        return None;
+    }
+    let mut ts = vec![];
+    for (k, i) in lots.iter().enumerate() {
+        let salt = seed + 7 * k as u32;
+        let (_, (x, z), (px, pz), _) = lot_spot(*i, salt);
+        // a dead fridge or a twin-tub left out for the scrap man
+        let pk = [PropKind::Fridge, PropKind::Washer, PropKind::Cooker][(hash(*i as i32, 2, salt) % 3) as usize];
+        let mut t = Target::at(x, z, 8.0, Mode::Drive).dwell(1.0).act(Act::Item);
+        // stood on the pavement facing the road, not quite square to it
+        let p = j.prop_facing(pk, px, pz, x, z);
+        j.props[p].yaw += (hash(*i as i32, 3, salt + 1) % 100) as f32 / 100.0 - 0.5;
+        t.prop = Some(p);
+        ts.push(t);
+    }
+    // the town has one scrap man: weigh in at his gate (or, failing him, at a works)
+    let ((yx, yz), place) = match named_place(origin, 0, 1.0, &[plan::Kind::Scrapyard]) {
+        Some((k, at)) => (at, n.layout.places[k].name.clone()),
+        None => {
+            let w = find_plot(origin, 160.0, 1600.0, seed, Lot::Works, None)?;
+            (lot_spot(w, seed + 3).1, lot_name(w))
+        }
+    };
+    j.place = place;
+    j.dist = road_dist(origin, (yx, yz));
+    j.stages.push(Stage::new("Get in the van", vec![Target::at(origin.0, origin.1, 0.0, Mode::Enter)]));
+    j.stages.push(Stage::new("Pull up by each lot of scrap left out on the pavement", ts));
+    let mut st = Stage::new(format!("Weigh in at {}", if j.place.to_lowercase().contains("yard") { j.place.clone() } else { format!("the yard, {}", j.place) }), vec![Target::at(yx, yz, 10.0, Mode::Drive).dwell(1.5)]);
+    st.clean = true;
+    j.stages.push(st);
+    j.pay = ((20.0 + j.dist / 90.0) * bonus) as i64;
+    j.rep = 6;
+    Some(())
+}
+
+/// A fare to somewhere (two in three with a name), minding their patience.
+fn job_lift(j: &mut Job, origin: (f32, f32), seed: u32, _tier: usize, bonus: f32) -> Option<()> {
+    let n = net();
+    let dest = match seed % 3 {
+        0 => find_plot(origin, 240.0, 2400.0, seed, Lot::Guest, None),
+        1 => find_plot(origin, 240.0, 1300.0, seed, Lot::Shop, None),
+        _ => find_plot(origin, 320.0, 720.0, seed, Lot::Home, None),
+    }
+    .or_else(|| find_plot(origin, 240.0, 1000.0, seed, Lot::Any, None))?;
+    let (_, (mut x, mut z), _, _) = lot_spot(dest, seed);
+    j.place = lot_name(dest);
+    // two fares in three are for somewhere with a name
+    if seed % 3 != 2 {
+        use plan::Kind::*;
+        if let Some((k, at)) = named_place(origin, seed, 240.0, &[Pier, Amusements, BusStation, Church, Market, Football, Cemetery, Pub, School]) {
+            (x, z) = at;
+            j.place = n.layout.places[k].name.clone();
+        }
+    }
+    j.dist = road_dist(origin, (x, z));
+    j.stages.push(Stage::new(format!("Pull up in a motor for {}", j.giver), vec![Target::at(origin.0, origin.1, 11.0, Mode::Drive).dwell(1.2)]));
+    j.stages.push(Stage::new(format!("Take {} to {}: mind the bumps", j.giver, j.place), vec![Target::at(x, z, 10.0, Mode::Drive).dwell(1.0)]));
+    j.cond = Some(100.0);
+    j.cond_label = "Patience";
+    j.cond_rate = 3.0;
+    j.cond_from = 1;
+    j.heat_drain = 7.0;
+    j.rider = Some(Rider { x: origin.0, z: origin.1, heading: 0.0, phase: 0.0, speed: 0.0, look: hash(seed as i32, 9, 31) % 10, state: RiderState::Wait, t: 0.0 });
+    j.pay = ((14.0 + j.dist / 13.0) * bonus) as i64;
+    j.rep = 5;
+    Some(())
+}
+
+/// Bales from a farm's gate home to the green, forked out for the cob.
+fn job_hay(j: &mut Job, origin: (f32, f32), seed: u32, _tier: usize, bonus: f32) -> Option<()> {
+    let n = net();
+    // a farm with a name, one of the nearer ones by the seed; the bales wait on the verge
+    // of the road its track comes out on, beside the gateway
+    let mut farms: Vec<(f32, usize)> = n.layout.places.iter().enumerate().filter(|p| p.1.kind == "farm").map(|(k, p)| ((p.x - origin.0).hypot(p.z - origin.1), k)).filter(|q| q.0 > 80.0).collect();
+    farms.sort_by(|a, b| a.0.total_cmp(&b.0));
+    farms.truncate(4);
+    let (_, fk) = *farms.get((hash(seed as i32, farms.len() as i32, 65) % farms.len().max(1) as u32) as usize)?;
+    let farm = &n.layout.places[fk];
+    let gate = n.spot_near([farm.x, farm.z], 900.0)?;
+    let gp = n.kerb(gate);
+    let mut bales = vec![];
+    for k in 0..3 {
+        let b = n.pave(n.slide(gate, 9.0 + 6.0 * k as f32));
+        let mut bt = Target::at(b[0], b[1], 2.3, Mode::Foot).act(Act::Bale);
+        let i = j.prop(PropKind::Bale, 0, b[0], b[1]);
+        j.props[i].yaw = k as f32 * 0.7 + 0.3;
+        bt.prop = Some(i);
+        bales.push(bt);
+    }
+    j.place = farm.name.clone();
+    j.dist = road_dist(origin, (gp[0], gp[1])) + road_dist((gp[0], gp[1]), CAMP_KERB);
+    j.stages.push(Stage::new(format!("Drive out to the gate of {}", j.place), vec![Target::at(gp[0], gp[1], 11.0, Mode::Drive).dwell(0.5)]));
+    j.stages.push(Stage::new("Carry the bales from the verge to your motor", bales));
+    j.stages.push(Stage::new("Take the hay home to the green", vec![Target::at(CAMP_KERB.0, CAMP_KERB.1, 11.0, Mode::Drive).dwell(0.5)]));
+    j.stages.push(Stage::new("Fork the hay out for the cob", vec![Target::at(CAMP_BOARD.0 + 5.0, CAMP_BOARD.1, 3.6, Mode::Foot).dwell(1.5)]));
+    j.giver = "the farmer".into();
+    j.pay = ((28.0 + j.dist / 40.0) * bonus) as i64;
+    j.rep = 7;
+    Some(())
+}
+
+/// A hot load to a drive before it goes off, without spilling it.
+fn job_tarmac(j: &mut Job, origin: (f32, f32), seed: u32, tier: usize, bonus: f32) -> Option<()> {
+    let n = net();
+    let dest = find_plot(origin, 320.0, 720.0, seed, Lot::Home, None).or_else(|| find_plot(origin, 240.0, 1000.0, seed, Lot::Any, None))?;
+    let salt = seed + 11;
+    let (sp, (x, z), (px, pz), _) = lot_spot(dest, salt);
+    let along = n.lane_dir(sp);
+    for k in [-1.0f32, 0.0, 1.0] {
+        j.prop(PropKind::Cone, 0xff6a1a, px + along[0] * k * 3.0, pz + along[1] * k * 3.0);
+    }
+    j.place = lot_name(dest);
+    j.dist = road_dist(origin, (x, z));
+    j.stages.push(Stage::new("Get in the van: the load is going off", vec![Target::at(origin.0, origin.1, 0.0, Mode::Enter)]));
+    let mut st = Stage::new(format!("Hot load to the drive on {} without spilling it", j.place), vec![Target::at(x, z, 9.0, Mode::Drive).dwell(2.0)]);
+    st.timer = Some(28.0 + j.dist / 10.0 - 2.0 * tier.min(3) as f32);
+    st.clean = true;
+    j.stages.push(st);
+    j.cond = Some(100.0);
+    j.cond_label = "Load";
+    j.cond_rate = 2.6;
+    j.cond_min = 35.0;
+    j.cond_from = 1;
+    j.pay = ((50.0 + j.dist / 8.0) * bonus) as i64;
+    j.rep = 7;
+    Some(())
+}
+
+/// Stock to a pitch on the market or the fair field in one piece, for a stake.
+fn job_boot(j: &mut Job, origin: (f32, f32), seed: u32, tier: usize, _bonus: f32) -> Option<()> {
+    let n = net();
+    let home = area_name(origin.0, origin.1);
+    let dest = find_plot(origin, 320.0, 1600.0, seed, Lot::Shop, Some(&home)).or_else(|| find_plot(origin, 400.0, 1000.0, seed, Lot::Any, None))?;
+    let (_, (mut x, mut z), (mut px, mut pz), _) = lot_spot(dest, seed + 5);
+    j.place = lot_name(dest);
+    // the pitch is on the market place, or at the horse-fair field
+    if let Some((k, at)) = named_place(origin, seed, 240.0, &[plan::Kind::Market, plan::Kind::Fair]) {
+        (x, z) = at;
+        // the stall stands on the pavement (or verge) beside where the motor pulls up
+        if let Some(sp) = n.place_spot(k) {
+            let p = n.pave(n.slide(sp, (hash(k as i32, 5, seed) % 21) as f32 - 10.0));
+            (px, pz) = (p[0], p[1]);
+        }
+        j.place = n.layout.places[k].name.clone();
+    }
+    j.prop_facing(PropKind::Stall, px, pz, x, z);
+    j.dist = road_dist(origin, (x, z));
+    j.stake = [30, 80, 200, 450][(seed as usize % 2 + tier.saturating_sub(1)).min(3)];
+    let mut st = Stage::new(format!("Run the stock to the pitch at {} in one piece", j.place), vec![Target::at(x, z, 10.0, Mode::Drive).dwell(1.5)]);
+    st.clean = true;
+    st.timer = Some(50.0 + j.dist / 8.5);
+    j.stages.push(st);
+    j.cond = Some(100.0);
+    j.cond_label = "Stock";
+    j.cond_rate = 2.2;
+    j.cond_min = 20.0;
+    j.rep = 6;
+    Some(())
+}
+
+/// Over the tops along the lanes, gate to gate, the vet's parcel to the hill farm.
+fn job_moor(j: &mut Job, origin: (f32, f32), seed: u32, tier: usize, bonus: f32) -> Option<()> {
+    let n = net();
+    // a way over the tops along the lanes: a gate every second junction (so a gate may
+    // be round a corner from the last)
+    let walk = moor_walk(origin, seed)?;
+    let pts: Vec<(f32, f32)> = walk.iter().step_by(2).map(|i| (n.nodes[*i as usize].x, n.nodes[*i as usize].z)).collect();
+    if pts.len() < 3 {
+        return None;
+    }
+    let p0 = pts[0];
+    j.place = area_name(p0.0, p0.1);
+    j.dist = walk.windows(2).filter_map(|w| n.edge_between(w[0], w[1])).map(|e| n.edges[e as usize].len).sum();
+    j.stages.push(Stage::new(format!("Get up to the lane end on {}", j.place), vec![Target::at(p0.0, p0.1, 14.0, Mode::Drive)]));
+    for (k, p) in pts.iter().enumerate().skip(1) {
+        let last = k == pts.len() - 1;
+        let mut st = Stage::new(if last { "Last gate: the vet's parcel to the hill farm".to_string() } else { format!("Over the tops: gate {} of {}", k, pts.len() - 1) }, vec![Target::at(p.0, p.1, 14.0, Mode::Drive)]);
+        if k == 1 {
+            st.timer = Some(j.dist / 17.0 + 14.0 - tier.min(4) as f32);
+        }
+        j.stages.push(st);
+    }
+    for st in j.stages.iter_mut() {
+        st.targets[0].stop = false;
+    }
+    j.giver = "the vet".into();
+    j.pay = (70.0 * bonus) as i64;
+    j.rep = 9;
+    Some(())
+}
+
+/// Somebody's car found where it was dumped and fetched back without a mark.
+fn job_fetch(j: &mut Job, origin: (f32, f32), seed: u32, _tier: usize, bonus: f32) -> Option<()> {
+    let dest = find_plot(origin, 240.0, 640.0, seed, Lot::Home, None).or_else(|| find_plot(origin, 240.0, 800.0, seed, Lot::Any, None))?;
+    let (_, (x, z), _, _) = lot_spot(dest, seed + 9);
+    let h = hash(dest as i32, 4, seed + 9);
+    let mut t = Target::at(x, z, 0.0, Mode::Enter);
+    t.hid = Some((x + (h % 90) as f32 - 45.0, z + ((h >> 8) % 90) as f32 - 45.0, 85.0));
+    j.fetch = ([CarKind::Sedan, CarKind::Hatch, CarKind::Mini, CarKind::Sedan][(h >> 4) as usize % 4], (h >> 12) as usize % 12);
+    j.place = lot_name(dest);
+    j.dist = road_dist(origin, (x, z));
+    j.stages.push(Stage::new(format!("Find {}'s {} {}, dumped round {}", j.giver, COLOR_NAMES[j.fetch.1], car_word(j.fetch.0), j.place), vec![t]));
+    j.stages.push(Stage::new(format!("Fetch it back to {} without another mark on it", j.giver), vec![Target::at(origin.0, origin.1, 11.0, Mode::Drive).dwell(1.0)]));
+    j.cond = Some(100.0);
+    j.cond_label = "Bodywork";
+    j.cond_rate = 2.5;
+    j.cond_min = 25.0;
+    j.cond_from = 1;
+    j.pay = ((55.0 + j.dist / 9.0) * bonus) as i64;
+    j.rep = 8;
+    Some(())
+}
+
+/// A market stall: behind it, then sales, with boxes of stock from the van between.
+fn job_stall(j: &mut Job, origin: (f32, f32), _seed: u32, tier: usize, bonus: f32) -> Option<()> {
+    let n = net();
+    // a pitch on the market place: get behind it, then sell, fetching another box from
+    // the van between sales, until the stock or the clock runs out
+    let k = place_of(plan::Kind::Market)?;
+    let pl = &n.layout.places[k];
+    let at = |x: f32, z: f32| {
+        let p = spots::local(pl, x, z);
+        (p[0], p[1])
+    };
+    // (the gap in the middle row beside the market cross: `town::places::market`)
+    let (sx, sz) = at(5.5, -11.5);
+    let (bx, bz) = at(5.5, -10.2);
+    let (fx, fz) = at(5.5, -14.0);
+    let (vx, vz) = at(24.6, -9.0);
+    j.prop_facing(PropKind::Stall, sx, sz, fx, fz);
+    j.place = pl.name.clone();
+    j.dist = road_dist(origin, (bx, bz));
+    j.stages.push(Stage::new(format!("{} has a pitch for you on {}: get behind the stall", j.giver, j.place), vec![Target::at(bx, bz, 1.6, Mode::Foot)]));
+    let sales = 3 + tier.min(2);
+    for k in 0..sales {
+        let mut st = Stage::new(if k == 0 { "Sell: stand to the stall while they make their minds up".to_string() } else { format!("Sell: sale {} of {}", k + 1, sales) }, vec![Target::at(bx, bz, 1.6, Mode::Foot).dwell(3.0).act(Act::Drop)]);
+        if k == 0 {
+            st.timer = Some(22.0 + 17.0 * sales as f32);
+        }
+        j.stages.push(st);
+        if k + 1 < sales {
+            j.stages.push(Stage::new("Another box of stock from the van", vec![Target::at(vx, vz, 2.4, Mode::Foot).dwell(0.6)]));
+        }
+    }
+    j.pay = (8.0 * bonus) as i64;
+    j.rep = 5;
+    Some(())
+}
+
+/// The Lift job, for the football ground, against the kick-off.
+fn job_match(j: &mut Job, origin: (f32, f32), seed: u32, _tier: usize, bonus: f32) -> Option<()> {
+    let n = net();
+    // the Lift job, for the football ground, against the kick-off
+    let k = place_of(plan::Kind::Football)?;
+    let (x, z) = pull_up(k, seed)?;
+    j.place = n.layout.places[k].name.clone();
+    j.dist = road_dist(origin, (x, z));
+    j.stages.push(Stage::new(format!("Pull up in a motor for {}: there's a ticket for the match", j.giver), vec![Target::at(origin.0, origin.1, 11.0, Mode::Drive).dwell(1.2)]));
+    let mut st = Stage::new(format!("Get {} to {} for kick-off, and mind the bumps", j.giver, j.place), vec![Target::at(x, z, 10.0, Mode::Drive).dwell(1.0)]);
+    st.timer = Some(30.0 + j.dist / 8.0);
+    j.stages.push(st);
+    j.cond = Some(100.0);
+    j.cond_label = "Patience";
+    j.cond_rate = 3.0;
+    j.cond_from = 1;
+    j.heat_drain = 7.0;
+    j.rider = Some(Rider { x: origin.0, z: origin.1, heading: 0.0, phase: 0.0, speed: 0.0, look: [2, 3, 2, 3, 0, 8][(hash(seed as i32, 9, 31) % 6) as usize], state: RiderState::Wait, t: 0.0 });
+    j.pay = ((20.0 + j.dist / 10.0) * bonus) as i64;
+    j.rep = 6;
+    Some(())
+}
+
+/// A cob fetched in its trap from where the cobs are turned out, shown at the fair.
+fn job_fair(j: &mut Job, origin: (f32, f32), seed: u32, _tier: usize, bonus: f32) -> Option<()> {
+    let n = net();
+    let o = cell_of(origin.0, origin.1);
+    // the Gry job's trap, the other way about: fetched from where the cobs are turned
+    // out and driven to the fair to be shown
+    let fk = place_of(plan::Kind::Fair)?;
+    let fair = &n.layout.places[fk];
+    let from = n.layout.places.iter().enumerate().filter(|p| p.1.kind == "horses").min_by(|a, b| (a.1.x - fair.x).hypot(a.1.z - fair.z).total_cmp(&(b.1.x - fair.x).hypot(b.1.z - fair.z)))?;
+    let (x, z) = pull_up(from.0, seed)?;
+    let (fx, fz) = pull_up(fk, seed + 1)?;
+    j.fetch = (CarKind::Trap, 0);
+    j.place = fair.name.clone();
+    j.giver = NAMES[(hash(o.0, o.1, 89 + seed) % 12) as usize].to_string();
+    j.dist = road_dist(origin, (x, z)) + road_dist((x, z), (fx, fz));
+    j.stages.push(Stage::new(format!("{} has a cob to sell: he is in the trap at {}", j.giver, from.1.name), vec![Target::at(x, z, 0.0, Mode::Enter)]));
+    j.stages.push(Stage::new(format!("Drive him to {} and show him off: steady, a dealer will not buy a cob in a lather", j.place), vec![Target::at(fx, fz, 10.0, Mode::Drive).dwell(1.5)]));
+    j.cond = Some(100.0);
+    j.cond_label = "Cob's nerves";
+    j.cond_rate = 3.0;
+    j.cond_min = 20.0;
+    j.cond_from = 1;
+    j.heat_drain = 4.0;
+    j.pay = ((45.0 + j.dist / 14.0) * bonus) as i64;
+    j.rep = 8;
+    Some(())
+}
+
+/// The player's own horse and trap, found where it was tied up and driven home.
+fn job_gry(j: &mut Job, origin: (f32, f32), seed: u32, _tier: usize, bonus: f32) -> Option<()> {
+    // the Fetch job with the motor swapped for the player's own horse and trap: tied up
+    // out of the way on one of the estates' garage courts not too far off (the lock-ups
+    // nobody uses, where a stolen cob is left for collecting: 02-the-green's "tied up
+    // behind the garages on the Garth"), or else left on a kerb, to be driven home quietly
+    let (x, z, dest, court) = match garage_court(origin, 120.0, 480.0, seed) {
+        Some((i, x, z, h)) => {
+            j.fetch_h = Some(h);
+            (x, z, i, true)
+        }
+        None => {
+            let dest = find_plot(origin, 160.0, 480.0, seed, Lot::Home, None).or_else(|| find_plot(origin, 160.0, 720.0, seed, Lot::Any, None))?;
+            let (_, (x, z), _, _) = lot_spot(dest, seed + 9);
+            (x, z, dest, false)
+        }
+    };
+    let h = hash(dest as i32, 4, seed + 9);
+    let mut t = Target::at(x, z, 0.0, Mode::Enter);
+    t.hid = Some((x + (h % 70) as f32 - 35.0, z + ((h >> 8) % 70) as f32 - 35.0, 70.0));
+    j.fetch = (CarKind::Trap, 0);
+    j.place = if court { format!("the garages on {}", lot_name(dest)) } else { lot_name(dest) };
+    j.giver = "the cob".into();
+    j.dist = road_dist(GRY_HOME, (x, z));
+    j.stages.push(Stage::new(format!("Somebody's had the cob away, trap and all. He was seen round {}", j.place), vec![t]));
+    j.stages.push(Stage::new("Drive him home to the green, steady: no knocks, no gavvers", vec![Target::at(GRY_HOME.0, GRY_HOME.1, 10.0, Mode::Drive).dwell(1.0)]));
+    j.cond = Some(100.0);
+    j.cond_label = "Cob's nerves";
+    j.cond_rate = 3.0;
+    j.cond_min = 20.0;
+    j.cond_from = 1;
+    j.heat_drain = 4.0;
+    j.pay = ((30.0 + j.dist / 12.0) * bonus) as i64;
+    j.rep = 9;
+    Some(())
+}
+
 
 /// The kinds of work a board hands out, by what sort of place it is at.
 pub(super) fn board_kinds(b: usize, done: u32) -> [JobKind; 3] {
