@@ -615,7 +615,7 @@ value per effort; dependencies are noted.
   - Size M. Risk low (moves).
   - Unlocks: the crate split (M19); faster incremental builds.
   - Verify: `modgraph.py` cycle size falls; goldens unchanged.
-- [ ] **M13 Split `town/graph.rs`.**
+- [x] **M13 Split `town/graph.rs`.**
   - Problem: 3,409 lines, 89 fns, Ce 23, churn #1; `town/far.rs` is a pass-through while the
     far code lives in `graph.rs`.
   - Change: mechanical moves into `graph/{edges,nodes,sites,bridges,viaducts,fields}.rs`, and
@@ -623,6 +623,17 @@ value per effort; dependencies are noted.
   - Size M. Risk low (mechanical; own commit per move).
   - Unlocks: parallel town work without one file.
   - Verify: tile goldens unchanged.
+  - Done 2026-11-26, on top of M6: `graph.rs` 3,889 lines before (with M6's `layers::mark`
+    calls), 350 after, holding the tile (`gen_tile`) and what `world.rs` and the page ask.
+    `far.rs` 87 → 525: `place_far`, `far_tile`, `far_roof`, `far_hedges`, `far_ground_graph`.
+    New under `graph/`: `terrain` 521 (cover, paving, ground squares, water), `fields` 505
+    (fields, hedges, flocks, country), `edges` 558, `paths` 104, `nodes` 327, `rails` 111,
+    `bridges` 166, `viaducts` 141, `plots` 228, `sites` 206, `areas` 104, `shore` 187 (the
+    Front and the quays). One commit per move; bodies unchanged, only visibility raised
+    (`pub(super)`, or `pub(in crate::town)` for what `far.rs` uses); the `layers::mark` calls
+    went with their code. Each kind's arm of `build_site` is already a call into its own
+    builder, so M10 can lift them as they are. Tile layer, farm, landmark, texture and told
+    goldens unchanged; 341 core tests pass, as before.
 - [x] **M14 Retire the WebGL residue and refresh the metrics.** *QW*
   - Problem: dead fallback paths and stale tooling.
   - Change: drop the `Caps` fields other than those the WebGPU client varies, `pose_diamonds`,
