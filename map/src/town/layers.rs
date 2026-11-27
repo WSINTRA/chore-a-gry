@@ -74,6 +74,20 @@ pub(super) fn raw(reach: bool, c: &crate::world::Cell) {
     let _ = (reach, c);
 }
 
+/// Runs `f`, which builds something apart from any tile (`graph::road_top`'s junctions), with
+/// no recording: asked for while a tile is being built, it would otherwise mark that tile.
+pub(super) fn aside<T>(f: impl FnOnce() -> T) -> T {
+    #[cfg(test)]
+    {
+        let held = rec::take();
+        let out = f();
+        rec::put(held);
+        out
+    }
+    #[cfg(not(test))]
+    f()
+}
+
 /// The recording the tests make of a tile being built: where in each buffer each layer begins.
 #[cfg(test)]
 pub(crate) mod rec {
@@ -165,6 +179,14 @@ pub(crate) mod rec {
         REC.with(|r| *r.borrow_mut() = Some(Record::default()));
         let out = f();
         (out, REC.with(|r| r.borrow_mut().take().unwrap()))
+    }
+
+    pub(super) fn take() -> Option<Record> {
+        REC.with(|r| r.borrow_mut().take())
+    }
+
+    pub(super) fn put(rec: Option<Record>) {
+        REC.with(|r| *r.borrow_mut() = rec);
     }
 
     pub(super) fn mark(reach: bool, g: &super::Gen, l: Layer) {

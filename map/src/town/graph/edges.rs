@@ -104,27 +104,17 @@ pub(super) fn sections(n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: f32) -
     let near = |p: P| p[0] > x0 - 12.0 && p[0] < x0 + CELL + 12.0 && p[1] > z0 - 12.0 && p[1] < z0 + CELL + 12.0;
     let (Some(k0), Some(k1)) = ((0..m).find(|k| near(ed.pts[*k])), (0..m).rev().find(|k| near(ed.pts[*k]))) else { return vec![] };
     // (into a turning head, only to where its kerbs meet the head's: `head_kerb` goes on)
-    let cut = |ni: u32| {
-        let nd = &n.nodes[ni as usize];
-        if nd.kind == NodeKind::Head { head_cut(nd.r, ed.class).min(ed.len * 0.45) } else { 0.0 }
-    };
-    let (lo, hi) = (ed.ta.max(cut(ed.a)), ed.len - ed.tb.max(cut(ed.b)));
-    let sec = |s: f32| {
-        let (p, d) = ed.at(s);
-        Sec { p, l: left(d), y: gr.profile(n, e, s), s }
-    };
+    let (lo, hi) = strip(n, e);
+    let sec = |s: f32| end_sec(n, gr, e, s);
     let mut out = vec![];
     for k in k0.saturating_sub(1)..=(k1 + 1).min(m - 1) {
-        let s = ed.cum[k];
-        if s <= lo + 0.05 || s >= hi - 0.05 {
+        if !knot_in(n, e, k) {
             continue;
         }
         if out.is_empty() && k > 0 && ed.cum[k - 1] <= lo + 0.05 {
             out.push(sec(lo));
         }
-        // the normal at a point is square to the line through its neighbours, so strips mitre
-        let d = unit(sub(ed.pts[(k + 1).min(m - 1)], ed.pts[k.saturating_sub(1)]));
-        out.push(Sec { p: ed.pts[k], l: left(d), y: gr.ys[e as usize][k], s });
+        out.push(knot_sec(n, gr, e, k));
         if k + 1 < m && ed.cum[k + 1] >= hi - 0.05 {
             out.push(sec(hi));
         }
@@ -134,6 +124,125 @@ pub(super) fn sections(n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: f32) -
         out.push(sec(hi));
     }
     out
+}
+
+/// Is an edge's point `k` one its strips are laid through (not at or by either end of them)?
+fn knot_in(n: &Net, e: u32, k: usize) -> bool {
+    let (lo, hi) = strip(n, e);
+    let s = n.edges[e as usize].cum[k];
+    s > lo + 0.05 && s < hi - 0.05
+}
+
+/// The cross-section through an edge's point `k`: the normal there is square to the line through
+/// its neighbours, so strips mitre.
+fn knot_sec(n: &Net, gr: &ground::Ground, e: u32, k: usize) -> Sec {
+    let ed = &n.edges[e as usize];
+    let m = ed.pts.len();
+    let d = unit(sub(ed.pts[(k + 1).min(m - 1)], ed.pts[k.saturating_sub(1)]));
+    Sec { p: ed.pts[k], l: left(d), y: gr.ys[e as usize][k], s: ed.cum[k] }
+}
+
+/// The cross-section square to an edge `s` metres along it (where its strips end).
+fn end_sec(n: &Net, gr: &ground::Ground, e: u32, s: f32) -> Sec {
+    let (p, d) = n.edges[e as usize].at(s);
+    Sec { p, l: left(d), y: gr.profile(n, e, s), s }
+}
+
+/// Where along an edge its own strips run (`sections`), from the end of the one junction's
+/// surface to the start of the other's: into a turning head only as far as its kerbs meet the
+/// head's (`head_kerb` goes on).
+pub(super) fn strip(n: &Net, e: u32) -> (f32, f32) {
+    let ed = &n.edges[e as usize];
+    let cut = |ni: u32| {
+        let nd = &n.nodes[ni as usize];
+        if nd.kind == NodeKind::Head { head_cut(nd.r, ed.class).min(ed.len * 0.45) } else { 0.0 }
+    };
+    (ed.ta.max(cut(ed.a)), ed.len - ed.tb.max(cut(ed.b)))
+}
+
+/// The two cross-sections `sections` lays a piece of an edge's strips between about a point
+/// `along` metres along it (within the strip): the points of the edge either side of it, or the
+/// strip's ends.
+pub(super) fn stretch(n: &Net, gr: &ground::Ground, e: u32, along: f32) -> (Sec, Sec) {
+    let ed = &n.edges[e as usize];
+    let (lo, hi) = strip(n, e);
+    let k = ed.cum.partition_point(|c| *c <= along);
+    let a = (0..k).rev().find(|&i| knot_in(n, e, i) && ed.cum[i] <= along).map_or_else(|| end_sec(n, gr, e, lo), |i| knot_sec(n, gr, e, i));
+    let b = (k..ed.pts.len()).find(|&i| knot_in(n, e, i)).map_or_else(|| end_sec(n, gr, e, hi), |i| knot_sec(n, gr, e, i));
+    (a, b)
+}
+
+/// What `f` finds on the piece of an edge's strips about a point `along` metres along it
+/// (`stretch`), or else, by a bend, where the pieces' mitred ends and the nearest point on the
+/// road's line part, on the piece before or after it.
+pub(super) fn on_stretches(n: &Net, gr: &ground::Ground, e: u32, along: f32, f: impl Fn(&Sec, &Sec) -> Option<f32>) -> Option<f32> {
+    let (lo, hi) = strip(n, e);
+    let (a, b) = stretch(n, gr, e, along);
+    f(&a, &b)
+        .or_else(|| (a.s > lo).then(|| stretch(n, gr, e, a.s - 0.01)).and_then(|(c, d)| f(&c, &d)))
+        .or_else(|| (b.s < hi).then(|| stretch(n, gr, e, b.s + 0.01)).and_then(|(c, d)| f(&c, &d)))
+}
+
+/// Where across a road `edge_surface` lays a band of it (`Class::band`), on the side `side` (1
+/// left, -1 right) for those it lays each side: from, to, left of the centre line.
+pub(super) fn band_span(c: Class, band: Surface, side: f32) -> (f32, f32) {
+    let (half, verge, med) = (c.half(), c.verge(), c.median());
+    let (o0, o1) = match band {
+        Surface::Median => (-med, med),
+        Surface::Carriageway if c == Class::Dual => (side * med, side * half),
+        Surface::Carriageway => (-half, half),
+        Surface::Verge => (side * half, side * (half + verge)),
+        _ => (side * (half + verge), side * c.corridor()),
+    };
+    (o0.min(o1), o0.max(o1))
+}
+
+/// The height a strip laid between two cross-sections from offset `o0` to `o1` (as `ribbon`
+/// lays it, `dy` over them) has at a point, if the point is on it.
+pub(super) fn ribbon_y(a: &Sec, b: &Sec, o0: f32, o1: f32, dy: f32, x: f32, z: f32) -> Option<f32> {
+    // (x, z, y) of the corners, in `ribbon`'s order, and its two triangles (`Geo::quad_n`)
+    let at = |s: &Sec, o: f32| (s.p[0] + s.l[0] * o, s.p[1] + s.l[1] * o, s.y + dy);
+    let q = [at(a, o1), at(a, o0), at(b, o0), at(b, o1)];
+    for [i, j, k] in [[0, 1, 2], [0, 2, 3]] {
+        let (p, u, v) = (q[i], q[j], q[k]);
+        let det = (u.0 - p.0) * (v.1 - p.1) - (v.0 - p.0) * (u.1 - p.1);
+        if det.abs() < 1e-9 {
+            continue;
+        }
+        let s = ((x - p.0) * (v.1 - p.1) - (v.0 - p.0) * (z - p.1)) / det;
+        let t = ((u.0 - p.0) * (z - p.1) - (x - p.0) * (u.1 - p.1)) / det;
+        if s >= -1e-4 && t >= -1e-4 && s + t <= 1.0 + 1e-4 {
+            return Some(p.2 + (u.2 - p.2) * s + (v.2 - p.2) * t);
+        }
+    }
+    None
+}
+
+/// A town road's pavement and a kerb under it: how high its top is laid over the road's profile.
+pub(super) const PAVE_TOP: f32 = PAVE_Y + SKIN;
+
+/// How high over its profile `edge_surface` lays each band across a road of class `c` (a lane's
+/// verge, a dual carriageway's reservation ...), and so where people and wheels stand on it
+/// (`road_top`); `None` where it lays nothing of its own: the pavements of the roads that have
+/// none drawn (`paved`), and all of a footpath, whose surfaces are its own (`path_surface`).
+pub(super) fn band_top(c: Class, s: Surface, paved: bool) -> Option<f32> {
+    match (c, s) {
+        (Class::Path, _) => None,
+        (_, Surface::Carriageway) => Some(SKIN),
+        (Class::Dual, Surface::Median) => Some(0.16),
+        (Class::Estate, Surface::Verge) => Some(PAVE_TOP),
+        (Class::Alley | Class::Track, Surface::Verge) => None,
+        (_, Surface::Verge) => Some(0.03),
+        (Class::Dual | Class::Alley | Class::Track, _) => None,
+        (_, Surface::Pavement) if paved => Some(PAVE_TOP),
+        _ => None,
+    }
+}
+
+/// Whether a road's pavements are drawn where its stretch's middle is `mid`: in the town, and
+/// out of it on all but the A roads.
+pub(super) fn edge_paved(n: &Net, c: Class, mid: P) -> bool {
+    c.pavement() > 0.0 && (in_town(n, mid) || !matches!(c, Class::A))
 }
 
 pub(super) fn in_town(n: &Net, p: P) -> bool {
@@ -198,7 +307,6 @@ pub(super) fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0
         if !inside(x0, z0, mid) {
             continue;
         }
-        let town = in_town(n, mid);
         let bare = unmarked(a.s) || unmarked(b.s);
         let dash = |period: f32, on: f32| !bare && ((a.s + b.s) * 0.5).rem_euclid(period) < on;
         layers::mark(g, Layer::Carriageway);
@@ -231,26 +339,29 @@ pub(super) fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0
             Class::Path if hill_cover(lerp(a.p, b.p, 0.5)).is_some() => hill_path_surface(g, a, b, half, n.name(e).ends_with("Steps")),
             Class::Path => path_surface(g, a, b, half),
             _ => {
-                g.ribbon(T_TARMAC, a, b, -half, half, SKIN);
-                let paved = pave > 0.0 && (town || !matches!(c, Class::A));
+                let paved = edge_paved(n, c, mid);
+                let top = |s: Surface| band_top(c, s, paved);
+                let (o0, o1) = band_span(c, Surface::Carriageway, 1.0);
+                g.ribbon(T_TARMAC, a, b, o0, o1, top(Surface::Carriageway).unwrap_or(SKIN));
                 layers::mark(g, Layer::Pavements);
                 for s in [-1.0f32, 1.0] {
-                    let (k0, k1, k2) = (s * half, s * (half + verge), s * (half + verge + pave));
-                    if verge > 0.0 {
+                    let (k0, k2) = (s * half, s * (half + verge + pave));
+                    if let (true, Some(up)) = (verge > 0.0, top(Surface::Verge)) {
                         // an estate's verge is kerbed; a lane's or an A-road's is just the bank
-                        let up = if c == Class::Estate { PAVE_Y + SKIN } else { 0.03 };
                         let green = if gr.on_span(e, (a.s + b.s) * 0.5) || gr.over_beck(e, (a.s + b.s) * 0.5) { T_CONCRETE } else { T_GRASS };
-                        g.ribbon(green, a, b, k0.min(k1), k0.max(k1), up);
+                        let (o0, o1) = band_span(c, Surface::Verge, s);
+                        g.ribbon(green, a, b, o0, o1, up);
                         if c == Class::Estate {
-                            g.kerb(a, b, k0, PAVE_Y + SKIN);
+                            g.kerb(a, b, k0, up);
                         }
                     }
-                    if paved {
-                        g.ribbon(T_PAVE, a, b, k1.min(k2), k1.max(k2), PAVE_Y + SKIN);
+                    if let Some(up) = top(Surface::Pavement) {
+                        let (o0, o1) = band_span(c, Surface::Pavement, s);
+                        g.ribbon(T_PAVE, a, b, o0, o1, up);
                         if verge == 0.0 {
-                            g.kerb(a, b, k0, PAVE_Y + SKIN);
+                            g.kerb(a, b, k0, up);
                         }
-                        g.skirt(a, b, k2, PAVE_Y + SKIN);
+                        g.skirt(a, b, k2, up);
                     }
                 }
                 layers::mark(g, Layer::Carriageway);

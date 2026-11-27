@@ -1483,3 +1483,167 @@ fn no_field_hedge_on_the_railway_or_in_a_farmstead() {
     assert!(in_farm.is_empty(), "field boundaries in a farmstead at {in_farm:?}");
     assert!(in_farm_drawn.is_empty(), "hedge drawn in a farmstead at {:?}", &in_farm_drawn[..in_farm_drawn.len().min(20)]);
 }
+
+/// Feet and wheels stand on the roads as the tiles draw them: over every tile of the town, at
+/// points on what its roads and junctions lay (`edge_surface`, `node_surface`: carriageways,
+/// pavements, estates' kerbed verges, the corners' paving, turning heads, road ends,
+/// footpaths), the height people are put at (`world::surface_y`) is the top drawn there to a
+/// centimetre, wherever what is drawn has no step within 15 cm (by a kerb or at a seam either
+/// height will do) and is no bridge's deck over the ground.
+#[test]
+fn feet_stand_on_the_roads_as_they_are_drawn() {
+    use crate::grid::{cell_of, road_x, road_z, CELL};
+    use crate::math::V3;
+    use crate::roads::{Class, Surface};
+    use crate::tex::{T_COBBLE, T_GRASS, T_PAVE, T_SCAR, T_TARMAC};
+    use crate::world::{ground_y, surface_y};
+    use std::collections::{BTreeMap, HashMap};
+    use std::rc::Rc;
+    const WALKED: [usize; 5] = [T_TARMAC, T_PAVE, T_GRASS, T_SCAR, T_COBBLE];
+    let n = crate::roads::net();
+    let gr = crate::roads::ground::ground();
+    let (x0, z0, x1, z1) = n.nodes.iter().fold((f32::MAX, f32::MAX, f32::MIN, f32::MIN), |b, nd| (b.0.min(nd.x), b.1.min(nd.z), b.2.max(nd.x), b.3.max(nd.z)));
+    let (c0, c1) = (cell_of(x0, z0), cell_of(x1, z1));
+    // what a tile's roads and junctions lay to be walked on, by texture (a stretch of road is
+    // the tile's its middle is in, so a point near a tile's edge may be on the next one's)
+    let lay = |ci: i32, cj: i32| -> Rc<Vec<(usize, [V3; 3])>> {
+        let (tx, tz) = (road_x(ci), road_z(cj));
+        let mut g = crate::town::new_gen(ci, cj, crate::world::cell_kind(ci, cj));
+        for e in n.edges_in(tx - 14.0, tz - 14.0, tx + CELL + 14.0, tz + CELL + 14.0) {
+            super::edges::edge_surface(&mut g, n, gr, e, tx, tz);
+        }
+        for ni in n.nodes_in(tx, tz, tx + CELL, tz + CELL) {
+            if super::inside(tx, tz, [n.nodes[ni as usize].x, n.nodes[ni as usize].z]) {
+                super::nodes::node_surface(&mut g, n, gr, ni);
+            }
+        }
+        let mut v = vec![];
+        for (t, geo) in g.p.tex.iter().filter(|(t, _)| WALKED.contains(t)) {
+            for tri in &geo.t {
+                let q = tri.0.map(|i| geo.v[i as usize].position);
+                if ((q[1].x - q[0].x) * (q[2].z - q[0].z) - (q[2].x - q[0].x) * (q[1].z - q[0].z)).abs() > 1e-6 {
+                    v.push((*t, q));
+                }
+            }
+        }
+        Rc::new(v)
+    };
+    let mut built: HashMap<(i32, i32), Rc<Vec<(usize, [V3; 3])>>> = HashMap::new();
+    // by what is laid there: (points, within a centimetre, the worst and where)
+    let mut kinds: BTreeMap<&str, (usize, usize, f32, [f32; 2])> = BTreeMap::new();
+    let mut tiles = 0;
+    let mut misses = vec![];
+    for cj in c0.1..=c1.1 {
+        built.retain(|k, _| k.1 >= cj - 1);
+        for ci in c0.0..=c1.0 {
+            let (tx, tz) = (road_x(ci), road_z(cj));
+            for dj in -1..=1 {
+                for di in -1..=1 {
+                    built.entry((ci + di, cj + dj)).or_insert_with(|| lay(ci + di, cj + dj));
+                }
+            }
+            let own = built[&(ci, cj)].clone();
+            if !own.iter().any(|(t, _)| *t == T_PAVE) {
+                continue;
+            }
+            tiles += 1;
+            // everything drawn over the tile, in metre squares
+            const M: usize = CELL as usize + 2;
+            let mut grid: Vec<Vec<[V3; 3]>> = vec![vec![]; M * M];
+            for dj in -1..=1 {
+                for di in -1..=1 {
+                    for (_, q) in built[&(ci + di, cj + dj)].iter() {
+                        let (lx, hx) = (q.iter().map(|v| v.x).fold(f32::MAX, f32::min), q.iter().map(|v| v.x).fold(f32::MIN, f32::max));
+                        let (lz, hz) = (q.iter().map(|v| v.z).fold(f32::MAX, f32::min), q.iter().map(|v| v.z).fold(f32::MIN, f32::max));
+                        let i0 = ((lx - tx + 1.0).floor().max(0.0) as usize).min(M);
+                        let i1 = ((hx - tx + 1.0).floor().max(-1.0) + 1.0).min(M as f32) as usize;
+                        let k0 = ((lz - tz + 1.0).floor().max(0.0) as usize).min(M);
+                        let k1 = ((hz - tz + 1.0).floor().max(-1.0) + 1.0).min(M as f32) as usize;
+                        for k in k0..k1 {
+                            for i in i0..i1 {
+                                grid[k * M + i].push(*q);
+                            }
+                        }
+                    }
+                }
+            }
+            let top = |x: f32, z: f32| -> Option<f32> {
+                let (i, k) = ((x - tx + 1.0).floor(), (z - tz + 1.0).floor());
+                if i < 0.0 || k < 0.0 || i >= M as f32 || k >= M as f32 {
+                    return None;
+                }
+                let mut best: Option<f32> = None;
+                for [a, b, c] in &grid[k as usize * M + i as usize] {
+                    let det = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z);
+                    let s = ((x - a.x) * (c.z - a.z) - (c.x - a.x) * (z - a.z)) / det;
+                    let u = ((b.x - a.x) * (z - a.z) - (x - a.x) * (b.z - a.z)) / det;
+                    if s >= -1e-4 && u >= -1e-4 && s + u <= 1.0 + 1e-4 {
+                        let y = a.y + (b.y - a.y) * s + (c.y - a.y) * u;
+                        best = Some(best.map_or(y, |b: f32| b.max(y)));
+                    }
+                }
+                best
+            };
+            for (t, v) in own.iter() {
+                for w in [[1.0f32 / 3.0, 1.0 / 3.0], [0.7, 0.15], [0.15, 0.7], [0.15, 0.15]] {
+                    let q = v[0] * w[0] + v[1] * w[1] + v[2] * (1.0 - w[0] - w[1]);
+                    let (x, z) = (q.x, q.z);
+                    if !(tx..tx + CELL).contains(&x) || !(tz..tz + CELL).contains(&z) {
+                        continue;
+                    }
+                    let Some(drawn) = top(x, z) else { continue };
+                    let even = [(0.15f32, 0.0f32), (-0.15, 0.0), (0.0, 0.15), (0.0, -0.15)].iter().all(|(dx, dz)| top(x + dx, z + dz).is_some_and(|y| (y - drawn).abs() < 0.03));
+                    // (not where the land stands over it, nor on the promenade along the Front,
+                    // which is laid over the road's edge)
+                    let (fa, fb) = crate::world::front_range();
+                    if !even || drawn - ground_y(x, z) > 1.5 || drawn < ground_y(x, z) || (x >= 168.0 && z > fa && z < fb) {
+                        continue;
+                    }
+                    let (band, hit) = n.surface(x, z);
+                    let path = hit.is_some_and(|h| n.edges[h.edge as usize].class == Class::Path);
+                    let kind = match (*t, band) {
+                        (T_PAVE, Surface::Carriageway) if path => "footpath",
+                        (T_PAVE, Surface::Pavement | Surface::Verge) => "pavement",
+                        (T_PAVE, _) => "corner paving, head, end",
+                        (T_GRASS, Surface::Verge) => "kerbed verge",
+                        (T_GRASS, _) => "island, corner verge",
+                        (T_TARMAC, Surface::Carriageway) => "carriageway",
+                        (T_TARMAC, _) => "junction",
+                        _ => "worn path, alley",
+                    };
+                    let off = surface_y(x, z) - drawn;
+                    let k = kinds.entry(kind).or_insert((0, 0, 0.0, [0.0; 2]));
+                    k.0 += 1;
+                    if off.abs() < 0.01 {
+                        k.1 += 1;
+                    } else {
+                        if off.abs() > k.2.abs() {
+                            (k.2, k.3) = (off, [x, z]);
+                        }
+                        misses.push((kind, off, x, z));
+                    }
+                }
+            }
+        }
+    }
+    println!("{tiles} tiles");
+    for (kind, (all, good, worst, at)) in &kinds {
+        println!("{kind}: {good} of {all} points within a centimetre; the worst stood {worst:+.3} off it at {:.2}, {:.2}", at[0], at[1]);
+    }
+    assert!(tiles > 300 && kinds["pavement"].0 > 100_000 && kinds["corner paving, head, end"].0 > 10_000 && kinds["footpath"].0 > 1_000, "{tiles} tiles, {kinds:?}");
+    // (a handful of the 600,000 points, in the slivers where a road's strip meets a junction's
+    // surface, may be a centimetre or two out)
+    let (all, good) = kinds.values().fold((0, 0), |s, k| (s.0 + k.0, s.1 + k.1));
+    assert!((all - good) * 10_000 < all, "{} of {all} points stood off what is drawn: {:?}", all - good, &misses[..misses.len().min(20)]);
+    let far: Vec<_> = misses.iter().filter(|m| m.1.abs() > 0.02).collect();
+    assert!(far.is_empty(), "stood more than 2 cm off what is drawn: {:?}", &far[..far.len().min(20)]);
+    // and no junction lays anything further from its middle than `road_top` looks for it
+    let r = super::JUNCTION_REACH;
+    let out: Vec<u32> = (0..n.nodes.len() as u32)
+        .filter(|&ni| {
+            let (nd, t) = (&n.nodes[ni as usize], super::junction_tops(ni));
+            !t.tris.is_empty() && (t.bb[0] < nd.x - r || t.bb[1] < nd.z - r || t.bb[2] > nd.x + r || t.bb[3] > nd.z + r)
+        })
+        .collect();
+    assert!(out.is_empty(), "junctions laying surface beyond {r} m of their middle: {out:?}");
+}

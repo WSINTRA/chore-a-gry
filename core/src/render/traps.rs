@@ -299,7 +299,7 @@ impl Render {
             let men = c.men();
             let mut hand = v3(0.0, 0.0, 0.0);
             for (k, m) in men.iter().enumerate() {
-                let y = ground_y(m.0, m.1);
+                let y = crate::world::surface_y(m.0, m.1);
                 let mut gait = Gait::on_foot(m.0, y, m.1, m.2, 0.0, 0.0);
                 gait.t = self.time + k as f32 * 3.0;
                 gait.near = near_cam(cam, v3(m.0, y, m.1));
@@ -316,7 +316,7 @@ impl Render {
             }
             scene.node(g.lead).set_visibility(held);
             if held {
-                let collar = v3(c.dog.x + c.dog.h.sin() * 0.47, ground_y(c.dog.x, c.dog.z) + 0.82, c.dog.z + c.dog.h.cos() * 0.47);
+                let collar = v3(c.dog.x + c.dog.h.sin() * 0.47, crate::world::surface_y(c.dog.x, c.dog.z) + 0.82, c.dog.z + c.dog.h.cos() * 0.47);
                 stretch(scene, g.lead, hand, collar, 0.02);
             }
         }

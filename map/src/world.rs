@@ -128,10 +128,13 @@ pub(crate) const PIER_HALF: f32 = 3.6;
 pub(crate) const PIER_HEAD_HALF: f32 = 9.0;
 pub(crate) const PIER_Y: f32 = 1.7;
 
-/// Height of the walkable surface: pavements and kerbed verges a kerb above the road, the
-/// sites of the named places likewise, the promenade and the pier's deck as they were.
+/// Height of the walkable surface, where feet and what people push stand: on the roads (their
+/// carriageways, pavements, kerbed verges, junctions' corners) the top the tile draws there
+/// (`town::road_top`, which the road builders' own heights make); off them the sites of the named
+/// places (`site_rise`); the promenade and the pier's deck as they were. Under a bridge's span,
+/// or by a road that draws nothing of its own, the ground.
 pub fn surface_y(x: f32, z: f32) -> f32 {
-    use crate::roads::{Class, Surface};
+    use crate::roads::Surface;
     let (a, b) = front_range();
     if x >= 168.0 && z > a && z < b {
         if x >= 196.0 {
@@ -139,14 +142,12 @@ pub fn surface_y(x: f32, z: f32) -> f32 {
         }
         return PAVE_Y;
     }
-    let n = crate::roads::net();
     let gy = ground_y(x, z);
-    match n.surface(x, z) {
-        (Surface::Pavement, _) => gy + PAVE_Y,
-        (Surface::Verge, Some(h)) if n.edges[h.edge as usize].class == Class::Estate => gy + PAVE_Y,
-        (Surface::Median, _) => gy + 0.16,
-        (Surface::Off, _) => gy + site_rise(x, z),
-        _ => gy,
+    match crate::town::road_top(x, z) {
+        // (a site's paving may run on over a corner's)
+        (Surface::Off, top) => (gy + site_rise(x, z)).max(top.unwrap_or(f32::MIN)),
+        (_, Some(top)) => top,
+        (_, None) => gy,
     }
 }
 

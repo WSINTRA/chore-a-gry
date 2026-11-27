@@ -185,26 +185,152 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
 // What the far map, the wheels and the page ask
 // ---------------------------------------------------------------------------------------------
 
-/// Height of the road's surface as `edge_surface` draws it, for a wheel standing on it: the
-/// carriageway a skin above the road's profile, a pavement (or an estate's kerbed verge) a kerb
-/// above that, a lane's verge just proud of it; anywhere else the ground.
+/// Height of the road's surface as the tile draws it, for a wheel standing on it (`road_top`);
+/// anywhere it lays nothing of its own, the ground.
 pub fn drawn_road_y(x: f32, z: f32) -> f32 {
+    road_top(x, z).1.unwrap_or_else(|| ground_y(x, z))
+}
+
+/// The top of what the road builders lay at a point, the height a foot or a wheel stands at on
+/// it (`world::surface_y`), and the band of the road it is in (`Net::surface`). Along a road's
+/// own strips it is the strip `edge_surface` lays there between the same two cross-sections
+/// (`stretch`, `band_span`, `band_top`, `ribbon_y`; a footpath's flags, treads and worn scar,
+/// `path_top`); at a junction, a turning head, a road's end or a roundabout it is the surface
+/// `node_surface` lays there, read off its own triangles (`junction_top`): so neither can part
+/// from what is drawn. The highest where several lay something (the corners' paving runs a
+/// little out along the roads). `None` where they lay nothing: off the roads, by an A road with
+/// no pavement drawn, on a bridge's span over a road or the railway (its deck is not what
+/// stands on the ground under it).
+pub fn road_top(x: f32, z: f32) -> (Surface, Option<f32>) {
     let n = roads::net();
     let gr = ground::ground();
-    let (s, hit) = n.surface(x, z);
-    let Some(h) = hit else {
-        return ground_y(x, z) + if s == Surface::Carriageway { SKIN } else { 0.0 };
-    };
-    let c = n.edges[h.edge as usize].class;
-    let road = gr.profile(n, h.edge, h.s);
-    match s {
-        Surface::Carriageway => road + SKIN,
-        Surface::Pavement if !matches!(c, Class::Dual | Class::Alley | Class::Track | Class::Path) => road + PAVE_Y + SKIN,
-        Surface::Verge if c == Class::Estate => road + PAVE_Y + SKIN,
-        Surface::Verge => road + 0.03,
-        Surface::Median => road + 0.16,
-        _ => ground_y(x, z),
+    let (s, _) = n.surface(x, z);
+    let mut top = junction_top(n, x, z);
+    // every road whose strips the point may be on, not only the nearest (where two meet, one's
+    // pavement may run on over the edge of the other's carriageway): each one's nearest point
+    // to it, how far off and to which side, how far along, and whether it is past an end
+    let mut near: Vec<(u32, f32, f32, f32, bool)> = vec![];
+    n.segs_near(x, z, 22.0, |e, k| {
+        let ed = &n.edges[e as usize];
+        let (p0, p1) = (ed.pts[k as usize], ed.pts[k as usize + 1]);
+        let (d, t) = seg_dist([x, z], p0, p1);
+        let along = ed.cum[k as usize] + (ed.cum[k as usize + 1] - ed.cum[k as usize]) * t;
+        let side = if dot(sub([x, z], lerp(p0, p1, t)), left(unit(sub(p1, p0)))) < 0.0 { -1.0 } else { 1.0 };
+        let past = (k == 0 && t <= 0.0) || (k as usize + 2 == ed.pts.len() && t >= 1.0);
+        match near.iter_mut().find(|q| q.0 == e) {
+            Some(q) if d < q.1 => *q = (e, d, side, along, past),
+            Some(_) => {}
+            None => near.push((e, d, side, along, past)),
+        }
+    });
+    for (e, d, side, along, past) in near {
+        let ed = &n.edges[e as usize];
+        let (lo, hi) = strip(n, e);
+        // (a footpath over a hill is worn wider than itself, `braids`; near an end of the
+        // strips, or past an end of the road, or by a bend, where their mitred and square ends
+        // and the nearest point on the road's line part, only where a strip is laid)
+        let inside = !past && along >= lo && along <= hi;
+        if along < lo - 3.0 || along > hi + 3.0 || d > ed.class.corridor().max(ed.class.half() * 1.6 + 2.3) {
+            continue;
+        }
+        let along = along.clamp(lo, hi);
+        let y = if ed.class == Class::Path {
+            path_top(n, gr, e, along, x, z)
+        } else {
+            // on the very strip `edge_surface` lays between the two sections either side (or
+            // the stretch before or after, by a bend)
+            let band = ed.class.band(d);
+            let (o0, o1) = band_span(ed.class, band, side);
+            let up = |a: &Sec, b: &Sec| band_top(ed.class, band, edge_paved(n, ed.class, lerp(a.p, b.p, 0.5)));
+            on_stretches(n, gr, e, along, |a, b| ribbon_y(a, b, o0, o1, up(a, b)?, x, z)).or_else(|| {
+                let (a, b) = stretch(n, gr, e, along);
+                Some(gr.profile(n, e, along) + up(&a, &b)?).filter(|_| inside)
+            })
+        };
+        // (a bridge's deck is stood on only where nobody could be under it: a culvert's, not
+        // a span over a road or the railway, under which they are on the ground)
+        let Some(y) = y.filter(|y| !gr.on_span(e, along) || *y - ground_y(x, z) < DECK_UNDER) else { continue };
+        top = Some(top.map_or(y, |t| t.max(y)));
     }
+    (s, top)
+}
+
+/// How high a bridge's deck may stand over the ground under it and still be what people at
+/// that point stand on (`road_top`): too low for anyone to walk under.
+const DECK_UNDER: f32 = 1.8;
+
+/// How far from a junction's middle `node_surface` may lay anything (`junction_top` looks no
+/// further; a test holds every junction to it).
+pub(crate) const JUNCTION_REACH: f32 = 48.0;
+
+/// The walking surfaces one junction's `node_surface` lays (its tarmac, paving and grass; not
+/// its kerbs' faces or lamps), as triangles, and the square they lie in.
+pub(crate) struct JunctionTops {
+    pub(crate) bb: [f32; 4],
+    pub(crate) tris: Vec<[V3; 3]>,
+}
+
+/// The textures of what is walked on at a junction.
+const WALKED: [usize; 5] = [T_TARMAC, T_PAVE, T_GRASS, T_SCAR, T_COBBLE];
+
+/// A junction's `JunctionTops`, built by its own builder the first time it is asked for (in a
+/// builder of its own, apart from any tile) and kept.
+pub(crate) fn junction_tops(ni: u32) -> std::sync::Arc<JunctionTops> {
+    use std::collections::HashMap;
+    use std::sync::{Arc, Mutex, OnceLock};
+    static TOPS: OnceLock<Mutex<HashMap<u32, Arc<JunctionTops>>>> = OnceLock::new();
+    let tops = TOPS.get_or_init(Default::default);
+    if let Some(t) = tops.lock().unwrap().get(&ni) {
+        return t.clone();
+    }
+    let n = roads::net();
+    let nd = &n.nodes[ni as usize];
+    let (ci, cj) = cell_of(nd.x, nd.z);
+    let p = layers::aside(|| {
+        let mut g = new_gen(ci, cj, cell_kind(ci, cj));
+        node_surface(&mut g, n, ground::ground(), ni);
+        g.p
+    });
+    let mut bb = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+    let mut tris = vec![];
+    for (_, geo) in p.tex.iter().filter(|(t, _)| WALKED.contains(t)) {
+        for tri in &geo.t {
+            let v = tri.0.map(|k| geo.v[k as usize].position);
+            // (upward, as seen from above: not a kerb's face)
+            if ((v[1].x - v[0].x) * (v[2].z - v[0].z) - (v[2].x - v[0].x) * (v[1].z - v[0].z)).abs() < 1e-6 {
+                continue;
+            }
+            for q in &v {
+                bb = [bb[0].min(q.x), bb[1].min(q.z), bb[2].max(q.x), bb[3].max(q.z)];
+            }
+            tris.push(v);
+        }
+    }
+    let t = Arc::new(JunctionTops { bb, tris });
+    tops.lock().unwrap().insert(ni, t.clone());
+    t
+}
+
+/// The top of what the junctions near a point lay there (`junction_tops`), if any lays anything.
+fn junction_top(n: &Net, x: f32, z: f32) -> Option<f32> {
+    let r = JUNCTION_REACH;
+    let mut best: Option<f32> = None;
+    for ni in n.nodes_in(x - r, z - r, x + r, z + r) {
+        let t = junction_tops(ni);
+        if x < t.bb[0] || z < t.bb[1] || x > t.bb[2] || z > t.bb[3] {
+            continue;
+        }
+        for [a, b, c] in &t.tris {
+            let det = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z);
+            let s = ((x - a.x) * (c.z - a.z) - (c.x - a.x) * (z - a.z)) / det;
+            let u = ((b.x - a.x) * (z - a.z) - (x - a.x) * (b.z - a.z)) / det;
+            if s >= -1e-4 && u >= -1e-4 && s + u <= 1.0 + 1e-4 {
+                let y = a.y + (b.y - a.y) * s + (c.y - a.y) * u;
+                best = Some(best.map_or(y, |b| b.max(y)));
+            }
+        }
+    }
+    best
 }
 
 /// The road network and the rest of the layout as JSON for the page's map: places as before,
