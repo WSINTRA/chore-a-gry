@@ -43,11 +43,6 @@ fn old_site(g: &mut Gen, n: &Net, at: &At) {
         (_, Some(kind)) => places::build(g, &Landmark { kind, ci: g.ci, cj: g.cj, rot, name: pl.name.clone() }, &f),
         _ => {}
     }
-    if pl.kind == "school" {
-        // guard railing outside the gate (`places::school` leaves it open at local x -21..-15)
-        let (gx, gz) = f.p(-18.0, -31.0);
-        super::furniture::school(g, n, [gx, gz]);
-    }
 }
 
 /// The paving of a named place's site, in its frame (`F::facing` its point and face, the front
