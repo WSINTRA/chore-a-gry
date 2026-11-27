@@ -220,7 +220,6 @@ fn old_far(out: &mut FarCell, pl: &roads::layout::Place) {
         }
         "shops" => site_box(&mut out.soft, &f, (-24.0, -14.0, 24.0, -4.0), 6.6, BRICK),
         "pub" => site_box(&mut out.soft, &f, (-27.0, -28.0, -15.0, -18.0), 8.0, BRICK),
-        "busstation" => site_box(&mut out.soft, &f, (-26.0, 1.0, 26.0, 9.0), 4.2, SLATE),
         // the plots' sheds and lofts, and their bean rows and sunflowers, as low boxes
         "allotments" => {
             for (r, h, hex) in super::places::allot::far_boxes(&f) {

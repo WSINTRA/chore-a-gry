@@ -13,8 +13,9 @@ mod kind;
 mod kit;
 pub(crate) use kind::{place_kind, PlaceKind, Snap, Track};
 pub(in crate::town) use kind::At;
-pub(in crate::town) use kit::{SiteKit, FAR_BRICK, FAR_SLATE, FAR_STONE};
+pub(in crate::town) use kit::{Bays, SiteKit, FAR_BRICK, FAR_SLATE, FAR_STONE};
 
+mod busstation;
 mod church;
 mod market;
 
@@ -23,7 +24,7 @@ mod market;
 pub(in crate::town) const KINDS: &[&PlaceKind] = &[
     &church::KIND,
     &market::KIND,
-    &PlaceKind { name: "busstation", sign: Some((2, Some("Bus Station"))), ..PlaceKind::FREE_SITE },
+    &busstation::KIND,
     &PlaceKind { name: "scrapyard", sign: Some((5, None)), ..PlaceKind::FREE_SITE },
     &PlaceKind { name: "football", half: super::STADIUM_HALF, sign: Some((3, Some("Football Ground"))), skyline: true, ..PlaceKind::FREE_SITE },
     &PlaceKind { name: "allotments", sign: Some((5, None)), ..PlaceKind::FREE_SITE },
@@ -234,7 +235,6 @@ pub(super) fn sign_w(text: &str, px: f32) -> f32 {
 pub(super) fn build(g: &mut Gen, lm: &Landmark, c: &F) {
     let c = *c;
     match lm.kind {
-        Kind::BusStation => bus_station(g, &c),
         Kind::Scrapyard => scrapyard(g, &c),
         Kind::Football => super::stadium::build(g, &c),
         Kind::Allotments => allot::allotments(g, &c),
@@ -324,99 +324,6 @@ fn graves(g: &mut Gen, f: &F, x0: f32, z0: f32, x1: f32, z1: f32, keep: f32) {
         }
         z += 3.4;
     }
-}
-
-fn bus_station(g: &mut Gen, c: &F) {
-    g.top(c, T_TARMAC, -31.0, -31.0, 31.0, 31.0, 0.115);
-    // the concourse: a long island under a flat canopy, stands down the front of it. The island
-    // follows the ground, which falls a metre along it: its paving 0.2 above the ground, and a
-    // kerb round it from the apron up to that (a level slab at the height of its highest corner
-    // stood waist-high off the apron at the low end, over people walking at ground level)
-    g.top(c, T_PAVE, -26.0, 1.0, 26.0, 9.0, 0.2);
-    g.gwall(c, T_CONCRETE, (26.0, 1.0), (-26.0, 1.0), 0.0, 0.2);
-    g.gwall(c, T_CONCRETE, (-26.0, 1.0), (-26.0, 9.0), 0.0, 0.2);
-    g.gwall(c, T_CONCRETE, (-26.0, 9.0), (26.0, 9.0), 0.0, 0.2);
-    g.gwall(c, T_CONCRETE, (26.0, 9.0), (26.0, 1.0), 0.0, 0.2);
-    // the canopy is level, at the height of the highest end; its posts stand on the paving
-    let base = g.level(c, -26.0, 1.0, 26.0, 9.0);
-    for k in 0..7 {
-        let x = -24.0 + k as f32 * 8.0;
-        for z in [2.0f32, 8.0] {
-            let gy = g.gy(c, x, z);
-            g.lifted(gy, |g| {
-                g.cbox(c, 0x2c4a6a, x - 0.11, z - 0.11, x + 0.11, z + 0.11, 0.2, base + 3.5 - gy);
-                g.coll(c, x - 0.15, z - 0.1, x + 0.15, z + 0.1, base + 3.5 - gy, false);
-            });
-        }
-    }
-    // glazed screens and seats along the back, stand numbers along the front, each bay on the
-    // paving where it stands
-    for k in 0..6 {
-        let x = -20.0 + k as f32 * 8.0;
-        let gy = g.gy(c, x, 7.5);
-        g.lifted(gy, |g| {
-            g.glass(c, 0x2c3a44, x - 3.2, 7.96, x + 3.2, 8.04, 0.5, 2.6);
-            g.cbox(c, 0x6b5236, x - 2.4, 7.2, x + 2.4, 7.6, 0.62, 0.7);
-            g.cbox(c, 0x3a3d40, x - 2.3, 7.3, x - 2.2, 7.5, 0.15, 0.62);
-            g.cbox(c, 0x3a3d40, x + 2.2, 7.3, x + 2.3, 7.5, 0.15, 0.62);
-        });
-        let gy = g.gy(c, x, 2.0);
-        g.lifted(gy, |g| {
-            g.cbox(c, 0xf2d23c, x - 0.35, 1.95, x + 0.35, 2.05, 2.6, 3.2);
-            g.cbox(c, 0x3a3d40, x - 0.03, 1.97, x + 0.03, 2.03, 0.15, 2.6);
-        });
-    }
-    g.lifted(base, |g| {
-        g.cbox(c, 0xa9a69c, -27.0, -0.5, 27.0, 10.0, 3.5, 3.72);
-        g.cbox(c, 0x2c4a6a, -27.05, -0.55, 27.05, -0.45, 3.2, 3.76);
-        g.cbox(c, 0x2c4a6a, -27.05, 9.95, 27.05, 10.05, 3.2, 3.76);
-        g.sign(c, "SKELBY BUS STATION", 0.0, 3.28, -0.58, 0.058, 0xf2efe2);
-        g.coll(c, -23.0, 7.9, 23.0, 8.1, 2.6, false);
-    });
-    // stands marked on the apron
-    for k in 0..7 {
-        let x = -24.0 + k as f32 * 8.0;
-        g.gline(c, 0xdcdcd4, (x, 0.6), (x - 4.0, -11.0), 0.14, 0.14);
-    }
-    g.gbox_lines(c, 0xd8b83a, -28.0, -29.0, 28.0, -13.0, 0.12, 0.14);
-    // the office and a kiosk at the east end, a clock on a post
-    let o = sub(c, 12.0, 14.0);
-    let ob = g.level(&o, 0.0, 0.0, 16.0, 10.0);
-    g.lifted(ob, |g| {
-        g.fac(&o, F_SHOP_NEWS, (6.0, 0.0), (0.0, 0.0), 0.0, 3.6, false);
-        g.fac(&o, F_TAXI, (12.0, 0.0), (6.0, 0.0), 0.0, 3.6, false);
-        g.wall(&o, T_BRICK_BUFF, (16.0, 0.0), (12.0, 0.0), 0.0, 3.6);
-        g.wall(&o, T_BRICK_BUFF, (0.0, 0.0), (0.0, 10.0), 0.0, 3.6);
-        g.wall(&o, T_BRICK_BUFF, (0.0, 10.0), (16.0, 10.0), 0.0, 3.6);
-        g.wall(&o, T_BRICK_BUFF, (16.0, 10.0), (16.0, 0.0), 0.0, 3.6);
-        g.flat_roof(&o, 0x8a877f, 0.0, 0.0, 16.0, 10.0, 3.6, 0.3);
-        g.roof_plant(&o, 0.0, 0.0, 16.0, 10.0, 3.6);
-        g.coll(&o, 0.0, 0.0, 16.0, 10.0, 3.9, true);
-    });
-    let (px, pz) = c.p(-28.0, 12.0);
-    on_ground(g, px, pz, |g| {
-        g.p.col(0x2c4a6a).prism(&tr(px, 0.0, pz), 0.09, 0.07, 4.2, 6, false);
-        g.p.col(0x2c4a6a).cuboid(v3(px, 4.6, pz), v3(0.9, 0.9, 0.9));
-        for (dx, dz) in [(0.46f32, 0.0f32), (-0.46, 0.0), (0.0, 0.46), (0.0, -0.46)] {
-            g.p.col(0xf0efe8).cuboid(v3(px + dx, 4.6, pz + dz), v3(if dx == 0.0 { 0.7 } else { 0.02 }, 0.7, if dz == 0.0 { 0.7 } else { 0.02 }));
-        }
-        g.c.colliders.push(Collider { min_x: px - 0.15, max_x: px + 0.15, min_z: pz - 0.15, max_z: pz + 0.15, h: 4.0, los: false });
-    });
-    // a few motors left behind the concourse
-    for k in 0..4 {
-        let x = -22.0 + k as f32 * 6.0;
-        g.gline(c, 0xdcdcd4, (x + 3.0, 19.0), (x + 3.0, 24.5), 0.12, 0.14);
-        if g.rng.chance(0.5) {
-            let (wx, wz) = c.p(x, 21.5);
-            g.c.parked.push((wx, wz, c.heading()));
-        }
-    }
-    for (x, z) in [(-27.0f32, -30.0f32), (27.0, 28.0)] {
-        let (wx, wz) = c.p(x, z);
-        g.lamp(wx, wz);
-    }
-    let (x, z) = c.p(-18.0, 12.5);
-    g.c.pickups.push((x, z));
 }
 
 /// A scrapped car's shell for the scrapyard's stacks: a car model without its wheels, coarsened,
