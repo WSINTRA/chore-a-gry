@@ -238,6 +238,64 @@ struct Tmp {
 /// that cross there do not meet; `tags` set the kind (and radius) of the junction nearest a point.
 pub fn planarize(raws: &[Raw], bridges: &[P], tags: &[(P, NodeKind, f32)]) -> (Vec<Node>, Vec<Edge>) {
     let cums: Vec<Vec<f32>> = raws.iter().map(|r| cumlen(&r.pts)).collect();
+    let grid = seg_grid(raws);
+    let mut cuts = road_cuts(raws, &cums, &grid, bridges);
+    let (mut anchors, mut tagged) = junctions(raws, &mut cuts, tags);
+    let mut tmp = road_pieces(raws, &cums, &cuts, &mut anchors, &mut tagged);
+    keep_joined(raws, &mut tmp, anchors.len());
+    join_halves(raws, &mut tmp, &tagged, anchors.len());
+    split_doubles(&mut tmp, &mut anchors, &mut tagged);
+    let (nodes, mut edges) = number(raws, &tmp, &anchors, &tagged);
+    // how much of each edge end is inside its junction
+    // (the end of an edge is cut back to where the other road's kerb crosses it, the mouth, and
+    // then by the radius of the kerb that turns the corner)
+    let mut trims: Vec<[f32; 4]> = vec![[0.0; 4]; edges.len()];
+    for n in &nodes {
+        for &(e, at_b) in &n.out {
+            let ed = &edges[e as usize];
+            let (mut t, mut mouth) = (0.0f32, 0.0f32);
+            if n.kind == NodeKind::Roundabout {
+                t = n.r;
+                mouth = n.r;
+            } else if n.out.len() >= 3 {
+                let d = leaving(ed, at_b);
+                for &(o, ob) in &n.out {
+                    if o == e {
+                        continue;
+                    }
+                    let od = &edges[o as usize];
+                    let c = dot(d, leaving(od, ob));
+                    if c < -0.87 {
+                        continue;
+                    }
+                    let sin = (1.0 - c * c).max(0.0).sqrt().max(0.45);
+                    let m = (od.class.half() + ed.class.half() * c.abs()) / sin;
+                    mouth = mouth.max(m);
+                    t = t.max(m + ed.class.kerb_radius().min(od.class.kerb_radius()).max(2.0));
+                }
+            }
+            let t = t.min(ed.len * 0.45);
+            let mouth = mouth.min(t);
+            if at_b {
+                trims[e as usize][1] = t;
+                trims[e as usize][3] = mouth;
+            } else {
+                trims[e as usize][0] = t;
+                trims[e as usize][2] = mouth;
+            }
+        }
+    }
+    for (e, t) in edges.iter_mut().zip(trims) {
+        e.ta = t[0];
+        e.tb = t[1];
+        e.ma = t[2];
+        e.mb = t[3];
+    }
+    (nodes, edges)
+}
+
+/// The roads' segments by the grid cells they pass through.
+fn seg_grid(raws: &[Raw]) -> HashMap<(i32, i32), Vec<(u32, u32)>> {
     let mut grid: HashMap<(i32, i32), Vec<(u32, u32)>> = HashMap::new();
     for (i, r) in raws.iter().enumerate() {
         for k in 0..r.pts.len() - 1 {
@@ -250,6 +308,12 @@ pub fn planarize(raws: &[Raw], bridges: &[P], tags: &[(P, NodeKind, f32)]) -> (V
             }
         }
     }
+    grid
+}
+
+/// Where the roads are cut: where two cross (not at a bridge), and their ends, on another road
+/// if one is within reach, otherwise where they are.
+fn road_cuts(raws: &[Raw], cums: &[Vec<f32>], grid: &HashMap<(i32, i32), Vec<(u32, u32)>>, bridges: &[P]) -> Vec<Cut> {
     let mut cuts: Vec<Cut> = vec![];
     let at = |i: u32, k: u32, t: f32| cums[i as usize][k as usize] + (cums[i as usize][k as usize + 1] - cums[i as usize][k as usize]) * t;
     // crossings
@@ -305,7 +369,13 @@ pub fn planarize(raws: &[Raw], bridges: &[P], tags: &[(P, NodeKind, f32)]) -> (V
             }
         }
     }
-    // gather cuts into junctions, the more important road's cut first so that it keeps its line
+    cuts
+}
+
+/// Gathers the cuts into junctions (each cut's `node`), the more important road's cut first so
+/// that it keeps its line; a tagged junction (a roundabout) is one from the start. Returns each
+/// junction's point and its tag.
+fn junctions(raws: &[Raw], cuts: &mut [Cut], tags: &[(P, NodeKind, f32)]) -> (Vec<P>, Vec<Option<(NodeKind, f32)>>) {
     let mut order: Vec<usize> = (0..cuts.len()).collect();
     order.sort_by(|&a, &b| {
         let (ca, cb) = (&cuts[a], &cuts[b]);
@@ -346,9 +416,14 @@ pub fn planarize(raws: &[Raw], bridges: &[P], tags: &[(P, NodeKind, f32)]) -> (V
             }
         };
     }
-    // the pieces of each road between its junctions
+    (anchors, tagged)
+}
+
+/// The pieces of each road between its junctions, their ends eased onto them (a road that
+/// leaves a junction and comes back to it gets two junctions of its own on the loop).
+fn road_pieces(raws: &[Raw], cums: &[Vec<f32>], cuts: &[Cut], anchors: &mut Vec<P>, tagged: &mut Vec<Option<(NodeKind, f32)>>) -> Vec<Tmp> {
     let mut per: Vec<Vec<(f32, u32)>> = vec![vec![]; raws.len()];
-    for c in &cuts {
+    for c in cuts {
         per[c.raw as usize].push((c.s, c.node));
     }
     let mut tmp: Vec<Tmp> = vec![];
@@ -405,7 +480,12 @@ pub fn planarize(raws: &[Raw], bridges: &[P], tags: &[(P, NodeKind, f32)]) -> (V
             tmp.push(Tmp { a: n0, b: n1, raw: i as u32, pts: resample(&pts, STEP), alive: true });
         }
     }
-    let nn = anchors.len();
+    tmp
+}
+
+/// Drops the overshoots (short pieces that go nowhere), then everything not joined to the main
+/// part. `nn`: how many junctions there are.
+fn keep_joined(raws: &[Raw], tmp: &mut [Tmp], nn: usize) {
     let length = |t: &Tmp| *cumlen(&t.pts).last().unwrap();
     // overshoots: short pieces that go nowhere
     for _ in 0..3 {
@@ -447,7 +527,10 @@ pub fn planarize(raws: &[Raw], bridges: &[P], tags: &[(P, NodeKind, f32)]) -> (V
             t.alive = false;
         }
     }
-    // a second pass for overshoots left by that
+}
+
+/// Joins the two halves of a road at a junction nothing else uses.
+fn join_halves(raws: &[Raw], tmp: &mut [Tmp], tagged: &[Option<(NodeKind, f32)>], nn: usize) {
     // join the two halves of a road at a node nothing else uses
     let mut inc: Vec<Vec<u32>> = vec![vec![]; nn];
     for (k, t) in tmp.iter().enumerate().filter(|t| t.1.alive) {
@@ -495,7 +578,11 @@ pub fn planarize(raws: &[Raw], bridges: &[P], tags: &[(P, NodeKind, f32)]) -> (V
             }
         }
     }
-    // no two edges between the same pair of nodes: the longer one gets a node in its middle
+}
+
+/// No two pieces between the same pair of junctions: the longer one gets a junction in its
+/// middle.
+fn split_doubles(tmp: &mut Vec<Tmp>, anchors: &mut Vec<P>, tagged: &mut Vec<Option<(NodeKind, f32)>>) {
     let mut seen: HashMap<(u32, u32), ()> = HashMap::new();
     let mut k = 0;
     while k < tmp.len() {
@@ -529,7 +616,11 @@ pub fn planarize(raws: &[Raw], bridges: &[P], tags: &[(P, NodeKind, f32)]) -> (V
         }
         k += 1;
     }
-    // number the nodes that are left
+}
+
+/// Numbers the junctions that are left as the nodes, makes the edges, and orders each node's
+/// edges round it (a dead end is an end or, on an estate road or a street, a turning head).
+fn number(raws: &[Raw], tmp: &[Tmp], anchors: &[P], tagged: &[Option<(NodeKind, f32)>]) -> (Vec<Node>, Vec<Edge>) {
     let mut remap = vec![u32::MAX; anchors.len()];
     let mut nodes: Vec<Node> = vec![];
     let mut edges: Vec<Edge> = vec![];
@@ -552,10 +643,6 @@ pub fn planarize(raws: &[Raw], bridges: &[P], tags: &[(P, NodeKind, f32)]) -> (V
         nodes[e.a as usize].out.push((i as u32, false));
         nodes[e.b as usize].out.push((i as u32, true));
     }
-    let leaving = |e: &Edge, at_b: bool| -> P {
-        let s = (e.len * 0.5).min(8.0);
-        if at_b { unit(sub(e.at(e.len - s).0, e.pts[e.pts.len() - 1])) } else { unit(sub(e.at(s).0, e.pts[0])) }
-    };
     for n in nodes.iter_mut() {
         n.out.sort_by(|a, b| bearing(leaving(&edges[a.0 as usize], a.1)).partial_cmp(&bearing(leaving(&edges[b.0 as usize], b.1))).unwrap().then(a.0.cmp(&b.0)));
         if n.out.len() == 1 && n.kind == NodeKind::Plain {
@@ -568,50 +655,11 @@ pub fn planarize(raws: &[Raw], bridges: &[P], tags: &[(P, NodeKind, f32)]) -> (V
             }
         }
     }
-    // how much of each edge end is inside its junction
-    // (the end of an edge is cut back to where the other road's kerb crosses it, the mouth, and
-    // then by the radius of the kerb that turns the corner)
-    let mut trims: Vec<[f32; 4]> = vec![[0.0; 4]; edges.len()];
-    for n in &nodes {
-        for &(e, at_b) in &n.out {
-            let ed = &edges[e as usize];
-            let (mut t, mut mouth) = (0.0f32, 0.0f32);
-            if n.kind == NodeKind::Roundabout {
-                t = n.r;
-                mouth = n.r;
-            } else if n.out.len() >= 3 {
-                let d = leaving(ed, at_b);
-                for &(o, ob) in &n.out {
-                    if o == e {
-                        continue;
-                    }
-                    let od = &edges[o as usize];
-                    let c = dot(d, leaving(od, ob));
-                    if c < -0.87 {
-                        continue;
-                    }
-                    let sin = (1.0 - c * c).max(0.0).sqrt().max(0.45);
-                    let m = (od.class.half() + ed.class.half() * c.abs()) / sin;
-                    mouth = mouth.max(m);
-                    t = t.max(m + ed.class.kerb_radius().min(od.class.kerb_radius()).max(2.0));
-                }
-            }
-            let t = t.min(ed.len * 0.45);
-            let mouth = mouth.min(t);
-            if at_b {
-                trims[e as usize][1] = t;
-                trims[e as usize][3] = mouth;
-            } else {
-                trims[e as usize][0] = t;
-                trims[e as usize][2] = mouth;
-            }
-        }
-    }
-    for (e, t) in edges.iter_mut().zip(trims) {
-        e.ta = t[0];
-        e.tb = t[1];
-        e.ma = t[2];
-        e.mb = t[3];
-    }
     (nodes, edges)
+}
+
+/// The way an edge leaves its end (`at_b`: its b end), over its first few metres.
+fn leaving(e: &Edge, at_b: bool) -> P {
+    let s = (e.len * 0.5).min(8.0);
+    if at_b { unit(sub(e.at(e.len - s).0, e.pts[e.pts.len() - 1])) } else { unit(sub(e.at(s).0, e.pts[0])) }
 }
