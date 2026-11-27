@@ -154,6 +154,29 @@ pub struct Ai {
     pub(crate) wait: f32,
 }
 
+/// A car driven by the AI as it is at the start of its step (`Sim::car_ai`): where, which way,
+/// how fast forward, what it is.
+struct AiCar {
+    x: f32,
+    z: f32,
+    h: f32,
+    vf: f32,
+    kind: CarKind,
+}
+
+/// What an AI driver does with the controls this step, and what else it decided: the police get
+/// out, the gang get out, back off what it is stuck on, and (a trap) the pace held.
+#[derive(Default)]
+struct Pedals {
+    throttle: f32,
+    steer: f32,
+    hb: bool,
+    deploy: bool,
+    gang_out: bool,
+    back_off: bool,
+    pace: f32,
+}
+
 #[derive(Default)]
 pub struct Car {
     pub(crate) id: u32,
@@ -495,284 +518,18 @@ impl Sim {
             return;
         }
         let Some(mut ai) = self.cars[i].ai.take() else { return };
-        let (cx, cz, ch, vf, kind) = {
+        let me = {
             let c = &self.cars[i];
-            (c.x, c.z, c.h, c.fwd(), c.kind)
+            AiCar { x: c.x, z: c.z, h: c.h, vf: c.fwd(), kind: c.kind }
         };
-        let sp = kind.spec();
-        let (px, pz) = (self.player.x, self.player.z);
-        let (mut throttle, mut steer, mut hb) = (0.0f32, 0.0f32, false);
-        let mut deploy = false;
-        let mut back_off = false;
-        // the speed a trap's driver holds the horse to
-        let mut pace = 0.0f32;
+        let vf = me.vf;
         ai.panic -= dt;
         ai.ignore -= dt;
 
         // GANG HOOK: one of Mallone's motors chases whatever the police heat
         let gang = self.gang.motor(self.cars[i].id) == 1;
-        let mut gang_out = false;
         let chase = ai.chase && (self.heat.level > 0 || gang) && !self.player.dead;
-        if chase {
-            let (dx, dz) = (px - cx, pz - cz);
-            let d = dx.hypot(dz);
-            ai.los_t -= dt;
-            if ai.los_t <= 0.0 {
-                ai.los_t = 0.25;
-                ai.see = d < 140.0 && !self.world.los_blocked(cx, cz, px, pz);
-            }
-            if ai.see && d < 110.0 && !gang {
-                self.heat.seen = true;
-            }
-            let ps = self.player.vx.hypot(self.player.vz);
-            if gang && ai.see && d < 48.0 {
-                // GANG HOOK: close and in sight, it boxes him in rather than ramming him
-                ai.direct = true;
-                let (t, s, h, out) = self.gang_drive(i);
-                (throttle, steer, hb, gang_out) = (t, s, h, out);
-            } else if ai.see && d < 55.0 && !gang {
-                ai.direct = true;
-                let lead = (d / 40.0).min(1.0) * 0.6;
-                let (tx, tz) = (px + self.player.vx * lead, pz + self.player.vz * lead);
-                let err = wrap_angle((tx - cx).atan2(tz - cz) - ch);
-                steer = (err * 2.5).clamp(-1.0, 1.0);
-                let foot_cops = self.humans.iter().filter(|h| h.kind != HKind::Ped && !h.dead).count();
-                if ps < 4.0 && d < 15.0 {
-                    throttle = if vf > 1.0 { -1.0 } else { 0.0 };
-                    if vf.abs() < 2.5 && foot_cops < 12 {
-                        deploy = true;
-                    }
-                } else {
-                    throttle = if err.abs() > 1.2 && vf > 10.0 { -0.5 } else { 1.0 };
-                    hb = err.abs() > 0.9 && vf > 14.0;
-                }
-            } else {
-                if ai.direct {
-                    ai.direct = false;
-                    let (ni, nj) = nearest_node(cx, cz);
-                    ai.fi = ni;
-                    ai.fj = nj;
-                    ai.ti = ni;
-                    ai.tj = nj;
-                    let t = self.pick_next(&ai, true);
-                    ai.ti = t.0;
-                    ai.tj = t.1;
-                    let n = self.pick_next(&ai, true);
-                    ai.ni = n.0;
-                    ai.nj = n.1;
-                }
-                ai.replan -= dt;
-                let (mut err, mut s, mut l) = Self::lane_steer(cx, cz, ch, vf, &ai);
-                if s > l - 9.0 {
-                    ai.fi = ai.ti;
-                    ai.fj = ai.tj;
-                    ai.ti = ai.ni;
-                    ai.tj = ai.nj;
-                    let n = self.pick_next(&ai, true);
-                    ai.ni = n.0;
-                    ai.nj = n.1;
-                    (err, s, l) = Self::lane_steer(cx, cz, ch, vf, &ai);
-                } else if ai.replan <= 0.0 && s < l - 30.0 {
-                    ai.replan = 0.4;
-                    let n = self.pick_next(&ai, true);
-                    ai.ni = n.0;
-                    ai.nj = n.1;
-                }
-                steer = (err * 2.2).clamp(-1.0, 1.0);
-                let turning = (ai.ti - ai.fi, ai.tj - ai.fj) != (ai.ni - ai.ti, ai.nj - ai.tj);
-                let mut tgt = sp.max * 0.9;
-                if turning && s > l - 34.0 {
-                    tgt = 9.5;
-                }
-                if err.abs() > 0.45 {
-                    tgt = tgt.min(9.0);
-                }
-                throttle = if vf < tgt { 1.0 } else if vf > tgt + 3.0 { -0.8 } else { 0.0 };
-            }
-            if !gang && self.heat.level >= 3 && ai.see && d < 34.0 {
-                ai.fire_cd -= dt;
-                if ai.fire_cd <= 0.0 {
-                    ai.fire_cd = 0.7 + self.rngs.police.range(0.0, 0.6);
-                    self.cop_shoot(v3(cx, ground_y(cx, cz) + 1.3, cz), d, 0.5, 6.0);
-                }
-            }
-        } else {
-            let (mut err, mut s, mut l) = Self::lane_steer(cx, cz, ch, vf, &ai);
-            if s > l - 9.0 {
-                ai.fi = ai.ti;
-                ai.fj = ai.tj;
-                ai.ti = ai.ni;
-                ai.tj = ai.nj;
-                // the bus goes where its route goes; anyone else chooses a turning
-                let n = match ai.bus {
-                    Some(k) => {
-                        let (k2, n) = crate::bus::bus_next(k);
-                        ai.bus = Some(k2);
-                        ai.wait = 0.0;
-                        n
-                    }
-                    // DRIVEN HOOK: somebody taking the player somewhere goes the shortest way
-                    None => match self.driven_next(i, &ai) {
-                        Some(n) => n,
-                        None => self.pick_next_to(&ai, false, kind == CarKind::Trap),
-                    },
-                };
-                ai.ni = n.0;
-                ai.nj = n.1;
-                (err, s, l) = Self::lane_steer(cx, cz, ch, vf, &ai);
-            }
-            steer = (err * 2.2).clamp(-1.0, 1.0);
-            let panic = ai.panic > 0.0;
-            let trap = kind == CarKind::Trap;
-            // (a frightened driver hurries, a good bit over what the road is driven at, but still
-            // drives: slows for the turn, brakes for what is in front and gives way. Racing off
-            // at 24 m/s past everything, one car shunted at a junction ran into the next and the
-            // pile-up spread down the street: `sim::traffic_tests`)
-            let mut tgt: f32 = if trap {
-                if panic { TRAP_CANTER } else { TRAP_TROT }
-            } else if panic {
-                (graph::cruise(&ai) + PANIC_HURRY).min(PANIC_MAX)
-            } else {
-                graph::cruise(&ai)
-            };
-            if err.abs() > 0.35 {
-                tgt = tgt.min(if trap { 2.6 } else { 6.0 });
-            }
-            if s > l - 24.0 {
-                tgt = tgt.min(if trap { 3.4 } else if panic { 9.0 } else { 7.5 });
-            }
-            // the bus pulls up at its stop on the way in to a junction, and stands a while
-            let mut halt = false;
-            if let Some(st) = ai.bus.filter(|_| !panic).and_then(crate::bus::bus_stop_at) {
-                if ai.wait < crate::bus::BUS_WAIT && s > st.s - 34.0 && s < st.s + 6.0 {
-                    if s > st.s - 3.0 {
-                        halt = true;
-                        ai.wait = if vf.abs() < 0.6 { ai.wait + dt } else { ai.wait.max(0.01) };
-                    } else {
-                        tgt = tgt.min(if s > st.s - 14.0 { 3.0 } else { 6.0 });
-                    }
-                }
-            }
-            // a red light or a level crossing closing: it slows to stop at the line, and stands
-            // there (with the handbrake, as `halt` does: it is not held up by anything, so it
-            // never loses patience and pushes on past the lights)
-            if !panic {
-                if let Some(line) = self.stop_line(&ai, s, vf) {
-                    let room = line - s;
-                    if room < 1.0 {
-                        halt = true;
-                    } else if room < 60.0 {
-                        tgt = tgt.min((6.0 * (room - 0.8)).max(0.0).sqrt());
-                    }
-                }
-            }
-            let mut blocked = false;
-            // (held up by a car right in front of it rather than by a person or the give-way:
-            // one that nobody is driving, or one that it is in the way of in turn, and that one
-            // the newer of the two, so that only one of them backs off)
-            let mut stuck_on = false;
-            // (after waiting a while it pushes on past whatever holds it up, as drivers do at a
-            // jammed junction: it no longer gives way, and edges past what is moving about in
-            // front of it at a crawl. But it never drives into anything right in front of it, a
-            // car or a person: pushing on at whatever speed past every car the traffic was
-            // driving, it ran into the car it had been waiting behind (`sim::traffic_tests`))
-            {
-                let pushy = ai.ignore > 0.0;
-                if pushy {
-                    tgt = tgt.min(PUSH_CRAWL);
-                }
-                let (fx, fz) = (ch.sin(), ch.cos());
-                // (measured from the middle: a bus looks as far past its own nose as a van does;
-                // pushing on, only as far as just past its nose)
-                let reach = if pushy {
-                    sp.len * 0.5 + 1.6
-                } else {
-                    5.5 + vf.max(0.0) * 0.9 + if trap { 1.5 } else { 0.0 } + (sp.len - 4.8).max(0.0) * 0.5
-                };
-                let check = |ox: f32, oz: f32| {
-                    let (rx, rz) = (ox - cx, oz - cz);
-                    let ahead = rx * fx + rz * fz;
-                    let lat = -rx * fz + rz * fx;
-                    ahead > 0.5 && ahead < reach && lat.abs() < 1.8
-                };
-                // a vehicle is as long as it is: its nose (a trap's horse), middle and tail
-                let in_way = |o: &Car| {
-                    let half = o.kind.spec().len * 0.5 - 0.3;
-                    [0.0, half, -half].iter().any(|f| {
-                        let (x, z) = o.local(0.0, *f);
-                        check(x, z)
-                    })
-                };
-                // (V29, and the Quarry branch's Garnet Street Mini: a car left at the kerb square in
-                // its way stops it even when pushing on, as every car does: pushing on, cars once
-                // drove into them)
-                for (k, o) in self.cars.iter().enumerate() {
-                    if k != i && in_way(o) {
-                        // something slower going the same way (a trap, as often as not): sit
-                        // behind it at its pace instead of braking and surging
-                        let gap = (o.x - cx) * fx + (o.z - cz) * fz - o.kind.spec().len * 0.5 - sp.len * 0.5;
-                        let lead = o.vx * fx + o.vz * fz;
-                        if gap > 2.2 && lead > 1.0 {
-                            tgt = tgt.min(lead * if gap > 5.0 { 1.05 } else { 0.9 });
-                            continue;
-                        }
-                        blocked = true;
-                        let mutual = graph::in_front_of(o, &self.cars[i]);
-                        stuck_on = o.driver != Driver::Ai || mutual && o.id < self.cars[i].id;
-                        break;
-                    }
-                }
-                if !blocked {
-                    blocked = self.humans.iter().any(|h| !h.dead && check(h.x, h.z)) || (self.player.car.is_none() && check(px, pz)) || self.stray_in(check);
-                }
-                if !pushy {
-                    blocked |= self.gives_way(i, &ai);
-                }
-            }
-            // steer off the cars left at the kerb rather than brush them (`sim/parking.rs`)
-            if !trap {
-                let (fx, fz) = (ch.sin(), ch.cos());
-                let me = self.cars[i].rad;
-                let mut nudge = 0.0f32;
-                for o in self.cars.iter().filter(|o| o.asleep) {
-                    let (rx, rz) = (o.x - cx, o.z - cz);
-                    if rx.abs() > 12.0 || rz.abs() > 12.0 {
-                        continue;
-                    }
-                    let (ahead, lat) = (rx * fx + rz * fz, -rx * fz + rz * fx);
-                    let room = o.rad + me + 0.45;
-                    if ahead > -(o.off + 2.0) && ahead < 9.0 && lat.abs() > 0.6 && lat.abs() < room {
-                        // (lat > 0: it is on the right; a positive steer turns left)
-                        nudge += lat.signum() * (room - lat.abs());
-                    }
-                }
-                steer = (steer + nudge.clamp(-0.6, 0.6) * 1.5).clamp(-1.0, 1.0);
-            }
-            // DRIVEN HOOK: there: it pulls up
-            if self.driven_halt(i) {
-                halt = true;
-            }
-            if blocked {
-                ai.blocked_t += dt;
-                if ai.blocked_t > 6.0 {
-                    ai.blocked_t = 0.0;
-                    ai.ignore = 2.5;
-                    // nose to nose with a car that will not move (two turned round at a dead
-                    // end, two met across a junction, one left stood across the way): it backs
-                    // off a little to get round it
-                    back_off = stuck_on;
-                }
-                throttle = if vf > 0.5 { -1.0 } else { 0.0 };
-            } else {
-                ai.blocked_t = 0.0;
-                throttle = if trap || vf < tgt { 0.7 } else if vf > tgt + 2.0 { -0.4 } else { 0.0 };
-                pace = tgt;
-                if halt {
-                    throttle = if vf > 0.4 { -1.0 } else { 0.0 };
-                    hb = vf.abs() < 0.6;
-                }
-            }
-        }
+        let Pedals { mut throttle, mut steer, mut hb, deploy, gang_out, back_off, pace } = if chase { self.car_chase(i, &mut ai, &me, gang, dt) } else { self.car_traffic(i, &mut ai, &me, dt) };
 
         if deploy {
             self.cars[i].ai = Some(ai);
@@ -817,6 +574,299 @@ impl Sim {
             c.pace = pace;
         }
         c.ai = Some(ai);
+    }
+
+    /// A police car (or one of Mallone's motors) after him: at him direct when it sees him close,
+    /// else along the roads; at the third level of heat the police shoot from it.
+    fn car_chase(&mut self, i: usize, ai: &mut Ai, me: &AiCar, gang: bool, dt: f32) -> Pedals {
+        let (cx, cz, ch, vf) = (me.x, me.z, me.h, me.vf);
+        let sp = me.kind.spec();
+        let (px, pz) = (self.player.x, self.player.z);
+        let mut out = Pedals::default();
+        let (dx, dz) = (px - cx, pz - cz);
+        let d = dx.hypot(dz);
+        ai.los_t -= dt;
+        if ai.los_t <= 0.0 {
+            ai.los_t = 0.25;
+            ai.see = d < 140.0 && !self.world.los_blocked(cx, cz, px, pz);
+        }
+        if ai.see && d < 110.0 && !gang {
+            self.heat.seen = true;
+        }
+        let ps = self.player.vx.hypot(self.player.vz);
+        if gang && ai.see && d < 48.0 {
+            // GANG HOOK: close and in sight, it boxes him in rather than ramming him
+            ai.direct = true;
+            let (t, s, h, o) = self.gang_drive(i);
+            (out.throttle, out.steer, out.hb, out.gang_out) = (t, s, h, o);
+        } else if ai.see && d < 55.0 && !gang {
+            ai.direct = true;
+            let lead = (d / 40.0).min(1.0) * 0.6;
+            let (tx, tz) = (px + self.player.vx * lead, pz + self.player.vz * lead);
+            let err = wrap_angle((tx - cx).atan2(tz - cz) - ch);
+            out.steer = (err * 2.5).clamp(-1.0, 1.0);
+            let foot_cops = self.humans.iter().filter(|h| h.kind != HKind::Ped && !h.dead).count();
+            if ps < 4.0 && d < 15.0 {
+                out.throttle = if vf > 1.0 { -1.0 } else { 0.0 };
+                if vf.abs() < 2.5 && foot_cops < 12 {
+                    out.deploy = true;
+                }
+            } else {
+                out.throttle = if err.abs() > 1.2 && vf > 10.0 { -0.5 } else { 1.0 };
+                out.hb = err.abs() > 0.9 && vf > 14.0;
+            }
+        } else {
+            if ai.direct {
+                ai.direct = false;
+                let (ni, nj) = nearest_node(cx, cz);
+                ai.fi = ni;
+                ai.fj = nj;
+                ai.ti = ni;
+                ai.tj = nj;
+                let t = self.pick_next(ai, true);
+                ai.ti = t.0;
+                ai.tj = t.1;
+                let n = self.pick_next(ai, true);
+                ai.ni = n.0;
+                ai.nj = n.1;
+            }
+            ai.replan -= dt;
+            let (mut err, mut s, mut l) = Self::lane_steer(cx, cz, ch, vf, ai);
+            if s > l - 9.0 {
+                ai.fi = ai.ti;
+                ai.fj = ai.tj;
+                ai.ti = ai.ni;
+                ai.tj = ai.nj;
+                let n = self.pick_next(ai, true);
+                ai.ni = n.0;
+                ai.nj = n.1;
+                (err, s, l) = Self::lane_steer(cx, cz, ch, vf, ai);
+            } else if ai.replan <= 0.0 && s < l - 30.0 {
+                ai.replan = 0.4;
+                let n = self.pick_next(ai, true);
+                ai.ni = n.0;
+                ai.nj = n.1;
+            }
+            out.steer = (err * 2.2).clamp(-1.0, 1.0);
+            let turning = (ai.ti - ai.fi, ai.tj - ai.fj) != (ai.ni - ai.ti, ai.nj - ai.tj);
+            let mut tgt = sp.max * 0.9;
+            if turning && s > l - 34.0 {
+                tgt = 9.5;
+            }
+            if err.abs() > 0.45 {
+                tgt = tgt.min(9.0);
+            }
+            out.throttle = if vf < tgt { 1.0 } else if vf > tgt + 3.0 { -0.8 } else { 0.0 };
+        }
+        if !gang && self.heat.level >= 3 && ai.see && d < 34.0 {
+            ai.fire_cd -= dt;
+            if ai.fire_cd <= 0.0 {
+                ai.fire_cd = 0.7 + self.rngs.police.range(0.0, 0.6);
+                self.cop_shoot(v3(cx, ground_y(cx, cz) + 1.3, cz), d, 0.5, 6.0);
+            }
+        }
+        out
+    }
+
+    /// A car (a trap, the bus) in the traffic: along its lane, choosing its turnings, at the
+    /// road's pace or a frightened driver's, stopping at the bus stop, the lights and the line,
+    /// held up by what is in front of it and steering off the parked cars.
+    fn car_traffic(&mut self, i: usize, ai: &mut Ai, me: &AiCar, dt: f32) -> Pedals {
+        let (cx, cz, ch, vf, kind) = (me.x, me.z, me.h, me.vf, me.kind);
+        let mut out = Pedals::default();
+        let (mut err, mut s, mut l) = Self::lane_steer(cx, cz, ch, vf, ai);
+        if s > l - 9.0 {
+            ai.fi = ai.ti;
+            ai.fj = ai.tj;
+            ai.ti = ai.ni;
+            ai.tj = ai.nj;
+            // the bus goes where its route goes; anyone else chooses a turning
+            let n = match ai.bus {
+                Some(k) => {
+                    let (k2, n) = crate::bus::bus_next(k);
+                    ai.bus = Some(k2);
+                    ai.wait = 0.0;
+                    n
+                }
+                // DRIVEN HOOK: somebody taking the player somewhere goes the shortest way
+                None => match self.driven_next(i, ai) {
+                    Some(n) => n,
+                    None => self.pick_next_to(ai, false, kind == CarKind::Trap),
+                },
+            };
+            ai.ni = n.0;
+            ai.nj = n.1;
+            (err, s, l) = Self::lane_steer(cx, cz, ch, vf, ai);
+        }
+        out.steer = (err * 2.2).clamp(-1.0, 1.0);
+        let panic = ai.panic > 0.0;
+        let trap = kind == CarKind::Trap;
+        // (a frightened driver hurries, a good bit over what the road is driven at, but still
+        // drives: slows for the turn, brakes for what is in front and gives way. Racing off
+        // at 24 m/s past everything, one car shunted at a junction ran into the next and the
+        // pile-up spread down the street: `sim::traffic_tests`)
+        let mut tgt: f32 = if trap {
+            if panic { TRAP_CANTER } else { TRAP_TROT }
+        } else if panic {
+            (graph::cruise(ai) + PANIC_HURRY).min(PANIC_MAX)
+        } else {
+            graph::cruise(ai)
+        };
+        if err.abs() > 0.35 {
+            tgt = tgt.min(if trap { 2.6 } else { 6.0 });
+        }
+        if s > l - 24.0 {
+            tgt = tgt.min(if trap { 3.4 } else if panic { 9.0 } else { 7.5 });
+        }
+        // the bus pulls up at its stop on the way in to a junction, and stands a while
+        let mut halt = false;
+        if let Some(st) = ai.bus.filter(|_| !panic).and_then(crate::bus::bus_stop_at) {
+            if ai.wait < crate::bus::BUS_WAIT && s > st.s - 34.0 && s < st.s + 6.0 {
+                if s > st.s - 3.0 {
+                    halt = true;
+                    ai.wait = if vf.abs() < 0.6 { ai.wait + dt } else { ai.wait.max(0.01) };
+                } else {
+                    tgt = tgt.min(if s > st.s - 14.0 { 3.0 } else { 6.0 });
+                }
+            }
+        }
+        // a red light or a level crossing closing: it slows to stop at the line, and stands
+        // there (with the handbrake, as `halt` does: it is not held up by anything, so it
+        // never loses patience and pushes on past the lights)
+        if !panic {
+            if let Some(line) = self.stop_line(ai, s, vf) {
+                let room = line - s;
+                if room < 1.0 {
+                    halt = true;
+                } else if room < 60.0 {
+                    tgt = tgt.min((6.0 * (room - 0.8)).max(0.0).sqrt());
+                }
+            }
+        }
+        let (blocked, stuck_on) = self.car_held_up(i, ai, me, &mut tgt);
+        // steer off the cars left at the kerb rather than brush them (`sim/parking.rs`)
+        if !trap {
+            out.steer = (out.steer + self.kerb_nudge(i, me).clamp(-0.6, 0.6) * 1.5).clamp(-1.0, 1.0);
+        }
+        // DRIVEN HOOK: there: it pulls up
+        if self.driven_halt(i) {
+            halt = true;
+        }
+        if blocked {
+            ai.blocked_t += dt;
+            if ai.blocked_t > 6.0 {
+                ai.blocked_t = 0.0;
+                ai.ignore = 2.5;
+                // nose to nose with a car that will not move (two turned round at a dead
+                // end, two met across a junction, one left stood across the way): it backs
+                // off a little to get round it
+                out.back_off = stuck_on;
+            }
+            out.throttle = if vf > 0.5 { -1.0 } else { 0.0 };
+        } else {
+            ai.blocked_t = 0.0;
+            out.throttle = if trap || vf < tgt { 0.7 } else if vf > tgt + 2.0 { -0.4 } else { 0.0 };
+            out.pace = tgt;
+            if halt {
+                out.throttle = if vf > 0.4 { -1.0 } else { 0.0 };
+                out.hb = vf.abs() < 0.6;
+            }
+        }
+        out
+    }
+
+    /// Is a car in the traffic held up by what is in front of it (a vehicle, a person, him, a dog,
+    /// or the give-way), and is it held up by a car right in front of it rather than by a person
+    /// or the give-way: one that nobody is driving, or one that it is in the way of in turn, and
+    /// that one the newer of the two, so that only one of them backs off. Something slower going
+    /// the same way slows `tgt` to its pace instead.
+    ///
+    /// (After waiting a while it pushes on past whatever holds it up, as drivers do at a jammed
+    /// junction: it no longer gives way, and edges past what is moving about in front of it at a
+    /// crawl. But it never drives into anything right in front of it, a car or a person: pushing
+    /// on at whatever speed past every car the traffic was driving, it ran into the car it had
+    /// been waiting behind (`sim::traffic_tests`).)
+    fn car_held_up(&self, i: usize, ai: &Ai, me: &AiCar, tgt: &mut f32) -> (bool, bool) {
+        let (cx, cz, ch, vf) = (me.x, me.z, me.h, me.vf);
+        let sp = me.kind.spec();
+        let trap = me.kind == CarKind::Trap;
+        let (px, pz) = (self.player.x, self.player.z);
+        let mut blocked = false;
+        let mut stuck_on = false;
+        let pushy = ai.ignore > 0.0;
+        if pushy {
+            *tgt = tgt.min(PUSH_CRAWL);
+        }
+        let (fx, fz) = (ch.sin(), ch.cos());
+        // (measured from the middle: a bus looks as far past its own nose as a van does;
+        // pushing on, only as far as just past its nose)
+        let reach = if pushy {
+            sp.len * 0.5 + 1.6
+        } else {
+            5.5 + vf.max(0.0) * 0.9 + if trap { 1.5 } else { 0.0 } + (sp.len - 4.8).max(0.0) * 0.5
+        };
+        let check = |ox: f32, oz: f32| {
+            let (rx, rz) = (ox - cx, oz - cz);
+            let ahead = rx * fx + rz * fz;
+            let lat = -rx * fz + rz * fx;
+            ahead > 0.5 && ahead < reach && lat.abs() < 1.8
+        };
+        // a vehicle is as long as it is: its nose (a trap's horse), middle and tail
+        let in_way = |o: &Car| {
+            let half = o.kind.spec().len * 0.5 - 0.3;
+            [0.0, half, -half].iter().any(|f| {
+                let (x, z) = o.local(0.0, *f);
+                check(x, z)
+            })
+        };
+        // (V29, and the Quarry branch's Garnet Street Mini: a car left at the kerb square in
+        // its way stops it even when pushing on, as every car does: pushing on, cars once
+        // drove into them)
+        for (k, o) in self.cars.iter().enumerate() {
+            if k != i && in_way(o) {
+                // something slower going the same way (a trap, as often as not): sit
+                // behind it at its pace instead of braking and surging
+                let gap = (o.x - cx) * fx + (o.z - cz) * fz - o.kind.spec().len * 0.5 - sp.len * 0.5;
+                let lead = o.vx * fx + o.vz * fz;
+                if gap > 2.2 && lead > 1.0 {
+                    *tgt = tgt.min(lead * if gap > 5.0 { 1.05 } else { 0.9 });
+                    continue;
+                }
+                blocked = true;
+                let mutual = graph::in_front_of(o, &self.cars[i]);
+                stuck_on = o.driver != Driver::Ai || mutual && o.id < self.cars[i].id;
+                break;
+            }
+        }
+        if !blocked {
+            blocked = self.humans.iter().any(|h| !h.dead && check(h.x, h.z)) || (self.player.car.is_none() && check(px, pz)) || self.stray_in(check);
+        }
+        if !pushy {
+            blocked |= self.gives_way(i, ai);
+        }
+        (blocked, stuck_on)
+    }
+
+    /// How far a car in the traffic steers off the cars left at the kerb ahead of it rather than
+    /// brush them (`sim/parking.rs`): a positive nudge turns it left.
+    fn kerb_nudge(&self, i: usize, me: &AiCar) -> f32 {
+        let (cx, cz, ch) = (me.x, me.z, me.h);
+        let (fx, fz) = (ch.sin(), ch.cos());
+        let mine = self.cars[i].rad;
+        let mut nudge = 0.0f32;
+        for o in self.cars.iter().filter(|o| o.asleep) {
+            let (rx, rz) = (o.x - cx, o.z - cz);
+            if rx.abs() > 12.0 || rz.abs() > 12.0 {
+                continue;
+            }
+            let (ahead, lat) = (rx * fx + rz * fz, -rx * fz + rz * fx);
+            let room = o.rad + mine + 0.45;
+            if ahead > -(o.off + 2.0) && ahead < 9.0 && lat.abs() > 0.6 && lat.abs() < room {
+                // (lat > 0: it is on the right; a positive steer turns left)
+                nudge += lat.signum() * (room - lat.abs());
+            }
+        }
+        nudge
     }
 
     pub(super) fn car_physics(&mut self, i: usize, dt: f32) {

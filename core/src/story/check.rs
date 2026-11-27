@@ -331,436 +331,19 @@ pub fn check(story: &Story) -> Report {
     let mut needed = vec![];
     let flags = flags_set(story);
 
-    for w in &story.words {
-        if w.spelling.is_empty() || w.meaning.is_empty() || w.respell.is_empty() {
-            c.err("story/words.txt", w.line, format!("\"{}\" needs a spelling, a meaning and a respelling", w.id));
-        }
-    }
-    for k in &story.cast {
-        if !k.colour.starts_with('#') || k.colour.len() != 7 {
-            c.err("story/cast.txt", k.line, format!("colour \"{}\" is #rrggbb", k.colour));
-        }
-    }
-    if story.cast("ladjo").is_none() || story.cast("narrator").is_none() {
-        c.err("story/cast.txt", 1, "the cast must have `ladjo` (the player) and `narrator`");
-    }
-
+    check_words(&mut c);
+    check_cast_list(&mut c);
     let mut ids: BTreeMap<String, usize> = BTreeMap::new();
     for (si, sc) in story.scenes.iter().enumerate() {
-        let f = sc.file.clone();
-        let f = f.as_str();
-        if let Some(prev) = ids.insert(sc.id.clone(), si) {
-            c.err(f, sc.line, format!("scene id \"{}\" is also used by {}", sc.id, story.scenes[prev].file));
-        }
-        let stem = f.rsplit('/').next().unwrap_or(f).trim_end_matches(".txt");
-        if stem != sc.id {
-            c.err(f, sc.line, format!("the scene id \"{}\" must match the file name \"{}\"", sc.id, stem));
-        }
-        if sc.title.is_empty() {
-            c.err(f, sc.line, "the scene has no title");
-        }
-        c.text(f, sc.title_line, &sc.title, true);
-        for (need, line) in &sc.needs {
-            match need {
-                Need::Scene(id) => match story.scene_index(id) {
-                    None => c.err(f, *line, format!("needs the scene \"{}\", which does not exist", id)),
-                    Some(j) if j >= si => c.err(f, *line, format!("needs \"{}\", which comes later in the story (or is this scene)", id)),
-                    _ => {}
-                },
-                Need::Flag(fl) if !flags.contains(fl) => c.err(f, *line, format!("needs the flag \"{}\", which no scene sets", fl)),
-                _ => {}
-            }
-        }
-        if let Some(m) = &sc.music {
-            if story.cue(m).is_none() {
-                c.err(f, sc.line, format!("unknown music cue \"{}\"", m));
-            }
-        }
-        if let Some((who, line)) = &sc.play {
-            c.playable(f, *line, who);
-        }
-        match &sc.start {
-            Some(Start::At(m) | Start::Teleport(m)) if sc.mark(m).is_none() => c.err(f, sc.line, format!("start: unknown mark \"{}\"", m)),
-            None if !sc.barks => c.err(f, sc.line, "the scene needs a `start <mark>` line"),
-            _ => {}
-        }
-
-        // places and marks
-        let mut aliases = BTreeSet::new();
-        for p in &sc.places {
-            if !aliases.insert(p.alias.clone()) {
-                c.err(f, p.line, format!("the place alias \"{}\" is used twice", p.alias));
-            }
-            if !place_known(&p.name, &net) {
-                match &p.fallback {
-                    Some(fb) if place_known(fb, &known) => needed.push(Needed { scene: sc.id.clone(), name: p.name.clone(), fallback: fb.clone(), missing_in: "network".into() }),
-                    Some(fb) => c.err(f, p.line, format!("the fallback place \"{}\" is not on the map either", fb)),
-                    None => c.err(f, p.line, format!("unknown place \"{}\": use a place name from core/map/network.txt or give it a `fallback \"<place>\"`", p.name)),
-                }
-            }
-        }
-        let mut marks = BTreeSet::new();
-        for m in &sc.marks {
-            if !marks.insert(m.id.clone()) {
-                c.err(f, m.line, format!("the mark \"{}\" is defined twice", m.id));
-            }
-            if sc.place(&m.place).is_none() {
-                c.err(f, m.line, format!("the mark \"{}\" is on \"{}\", which is not a `place` of this scene", m.id, m.place));
-            }
-        }
-
-        // cast and vehicles
-        for v in &sc.vehicles {
-            if !["hatch", "mini", "sedan", "sports", "jeep", "van", "police", "swat", "trap", "bus"].contains(&v.kind.as_str()) {
-                c.err(f, v.line, format!("unknown vehicle kind \"{}\"", v.kind));
-            }
-            if sc.mark(&v.mark).is_none() {
-                c.err(f, v.line, format!("unknown mark \"{}\"", v.mark));
-            }
-            c.face(sc, v.line, &v.face);
-        }
-        for pr in &sc.props {
-            if !PROP_KINDS.contains(&pr.kind.as_str()) {
-                c.err(f, pr.line, format!("unknown prop kind \"{}\" ({})", pr.kind, PROP_KINDS.join(" ")));
-            }
-            if sc.mark(&pr.mark).is_none() {
-                c.err(f, pr.line, format!("unknown mark \"{}\"", pr.mark));
-            }
-            c.face(sc, pr.line, &pr.face);
-        }
-        if let Some((m, line)) = &sc.backdrop {
-            if sc.mark(m).is_none() {
-                c.err(f, *line, format!("unknown mark \"{}\"", m));
-            }
-            if !sc.stages.iter().any(|st| matches!(st.verb, Verb::Fight { .. } | Verb::Bout { .. })) {
-                c.warn(f, *line, "`backdrop` is for a scene's fight, and this scene has none".to_string());
-            }
-        }
-        for (m, r, _, line) in &sc.clear {
-            if sc.mark(m).is_none() {
-                c.err(f, *line, format!("unknown mark \"{}\"", m));
-            }
-            if !(*r > 0.0 && *r <= 400.0) {
-                c.err(f, *line, format!("`clear` wants a mark and a radius in metres (0 to 400), not {}", r));
-            }
-        }
-        for p in &sc.cast {
-            match story.cast(&p.cast) {
-                None => c.err(f, p.line, format!("unknown character \"{}\" (story/cast.txt)", p.cast)),
-                Some(k) if k.look == Look::None => c.err(f, p.line, format!("\"{}\" is heard, not seen: it cannot stand on a mark", p.cast)),
-                _ => {}
-            }
-            if sc.mark(&p.mark).is_none() {
-                c.err(f, p.line, format!("unknown mark \"{}\"", p.mark));
-            }
-            if !GESTURES.contains(&p.gesture.as_str()) {
-                c.err(f, p.line, format!("unknown gesture \"{}\" ({})", p.gesture, GESTURES.join(" ")));
-            }
-            if !HANDS.contains(&p.hand.as_str()) {
-                c.err(f, p.line, format!("unknown hand pose \"{}\" ({})", p.hand, HANDS.join(" ")));
-            }
-            if EXPRESSIONS.contains(&p.mark.as_str()) || EXPRESSIONS.contains(&p.cast.as_str()) {
-                c.err(f, p.line, format!("\"{}\" is the name of an expression: `face` could not tell it from one", p.mark));
-            }
-            c.face(sc, p.line, &p.face);
-            if let Some(v) = &p.on {
-                if p.cast != "ladjo" && p.cast != sc.me() {
-                    c.err(f, p.line, "only the player (Ladjo, or whom the scene is played as) can be sat on a vehicle (`on`)");
-                }
-                if !sc.vehicles.iter().any(|x| &x.id == v) {
-                    c.err(f, p.line, format!("unknown vehicle \"{}\"", v));
-                }
-            }
-        }
-
-        // dialogue
-        let mut keys: BTreeMap<String, usize> = BTreeMap::new();
-        let mut dids = BTreeSet::new();
-        for d in &sc.dialogues {
-            if !dids.insert(d.id.clone()) {
-                c.err(f, d.line, format!("the dialogue \"{}\" is defined twice", d.id));
-            }
-            if d.items.is_empty() {
-                c.err(f, d.line, format!("the dialogue \"{}\" has no lines", d.id));
-            }
-            for it in &d.items {
-                match it {
-                    DItem::Line(l) => {
-                        if let Some(prev) = keys.insert(l.key.clone(), l.line) {
-                            c.err(f, l.line, format!("the line key \"{}\" is also used on line {} (keys name the takes: they must be unique in a scene)", l.key, prev));
-                        }
-                        if !l.key.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_') {
-                            c.err(f, l.line, format!("line key \"{}\": letters, digits, - and _ only (it is part of a file name)", l.key));
-                        }
-                        if let Some(e) = l.expr.as_ref().filter(|e| !EXPRESSIONS.contains(&e.as_str())) {
-                            c.err(f, l.line, format!("unknown expression \"{}\" ({})", e, EXPRESSIONS.join(" ")));
-                        }
-                        if let Some(g) = l.gesture.as_ref().filter(|g| !GESTURES.contains(&g.as_str())) {
-                            c.err(f, l.line, format!("unknown gesture \"{}\" ({})", g, GESTURES.join(" ")));
-                        }
-                        match story.cast(&l.speaker) {
-                            None => c.err(f, l.line, format!("unknown speaker \"{}\" (story/cast.txt)", l.speaker)),
-                            Some(k) if k.look != Look::None => c.placed(sc, l.line, &l.speaker),
-                            _ => {}
-                        }
-                        if l.text.trim().is_empty() {
-                            c.err(f, l.line, "an empty line");
-                        }
-                        let narr = story.cast(&l.speaker).is_some_and(|k| k.look == Look::None);
-                        c.text(f, l.line, &l.text, narr);
-                        if let Some(Cond::Flag(fl) | Cond::Not(fl)) = &l.cond {
-                            if !flags.contains(fl) {
-                                c.err(f, l.line, format!("if: no scene sets the flag \"{}\"", fl));
-                            }
-                        }
-                        c.effects(sc, l.line, &l.then);
-                    }
-                    DItem::Choose { options, line, .. } => {
-                        if options.len() < 2 {
-                            c.err(f, *line, "a choice needs at least two options");
-                        }
-                        if options.len() > 4 {
-                            c.err(f, *line, "a choice has at most four options (keys 1-4)");
-                        }
-                        for o in options {
-                            c.text(f, o.line, &o.label, true);
-                            c.effects(sc, o.line, &o.then);
-                        }
-                    }
-                }
-            }
-        }
-
-        // cut scenes
-        let mut used_lines = BTreeSet::new();
-        for cut in &sc.cuts {
-            if cut.end <= 0.0 {
-                c.err(f, cut.line, format!("the timeline \"{}\" has no `<t> end` line", cut.id));
-                continue;
-            }
-            let mut shots: Vec<(f32, f32, usize)> = vec![];
-            for e in &cut.events {
-                if e.t < 0.0 || e.t > cut.end + 1e-3 {
-                    c.err(f, e.line, format!("at {}s, outside the timeline (0 to {}s)", e.t, cut.end));
-                }
-                match &e.ev {
-                    Ev::Shot(s) => {
-                        shots.push((e.t, e.t + s.dur, e.line));
-                        for on in &s.on {
-                            c.subject(sc, e.line, on);
-                        }
-                        if let Some(m) = &s.from {
-                            if sc.mark(m).is_none() {
-                                c.err(f, e.line, format!("unknown mark \"{}\"", m));
-                            }
-                        }
-                        if !(8.0..=400.0).contains(&s.lens) {
-                            c.err(f, e.line, "lens is a focal length in mm, 8 to 400");
-                        }
-                    }
-                    Ev::Move { cast, mark, .. } => {
-                        c.placed(sc, e.line, cast);
-                        if sc.mark(mark).is_none() {
-                            c.err(f, e.line, format!("unknown mark \"{}\"", mark));
-                        }
-                    }
-                    Ev::Face { cast, face } => {
-                        c.placed(sc, e.line, cast);
-                        c.face(sc, e.line, face);
-                    }
-                    Ev::Pose { cast, .. } => c.placed(sc, e.line, cast),
-                    Ev::Expr { cast, .. } => c.placed(sc, e.line, cast),
-                    Ev::Hand { cast, pose, side } => {
-                        c.placed(sc, e.line, cast);
-                        if !HANDS.contains(&pose.as_str()) {
-                            c.err(f, e.line, format!("unknown hand pose \"{}\" ({})", pose, HANDS.join(" ")));
-                        }
-                        if hand_sides(side).is_none() {
-                            c.err(f, e.line, format!("a hand line ends with left, right or nothing, not \"{}\"", side));
-                        }
-                    }
-                    Ev::Look { cast, at } => {
-                        c.placed(sc, e.line, cast);
-                        if at != "auto" && at != "ahead" {
-                            c.subject(sc, e.line, at);
-                        }
-                    }
-                    Ev::Gesture { cast, gesture } => {
-                        c.placed(sc, e.line, cast);
-                        if !GESTURES.contains(&gesture.as_str()) {
-                            c.err(f, e.line, format!("unknown gesture \"{}\" ({})", gesture, GESTURES.join(" ")));
-                        }
-                    }
-                    Ev::Line { key } => match sc.line_by_key(key) {
-                        None => c.err(f, e.line, format!("no line with the key \"{}\" in this scene's dialogues", key)),
-                        Some(_) => {
-                            used_lines.insert(key.clone());
-                        }
-                    },
-                    Ev::Music { cue } if cue != "stop" && story.cue(cue).is_none() => c.err(f, e.line, format!("unknown music cue \"{}\"", cue)),
-                    Ev::Title { a, b, .. } => {
-                        c.text(f, e.line, a, true);
-                        c.text(f, e.line, b, true);
-                    }
-                    // RECORD HOOK: the run's front pages and Abraham's answers (`record.rs`):
-                    // every answer a page may call for must be a line of the scene
-                    Ev::Gazette { n, secs } if !(1..=crate::record::MAX_PAGES).contains(n) || *secs <= 0.0 => {
-                        c.err(f, e.line, format!("gazette <n> <secs>: n is a page from 1 to {}, secs more than 0", crate::record::MAX_PAGES))
-                    }
-                    Ev::Answer { n } if !(1..=crate::record::MAX_PAGES).contains(n) => c.err(f, e.line, format!("answer <n>: n is a page from 1 to {}", crate::record::MAX_PAGES)),
-                    Ev::Answer { .. } => {
-                        for key in crate::record::ANSWER_KEYS {
-                            match sc.line_by_key(key) {
-                                None => c.err(f, e.line, format!("answer: the Gazette's pages may call for the line \"{}\", which this scene does not have (record::ANSWER_KEYS)", key)),
-                                Some(l) => {
-                                    if !l.then.is_empty() || l.cond.is_some() {
-                                        c.err(f, l.line, format!("the answer \"{}\" has an `if` or `then`: an answer is chosen by the run, not the story", key));
-                                    }
-                                    used_lines.insert(key.to_string());
-                                }
-                            }
-                        }
-                    }
-                    Ev::Drive { vehicle, from, to, .. } => {
-                        c.vehicle(sc, e.line, vehicle);
-                        for m in from.iter().chain(std::iter::once(to)) {
-                            if sc.mark(m).is_none() {
-                                c.err(f, e.line, format!("unknown mark \"{}\"", m));
-                            }
-                        }
-                    }
-                    Ev::Door { vehicle, .. } => c.vehicle(sc, e.line, vehicle),
-                    Ev::Do(fx) => c.effects(sc, e.line, fx),
-                    _ => {}
-                }
-            }
-            // the camera has to be somewhere all the way through: shots end to end, no gaps
-            shots.sort_by(|a, b| a.0.total_cmp(&b.0));
-            let mut at = 0.0f32;
-            for (a, b, line) in &shots {
-                if *a > at + 0.01 {
-                    c.err(f, *line, format!("timeline \"{}\": no shot from {:.2}s to {:.2}s", cut.id, at, a));
-                } else if *a < at - 0.01 {
-                    c.err(f, *line, format!("timeline \"{}\": this shot starts at {:.2}s, before the last one ends ({:.2}s)", cut.id, a, at));
-                }
-                at = at.max(*b);
-            }
-            if shots.is_empty() {
-                c.err(f, cut.line, format!("timeline \"{}\" has no shots", cut.id));
-            } else if (at - cut.end).abs() > 0.01 {
-                c.err(f, cut.line, format!("timeline \"{}\": the shots end at {:.2}s but the timeline ends at {:.2}s", cut.id, at, cut.end));
-            }
-        }
-
-        // stages
-        let mut sids = BTreeSet::new();
-        let mut used_d = BTreeSet::new();
-        let mut used_c = BTreeSet::new();
-        if sc.stages.is_empty() && !sc.barks {
-            c.err(f, sc.line, "the scene has no stages");
-        }
-        for st in &sc.stages {
-            if !sids.insert(st.id.clone()) {
-                c.err(f, st.line, format!("the stage \"{}\" is defined twice", st.id));
-            }
-            let mark = |c: &mut C, m: &str| {
-                if sc.mark(m).is_none() {
-                    c.err(f, st.line, format!("unknown mark \"{}\"", m));
-                }
-            };
-            let dlg = |c: &mut C, d: &str, used: &mut BTreeSet<String>| {
-                if sc.dialogue(d).is_none() {
-                    c.err(f, st.line, format!("no dialogue \"{}\" in this scene", d));
-                }
-                used.insert(d.to_string());
-            };
-            match &st.verb {
-                Verb::Go { mark: m, .. } | Verb::Drive { mark: m, .. } | Verb::Fetch { mark: m, .. } | Verb::Deliver { mark: m, .. } => mark(&mut c, m),
-                Verb::Ride { vehicle, mark: m, .. } => {
-                    mark(&mut c, m);
-                    if !sc.vehicles.iter().any(|v| &v.id == vehicle) {
-                        c.err(f, st.line, format!("unknown vehicle \"{}\"", vehicle));
-                    }
-                }
-                Verb::Talk { cast, dialogue } => {
-                    c.placed(sc, st.line, cast);
-                    dlg(&mut c, dialogue, &mut used_d);
-                }
-                Verb::Say { dialogue } | Verb::Narrate { dialogue } => dlg(&mut c, dialogue, &mut used_d),
-                Verb::Cut { cut } => {
-                    if sc.cut(cut).is_none() {
-                        c.err(f, st.line, format!("no cut \"{}\" in this scene", cut));
-                    }
-                    used_c.insert(cut.clone());
-                }
-                Verb::Follow { cast, mark: m } => {
-                    c.placed(sc, st.line, cast);
-                    mark(&mut c, m);
-                }
-                Verb::Fight { who } => {
-                    for (cast, style) in who {
-                        c.placed(sc, st.line, cast);
-                        if crate::boxing::Style::from_key(style).is_none() {
-                            c.err(f, st.line, format!("fight: \"{}\" is not a way of fighting (brawler, boxer, big, coward)", style));
-                        }
-                    }
-                }
-                Verb::Bout { cast, style, mark: m } => {
-                    c.placed(sc, st.line, cast);
-                    mark(&mut c, m);
-                    if crate::boxing::Style::from_key(style).is_none() {
-                        c.err(f, st.line, format!("bout: \"{}\" is not a way of fighting (brawler, boxer, big, coward)", style));
-                    }
-                }
-                Verb::Chase { mark: m, .. } => mark(&mut c, m),
-                Verb::Passenger { vehicle, driver, mark: m, dialogue } => {
-                    mark(&mut c, m);
-                    c.placed(sc, st.line, driver);
-                    if !sc.vehicles.iter().any(|v| &v.id == vehicle) {
-                        c.err(f, st.line, format!("unknown vehicle \"{}\"", vehicle));
-                    }
-                    if let Some(d) = dialogue {
-                        dlg(&mut c, d, &mut used_d);
-                    }
-                }
-                Verb::Job { kind, .. } if crate::jobs::JobKind::from_key(kind).is_none() => c.err(f, st.line, format!("unknown job kind \"{}\"", kind)),
-                Verb::Goto { stage } if sc.stage_index(stage).is_none() => c.err(f, st.line, format!("goto: no stage \"{}\"", stage)),
-                _ => {}
-            }
-            let needs_text = !matches!(st.verb, Verb::Cut { .. } | Verb::Talk { .. } | Verb::Say { .. } | Verb::Narrate { .. } | Verb::Goto { .. } | Verb::End | Verb::Wait { .. });
-            if needs_text && st.text.is_empty() {
-                c.err(f, st.line, format!("the stage \"{}\" needs a `text` line: the objective the HUD shows", st.id));
-            }
-            c.text(f, st.text_line, &st.text, true);
-            if let Some(Cond::Flag(fl) | Cond::Not(fl)) = &st.cond {
-                if !flags.contains(fl) {
-                    c.err(f, st.line, format!("if: no scene sets the flag \"{}\"", fl));
-                }
-            }
-            c.effects(sc, st.line, &st.start);
-            c.effects(sc, st.line, &st.then);
-        }
-        for (i, ok) in reachable(sc).iter().enumerate() {
-            if !ok {
-                c.err(f, sc.stages[i].line, format!("the stage \"{}\" can never be reached", sc.stages[i].id));
-            }
-        }
-        for d in &sc.dialogues {
-            let in_cut = d.items.iter().all(|it| matches!(it, DItem::Line(l) if used_lines.contains(&l.key)));
-            if sc.barks {
-                // (a bark is said by the one it is named after: `director/days.rs`)
-                if story.cast(&d.id).is_none() {
-                    c.err(f, d.line, format!("barks: the dialogue \"{}\" must be named after who says it (story/cast.txt)", d.id));
-                }
-            } else if !used_d.contains(&d.id) && !in_cut {
-                c.warn(f, d.line, format!("the dialogue \"{}\" is not played by any stage or cut", d.id));
-            }
-        }
-        for cut in &sc.cuts {
-            if !used_c.contains(&cut.id) {
-                c.warn(f, cut.line, format!("the cut \"{}\" is not played by any stage", cut.id));
-            }
-        }
+        check_scene_head(&mut c, &mut ids, si, sc, &flags);
+        check_places(&mut c, sc, &known, &net, &mut needed);
+        check_marks(&mut c, sc);
+        check_vehicles_and_props(&mut c, sc);
+        check_scene_cast(&mut c, sc);
+        check_dialogues(&mut c, sc, &flags);
+        let used_lines = check_cuts(&mut c, sc);
+        let (used_d, used_c) = check_stages(&mut c, sc, &flags);
+        check_unused(&mut c, sc, &used_lines, &used_d, &used_c);
         c.effects(sc, sc.line, &sc.done);
     }
     let mut issues = c.issues;
@@ -769,6 +352,508 @@ pub fn check(story: &Story) -> Report {
     needed.sort();
     needed.dedup();
     Report { issues, needed }
+}
+
+/// Every word in the wordbook has a spelling, a meaning and a respelling.
+fn check_words(c: &mut C) {
+    let story = c.story;
+    for w in &story.words {
+        if w.spelling.is_empty() || w.meaning.is_empty() || w.respell.is_empty() {
+            c.err("story/words.txt", w.line, format!("\"{}\" needs a spelling, a meaning and a respelling", w.id));
+        }
+    }
+}
+
+/// Cast colours are `#rrggbb`, and the player and the narrator are in the cast.
+fn check_cast_list(c: &mut C) {
+    let story = c.story;
+    for k in &story.cast {
+        if !k.colour.starts_with('#') || k.colour.len() != 7 {
+            c.err("story/cast.txt", k.line, format!("colour \"{}\" is #rrggbb", k.colour));
+        }
+    }
+    if story.cast("ladjo").is_none() || story.cast("narrator").is_none() {
+        c.err("story/cast.txt", 1, "the cast must have `ladjo` (the player) and `narrator`");
+    }
+}
+
+/// A scene's id, file name, title, needs, music, who it is played as and where it starts.
+fn check_scene_head(c: &mut C, ids: &mut BTreeMap<String, usize>, si: usize, sc: &Scene, flags: &BTreeSet<String>) {
+    let story = c.story;
+    let f = sc.file.as_str();
+    if let Some(prev) = ids.insert(sc.id.clone(), si) {
+        c.err(f, sc.line, format!("scene id \"{}\" is also used by {}", sc.id, story.scenes[prev].file));
+    }
+    let stem = f.rsplit('/').next().unwrap_or(f).trim_end_matches(".txt");
+    if stem != sc.id {
+        c.err(f, sc.line, format!("the scene id \"{}\" must match the file name \"{}\"", sc.id, stem));
+    }
+    if sc.title.is_empty() {
+        c.err(f, sc.line, "the scene has no title");
+    }
+    c.text(f, sc.title_line, &sc.title, true);
+    for (need, line) in &sc.needs {
+        match need {
+            Need::Scene(id) => match story.scene_index(id) {
+                None => c.err(f, *line, format!("needs the scene \"{}\", which does not exist", id)),
+                Some(j) if j >= si => c.err(f, *line, format!("needs \"{}\", which comes later in the story (or is this scene)", id)),
+                _ => {}
+            },
+            Need::Flag(fl) if !flags.contains(fl) => c.err(f, *line, format!("needs the flag \"{}\", which no scene sets", fl)),
+            _ => {}
+        }
+    }
+    if let Some(m) = &sc.music {
+        if story.cue(m).is_none() {
+            c.err(f, sc.line, format!("unknown music cue \"{}\"", m));
+        }
+    }
+    if let Some((who, line)) = &sc.play {
+        c.playable(f, *line, who);
+    }
+    match &sc.start {
+        Some(Start::At(m) | Start::Teleport(m)) if sc.mark(m).is_none() => c.err(f, sc.line, format!("start: unknown mark \"{}\"", m)),
+        None if !sc.barks => c.err(f, sc.line, "the scene needs a `start <mark>` line"),
+        _ => {}
+    }
+}
+
+/// Place aliases are unique and every place is on the map, or falls back to one that is.
+fn check_places(c: &mut C, sc: &Scene, known: &[String], net: &[String], needed: &mut Vec<Needed>) {
+    let f = sc.file.as_str();
+    let mut aliases = BTreeSet::new();
+    for p in &sc.places {
+        if !aliases.insert(p.alias.clone()) {
+            c.err(f, p.line, format!("the place alias \"{}\" is used twice", p.alias));
+        }
+        if !place_known(&p.name, net) {
+            match &p.fallback {
+                Some(fb) if place_known(fb, known) => needed.push(Needed { scene: sc.id.clone(), name: p.name.clone(), fallback: fb.clone(), missing_in: "network".into() }),
+                Some(fb) => c.err(f, p.line, format!("the fallback place \"{}\" is not on the map either", fb)),
+                None => c.err(f, p.line, format!("unknown place \"{}\": use a place name from core/map/network.txt or give it a `fallback \"<place>\"`", p.name)),
+            }
+        }
+    }
+}
+
+/// Marks are unique and each is on one of the scene's places.
+fn check_marks(c: &mut C, sc: &Scene) {
+    let f = sc.file.as_str();
+    let mut marks = BTreeSet::new();
+    for m in &sc.marks {
+        if !marks.insert(m.id.clone()) {
+            c.err(f, m.line, format!("the mark \"{}\" is defined twice", m.id));
+        }
+        if sc.place(&m.place).is_none() {
+            c.err(f, m.line, format!("the mark \"{}\" is on \"{}\", which is not a `place` of this scene", m.id, m.place));
+        }
+    }
+}
+
+/// Vehicles, props, the backdrop and the cleared ground: known kinds on known marks.
+fn check_vehicles_and_props(c: &mut C, sc: &Scene) {
+    let f = sc.file.as_str();
+    for v in &sc.vehicles {
+        if !["hatch", "mini", "sedan", "sports", "jeep", "van", "police", "swat", "trap", "bus"].contains(&v.kind.as_str()) {
+            c.err(f, v.line, format!("unknown vehicle kind \"{}\"", v.kind));
+        }
+        if sc.mark(&v.mark).is_none() {
+            c.err(f, v.line, format!("unknown mark \"{}\"", v.mark));
+        }
+        c.face(sc, v.line, &v.face);
+    }
+    for pr in &sc.props {
+        if !PROP_KINDS.contains(&pr.kind.as_str()) {
+            c.err(f, pr.line, format!("unknown prop kind \"{}\" ({})", pr.kind, PROP_KINDS.join(" ")));
+        }
+        if sc.mark(&pr.mark).is_none() {
+            c.err(f, pr.line, format!("unknown mark \"{}\"", pr.mark));
+        }
+        c.face(sc, pr.line, &pr.face);
+    }
+    if let Some((m, line)) = &sc.backdrop {
+        if sc.mark(m).is_none() {
+            c.err(f, *line, format!("unknown mark \"{}\"", m));
+        }
+        if !sc.stages.iter().any(|st| matches!(st.verb, Verb::Fight { .. } | Verb::Bout { .. })) {
+            c.warn(f, *line, "`backdrop` is for a scene's fight, and this scene has none".to_string());
+        }
+    }
+    for (m, r, _, line) in &sc.clear {
+        if sc.mark(m).is_none() {
+            c.err(f, *line, format!("unknown mark \"{}\"", m));
+        }
+        if !(*r > 0.0 && *r <= 400.0) {
+            c.err(f, *line, format!("`clear` wants a mark and a radius in metres (0 to 400), not {}", r));
+        }
+    }
+}
+
+/// The scene's cast: seen characters on known marks, with known gestures, hands and vehicles.
+fn check_scene_cast(c: &mut C, sc: &Scene) {
+    let story = c.story;
+    let f = sc.file.as_str();
+    for p in &sc.cast {
+        match story.cast(&p.cast) {
+            None => c.err(f, p.line, format!("unknown character \"{}\" (story/cast.txt)", p.cast)),
+            Some(k) if k.look == Look::None => c.err(f, p.line, format!("\"{}\" is heard, not seen: it cannot stand on a mark", p.cast)),
+            _ => {}
+        }
+        if sc.mark(&p.mark).is_none() {
+            c.err(f, p.line, format!("unknown mark \"{}\"", p.mark));
+        }
+        if !GESTURES.contains(&p.gesture.as_str()) {
+            c.err(f, p.line, format!("unknown gesture \"{}\" ({})", p.gesture, GESTURES.join(" ")));
+        }
+        if !HANDS.contains(&p.hand.as_str()) {
+            c.err(f, p.line, format!("unknown hand pose \"{}\" ({})", p.hand, HANDS.join(" ")));
+        }
+        if EXPRESSIONS.contains(&p.mark.as_str()) || EXPRESSIONS.contains(&p.cast.as_str()) {
+            c.err(f, p.line, format!("\"{}\" is the name of an expression: `face` could not tell it from one", p.mark));
+        }
+        c.face(sc, p.line, &p.face);
+        if let Some(v) = &p.on {
+            if p.cast != "ladjo" && p.cast != sc.me() {
+                c.err(f, p.line, "only the player (Ladjo, or whom the scene is played as) can be sat on a vehicle (`on`)");
+            }
+            if !sc.vehicles.iter().any(|x| &x.id == v) {
+                c.err(f, p.line, format!("unknown vehicle \"{}\"", v));
+            }
+        }
+    }
+}
+
+/// Dialogues: unique ids, not empty, unique line keys, and every line and choice sound.
+fn check_dialogues(c: &mut C, sc: &Scene, flags: &BTreeSet<String>) {
+    let f = sc.file.as_str();
+    let mut keys: BTreeMap<String, usize> = BTreeMap::new();
+    let mut dids = BTreeSet::new();
+    for d in &sc.dialogues {
+        if !dids.insert(d.id.clone()) {
+            c.err(f, d.line, format!("the dialogue \"{}\" is defined twice", d.id));
+        }
+        if d.items.is_empty() {
+            c.err(f, d.line, format!("the dialogue \"{}\" has no lines", d.id));
+        }
+        for it in &d.items {
+            match it {
+                DItem::Line(l) => check_line(c, sc, l, &mut keys, flags),
+                DItem::Choose { options, line, .. } => check_choice(c, sc, options, *line),
+            }
+        }
+    }
+}
+
+/// One line of dialogue: its key, expression, gesture, speaker, text, condition and effects.
+fn check_line(c: &mut C, sc: &Scene, l: &Line, keys: &mut BTreeMap<String, usize>, flags: &BTreeSet<String>) {
+    let story = c.story;
+    let f = sc.file.as_str();
+    if let Some(prev) = keys.insert(l.key.clone(), l.line) {
+        c.err(f, l.line, format!("the line key \"{}\" is also used on line {} (keys name the takes: they must be unique in a scene)", l.key, prev));
+    }
+    if !l.key.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_') {
+        c.err(f, l.line, format!("line key \"{}\": letters, digits, - and _ only (it is part of a file name)", l.key));
+    }
+    if let Some(e) = l.expr.as_ref().filter(|e| !EXPRESSIONS.contains(&e.as_str())) {
+        c.err(f, l.line, format!("unknown expression \"{}\" ({})", e, EXPRESSIONS.join(" ")));
+    }
+    if let Some(g) = l.gesture.as_ref().filter(|g| !GESTURES.contains(&g.as_str())) {
+        c.err(f, l.line, format!("unknown gesture \"{}\" ({})", g, GESTURES.join(" ")));
+    }
+    match story.cast(&l.speaker) {
+        None => c.err(f, l.line, format!("unknown speaker \"{}\" (story/cast.txt)", l.speaker)),
+        Some(k) if k.look != Look::None => c.placed(sc, l.line, &l.speaker),
+        _ => {}
+    }
+    if l.text.trim().is_empty() {
+        c.err(f, l.line, "an empty line");
+    }
+    let narr = story.cast(&l.speaker).is_some_and(|k| k.look == Look::None);
+    c.text(f, l.line, &l.text, narr);
+    if let Some(Cond::Flag(fl) | Cond::Not(fl)) = &l.cond {
+        if !flags.contains(fl) {
+            c.err(f, l.line, format!("if: no scene sets the flag \"{}\"", fl));
+        }
+    }
+    c.effects(sc, l.line, &l.then);
+}
+
+/// A choice: two to four options, each with a sound label and effects.
+fn check_choice(c: &mut C, sc: &Scene, options: &[Opt], line: usize) {
+    let f = sc.file.as_str();
+    if options.len() < 2 {
+        c.err(f, line, "a choice needs at least two options");
+    }
+    if options.len() > 4 {
+        c.err(f, line, "a choice has at most four options (keys 1-4)");
+    }
+    for o in options {
+        c.text(f, o.line, &o.label, true);
+        c.effects(sc, o.line, &o.then);
+    }
+}
+
+/// Cut scenes: every event sound and the shots end to end. Returns the line keys the cuts play.
+fn check_cuts(c: &mut C, sc: &Scene) -> BTreeSet<String> {
+    let f = sc.file.as_str();
+    let mut used_lines = BTreeSet::new();
+    for cut in &sc.cuts {
+        if cut.end <= 0.0 {
+            c.err(f, cut.line, format!("the timeline \"{}\" has no `<t> end` line", cut.id));
+            continue;
+        }
+        let mut shots: Vec<(f32, f32, usize)> = vec![];
+        for e in &cut.events {
+            check_cut_event(c, sc, cut, e, &mut shots, &mut used_lines);
+        }
+        check_shots(c, sc, cut, shots);
+    }
+    used_lines
+}
+
+/// One event of a cut scene's timeline. A shot is added to `shots`, a line played to `used_lines`.
+fn check_cut_event(c: &mut C, sc: &Scene, cut: &Cut, e: &CutEv, shots: &mut Vec<(f32, f32, usize)>, used_lines: &mut BTreeSet<String>) {
+    let story = c.story;
+    let f = sc.file.as_str();
+    if e.t < 0.0 || e.t > cut.end + 1e-3 {
+        c.err(f, e.line, format!("at {}s, outside the timeline (0 to {}s)", e.t, cut.end));
+    }
+    match &e.ev {
+        Ev::Shot(s) => {
+            shots.push((e.t, e.t + s.dur, e.line));
+            for on in &s.on {
+                c.subject(sc, e.line, on);
+            }
+            if let Some(m) = &s.from {
+                if sc.mark(m).is_none() {
+                    c.err(f, e.line, format!("unknown mark \"{}\"", m));
+                }
+            }
+            if !(8.0..=400.0).contains(&s.lens) {
+                c.err(f, e.line, "lens is a focal length in mm, 8 to 400");
+            }
+        }
+        Ev::Move { cast, mark, .. } => {
+            c.placed(sc, e.line, cast);
+            if sc.mark(mark).is_none() {
+                c.err(f, e.line, format!("unknown mark \"{}\"", mark));
+            }
+        }
+        Ev::Face { cast, face } => {
+            c.placed(sc, e.line, cast);
+            c.face(sc, e.line, face);
+        }
+        Ev::Pose { cast, .. } => c.placed(sc, e.line, cast),
+        Ev::Expr { cast, .. } => c.placed(sc, e.line, cast),
+        Ev::Hand { cast, pose, side } => {
+            c.placed(sc, e.line, cast);
+            if !HANDS.contains(&pose.as_str()) {
+                c.err(f, e.line, format!("unknown hand pose \"{}\" ({})", pose, HANDS.join(" ")));
+            }
+            if hand_sides(side).is_none() {
+                c.err(f, e.line, format!("a hand line ends with left, right or nothing, not \"{}\"", side));
+            }
+        }
+        Ev::Look { cast, at } => {
+            c.placed(sc, e.line, cast);
+            if at != "auto" && at != "ahead" {
+                c.subject(sc, e.line, at);
+            }
+        }
+        Ev::Gesture { cast, gesture } => {
+            c.placed(sc, e.line, cast);
+            if !GESTURES.contains(&gesture.as_str()) {
+                c.err(f, e.line, format!("unknown gesture \"{}\" ({})", gesture, GESTURES.join(" ")));
+            }
+        }
+        Ev::Line { key } => match sc.line_by_key(key) {
+            None => c.err(f, e.line, format!("no line with the key \"{}\" in this scene's dialogues", key)),
+            Some(_) => {
+                used_lines.insert(key.clone());
+            }
+        },
+        Ev::Music { cue } if cue != "stop" && story.cue(cue).is_none() => c.err(f, e.line, format!("unknown music cue \"{}\"", cue)),
+        Ev::Title { a, b, .. } => {
+            c.text(f, e.line, a, true);
+            c.text(f, e.line, b, true);
+        }
+        // RECORD HOOK: the run's front pages and Abraham's answers (`record.rs`):
+        // every answer a page may call for must be a line of the scene
+        Ev::Gazette { n, secs } if !(1..=crate::record::MAX_PAGES).contains(n) || *secs <= 0.0 => {
+            c.err(f, e.line, format!("gazette <n> <secs>: n is a page from 1 to {}, secs more than 0", crate::record::MAX_PAGES))
+        }
+        Ev::Answer { n } if !(1..=crate::record::MAX_PAGES).contains(n) => c.err(f, e.line, format!("answer <n>: n is a page from 1 to {}", crate::record::MAX_PAGES)),
+        Ev::Answer { .. } => {
+            for key in crate::record::ANSWER_KEYS {
+                match sc.line_by_key(key) {
+                    None => c.err(f, e.line, format!("answer: the Gazette's pages may call for the line \"{}\", which this scene does not have (record::ANSWER_KEYS)", key)),
+                    Some(l) => {
+                        if !l.then.is_empty() || l.cond.is_some() {
+                            c.err(f, l.line, format!("the answer \"{}\" has an `if` or `then`: an answer is chosen by the run, not the story", key));
+                        }
+                        used_lines.insert(key.to_string());
+                    }
+                }
+            }
+        }
+        Ev::Drive { vehicle, from, to, .. } => {
+            c.vehicle(sc, e.line, vehicle);
+            for m in from.iter().chain(std::iter::once(to)) {
+                if sc.mark(m).is_none() {
+                    c.err(f, e.line, format!("unknown mark \"{}\"", m));
+                }
+            }
+        }
+        Ev::Door { vehicle, .. } => c.vehicle(sc, e.line, vehicle),
+        Ev::Do(fx) => c.effects(sc, e.line, fx),
+        _ => {}
+    }
+}
+
+/// The camera has to be somewhere all the way through a cut: shots end to end, no gaps.
+fn check_shots(c: &mut C, sc: &Scene, cut: &Cut, mut shots: Vec<(f32, f32, usize)>) {
+    let f = sc.file.as_str();
+    shots.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut at = 0.0f32;
+    for (a, b, line) in &shots {
+        if *a > at + 0.01 {
+            c.err(f, *line, format!("timeline \"{}\": no shot from {:.2}s to {:.2}s", cut.id, at, a));
+        } else if *a < at - 0.01 {
+            c.err(f, *line, format!("timeline \"{}\": this shot starts at {:.2}s, before the last one ends ({:.2}s)", cut.id, a, at));
+        }
+        at = at.max(*b);
+    }
+    if shots.is_empty() {
+        c.err(f, cut.line, format!("timeline \"{}\" has no shots", cut.id));
+    } else if (at - cut.end).abs() > 0.01 {
+        c.err(f, cut.line, format!("timeline \"{}\": the shots end at {:.2}s but the timeline ends at {:.2}s", cut.id, at, cut.end));
+    }
+}
+
+/// Stages: unique, each sound, and all reachable. Returns the dialogues and cuts they play.
+fn check_stages(c: &mut C, sc: &Scene, flags: &BTreeSet<String>) -> (BTreeSet<String>, BTreeSet<String>) {
+    let f = sc.file.as_str();
+    let mut sids = BTreeSet::new();
+    let mut used_d = BTreeSet::new();
+    let mut used_c = BTreeSet::new();
+    if sc.stages.is_empty() && !sc.barks {
+        c.err(f, sc.line, "the scene has no stages");
+    }
+    for st in &sc.stages {
+        if !sids.insert(st.id.clone()) {
+            c.err(f, st.line, format!("the stage \"{}\" is defined twice", st.id));
+        }
+        check_stage_verb(c, sc, st, &mut used_d, &mut used_c);
+        let needs_text = !matches!(st.verb, Verb::Cut { .. } | Verb::Talk { .. } | Verb::Say { .. } | Verb::Narrate { .. } | Verb::Goto { .. } | Verb::End | Verb::Wait { .. });
+        if needs_text && st.text.is_empty() {
+            c.err(f, st.line, format!("the stage \"{}\" needs a `text` line: the objective the HUD shows", st.id));
+        }
+        c.text(f, st.text_line, &st.text, true);
+        if let Some(Cond::Flag(fl) | Cond::Not(fl)) = &st.cond {
+            if !flags.contains(fl) {
+                c.err(f, st.line, format!("if: no scene sets the flag \"{}\"", fl));
+            }
+        }
+        c.effects(sc, st.line, &st.start);
+        c.effects(sc, st.line, &st.then);
+    }
+    for (i, ok) in reachable(sc).iter().enumerate() {
+        if !ok {
+            c.err(f, sc.stages[i].line, format!("the stage \"{}\" can never be reached", sc.stages[i].id));
+        }
+    }
+    (used_d, used_c)
+}
+
+/// A stage's verb: its marks, cast, vehicles, dialogue, cut, fighting style, job and goto.
+fn check_stage_verb(c: &mut C, sc: &Scene, st: &StageDef, used_d: &mut BTreeSet<String>, used_c: &mut BTreeSet<String>) {
+    let f = sc.file.as_str();
+    let mark = |c: &mut C, m: &str| {
+        if sc.mark(m).is_none() {
+            c.err(f, st.line, format!("unknown mark \"{}\"", m));
+        }
+    };
+    let dlg = |c: &mut C, d: &str, used: &mut BTreeSet<String>| {
+        if sc.dialogue(d).is_none() {
+            c.err(f, st.line, format!("no dialogue \"{}\" in this scene", d));
+        }
+        used.insert(d.to_string());
+    };
+    match &st.verb {
+        Verb::Go { mark: m, .. } | Verb::Drive { mark: m, .. } | Verb::Fetch { mark: m, .. } | Verb::Deliver { mark: m, .. } => mark(c, m),
+        Verb::Ride { vehicle, mark: m, .. } => {
+            mark(c, m);
+            if !sc.vehicles.iter().any(|v| &v.id == vehicle) {
+                c.err(f, st.line, format!("unknown vehicle \"{}\"", vehicle));
+            }
+        }
+        Verb::Talk { cast, dialogue } => {
+            c.placed(sc, st.line, cast);
+            dlg(c, dialogue, used_d);
+        }
+        Verb::Say { dialogue } | Verb::Narrate { dialogue } => dlg(c, dialogue, used_d),
+        Verb::Cut { cut } => {
+            if sc.cut(cut).is_none() {
+                c.err(f, st.line, format!("no cut \"{}\" in this scene", cut));
+            }
+            used_c.insert(cut.clone());
+        }
+        Verb::Follow { cast, mark: m } => {
+            c.placed(sc, st.line, cast);
+            mark(c, m);
+        }
+        Verb::Fight { who } => {
+            for (cast, style) in who {
+                c.placed(sc, st.line, cast);
+                if crate::boxing::Style::from_key(style).is_none() {
+                    c.err(f, st.line, format!("fight: \"{}\" is not a way of fighting (brawler, boxer, big, coward)", style));
+                }
+            }
+        }
+        Verb::Bout { cast, style, mark: m } => {
+            c.placed(sc, st.line, cast);
+            mark(c, m);
+            if crate::boxing::Style::from_key(style).is_none() {
+                c.err(f, st.line, format!("bout: \"{}\" is not a way of fighting (brawler, boxer, big, coward)", style));
+            }
+        }
+        Verb::Chase { mark: m, .. } => mark(c, m),
+        Verb::Passenger { vehicle, driver, mark: m, dialogue } => {
+            mark(c, m);
+            c.placed(sc, st.line, driver);
+            if !sc.vehicles.iter().any(|v| &v.id == vehicle) {
+                c.err(f, st.line, format!("unknown vehicle \"{}\"", vehicle));
+            }
+            if let Some(d) = dialogue {
+                dlg(c, d, used_d);
+            }
+        }
+        Verb::Job { kind, .. } if crate::jobs::JobKind::from_key(kind).is_none() => c.err(f, st.line, format!("unknown job kind \"{}\"", kind)),
+        Verb::Goto { stage } if sc.stage_index(stage).is_none() => c.err(f, st.line, format!("goto: no stage \"{}\"", stage)),
+        _ => {}
+    }
+}
+
+/// Dialogues and cuts nothing plays (warnings), and barks named after who says them.
+fn check_unused(c: &mut C, sc: &Scene, used_lines: &BTreeSet<String>, used_d: &BTreeSet<String>, used_c: &BTreeSet<String>) {
+    let story = c.story;
+    let f = sc.file.as_str();
+    for d in &sc.dialogues {
+        let in_cut = d.items.iter().all(|it| matches!(it, DItem::Line(l) if used_lines.contains(&l.key)));
+        if sc.barks {
+            // (a bark is said by the one it is named after: `director/days.rs`)
+            if story.cast(&d.id).is_none() {
+                c.err(f, d.line, format!("barks: the dialogue \"{}\" must be named after who says it (story/cast.txt)", d.id));
+            }
+        } else if !used_d.contains(&d.id) && !in_cut {
+            c.warn(f, d.line, format!("the dialogue \"{}\" is not played by any stage or cut", d.id));
+        }
+    }
+    for cut in &sc.cuts {
+        if !used_c.contains(&cut.id) {
+            c.warn(f, cut.line, format!("the cut \"{}\" is not played by any stage", cut.id));
+        }
+    }
 }
 
 /// The length in seconds of a recorded take, read from the file itself: an Ogg Opus stream's last
