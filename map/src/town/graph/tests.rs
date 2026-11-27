@@ -1647,3 +1647,64 @@ fn feet_stand_on_the_roads_as_they_are_drawn() {
         .collect();
     assert!(out.is_empty(), "junctions laying surface beyond {r} m of their middle: {out:?}");
 }
+
+/// An `unadopted` road (`network.txt`; Meadow Way and Lapwing Close on Duck Pond Meadow) is
+/// built as a developer's estate road before the council takes it on, and nothing else changes
+/// with it: each of its stretches has lamp columns but no lit lamp (`lamp_spots` none, no light
+/// in what the tile lays), not a line painted (no white or yellow in it, where Garth Road, the
+/// street it leaves, has its centre line), its ironwork standing `IRON_PROUD` over the binder,
+/// and it ends in a turning head; the roads round it are not unadopted.
+#[test]
+fn an_unadopted_road_is_built_bare_with_its_ironwork_proud() {
+    use super::*;
+    use crate::grid::{cell_of, road_x, road_z};
+    use crate::meshgen::pal_uv;
+    let (n, gr) = (roads::net(), ground::ground());
+    let mut es: Vec<u32> = n.named_edges("Meadow Way");
+    es.extend(n.named_edges("Lapwing Close"));
+    assert!(es.len() >= 3, "Meadow Way and Lapwing Close: {es:?}");
+    let garth = n.named_edges("Garth Road");
+    assert!(!garth.is_empty() && garth.iter().all(|&e| !n.edges[e as usize].unadopted), "Garth Road is the council's");
+    assert_eq!(n.edges.iter().filter(|e| e.unadopted).count(), es.len(), "only those two roads are unadopted");
+    let heads = es.iter().flat_map(|&e| [n.edges[e as usize].a, n.edges[e as usize].b]).filter(|&k| n.nodes[k as usize].kind == NodeKind::Head).count();
+    assert_eq!(heads, 2, "a turning head at the end of each road");
+    // what a stretch's tile lays for it: paint (by its palette colour), lights, colliders
+    let painted = |p: &crate::meshgen::Parts| p.solid.v.iter().filter(|v| [WHITE, YELLOW].iter().any(|&h| (v.tex_coord.x, v.tex_coord.y) == pal_uv(h))).count();
+    let lay = |e: u32| {
+        let ed = &n.edges[e as usize];
+        let mut tiles: Vec<(i32, i32)> = ed.pts.iter().map(|p| cell_of(p[0], p[1])).collect();
+        tiles.dedup();
+        let mut g = crate::town::new_gen(tiles[0].0, tiles[0].1, crate::world::cell_kind(tiles[0].0, tiles[0].1));
+        for &(ci, cj) in &tiles {
+            super::edges::edge_surface(&mut g, n, gr, e, road_x(ci), road_z(cj));
+        }
+        g
+    };
+    let (mut columns, mut iron) = (0, 0);
+    for &e in &es {
+        assert!(n.edges[e as usize].unadopted, "{} is not unadopted", n.name(e));
+        assert!(lamp_spots(n, e).is_empty(), "a lit lamp on {}", n.name(e));
+        let g = lay(e);
+        assert_eq!(painted(&g.p), 0, "lines painted on {}", n.name(e));
+        assert!(g.p.lights.is_empty() && g.p.lamp.v.is_empty(), "a lamp lit on {}", n.name(e));
+        let cols = lamp_columns(n, e);
+        columns += cols.len();
+        assert!(g.c.colliders.len() >= cols.len(), "{}: {} columns stood, {} colliders", n.name(e), cols.len(), g.c.colliders.len());
+        // the lids stand proud of the binder: the highest point laid round each manhole cover
+        // (out in its lane, clear of the kerbs) is IRON_PROUD over the road's profile and skin
+        for (s, off, gully) in iron_spots(n, e) {
+            iron += 1;
+            if gully {
+                continue;
+            }
+            let (p, d) = n.edges[e as usize].at(s);
+            let q = add(p, mul(left(d), off));
+            let top = g.p.solid.v.iter().filter(|v| (v.position.x - q[0]).hypot(v.position.z - q[1]) < 0.6).map(|v| v.position.y).fold(f32::MIN, f32::max);
+            let want = gr.profile(n, e, s) + SKIN + IRON_PROUD;
+            assert!((top - want).abs() < 0.01, "{}: the cover at {s:.1} stands at {top:.3}, not {want:.3}", n.name(e));
+        }
+    }
+    assert!(columns >= 4 && iron >= 10, "{columns} columns, {iron} covers and gullies");
+    // (and the street it leaves keeps its lines)
+    assert!(garth.iter().any(|&e| painted(&lay(e).p) > 0), "Garth Road has lost its lines");
+}

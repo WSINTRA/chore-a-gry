@@ -669,6 +669,11 @@ impl Render {
         self.far.tile
     }
 
+    /// How far the far map reaches, cells each way (`App::set_far_reach`).
+    pub(crate) fn set_far_reach(&mut self, cells: i32) {
+        self.far.set_reach(cells)
+    }
+
     fn cam_near(&self, p: V3) -> bool {
         near_cam(self.cam, p)
     }
@@ -1363,6 +1368,33 @@ mod tests {
             let real = cell.colliders.iter().map(|c| c.h).chain(cell.obbs.iter().map(|o| o.h)).fold(f32::MIN, f32::max);
             assert!(top <= real + 1.0, "the stand-in for tile {ci}, {cj} is {top} high, the real thing {real}");
         }
+    }
+
+    /// A shorter far map (the client's `low` and `medium` presets, `App::set_far_reach`): built
+    /// again on the next frame to the new square, its cells beyond it let go, and back to the
+    /// full square when asked; out of range is held to what the near trees need and `FAR_R`.
+    #[test]
+    fn the_far_map_reaches_as_far_as_asked() {
+        let mut s = Sim::new(27);
+        let mut scene = Scene::new();
+        let mut r = Render::new(&mut scene);
+        r.sync(&mut scene, &mut s, 1.0 / 60.0);
+        let (full, builds) = (r.far.cells.len(), r.far.builds);
+        r.set_far_reach(16);
+        r.sync(&mut scene, &mut s, 1.0 / 60.0);
+        assert_eq!(r.far.builds, builds + 1, "built again at once");
+        let short = r.far.cells.len();
+        // (a square of 2 × 16 kept, and `FAR_TILE` round it, against 2 × 24 and the same)
+        assert!(short < full * 8 / 10, "{short} cells kept of {full}");
+        r.set_far_reach(16);
+        r.sync(&mut scene, &mut s, 1.0 / 60.0);
+        assert_eq!(r.far.builds, builds + 1, "the same reach again builds nothing");
+        r.set_far_reach(100);
+        assert_eq!(r.far.far_r(), far::FAR_R);
+        r.sync(&mut scene, &mut s, 1.0 / 60.0);
+        assert!(r.far.cells.len() >= full, "the full square again");
+        r.set_far_reach(1);
+        assert!(r.far.far_r() > far::FAR_NEAR);
     }
 
     /// The skyline (`town::skyline_cells`): The Quarry's tiles are drawn as a layer of their own

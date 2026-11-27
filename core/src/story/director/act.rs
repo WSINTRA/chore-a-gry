@@ -221,8 +221,7 @@ impl Director {
         a.left = true;
         match a.g {
             KINDLE => {
-                let scene = self.scene_id().unwrap_or_default().to_string();
-                let flag = format!("{LIT}{}:{}", scene, a.mark);
+                let flag = lit_flag(self.scene_id().unwrap_or_default(), &a.mark);
                 self.st.flags.insert(flag.clone());
                 self.lit.retain(|f| f.0 != flag);
                 self.lit.push((flag, a.at.0, a.at.1, self.time));
@@ -363,6 +362,11 @@ impl Director {
             }
         }
     }
+}
+
+/// The flag that keeps the fire `kindle` lit at a scene's mark alight.
+pub(super) fn lit_flag(scene: &str, mark: &str) -> String {
+    format!("{LIT}{scene}:{mark}")
 }
 
 /// Where a scene's mark is in the town (as the scene would find it when it began), for a fire

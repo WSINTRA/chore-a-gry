@@ -11,6 +11,9 @@ The story director (`core/src/story/director.rs`, `docs/STORY_PIPELINE.md`) and 
 | `story days <day>` | the week before the fair (`core/src/story/director/days.rs`): the calendar on `mon tue wed thu`, that morning, at the varder, with 01 to 04 done as if played |
 | `story errand <id>` | begin one of the days' errands where he stands (as F at its start does; the evening with Abraham under a dip to its hour) |
 | `story sleep` | turn in for the night where he stands (as F at the back of the varder does): a dip, the next morning |
+| `story jump <scene> [<stage>\|- [keep]]` | the dev menu's jump (`core/src/story/director/jump.rs`, `executor-wasm/dev.js`): the story as a playthrough leaves it when the scene begins (the scenes it needs replayed in story order along the scenario's way, the first answer to every question: flags, words, standing, items, money; the calendar of the days as far as its `needs` say), the scene from its start mark at its hour, and with a stage, the stages before it played out at once (conversations to their end, cut scenes skipped, Ladjo put where each leaves him; on the trap for a `ride`, in a hatch for a `drive` or `chase`). `keep`: the story as it stands is kept (a dev save loaded back mid-scene) |
+| `story tp <mark>` | Ladjo on one of the marks of the scene under way |
+| `story list` | the scenes for the dev menu, as its `dev` panel (`hw.panel`): each scene's act, beat, title, draft, kind (`story errand barks`), needs and whether they are met, done, stages, marks and places; the scene and stage under way and where its marks are |
 | `story want <errand\|bed\|board>` | with no scene on, `story goto` goes there (the playthrough walks it and presses F); `none` forgets it |
 
 ## Snapshot fields

@@ -38,6 +38,7 @@ mod horses;
 mod market;
 pub use market::market_stall;
 mod mast;
+mod newbuild;
 mod phonebox;
 mod pier;
 mod postoffice;
@@ -97,6 +98,7 @@ pub(in crate::town) const KINDS: &[&PlaceKind] = &[
     &gate::KIND,
     &folly::KIND,
     &clocks::KIND,
+    &newbuild::KIND,
 ];
 
 /// A frame at a point of another frame, facing the same way.

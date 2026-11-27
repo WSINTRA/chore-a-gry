@@ -255,6 +255,11 @@ commands are in [docs/story/days.md](story/days.md). Outside a scene
 the game command `act` makes anybody perform for a close-up (`harness/README.md`; scenario
 `faces`).
 
+To try a scene without playing up to it, open the game with `?dev=1` and press F9: the dev menu
+(`harness/docs/dev.md`) lists every scene and its stages and jumps to any of them, with what the
+scenes before it set worked out from the files (`story jump <scene> [stage]`,
+`core/src/story/director/jump.rs`): a new scene needs nothing added there.
+
 Snapshot fields: `story_scene story_stage story_stage_id story_n` (stages done in this scene)
 `story_mode` (`none play job approach act talk narrate choose cut`) `story_cut story_shot story_line
 story_text story_flags story_known story_words story_done story_control story_errors story_me`

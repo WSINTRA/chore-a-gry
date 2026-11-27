@@ -265,7 +265,7 @@ pub fn district(ci: i32, cj: i32) -> District {
         },
         Land::Area(a) => match n.layout.areas[a as usize].kind.as_str() {
             "pasture" | "fair" | "wood" | "paddock" | "pitch" => District::Country,
-            "docks" | "quay" | "prison" | "carpark" => District::Industrial,
+            "docks" | "quay" | "prison" | "carpark" | "newbuild" => District::Industrial,
             _ => District::Suburb,
         },
         Land::Country => District::Country,

@@ -518,14 +518,11 @@ impl Mats {
         self.mean.get(t).copied().filter(|c| *c != [0; 3])
     }
 
-    fn set_mean(&mut self, t: usize, rgba: &[u8]) {
+    fn set_mean(&mut self, t: usize, mean: [u8; 3]) {
         if self.mean.len() <= t {
             self.mean.resize(tex::T_COUNT, [0; 3]);
         }
-        // averaged as light, as the mips average it
-        let (lut, back) = (srgb_to_linear_lut(), linear_to_srgb_lut());
-        let n = (rgba.len() / 4).max(1) as f32;
-        self.mean[t] = [0, 1, 2].map(|k| back[(rgba.chunks_exact(4).map(|p| lut[p[k] as usize]).sum::<f32>() / n * 4096.0 + 0.5) as usize].max(1));
+        self.mean[t] = mean;
     }
 }
 
@@ -747,20 +744,13 @@ pub fn make_palette(mats: &mut Mats, materials: &mut Assets<StandardMaterial>, i
     });
 }
 
-/// Roughness of a generated surface: the core's (`tex::SurfaceTraits::rough`: wet-looking
-/// things low, masonry and soil high; the tarmac's damp patches are in its roughness map), or
-/// else the uniform value the texture was made with.
-fn roughness(t: usize, rough: f32) -> f32 {
-    tex::traits(t).rough.unwrap_or(rough.clamp(0.08, 1.0))
-}
-
 /// The material for a generated texture (`tex::generate`).
 pub fn make_generated(t: usize, mats: &mut Mats, materials: &mut Assets<StandardMaterial>, images: &mut Assets<Image>) -> (Handle<StandardMaterial>, bool) {
     let o = tex::generate(t);
-    let cut = o.alpha && has_cutout(&o.rgba);
-    let rough = roughness(t, o.rough);
+    let cut = tex::cuts(&o);
+    let rough = tex::generated_rough(t, o.rough);
     mats.set_rough0(t, rough);
-    mats.set_mean(t, &o.rgba);
+    mats.set_mean(t, tex::mean_colour(&o.rgba));
     let mut m = StandardMaterial {
         perceptual_roughness: rough,
         reflectance: 0.5,
@@ -794,6 +784,86 @@ pub fn make_generated(t: usize, mats: &mut Mats, materials: &mut Assets<Standard
         m.emissive_exposure_weight = 0.0;
     }
     (materials.add(m), lit)
+}
+
+/// What the bake says of a generated texture (`ktx2/gen/index.txt`, `tex::baked_entry`): what
+/// `make_generated` would otherwise work out from its pixels.
+#[derive(Clone, Copy, Debug)]
+pub struct Baked {
+    pub rough: f32,
+    pub mean: [u8; 3],
+    pub cut: bool,
+    pub lit: bool,
+    pub normal: bool,
+}
+
+impl Baked {
+    /// Its files, `<name><part>.<family>.ktx2`, in the order `make_baked` takes them
+    /// (`tex::baked_parts`).
+    pub fn parts(&self) -> Vec<&'static str> {
+        let mut p = vec![""];
+        if self.normal {
+            p.extend(["_n", "_r"]);
+        }
+        if self.lit {
+            p.push("_e");
+        }
+        p
+    }
+}
+
+/// Parses `ktx2/gen/index.txt`: a line a texture, `<name> <fingerprint> <w>x<h> rough=<r>
+/// mean=<rrggbb>[ cut][ lit][ normal]` and its files' hashes.
+pub fn parse_baked(text: &str) -> HashMap<String, Baked> {
+    text.lines()
+        .filter(|l| !l.starts_with('#'))
+        .filter_map(|l| {
+            let mut w = l.split_whitespace();
+            let name = w.next()?.to_string();
+            let mut b = Baked { rough: f32::NAN, mean: [0; 3], cut: false, lit: false, normal: false };
+            for t in w {
+                if let Some(r) = t.strip_prefix("rough=") {
+                    b.rough = r.parse().ok()?;
+                } else if let Some(m) = t.strip_prefix("mean=") {
+                    let v = u32::from_str_radix(m, 16).ok()?;
+                    b.mean = [(v >> 16) as u8, (v >> 8) as u8, v as u8];
+                }
+                b.cut |= t == "cut";
+                b.lit |= t == "lit";
+                b.normal |= t == "normal";
+            }
+            (!b.rough.is_nan()).then_some((name, b))
+        })
+        .collect()
+}
+
+/// The material for a generated texture from its baked files (`files`, in the order of
+/// `Baked::parts`): the same as `make_generated` makes, with the images block-compressed and
+/// their mips made by `tools/maps` (`gen.rs`).
+pub fn make_baked(t: usize, b: &Baked, files: &[Vec<u8>], mats: &mut Mats, materials: &mut Assets<StandardMaterial>, images: &mut Assets<Image>) -> Result<(Handle<StandardMaterial>, bool), String> {
+    let formats = mats.formats;
+    mats.set_rough0(t, b.rough);
+    mats.set_mean(t, b.mean);
+    let mut m = StandardMaterial {
+        perceptual_roughness: b.rough,
+        reflectance: 0.5,
+        alpha_mode: if b.cut { AlphaMode::Mask(0.5) } else { AlphaMode::Opaque },
+        ..default()
+    };
+    let mut f = files.iter();
+    let mut next = || f.next().ok_or_else(|| "a baked file is missing".to_string());
+    m.base_color_texture = Some(images.add(ktx2(next()?, true, formats, 8)?));
+    if b.normal {
+        m.normal_map_texture = Some(images.add(ktx2(next()?, false, formats, 8)?));
+        m.metallic_roughness_texture = Some(images.add(ktx2(next()?, false, formats, 2)?));
+        m.perceptual_roughness = 1.0;
+    }
+    if b.lit {
+        m.emissive_texture = Some(images.add(ktx2(next()?, true, formats, 8)?));
+        m.emissive = LinearRgba::WHITE;
+        m.emissive_exposure_weight = 0.0;
+    }
+    Ok((materials.add(m), b.lit))
 }
 
 fn decode(png: &[u8], srgb: bool) -> Result<(u32, u32, Vec<u8>), String> {

@@ -1,4 +1,7 @@
-//! Procedural textures: everything the town is painted with is generated here at start-up.
+//! Procedural textures: everything the town is painted with is generated here. `tools/maps`
+//! bakes them (`gen.rs`) into the compressed files the WebGPU client downloads, so it generates
+//! at start-up only what is not baked; re-run it after changing a texture or adding one (the test
+//! `the_baked_textures_are_what_generate_makes` fails until you do).
 //!
 //! Two kinds of texture are produced:
 //! * tiling surfaces (brick, tarmac, slate ...) that repeat by the metre, and
@@ -2142,6 +2145,104 @@ pub fn generate(t: usize) -> TexOut {
     }
 }
 
+/// The textures a client makes from `generate` (every one that is not a shipped file or a
+/// photographic set): what `tools/maps` bakes into `game/assets-webgpu/ktx2/gen/`, and what a
+/// client generates at start-up when it has no baked copy (`webgpu/src/lib.rs`).
+pub fn generated() -> impl Iterator<Item = usize> {
+    (0..T_COUNT).filter(|t| shipped_png(*t).is_none())
+}
+
+/// FNV-1a over everything a generated texture is: size, colour, normal, emission and roughness
+/// maps, and its flags. A baked copy is the generator's while this is what was baked
+/// (`ktx2/gen/index.txt`, tested in `tests::the_baked_textures_are_what_generate_makes`).
+pub fn fingerprint(t: &TexOut) -> u64 {
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    let mut eat = |b: &[u8]| {
+        for x in b {
+            h = (h ^ *x as u64).wrapping_mul(0x0100_0000_01b3);
+        }
+    };
+    eat(&t.w.to_le_bytes());
+    eat(&t.h.to_le_bytes());
+    eat(&t.rgba);
+    for m in [&t.normal, &t.emission, &t.rough_map] {
+        eat(&[m.is_some() as u8]);
+        if let Some(m) = m {
+            eat(m);
+        }
+    }
+    eat(&t.rough.to_bits().to_le_bytes());
+    eat(&[t.alpha as u8]);
+    h
+}
+
+/// The roughness a generated texture `t` is drawn with: its surface's (`SurfaceTraits::rough`:
+/// wet-looking things low, masonry and soil high; the tarmac's damp patches are in its roughness
+/// map), or else the uniform value it was made with (`TexOut::rough`).
+pub fn generated_rough(t: usize, made: f32) -> f32 {
+    traits(t).rough.unwrap_or(made.clamp(0.08, 1.0))
+}
+
+/// Does a generated texture cut through anywhere (alpha under a half, where it has alpha)?
+pub fn cuts(o: &TexOut) -> bool {
+    o.alpha && o.rgba.chunks_exact(4).any(|p| p[3] < 128)
+}
+
+/// The mean colour of RGBA8 sRGB texels as sRGB bytes (never quite black), averaged as light, as
+/// the mips average it: what a texture comes to in the distance.
+pub fn mean_colour(rgba: &[u8]) -> [u8; 3] {
+    let lut: Vec<f32> = (0..256)
+        .map(|i| {
+            let c = i as f32 / 255.0;
+            if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+        })
+        .collect();
+    let back: Vec<u8> = (0..4097)
+        .map(|i| {
+            let v = i as f32 / 4096.0;
+            let c = if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 };
+            (c * 255.0 + 0.5).clamp(0.0, 255.0) as u8
+        })
+        .collect();
+    let n = (rgba.len() / 4).max(1) as f32;
+    [0, 1, 2].map(|k| back[(rgba.chunks_exact(4).map(|p| lut[p[k] as usize]).sum::<f32>() / n * 4096.0 + 0.5) as usize].max(1))
+}
+
+/// The parts of a generated texture that are baked, each a file `<name><part>.<family>.ktx2`:
+/// the colour, and the normal map with its roughness map, and the emission, where it has them.
+pub fn baked_parts(o: &TexOut) -> Vec<&'static str> {
+    let mut p = vec![""];
+    if o.normal.is_some() {
+        p.extend(["_n", "_r"]);
+    }
+    if o.emission.is_some() {
+        p.push("_e");
+    }
+    p
+}
+
+/// The line of `ktx2/gen/index.txt` that says what a client needs of generated texture `t` (made
+/// as `o`) besides its files, and which generator output they were made from:
+/// `<name> <fingerprint> <w>x<h> rough=<r> mean=<rrggbb>[ cut][ lit][ normal]`. `tools/maps`
+/// writes it, followed by its files' hashes; a client reads it in place of generating.
+pub fn baked_entry(t: usize, o: &TexOut) -> String {
+    let m = mean_colour(&o.rgba);
+    format!(
+        "{} {:016x} {}x{} rough={} mean={:02x}{:02x}{:02x}{}{}{}",
+        name(t),
+        fingerprint(o),
+        o.w,
+        o.h,
+        generated_rough(t, o.rough),
+        m[0],
+        m[1],
+        m[2],
+        if cuts(o) { " cut" } else { "" },
+        if o.emission.is_some() { " lit" } else { "" },
+        if o.normal.is_some() { " normal" } else { "" },
+    )
+}
+
 /// Measures of a generated texture, for the tests of each painter (in its own file).
 #[cfg(test)]
 pub(crate) mod probe {
@@ -2252,33 +2353,32 @@ pub(crate) mod probe {
 mod tests {
     use super::*;
 
-    /// FNV-1a over everything a generated texture is: size, colour, normal, emission and
-    /// roughness maps, and its flags.
-    fn hash(t: &TexOut) -> u64 {
-        let mut h = 0xcbf2_9ce4_8422_2325u64;
-        let mut eat = |b: &[u8]| {
-            for x in b {
-                h = (h ^ *x as u64).wrapping_mul(0x0100_0000_01b3);
-            }
-        };
-        eat(&t.w.to_le_bytes());
-        eat(&t.h.to_le_bytes());
-        eat(&t.rgba);
-        for m in [&t.normal, &t.emission, &t.rough_map] {
-            eat(&[m.is_some() as u8]);
-            if let Some(m) = m {
-                eat(m);
-            }
-        }
-        eat(&t.rough.to_bits().to_le_bytes());
-        eat(&[t.alpha as u8]);
-        h
+    /// Every texture `generate` makes, made once for the tests here (in parallel): by id, its
+    /// `fingerprint` and its line of the bake's index (`baked_entry`), with the files it is baked
+    /// into.
+    fn made() -> &'static std::collections::BTreeMap<usize, (u64, String, Vec<&'static str>)> {
+        static MADE: std::sync::OnceLock<std::collections::BTreeMap<usize, (u64, String, Vec<&'static str>)>> = std::sync::OnceLock::new();
+        MADE.get_or_init(|| {
+            let ids: Vec<usize> = generated().collect();
+            std::thread::scope(|sc| {
+                let hs: Vec<_> = ids
+                    .iter()
+                    .map(|t| {
+                        sc.spawn(move || {
+                            let o = generate(*t);
+                            (*t, (fingerprint(&o), baked_entry(*t, &o), baked_parts(&o)))
+                        })
+                    })
+                    .collect();
+                hs.into_iter().map(|h| h.join().unwrap()).collect()
+            })
+        })
     }
 
     /// Hash of what a texture is drawn with: for one backed by a photographic set, the bytes of
     /// its three shipped files and its metres per repeat; otherwise what `generate` makes.
     fn slot_hash(t: usize) -> u64 {
-        let Some((set, _, u, v)) = photo(t) else { return hash(&generate(t)) };
+        let Some((set, _, u, v)) = photo(t) else { return made()[&t].0 };
         let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
         let mut h = 0xcbf2_9ce4_8422_2325u64;
         for f in [format!("{root}/game/assets/surf_{set}.png"), format!("{root}/game/assets-webgpu/surf_{set}_n.png"), format!("{root}/game/assets-webgpu/surf_{set}_r.png")] {
@@ -2386,10 +2486,7 @@ mod tests {
     #[test]
     fn every_texture_slot_is_as_it_was() {
         let ids: Vec<usize> = (0..T_COUNT).filter(|t| !matches!(TEXTURES[*t].src, Src::File)).collect();
-        let got: Vec<(&str, u64)> = std::thread::scope(|sc| {
-            let hs: Vec<_> = ids.iter().map(|t| sc.spawn(move || (name(*t), slot_hash(*t)))).collect();
-            hs.into_iter().map(|h| h.join().unwrap()).collect()
-        });
+        let got: Vec<(&str, u64)> = ids.iter().map(|t| (name(*t), slot_hash(*t))).collect();
         if std::env::var("TEX_GOLDEN").is_ok() {
             println!("    const GOLDEN: &[(&str, u64)] = &[");
             for (n, h) in &got {
@@ -2402,6 +2499,49 @@ mod tests {
         let changed: Vec<&str> = got.iter().filter(|(n, h)| golden.get(n) != Some(h)).map(|(n, _)| *n).collect();
         let gone: Vec<&str> = golden.keys().filter(|n| find(n).is_none_or(|t| matches!(TEXTURES[t].src, Src::File))).copied().collect();
         assert!(changed.is_empty() && gone.is_empty(), "textures changed or added: {changed:?}; gone: {gone:?} (GOLDEN says how to update them when that is meant)");
+    }
+
+    /// The generated textures the client downloads in place of generating them
+    /// (`game/assets-webgpu/ktx2/gen/`) are what `generate` makes now: each has its line in the
+    /// bake's index, made from the same output (`baked_entry`: the fingerprint, size, roughness,
+    /// mean colour and flags), and every file that line names is there with the bytes `tools/maps`
+    /// wrote; nothing is baked that is no longer generated.
+    #[test]
+    fn the_baked_textures_are_what_generate_makes() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../game/assets-webgpu/ktx2/gen");
+        let run = "run `cargo run --release --manifest-path tools/maps/Cargo.toml -- --gen` and commit game/assets-webgpu \
+                   (on the build machine: CAG_SLOT=<slot> harness/remote.sh sh '<that command>', then fetch \
+                   game/assets-webgpu/ back as harness/README.md says)";
+        let index = std::fs::read_to_string(dir.join("index.txt")).unwrap_or_else(|e| panic!("game/assets-webgpu/ktx2/gen/index.txt: {e}; {run}"));
+        let fnv = |p: &std::path::Path| std::fs::read(p).ok().map(|b| format!("{:016x}", b.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, x| (h ^ *x as u64).wrapping_mul(0x0100_0000_01b3))));
+        let mut baked: std::collections::BTreeMap<&str, &str> = index.lines().filter(|l| !l.starts_with('#') && !l.is_empty()).filter_map(|l| Some((l.split(' ').next()?, l))).collect();
+        let mut stale = vec![];
+        for (t, (_, entry, parts)) in made() {
+            let n = name(*t);
+            let Some(line) = baked.remove(n) else {
+                stale.push(format!("{n}: not baked"));
+                continue;
+            };
+            if !line.starts_with(&format!("{entry} ")) {
+                stale.push(format!("{n}: made differently now (baked: {line:.80}...; now: {entry})"));
+                continue;
+            }
+            let files: std::collections::BTreeMap<&str, &str> = line[entry.len()..].split_whitespace().filter_map(|w| w.split_once('=')).collect();
+            for part in parts {
+                for fam in ["bc", "astc"] {
+                    let f = format!("{n}{part}.{fam}.ktx2");
+                    match files.get(f.as_str()) {
+                        None => stale.push(format!("{f}: not in the index")),
+                        Some(h) if fnv(&dir.join(&f)).as_deref() != Some(*h) => stale.push(format!("{f}: missing, or not the file baked")),
+                        _ => {}
+                    }
+                }
+            }
+        }
+        for n in baked.keys() {
+            stale.push(format!("{n}: baked, but no longer generated"));
+        }
+        assert!(stale.is_empty(), "the baked generated textures are out of date with tex.rs: {run}\n{}", stale.join("\n"));
     }
 
     /// The table is what the ids hang on: in order of name (the build checks), `find` and `id`

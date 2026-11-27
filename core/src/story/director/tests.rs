@@ -236,7 +236,8 @@ fn scenes_following_on_put_nothing_out_in_view() {
     assert!(d.actor_pos(&sim, "maureen").is_some());
     // (and the cob's cut rope by his stake, once that is behind him too)
     let (tx, tz, _) = d.mark("tether").unwrap();
-    look(&mut sim, (px, pz), (px + (px - tx) * 10.0, pz + (pz - tz) * 10.0));
+    let (ax, az) = ((px - tx) / (px - tx).hypot(pz - tz), (pz - tz) / (px - tx).hypot(pz - tz));
+    look(&mut sim, (tx + ax * 20.0, tz + az * 20.0), (tx + ax * 80.0, tz + az * 80.0));
     d.update(&mut sim, DT);
     assert!(d.run.as_ref().unwrap().waiting.is_empty(), "{:?}", d.run.as_ref().unwrap().waiting);
 }

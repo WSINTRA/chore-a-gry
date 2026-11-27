@@ -9,6 +9,8 @@
 // written down in harness/docs/pad.md; the harness drives a stand-in pad (`hwTest.pad`, the
 // scenario step `pad`).
 
+import * as quality from './quality.js'
+
 // the standard mapping's buttons
 const BTN = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, view: 8, start: 9, l3: 10, r3: 11, up: 12, down: 13, left: 14, right: 15 }
 const NAMES = Object.keys(BTN)
@@ -106,7 +108,12 @@ function poll() {
   if (now.size || ls[2] > 0 || rs[2] > 0 || lt > 0.05 || rt > 0.05) setLast('pad')
   const hit = (n) => now.has(n) && !pad.held.has(n)
   const down = (n) => now.has(n)
-  if (menuOpen()) { zero(); menu(hit, down, ls) }
+  // the dev menu (dev.js, only with ?dev=1): both sticks clicked together open and close it;
+  // while it is up the d-pad or the stick, A and B are its, as they are the pause menu's
+  const dev = window.__devMenu
+  if (dev && down('l3') && down('r3') && (hit('l3') || hit('r3'))) { dev.toggle('pad'); zero(); pad.sprint = false; pad.held = now; return }
+  if (dev && dev.isOpen()) { zero(); devMenu(dev, hit, down, ls) }
+  else if (menuOpen()) { zero(); menu(hit, down, ls) }
   else if (ctx.started()) game(hit, down, ls, rs, lt, rt, g)
   else zero()
   pad.held = now
@@ -217,9 +224,10 @@ function decorate() {
 // ------------------------------------------------------------------ the title screen and the pause menu
 const menuOpen = () => { const m = $('menu'); return !!m && m.style.display !== 'none' && getComputedStyle(m).display !== 'none' }
 // (in the order they are on the page, so that down goes down)
-// (with the beta's row, beta.js: the credits, debug info and Export save. Not Send feedback, a new
+// (with the graphics preset, quality.js, and the beta's row, beta.js: the credits, debug info and
+// Export save. Not Send feedback, a new
 // window a pad's button may not open, nor Import save and the reset, which ask by confirm())
-const menuItems = () => ['go', 'moresum', 'padlook', 'padinvert', 'padrumble', 'bcopy', 'bcredits', 'bexport'].map((id) => (id === 'moresum' ? $('more') && $('more').querySelector('summary') : $(id))).filter(shown)
+const menuItems = () => ['go', 'moresum', 'padlook', 'padinvert', 'padrumble', 'quality', 'bcopy', 'bcredits', 'bexport'].map((id) => (id === 'moresum' ? $('more') && $('more').querySelector('summary') : $(id))).filter(shown)
   .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
 
 function menu(hit, down, ls) {
@@ -246,6 +254,8 @@ function menu(hit, down, ls) {
   const el = items[pad.menuFocus]
   for (const e of items) e.classList.toggle('pfocus', e === el)
   if (side && el.id === 'padlook') { el.value = String(Math.round((Number(el.value) + side * 0.1) * 10) / 10); el.dispatchEvent(new Event('input')) }
+  // the graphics preset (quality.js): left lowers it, right raises it, A steps it down
+  if (side && el.id === 'quality') quality.step(side)
   if (hit('a')) {
     if (el.id === 'go') resume()
     else if (el.tagName === 'SUMMARY') { const d = el.parentElement; d.open = !d.open }
@@ -257,6 +267,28 @@ function menu(hit, down, ls) {
     else if (ctx.started()) resume()
   }
   if (hit('start') && ctx.started()) resume()
+}
+
+// The dev menu (dev.js): up and down (held: repeats) and left and right go through its buttons
+// in order, A presses the one focused, B or Menu closes it
+function devMenu(dev, hit, down, ls) {
+  pad.list = 'dev'
+  const items = dev.items()
+  if (!items.length) return
+  let i = items.findIndex((e) => e.classList.contains('pfocus'))
+  const dir = down('up') || ls[1] < -0.6 ? -1 : down('down') || ls[1] > 0.6 ? 1 : 0
+  const side = hit('left') ? -1 : hit('right') ? 1 : 0
+  const t = performance.now() / 1000
+  let step = side
+  if (dir !== pad.rep.dir) { pad.rep = { dir, t: t + TUNE.repeat[0] }; step = step || dir }
+  else if (dir && t >= pad.rep.t) { pad.rep.t = t + TUNE.repeat[1]; step = dir }
+  if (i < 0) i = Math.max(0, items.indexOf(document.activeElement))
+  else if (step) i = (i + step + items.length) % items.length
+  const el = items[i]
+  for (const e of items) if (e !== el && e.classList.contains('pfocus')) e.classList.remove('pfocus')
+  if (!el.classList.contains('pfocus')) { el.classList.add('pfocus'); el.scrollIntoView({ block: 'nearest' }); dev.focused(el) }
+  if (hit('a')) { if (el.tagName === 'INPUT') el.focus(); else el.click() }
+  if (hit('b') || hit('start')) dev.close()
 }
 
 // PLAY or RESUME from the pad: no pointer lock (a pad's button does not count as a click to the
@@ -383,7 +415,7 @@ export const gp = {
   },
   mdy() { const v = pad.lookDy || 0; pad.lookDy = 0; return v },
   // started or resumed from the pad, and the menu is down
-  playing() { return pad.playing && !menuOpen() },
+  playing() { return pad.playing && !menuOpen() && !(window.__devMenu && window.__devMenu.isOpen()) },
   // main.js start(): the pad started it, so no pointer lock is asked for
   byPad() { return pad.playing },
   // a game sound or a hurt: rumble for the ones that should

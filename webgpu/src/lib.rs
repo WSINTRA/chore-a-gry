@@ -12,6 +12,7 @@ mod grass;
 mod lights;
 mod mats;
 mod mirror;
+mod quality;
 mod rain;
 mod screen;
 mod sky;
@@ -27,17 +28,28 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use wasm_bindgen::prelude::*;
 
-/// How much the renderer spends: `?quality=low` in the page's address drops the expensive
-/// things (see each feature for what it does without), `?quality=high` is the default.
+/// How much the renderer spends: a preset the player chooses in the menu or in the page's
+/// address (`?quality=low|medium|high`), `high` unless chosen otherwise (`quality.rs`: what each
+/// one changes, and a change applied while the game runs).
 #[derive(Resource, Clone, Copy)]
 pub struct Quality {
-    pub high: bool,
+    /// the preset now
+    pub level: Level,
+    /// the preset the page started on: what is made once at start-up (the wet roads' and the
+    /// open water's materials, `surfaces.rs`) follows this one until the page is reloaded
+    pub boot: Level,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum Level {
+    Low,
+    Medium,
+    High,
 }
 
 impl Quality {
-    fn from_page() -> Self {
-        let search = web_sys::window().and_then(|w| w.location().search().ok()).unwrap_or_default();
-        Quality { high: !search.trim_start_matches('?').split('&').any(|kv| kv == "quality=low") }
+    pub fn high(&self) -> bool {
+        self.level == Level::High
     }
 }
 
@@ -77,22 +89,29 @@ struct Client {
 }
 
 /// Start-up work, done a piece per frame behind the title screen's progress bar: download the
-/// shipped models and atlases, decode them, and generate the procedural textures.
+/// shipped models and atlases and the baked procedural textures, decode them, and generate the
+/// procedural textures that are not baked (all of them with the PNGs, `?tex=png`).
 #[derive(Default)]
 struct Loading {
     started: bool,
     /// procedural textures still to generate
     generate: Vec<usize>,
+    /// the procedural textures baked by `tools/maps` (`ktx2/gen/index.txt`), by name
+    baked: HashMap<String, mats::Baked>,
+    /// the baked textures being downloaded, by texture id: their files as they arrive, in the
+    /// order of `Baked::parts`; and those whose files are all in
+    gen_files: HashMap<usize, Vec<Option<Vec<u8>>>>,
+    assemble: Vec<usize>,
     /// downloaded atlases waiting to be decoded, by texture id (with what `tools/maps` said of
     /// it, for a compressed copy)
     decode: Vec<(usize, Vec<u8>, Option<mats::KtxFlags>)>,
     /// downloaded normal (0) and roughness (1) maps, by the name they share, each with whether it
     /// is a compressed copy; decoded as a pair
     maps: HashMap<String, [Option<(Vec<u8>, bool)>; 2]>,
-    /// the textures that have compressed copies (`ktx2/index.txt`), and whether that is still
-    /// awaited
+    /// the textures that have compressed copies (`ktx2/index.txt`), and how many of the two
+    /// indexes (that and the baked textures') are still awaited
     ktx: HashMap<String, mats::KtxFlags>,
-    index_wait: bool,
+    index_wait: u8,
     waiting: usize,
     models: HashMap<String, Vec<u8>>,
     total: usize,
@@ -134,7 +153,18 @@ fn request(l: &mut Loading, family: mats::TexFamily) {
                     l.waiting += 2;
                 }
             }
-            None => l.generate.push(t),
+            None => match l.baked.get(tex::name(t)) {
+                // baked: its files, in the family the GPU takes
+                Some(b) if family != mats::TexFamily::Png => {
+                    let parts = b.parts();
+                    for p in &parts {
+                        assets::fetch(format!("{}/ktx2/gen/{}{p}.{}", mats::MAPS_DIR, tex::name(t), family.ext()));
+                    }
+                    l.waiting += parts.len();
+                    l.gen_files.insert(t, vec![None; parts.len()]);
+                }
+                _ => l.generate.push(t),
+            },
         }
     }
     for name in meshgen::MODEL_FILES {
@@ -148,7 +178,7 @@ fn request(l: &mut Loading, family: mats::TexFamily) {
         l.waiting += 1;
     }
     // one step for each download, decode and generated texture, and one for building the world
-    l.total = l.waiting + (0..tex::T_COUNT).filter(|t| tex::shipped_png(*t).is_some()).count() + l.maps.len() + l.generate.len() + 1;
+    l.total = l.waiting + (0..tex::T_COUNT).filter(|t| tex::shipped_png(*t).is_some()).count() + l.maps.len() + l.generate.len() + l.gen_files.len() + 1;
 }
 
 fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<StandardMaterial>, images: &mut Assets<Image>) {
@@ -162,25 +192,35 @@ fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<Stand
         mats.tex = vec![Handle::default(); tex::T_COUNT];
         mats.lit = vec![false; tex::T_COUNT];
         mats.maps = vec![None; tex::T_COUNT];
-        // which textures have compressed copies is said by their index, fetched first
+        // which textures have compressed copies, and which generated ones are baked, is said by
+        // their indexes, fetched first
         if mats.family == mats::TexFamily::Png {
             request(l, mats.family);
         } else {
             assets::fetch(format!("{}/ktx2/index.txt", mats::MAPS_DIR));
-            l.index_wait = true;
+            assets::fetch(format!("{}/ktx2/gen/index.txt", mats::MAPS_DIR));
+            l.index_wait = 2;
         }
         js::loading(0.0);
         return;
     }
     for (file, r) in assets::arrived() {
         let t_in = js_sys::Date::now();
-        if l.index_wait && file.ends_with("ktx2/index.txt") {
-            // (no index, or none for this build: the PNGs)
-            l.index_wait = false;
+        let index = [("/ktx2/index.txt", false), ("/ktx2/gen/index.txt", true)].into_iter().find(|(f, _)| file.ends_with(f));
+        if let Some((_, gen)) = index.filter(|_| l.index_wait > 0) {
+            // (no index, or none for this build: the PNGs, and every procedural texture generated)
+            l.index_wait -= 1;
             if let Ok(bytes) = r {
-                l.ktx = mats::parse_index(&String::from_utf8_lossy(&bytes));
+                let text = String::from_utf8_lossy(&bytes);
+                if gen {
+                    l.baked = mats::parse_baked(&text);
+                } else {
+                    l.ktx = mats::parse_index(&text);
+                }
             }
-            request(l, mats.family);
+            if l.index_wait == 0 {
+                request(l, mats.family);
+            }
             continue;
         }
         l.waiting -= 1;
@@ -203,6 +243,21 @@ fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<Stand
                 },
                 None if file.ends_with(".json") => {
                     meshgen::provide_car_json(file.rsplit('/').next().unwrap_or("").trim_end_matches(".json"), &String::from_utf8_lossy(&bytes));
+                }
+                None if file.contains("/ktx2/gen/") => {
+                    // a baked procedural texture's file: `<name><part>.<family>.ktx2`
+                    let stem = file.rsplit('/').next().unwrap_or("").strip_suffix(&format!(".{}", mats.family.ext())).unwrap_or("");
+                    let found = l.gen_files.keys().find_map(|t| {
+                        let part = stem.strip_prefix(tex::name(*t))?;
+                        Some((*t, l.baked.get(tex::name(*t))?.parts().iter().position(|p| *p == part)?))
+                    });
+                    if let Some((t, k)) = found {
+                        let files = l.gen_files.get_mut(&t).expect("a baked texture being downloaded");
+                        files[k] = Some(bytes);
+                        if files.iter().all(|f| f.is_some()) {
+                            l.assemble.push(t);
+                        }
+                    }
                 }
                 None => {
                     // a texture, known by the name of its PNG whichever copy came
@@ -244,6 +299,21 @@ fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<Stand
         }
         l.done += 1;
         l.ms[0] += js_sys::Date::now() - t1;
+    } else if let Some(t) = l.assemble.pop() {
+        let files: Vec<Vec<u8>> = l.gen_files.remove(&t).unwrap_or_default().into_iter().flatten().collect();
+        let Some(b) = l.baked.get(tex::name(t)).copied() else { continue };
+        match mats::make_baked(t, &b, &files, mats, materials, images) {
+            Ok((h, lit)) => {
+                mats.tex[t] = h;
+                mats.lit[t] = lit;
+            }
+            Err(e) => {
+                l.failed = true;
+                return fail(&format!("could not load the baked texture {}: {e}", tex::name(t)));
+            }
+        }
+        l.done += 1;
+        l.ms[1] += js_sys::Date::now() - t1;
     } else if let Some(t) = l.generate.pop() {
         let (h, lit) = mats::make_generated(t, mats, materials, images);
         mats.tex[t] = h;
@@ -267,7 +337,7 @@ fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<Stand
         }
         l.done += 1;
         l.ms[2] += js_sys::Date::now() - t1;
-    } else if l.waiting == 0 && !l.index_wait {
+    } else if l.waiting == 0 && l.index_wait == 0 {
         for (name, bytes) in l.models.drain() {
             meshgen::provide_model(&name, &bytes);
         }
@@ -366,8 +436,8 @@ fn frame(
 /// reported through `hw.loading`.
 #[wasm_bindgen]
 pub fn boot() {
-    let quality = Quality::from_page();
-    screen::install(!quality.high);
+    let quality = quality::at_boot();
+    screen::install();
     App::new()
         .add_plugins(
             DefaultPlugins
@@ -384,7 +454,7 @@ pub fn boot() {
         .init_resource::<Feed>()
         .init_resource::<grass::Grass>()
         .add_systems(Startup, ((sky::setup, surfaces::setup).chain(), mats::choose_family, lights::setup, rain::setup, stars::setup, fire::setup))
-        .add_systems(Update, (surfaces::update, character::update, frame, (mirror::recull, mirror::far_casters, sky::probe_gate, grade::apply, lights::apply, grass::update, rain::update, stars::update, fire::update)).chain())
+        .add_systems(Update, (quality::apply, surfaces::update, character::update, frame, (mirror::recull, mirror::far_casters, sky::probe_gate, grade::apply, lights::apply, grass::update, rain::update, stars::update, fire::update)).chain())
         .run();
 }
 

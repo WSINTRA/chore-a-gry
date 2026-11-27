@@ -173,6 +173,8 @@ pub(crate) struct Rider {
     pub(crate) pace: f32,
     pub(crate) stuck: f32,
     pub(crate) rev: f32,
+    /// His own key, from his rec and his place among its lads (not the bike's id, which moves
+    /// with every car spawned before it): his pace, his tricks.
     pub(crate) n: u32,
 }
 
@@ -458,7 +460,7 @@ impl Sim {
                 let h = tx.atan2(tz);
                 let lad = (k + j as usize) % LADS.len();
                 let id = self.spawn_car(CarKind::Moto, x, z, h, MOTO_COLORS[(k + j as usize * 2) % MOTO_COLORS.len()]);
-                let n = hash(id as i32, k as i32, 0x3b1d);
+                let n = hash(j as i32, k as i32, 0x3b1d);
                 if let Some(c) = self.car_mut(id) {
                     c.driver = Driver::Ai;
                     c.hb = false;
@@ -504,7 +506,7 @@ impl Sim {
             let n = r.n.wrapping_add((self.scram.t * 0.37) as u32);
             if mode_t <= 0.0 {
                 // what next: mostly laps, now and then a trick or a stop
-                let roll = hash(r.id as i32, (self.scram.t * 3.0) as i32, 0x77a1) % 100;
+                let roll = hash(r.n as i32, (self.scram.t * 3.0) as i32, 0x77a1) % 100;
                 (mode, mode_t) = match (mode, roll) {
                     (Mode::Lap, 0..=29) => (Mode::Wheelie, 2.2),
                     (Mode::Lap, 30..=54) => (Mode::Skid, 1.3),

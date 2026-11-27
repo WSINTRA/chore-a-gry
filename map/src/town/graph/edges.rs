@@ -254,14 +254,24 @@ pub fn lamp_off(c: Class) -> f32 {
     if c == Class::Dual { c.half() + 1.2 } else { c.half() + c.verge() + 0.5 }
 }
 
-/// Where the street lamps of an edge stand: how far along it, and on which side. About every
-/// 30 m, on alternate sides, and at least one on every stretch between junctions (they used to
-/// be every fifth place of the parked cars' 6 m, counted afresh from each junction, so a terrace
-/// grid's 40-odd-metre stretches, and the main roads through it, the Coast Road among them, had
-/// none at all and lay dark between the lamps of the side streets); lit where the road runs
-/// through the town or houses stand along it on either hand, and all along a dual carriageway.
-/// The near tile (`edge_surface`) and the far stand-in (`far_tile`) both put them here.
+/// Where the lit street lamps of an edge stand: how far along it, and on which side
+/// (`lamp_columns`); none on an unadopted road, whose columns have no heads yet. The near tile
+/// (`edge_surface`), the far stand-in (`far_tile`) and the kerb cars all go by these.
 pub fn lamp_spots(n: &Net, e: u32) -> Vec<(f32, f32)> {
+    if n.edges[e as usize].unadopted {
+        return vec![];
+    }
+    lamp_columns(n, e)
+}
+
+/// Where the lamp columns of an edge stand, lit or not: about every 30 m, on alternate sides,
+/// and at least one on every stretch between junctions (they used to be every fifth place of the
+/// parked cars' 6 m, counted afresh from each junction, so a terrace grid's 40-odd-metre
+/// stretches, and the main roads through it, the Coast Road among them, had none at all and lay
+/// dark between the lamps of the side streets); where the road runs through the town or houses
+/// stand along it on either hand, all along a dual carriageway, and all along an unadopted
+/// estate road (stood ready for their heads).
+pub fn lamp_columns(n: &Net, e: u32) -> Vec<(f32, f32)> {
     let ed = &n.edges[e as usize];
     let c = ed.class;
     let lit = ed.len - ed.ta - ed.tb - 10.0;
@@ -277,7 +287,7 @@ pub fn lamp_spots(n: &Net, e: u32) -> Vec<(f32, f32)> {
             let (p, d) = ed.at(at);
             let l = left(d);
             let built = |k: f32| in_town(n, add(p, mul(l, k * reach)));
-            if !(c == Class::Dual || in_town(n, p) || built(1.0) || built(-1.0)) {
+            if !(c == Class::Dual || ed.unadopted || in_town(n, p) || built(1.0) || built(-1.0)) {
                 return None;
             }
             // on the side the count gives it, or the other if that one stands in another road
@@ -307,7 +317,8 @@ pub(super) fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0
         if !inside(x0, z0, mid) {
             continue;
         }
-        let bare = unmarked(a.s) || unmarked(b.s);
+        // (an unadopted road has no lines at all until its wearing course goes down)
+        let bare = ed.unadopted || unmarked(a.s) || unmarked(b.s);
         let dash = |period: f32, on: f32| !bare && ((a.s + b.s) * 0.5).rem_euclid(period) < on;
         layers::mark(g, Layer::Carriageway);
         match c {
@@ -400,7 +411,7 @@ pub(super) fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0
                     _ => {}
                 }
                 // double yellows up to a junction on the streets that have a kerb to paint
-                if matches!(c, Class::Main | Class::Street) && (a.s - ed.ta < 14.0 || ed.len - ed.tb - b.s < 14.0) && ed.ta + ed.tb > 0.0 {
+                if !bare && matches!(c, Class::Main | Class::Street) && (a.s - ed.ta < 14.0 || ed.len - ed.tb - b.s < 14.0) && ed.ta + ed.tb > 0.0 {
                     for s in [-1.0f32, 1.0] {
                         for o in [half - 0.7, half - 0.45] {
                             g.stripe(YELLOW, a, b, s * o - 0.05, s * o + 0.05);
@@ -422,7 +433,7 @@ pub(super) fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0
     for (at_b, node) in [(false, ed.a), (true, ed.b)] {
         let nd = &n.nodes[node as usize];
         let trim = if at_b { ed.tb } else { ed.ta };
-        if trim <= 0.0 || !c.traffic() || (ed.oneway && !at_b) {
+        if trim <= 0.0 || !c.traffic() || (ed.oneway && !at_b) || ed.unadopted {
             continue;
         }
         // at signals, a solid stop line across the approach lane just short of the mouth, where
@@ -459,7 +470,7 @@ pub(super) fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0
     let run = ed.len - ed.ta - ed.tb;
     // a zebra crossing with its beacons on the longer streets, here and there
     let zs = ed.ta + run * 0.5;
-    let zebra = matches!(c, Class::Main | Class::Street) && run > 70.0 && he % 3 == 0 && !gr.on_span(e, zs) && !gr.over_beck(e, zs) && !lx.iter().any(|&(cs, r)| (zs - cs).abs() < r + 15.0);
+    let zebra = !ed.unadopted && matches!(c, Class::Main | Class::Street) && run > 70.0 && he % 3 == 0 && !gr.on_span(e, zs) && !gr.over_beck(e, zs) && !lx.iter().any(|&(cs, r)| (zs - cs).abs() < r + 15.0);
     if zebra {
         let (sa, sb) = (sec_at(zs - 1.5), sec_at(zs + 1.5));
         if inside(x0, z0, sa.p) {
@@ -532,14 +543,21 @@ pub(super) fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0
             g.p.lamp(hex).cuboid(v3(q[0], y, q[1]), v3(0.15, 0.2, 0.15));
         }
     }
-    // the street lamps (`lamp_spots`)
-    for (at, side) in lamp_spots(n, e) {
+    // the street lamps (`lamp_spots`), or on an unadopted road their bare columns
+    for (at, side) in lamp_columns(n, e) {
         let m = sec_at(at);
         if inside(x0, z0, m.p) {
             let p = add(m.p, mul(m.l, side * lamp_off(c)));
-            // the lantern reaches back over the road; concrete columns on estates and terraces
-            g.lamp_to(p[0], p[1], mul(m.l, -side), matches!(c, Class::Estate | Class::Terrace));
+            if ed.unadopted {
+                g.lamp_column(p[0], p[1]);
+            } else {
+                // the lantern reaches back over the road; concrete columns on estates and terraces
+                g.lamp_to(p[0], p[1], mul(m.l, -side), matches!(c, Class::Estate | Class::Terrace));
+            }
         }
+    }
+    if ed.unadopted {
+        ironwork(g, n, e, x0, z0, &sec_at);
     }
     // bins and postboxes: one place every few metres along, decided by hash
     let mut k = 0;
@@ -553,7 +571,7 @@ pub(super) fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0
             continue;
         }
         let town = in_town(n, m.p);
-        if !town || (zebra && (s - zs).abs() < 16.0) || (bus && (s - bs).abs() < 18.0) {
+        if !town || ed.unadopted || (zebra && (s - zs).abs() < 16.0) || (bus && (s - bs).abs() < 18.0) {
             continue;
         }
         // (the cars at the kerb are the simulation's: `sim/parking.rs`)
@@ -567,6 +585,59 @@ pub(super) fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0
                 g.prop(PropKind::Bin, p[0], p[1], 0.0, bins[((h >> 26) % 4) as usize]);
             }
         }
+    }
+}
+
+/// How far the ironwork of an unadopted road stands proud of its binder course: the covers and
+/// gullies are set at the level of the wearing course still to come.
+pub(crate) const IRON_PROUD: f32 = 0.04;
+
+/// Where the ironwork of an unadopted edge is set (`ironwork`): how far along it, how far left of
+/// the centre line, and whether it is a gully grating at the kerb (else a manhole cover in the
+/// middle of a lane). A cover every 30 m or so, alternating lanes, and a gully each side every
+/// 20 m, from where its key puts the first.
+pub(crate) fn iron_spots(n: &Net, e: u32) -> Vec<(f32, f32, bool)> {
+    let ed = &n.edges[e as usize];
+    let c = ed.class;
+    let (lo, hi) = (ed.ta + 3.0, ed.len - ed.tb - 3.0);
+    let h = hash(n.ekey(e), 11, 505);
+    let mut out = vec![];
+    let mut s = lo + (h % 12) as f32;
+    let mut k = 0;
+    while s < hi {
+        out.push((s, if (k + h) % 2 == 0 { 1.0 } else { -1.0 } * c.lane(), false));
+        k += 1;
+        s += 30.0;
+    }
+    let mut s = lo + ((h >> 8) % 8) as f32;
+    while s < hi {
+        for side in [-1.0f32, 1.0] {
+            out.push((s, side * (c.half() - 0.3), true));
+        }
+        s += 20.0;
+    }
+    out
+}
+
+/// The ironwork of an unadopted road standing proud of its binder course: the manhole covers
+/// down its lanes and the gully gratings at its kerbs, each a little iron slab with its frame
+/// (`iron_spots`).
+fn ironwork(g: &mut Gen, n: &Net, e: u32, x0: f32, z0: f32, sec_at: &dyn Fn(f32) -> Sec) {
+    for (s, off, gully) in iron_spots(n, e) {
+        let m = sec_at(s);
+        let p = add(m.p, mul(m.l, off));
+        if !inside(x0, z0, p) {
+            continue;
+        }
+        // (a cover 0.7 m square; a gully grating 0.45 by 0.3, its long side along the kerb)
+        let (along, across) = if gully { (0.45, 0.3) } else { (0.7, 0.7) };
+        let d = [-m.l[1], m.l[0]];
+        let yaw = d[0].atan2(d[1]);
+        let rot = UnitQuaternion::from_axis_angle(&Vector3::y_axis(), yaw).to_homogeneous();
+        let top = m.y + SKIN + IRON_PROUD;
+        // the frame, its top a centimetre under the lid's, and the lid
+        g.p.col(0x3a3836).cuboid_m(&(tr(p[0], top - 0.06, p[1]) * rot), v3(across + 0.12, 0.1, along + 0.12), (1.0, 1.0, 1.0));
+        g.p.col(if gully { 0x262624 } else { 0x4a4642 }).cuboid_m(&(tr(p[0], top - 0.04, p[1]) * rot), v3(across, 0.08, along), (1.0, 1.0, 1.0));
     }
 }
 

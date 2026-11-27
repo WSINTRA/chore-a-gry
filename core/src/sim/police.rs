@@ -49,7 +49,8 @@ pub(crate) struct Heli {
 impl Sim {
     pub fn crime(&mut self, pts: f32, min_level: u8) {
         // STORY HOOK: stood down for a scene's beats (`StoryHold`)
-        if self.player.dead || self.story.stand_down {
+        // (DEV HOOK: nor with the dev menu's no-police switch, `dev.rs`)
+        if self.player.dead || self.story.stand_down || self.dev.no_heat {
             return;
         }
         // PREJUDICE HOOK: the same act counts for more when it is him

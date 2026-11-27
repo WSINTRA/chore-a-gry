@@ -749,6 +749,16 @@ impl Gen {
         self.p.lights.push(crate::gfx::Light { kind: crate::gfx::LightKind::Lamp, pos: v3(lx, lz - 0.15, lzz), dir: v3(0.0, -1.0, 0.0), color: 0xffa040, power: 1.0 });
         self.c.colliders.push(Collider { min_x: x - 0.16, max_x: x + 0.16, min_z: z - 0.16, max_z: z + 0.16, h: lz - 0.4, los: false });
     }
+    /// A lamp column put up along an unadopted estate road before its lantern: a bare galvanised
+    /// pole with a cap on its top, no light.
+    fn lamp_column(&mut self, x: f32, z: f32) {
+        let base = ground_y(x, z);
+        self.lifted(base, |g| {
+            g.p.col(0x8c9094).prism(&tr(x, 0.0, z), 0.09, 0.065, 6.0, 8, false);
+            g.p.col(0x6a6e72).prism(&tr(x, 6.0, z), 0.075, 0.075, 0.08, 8, true);
+            g.c.colliders.push(Collider { min_x: x - 0.12, max_x: x + 0.12, min_z: z - 0.12, max_z: z + 0.12, h: 6.0, los: false });
+        });
+    }
     fn lamp0(&mut self, x: f32, z: f32) {
         self.p.col(0x5a5f63).prism(&tr(x, 0.0, z), 0.12, 0.07, 8.0, 6, false);
         self.p.col(0x4a4f53).cuboid(v3(x, 8.02, z), v3(0.9, 0.12, 0.3));

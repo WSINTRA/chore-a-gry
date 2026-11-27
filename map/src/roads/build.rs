@@ -11,6 +11,9 @@ pub struct Raw {
     pub(crate) class: Class,
     pub(crate) name: u16,
     pub(crate) oneway: bool,
+    /// Built by a developer and not yet taken on by the council (`unadopted` in `network.txt`):
+    /// see `Edge::unadopted`.
+    pub(crate) unadopted: bool,
     pub(crate) gen: bool,
     /// A dead end of this road gets a turning head.
     pub(crate) head: bool,
@@ -552,7 +555,7 @@ fn join_halves(raws: &[Raw], tmp: &mut [Tmp], tagged: &[Option<(NodeKind, f32)>]
             continue;
         }
         let (r1, r2) = (&raws[tmp[e1].raw as usize], &raws[tmp[e2].raw as usize]);
-        if r1.class != r2.class || r1.name != r2.name || r1.oneway != r2.oneway || r1.head != r2.head {
+        if r1.class != r2.class || r1.name != r2.name || r1.oneway != r2.oneway || r1.unadopted != r2.unadopted || r1.head != r2.head {
             continue;
         }
         let (rev1, rev2) = (tmp[e1].a == n as u32, tmp[e2].b == n as u32);
@@ -643,7 +646,7 @@ fn number(raws: &[Raw], tmp: &[Tmp], anchors: &[P], tagged: &[Option<(NodeKind, 
         let cum = cumlen(&t.pts);
         let len = *cum.last().unwrap();
         heads.push(r.head);
-        edges.push(Edge { a: remap[t.a as usize], b: remap[t.b as usize], class: r.class, name: r.name, oneway: r.oneway, gen: r.gen, pts: t.pts.clone(), cum, len, ta: 0.0, tb: 0.0, ma: 0.0, mb: 0.0 });
+        edges.push(Edge { a: remap[t.a as usize], b: remap[t.b as usize], class: r.class, name: r.name, oneway: r.oneway, unadopted: r.unadopted, gen: r.gen, pts: t.pts.clone(), cum, len, ta: 0.0, tb: 0.0, ma: 0.0, mb: 0.0 });
     }
     for (i, e) in edges.iter().enumerate() {
         nodes[e.a as usize].out.push((i as u32, false));
@@ -675,7 +678,7 @@ mod tests {
     use super::*;
 
     fn raw(a: P, b: P, class: Class, head: bool) -> Raw {
-        Raw { pts: resample(&[a, b], STEP), class, name: 1, oneway: false, gen: false, head }
+        Raw { pts: resample(&[a, b], STEP), class, name: 1, oneway: false, unadopted: false, gen: false, head }
     }
 
     /// The node nearest a point.

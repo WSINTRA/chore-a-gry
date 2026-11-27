@@ -584,3 +584,14 @@ fn kerb_cars_are_stable_under_a_far_road() {
     assert!(edges.parse::<usize>().unwrap() > n.edges.len(), "the far road numbered the edges afresh");
     assert_eq!(kerb.trim(), format!("{:016x}", kerb_hash()), "a road 2.6 km off changed the cars at the kerbs");
 }
+
+/// Nobody leaves a car at the kerb of an unadopted estate road (Meadow Way, Lapwing Close).
+#[test]
+fn nobody_parks_on_an_unadopted_road() {
+    let n = roads::net();
+    let un: Vec<u32> = (0..n.edges.len() as u32).filter(|&e| n.edges[e as usize].unadopted).collect();
+    assert!(!un.is_empty(), "no unadopted road on the map");
+    for e in un {
+        assert!(edge_spots(e).is_empty(), "cars at the kerb of {}", n.name(e));
+    }
+}

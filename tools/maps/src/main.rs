@@ -8,6 +8,7 @@
 //!     cargo run --release --manifest-path tools/maps/Cargo.toml -- --surf  # only the photographic surface sets
 //!     cargo run --release --manifest-path tools/maps/Cargo.toml -- --grade # only the colour grades
 //!     cargo run --release --manifest-path tools/maps/Cargo.toml -- --ktx   # only the KTX2 copies (ktx.rs)
+//!     cargo run --release --manifest-path tools/maps/Cargo.toml -- --gen   # only the generated textures (gen.rs)
 //!     cargo run --release --manifest-path tools/maps/Cargo.toml -- --record # write down what every file is made from, make nothing
 //!
 //! "Out of date" is by content, not by time: `game/assets-webgpu/sources.txt` (`fresh.rs`) keeps a
@@ -36,6 +37,11 @@
 //! (`ktx.rs`: BC7/BC5 and ASTC, in `game/assets-webgpu/ktx2/`), which the client prefers to the
 //! PNGs where the GPU can sample them.
 //!
+//! It bakes the textures the game generates in code (`map/src/tex.rs`) into KTX2 files of the
+//! same two families (`gen.rs`, in `game/assets-webgpu/ktx2/gen/`), which the client downloads in
+//! place of generating them at start-up. Re-run it after changing `tex.rs`: the core's test
+//! `the_baked_textures_are_what_generate_makes` fails until you do.
+//!
 //! It writes the colour grades the WebGPU client compiles in (`grade.rs`: `grade_neutral.png`,
 //! `grade_print.png`).
 //!
@@ -43,6 +49,7 @@
 //! (`surf.rs`; assets/MAPS.md, "Photographic surfaces"): `game/assets/surf_<set>.png` and
 //! `game/assets-webgpu/surf_<set>_n.png`, `_r.png`.
 mod fresh;
+mod gen;
 mod grade;
 mod ids;
 mod ktx;
@@ -137,6 +144,11 @@ fn main() {
         println!("KTX2             PNG {:6.2} MB -> BC {:6.2} MB, ASTC {:6.2} MB", k[0] as f64 / 1e6, k[1] as f64 / 1e6, k[2] as f64 / 1e6);
         return;
     }
+    let gen_line = |k: [u64; 2]| println!("generated        baked: BC {:6.2} MB, ASTC {:6.2} MB", k[0] as f64 / 1e6, k[1] as f64 / 1e6);
+    if args.iter().any(|a| a == "--gen") {
+        gen_line(gen::run(&root, all));
+        return;
+    }
     if args.iter().any(|a| a == "--grade") {
         println!("colour grades                  {:>8} bytes", grade::run(&dst));
         return;
@@ -227,4 +239,7 @@ fn main() {
     let k = ktx::run(&root, all && !record, &mut made_from);
     made_from.save();
     println!("KTX2             PNG {:6.2} MB -> BC {:6.2} MB, ASTC {:6.2} MB", mb(k[0]), mb(k[1]), mb(k[2]));
+    if !surf_only && !record {
+        gen_line(gen::run(&root, all));
+    }
 }

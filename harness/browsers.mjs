@@ -202,6 +202,27 @@ if (command === 'probe') {
     const dbg = await page.evaluate(() => window.__beta.debugText())
     fs.writeFileSync(path.join(dir, 'debug-playing.txt'), dbg)
     check('debug info while playing has the place and the frame counts', /Where: .*\(-?\d+, -?\d+\)/.test(dbg) && /Frames \(the overlay/.test(dbg), (dbg.match(/Where: .*/) || [''])[0])
+    // the developer's menu (executor-wasm/dev.js) is not a player's: no key, no badge, nothing
+    // in the snapshot, and the debug info says only that it is off
+    await page.keyboard.press('F9')
+    await page.waitForTimeout(400)
+    const devSeen = await page.evaluate(() => [!!document.getElementById('devmenu'), !!document.getElementById('devbadge'), !!window.__devMenu, window.hwTest.snapshot().dev_on])
+    check('no dev menu for a player: F9 does nothing, no badge', devSeen.every((v) => !v) && /\nDev: off\n/.test(dbg), JSON.stringify(devSeen))
+    // the graphics preset (quality.js): high to start with; two clicks step it to low, at once,
+    // without starting play, with the note that the water waits for a reload; kept for the next visit
+    const q = () => page.evaluate(() => window.hwTest.snapshot())
+    check('the game starts on high', (await q()).quality === 'high' && /Quality: high \(the default\)/.test(dbg), (dbg.match(/Quality: .*/) || [''])[0])
+    await page.click('#quality')
+    await page.click('#quality')
+    await page.waitForTimeout(1500)
+    const s = await q()
+    check('two clicks on Graphics: low, live, the menu still up', s.quality === 'low' && s.quality_boot === 'high' && s.quality_reload && await page.evaluate(() => document.getElementById('menu').style.display !== 'none'), JSON.stringify({ q: s.quality, boot: s.quality_boot }))
+    check('the menu says the water waits for a reload', /Graphics: low/.test(await text(page, '#gfxset') || '') && /reload/.test(await text(page, '#qualitynote') || ''), await text(page, '#gfxset'))
+    await shot(page, 'pause-quality-low')
+    check('debug info has the preset', /Quality: low \(chosen in the menu; the page started on high/.test(await page.evaluate(() => window.__beta.debugText())))
+    await page.reload()
+    await page.waitForFunction(() => window.__beta, null, { timeout: 60000 })
+    check('the choice is kept: the next visit starts on low', /Quality: low \(chosen before\)/.test(await page.evaluate(() => window.__beta.debugText())))
     await ctx.close()
   }
   // a browser that cannot run it: no navigator.gpu, no adapter, an adapter that fails, a short one
