@@ -561,7 +561,15 @@ impl Director {
             let d = dx.hypot(dz);
             let (nx, nz, nh, speed) = if d > 0.08 && a.speed > 0.0 {
                 let step = (a.speed * dt).min(d);
-                (x + dx / d * step, z + dz / d * step, lerp_angle(heading, dx.atan2(dz), (10.0 * dt).min(1.0)), a.speed)
+                let (mut nx, mut nz) = (x + dx / d * step, z + dz / d * step);
+                // somebody walking off to a far mark goes round what is in the way, not through
+                // it (P58: Abraham got up off the wagon's step in 07 and walked into the wagon,
+                // making for the camp 2.5 km off); the last two metres are walked straight, to a
+                // mark that may be in a doorway or against a wall
+                if !player && d > 2.0 && sim.world.collide_circle(&mut nx, &mut nz, 0.3).is_some() && sim.world.inside_solid(nx, nz, 0.05) {
+                    (nx, nz) = (x, z);
+                }
+                (nx, nz, lerp_angle(heading, dx.atan2(dz), (10.0 * dt).min(1.0)), a.speed)
             } else {
                 let face = if talkers.contains(&a.cast) && !matches!(a.face, Face::Away) { Face::To(self.me().to_string()) } else { a.face.clone() };
                 let want = face_heading(self.run.as_ref().unwrap(), sim, &face, (x, z), heading);

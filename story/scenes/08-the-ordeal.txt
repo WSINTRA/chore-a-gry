@@ -28,7 +28,9 @@ place phone  "The Phone Box, Kiln Garth"
 place docks  "Mallone's Warehouse"
 
 mark pitch    market front   2    8
-mark brenda   market front   4.2  9.4
+# Brenda behind her stall, where its trader stands (crowd.rs: 1.25 m behind its middle), not in
+# its table (P58)
+mark brenda   market front   4.2  10.25
 mark vanmark  market front  -6   -4.5
 mark busdoor  busst  front   0    2
 mark pubdoor  pub    front   0    1

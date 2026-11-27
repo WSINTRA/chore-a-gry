@@ -37,6 +37,12 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   01 is blocked 40 s (the game's `way` goes round walls, not cars) and jumps
   (`frames/t00150.jpg`); `06-market-day` 0:32 Sophi's van drives along the pavement at 11 km/h
   (`frames/t00032.jpg`).
+  Partly fixed (integration H, 2026-11-26), left open: Forge Street: cars up on the pavement
+  leave a 0.9 m walkway (parking.rs walk_by). 06: a parked kerb van was adopted as Sophi's
+  (adopt_vehicle now skips untouched parked cars); her van's mark is now along the kerb. The
+  older cases (Herring Street, 04's allotment path, the Market Place saloon) are not re-checked.
+  Note: `sim::carry::tests::a_crowd_with_prams_never_overlaps_and_still_gets_about` is
+  seed-fragile (seeds 46 and 47 fail).
 - [x] **P28 A fingerpost stands in the middle of a junction; Sophi's van drives through it.**
   `gpu-1/06-market-day` 1:36 (`frames/t00096.jpg`). Likely `core/src/town/signs.rs`. Fixed when:
   every fingerpost stands on a pavement or verge.

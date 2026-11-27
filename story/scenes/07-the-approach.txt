@@ -38,8 +38,10 @@ place camp  "The Camp, Raven Gill"
 # The Green from its middle, as in 02 and 05
 mark edge      green front    0    3
 # the wagon's steps (the bow-top is 20 m west and 16 north of the middle; its steps come down to
-# the east, the lowest tread 4.3 m east of its middle): he sits on the bottom tread, facing out
-mark step      green centre -15.75 -16.0
+# the east, the lowest tread 4.3 m east of its middle): he sits on the front edge of the bottom
+# tread, facing out, his middle just clear of the wagon's collider (town.rs `vardo0`: it ends
+# 4.4 m east, P58)
+mark step      green centre -15.55 -16.0
 mark trapspot  green centre -19.5  -9.0
 # the moor top: the gateposts where Raven Gill Lane leaves Raven Howe Road, from between the
 # posts (centre <east> <south>; the lane runs on west, a little north, the road is 23 m behind
