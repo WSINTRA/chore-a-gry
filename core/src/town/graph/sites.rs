@@ -21,13 +21,6 @@ fn old_site(g: &mut Gen, n: &Net, at: &At) {
     let (pl, f, rot) = (at.pl, at.f, at.rot);
     let (cx, cz) = (pl.x, pl.z);
     match (pl.kind.as_str(), ()) {
-        ("warehouse", _) => {
-            g.top(&WORLD, T_CONCRETE, cx - 30.0, cz - 30.0, cx + 30.0, cz + 30.0, 0.115);
-            g.shed(&F::new(cx - 24.0, cz - 20.0, rot), 4, 26.0, true);
-            for (a, b) in [((-30.0, -30.0), (30.0, -30.0)), ((30.0, -30.0), (30.0, 30.0)), ((-30.0, 30.0), (-30.0, -30.0))] {
-                g.railing(&F::new(cx, cz, 0), a, b, 2.2, true);
-            }
-        }
         // the gatehouse forward of the perimeter wall, its arch and gates to the road
         ("prison", _) => super::gatehouse::gatehouse(g, &f),
         ("station", _) => station::station(g, n, pl),
