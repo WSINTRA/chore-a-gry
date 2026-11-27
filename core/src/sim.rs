@@ -73,8 +73,9 @@ pub enum Fx {
     Explosion { p: V3, size: f32 },
     Smoke { p: V3, dark: bool },
     Fire { p: V3 },
-    /// A small flame: a camp fire in its hearth (`story` `burn ... low`).
-    Hearth { p: V3 },
+    /// A small flame: a camp fire in its hearth (`story` `burn ... low`, `act kindle`), `k` how
+    /// far it has taken, 0..1 (a fire just catching is a flicker of small tongues and little light).
+    Hearth { p: V3, k: f32 },
     Spark { p: V3 },
     Blood { p: V3 },
     Tracer { a: V3, b: V3, cop: bool },
@@ -240,6 +241,7 @@ impl Sim {
                 perf: Default::default(),
                 moves: Default::default(),
                 look: None,
+                carry: false,
             },
             cars: vec![],
             humans: vec![],

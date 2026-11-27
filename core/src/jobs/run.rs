@@ -505,8 +505,8 @@ impl Sim {
     /// in his arms.
     pub fn load_view(&self) -> LoadView {
         match self.jobs.active.as_ref() {
-            Some(job) => LoadView { car: job.car.or(if job.load.is_empty() { None } else { self.player.car }), load: job.load.clone(), carrying: job.carrying },
-            None => LoadView::default(),
+            Some(job) => LoadView { car: job.car.or(if job.load.is_empty() { None } else { self.player.car }), load: job.load.clone(), carrying: job.carrying || self.player.carry },
+            None => LoadView { carrying: self.player.carry, ..LoadView::default() },
         }
     }
 

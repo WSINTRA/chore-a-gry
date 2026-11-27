@@ -10,6 +10,9 @@ Part of the story pipeline's guide, `docs/STORY_PIPELINE.md` (the scene files' s
 - **Scenes in order**: a fresh game opens on the first scene (not under the harness, and not with
   `?story=0`); each scene starts as soon as its `needs` are met. `?story=<scene>` in the page's
   address jumps to one.
+- **Actions**: a stage that ends at a place can have him do something there (`act`: examine,
+  peer, kindle, lift, set down), the controls the scene's while he does, Space to skip
+  ([actions.md](actions.md)); the fires he lights are kept going from then on.
 - **Stages** on the jobs machinery: a place to reach is a job (`JobKind::Story`, made by
   `Sim::job_story`) with the jobs' own marker, panel, map ring and failure handling; a `job`
   stage is one of the game's jobs as it is.

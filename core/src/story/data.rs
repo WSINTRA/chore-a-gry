@@ -204,7 +204,7 @@ pub struct PropDef {
     pub(crate) line: usize,
 }
 
-pub const PROP_KINDS: [&str; 14] = ["bin", "postbox", "cone", "bench", "trolley", "fridge", "washer", "cooker", "bale", "stall", "brazier", "butt", "patrin", "fire"];
+pub const PROP_KINDS: [&str; 15] = ["bin", "postbox", "cone", "bench", "trolley", "fridge", "washer", "cooker", "bale", "stall", "brazier", "butt", "patrin", "fire", "tether"];
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Cond {
@@ -324,8 +324,15 @@ pub struct StageDef {
     /// Effects when the stage starts and when it is done.
     pub(crate) start: Vec<Effect>,
     pub(crate) then: Vec<Effect>,
+    /// What he does when he gets there (`act <action> <mark>`, docs/story/actions.md): one of
+    /// `ACTIONS`, at a mark, and the line it is on. Its `then` follows it.
+    pub(crate) act: Option<(String, String, usize)>,
     pub(crate) line: usize,
 }
+
+/// The actions a stage that ends at a place can have him do there (`act`): each is a gesture of
+/// the same name (`gesture::EXAMINE` ...).
+pub const ACTIONS: [&str; 5] = ["examine", "peer", "kindle", "lift", "setdown"];
 
 #[derive(Clone, Debug)]
 pub struct Line {
@@ -963,7 +970,7 @@ fn parse_stage(t: &[String], p: &mut P, n: usize) -> Option<StageDef> {
             return None;
         }
     };
-    Some(StageDef { id: t[1].clone(), verb, text: String::new(), text_line: n, cond: None, start: vec![], then: vec![], line: n })
+    Some(StageDef { id: t[1].clone(), verb, text: String::new(), text_line: n, cond: None, start: vec![], then: vec![], act: None, line: n })
 }
 
 fn parse_shot(t: &[String], p: &mut P, n: usize) -> Option<Shot> {
@@ -1176,7 +1183,9 @@ fn indented_line(s: &mut Scene, block: &Block, t: &[String], p: &mut P, n: usize
                 "if" => st.cond = parse_cond(&t[1..], p, n),
                 "then" => st.then.extend(parse_effects(&t[1..], p, n)),
                 "start" => st.start.extend(parse_effects(&t[1..], p, n)),
-                w => p.err(n, format!("unknown stage line \"{}\" (text, if, start, then)", w)),
+                "act" if t.len() == 3 => st.act = Some((a(1), a(2), n)),
+                "act" => p.err(n, "an act line is: act <action> <mark>"),
+                w => p.err(n, format!("unknown stage line \"{}\" (text, if, start, then, act)", w)),
             }
         }
         Block::Dialogue => {

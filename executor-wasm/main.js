@@ -283,6 +283,11 @@ class Sfx {
       case 'yap': for (let k = 0; k < 3; k++) { this.tone(780 + Math.random() * 140, 480, 0.055, 0.24 * v, 'sawtooth', k * 0.12); this.burst(0.05, 1700, 0.18 * v, 'bandpass', 2, k * 0.12) } break
       case 'bark': for (let k = 0; k < 2; k++) { this.tone(420 + Math.random() * 80, 230, 0.09, 0.32 * v, 'sawtooth', k * 0.16); this.burst(0.08, 900, 0.25 * v, 'bandpass', 1.5, k * 0.16) } break
       case 'splash': this.burst(0.6, 1400, 0.7 * v, 'lowpass', 0.7); this.burst(0.35, 3500, 0.25 * v, 'highpass', 1, 0.05); break
+      // a match struck on its box and catching; a breath blown on kindling; a camp fire's
+      // crackle (story `act kindle`, core/src/story/director/act.rs)
+      case 'strike': this.burst(0.09, 3200, 0.35 * v, 'bandpass', 1.2); this.burst(0.35, 1500, 0.12 * v, 'bandpass', 0.7, 0.07); break
+      case 'blow': this.burst(0.55, 700, 0.16 * v, 'lowpass', 0.6); this.burst(0.4, 1900, 0.05 * v, 'bandpass', 0.8, 0.05); break
+      case 'crackle': for (let k = 0, n = 1 + Math.floor(Math.random() * 3); k < n; k++) this.burst(0.012 + Math.random() * 0.02, 2200 + Math.random() * 2600, (0.08 + Math.random() * 0.12) * v, 'bandpass', 2.5, Math.random() * 0.25); break
       case 'creak': this.tone(210, 150, 0.16, 0.12 * v, 'sawtooth'); this.tone(320, 260, 0.1, 0.07 * v, 'sawtooth', 0.09); this.burst(0.05, 500, 0.2 * v, 'lowpass', 2, 0.14); break
     }
   }

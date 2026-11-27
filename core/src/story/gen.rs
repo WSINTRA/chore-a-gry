@@ -279,10 +279,18 @@ pub fn scenario(story: &Story, sc: &Scene) -> String {
                     let _ = writeln!(o, "wait 0.3");
                     let _ = writeln!(o, "story seek 0");
                     let _ = writeln!(o, "wait 0.9");
+                } else if st.act.is_some() {
+                    // (what he does there: walked up to, done, and shot halfway through)
+                    let _ = writeln!(o, "until story_mode == act 10");
+                    let _ = writeln!(o, "wait 1.0");
                 } else {
                     let _ = writeln!(o, "wait 1.2");
                 }
                 let _ = writeln!(o, "shot {}-there", label);
+                if let Some((action, _, _)) = &st.act {
+                    let _ = writeln!(o, "wait 1.8");
+                    let _ = writeln!(o, "shot {}-{}", label, action);
+                }
             }
             Verb::Drive { .. } => {
                 let _ = writeln!(o, "spawn hatch");

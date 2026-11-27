@@ -13,8 +13,57 @@ use nalgebra::UnitQuaternion;
 use std::f32::consts::PI;
 
 /// The gestures of the story syntax, by index (`Human::gesture`). The first nine are held as
-/// long as they are set; of the rest `nod shake shrug tab cap` play once and let go.
-pub const GESTURES: [&str; 22] = ["none", "pockets", "fold", "point", "mug", "reach", "wave", "explain", "search", "nod", "shake", "shrug", "horse", "gate", "tab", "cap", "reins", "phone", "strum", "pint", "cheer", "groan"];
+/// long as they are set; of the rest `nod shake shrug tab cap` play once and let go, and so do
+/// the actions (`examine peer kindle lift setdown`: the whole body, `action`).
+pub const GESTURES: [&str; 27] = ["none", "pockets", "fold", "point", "mug", "reach", "wave", "explain", "search", "nod", "shake", "shrug", "horse", "gate", "tab", "cap", "reins", "phone", "strum", "pint", "cheer", "groan", "examine", "peer", "kindle", "lift", "setdown"];
+/// The actions (a stage's `act`, docs/story/actions.md): the whole body, knees and all, at
+/// something on the ground or in front of him. `examine`: down on one knee by it, the thing on
+/// the ground taken up in his right hand (`Body::hold`), turned over, a look off, and up again.
+pub const EXAMINE: u8 = 22;
+/// Up the wagon's steps: a foot on the second tread and up, a hand on the door frame, a lean in
+/// to look, and down again.
+pub const PEER: u8 = 23;
+/// Down on one knee at a hearth: sticks laid, a match struck (its flare at his fingers), cupped
+/// to the kindling, which catches (`KINDLE_CATCH`); a blow to coax it, a moment, and up.
+pub const KINDLE: u8 = 24;
+/// Down to a bale of hay at his feet, both hands to its strings, and up with it held in front.
+pub const LIFT: u8 = 25;
+/// The bale he carries put down at his feet, and up again.
+pub const SETDOWN: u8 = 26;
+const EXAMINE_LEN: f32 = 4.8;
+const PEER_LEN: f32 = 3.8;
+const KINDLE_LEN: f32 = 7.4;
+const LIFT_LEN: f32 = 2.1;
+const SETDOWN_LEN: f32 = 2.0;
+/// When the kindling catches under his hands in `kindle`, seconds in.
+pub const KINDLE_CATCH: f32 = 3.9;
+/// When the bale leaves the ground in `lift`, and when it is let go of on it in `setdown`.
+pub const LIFT_GRAB: f32 = 0.95;
+pub const SETDOWN_LET: f32 = 1.05;
+/// Whether a gesture is one of the actions (whole body; the head is its own, not the camera's).
+pub fn action(g: u8) -> bool {
+    (EXAMINE..=SETDOWN).contains(&g)
+}
+/// How far ahead of his feet, metres, an action wants the thing it is done at (`examine` the
+/// rope's end, `kindle` the middle of the fire, `lift` / `setdown` the middle of the bale, `peer`
+/// the foot of the steps: he goes up from there).
+pub fn action_reach(g: u8) -> f32 {
+    match g {
+        EXAMINE => 0.62,
+        KINDLE => 0.98,
+        LIFT | SETDOWN => 0.52,
+        _ => 0.0,
+    }
+}
+/// The bale in his hands, held in front by its two strings: the hands' targets (left, right) in
+/// his own space, and how far below the hands (their palms) the bale's bottom is (assets/props.py
+/// `bale`: 0.36 m high, the strings 0.22 m either side of its middle).
+pub const CARRY_HANDS: [V3; 2] = [V3::new(0.22, 0.95, 0.31), V3::new(-0.22, 0.95, 0.31)];
+pub const BALE_BELOW: f32 = 0.40;
+/// Where the strings are, either side of its middle, and the palms' height over them on the
+/// ground.
+const STRING: f32 = 0.22;
+const ON_STRINGS: f32 = 0.40;
 /// A telephone receiver held to his right ear (Ladjo's hand has the receiver in it then).
 pub const PHONE: u8 = 17;
 /// Playing the guitar (the busker's, `meshgen::folk_props` part `guitar`): the left hand on the
@@ -137,11 +186,25 @@ pub struct Body {
     pub(crate) elbows: Option<[V3; 2]>,
     /// What a figure that has them shows of a tab (`tab`): Ladjo's (`render/people.rs`).
     pub(crate) tab: Option<Tab>,
+    /// (the actions) The legs as a pose of their own: (thigh forward of straight down, knee
+    /// bend) of each (left, right), and how far they are taken up, 0..1. The figure is set down
+    /// on whichever of its feet and knees is lowest, as ever.
+    pub(crate) legs: Option<([(f32, f32); 2], f32)>,
+    /// (the actions) The whole figure raised, metres (up a step), and moved on ahead of where he
+    /// stands, metres.
+    pub(crate) rise: f32,
+    pub(crate) fwd: f32,
+    /// The hand targets' heights are above the ground under him, not above his own feet (which
+    /// are not on it when he kneels: they are taken up with the legs).
+    pub(crate) ground: bool,
+    /// How far what he has reached for is in his right hand (or, for the bale, both), 0..1: the
+    /// rope's end of `examine`, the bale of `lift` and `setdown`.
+    pub(crate) hold: f32,
 }
 
 impl Default for Body {
     fn default() -> Self {
-        Body { hands: None, chest: false, hand: [H_RELAXED; 2], wrist: [0.0; 2], flex: [0.0; 2], head: (0.0, 0.0, 0.0), shrug: 0.0, lean: 0.0, steady: 0.0, elbows: None, tab: None }
+        Body { hands: None, chest: false, hand: [H_RELAXED; 2], wrist: [0.0; 2], flex: [0.0; 2], head: (0.0, 0.0, 0.0), shrug: 0.0, lean: 0.0, steady: 0.0, elbows: None, tab: None, legs: None, rise: 0.0, fwd: 0.0, ground: false, hold: 0.0 }
     }
 }
 
@@ -157,6 +220,11 @@ impl Body {
         self.shrug *= k;
         self.lean *= k;
         self.steady *= k;
+        if let Some((_, w)) = self.legs.as_mut() {
+            *w *= k;
+        }
+        self.rise *= k;
+        self.fwd *= k;
         self
     }
 }
@@ -172,6 +240,8 @@ pub struct Tab {
     pub(crate) flame: f32,
     /// How bright the lit end glows, 0 (not lit) .. 1 (drawn on).
     pub(crate) ember: f32,
+    /// (`kindle`) A match in his right hand's fingers; `flame` is then its flame.
+    pub(crate) stick: bool,
 }
 
 /// The gesture `tab`: lighting a cigarette and smoking it.
@@ -280,7 +350,153 @@ fn tab(t: f32) -> Body {
         lean: 0.0,
         steady: pulse(t, TAB_LEN, 0.3),
         elbows: None,
-        tab: Some(Tab { cig, lighter: (0.8..2.9).contains(&t), flame, ember }),
+        tab: Some(Tab { cig, lighter: (0.8..2.9).contains(&t), flame, ember, stick: false }),
+        ..Body::default()
+    }
+}
+
+/// Down on one knee: the left foot planted ahead, the thigh level; the right knee on the ground
+/// under the hip, the shin back along it. (thigh, knee) of each leg, left then right.
+const KNEEL: [(f32, f32); 2] = [(1.55, 1.62), (0.28, 1.92)];
+/// Squatting down to something at his feet, the left foot a little ahead of the right.
+const SQUAT: [(f32, f32); 2] = [(1.32, 1.98), (1.05, 2.12)];
+
+/// The legs along `keys` (time, [left thigh, left knee, right thigh, right knee]).
+fn legs_track(t: f32, keys: &[(f32, nalgebra::Vector4<f32>)]) -> [(f32, f32); 2] {
+    let v = track(t, keys);
+    [(v[0], v[1]), (v[2], v[3])]
+}
+
+fn legs4(l: [(f32, f32); 2]) -> nalgebra::Vector4<f32> {
+    nalgebra::Vector4::new(l[0].0, l[0].1, l[1].0, l[1].1)
+}
+
+/// `examine`, `t` seconds in (`EXAMINE_LEN`): something on the ground 0.62 m ahead (the cut
+/// end of a tether's rope). He goes down on one knee by it (0 to 0.85 s), his left hand to his
+/// knee; bows to it and takes it in his right hand (1.3 s); brings it up before his chest and
+/// turns it over, the left hand's thumb to the end, his head down to it (to 3 s); looks off
+/// across the ground a moment, the hands lowering; lets it drop (3.9 s), and is up again.
+fn examine(t: f32) -> Body {
+    let p = v3;
+    let down = smooth(t, 0.0, 0.85) * (1.0 - smooth(t, 4.0, 4.75));
+    let r = path(t, &[(0.55, p(-0.17, 0.42, 0.42)), (1.05, p(-0.12, 0.08, 0.62)), (1.35, p(-0.12, 0.08, 0.62)), (1.9, p(-0.10, 0.68, 0.38)), (2.1, p(-0.07, 0.75, 0.34)), (3.15, p(-0.07, 0.74, 0.34)), (3.55, p(-0.13, 0.58, 0.38)), (3.95, p(-0.15, 0.26, 0.52)), (4.4, p(-0.2, 0.62, 0.22))]);
+    let l = path(t, &[(0.45, p(0.15, 0.52, 0.40)), (1.95, p(0.15, 0.52, 0.40)), (2.3, p(0.0, 0.74, 0.33)), (3.0, p(0.0, 0.74, 0.33)), (3.35, p(0.15, 0.52, 0.40))]);
+    let wr = track(t, &[(0.4, 0.0), (0.75, 1.0), (4.0, 1.0), (4.6, 0.0)]);
+    let wl = track(t, &[(0.35, 0.0), (0.7, 1.0), (4.0, 1.0), (4.5, 0.0)]);
+    let hold = smooth(t, 1.2, 1.36) * (1.0 - smooth(t, 3.86, 3.98));
+    Body {
+        hands: Some(([l, r], [wl, wr])),
+        ground: true,
+        hand: [if (2.2..3.1).contains(&t) { H_MUG } else { H_OPEN }, if hold > 0.5 { H_MUG } else { H_OPEN }],
+        wrist: [track(t, &[(2.1, 0.0), (2.35, -0.6), (3.0, -0.6), (3.3, 0.0)]), track(t, &[(1.0, -0.4), (1.4, -0.4), (1.9, 0.0), (2.3, 1.3), (2.65, 1.3), (2.95, -0.35), (3.3, 0.0)])],
+        flex: [0.0, track(t, &[(2.3, 0.0), (2.6, 0.45), (2.95, 0.0)])],
+        head: (track(t, &[(2.95, 0.0), (3.35, 0.62), (3.85, 0.55), (4.3, 0.08), (EXAMINE_LEN, 0.0)]), track(t, &[(0.0, 0.0), (0.55, -0.25), (1.0, -0.38), (1.9, -0.32), (2.9, -0.34), (3.25, 0.06), (3.85, 0.04), (4.3, -0.1), (EXAMINE_LEN, 0.0)]), 0.0),
+        lean: track(t, &[(0.0, 0.0), (0.7, 0.35), (1.05, 0.98), (1.35, 0.98), (1.95, 0.28), (3.3, 0.22), (3.6, 0.15), (3.95, 0.42), (4.35, 0.18), (EXAMINE_LEN, 0.0)]),
+        steady: 0.6 * pulse(t - 0.5, 4.0, 0.4),
+        legs: Some((KNEEL, down)),
+        hold,
+        ..Body::default()
+    }
+}
+
+/// `peer`, `t` seconds in (`PEER_LEN`): stood at the foot of a wagon's steps facing up them, the
+/// door 1.4 m ahead of him and its floor a metre up. A foot up onto the second tread, up onto
+/// it, the other foot to the tread above (to 1.2 s); a hand on the door frame and the other on
+/// it lower down, a lean in, a look round inside (to 2.75 s); and down the way he came.
+fn peer(t: f32) -> Body {
+    let p = v3;
+    let stand = legs4([(0.0, 0.05), (0.0, 0.05)]);
+    let lift_l = legs4([(1.35, 1.5), (-0.05, 0.08)]);
+    let up_l = legs4([(0.12, 0.25), (-0.25, 0.35)]);
+    let on = legs4([(0.06, 0.1), (0.92, 1.22)]);
+    let keys = [(0.1, stand), (0.5, lift_l), (0.85, up_l), (1.2, on), (2.8, on), (3.05, up_l), (3.35, lift_l), (PEER_LEN, stand)];
+    let legs = legs_track(t, &keys);
+    let rise = track(t, &[(0.45, 0.0), (1.0, 0.40), (2.85, 0.40), (3.4, 0.0)]);
+    let fwd = track(t, &[(0.15, 0.0), (0.5, 0.12), (1.0, 0.48), (2.85, 0.48), (3.35, 0.12), (PEER_LEN, 0.0)]);
+    let w = track(t, &[(0.75, 0.0), (1.3, 1.0), (2.7, 1.0), (3.15, 0.0)]);
+    let look = track(t, &[(1.25, 0.0), (1.6, -0.28), (2.1, 0.3), (2.5, 0.3), (2.8, 0.0)]);
+    Body {
+        hands: Some(([p(0.30, 1.12, 0.58), p(-0.28, 1.32, 0.60)], [0.85 * w, w])),
+        hand: [H_OPEN, H_OPEN],
+        wrist: [-1.0 * w, -1.1 * w],
+        head: (look, track(t, &[(1.1, 0.0), (1.5, 0.08), (2.7, 0.06), (3.0, 0.0)]), 0.0),
+        lean: track(t, &[(0.3, 0.0), (0.6, 0.12), (1.0, 0.18), (1.45, 0.45), (2.6, 0.45), (2.95, 0.15), (3.4, 0.1), (PEER_LEN, 0.0)]),
+        legs: Some((legs, 1.0)),
+        rise,
+        fwd,
+        ..Body::default()
+    }
+}
+
+/// `kindle`, `t` seconds in (`KINDLE_LEN`): the middle of a hearth 0.98 m ahead (his front foot
+/// clear of its stones, his hands on the kindling at their near side). Down on one
+/// knee (to 0.9 s); a stick laid with the right hand, another with the left (to 2.2 s); the
+/// matchbox from his pocket in his left hand, a match in his right, struck across it (2.85 s, the
+/// flare at his fingers), both hands cupped round it and down to the kindling, which catches
+/// (`KINDLE_CATCH`); the match let go in, hands back; a lower bow and a blow to coax it (4.6 to
+/// 5.4 s); back on his heel to watch it take, and up.
+fn kindle(t: f32) -> Body {
+    let p = v3;
+    let down = smooth(t, 0.0, 0.9) * (1.0 - smooth(t, 6.5, 7.3));
+    let r = path(t, &[(0.6, p(-0.15, 0.42, 0.42)), (1.0, p(-0.08, 0.14, 0.76)), (1.3, p(-0.02, 0.14, 0.86)), (1.6, p(-0.12, 0.2, 0.7)), (2.2, p(-0.12, 0.2, 0.7)), (2.5, p(-0.06, 0.6, 0.36)), (2.75, p(-0.06, 0.6, 0.36)), (2.85, p(0.03, 0.64, 0.4)), (3.0, p(0.0, 0.64, 0.42)), (3.5, p(-0.02, 0.2, 0.76)), (4.1, p(-0.02, 0.18, 0.78)), (4.5, p(-0.15, 0.5, 0.42)), (6.2, p(-0.15, 0.5, 0.42))]);
+    let l = path(t, &[(0.55, p(0.15, 0.52, 0.4)), (1.5, p(0.15, 0.52, 0.4)), (1.8, p(0.07, 0.14, 0.82)), (2.05, p(0.07, 0.14, 0.82)), (2.45, p(0.05, 0.58, 0.36)), (2.95, p(0.05, 0.58, 0.36)), (3.5, p(0.05, 0.22, 0.75)), (4.1, p(0.05, 0.2, 0.76)), (4.5, p(0.15, 0.52, 0.4))]);
+    let wr = track(t, &[(0.45, 0.0), (0.85, 1.0), (6.3, 1.0), (7.0, 0.0)]);
+    let wl = track(t, &[(0.4, 0.0), (0.8, 1.0), (6.3, 1.0), (7.0, 0.0)]);
+    let cup = (3.0..4.15).contains(&t);
+    let flame = if (2.84..3.85).contains(&t) { pulse(t - 2.84, 1.01, 0.05) * (0.7 + 0.6 * (1.0 - smooth(t, 2.84, 3.1))) } else { 0.0 };
+    Body {
+        hands: Some(([l, r], [wl, wr])),
+        ground: true,
+        hand: [if cup { H_CUP } else if (2.4..3.0).contains(&t) { H_MUG } else { H_OPEN }, if cup { H_CUP } else if (2.4..3.0).contains(&t) { H_TAB } else { H_OPEN }],
+        wrist: [track(t, &[(2.4, 0.0), (2.6, 0.5), (2.95, 0.5), (3.3, -0.9), (4.1, -0.9), (4.4, 0.0)]), track(t, &[(2.4, 0.0), (2.6, -0.5), (2.95, -0.5), (3.3, 0.9), (4.1, 0.9), (4.4, 0.0)])],
+        head: (0.0, track(t, &[(0.0, 0.0), (0.6, -0.3), (1.0, -0.42), (2.35, -0.38), (2.6, -0.12), (3.0, -0.18), (3.45, -0.42), (4.4, -0.42), (4.65, -0.55), (5.45, -0.5), (5.9, -0.2), (6.4, -0.2), (KINDLE_LEN, 0.0)]), 0.0),
+        lean: track(t, &[(0.0, 0.0), (0.8, 0.5), (1.1, 0.98), (2.25, 0.95), (2.6, 0.42), (3.1, 0.45), (3.5, 0.92), (4.4, 0.9), (4.65, 1.05), (5.45, 1.02), (5.85, 0.45), (6.4, 0.38), (KINDLE_LEN, 0.0)]),
+        steady: 0.5 * pulse(t - 2.4, 3.2, 0.3),
+        legs: Some((KINDLE_KNEEL_LEGS, down)),
+        tab: Some(Tab { stick: (2.5..3.75).contains(&t), flame, ..Tab::default() }),
+        ..Body::default()
+    }
+}
+const KINDLE_KNEEL_LEGS: [(f32, f32); 2] = KNEEL;
+
+/// `lift`, `t` seconds in (`LIFT_LEN`): a bale of hay at his feet, its middle 0.52 m ahead and
+/// its length across him. Down to it (to 0.75 s), a hand to each string, and up with it (from
+/// `LIFT_GRAB`), to where he carries it (`CARRY_HANDS`), leaning back against its weight.
+fn lift(t: f32) -> Body {
+    let p = v3;
+    let down = smooth(t, 0.0, 0.75) * (1.0 - smooth(t, 1.15, 1.95));
+    let at = |x: f32| path(t, &[(0.35, p(x * 1.1, 0.62, 0.36)), (0.8, p(x, ON_STRINGS, 0.52)), (1.0, p(x, ON_STRINGS, 0.52)), (1.5, p(x, 0.66, 0.42)), (1.95, p(x, 0.95, 0.31))]);
+    let w = track(t, &[(0.25, 0.0), (0.65, 1.0), (LIFT_LEN, 1.0), (LIFT_LEN + 0.05, 0.0)]);
+    Body {
+        hands: Some(([at(STRING), at(-STRING)], [w, w])),
+        ground: true,
+        hand: [if t > 0.85 { H_REINS } else { H_OPEN }; 2],
+        wrist: [-0.6 * w, -0.6 * w],
+        head: (0.0, track(t, &[(0.0, 0.0), (0.6, -0.3), (1.0, -0.3), (1.6, -0.05), (LIFT_LEN, 0.0)]), 0.0),
+        lean: track(t, &[(0.0, 0.0), (0.7, 0.66), (1.0, 0.66), (1.6, 0.08), (LIFT_LEN, -0.07), (LIFT_LEN + 0.05, 0.0)]),
+        legs: Some((SQUAT, down)),
+        hold: smooth(t, 0.88, 0.98),
+        ..Body::default()
+    }
+}
+
+/// `setdown`, `t` seconds in (`SETDOWN_LEN`): the bale he carries down at his feet (let go at
+/// `SETDOWN_LET`), its middle 0.52 m ahead, and up again empty-handed.
+fn setdown(t: f32) -> Body {
+    let p = v3;
+    let down = smooth(t, 0.1, 0.9) * (1.0 - smooth(t, 1.2, 1.95));
+    let at = |x: f32| path(t, &[(0.0, p(x, 0.95, 0.31)), (0.45, p(x, 0.66, 0.42)), (0.95, p(x, ON_STRINGS, 0.52)), (1.1, p(x, ON_STRINGS, 0.52)), (1.5, p(x * 1.1, 0.62, 0.3))]);
+    let w = track(t, &[(0.0, 1.0), (1.15, 1.0), (1.7, 0.0)]);
+    Body {
+        hands: Some(([at(STRING), at(-STRING)], [w, w])),
+        ground: true,
+        hand: [if t < SETDOWN_LET { H_REINS } else { H_OPEN }; 2],
+        wrist: [-0.6 * w, -0.6 * w],
+        head: (0.0, track(t, &[(0.0, 0.0), (0.6, -0.3), (1.1, -0.3), (1.7, 0.0)]), 0.0),
+        lean: track(t, &[(0.0, -0.07), (0.6, 0.6), (1.1, 0.62), (1.7, 0.1), (SETDOWN_LEN, 0.0)]),
+        legs: Some((SQUAT, down)),
+        hold: 1.0 - smooth(t, SETDOWN_LET - 0.06, SETDOWN_LET + 0.02),
+        ..Body::default()
     }
 }
 
@@ -383,6 +599,12 @@ pub fn body(gesture: u8, t: f32, clock: f32, sat: bool) -> Body {
         }
         // lighting a tab (`tab`)
         TAB => b = tab(t),
+        // the actions (a stage's `act`)
+        EXAMINE => b = examine(t),
+        PEER => b = peer(t),
+        KINDLE => b = kindle(t),
+        LIFT => b = lift(t),
+        SETDOWN => b = setdown(t),
         // tipping the cap: fingers to the peak, a small nod
         15 => {
             let k = pulse(t, 1.5, 0.35);
@@ -465,6 +687,11 @@ pub fn once(gesture: u8) -> Option<f32> {
         11 => Some(1.6),
         TAB => Some(TAB_LEN),
         15 => Some(1.5),
+        EXAMINE => Some(EXAMINE_LEN),
+        PEER => Some(PEER_LEN),
+        KINDLE => Some(KINDLE_LEN),
+        LIFT => Some(LIFT_LEN),
+        SETDOWN => Some(SETDOWN_LEN),
         _ => None,
     }
 }
