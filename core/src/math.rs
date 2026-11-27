@@ -99,6 +99,18 @@ pub fn hash_xz(x: f32, z: f32, salt: u32) -> f32 {
 /// Seeded random numbers (mulberry32): the same seed gives the same numbers every time.
 pub struct Rng(pub u32);
 impl Rng {
+    /// A stream of its own, from a seed and a name (`sim::Rngs`): another name, other numbers.
+    pub fn named(seed: u32, name: &str) -> Rng {
+        let n = name.bytes().fold(0x811c_9dc5u32, |h, b| (h ^ b as u32).wrapping_mul(0x0100_0193));
+        Rng(hash(seed as i32, n as i32, 0x5eed) | 1)
+    }
+
+    /// One entity's dice at one moment: the same seed, id, frame and salt give the same draws,
+    /// whatever else was drawn before them.
+    pub fn keyed(seed: u32, id: u32, frame: u32, salt: u32) -> Rng {
+        Rng(hash(hash(seed as i32, id as i32, salt) as i32, frame as i32, 0x6b3a) | 1)
+    }
+
     pub fn f(&mut self) -> f32 {
         self.0 = self.0.wrapping_add(0x6d2b_79f5);
         let mut t = self.0;

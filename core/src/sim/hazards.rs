@@ -140,7 +140,7 @@ impl Sim {
         }
         if !busted && self.player.rag.is_none() {
             let p = &mut self.player;
-            p.rag = Some(Box::new(Ragdoll::new(p.x, p.y, p.z, p.heading, v3(p.kx, p.vy.max(0.5), p.kz), &mut self.rng)));
+            p.rag = Some(Box::new(Ragdoll::new(p.x, p.y, p.z, p.heading, v3(p.kx, p.vy.max(0.5), p.kz), &mut self.rngs.fx)));
         }
         // the fine or the bill is taken now, the sum the message says (not a tenth of whatever
         // he has by the time he is back on his feet)
@@ -240,7 +240,7 @@ impl Sim {
                 dead_now = true;
                 match h.rag.as_mut() {
                     Some(rd) => rd.impulse(v3(kx, 0.5, kz) * 0.5),
-                    None => h.rag = Some(Box::new(Ragdoll::new(h.x, h.y, h.z, h.heading, v3(h.kx, h.vy.max(0.0), h.kz), &mut self.rng))),
+                    None => h.rag = Some(Box::new(Ragdoll::new(h.x, h.y, h.z, h.heading, v3(h.kx, h.vy.max(0.0), h.kz), &mut self.rngs.fx))),
                 }
             } else {
                 dead_now = false;
@@ -283,7 +283,7 @@ impl Sim {
         if h.dead || h.rag.is_some() {
             return;
         }
-        let mut rd = Ragdoll::new(h.x, h.y, h.z, h.heading, v3(h.kx, h.vy.max(0.0), h.kz), &mut self.rng);
+        let mut rd = Ragdoll::new(h.x, h.y, h.z, h.heading, v3(h.kx, h.vy.max(0.0), h.kz), &mut self.rngs.fx);
         rd.t = secs;
         h.rag = Some(Box::new(rd));
         h.aiming = false;
@@ -298,7 +298,7 @@ impl Sim {
         if p.car.is_some() || p.rag.is_some() {
             return;
         }
-        let mut rd = Ragdoll::new(p.x, p.y, p.z, p.heading, v3(p.kx, p.vy.max(0.0), p.kz), &mut self.rng);
+        let mut rd = Ragdoll::new(p.x, p.y, p.z, p.heading, v3(p.kx, p.vy.max(0.0), p.kz), &mut self.rngs.fx);
         rd.t = secs;
         p.rag = Some(Box::new(rd));
     }
@@ -464,7 +464,7 @@ impl Sim {
             self.rockets.push(Rocket { id, p: muzzle + d * 1.2, d, life: 4.0 });
         } else {
             for _ in 0..w.pellets {
-                let d = (dir + v3(self.rng.range(-1.0, 1.0), self.rng.range(-1.0, 1.0), self.rng.range(-1.0, 1.0)) * w.spread).normalize();
+                let d = (dir + v3(self.rngs.fx.range(-1.0, 1.0), self.rngs.fx.range(-1.0, 1.0), self.rngs.fx.range(-1.0, 1.0)) * w.spread).normalize();
                 let (t, hit) = self.ray_hit(o, d, 240.0, min_t, car);
                 let pt = o + d * t;
                 self.fx.push(Fx::Tracer { a: muzzle, b: pt, cop: false });
@@ -536,7 +536,7 @@ impl Sim {
                         let (nx, nz) = (dx / d, dz / d);
                         let vn = vx * nx + vz * nz;
                         if vn > 2.5 {
-                            let spin_sign = self.rng.sign();
+                            let spin_sign = self.rngs.fx.sign();
                             let pr = &mut self.props[pi];
                             let standing = pr.state == 0;
                             pr.state = 1;

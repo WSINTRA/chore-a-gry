@@ -943,7 +943,7 @@ impl Sim {
         let fell = fall_kind(&f);
         f.fell = Some(fell);
         let stays = f.downs > ups;
-        let secs = if stays { self.rng.range(14.0, 22.0) } else { self.rng.range(5.2, 7.2) };
+        let secs = if stays { self.rngs.fight.range(14.0, 22.0) } else { self.rngs.fight.range(5.2, 7.2) };
         if stays {
             f.out = true;
         }
@@ -1119,8 +1119,8 @@ impl Sim {
             let want = if f.resting { 2.5 } else { st.range };
             f.strafe_t -= dt;
             if f.strafe_t <= 0.0 {
-                f.strafe = self.rng.sign();
-                f.strafe_t = self.rng.range(1.2, 2.8);
+                f.strafe = self.rngs.fight.sign();
+                f.strafe_t = self.rngs.fight.range(1.2, 2.8);
             }
             let fwd = if d > want + 0.1 {
                 if d > 4.5 { 3.7 } else { st.speed }
@@ -1142,9 +1142,9 @@ impl Sim {
             f.block = f.block_t > 0.0 || (f.resting && d < 2.2);
             f.think -= dt;
             if f.think <= 0.0 {
-                f.think = st.think * self.rng.range(0.8, 1.3) * if f.tired() { 1.4 } else { 1.0 };
+                f.think = st.think * self.rngs.fight.range(0.8, 1.3) * if f.tired() { 1.4 } else { 1.0 };
                 let coming = me.mv.filter(|m| !me.mv_done && d < m.spec().reach + 0.15);
-                let r = self.rng.f();
+                let r = self.rngs.fight.f();
                 if let (Some(mv), true) = (coming, f.free()) {
                     // he sees it coming: out of the way of it if he is that sort, or his hands up
                     if r < st.slip && !f.tired() {
@@ -1152,7 +1152,7 @@ impl Sim {
                             Move::Hook => 3,
                             Move::Body | Move::Shove => 0,
                             _ => {
-                                if self.rng.chance(0.5) { 1 } else { 2 }
+                                if self.rngs.fight.chance(0.5) { 1 } else { 2 }
                             }
                         };
                         if kind == 0 {
@@ -1178,7 +1178,7 @@ impl Sim {
                         match f.style {
                             Style::Boxer | Style::Ladjo => {
                                 if r < 0.55 {
-                                    if self.rng.chance(0.5) {
+                                    if self.rngs.fight.chance(0.5) {
                                         f.follow = Some(Move::Cross);
                                     }
                                     Move::Jab
@@ -1355,7 +1355,7 @@ impl Sim {
         while holders < max {
             let next = ring.iter().filter(|q| self.boxing.fighter(self.humans[q.0].id).is_some_and(|f| !f.token && f.turn_cd <= 0.0 && f.stagger <= 0.0)).min_by(|a, b| a.1.total_cmp(&b.1)).map(|q| q.0);
             let Some(i) = next else { break };
-            let len = self.rng.range(3.5, 6.5);
+            let len = self.rngs.fight.range(3.5, 6.5);
             let f = self.boxing.fighter_mut(self.humans[i].id).unwrap();
             f.token = true;
             f.turn_t = 0.0;
@@ -1454,7 +1454,7 @@ impl Sim {
         }
         while k < least {
             let (x, z, face) = place(k, total);
-            let a = self.rng.range(0.0, 2.0 * PI);
+            let a = self.rngs.fight.range(0.0, 2.0 * PI);
             let (sx, sz) = (cx + a.sin() * 15.0, cz + a.cos() * 15.0);
             let i = self.spawn_human(HKind::Ped, sx, sz);
             let h = &mut self.humans[i];

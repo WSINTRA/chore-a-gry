@@ -26,6 +26,9 @@ pub use carry::{case_at, gear_at, Capsule, Give};
 mod way;
 mod rescue;
 pub use rescue::Rescues;
+/// The dice, a stream for each subsystem.
+mod rngs;
+pub(crate) use rngs::Rngs;
 /// POPS: what comes or goes near the camera in view (the harness's `pops`).
 pub(crate) mod pops;
 #[cfg(test)]
@@ -83,7 +86,8 @@ pub enum Fx {
 
 pub struct Sim {
     pub(crate) world: World,
-    pub(crate) rng: Rng,
+    /// The dice, a stream for each subsystem (`rngs.rs`).
+    pub(crate) rngs: Rngs,
     pub(crate) time: f32,
     pub(crate) player: Player,
     pub(crate) cars: Vec<Car>,
@@ -186,7 +190,7 @@ impl Sim {
     pub fn new(seed: u32) -> Self {
         let mut s = Sim {
             world: World::default(),
-            rng: Rng(seed | 1),
+            rngs: Rngs::new(seed),
             time: 0.0,
             player: Player {
                 x: -70.4,
@@ -272,6 +276,7 @@ impl Sim {
             stealth: Default::default(),
             parking: Default::default(),
         };
+        s.reseed(seed);
         s.world.ensure(s.player.x, s.player.z, 10_000);
         s.absorb_fresh_cells();
         // a ride waiting at the curb
@@ -365,9 +370,9 @@ impl Sim {
                 if (x + 74.0).abs() < 3.8 && (10.0..80.0).contains(&z) {
                     continue;
                 }
-                let r = self.rng.f();
+                let r = self.rngs.parked.f();
                 let kind = civilian_kind(r);
-                let col = CAR_COLORS[self.rng.idx(12)];
+                let col = CAR_COLORS[self.rngs.parked.idx(12)];
                 self.spawn_car(kind, x, z, h, col);
             }
             for (n, (x, z)) in picks.into_iter().enumerate() {
