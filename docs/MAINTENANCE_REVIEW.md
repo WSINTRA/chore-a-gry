@@ -617,7 +617,7 @@ value per effort; dependencies are noted.
     `M_*` offsets) gone. The client's per-slot tables (roughness, ground, country, flat for
     shadows, grass) read `tex::traits`; `gfx r<name>`. Tile layer hashes (near and far) take texture
     names, and hash a layer's textures in order of name; tex goldens keyed by name, unchanged, 8 untested surfaces added; told unchanged.
-- [ ] **M9 A `Look` type and a person catalogue.**
+- [x] **M9 A `Look` type and a person catalogue.**
   - Problem: looks are bit-packed `u32`s (`NAMED_LOOK`, `FOLK_LOOK`, `look - look % 10 + 7`).
     Person models are index ranges spread over `meshgen`, `sim/people`, `render/people` and
     `crowd`.
@@ -626,6 +626,20 @@ value per effort; dependencies are noted.
   - Size M. Risk medium (snapshot `look` fields; keep their numbers stable).
   - Depends on M8 for model names.
   - Verify: told golden unchanged; `people`, `townsfolk` and `story-01-out` scenarios.
+  - Done 2026-11-27: `core/src/look.rs`. `Look { Town(u32), Bobby(u32), Armed(u32),
+    Cast(CastId), Folk(FolkId, u8) }`: a passer-by keeps their whole number (it is their seed:
+    stoop, district, a fan's or drinker's height), not a `u8`; the police are told apart by
+    their kind, not their number (`HKind::wear`). `to_u32`/`from_u32` give today's numbers.
+    `PEOPLE`, one row a person model (file, woman, size, hunch, pace, gun); the atlas is the
+    texture of the file's name, the model the model of it (`meshgen` reads `look::FILES`).
+    `Human::look`, the rider, the driven car's driver, the fighters' styles and the turfs hold a
+    `Look`; `Player::look` an `Option<CastId>`; the story's `Ped`/`Cop` looks are one
+    `Wears(Look)`. Gone: `NAMED_LOOK`, `FOLK_LOOK`, `folk`/`folk_of`, `ped_model`,
+    `look_hunch`, `walk_pace`, the `PERSON_*`, `CAST_*` and `FOLK_*` ranges and
+    `PERSON_FILES`; `Look::town`, `wearing`, `taller`, `town_model` replace the `% 10`
+    arithmetic. One quirk kept for the told golden: the first six of the cast have the
+    pistol in their figure (they sat in the bobbies' index range). Told, tile and texture
+    goldens unchanged.
 - [x] **M10 Place kit: one file and one table row per place kind.**
   - Problem: kind strings are matched in 8+ files; no shared site helpers; `town/graph.rs` is
     the hub (3,409 lines).
