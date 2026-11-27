@@ -215,7 +215,8 @@ added, the game must stay free (NC) and the changed model be shared under the sa
       on Intel Macs yet. If it won't start, the page says why: use "Copy debug info" and send it.
     - It is a big download the first time (up to about 150 MB; kept after). Allow a few minutes
       on a slow line. In Firefox it takes longer to start than in Chrome.
-    - Keyboard and mouse only (a controller is coming). No phones or tablets.
+    - Keyboard and mouse, or an Xbox (or other standard) controller: press a button once so the
+      browser sees it. No phones or tablets.
     - Driving fast can stutter as the town is built ahead of you; we're on it.
     - Some lines have no voice yet (the lads on the scramblers, riding along on a trap); they
       are subtitled. Some lines are still drafts.
