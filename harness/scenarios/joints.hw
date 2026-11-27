@@ -40,15 +40,14 @@ orbit 180 1.0 1.65 1.55
 shot neck-from-behind
 orbit off
 # into a car (in and out once first, which leaves him stood at the driver's door): a hand to the handle, duck and fold in; then sat at the wheel
-spawn sports at -75 24 0
-tp -71.6 24 0
+tp -71.6 16 0
 wait 0.6
 tap f
 until in_car == true 6
 tap f
 until in_car == false 4
 wait 1.2
-photo -76.3 1.25 25.8 -74.0 0.9 24.0
+photo -76.3 1.25 17.8 -74.0 0.9 16.0
 speed 0.2
 tap f
 burst into-car 6 0.5

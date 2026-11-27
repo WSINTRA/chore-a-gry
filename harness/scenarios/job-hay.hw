@@ -3,8 +3,7 @@ job board camp
 until at_board == true 4
 tap 1
 until job == hay 4
-spawn sports at -75 24 0
-tp -71.6 24 0
+tp -71.6 16 0
 tap f
 until in_car == true 4
 job goto

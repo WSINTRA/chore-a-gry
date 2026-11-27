@@ -1,35 +1,18 @@
-# Smoke test: walk, get in a car at the kerb, drive, get out, get on the start bike and ride it, shoot, attract the police
+# Smoke test: walk, get in the starter car, drive, get out, shoot, attract the police
 # the whole loaded map is there on the first snapshot: nothing is still arriving (9 x 9 cells)
 expect cells == 81
 expect hp == 100
 expect fps > 20
-# his own scrambler on its stand at the kerb beside him
-expect moto_near < 3
 shot start
 hold w 2
 state after-walk
-# a car at the kerb ahead of the bike (the start vehicle is the bike: the car is stood there)
-spawn sports at -75 24 0
-tp -71.6 24 0
+tp -71.6 16 0
 tap f
 until in_car == true 4
-expect moto_on == false
 shot in-car
 hold w 4
 expect car_kmh > 15
 shot driving
-release
-wait 1.5
-tap f
-until in_car == false 4
-# back to the start bike, on it and away down Garth Road (the car is well ahead by now)
-tp -72.7 16 0
-tap f
-until moto_on == true 4
-shot on-the-bike
-hold w 2
-expect moto_kmh > 15
-shot riding
 release
 wait 1.5
 tap f

@@ -83,8 +83,7 @@ fn a_left_bike_is_there_until_somebody_rides_it_off() {
     let at = s.scram.dumps[0].2.expect("the first spot was not found");
     let i = s.cars.iter().position(|c| c.is_moto() && (c.x - at.0).hypot(c.z - at.1) < 1.0).expect("no bike at the first spot");
     assert_eq!(s.cars[i].driver, Driver::None);
-    // (his own, the start bike on Garth Road, is not one left about)
-    let near: Vec<(f32, f32)> = s.cars.iter().filter(|c| c.is_moto() && s.jobs.own_of(c.id) == 0).map(|c| (c.x, c.z)).collect();
+    let near: Vec<(f32, f32)> = s.cars.iter().filter(|c| c.is_moto()).map(|c| (c.x, c.z)).collect();
     assert_eq!(near.len(), 1, "one bike left there, and none else about: {near:?}");
     s.mount_nearest();
     assert!(s.player_car().is_some_and(|i| s.cars[i].is_moto()), "not on the bike");

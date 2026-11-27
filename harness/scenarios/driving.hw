@@ -1,6 +1,5 @@
-# Drive a car from the kerb of Garth Road round the estate; views of the car in motion and a handbrake turn
-spawn sports at -75 24 0
-tp -71.6 24 0
+# Drive the starter car round the estate; views of the car in motion and a handbrake turn
+tp -71.6 16 0
 tap f
 until in_car == true 4
 hold w 3

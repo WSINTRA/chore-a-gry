@@ -52,8 +52,7 @@ until story_bark == g-maureen 4
 shot 07-maureens-board
 tap 1
 until job == hay 6
-spawn sports at -75 24 0
-tp -71.6 24 0
+tp -71.6 16 0
 tap f
 until in_car == true 6
 job goto

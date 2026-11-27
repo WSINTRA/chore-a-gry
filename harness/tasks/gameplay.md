@@ -82,7 +82,7 @@ saved in localStorage; the title screen has a reset.
   their name, and each greets him once a day with a DRAFT line (`story/scenes/days-neighbours.txt`,
   a `barks` scene, voiced through the pipeline). Still to do: stood at their boards, remembering
   jobs done, follow-ons.
-- [ ] **G9 The first minute.** A toast points at the wagon after six seconds; the start bike is a
+- [ ] **G9 The first minute.** A toast points at the wagon after six seconds; the starter car is a
   block south of the green. Fixed when: a new game starts at the wagon with the list open and the
   first job explained in one line.
 - [x] **G10 Board placement is by hash.** In the planned town work is posted at named places:

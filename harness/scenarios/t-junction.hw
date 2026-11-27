@@ -1,6 +1,5 @@
-# A road that ends in a T-junction: Garth Road meeting Staithe Bank, driven up to in a car from the start with the traffic about, then seen from above with the map
-spawn sports at -75 24 0
-tp -71.6 24 0
+# A road that ends in a T-junction: Garth Road meeting Staithe Bank, driven up to in the starter car with the traffic about, then seen from above with the map
+tp -71.6 16 0
 tap f
 until in_car == true 4
 cartp lane -104 -455 3.1416

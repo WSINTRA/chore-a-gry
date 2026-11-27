@@ -289,11 +289,11 @@ impl Sim {
         s.reseed(seed);
         s.world.ensure(s.player.x, s.player.z, 10_000);
         s.absorb_fresh_cells();
-        // a ride waiting at the kerb: his own scrambler, on its stand (owned slot 1, `jobs.rs`)
+        // a ride waiting at the curb
         // on the road graph Garth Road is narrower: the kerb, and the pavement he stands on, are further in
+        let kerb = -75.0;
         s.player.x = -72.7;
-        let (x, z) = crate::jobs::START_BIKE;
-        let id = s.spawn_car(CarKind::Moto, x, z, 0.0, crate::jobs::OWN_BIKE_COLOR);
+        let id = s.spawn_car(CarKind::Sports, kerb, 16.0, 0.0, 0xb01c1c);
         if let Some(c) = s.car_mut(id) {
             c.pristine = false;
             s.jobs.set_own(id, 1);
@@ -376,7 +376,7 @@ impl Sim {
                 if self.cars.iter().any(|c| (c.x - x).abs() < 5.0 && (c.z - z).abs() < 5.0) {
                     continue;
                 }
-                // keep the kerb ahead of the start bike clear so the first ride is not a crash
+                // keep the kerb ahead of the starter car clear so the first drive is not a crash
                 if (x + 74.0).abs() < 3.8 && (10.0..80.0).contains(&z) {
                     continue;
                 }
@@ -941,7 +941,7 @@ mod tests {
     #[test]
     fn drive_west_generates_new_territory() {
         let mut s = Sim::new(3);
-        // get on the start bike
+        // get in the starter car
         s.player.x = -71.5;
         s.player.z = 16.0;
         let mut inp = Input { use_pressed: true, ..Default::default() };

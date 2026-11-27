@@ -1,7 +1,6 @@
-# The town on the road graph, moving: a car from the kerb down Garth Road, a drive along the Coast Road, traffic taking the Staithe roundabout and a junction on the High Street, people on the pavements
+# The town on the road graph, moving: the starter car down Garth Road, a drive along the Coast Road, traffic taking the Staithe roundabout and a junction on the High Street, people on the pavements
 time 13
-spawn sports at -75 24 0
-tp -71.6 24 0
+tp -72.7 16 0
 wait 2
 tap f
 until in_car == true 4
