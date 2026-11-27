@@ -69,6 +69,13 @@ pub fn command(d: &mut Director, sim: &mut Sim, args: &[&str]) -> bool {
             None => d.errors.push(format!("story errand: no errand {}", a(1))),
         },
         "sleep" => d.sleep(),
+        // the dev menu (`?dev=1`, executor-wasm/dev.js; director/jump.rs): a scene, or a stage of
+        // one, as a playthrough reaches it; Ladjo on a mark of the scene; the scenes for the menu
+        "jump" => {
+            d.jump(sim, a(1), args.get(2).copied(), a(3) == "keep");
+        }
+        "tp" => d.tp_mark(sim, a(1)),
+        "list" => crate::js::panel("dev", &d.dev_list()),
         "want" => d.set_want(sim, a(1)),
         _ => return false,
     }

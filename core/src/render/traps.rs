@@ -143,7 +143,7 @@ impl Render {
                 scene.node(*w).set_position(v3(0.0, 0.62, side * 0.78)).set_rotation(rot_z(roll - side * (c.h - g.cart_h) * 0.3));
             }
         }
-        let anim = HorseAnim { x: hx, z: hz, heading: horse_h, speed: c.fwd().abs(), stride: c.stride, t: time, harness: true, turn: c.yaw_rate };
+        let anim = HorseAnim { x: hx, z: hz, heading: horse_h, speed: c.fwd().abs(), stride: c.stride, t: time, harness: true, turn: c.yaw_rate, feed: false };
         let pts = animate_horse(scene, &mut g.horse, &anim, dt);
         g.horse_points = pts.clone();
         if (v3(hx, cam.y, hz) - cam).norm() < 80.0 {
@@ -217,7 +217,7 @@ impl Render {
             }
             let g = self.horses.get_mut(&h.id).unwrap();
             scene.node(g.rig.root).set_visibility(true);
-            let anim = HorseAnim { x: h.x, z: h.z, heading: h.h, speed: h.speed, stride: h.stride, t: self.time, harness: false, turn: 0.0 };
+            let anim = HorseAnim { x: h.x, z: h.z, heading: h.h, speed: h.speed, stride: h.stride, t: self.time, harness: false, turn: 0.0, feed: h.feed.is_some() && h.speed < 0.15 };
             animate_horse(scene, g, &anim, dt);
         }
         let gone: Vec<u32> = self.horses.keys().filter(|k| !seen.contains(k)).copied().collect();

@@ -20,6 +20,11 @@ pub(crate) const SIGHT: f32 = 230.0;
 /// Where the three men stand at a coursing field (`world::COURSE_MEN`).
 pub use crate::world::COURSE_MEN;
 
+/// How near the middle of a horse has to be to hay to eat from it, head down; and how far off
+/// its tether's spot a tethered one can get to reach it.
+const FEED_REACH: f32 = 1.75;
+const FEED_TETHER: f32 = 1.6;
+
 pub struct Horse {
     pub(crate) id: u32,
     pub(crate) cell: (i32, i32),
@@ -37,6 +42,9 @@ pub struct Horse {
     /// STORY HOOK: being led off its tether to here at a walk (`lead` in a scene: into a
     /// horsebox), where it is shut in: away from then on (`Sim::lead_horse`).
     pub(crate) led: Option<(f32, f32)>,
+    /// STORY HOOK: hay put down by it (`act setdown`): it goes to it as far as its tether lets
+    /// it, and eats, head down, until the bale is gone.
+    pub(crate) feed: Option<(f32, f32)>,
     /// Seconds left grazing where it stands.
     t: f32,
     tx: f32,
@@ -365,7 +373,7 @@ impl Sim {
         let id = self.id();
         let spot = crate::world::HorseSpot { x, z, yaw, coat, marks, scale: 1.0, roam: 0.0, home: false, mare: false };
         let cell = crate::grid::cell_of(x, z);
-        self.horses.push(Horse { id, cell, spot, x, z, h: yaw, speed: 0.0, stride: 0.0, alert: false, away: false, led: None, t: 1e6, tx: x, tz: z, going: false, hurry: false });
+        self.horses.push(Horse { id, cell, spot, x, z, h: yaw, speed: 0.0, stride: 0.0, alert: false, away: false, led: None, feed: None, t: 1e6, tx: x, tz: z, going: false, hurry: false });
         id
     }
 
@@ -385,11 +393,20 @@ impl Sim {
         for spot in horses {
             let id = self.id();
             let t = 3.0 + (id % 11) as f32;
-            self.horses.push(Horse { id, cell: k, spot, x: spot.x, z: spot.z, h: spot.yaw, speed: 0.0, stride: 0.0, alert: false, away: false, led: None, t, tx: spot.x, tz: spot.z, going: false, hurry: false });
+            self.horses.push(Horse { id, cell: k, spot, x: spot.x, z: spot.z, h: spot.yaw, speed: 0.0, stride: 0.0, alert: false, away: false, led: None, feed: None, t, tx: spot.x, tz: spot.z, going: false, hurry: false });
         }
         for spot in courses {
             let id = self.id();
             self.courses.push(Course::new(id, k, spot));
+        }
+    }
+
+    /// STORY HOOK: hay put down at (`x`, `z`) (`act setdown`): the horses near it, tethered or
+    /// loose, go to it and eat.
+    pub(crate) fn feed_horses(&mut self, x: f32, z: f32) {
+        for h in self.horses.iter_mut().filter(|h| !h.away && h.led.is_none() && (h.x - x).hypot(h.z - z) < 5.0) {
+            h.feed = Some((x, z));
+            h.going = false;
         }
     }
 
@@ -412,11 +429,13 @@ impl Sim {
                 if !self.horses.iter().any(|h| (h.spot.x - x).abs() < 0.1 && (h.spot.z - z).abs() < 0.1) && !self.in_sight(x, z, 1.5) {
                     let spot = crate::world::HorseSpot { x, z, yaw: home.yaw + 0.5, coat: 1, marks: crate::coats::Marks::NONE, scale: 0.92, roam: 0.0, home: false, mare: false };
                     let id = self.id();
-                    self.horses.push(Horse { id, cell, spot, x, z, h: spot.yaw, speed: 0.0, stride: 0.0, alert: false, away: false, led: None, t: 5.0, tx: x, tz: z, going: false, hurry: false });
+                    self.horses.push(Horse { id, cell, spot, x, z, h: spot.yaw, speed: 0.0, stride: 0.0, alert: false, away: false, led: None, feed: None, t: 5.0, tx: x, tz: z, going: false, hurry: false });
                 }
             }
         }
         let gone = (chored, self.jobs.mare_away);
+        // (hay put down for a horse: `feed`)
+        let bales: Vec<(f32, f32)> = if self.horses.iter().any(|h| h.feed.is_some()) { self.props.iter().filter(|p| p.kind == crate::world::PropKind::Bale && p.state == 0).map(|p| (p.x, p.z)).collect() } else { vec![] };
         let unseen: Vec<bool> = self.horses.iter().map(|h| h.led.is_none() && green_gone(h, gone).is_some_and(|g| h.away != g) && !self.in_sight(h.x, h.z, 1.5)).collect();
         let rng = &mut self.rngs.animals;
         for (h, unseen) in self.horses.iter_mut().zip(unseen) {
@@ -448,6 +467,29 @@ impl Sim {
                 h.z += h.h.cos() * h.speed * dt;
                 h.stride += h.speed * dt / horse_stride(h.speed);
                 continue;
+            }
+            if let (Some((fx, fz)), false) = (h.feed, h.away) {
+                // STORY HOOK: to the hay, on the tether's length (or a loose one right up to it),
+                // and eating
+                if !bales.iter().any(|b| (b.0 - fx).hypot(b.1 - fz) < 0.8) {
+                    h.feed = None;
+                } else {
+                    let (dx, dz) = (fx - h.x, fz - h.z);
+                    let d = dx.hypot(dz);
+                    let err = wrap_angle(dx.atan2(dz) - h.h);
+                    h.h += err.clamp(-1.1 * dt, 1.1 * dt);
+                    // (its muzzle reaches the hay this far in front of its middle, head down)
+                    let tether = if h.spot.roam <= 0.0 { FEED_TETHER } else { 99.0 };
+                    let room = (h.x + dx / d.max(0.01) * 0.1 - h.spot.x).hypot(h.z + dz / d.max(0.01) * 0.1 - h.spot.z) < tether;
+                    let top: f32 = if d > FEED_REACH && room && err.abs() < 0.5 { 0.6 } else { 0.0 };
+                    h.speed += (top - h.speed).clamp(-2.0 * dt, 1.0 * dt);
+                    if h.speed > 0.0 {
+                        h.x += h.h.sin() * h.speed * dt;
+                        h.z += h.h.cos() * h.speed * dt;
+                        h.stride += h.speed * dt / horse_stride(h.speed.max(0.3));
+                    }
+                    continue;
+                }
             }
             if h.spot.roam <= 0.0 || h.away {
                 continue;

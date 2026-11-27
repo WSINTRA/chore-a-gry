@@ -92,6 +92,9 @@ pub(super) struct TabGfx {
     pub(super) ember: [H; 2],
     pub(super) lighter: H,
     pub(super) flame: H,
+    /// (`kindle`) a match between the fingers of his right hand, and its flame
+    pub(super) matchstick: H,
+    pub(super) match_flame: H,
 }
 
 /// Where the tab sits in his right hand (the hand's node: `hand_r`, the middle of the palm), so
@@ -104,6 +107,17 @@ const TAB_HAND: ([f32; 3], [f32; 4]) = ([0.0456, -0.0509, -0.0289], [0.3172, 0.5
 const TAB_LIPS: ([f32; 3], f32) = ([0.0, 0.043, 0.112], 0.12);
 /// The lighter in his left hand's fingers (the hand's node, `hand_l`), standing up along them.
 const LIGHTER_HAND: [f32; 3] = [-0.015, -0.04, 0.012];
+
+/// A match: a pale wooden stick along +z with a red head at its far end.
+const MATCH_LONG: f32 = 0.048;
+fn match_geo() -> Geo {
+    let mut g = Geo::default();
+    g.uv_fix = Some(crate::meshgen::pal_uv(0xd9c49a));
+    g.cuboid(v3(0.0, 0.0, MATCH_LONG * 0.45), v3(0.0024, 0.0024, MATCH_LONG * 0.9));
+    g.uv_fix = Some(crate::meshgen::pal_uv(0x8a1c14));
+    g.cuboid(v3(0.0, 0.0, MATCH_LONG * 0.95), v3(0.0036, 0.0036, MATCH_LONG * 0.12));
+    g
+}
 
 /// Builds the tab's things on a skinned figure with both hands and a head; `None` otherwise.
 fn tab_gfx(scene: &mut Scene, head: Option<H>, hand_r: Option<H>, hand_l: Option<H>) -> Option<TabGfx> {
@@ -134,7 +148,12 @@ fn tab_gfx(scene: &mut Scene, head: Option<H>, hand_r: Option<H>, hand_l: Option
     scene.node(lighter).set_position(v3(LIGHTER_HAND[0], LIGHTER_HAND[1], LIGHTER_HAND[2])).set_rotation(rot_z(PI));
     let flame = glow(scene, crate::models::flame_geo(), lighter);
     scene.node(flame).set_position(v3(0.0, crate::models::LIGHTER_TOP, 0.0));
-    Some(TabGfx { in_hand, in_lips, ember, lighter, flame })
+    // the match: where the tab sits in his fingers, a pale stick with a red head at its end
+    let matchstick = solid(scene, match_geo(), hand_r);
+    scene.node(matchstick).set_position(v3(p[0], p[1], p[2])).set_rotation(UnitQuaternion::from_quaternion(nalgebra::Quaternion::new(q[0], q[1], q[2], q[3])));
+    let match_flame = glow(scene, crate::models::flame_geo(), matchstick);
+    scene.node(match_flame).set_position(v3(0.0, 0.0, MATCH_LONG)).set_rotation(rot_x(-0.6));
+    Some(TabGfx { in_hand, in_lips, ember, lighter, flame, matchstick, match_flame })
 }
 
 /// Shows the tab's things as the gesture has them now (`None`: none of them). `t` flickers the
@@ -158,9 +177,12 @@ fn pose_tab(scene: &mut Scene, g: &TabGfx, tab: Option<crate::gesture::Tab>, t: 
     }
     show(scene, g.lighter, tab.lighter);
     show(scene, g.flame, tab.lighter && tab.flame > 0.01);
+    show(scene, g.matchstick, tab.stick);
+    show(scene, g.match_flame, tab.stick && tab.flame > 0.01);
     if tab.flame > 0.01 {
         let f = 0.9 + 0.08 * (t * 31.0).sin() + 0.05 * (t * 53.0 + 1.0).sin();
-        scene.node(g.flame).set_scale(v3(tab.flame.sqrt(), tab.flame * f, tab.flame.sqrt()));
+        let fl = if tab.stick { g.match_flame } else { g.flame };
+        scene.node(fl).set_scale(v3(tab.flame.sqrt(), tab.flame * f, tab.flame.sqrt()));
     }
 }
 
@@ -419,6 +441,14 @@ pub(super) fn under_root(scene: &Scene, h: H, root: H) -> (V3, UnitQuaternion<f3
         up = n.parent;
     }
     (p, q)
+}
+
+/// Where a point on one of a figure's nodes (`local`, in that node's own frame) is in the world,
+/// through the figure's root (its scale included).
+pub(super) fn world_point(scene: &Scene, h: H, root: H, local: V3) -> V3 {
+    let (p, q) = under_root(scene, h, root);
+    let Some(r) = scene.get(root) else { return p };
+    r.pos + r.rot * (r.scale.component_mul(&(p + q * local)))
 }
 
 /// Places a skinned figure's helper bones from the parts as they have just been posed: each at
@@ -756,7 +786,7 @@ pub(super) fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32)
     g.act = if g.act < 0.0 { want } else { g.act + (want - g.act) * (dt * 7.0).min(1.0) };
     let act = (g.was.0 > 0 && g.act > 1e-3).then(|| crate::gesture::body(g.was.0, g.was.1, p.t, sat > 0.5).scaled(g.act)).unwrap_or_default();
     // the tab's things (and the hands it wants) go with the gesture itself
-    let tab = act.tab.filter(|_| p.perf.gesture == crate::gesture::TAB && !p.dead);
+    let tab = act.tab.filter(|_| matches!(p.perf.gesture, crate::gesture::TAB | crate::gesture::KINDLE) && !p.dead);
     let (roll, breath, chest) = if p.near { crate::gesture::idle(p.t) } else { (0.0, 0.0, 0.0) };
     let roll = roll * still * (1.0 - sat);
 
@@ -781,10 +811,12 @@ pub(super) fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32)
     let sway = -0.022 * stride * (1.0 - 0.6 * run) * swing_l + 0.03 * stand;
     let m = Motion { walk, run, amp, knee_swing, ph, aim, bx_crouch, bx_stance, still, breath, roll, lean, twist, side, v2, stride, stand, p_yaw, p_roll, sway };
 
-    let (legs, feet, splay, low) = leg_angles(g, p, &m);
+    let (legs, feet, splay, low) = leg_angles(g, p, &m, &act);
     let size = g.scale * p.shrink;
     let lift = (-(HIP_Y + low) + run * 0.07 * ph.sin().powi(2)) * size;
-    let lift = lift + (p.seat - HIP_Y * size - lift) * sat + p.rise;
+    let lift = lift + (p.seat - HIP_Y * size - lift) * sat + p.rise + act.rise;
+    // (an action moves him on: up a step)
+    let (fx, fz) = (p.heading.sin() * act.fwd, p.heading.cos() * act.fwd);
     let (at, turn) = if p.dead {
         (v3(p.x, p.y + 0.14, p.z), rot_y(p.heading) * rot_x(-PI / 2.0))
     } else if let Some(f) = p.floor {
@@ -793,7 +825,7 @@ pub(super) fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32)
         let hip = p.y + f.hip * size + (lift + HIP_Y * size - f.hip * size) * f.upright;
         (v3(p.x, hip, p.z) - f.turn * v3(0.0, HIP_Y * size, 0.0), f.turn)
     } else {
-        (v3(p.x, p.y + lift, p.z), rot_y(p.heading))
+        (v3(p.x + fx, p.y + lift, p.z + fz), rot_y(p.heading))
     };
     match p.frame {
         Some((o, q)) => set(scene, g.root, o + q * at, q * turn),
@@ -802,7 +834,9 @@ pub(super) fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32)
     scene.node(g.root).set_scale(v3(size, size, size));
 
     let torso = pose_trunk(scene, g, &m);
-    let wrist_q = pose_limbs(scene, g, p, &m, &torso, &act, (legs, feet, splay));
+    // (an action's hands placed above the ground: in his own space, which is down with him)
+    let act_hands_y = if act.ground { -lift / size } else { 0.0 };
+    let wrist_q = pose_limbs(scene, g, p, &m, &torso, &act, (legs, feet, splay), act_hands_y);
     // (STORY HOOK: the receiver of a call box, held to the ear, `gesture::PHONE`)
     let phone = p.perf.gesture == crate::gesture::PHONE && !p.dead;
     for (i, (w, h)) in g.guns.iter().enumerate() {
@@ -834,7 +868,7 @@ pub(super) fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32)
 /// foot's turn in its shin and the toes' in the foot, (BOXING HOOK) each thigh turned out to its
 /// side, and the lowest point of the feet, which sets the body's height.
 #[allow(clippy::type_complexity)]
-fn leg_angles(g: &HumanGfx, p: &Gait, m: &Motion) -> ([(f32, f32); 2], [(f32, f32); 2], [f32; 2], f32) {
+fn leg_angles(g: &HumanGfx, p: &Gait, m: &Motion, act: &crate::gesture::Body) -> ([(f32, f32); 2], [(f32, f32); 2], [f32; 2], f32) {
     let Motion { walk, run, amp, knee_swing, ph, bx_crouch, bx_stance, stride, stand, p_roll, v2, .. } = *m;
     let mut low = f32::MAX;
     let mut legs = [(0.0f32, 0.0f32); 2];
@@ -868,6 +902,11 @@ fn leg_angles(g: &HumanGfx, p: &Gait, m: &Motion) -> ([(f32, f32); 2], [(f32, f3
                 kn += (lg[kx].1 - kn) * w;
                 splay[kx] += (lg[kx].2 - splay[kx]) * w;
             }
+        }
+        // (an action's legs: knelt, squatting, a foot up a step)
+        if let Some((lg, w)) = act.legs.filter(|l| l.1 > 1e-3) {
+            th += (lg[kx].0 - th) * w;
+            kn += (lg[kx].1 - kn) * w;
         }
         // (astride: the knees out)
         splay[kx] += sx * p.splay;
@@ -958,13 +997,14 @@ fn pose_trunk(scene: &mut Scene, g: &HumanGfx, m: &Motion) -> Torso {
 /// swinging against them, on the gun when he aims and to a gesture's or a hold's hand targets.
 /// Returns the turn each wrist has from the arm (the gun squared to the line of fire).
 #[allow(clippy::type_complexity)]
-fn pose_limbs(scene: &mut Scene, g: &HumanGfx, p: &Gait, m: &Motion, torso: &Torso, act: &crate::gesture::Body, (legs, feet, splay): ([(f32, f32); 2], [(f32, f32); 2], [f32; 2])) -> [UnitQuaternion<f32>; 2] {
+fn pose_limbs(scene: &mut Scene, g: &HumanGfx, p: &Gait, m: &Motion, torso: &Torso, act: &crate::gesture::Body, (legs, feet, splay): ([(f32, f32); 2], [(f32, f32); 2], [f32; 2]), ground_y: f32) -> [UnitQuaternion<f32>; 2] {
     let id = UnitQuaternion::identity();
     let Motion { walk, run, amp, ph, aim, twist, v2, stride, still, breath, .. } = *m;
     let Torso { body_f, chest_f, chest_at, qb, .. } = *torso;
     let hip = v3(0.0, HIP_Y, 0.0);
-    // (a gesture's hands that go with the chest: where they are on him as he leans and hunches)
-    let act_hands = act.hands.map(|(t, w)| (if act.chest { t.map(|x| chest_f.0 + chest_f.1 * (x - chest_at)) } else { t }, w));
+    // (a gesture's hands that go with the chest: where they are on him as he leans and hunches;
+    // an action's at things on the ground: their heights above it)
+    let act_hands = act.hands.map(|(t, w)| (if act.chest { t.map(|x| chest_f.0 + chest_f.1 * (x - chest_at)) } else if act.ground { t.map(|x| x + v3(0.0, ground_y, 0.0)) } else { t }, w));
     let hands_want = p.hands.or(act_hands);
     let elbows = act.elbows.filter(|_| p.hands.is_none()).map(|e| if act.chest { e.map(|v| chest_f.1 * v) } else { e });
 
@@ -1383,9 +1423,48 @@ impl Render {
         scene.node(old.root).set_visibility(false);
         scene.node(self.player.root).set_visibility(true);
         // (the bale he carries goes with him)
-        scene.link(self.bale, self.player.body);
+        scene.link(self.bale, self.player.root);
         self.player_others.push((self.player_look, old));
         self.player_look = look;
+    }
+
+    /// Where the player's hands are in the world, left and right (the middle of the fingers).
+    fn hands_now(&self, scene: &Scene) -> Option<[V3; 2]> {
+        let g = &self.player;
+        let left = g.fingers[0].as_ref().and_then(|f| f.hand);
+        let at = |h: Option<H>, k: usize| -> V3 {
+            match h {
+                Some(h) => world_point(scene, h, g.root, v3(0.0, -0.05, 0.02)),
+                None => world_point(scene, g.fore[k], g.root, v3(0.0, -crate::models::HAND, 0.0)),
+            }
+        };
+        scene.get(g.root)?;
+        Some([at(left, 0), at(g.hand, 1)])
+    }
+
+    /// The bale he carries, hung from his hands by its strings (in his own space), a little
+    /// swing to it as he walks.
+    fn hang_bale(&self, scene: &mut Scene, speed: f32) {
+        let g = &self.player;
+        let left = g.fingers[0].as_ref().and_then(|f| f.hand);
+        let local = |h: Option<H>, k: usize| -> V3 {
+            match h {
+                Some(h) => {
+                    let (p, q) = under_root(scene, h, g.root);
+                    p + q * v3(0.0, -0.05, 0.02)
+                }
+                None => {
+                    let (p, q) = under_root(scene, g.fore[k], g.root);
+                    p + q * v3(0.0, -crate::models::HAND, 0.0)
+                }
+            }
+        };
+        let (l, r) = (local(left, 0), local(g.hand, 1));
+        let mid = (l + r) * 0.5;
+        let d = l - r;
+        let yaw = (-d.z).atan2(d.x);
+        let swing = 0.04 * (speed / 1.4).min(1.0) * (self.time * 5.2).sin();
+        scene.node(self.bale).set_position(mid - v3(0.0, crate::gesture::BALE_BELOW, 0.0)).set_rotation(rot_y(yaw) * rot_x(swing)).set_scale(v3(1.0, 1.0, 1.0));
     }
 
     /// The player, wherever he is (`seats`: where the cars step found him sitting).
@@ -1396,6 +1475,7 @@ impl Render {
         let p = &sim.player;
         let mut player_hands: Option<(u32, [V3; 2])> = None;
         let carrying = load.carrying && p.car.is_none() && p.rag.is_none() && board.is_none();
+        let mut hands_at = None;
         if scene.get(self.bale).is_some_and(|n| n.visible != carrying) {
             scene.node(self.bale).set_visibility(carrying);
         }
@@ -1493,11 +1573,19 @@ impl Render {
                         board_pose(&mut gait, &b);
                         gait.grip = [crate::gesture::H_OPEN; 2];
                     }
-                    if carrying {
-                        // both arms round the bale against his chest
-                        gait.hands = Some(([v3(0.33, 1.06, 0.36), v3(-0.33, 1.06, 0.36)], [1.0, 1.0]));
-                        gait.duck = -0.06;
-                        gait.grip = [crate::gesture::H_OPEN; 2];
+                    // STORY HOOK: an action (`act`, gesture.rs): the whole body, and his head on
+                    // what he is doing, not where the camera looks
+                    let acting = crate::gesture::action(p.perf.gesture);
+                    if acting {
+                        gait.look = (0.0, 0.0);
+                        gait.armed = false;
+                    }
+                    if carrying && !acting {
+                        // the bale held in front by its strings, arms long, leaning back against
+                        // its weight (more as he walks with it)
+                        gait.hands = Some((crate::gesture::CARRY_HANDS, [1.0, 1.0]));
+                        gait.duck = -0.05 - 0.05 * (p.speed / 1.4).min(1.0);
+                        gait.grip = [crate::gesture::H_REINS; 2];
                         gait.perf.gesture = 0;
                     } else if let Some(b) = crate::boxing::pose(&sim.boxing.me, self.time).filter(|_| board.is_none() && !p.dead && sim.boxing.fists) {
                         // BOXING HOOK: his hands up, the punch he is throwing, a slip, a hit
@@ -1508,6 +1596,11 @@ impl Render {
                         gait.aiming = false;
                     }
                     pose_human(scene, &mut self.player, &gait, dt);
+                    // (where his hands are now: the rope he takes up, the bale between them)
+                    hands_at = self.hands_now(scene);
+                    if carrying {
+                        self.hang_bale(scene, p.speed);
+                    }
                     // MOVES HOOK: sprint, jump and rolls over the walk (render/moves.rs)
                     if board.is_none() && !p.dead {
                         moves::pose(scene, &mut self.player, &mut self.moves_gfx, p, (gait.x, gait.y, gait.z, gait.heading), dt);
@@ -1515,6 +1608,9 @@ impl Render {
                 }
             }
         }
+        // (and what he holds in his right hand, for what is posed after him: `act::rope_points`)
+        let hold = if crate::gesture::action(p.perf.gesture) { crate::gesture::body(p.perf.gesture, p.perf.gesture_t, 0.0, false).hold } else { 0.0 };
+        self.player_hands = hands_at.map(|h| (h, hold));
         if let Some((id, hands)) = player_hands {
             // (the horse was posed with the trap above; its points are recomputed cheaply here)
             if let Some(g) = self.traps.get(&id) {

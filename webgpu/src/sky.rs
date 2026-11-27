@@ -475,16 +475,25 @@ pub fn apply(
         }
     }
 
+    // A material touched with `get_mut` is prepared again by Bevy, with a new uniform buffer and
+    // bind group (performance.md, PF19): the hour moves every frame, so only a glow that has
+    // changed by over half a per cent is written (a step nobody sees, a few a minute at dusk).
     let set = |materials: &mut Assets<StandardMaterial>, h: &Handle<StandardMaterial>, k: f32| {
+        let Some(m) = materials.get(h) else { return };
+        if (m.emissive.red - k).abs() <= 0.005 * k.abs().max(0.01) {
+            return;
+        }
         if let Some(mut m) = materials.get_mut(h) {
             m.emissive = LinearRgba::rgb(k, k, k);
         }
     };
     set(materials, &mats.glow, tune.glow);
-    if let Some(mut m) = materials.get_mut(&mats.gloss) {
-        m.perceptual_roughness = tune.gloss_rough;
-        m.reflectance = tune.gloss_refl;
-        m.clearcoat = tune.gloss_coat;
+    if materials.get(&mats.gloss).is_some_and(|m| (m.perceptual_roughness, m.reflectance, m.clearcoat) != (tune.gloss_rough, tune.gloss_refl, tune.gloss_coat)) {
+        if let Some(mut m) = materials.get_mut(&mats.gloss) {
+            m.perceptual_roughness = tune.gloss_rough;
+            m.reflectance = tune.gloss_refl;
+            m.clearcoat = tune.gloss_coat;
+        }
     }
     set(materials, &mats.lamp, tune.lamp_day + (tune.lamp_night - tune.lamp_day) * dark);
     // head and tail lamps: the core only shows them from dusk to dawn

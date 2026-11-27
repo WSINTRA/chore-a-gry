@@ -756,6 +756,18 @@ fn check_stages(c: &mut C, sc: &Scene, flags: &BTreeSet<String>) -> (BTreeSet<St
         }
         c.effects(sc, st.line, &st.start);
         c.effects(sc, st.line, &st.then);
+        // (what he does when he gets there: docs/story/actions.md)
+        if let Some((action, m, line)) = &st.act {
+            if !ACTIONS.contains(&action.as_str()) {
+                c.err(f, *line, format!("unknown action \"{}\" ({})", action, ACTIONS.join(" ")));
+            }
+            if sc.mark(m).is_none() {
+                c.err(f, *line, format!("unknown mark \"{}\"", m));
+            }
+            if !matches!(st.verb, Verb::Go { .. } | Verb::Fetch { .. } | Verb::Deliver { .. }) {
+                c.err(f, *line, format!("act: only a stage that ends at a place (go, fetch, deliver) has him do something there, not {}", st.verb.name()));
+            }
+        }
     }
     for (i, ok) in reachable(sc).iter().enumerate() {
         if !ok {

@@ -9,6 +9,8 @@ import * as beta from './beta.js'
 import './controls.js'
 // the graphics preset (low, medium, high) and its button on the menu
 import * as quality from './quality.js'
+// the developer's menu (`?dev=1`): nothing at all without it
+import * as dev from './dev.js'
 
 const $ = (id) => document.getElementById(id)
 const params = new URLSearchParams(location.search)
@@ -281,6 +283,11 @@ class Sfx {
       case 'yap': for (let k = 0; k < 3; k++) { this.tone(780 + Math.random() * 140, 480, 0.055, 0.24 * v, 'sawtooth', k * 0.12); this.burst(0.05, 1700, 0.18 * v, 'bandpass', 2, k * 0.12) } break
       case 'bark': for (let k = 0; k < 2; k++) { this.tone(420 + Math.random() * 80, 230, 0.09, 0.32 * v, 'sawtooth', k * 0.16); this.burst(0.08, 900, 0.25 * v, 'bandpass', 1.5, k * 0.16) } break
       case 'splash': this.burst(0.6, 1400, 0.7 * v, 'lowpass', 0.7); this.burst(0.35, 3500, 0.25 * v, 'highpass', 1, 0.05); break
+      // a match struck on its box and catching; a breath blown on kindling; a camp fire's
+      // crackle (story `act kindle`, core/src/story/director/act.rs)
+      case 'strike': this.burst(0.09, 3200, 0.35 * v, 'bandpass', 1.2); this.burst(0.35, 1500, 0.12 * v, 'bandpass', 0.7, 0.07); break
+      case 'blow': this.burst(0.55, 700, 0.16 * v, 'lowpass', 0.6); this.burst(0.4, 1900, 0.05 * v, 'bandpass', 0.8, 0.05); break
+      case 'crackle': for (let k = 0, n = 1 + Math.floor(Math.random() * 3); k < n; k++) this.burst(0.012 + Math.random() * 0.02, 2200 + Math.random() * 2600, (0.08 + Math.random() * 0.12) * v, 'bandpass', 2.5, Math.random() * 0.25); break
       case 'creak': this.tone(210, 150, 0.16, 0.12 * v, 'sawtooth'); this.tone(320, 260, 0.1, 0.07 * v, 'sawtooth', 0.09); this.burst(0.05, 500, 0.2 * v, 'lowpass', 2, 0.14); break
     }
   }
@@ -388,7 +395,8 @@ const el = {
   banner: $('banner'), mark: $('mark'),
 }
 let jobState = { boards: [] }
-const SAVE_KEY = 'chore-a-gry-save-v1'
+// (with `?dev=1` the game plays on a dev save of its own: dev.js)
+const SAVE_KEY = dev.saveKey('chore-a-gry-save-v1')
 let noSave = false
 // a distance as a British road would give it: yards near, miles (to a tenth) from half a mile
 const fmtDist = (d) => (d >= 800 ? (d / 1609.344).toFixed(1) + ' mi' : Math.max(10, Math.round(d * 1.0936 / 10) * 10) + ' yd')
@@ -653,7 +661,7 @@ window.hwTest = {
   perfLog() { return perf.log.map((h) => ({ ms: Math.round(h.ms * 10) / 10, at: Math.round(h.at), why: h.why })) },
   // its counts while it is up (null when down): for the debug info (beta.js)
   perfStats() { return perf.stats() },
-  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), ...media.state(), ...busker.state(), ...garden.state(), ...clocks.state(), ...gp.state(), ...quality.state(), hud_overlap: hudOverlap() } : null },
+  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), ...media.state(), ...busker.state(), ...garden.state(), ...clocks.state(), ...gp.state(), ...quality.state(), ...dev.state(), hud_overlap: hudOverlap() } : null },
   // the HUD's layout: `fill` shows every panel at once with long text, `off` lets the game draw it again
   layout(what) {
     lay.fill = ['play', 'talk', 'cut'].includes(what) ? what : false
@@ -746,7 +754,7 @@ window.hw = {
     if (!draw) return console.error('no panel ' + name)
     try { draw(JSON.parse(s)) } catch (e) { console.error(name + ' json', e, s) }
   },
-  save: (s) => { if (!noSave) try { localStorage.setItem(SAVE_KEY, s) } catch (e) { /* private mode: play on without saving */ } },
+  save: (s) => { dev.saved(s); if (!noSave) try { localStorage.setItem(SAVE_KEY, s) } catch (e) { /* private mode: play on without saving */ } },
   // (a save that is not one is put aside and the game starts fresh: beta.js `loadSave`)
   load: () => beta.loadSave(SAVE_KEY),
   toast: (s) => {
@@ -783,6 +791,8 @@ const PANELS = {
   busker: (j) => busker.frame(j.vol, j.pan),
   garden: (j) => garden.frame(j.vol, j.pan, j.goals, j.since),
   clocks: (j) => clocks.frame(j.vol, j.pan, j.tick, j.hush),
+  // the dev menu's list of scenes (`story list`; dev.js)
+  dev: (j) => dev.panel(j),
 }
 
 // ---------------------------------------------------------------- the fight, Mallone, the constable
@@ -1665,6 +1675,8 @@ addEventListener('keydown', (e) => {
   else perf.show(!perf.on)
 }, true)
 if (params.get('perf') === '1') perf.show(true)
+// the dev menu (dev.js): its commands go through the harness's queue
+dev.attach({ cmd: (c) => test.cmds.push(c), perf: (on) => perf.show(on), perfOn: () => !!perf.on, started: () => input.started, byPad: () => gp.byPad(), toast: (t) => window.hw.toast(t) })
 
 // ---------------------------------------------------------------- scripted input for automated checks
 const t0 = performance.now()

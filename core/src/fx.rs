@@ -161,8 +161,9 @@ pub struct Effects {
     fires: Vec<Fire>,
     /// light sources this frame, for the glow on the smoke: where, how strong
     glows: Vec<(V3, f32)>,
-    /// camp fires kept going (`Fx::Hearth`): where, and when it last had a flame
-    hearths: Vec<(V3, f32)>,
+    /// camp fires kept going (`Fx::Hearth`): where, when it last had a flame, and how far it has
+    /// taken
+    hearths: Vec<(V3, f32, f32)>,
 }
 
 /// How strongly a camp fire lights the faces round it (a multiple of the fire light's `power`;
@@ -348,18 +349,24 @@ impl Effects {
                 let v = v3(self.rs() * 0.5, 2.0 + self.r() * 2.0, self.rs() * 0.5);
                 self.tongue(*p, v, 0.5, 0.35, 1.0);
             }
-            Fx::Hearth { p } => {
+            Fx::Hearth { p, k } => {
                 // the fire it is a flame of, which lights its surroundings while it burns
                 let t = self.time;
+                let k = k.clamp(0.0, 1.0);
                 match self.hearths.iter_mut().find(|h| (h.0 - *p).xz().norm() < 1.5) {
-                    Some(h) => h.1 = t,
-                    None => self.hearths.push((*p, t)),
+                    Some(h) => {
+                        h.1 = t;
+                        h.2 = k;
+                    }
+                    None => self.hearths.push((*p, t, k)),
                 }
-                // two or three tongues a knee high, licking up off the logs
-                for _ in 0..2 {
-                    let v = v3(self.rs() * 0.25, 0.9 + self.r() * 0.8, self.rs() * 0.25);
-                    let q = *p + v3(self.rs() * 0.2, 0.0, self.rs() * 0.2);
-                    self.tongue(q, v, 0.42, 0.2, 0.9);
+                // two or three tongues a knee high, licking up off the logs (one small one low
+                // in the kindling while it is catching)
+                let n = if k < 0.45 { 1 } else { 2 };
+                for _ in 0..n {
+                    let v = v3(self.rs() * 0.25, (0.9 + self.r() * 0.8) * (0.45 + 0.55 * k), self.rs() * 0.25);
+                    let q = *p + v3(self.rs() * 0.2 * (0.3 + 0.7 * k), 0.0, self.rs() * 0.2 * (0.3 + 0.7 * k));
+                    self.tongue(q, v, 0.42 * (0.55 + 0.45 * k), 0.2 * (0.35 + 0.65 * k), 0.9);
                 }
             }
             Fx::Spark { p } => {
@@ -595,8 +602,8 @@ impl Effects {
         let t = self.time;
         // camp fires: a low, warm light that flickers, for as long as they are fed flames
         self.hearths.retain(|h| t - h.1 < 0.6);
-        for (k, &(p, _)) in self.hearths.iter().enumerate() {
-            let power = HEARTH_LIGHT * flicker(t * 1.3, 11.0 + k as f32 * 0.71) * self.tune.light;
+        for (k, &(p, _, taken)) in self.hearths.iter().enumerate() {
+            let power = HEARTH_LIGHT * (0.15 + 0.85 * taken) * flicker(t * 1.3, 11.0 + k as f32 * 0.71) * self.tune.light;
             let at = v3(p.x, p.y + HEARTH_LIGHT_Y, p.z);
             self.glows.push((at, power));
             scene.lights.push(Light { kind: LightKind::Fire, pos: at, dir: v3(0.0, -1.0, 0.0), color: 0xff9a48, power });

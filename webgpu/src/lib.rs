@@ -6,6 +6,7 @@
 #![cfg(target_arch = "wasm32")]
 mod assets;
 mod character;
+mod clusters;
 mod fire;
 mod grade;
 mod grass;
@@ -448,7 +449,7 @@ pub fn boot() {
                 // nothing is loaded through Bevy's asset server, and it must not go looking for .meta files
                 .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() }),
         )
-        .add_plugins((mats::plugin, surfaces::plugin, fire::plugin, character::plugin, grade::plugin, slabs::plugin))
+        .add_plugins((mats::plugin, surfaces::plugin, fire::plugin, character::plugin, grade::plugin, slabs::plugin, clusters::plugin))
         .insert_non_send(Client::default())
         .insert_resource(quality)
         .init_resource::<Feed>()

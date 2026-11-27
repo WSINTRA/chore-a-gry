@@ -118,6 +118,7 @@ pub(super) fn put_prop(run: &mut Run, sim: &mut Sim, k: usize) {
         "butt" => K::Butt,
         "patrin" => K::Patrin,
         "fire" => K::Campfire,
+        "tether" => K::Tether,
         _ => K::Bale,
     };
     let yaw = face_heading(run, sim, &pr.face, (x, z), h);

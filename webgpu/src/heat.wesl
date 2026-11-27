@@ -58,7 +58,8 @@ fn fragment(o: Out) -> @location(0) vec4<f32> {
     let v = o.uv.y * 0.5 + 0.5;
     // strongest low over the flames, fading up and to the sides
     let mask = pow(max(1.0 - abs(o.uv.x), 0.0), 1.3) * sin(clamp(v, 0.0, 1.0) * 3.14159) * (1.0 - v * 0.5);
-    let t = fx.a.x;
+    // (Bevy's time, not the material's: see `fire.rs` `update`)
+    let t = view_bindings::globals.time;
     let q = vec2<f32>(o.uv.x * 0.35 + o.info.x * 5.0, v * 0.5 - t * 0.9);
     let n = textureSampleLevel(noise_tex, noise_smp, q, 0.0).rg - vec2<f32>(0.5);
     let n2 = textureSampleLevel(noise_tex, noise_smp, q * 2.7 + vec2<f32>(0.0, -t * 0.7), 0.0).ba - vec2<f32>(0.5);

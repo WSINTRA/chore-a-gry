@@ -211,7 +211,8 @@ fn fragment(o: Out) -> @location(0) vec4<f32> {
     let age = o.info.y;
     let seed = o.info.z;
     let fade = o.info.w;
-    let t = fx.a.x;
+    // (Bevy's time, not the material's: see `fire.rs` `update`)
+    let t = view_bindings::globals.time;
     let uv = o.uv.xy;
     let ur = o.uv.zw;
     let r = length(uv);

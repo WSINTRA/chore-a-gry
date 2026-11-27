@@ -26,6 +26,10 @@ mod dip;
 use dip::*;
 mod days;
 use days::*;
+mod act;
+use act::*;
+// the developer's jumps to a scene or a stage (the page's dev menu)
+mod jump;
 pub(crate) use days::calendar_flags;
 
 /// How well a word is known: heard in someone's speech, met over the thing itself, known.
@@ -235,6 +239,9 @@ pub struct Director {
     /// The week before the fair: what is offered where he stands, the regulars' greetings
     /// (`days.rs`).
     days: Days,
+    /// The fires `act kindle` lit, kept going (`act.rs`): their flag, where, and when lit (the
+    /// least f32 for one found alight).
+    lit: Vec<(String, f32, f32, f32)>,
 }
 
 /// The score is for staged moments (docs/STORY.md section 7): a cue a scene starts plays over its
@@ -262,7 +269,7 @@ const VEIL: f32 = 1.2;
 
 impl Default for Director {
     fn default() -> Self {
-        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice: (String::new(), -1.0), acted: false, settle: true, leftovers: vec![], in_cut: false, veil: 0.0, hour: -1.0, dip: None, clock: 0.0, fade_shown: 0.0, score: None, mouth_px: 0.0, days: Days::default() }
+        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice: (String::new(), -1.0), acted: false, settle: true, leftovers: vec![], in_cut: false, veil: 0.0, hour: -1.0, dip: None, clock: 0.0, fade_shown: 0.0, score: None, mouth_px: 0.0, days: Days::default(), lit: vec![] }
     }
 }
 
@@ -812,7 +819,7 @@ impl Director {
                 if let Some((x, z, _, _)) = self.subject(sim, &f.0) {
                     let y = ground_y(x, z);
                     let a = self.time * 5.1;
-                    sim.fx.push(Fx::Hearth { p: crate::math::v3(x + a.sin() * 0.25, y + 0.12, z + a.cos() * 0.22) });
+                    sim.fx.push(Fx::Hearth { p: crate::math::v3(x + a.sin() * 0.25, y + 0.12, z + a.cos() * 0.22), k: 1.0 });
                     if (self.time * 1.3).fract() < 0.16 {
                         sim.fx.push(Fx::Smoke { p: crate::math::v3(x, y + 0.9, z), dark: false });
                     }
@@ -910,6 +917,8 @@ impl Director {
     /// What a stage leaves behind when it is over (done, skipped or the scene stopped).
     fn leave_phase(&mut self, sim: &mut Sim, ph: Phase) {
         match ph {
+            // (an action left half done, by `story skip`: what it leaves is left)
+            Phase::Act(mut a) => self.act_finish(sim, &mut a),
             Phase::Fight { men, .. } => {
                 for a in men {
                     self.send_off(sim, a);
@@ -1121,7 +1130,12 @@ impl Director {
             sim.job_cancel();
         }
         let ph = std::mem::replace(&mut self.run.as_mut().unwrap().phase, Phase::Enter);
+        let acting = matches!(ph, Phase::Act(_));
         self.leave_phase(sim, ph);
+        // (its action never begun: what it leaves is left all the same)
+        if !acting && st.act.is_some() {
+            self.act_skipped(sim, st);
+        }
         for e in st.then.clone() {
             self.apply(sim, &e);
         }
@@ -1174,6 +1188,7 @@ impl Director {
                     Phase::Talk(t) if t.choosing.is_some() => ("choose", String::new(), -1, String::new()),
                     Phase::Talk(t) => (if t.control { "talk" } else { "narrate" }, String::new(), -1, t.line.as_ref().map(|l| l.1.clone()).unwrap_or_default()),
                     Phase::Approach { .. } => ("approach", String::new(), -1, String::new()),
+                    Phase::Act(_) => ("act", String::new(), -1, String::new()),
                     Phase::Job { .. } => ("job", String::new(), -1, String::new()),
                     Phase::Fight { .. } => ("fight", String::new(), -1, String::new()),
                     Phase::Bout { .. } => ("bout", String::new(), -1, String::new()),
@@ -1290,7 +1305,7 @@ impl Director {
         if self.control {
             o.push_str(",\"hint\":\"");
             o.push_str(match self.run.as_ref().map(|r| &r.phase) {
-                Some(Phase::Cut(_)) => "SPACE SKIPS",
+                Some(Phase::Cut(_) | Phase::Act(_)) => "SPACE SKIPS",
                 Some(Phase::Talk(t)) if t.choosing.is_some() => "1-4 TO ANSWER",
                 _ => "F: ON",
             });
