@@ -1,4 +1,4 @@
-//! The footpaths: their surface, and on a hill their flags and steps.
+//! The footpaths: flagged with steps where they climb, and over the hills worn into the grass.
 use super::*;
 
 /// Rise of one step of a footpath that climbs (`path_surface`).
