@@ -1,7 +1,7 @@
 //! Animals that are not vehicles: cobs tethered on greens and loose in pastures, sheep grazing
 //! the pastures and the moor, and the coursing on the fields (a running dog slipped after a hare,
 //! which always gets away). The simulation moves them; render.rs gives them legs.
-use crate::sim::{horse_stride, Sim};
+use crate::sim::{horse_stride, Phase, Sim, Step};
 use crate::world::*;
 use std::f32::consts::PI;
 use crate::math::{Rng, hash, wrap_angle};
@@ -353,6 +353,9 @@ fn green_gone(h: &Horse, (cob, mare): (bool, bool)) -> Option<bool> {
         None
     }
 }
+
+/// The animals' system in the step (`feature::STEPS`).
+pub(crate) const STEPS: &[(Phase, Step)] = &[(Phase::Animals, |s, _, dt| s.update_animals(dt))];
 
 impl Sim {
     /// Brings the animals of freshly generated cells to life (and lets go of those whose cells

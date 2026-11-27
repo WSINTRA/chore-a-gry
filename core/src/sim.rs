@@ -505,10 +505,25 @@ impl Sim {
 
     // ---------------- main step ----------------
 
+    /// One step of play: the systems of every phase (`Phase::ALL`, in order), each phase's in
+    /// the order they are registered (`feature::STEPS`).
     pub fn step(&mut self, inp: &Input, dt: f32) {
+        let dt = dt.clamp(0.0005, 0.05);
+        for phase in Phase::ALL {
+            for systems in crate::feature::STEPS {
+                for &(p, run) in *systems {
+                    if p == phase {
+                        run(self, inp, dt);
+                    }
+                }
+            }
+        }
+    }
+
+    /// The clock, the heat's timers, the map round him, coming back after a death.
+    fn step_start(&mut self, dt: f32) {
         // (with the camera the last frame was drawn from: a story shot's, not the follow camera's)
         self.watch_traps();
-        let dt = dt.clamp(0.0005, 0.05);
         self.time += dt;
         self.closings.tidy(self.time);
         // (while a reported crime is fresh the police know where he is: `heat` harness command)
@@ -533,6 +548,10 @@ impl Sim {
                 self.absorb_fresh_cells();
             }
         }
+    }
+
+    /// The player, from the keys.
+    fn step_player(&mut self, inp: &Input, dt: f32) {
         if !self.player.dead {
             // at a work board the number keys pick from its list instead of changing weapon
             let mut pin = *inp;
@@ -544,7 +563,10 @@ impl Sim {
             let pin = self.box_auto(&pin);
             self.update_player(&pin, dt);
         }
+    }
 
+    /// The cars driven and moved, and the player with the one he is in.
+    fn step_cars(&mut self, dt: f32) {
         for i in 0..self.cars.len() {
             self.car_ai(i, dt);
         }
@@ -569,7 +591,10 @@ impl Sim {
             p.heading = c.h;
             p.speed = c.speed();
         }
+    }
 
+    /// The ragdolls, his and theirs, and the townspeople and police.
+    fn step_people(&mut self, dt: f32) {
         self.scream_cd -= dt;
         let snaps: Vec<CarSnap> = self.cars.iter().map(|c| CarSnap { x: c.x, z: c.z, sh: c.h.sin(), ch: c.h.cos(), off: c.off, rad: c.rad, vx: c.vx, vz: c.vz, top: ground_y(c.x, c.z) + 0.34 + c.kind.spec().h + 0.5 }).collect();
         if let Some(mut rd) = self.player.rag.take() {
@@ -648,29 +673,10 @@ impl Sim {
             }
             self.humans[i] = h;
         }
-        // BOXING HOOK, GANG HOOK, PREJUDICE HOOK, DRIVEN HOOK: punches landing, turns, fair
-        // fights; Mallone's lookouts and lads; the constable and the shopkeeper; a ride
-        self.update_boxing(dt);
-        self.update_gang(dt);
-        self.update_prejudice(dt);
-        self.update_driven(dt);
-        // STEALTH HOOK: guards, dogs, noises, the store room's door (stealth.rs)
-        self.update_stealth(inp, dt);
-        self.humans_vs_cars();
-        // CARRY HOOK: prams and trolleys against vehicles and the street furniture
-        self.gear_vs_things();
-        self.separate_humans(dt);
-        self.update_props(dt);
-        // CARRY HOOK: prams and trolleys set apart again after the furniture has moved people
-        self.separate_gear();
-        self.update_heli(dt);
-        self.update_rockets(dt);
-        self.update_pickups(dt);
-        self.manage(dt);
-        self.update_animals(dt);
-        self.update_jobs(inp, dt);
+    }
 
-        // heat bookkeeping
+    /// The heat's bookkeeping: busted, or lost.
+    fn step_heat(&mut self, dt: f32) {
         if self.heat.level > 0 && !self.player.dead {
             if self.heat.busting {
                 self.heat.bust_t += dt;
@@ -689,8 +695,11 @@ impl Sim {
                 }
             }
         }
+    }
 
-        // prompts and discovery
+    /// What the use key would do (`prompt`; a feature's, `feature::PROMPTS`, before the
+    /// vehicle's), and a new patch found.
+    fn step_prompts(&mut self) {
         self.prompt = "";
         if !self.player.dead {
             if self.driven.is_some() && self.player.car.is_some() {
@@ -705,8 +714,8 @@ impl Sim {
                 if let Some((_, trap)) = near {
                     self.prompt = if trap { "Get on the trap" } else { "Enter vehicle" };
                 }
-                // BOXING HOOK / PREJUDICE HOOK: a fight to be had, a shop door
-                if let Some(p) = self.box_prompt().or_else(|| self.shop_prompt()).or_else(|| self.stealth_prompt()) {
+                // the features' (a fight to be had, a shop door ...): the first that has one
+                if let Some(p) = crate::feature::PROMPTS.iter().flat_map(|s| s.iter()).find_map(|f| f(self)) {
                     self.prompt = p;
                 }
             }
@@ -735,15 +744,92 @@ impl Sim {
                 self.fx.push(Fx::Toast(name.to_uppercase()));
             }
         }
-
-        self.update_camera(inp, dt);
-        // BOXING HOOK: squared up, the camera holds the two of them
-        self.box_camera(inp, dt);
-        // (at the end: what this step put down is seen under the same camera, so whatever a
-        // cut's step brought on is part of the new picture)
-        self.watch_pops();
     }
 }
+
+/// The phases of a step (`Sim::step`), in the order they run. A system names its phase when it
+/// registers (`feature::STEPS`); within a phase the systems run in the order they are
+/// registered. The told golden (`app/tests.rs`) pins the order: add a phase only where the
+/// order needs one, and say what is in it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Phase {
+    /// The clock, the heat's timers, the map round him, a respawn.
+    Start,
+    /// The player, from the keys.
+    Player,
+    /// The cars driven and moved; the player with the one he is in.
+    Cars,
+    /// The ragdolls, the townspeople and the police.
+    People,
+    /// The features that act on them: the boxing, the gang, prejudice, a ride, stealth.
+    Features,
+    /// People and gear against the cars and the street furniture.
+    Contact,
+    /// People, props and gear set apart again.
+    Settle,
+    /// The helicopter, the rockets, the pickups.
+    Hazards,
+    /// What is kept and let go round him (`manage`).
+    Manage,
+    Animals,
+    Jobs,
+    /// Busted, or lost.
+    Heat,
+    /// What the use key would do; a new patch found.
+    Prompts,
+    Camera,
+    /// Last: what this step put down, seen under the same camera (`watch_pops`).
+    End,
+}
+
+impl Phase {
+    pub(crate) const ALL: [Phase; 15] = [
+        Phase::Start,
+        Phase::Player,
+        Phase::Cars,
+        Phase::People,
+        Phase::Features,
+        Phase::Contact,
+        Phase::Settle,
+        Phase::Hazards,
+        Phase::Manage,
+        Phase::Animals,
+        Phase::Jobs,
+        Phase::Heat,
+        Phase::Prompts,
+        Phase::Camera,
+        Phase::End,
+    ];
+}
+
+/// A system of the step: run once a step in its phase, with the keys and the step's time
+/// (clamped, seconds).
+pub(crate) type Step = fn(&mut Sim, &Input, f32);
+
+/// A feature's prompt for the use key, if it has one now (`feature::PROMPTS`).
+pub(crate) type Prompt = fn(&mut Sim) -> Option<&'static str>;
+
+/// The simulation's own systems.
+pub(crate) const STEPS: &[(Phase, Step)] = &[
+    (Phase::Start, |s, _, dt| s.step_start(dt)),
+    (Phase::Player, |s, inp, dt| s.step_player(inp, dt)),
+    (Phase::Cars, |s, _, dt| s.step_cars(dt)),
+    (Phase::People, |s, _, dt| s.step_people(dt)),
+    (Phase::Contact, |s, _, _| s.humans_vs_cars()),
+    // (`sim/carry.rs`: everybody set apart, before the props; the gear after them, `carry::STEPS`)
+    (Phase::Settle, |s, _, dt| s.separate_humans(dt)),
+    (Phase::Settle, |s, _, dt| s.update_props(dt)),
+    (Phase::Hazards, |s, _, dt| s.update_heli(dt)),
+    (Phase::Hazards, |s, _, dt| s.update_rockets(dt)),
+    (Phase::Hazards, |s, _, dt| s.update_pickups(dt)),
+    (Phase::Manage, |s, _, dt| s.manage(dt)),
+    (Phase::Heat, |s, _, dt| s.step_heat(dt)),
+    (Phase::Prompts, |s, _, _| s.step_prompts()),
+    (Phase::Camera, |s, inp, dt| s.update_camera(inp, dt)),
+    // (at the end: what this step put down is seen under the same camera, so whatever a
+    // cut's step brought on is part of the new picture)
+    (Phase::End, |s, _, _| s.watch_pops()),
+];
 
 #[cfg(test)]
 mod tests {

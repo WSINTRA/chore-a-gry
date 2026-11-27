@@ -617,7 +617,7 @@ value per effort; dependencies are noted.
     to a lookup.
   - Verify: tile goldens and `town::graph::tests` unchanged per migrated kind; `new-aerial`,
     `supermarket`, `garages` and `sitepave` by eye.
-- [ ] **M11 Step and pose order as a declared list.** (AGILE 10.6 step 1)
+- [x] **M11 Step and pose order as a declared list.** (AGILE 10.6 step 1)
   - Problem: `Sim::step` (202 lines) and `Render::sync` are hand-ordered and edited by every
     feature.
   - Change: `enum Phase { Input, Player, Ai, People, Features, Physics, Manage, Animals, Jobs,
@@ -626,6 +626,21 @@ value per effort; dependencies are noted.
   - Size M. Risk low if the order is reproduced exactly.
   - Unlocks: new features stop editing `sim.rs` and `render.rs`.
   - Verify: told golden byte-identical.
+  - Done 2026-11-27. The phases are the ones the code had: `sim::Phase` { Start, Player, Cars,
+    People, Features, Contact, Settle, Hazards, Manage, Animals, Jobs, Heat, Prompts, Camera,
+    End } (`Contact`/`Settle` and `Camera`/`End` are split where the old order interleaved
+    `sim` and `carry`, and the camera and `watch_pops` round `box_camera`); `render::Pass`
+    { Ground, Around, Far, Street, Player }, with `Posing` carrying `moved`, the views and the
+    seats from one pass to the next. Each file has its `STEPS`/`POSES` (and `PROMPTS`: the
+    use-key prompts of boxing, prejudice and stealth, first wins); `feature::STEPS`/`PROMPTS`
+    list the files' step lists, `render::POSING` the posing lists (in `render.rs`, beside the
+    `Render` field a feature's posing needs anyway: listing them in `feature.rs` pulled
+    `render` and `beasts` into the largest cycle, 28 → 30 of 44). `Sim::step` and `Render::sync` are loops now; the bodies they held are
+    `step_start`/`step_player`/`step_cars`/`step_people`/`step_heat`/`step_prompts` in `sim.rs`.
+    Left inline: the per-human dispatch in `step_people` (boxing fighters, stealth guards,
+    story actors) and the work board and `box_auto` filters in `step_player`. A new
+    renderer still needs its field on `Render`. Told channels, tile and texture goldens
+    unchanged; 348 core tests pass.
 - [ ] **M12 Cut the upward edges.**
   - Problem: the largest cycle is 26/40; `world`/`roads` → `town`; `town` → `crowd`, `garden`,
     `animals`, `bus`; `sim` ↔ `story`.

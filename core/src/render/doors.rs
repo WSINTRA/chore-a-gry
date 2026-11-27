@@ -24,6 +24,9 @@ pub(super) struct Doors {
     cells: HashMap<(i32, i32), Vec<Leaf>>,
 }
 
+/// The doors' posing (`render::POSING`): once the cells are in.
+pub(crate) const POSES: &[(Pass, Pose)] = &[(Pass::Ground, |r, cx| r.doors.sync(cx.scene, cx.sim, cx.dt))];
+
 impl Doors {
     /// A cell's leaves made into nodes under its own (`parent`), shut.
     pub(super) fn add(&mut self, scene: &mut Scene, mats: &Mats, k: (i32, i32), parent: H, sliders: Vec<Slider>) {

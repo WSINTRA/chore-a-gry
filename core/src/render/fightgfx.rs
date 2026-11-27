@@ -133,6 +133,9 @@ fn ring(scene: &mut Scene, mats: &Mats, cx: f32, cz: f32) -> H {
     parts_node(scene, mats, p, true)
 }
 
+/// BOXING, GANG and PREJUDICE's posing (`render::POSING`).
+pub(crate) const POSES: &[(Pass, Pose)] = &[(Pass::Far, |r, cx| r.extra.sync(cx.scene, &r.mats, cx.sim))];
+
 impl Extra {
     pub fn sync(&mut self, scene: &mut Scene, mats: &Mats, sim: &mut Sim) {
         let cam = sim.cam.pos;

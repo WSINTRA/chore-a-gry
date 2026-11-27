@@ -8,7 +8,7 @@
 //!
 //! Work is found at boards: the wagon on the green, and a noticeboard on roughly one block in
 //! eight. Money buys vehicles and upgrades at the wagon; a good name unlocks better work.
-use crate::sim::{door_local, gait_rate, seat_local, CarKind, Driver, Fx, Input, PickKind, Pickup, Prop, Sim};
+use crate::sim::{door_local, gait_rate, seat_local, CarKind, Driver, Fx, Input, Phase, PickKind, Pickup, Prop, Sim, Step};
 use crate::math::lerp_angle;
 use std::f32::consts::PI;
 use crate::world::*;
@@ -356,6 +356,9 @@ fn money(v: i64) -> String {
 // ---------------------------------------------------------------------------------------------
 // Simulation side
 // ---------------------------------------------------------------------------------------------
+
+/// The jobs' system in the step (`feature::STEPS`).
+pub(crate) const STEPS: &[(Phase, Step)] = &[(Phase::Jobs, |s, inp, dt| s.update_jobs(inp, dt))];
 
 impl Sim {
     /// True while the player's own cob has been made off with (the Gry job): it is not on its

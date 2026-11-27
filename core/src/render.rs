@@ -134,6 +134,82 @@ fn near_cam(cam: V3, p: V3) -> bool {
     (p.x - cam.x).hypot(p.z - cam.z) < crate::face::NEAR
 }
 
+/// The passes of posing (`Render::sync`), in the order they run. Posing names its pass when it
+/// registers (`render::POSING`); within a pass it runs in the order registered. The told golden
+/// (`app/tests.rs`) pins the order: add a pass only where the order needs one.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Pass {
+    /// The map's cells (sets `Posing::moved`), the sliding doors.
+    Ground,
+    /// The lights, how far indoors the camera is, the animals, the guard dogs, the strays.
+    Around,
+    /// The far map; the boxing's, gang's and prejudice's things (these may change the `Sim`).
+    Far,
+    /// The cars (sets the views and `Posing::seats`), the people, the street's screens, clocks
+    /// and signals.
+    Street,
+    /// The rider and the player; the props, pickups, rockets, helicopter and effects.
+    Player,
+}
+
+impl Pass {
+    pub(crate) const ALL: [Pass; 5] = [Pass::Ground, Pass::Around, Pass::Far, Pass::Street, Pass::Player];
+}
+
+/// What posing in one frame may reach, and what one pass hands on to a later one.
+pub(crate) struct Posing<'a> {
+    scene: &'a mut Scene,
+    sim: &'a mut Sim,
+    dt: f32,
+    /// the street lamps lit (dusk to dawn)
+    lamps_on: bool,
+    /// whether any map cell came or went (`Pass::Ground`)
+    moved: bool,
+    /// the views the cars were posed with (`Pass::Street`), for the rider and the player
+    board: Option<BoardView>,
+    rider: Option<crate::jobs::RiderView>,
+    load: LoadView,
+    /// where the player sits, as the cars found him (`Pass::Street`)
+    seats: Option<Seats>,
+}
+
+/// Posing in one pass: one registered entry of `render::POSING`.
+pub(crate) type Pose = fn(&mut Render, &mut Posing<'_>);
+
+/// The posing of the scene, each file's own list (`POSES`), in registration order: by pass
+/// (`Pass::ALL`) and within a pass in this order, these lists one after another. Do not
+/// reorder; a new feature's posing adds its file's list at the end (here, not in `feature.rs`,
+/// as its state is a field of `Render` anyway; this keeps the renderer out of the features'
+/// dependency cycle).
+const POSING: &[&[(Pass, Pose)]] = &[POSES, doors::POSES, stealthgfx::POSES, strays::POSES, far::POSES, fightgfx::POSES, telly::POSES, clocks::POSES, signals::POSES];
+
+/// The renderer's own posing.
+pub(crate) const POSES: &[(Pass, Pose)] = &[
+    (Pass::Ground, |r, cx| cx.moved = r.sync_cells(cx.scene, cx.sim)),
+    (Pass::Around, |r, cx| r.sync_lights(cx.scene, cx.sim)),
+    // how far indoors the camera is: a client takes the sky's light down under a roof
+    (Pass::Around, |_, cx| cx.scene.indoor = crate::docks::indoor(cx.sim.cam.pos.x, cx.sim.cam.pos.z)),
+    (Pass::Around, |r, cx| r.sync_animals(cx.scene, cx.sim, cx.dt)),
+    (Pass::Street, |r, cx| {
+        cx.board = cx.sim.board_view();
+        cx.rider = cx.sim.rider_view();
+        cx.load = cx.sim.load_view();
+        cx.seats = Some(r.sync_cars(cx.scene, cx.sim, cx.lamps_on, cx.board, &cx.rider, &cx.load, cx.dt));
+    }),
+    (Pass::Street, |r, cx| r.sync_humans(cx.scene, cx.sim, cx.dt)),
+    (Pass::Street, |r, cx| r.sync_cases(cx.scene, cx.sim)),
+    (Pass::Player, |r, cx| r.sync_rider(cx.scene, cx.sim, cx.rider, cx.dt)),
+    (Pass::Player, |r, cx| {
+        let seats = cx.seats.take().expect("the cars are posed before the player");
+        r.sync_player(cx.scene, cx.sim, seats, cx.board, &cx.load, cx.dt)
+    }),
+    (Pass::Player, |r, cx| r.sync_props(cx.scene, cx.sim)),
+    (Pass::Player, |r, cx| r.sync_pickups(cx.scene, cx.sim)),
+    (Pass::Player, |r, cx| r.sync_rockets(cx.scene, cx.sim)),
+    (Pass::Player, |r, cx| r.sync_heli(cx.scene, cx.sim)),
+    (Pass::Player, |r, cx| r.sync_effects(cx.scene, cx.sim, cx.dt)),
+];
+
 pub struct Render {
     mats: Mats,
     /// where the camera was this frame (faces near it are animated)
@@ -531,41 +607,23 @@ impl Render {
         near_cam(self.cam, p)
     }
 
+    /// Poses the scene for this frame: the posing of every pass (`Pass::ALL`, in order), each
+    /// pass's in the order it is registered (`render::POSING`).
     pub fn sync(&mut self, scene: &mut Scene, sim: &mut Sim, dt: f32) {
         self.time += dt;
         self.cam = sim.cam.pos;
-        let moved = self.sync_cells(scene, sim);
-        self.doors.sync(scene, sim, dt);
-        self.sync_lights(scene, sim);
-        // how far indoors the camera is: a client takes the sky's light down under a roof
-        scene.indoor = crate::docks::indoor(sim.cam.pos.x, sim.cam.pos.z);
-        self.sync_animals(scene, sim, dt);
-        let hound_mat = self.mats.tex[crate::tex::T_HOUND].clone();
-        self.stealth.sync(scene, sim, &self.mats, &self.hound_surf, &hound_mat, self.time, dt);
-        self.strays.sync(scene, sim, &self.mats, &self.hound_surf, sim.cam.pos, self.time, dt);
-
         // lamps are on from dusk to dawn (the sun under 3 degrees)
         let lamps_on = crate::sun::sun_at(self.hour)[1] < 0.052;
-        self.far.sync(scene, &self.mats, sim, moved, lamps_on);
-        // BOXING HOOK, GANG HOOK, PREJUDICE HOOK
-        self.extra.sync(scene, &self.mats, sim);
-
-        let board = sim.board_view();
-        let rider = sim.rider_view();
-        let load = sim.load_view();
-        let seats = self.sync_cars(scene, sim, lamps_on, board, &rider, &load, dt);
-        self.sync_humans(scene, sim, dt);
-        self.sync_cases(scene, sim);
-        self.telly.sync(scene, &self.mats, sim, sim.cam.pos);
-        self.clocks.sync(scene, &self.mats, sim);
-        self.signals.sync(scene, &self.mats, sim, sim.cam.pos);
-        self.sync_rider(scene, sim, rider, dt);
-        self.sync_player(scene, sim, seats, board, &load, dt);
-        self.sync_props(scene, sim);
-        self.sync_pickups(scene, sim);
-        self.sync_rockets(scene, sim);
-        self.sync_heli(scene, sim);
-        self.sync_effects(scene, sim, dt);
+        let mut cx = Posing { scene, sim, dt, lamps_on, moved: false, board: None, rider: None, load: LoadView::default(), seats: None };
+        for pass in Pass::ALL {
+            for poses in POSING {
+                for &(p, pose) in *poses {
+                    if p == pass {
+                        pose(self, &mut cx);
+                    }
+                }
+            }
+        }
     }
 
     /// The map's cells: new ones made into nodes, dropped ones taken away. Says whether any came

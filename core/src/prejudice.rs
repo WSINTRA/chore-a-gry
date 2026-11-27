@@ -15,7 +15,7 @@
 //! it as injustice and not as bad luck; no slur is ever used in those words. The Gazette's
 //! headlines are the town's voice, in the world, not the game's. Hooks are marked
 //! `PREJUDICE HOOK`.
-use crate::sim::{Ai, Driver, Fx, HKind, Sim};
+use crate::sim::{Ai, Driver, Fx, HKind, Phase, Prompt, Sim, Step};
 use crate::math::lerp_angle;
 use crate::world::*;
 use std::fmt::Write as _;
@@ -133,6 +133,11 @@ impl Prejudice {
         }
     }
 }
+
+/// PREJUDICE's system in the step (`feature::STEPS`): the constable and the shopkeeper.
+pub(crate) const STEPS: &[(Phase, Step)] = &[(Phase::Features, |s, _, dt| s.update_prejudice(dt))];
+/// PREJUDICE's prompt (`feature::PROMPTS`): a shop door.
+pub(crate) const PROMPTS: &[Prompt] = &[|s| s.shop_prompt()];
 
 impl Sim {
     /// PREJUDICE HOOK (`crime`): the same act draws more heat for him. Now and then the HUD
