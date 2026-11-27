@@ -411,15 +411,15 @@ different files and can run in parallel; tasks in one lane go in order.
   | Route | Frames over 200 ms | Over 100 ms | Worst ms | 1% low fps | Far-rebuild frame |
   | --- | --- | --- | --- | --- | --- |
   | centre, before (8–22) | 19 | 32 | 585 | 3.2 | 350–585 ms, 19 a lap |
-  | centre, after (10) | 3 | 20 | 234 | 8.0 | 150–234 ms, ~6 a lap |
+  | centre, after, two runs (10; 14–19) | 3, 3 | 20, 23 | 234, 291 | 8.0, 8.1 | 150–291 ms, ~6 a lap |
   | garth, before (22) | 6 | 12 | 441 | 7.6 | 356–441 ms |
-  | garth, after (8–10) | 1 | 13 | 255 | 9.9 | 150–255 ms |
+  | garth, after, two runs (8–10; 9–14) | 1, 1 | 13, 15 | 255, 224 | 9.9, 10.2 | 150–255 ms |
 
   Profiled `garth` after (load 27–59): `far_ground_graph` 15 ms in the rebuild frame (the new
   cells only), the far posing 17–36 ms; a rebuild alone is ~140–150 ms, nearly all of it Bevy
   (extract ~20–30, mesh upload ~16–24, wgpu and JS glue) for the ~40 MB upload (PF3, PF7, PF10).
   The worst frames (218–226 ms) are a far rebuild in the same frame as tiles (`world.ensure`
-  ~68 ms, PF4). Not met: the shipped `garth` worst frame under 200 ms (255; PF4 and PF7).
+  ~68 ms, PF4). Not met: the shipped `garth` worst frame under 200 ms (224–255; PF4 and PF7).
 - [ ] **PF3 Size Bevy's mesh slab up front.** The first far rebuild made a 448 MB vertex buffer
   and copied the old into it. Code: `webgpu/src/lib.rs` (insert `MeshAllocatorSettings` with
   `slab_allocator_settings` tuned: try `large_threshold` 16 MB so the far map's meshes get buffers
