@@ -54,13 +54,6 @@ fn old_spot(g: &mut Gen, n: &Net, k: usize) {
     let pl = &n.layout.places[k];
     let (x, z) = (pl.x, pl.z);
     match pl.kind.as_str() {
-        "coursing" => {
-            g.c.coursing.push(CourseSpot { x, z: z + 24.0, yaw: PI, len: 54.0, half: 24.0 });
-            for (dx, dz) in crate::animals::COURSE_MEN {
-                let (mx, mz) = (x + dx, z + 24.0 + dz);
-                g.c.colliders.push(Collider { min_x: mx - 0.3, max_x: mx + 0.3, min_z: mz - 0.3, max_z: mz + 0.3, h: ground_y(mx, mz) + 1.8, los: false });
-            }
-        }
         "green" => {
             if hash(n.place_key(k), 4, 93) % 2 == 0 {
                 g.tethered(x + 6.0, z - 4.0);

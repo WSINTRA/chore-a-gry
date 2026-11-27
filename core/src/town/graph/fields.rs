@@ -263,18 +263,10 @@ pub(in crate::town) fn pieces(a: f32, b: f32) -> impl Iterator<Item = (f32, f32,
     (0..n).map(move |i| (a + (b - a) * i as f32 / n as f32, a + (b - a) * (i + 1) as f32 / n as f32, i == 0, i + 1 == n))
 }
 
-/// Inside a coursing field (and a few metres round it): no field hedge runs across the course
-/// (the field is laid out from the place's point, `build_spot`).
-pub(in crate::town) fn in_coursing(c: P) -> bool {
-    roads::net().layout.places.iter().any(|p| {
-        let (along, right) = (p.z + 24.0 - c[1], c[0] - p.x);
-        p.kind == "coursing" && (-4.0..60.0).contains(&along) && right.abs() < 24.0 + super::hedge::REACH + 1.0
-    })
-}
-
-/// Is this point kept clear of field hedges and walls for a named place (`PlaceKind::clear`)?
+/// Is this point kept clear of field hedges and walls for a named place (`PlaceKind::clear`: the
+/// allotments' plots, a coursing field)?
 pub(in crate::town) fn kept_clear(c: P) -> bool {
-    in_coursing(c) || roads::net().layout.places.iter().any(|p| place_kind(&p.kind).clear.is_some_and(|f| f(p, c)))
+    roads::net().layout.places.iter().any(|p| place_kind(&p.kind).clear.is_some_and(|f| f(p, c)))
 }
 
 /// A field boundary as `field_boundaries` hands it out: its ends, the lands either side, where
