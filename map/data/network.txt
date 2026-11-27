@@ -2,7 +2,7 @@
 # x runs east, z south, in metres; north is up when z is drawn downwards. Points are "x,z".
 # A line that starts with white space continues the one before.
 #
-#   road <class> "<name>" [oneway] [straight] : points     a smooth curve through the points
+#   road <class> "<name>" [oneway] [straight] [unadopted] : points   a smooth curve through the points
 #   junction roundabout|mini|signals x,z [radius]          the kind of the junction nearest a point
 #   bridge x,z                                             roads crossing here do not meet
 #   viaduct x,z x,z                                        the road between the two ends runs level on arches
@@ -88,6 +88,11 @@ road street "Gas Lane" : -410,-720 -418,-800 -420,-872
 road street "Bank Top" : -320,-552 -326,-400 -330,-240
 road street "Whinney Avenue" : -400,-248 -404,-100 -398,30 -385,140 -370,235
 road estate "The Green" : -80,-92 -20,-94 12,-80 17,-45 12,-10 -20,0 -80,0
+# Duck Pond Meadow (harness/tasks/building-site.md): Harker Properties' estate going up on Whinney
+# Ings, its roads still unadopted, in by a bell-mouth off Garth Road; Meadow Way to a temporary
+# turning head short of Phase 2, Lapwing Close off it towards the gill. Nothing joins the Coast Road
+road estate "Meadow Way" unadopted : -121,249.5 -90,251 -55,250 -20,247 15,244 40,245
+road estate "Lapwing Close" unadopted : -20,247 -21,222 -22,198
 road path "Staithe Steps" : -392,-640 -330,-648 -250,-652 -160,-655 -60,-657 20,-656 84,-660
 
 # ---------------------------------------------------------------- lanes out of town
@@ -174,6 +179,12 @@ road path "Folly Path" : -1937,276 -1960,288 -2000,282 -2045,268 -2090,246 -2120
 # the shooting box on its terrace below the path down the south-west shoulder
 area pitch "The Shooting Box" : -2152,216 -2136,216 -2136,232 -2152,232
 area pitch "Quarry Car Park" : -2068,-322 -2034,-318 -2036,-299 -2066,-304
+# Duck Pond Meadow's building site on Whinney Ings (the field keeps its name; the estate is the
+# place): along the back of Garth Road's pavement, 10 m and more off the Coast Road and Whinney
+# Gill's bank, clear of Pigeon Bank Allotments and Nab Rise (last of the areas: an area's number
+# keys its scatter, so one put in among them moves the trees of every park after it)
+area newbuild "Whinney Ings" : -81,183 -40,175 0,179 40,175 70,169 66,240 61,300 58,316 -48,325 -84,335
+  -141,310 -143.5,309 -137.7,295 -129.6,280 -120.5,265 -111,249.6 -101.7,234 -93.1,218 -85.9,200.6
 
 # ---------------------------------------------------------------- districts
 district centre "Skelby Town Centre" angle=4 : -655,-560 -400,-562 -395,-640 -412,-722 -470,-762 -560,-772 -650,-742 -662,-650
@@ -220,6 +231,7 @@ place allotments "Pigeon Bank Allotments" -120,360
 place cemetery "Howe Hill Cemetery" -420,350
 place horses "Cob Close" -110,456
 place fair "Fair Field" -290,432
+place newbuild "Duck Pond Meadow" -105,262
 place pub "The Drovers Arms" -565,-120
 place green "Carr Lane Rec" -695,-35
 place school "Langrigg School" -1010,-130

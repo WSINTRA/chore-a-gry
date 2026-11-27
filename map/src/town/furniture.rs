@@ -237,7 +237,7 @@ pub(super) fn edge(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z
         }
     }
     // a telephone cabinet at the back of the pavement, on about one street in three
-    if FURN_CABINETS && matches!(c, Class::Main | Class::Street | Class::Estate | Class::Terrace) && pave > 0.0 && hi - lo > 60.0 && he % 3 == 0 && in_town(n, ed.at(lo).0) {
+    if FURN_CABINETS && !ed.unadopted && matches!(c, Class::Main | Class::Street | Class::Estate | Class::Terrace) && pave > 0.0 && hi - lo > 60.0 && he % 3 == 0 && in_town(n, ed.at(lo).0) {
         let s = lo + (hi - lo) * (0.3 + 0.1 * ((he >> 4) % 4) as f32);
         if !keep.iter().any(|k| s > k.0 - 6.0 && s < k.1 + 6.0) {
             let side = if (he >> 8) % 2 == 0 { 1.0f32 } else { -1.0 };
@@ -413,7 +413,7 @@ mod tests {
     /// Moors Line, its head in the deck's soffit.
     #[test]
     fn nothing_beside_the_roads_stands_on_the_railway_or_under_a_bridge() {
-        use crate::town::graph::{lamp_off, lamp_spots};
+        use crate::town::graph::{lamp_columns, lamp_off, lamp_spots};
         let n = roads::net();
         let gr = ground::ground();
         let rail_decks = gr.decks.iter().filter(|d| !d.viaduct && crate::roads::signals::rail_dist(n, d.at, 5.0) < 1.0).count();
@@ -428,7 +428,7 @@ mod tests {
         };
         for e in 0..n.edges.len() as u32 {
             let ed = &n.edges[e as usize];
-            for (at, side) in lamp_spots(n, e) {
+            for (at, side) in lamp_columns(n, e) {
                 let (p, d) = ed.at(at);
                 check("a lamp", add(p, mul(left(d), side * lamp_off(ed.class))));
             }
