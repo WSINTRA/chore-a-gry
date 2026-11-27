@@ -29,3 +29,4 @@ ids (V1, P31, ...) never change when a file is split or a task moves.
 | [playthrough/](playthrough/README.md) | Bugs found by playing the story through (`playthrough.mjs`): a file per section |
 | [mouth.md](mouth.md) | Lip sync: mouths when they speak (`mouth.mjs`, scenario `lips`) |
 | [roseberry.md](roseberry.md) | Roseberry Topping: the replica hill on the west fields (research in `docs/ROSEBERRY.md`, scenario `topping`) |
+| [building-site.md](building-site.md) | The building site: a fictional volume builder's new estate on Whinney Ings, east of Garth Road (research, plan, tasks NB1–NB13, scenario `newbuild`) |
