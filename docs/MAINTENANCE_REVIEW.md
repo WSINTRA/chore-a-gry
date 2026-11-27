@@ -765,7 +765,7 @@ value per effort; dependencies are noted.
     kept as the unused slot `T_RESERVED_21` so no later slot renumbers; told golden re-blessed
     in its own commit (only `fx_stand_ins` left the stream). `tools/metrics/` was already
     committed. Score 5.9.
-- [ ] **M15 Tests for the untested new modules.**
+- [x] **M15 Tests for the untested new modules.**
   - Problem: 25% of code in modules with no tests.
   - Change, cheapest first:
     - `story::data` parse round-trips and error lines;
@@ -776,6 +776,21 @@ value per effort; dependencies are noted.
     - one native test in `webgpu/` for the material table (after M8).
   - Size M. Risk none.
   - Verify: `tests.py` untested share back under 18%.
+  - Done 2026-11-27: 63 core tests, each in the file it tests and shown to fail on a deliberate break of the
+    code it tests (then reverted). `story::data` (every header word, effect, verb and timeline
+    event; each bad line an error on its line), `story::check` (a bad scene for each rule, through
+    `check`), `beasts` (finite poses within joint limits at every gait and pose), `roads::patterns`
+    (one per pattern), the `tex` painters (atlas cells where their uv says, tiles without seams:
+    a `tex::probe` of measures for them), `roads::build`, `story::gen`, `math`, `models`,
+    `roads::picture`, `sim::graph`, `story::director::days` and `dip`, `terrain`,
+    `story::places`, `roads::bus`, `spots`, `sites`, `radio`, `town::places::kind`. `tests.py`
+    now counts `app::tests::told` as test code. Untested share 33% (20,258 of 61,414 lines, as
+    `tests.py` measured it at the start) to 17.997% (11,133 of 61,862). The M6 invariants
+    (`town/graph/invariants.rs`) test stadium, allotments, camp and station from `town::graph`,
+    so `tests.py` still lists those four untested. No `webgpu/` test: the crate is
+    `#![cfg(target_arch = "wasm32")]`, so a native `cargo test` builds nothing (tried on the
+    Studio: 0 tests); a material-table test needs the crate to build natively first, or a wasm
+    test runner.
 - [x] **M16 Break the long functions.**
   - Problem: 18 functions over 200 lines.
   - Evidence: `story/check.rs:327` (430 lines, 194 decision points), `strays.rs:568` (384,
