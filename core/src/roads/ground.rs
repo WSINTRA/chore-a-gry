@@ -8,7 +8,7 @@
 //! of loaded tiles are kept (`cache`), others are worked out when asked for.
 use super::*;
 use crate::math::smooth01;
-use crate::world::SHORE;
+use crate::terrain::SHORE;
 use crate::grid::CELL;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -136,7 +136,7 @@ pub fn base(x: f32, z: f32) -> f32 {
 /// a hill with).
 pub fn base_under_hills(x: f32, z: f32) -> f32 {
     let lay = &net().layout;
-    crate::world::terrain_base(x - (lay.shore(z) - SHORE), z)
+    crate::terrain::terrain_base(x - (lay.shore(z) - SHORE), z)
 }
 
 const WCELL: f32 = 48.0;

@@ -2,7 +2,7 @@
 use super::*;
 use crate::roads::Net;
 
-pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "green", build: Some(build), ..PlaceKind::NAME };
+pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "green", build: Some(build), ..PlaceKind::PLAIN };
 
 fn build(g: &mut Gen, n: &Net, at: &At) {
     if hash(n.place_key(at.k), 4, 93) % 2 == 0 {

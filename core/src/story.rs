@@ -83,6 +83,28 @@ pub(crate) struct Scenes;
 /// The snapshot fields of `Director::snapshot` (harness/docs/story.md).
 const SNAPSHOT_KEYS: &[&str] = &["story_scene", "story_stage", "story_stage_id", "story_n", "story_mode", "story_cut", "story_shot", "story_line", "story_text", "story_flags", "story_known", "story_words", "story_done", "story_control", "story_errors", "story_mouth_px", "story_me", "story_day", "story_daytext", "story_offer", "story_offers", "story_want", "story_want_x", "story_want_z", "story_bark"];
 
+/// What the features see of the story (`feature::Cx::story`).
+impl crate::feature::StoryView for Director {
+    fn active(&self) -> bool {
+        Director::active(self)
+    }
+    fn flag(&self, flag: &str) -> bool {
+        self.st.flags.contains(flag)
+    }
+    fn done(&self, scene: &str) -> bool {
+        self.st.done.contains(scene)
+    }
+    fn standing(&self, group: &str) -> i32 {
+        self.st.standing.get(group).copied().unwrap_or(0)
+    }
+    fn swap_hud(&self, text: &str) -> String {
+        Director::swap_hud(self, text)
+    }
+    fn snapshot(&self) -> String {
+        Director::snapshot(self)
+    }
+}
+
 impl crate::feature::Feature for Scenes {
     fn name(&self) -> &'static str {
         "story"
@@ -93,14 +115,15 @@ impl crate::feature::Feature for Scenes {
     }
 
     fn command(&mut self, cx: &mut crate::feature::Cx, _line: &str, args: &[&str]) {
-        command(cx.story, cx.sim, args);
+        let (story, sim, _) = cx.director();
+        command(story, sim, args);
     }
 
     fn snapshot_keys(&self) -> &'static [&'static str] {
         SNAPSHOT_KEYS
     }
 
-    fn snapshot(&self, sim: &Sim, story: &Director) -> String {
+    fn snapshot(&self, sim: &Sim, story: &dyn crate::feature::StoryView) -> String {
         // (PLAY-AS HOOK: whom the player is: the cast member with his look, Ladjo by default)
         let me = sim.player.look.and_then(|l| data::story().cast.iter().find(|c| c.look == data::Look::Wears(crate::look::Look::Cast(l)))).map_or("ladjo", |c| c.id.as_str());
         format!("{},\"story_me\":\"{}\"", story.snapshot(), me)
@@ -108,23 +131,25 @@ impl crate::feature::Feature for Scenes {
 
     /// What the director asked for this frame: the hour, a take, music, a sound.
     fn after_story(&mut self, cx: &mut crate::feature::Cx) {
-        for o in std::mem::take(&mut cx.story.out) {
+        let (story, _, hour) = cx.director();
+        for o in std::mem::take(&mut story.out) {
             use director::Out;
             match o {
-                Out::Hour(h) => *cx.hour = h.rem_euclid(24.0),
-                Out::Clock(h) => *cx.hour = (*cx.hour + h).rem_euclid(24.0),
+                Out::Hour(h) => *hour = h.rem_euclid(24.0),
+                Out::Clock(h) => *hour = (*hour + h).rem_euclid(24.0),
                 Out::Voice(id) => crate::js::voice(&id),
                 Out::Music(f) => crate::js::music(&f),
                 Out::Sound(n) => crate::js::sfx(n, 0.8),
             }
         }
         // (the director changes the hour only under a fade or a cut: it needs to know it)
-        cx.story.hour = *cx.hour;
+        story.hour = *hour;
     }
 
     /// Its page, when something on it has changed.
     fn frame(&mut self, cx: &mut crate::feature::Cx) {
-        if let Some(u) = cx.story.ui(cx.sim) {
+        let (story, sim, _) = cx.director();
+        if let Some(u) = story.ui(sim) {
             crate::js::panel("story", &u);
         }
     }

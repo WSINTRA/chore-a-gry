@@ -177,7 +177,7 @@ impl App {
         let Some(name) = it.next() else { return };
         if let Some(f) = self.features.iter_mut().find(|f| f.commands().contains(&name)) {
             let args: Vec<&str> = line.split_whitespace().skip(1).collect();
-            let mut cx = Cx { sim: &mut self.sim, story: &mut self.story, hour: &mut self.hour, camera: None };
+            let mut cx = Cx::new(&mut self.sim, &mut self.story, &mut self.hour);
             f.command(&mut cx, line, &args);
             if let Some((p, t)) = cx.camera {
                 self.photo = Photo::Fixed(p, t);

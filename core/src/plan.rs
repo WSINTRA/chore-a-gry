@@ -2,8 +2,20 @@
 //! from the text files in `core/map/` (format: `core/MAP.md`). They are compiled in with
 //! `include_str!` and parsed once. `world.rs` asks this module first and falls back to its
 //! procedural rules outside the plan (and for cells the plan marks `?`).
-use crate::world::{block_center, District};
-use crate::grid::CELL;
+use crate::grid::{block_center, CELL};
+
+/// What kind of district a block is (`world::district`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum District {
+    Beach,
+    Downtown,
+    Midtown,
+    Suburb,
+    Industrial,
+    OldTown,
+    /// Open countryside: fields, hedges, woods and moor.
+    Country,
+}
 
 const NONE: u16 = u16::MAX;
 use std::sync::OnceLock;

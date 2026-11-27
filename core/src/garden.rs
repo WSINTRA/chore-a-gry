@@ -13,24 +13,10 @@
 use crate::feature::{Cx, Feature};
 use crate::math::hash;
 use crate::sim::{Look, Sim};
-use crate::story::Director;
 
-/// The pubs whose beer garden has the outdoor screen.
-pub(crate) const SCREENS: &[&str] = &["The Drovers Arms"];
-
-/// The beer garden on a pub's site, in the site's frame (`F::facing`: front at local z = -32,
-/// x along it): behind the house (`pubs::pub_cell`), fenced round, its gate by the car park.
-pub(crate) const GARDEN: (f32, f32, f32, f32) = (-30.0, -17.0, -13.0, -3.0);
-/// The picnic benches: the middle of each table (its length along x).
-pub(crate) const TABLES: [(f32, f32); 3] = [(-26.0, -11.5), (-17.6, -11.5), (-21.8, -14.6)];
-/// Half the length of a table, and how far from its middle line each bench's seat is.
-pub(crate) const TABLE_HALF: f32 = 0.9;
-pub(crate) const BENCH_OFF: f32 = 0.62;
-/// The screen: the middle of its face (x, z), the height of its middle, and its width and
-/// height (it faces local -z, towards the house and the tables).
-pub(crate) const SCREEN: (f32, f32, f32) = (-21.8, -3.62, 2.35);
-pub(crate) const SCREEN_W: f32 = 2.6;
-pub(crate) const SCREEN_H: f32 = 1.5;
+/// The beer garden's plan: where the tables and the screen stand on a pub's site, and which pubs
+/// have the screen (`town/pubs.rs`, which builds them).
+pub(crate) use crate::town::{has_screen, BENCH_OFF, GARDEN, SCREEN, SCREENS, SCREEN_H, SCREEN_W, TABLES};
 
 /// How far off the screen can be heard at all, metres.
 pub(crate) const RANGE: f32 = 20.0;
@@ -60,11 +46,6 @@ pub(crate) struct Screen {
 pub(crate) fn at(pl: &crate::roads::layout::Place, x: f32, z: f32) -> (f32, f32) {
     let f = pl.face;
     (pl.x - f[1] * x - f[0] * z, pl.z + f[0] * x - f[1] * z)
-}
-
-/// Does this pub have the screen?
-pub(crate) fn has_screen(name: &str) -> bool {
-    SCREENS.contains(&name)
 }
 
 /// Every outdoor screen in the town.
@@ -301,7 +282,7 @@ impl Feature for Garden {
         &["garden_d", "garden_vol", "garden_pan", "garden_on", "garden_score", "garden_goals", "garden_drinkers", "garden_cheer"]
     }
 
-    fn snapshot(&self, sim: &Sim, _story: &Director) -> String {
+    fn snapshot(&self, sim: &Sim, _story: &dyn crate::feature::StoryView) -> String {
         let (d, v, p) = heard(sim).unwrap_or((-1.0, 0.0, 0.0));
         let tv = sim.telly();
         let drink = |h: &&crate::sim::Human| sim.crowd.stay(h.id).is_some_and(|s| matches!(s.spot.act, crate::crowd::Act::Drink | crate::crowd::Act::DrinkSat));

@@ -124,7 +124,7 @@ pub struct Sim {
     /// The stray dogs of the terraces (see strays.rs).
     pub(crate) strays: crate::strays::Strays,
     /// The level crossings closed for a train (`signals.rs`); the signals run on `time` alone.
-    pub(crate) closings: crate::signals::Closings,
+    pub(crate) closings: crate::roads::signals::Closings,
     next_id: u32,
     /// STORY HOOK: stretches of road a story scene keeps clear (x, z, radius, traps only): no
     /// traffic is sent onto a road through one, nor passers-by, while it runs; with `traps only`,
@@ -190,7 +190,7 @@ const DISTRICT_MARGIN: f32 = 8.0;
 impl Sim {
     pub fn new(seed: u32) -> Self {
         let mut s = Sim {
-            world: World::default(),
+            world: World::new(crate::town::gen_cell),
             rngs: Rngs::new(seed),
             time: 0.0,
             player: Player {

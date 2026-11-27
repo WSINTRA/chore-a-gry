@@ -10,14 +10,18 @@
 use crate::meshgen::Parts;
 use crate::grid::{cell_of, road_x, road_z, CELL};
 use crate::math::hash;
-use crate::plan::{self, plan};
+use crate::plan::plan;
+/// The land itself and the blocks of the old lattice (`terrain.rs`, `grid.rs`, `plan.rs`).
+pub(crate) use crate::grid::block_center;
+pub use crate::plan::District;
+pub use crate::terrain::ruggedness;
+pub(crate) use crate::terrain::{vnoise, SHORE};
 use nalgebra::Vector3;
 use std::collections::HashMap;
 
 /// Index of the last north-south road (the beachfront drive).
 pub const MAX_I: i32 = 5;
 pub(crate) const BEACH0: f32 = 196.0;
-pub(crate) const SHORE: f32 = 262.0;
 pub(crate) const MAX_X: f32 = 288.0;
 pub const LANE: f32 = 4.0;
 pub(crate) const LOAD_R: i32 = 4;
@@ -33,91 +37,10 @@ pub fn node_pos(i: i32, _j: i32) -> (f32, f32) {
 pub(crate) fn nearest_node(x: f32, z: f32) -> (i32, i32) {
     (crate::roads::net().nearest_junction(x, z) as i32, 0)
 }
-pub(crate) fn block_center(bi: i32, bj: i32) -> (f32, f32) {
-    (-200.0 + CELL * bi as f32, -200.0 + CELL * bj as f32)
-}
-fn lattice(x: i32, z: i32, s: u32) -> f32 {
-    (hash(x, z, s) & 0xffff) as f32 / 65535.0
-}
-
-/// Smooth value noise in 0..1 with one lattice cell every `scale` metres.
-pub(crate) fn vnoise(x: f32, z: f32, scale: f32, s: u32) -> f32 {
-    let (u, v) = (x / scale, z / scale);
-    let (xi, zi) = (u.floor(), v.floor());
-    let (fx, fz) = (u - xi, v - zi);
-    // quintic fade: continuous slope, so cars do not feel creases
-    let (sx, sz) = (fx * fx * fx * (fx * (fx * 6.0 - 15.0) + 10.0), fz * fz * fz * (fz * (fz * 6.0 - 15.0) + 10.0));
-    let (xi, zi) = (xi as i32, zi as i32);
-    let a = lattice(xi, zi, s) + (lattice(xi + 1, zi, s) - lattice(xi, zi, s)) * sx;
-    let b = lattice(xi, zi + 1, s) + (lattice(xi + 1, zi + 1, s) - lattice(xi, zi + 1, s)) * sx;
-    a + (b - a) * sz
-}
-
-/// Procedural ruggedness, as used everywhere outside the planned heartland.
-fn rugged_proc(x: f32, z: f32) -> f32 {
-    let r = vnoise(x, z, 1500.0, 71) * 0.7 + vnoise(x, z, 640.0, 72) * 0.3;
-    // the coast strip is always gentle
-    let coast = ((150.0 - x) / 500.0).clamp(0.0, 1.0);
-    (((r - 0.38) * 2.6).clamp(0.0, 1.0)) * coast
-}
-
-/// How rugged the land is around a point, 0..1. Towns sit where this is low; high values are
-/// open hill country. Inside the plan it is where the plan says moor.
-pub fn ruggedness(x: f32, z: f32) -> f32 {
-    let w = plan::weight(x, z);
-    let p = if w > 0.0 { plan().moor(x, z) * 0.8 } else { 0.0 };
-    let r = if w < 1.0 { rugged_proc(x, z) } else { 0.0 };
-    p * w + r * (1.0 - w)
-}
-
-/// Procedural height of the land. Flat at the seafront, rolling inland, proper hills in rugged country.
-fn terrain_proc(x: f32, z: f32) -> f32 {
-    let coast = ((150.0 - x) / 380.0).clamp(0.0, 1.0);
-    let coast = coast * coast * (3.0 - 2.0 * coast);
-    let r = rugged_proc(x, z);
-    let roll = (vnoise(x, z, 820.0, 73) - 0.5) * 18.0 + (vnoise(x, z, 310.0, 74) - 0.5) * 6.0 + (vnoise(x, z, 115.0, 75) - 0.5) * 1.3;
-    let hills = r * r * 95.0 + r * (vnoise(x, z, 420.0, 76) - 0.3) * 30.0 + r * (vnoise(x, z, 140.0, 77) - 0.5) * 8.0;
-    // the hills round the planned heartland are held down, and grow to their full height
-    // over the first mile from its edge, so the plan does not sit in a pit
-    let out = (road_x(plan::I0) - x).max(road_z(plan::J0) - z).max(z - road_z(plan::J0 + plan::H)).max(0.0);
-    let t = (out / CALM).min(1.0);
-    let calm = 0.3 + 0.7 * t * t * (3.0 - 2.0 * t);
-    coast * (roll * (0.45 + 1.1 * r) + hills * calm + 6.0)
-}
-/// Distance from the plan's edge over which the procedural hills reach their full height, metres.
-pub(crate) const CALM: f32 = 1600.0;
-
-/// The plan's height: the surface through `height.txt`, a little small-scale roll so that it is
-/// not glass-smooth (more on the moor), and level ground at the front.
-fn terrain_plan(x: f32, z: f32) -> f32 {
-    let p = plan();
-    let coast = ((150.0 - x) / 120.0).clamp(0.0, 1.0);
-    let coast = coast * coast * (3.0 - 2.0 * coast);
-    let moor = p.moor(x, z);
-    let roll = (vnoise(x, z, 310.0, 74) - 0.5) * 2.4 + (vnoise(x, z, 115.0, 75) - 0.5) * 1.0 + moor * (vnoise(x, z, 140.0, 77) - 0.5) * 7.0;
-    coast * (p.height(x, z).max(0.0) + roll)
-}
-
-
 /// Height of the land: the plan inside the heartland, the procedural hills outside it, and a
 /// smooth mix of the two over the `plan::BLEND` metres inside the plan's edge.
 pub fn terrain(x: f32, z: f32) -> f32 {
     crate::roads::ground::height(x, z)
-}
-
-/// The land without the beck's channel or anything roads do to it: what `roads::ground` starts from.
-pub(crate) fn terrain_base(x: f32, z: f32) -> f32 {
-    if x >= 150.0 {
-        return 0.0;
-    }
-    let w = plan::weight(x, z);
-    if w <= 0.0 {
-        terrain_proc(x, z)
-    } else if w >= 1.0 {
-        terrain_plan(x, z)
-    } else {
-        terrain_plan(x, z) * w + terrain_proc(x, z) * (1.0 - w)
-    }
 }
 
 /// Ground height at a point: terrain inland, the beach falling into the sea to the east.
@@ -205,10 +128,52 @@ pub(crate) const PIER_HALF: f32 = 3.6;
 pub(crate) const PIER_HEAD_HALF: f32 = 9.0;
 pub(crate) const PIER_Y: f32 = 1.7;
 
-/// Height of the walkable surface: pavements, verges and the promenade sit a kerb above the
-/// road, and the pier's deck above the sands.
+/// Height of the walkable surface: pavements and kerbed verges a kerb above the road, the
+/// sites of the named places likewise, the promenade and the pier's deck as they were.
 pub fn surface_y(x: f32, z: f32) -> f32 {
-    crate::town::surface_y_graph(x, z)
+    use crate::roads::{Class, Surface};
+    let (a, b) = front_range();
+    if x >= 168.0 && z > a && z < b {
+        if x >= 196.0 {
+            return pier_deck(x, z).unwrap_or_else(|| ground_y(x, z));
+        }
+        return PAVE_Y;
+    }
+    let n = crate::roads::net();
+    let gy = ground_y(x, z);
+    match n.surface(x, z) {
+        (Surface::Pavement, _) => gy + PAVE_Y,
+        (Surface::Verge, Some(h)) if n.edges[h.edge as usize].class == Class::Estate => gy + PAVE_Y,
+        (Surface::Median, _) => gy + 0.16,
+        (Surface::Off, _) => {
+            if on_paved_site(x, z) {
+                gy + PAVE_Y
+            } else {
+                gy
+            }
+        }
+        _ => gy,
+    }
+}
+
+/// On the square of a named place's paved site. `town::graph::site_paving` paves all of it, or
+/// where a street still crosses it only its part off the roads; the whole square is asked here
+/// all the same, so that no kerb car stands by such a site (`sim/parking.rs`): the road's edge
+/// beside one is not kerbed, and its verge can stand above the carriageway (Chapel Street by The
+/// Wagon and Horses, 8 cm).
+pub(crate) fn on_paved_site(x: f32, z: f32) -> bool {
+    crate::roads::net().layout.places.iter().any(|p| {
+        let (dx, dz) = (x - p.x, z - p.z);
+        p.half > 0.0 && !crate::roads::sites::site(&p.kind).unpaved && (dx * p.face[0] + dz * p.face[1]).abs() < p.half && (dz * p.face[0] - dx * p.face[1]).abs() < p.half
+    })
+}
+
+/// The z range in which the old promenade, sands and pier are built along the Front: the least
+/// and greatest z of its districts.
+pub(crate) fn front_range() -> (f32, f32) {
+    use crate::roads::layout::Pattern;
+    static R: std::sync::OnceLock<(f32, f32)> = std::sync::OnceLock::new();
+    *R.get_or_init(|| crate::roads::net().layout.districts.iter().filter(|d| d.pattern == Pattern::Front).fold((f32::MAX, f32::MIN), |r, d| (r.0.min(d.bb.1), r.1.max(d.bb.3))))
 }
 
 
@@ -252,18 +217,6 @@ pub fn street_at(x: f32, z: f32) -> Option<&'static str> {
 
 
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum District {
-    Beach,
-    Downtown,
-    Midtown,
-    Suburb,
-    Industrial,
-    OldTown,
-    /// Open countryside: fields, hedges, woods and moor.
-    Country,
-}
-
 /// The district of a block: what the plan says inside the heartland; outside it districts are
 /// 4x4 blocks chosen by hash, the column next to the sea is always the seafront, and the first
 /// few blocks beyond the plan's edge are open country so that the designed fields run out into
@@ -272,13 +225,44 @@ pub enum District {
 /// The variant names are historical: `Downtown` is a tower-block estate, `Midtown` the town centre,
 /// `Suburb` a council estate of semis and `OldTown` the Victorian terraces.
 pub fn district(ci: i32, cj: i32) -> District {
-    crate::town::district_graph(ci, cj)
+    use crate::roads::layout::{Land, Pattern};
+    let n = crate::roads::net();
+    let (cx, cz) = block_center(ci, cj);
+    match n.layout.land([cx, cz]) {
+        Land::Sea => District::Beach,
+        Land::District(d) => match n.layout.districts[d as usize].pattern {
+            Pattern::Terraces => District::OldTown,
+            Pattern::Centre => District::Midtown,
+            Pattern::Works => District::Industrial,
+            Pattern::Towers => District::Downtown,
+            Pattern::Front => District::Beach,
+            _ => District::Suburb,
+        },
+        Land::Area(a) => match n.layout.areas[a as usize].kind.as_str() {
+            "pasture" | "fair" | "wood" | "paddock" | "pitch" => District::Country,
+            "docks" | "quay" | "prison" | "carpark" => District::Industrial,
+            _ => District::Suburb,
+        },
+        Land::Country => District::Country,
+    }
+}
+
+/// The name of the plan's district or named area a tile's middle is in, if any.
+fn layout_name(ci: i32, cj: i32) -> Option<String> {
+    use crate::roads::layout::Land;
+    let n = crate::roads::net();
+    let (cx, cz) = block_center(ci, cj);
+    match n.layout.land([cx, cz]) {
+        Land::District(d) => Some(n.layout.districts[d as usize].name.clone()),
+        Land::Area(a) if !n.layout.areas[a as usize].name.is_empty() => Some(n.layout.areas[a as usize].name.clone()),
+        _ => None,
+    }
 }
 
 /// The name shown for where the player is: the plan's named area inside the heartland, an
 /// invented one outside it.
 pub fn district_name(ci: i32, cj: i32) -> String {
-    if let Some(n) = crate::town::district_name_graph(ci, cj) {
+    if let Some(n) = layout_name(ci, cj) {
         return n;
     }
     if let Some(n) = plan().area_name(ci, cj) {
@@ -460,6 +444,10 @@ pub struct SheepSpot {
     pub(crate) moor: bool,
 }
 
+/// Where the three men stand at a coursing field, as (metres right of the slip, metres behind
+/// it) looking up the field. The first holds the dog.
+pub const COURSE_MEN: [(f32, f32); 3] = [(0.75, 0.35), (-1.7, 1.3), (2.3, 1.6)];
+
 /// A coursing field: where the men stand with the dog, and the line the hare is run on.
 #[derive(Clone, Copy, Debug)]
 pub struct CourseSpot {
@@ -515,7 +503,11 @@ impl Cell {
     }
 }
 
-#[derive(Default)]
+/// What builds a tile (`ensure`): its solid things and spots, and its geometry. The town's
+/// builder (`town::gen_cell`) in the game, handed in by whoever makes the world (`Sim::new`), so
+/// that the world does not reach up into the town.
+pub type TileSource = fn(i32, i32) -> (Cell, Parts);
+
 pub struct World {
     pub(crate) cells: HashMap<(i32, i32), Cell>,
     /// Geometry of freshly generated cells, waiting for the renderer.
@@ -524,9 +516,27 @@ pub struct World {
     pub(crate) fresh: Vec<(i32, i32)>,
     /// Cells dropped since last drained.
     pub(crate) dropped: Vec<(i32, i32)>,
+    /// What builds the tiles `ensure` makes.
+    source: TileSource,
+}
+
+/// A world with no tile source: its tiles are the ones put in its `cells` by hand (the tests');
+/// asking it to make one is a mistake.
+impl Default for World {
+    fn default() -> Self {
+        fn none(ci: i32, cj: i32) -> (Cell, Parts) {
+            panic!("a World::default() was asked to make tile {ci},{cj}: make it with World::new and a tile source");
+        }
+        World::new(none)
+    }
 }
 
 impl World {
+    /// An empty world whose tiles `source` builds.
+    pub fn new(source: TileSource) -> Self {
+        World { cells: HashMap::new(), new_geo: vec![], fresh: vec![], dropped: vec![], source }
+    }
+
     /// Makes sure every cell around the point exists; drops far ones. `budget` limits new cells per call.
     pub fn ensure(&mut self, x: f32, z: f32, budget: usize) {
         let (ci, cj) = cell_of(x, z);
@@ -546,7 +556,7 @@ impl World {
                         return;
                     }
                     crate::roads::ground::cache(k.0, k.1);
-                    let (cell, parts) = crate::town::gen_cell(k.0, k.1);
+                    let (cell, parts) = (self.source)(k.0, k.1);
                     self.cells.insert(k, cell);
                     // (made again before the renderer heard it had gone: it is not gone)
                     self.dropped.retain(|d| *d != k);

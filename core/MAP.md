@@ -123,12 +123,14 @@ allotments, cemetery, school, playing field, pubs, post office, chippy and shops
 the power station, the gas works, the warehouse and the station are square to the map.
 
 Each kind of place is one file, `core/src/town/places/<kind>.rs`, and one line in the table
-`places::KINDS`: its `PlaceKind` (`places/kind.rs`) says how big its site is (none: it is built at
-its point), whether it is square to the map, paved, moved off the roads, given a track, snapped
-onto a door, kerb or lane, where the fingerposts put it, whether it is on the skyline, and holds
-its builder, its stand-in for the distant map, any paving it lays besides its site and where it
-keeps field hedges off. `graph::build_site`, `build_spot` and `far::place_far` only look the kind
-up. What several builders do alike (paving the site round what they lay, a works' concrete yard,
+`places::KINDS`, and one in the layout's table `roads::sites::SITES`, which says how big
+its site is (none: it is built at its point), whether it is square to the map, paved, moved off
+the roads, given a track, snapped onto a door, kerb or lane (the layout lays the sites before the
+town is built, and does not reach up into it). Its `PlaceKind` (`places/kind.rs`) says where the
+fingerposts put it, whether it is on the skyline, and holds its builder, its stand-in for the
+distant map, any paving it lays besides its site and where it keeps field hedges off.
+`graph::build_site`, `build_spot` and `far::place_far` only look the kind up. What several
+builders do alike (paving the site round what they lay, a works' concrete yard,
 a fence or wall round the site with the gate in front, a name board, rows of parking bays, the
 far map's boxes) is `places/kit.rs`, `SiteKit`. The bigger builders keep files of their own in
 `town/` and the kind's file calls them: the pubs in `town/pubs.rs` (a front with the name on

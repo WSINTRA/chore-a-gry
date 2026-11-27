@@ -289,10 +289,8 @@ fn hand_code(h: &str) -> u8 {
     HANDS.iter().position(|x| *x == h).unwrap_or(0) as u8
 }
 
-/// How long a line stays up when there is no recording: reading speed with a floor and a ceiling.
-pub fn line_secs(text: &str) -> f32 {
-    (1.4 + 0.062 * text.chars().count() as f32).clamp(2.2, 9.0)
-}
+/// How long a line stays up when there is no recording (`face::line_secs`).
+pub use crate::face::line_secs;
 
 impl Director {
     pub fn new(save: &str) -> Director {

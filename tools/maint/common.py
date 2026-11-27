@@ -36,10 +36,10 @@ def core_module(rel):
 
 
 class _TestFiles:
-    """Core files that hold only tests: roads' two, and any `<module>::tests` (a module's
+    """Core files that hold only tests: roads' three, and any `<module>::tests` (a module's
     tests in a file of their own, `core/src/<module>/tests.rs`). Their tests count for the
     module they belong to (`test_owner`)."""
-    NAMED = {'roads::tests', 'roads::tests_graph'}
+    NAMED = {'roads::tests', 'roads::tests_graph', 'roads::tests_height'}
 
     def __contains__(self, mod):
         return mod in self.NAMED or mod.endswith('::tests')

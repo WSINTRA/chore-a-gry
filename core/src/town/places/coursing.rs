@@ -4,12 +4,12 @@ use super::*;
 use crate::roads::layout::Place;
 use crate::roads::{Net, P};
 
-pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "coursing", build: Some(build), clear: Some(clear), ..PlaceKind::NAME };
+pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "coursing", build: Some(build), clear: Some(clear), ..PlaceKind::PLAIN };
 
 fn build(g: &mut Gen, _: &Net, at: &At) {
     let (x, z) = (at.pl.x, at.pl.z);
     g.c.coursing.push(CourseSpot { x, z: z + 24.0, yaw: PI, len: 54.0, half: 24.0 });
-    for (dx, dz) in crate::animals::COURSE_MEN {
+    for (dx, dz) in crate::world::COURSE_MEN {
         let (mx, mz) = (x + dx, z + 24.0 + dz);
         g.c.colliders.push(Collider { min_x: mx - 0.3, max_x: mx + 0.3, min_z: mz - 0.3, max_z: mz + 0.3, h: ground_y(mx, mz) + 1.8, los: false });
     }

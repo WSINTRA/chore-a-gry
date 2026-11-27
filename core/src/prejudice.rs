@@ -571,7 +571,7 @@ impl crate::feature::Feature for Prej {
         SNAPSHOT_KEYS
     }
 
-    fn snapshot(&self, sim: &Sim, _story: &crate::story::Director) -> String {
+    fn snapshot(&self, sim: &Sim, _story: &dyn crate::feature::StoryView) -> String {
         sim.prej_snapshot()
     }
 
@@ -583,12 +583,14 @@ impl crate::feature::Feature for Prej {
     /// What the story says has happened, for the Gazette and the shopkeepers; a scene that has
     /// the player is left alone by the constable; the hours a search has cost him.
     fn after_story(&mut self, cx: &mut crate::feature::Cx) {
-        let (st, p) = (&cx.story.st, &mut cx.sim.prej);
-        p.released = st.done.contains("01-out");
-        p.fought = st.flags.contains("crossing.fought");
-        p.fair_won = st.flags.contains("fair.won");
-        p.estate = st.standing.get("estate").copied().unwrap_or(0);
-        p.hold = cx.story.active();
+        let st = cx.story();
+        let (released, fought, fair_won, estate, hold) = (st.done("01-out"), st.flag("crossing.fought"), st.flag("fair.won"), st.standing("estate"), st.active());
+        let p = &mut cx.sim.prej;
+        p.released = released;
+        p.fought = fought;
+        p.fair_won = fair_won;
+        p.estate = estate;
+        p.hold = hold;
         if p.clock > 0.0 {
             *cx.hour = (*cx.hour + p.clock).rem_euclid(24.0);
             p.clock = 0.0;

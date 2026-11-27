@@ -3,7 +3,7 @@
 use super::*;
 use crate::roads::Net;
 
-pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "chippy", build: Some(build), far: Some(SiteKit::centre_far), ..PlaceKind::FREE_SITE };
+pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "chippy", build: Some(build), far: Some(SiteKit::centre_far), ..PlaceKind::PLAIN };
 
 fn build(g: &mut Gen, _: &Net, at: &At) {
     centre_block(g, &at.f, Some(F_SHOP_CHIPPY));

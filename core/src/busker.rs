@@ -6,7 +6,6 @@
 //! distance, while he is playing; the page drops him under dialogue as it does the radio.
 use crate::feature::{Cx, Feature};
 use crate::sim::Sim;
-use crate::story::Director;
 
 pub(crate) struct Busker;
 
@@ -78,7 +77,7 @@ impl Feature for Busker {
         &["busker_d", "busker_vol", "busker_pan"]
     }
 
-    fn snapshot(&self, sim: &Sim, _story: &Director) -> String {
+    fn snapshot(&self, sim: &Sim, _story: &dyn crate::feature::StoryView) -> String {
         let (d, v, p) = heard(sim).unwrap_or((-1.0, 0.0, 0.0));
         format!(",\"busker_d\":{d:.1},\"busker_vol\":{v:.3},\"busker_pan\":{p:.2}")
     }

@@ -22,7 +22,7 @@ pub(super) fn rails(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
     const SINK: f32 = 0.33;
     const EASE: f32 = 9.0;
     let ground_at = |p: P, l: P, o: f32| ground_y(p[0] + l[0] * o, p[1] + l[1] * o);
-    let xs: Vec<&crate::signals::Crossing> = crate::signals::crossings().iter().filter(|c| c.at[0] > x0 - 60.0 && c.at[0] < x0 + CELL + 60.0 && c.at[1] > z0 - 60.0 && c.at[1] < z0 + CELL + 60.0).collect();
+    let xs: Vec<&crate::roads::signals::Crossing> = crate::roads::signals::crossings().iter().filter(|c| c.at[0] > x0 - 60.0 && c.at[0] < x0 + CELL + 60.0 && c.at[1] > z0 - 60.0 && c.at[1] < z0 + CELL + 60.0).collect();
     // how far a point of the line is outside the road of the nearest crossing (negative: on it)
     let outside = |p: P| xs.iter().map(|c| dot(sub(p, c.at), left(c.d)).abs() - (c.reach() + 0.3)).fold(f32::MAX, f32::min);
     let sink = |p: P| SINK * (1.0 - outside(p) / EASE).clamp(0.0, 1.0);

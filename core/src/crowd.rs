@@ -160,11 +160,8 @@ fn out(f: [f32; 2]) -> f32 {
     f[0].atan2(f[1])
 }
 
-/// Is the market stall in row `r`, place `k` put up? (`town::places::market` builds the same ones.)
-pub fn market_stall(ci: i32, cj: i32, r: usize, k: usize) -> bool {
-    // (the first column is under the shops down the side of the square)
-    k != 0 && !((-25.0 + k as f32 * 10.0).abs() < 6.0 && r == 1) && hash(ci, cj, 700 + (r * 6 + k) as u32) % 100 < 88
-}
+/// Is the market stall in row `r`, place `k` put up? (`town::places::market`, which builds them.)
+pub use crate::town::market_stall;
 
 /// Who is to be found at a place of a given kind, and when: the place is its middle (`cx`,
 /// `cz`), the way its front looks (`face`, a unit vector on the map) and a key that fixes its

@@ -5,7 +5,7 @@
 //! with its crown and bow; the deer track up from the lane, trodden to mud and broken; and after dark a
 //! still, cold light over the tree. The hands and the ants are `render/clocks.rs`'s.
 use super::*;
-use crate::clocks::{self as ck, Dial, Layout, LIMBS};
+use super::softclocks::{self as ck, Dial, Layout, LIMBS};
 use crate::meshgen::Geo;
 use crate::roads::P;
 use nalgebra::Vector3 as Vec3;

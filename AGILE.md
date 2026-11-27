@@ -661,8 +661,8 @@ on frame rate.
 
 ## Later
 
-- Invert `world → town` by injecting the cell source, and move the height queries into a leaf
-  `ground` module.
+- Move the height queries (`world::ground_y`, `roads::ground`) into a leaf `ground` module (the
+  `world → town` inversion and the land in `terrain.rs` were done in M12).
 - Turn gameplay tuning numbers into named consts or `Tune` structs (sim, fight, fx, jobs, crowd),
   aiming for fewer than 10 literals per named const.
 - Once the graph is acyclic, split the core into crates, and move the baked assets out of
@@ -916,3 +916,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-26 | (this) | MAINTENANCE_REVIEW M14 (WebGL residue gone, tools/maint without Fyrox, contracts.py reads the page's `*.state()`) and M20 (asset freshness test) | 5.9 | 28/44 | 754 | 6% | 0 |
 | 2026-11-26 | (this) | MAINTENANCE_REVIEW M5 (told golden by channel, first-difference report) and M7 (per-subsystem random streams, entity-keyed draws) | 5.9 | 28/44 | 755 | 6% | 0 |
 | 2026-11-27 | (this) | MAINTENANCE_REVIEW M11 (step and pose order declared: `sim::Phase`, `render::Pass`, `feature::STEPS`/`PROMPTS`, `render::POSING`) | 6.2 | 28/44 | 755 | 6% | 0 |
+| 2026-11-27 | (this) | MAINTENANCE_REVIEW M12 (upward edges cut by moves: `roads::sites`, `World::new(tile source)`, town data below it, `terrain.rs`, `feature::StoryView`; upward edges 30 -> 14) | 6.4 | 21/45 | 755 | 6% | 0 |

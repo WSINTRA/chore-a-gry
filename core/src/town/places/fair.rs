@@ -2,7 +2,7 @@
 use super::*;
 use crate::roads::Net;
 
-pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "fair", sign: Some((5, None)), build: Some(build), ..PlaceKind::NAME };
+pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "fair", sign: Some((5, None)), build: Some(build), ..PlaceKind::PLAIN };
 
 fn build(g: &mut Gen, _: &Net, at: &At) {
     fair(g, at.pl.x, at.pl.z);

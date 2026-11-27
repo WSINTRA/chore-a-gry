@@ -52,6 +52,7 @@ const LAMP_CONCRETE_Z: f32 = 6.95;
 
 mod camp;
 mod clocks;
+pub(crate) mod softclocks;
 mod docks;
 mod drystone;
 mod far;
@@ -62,7 +63,10 @@ pub(crate) mod hedge;
 pub(crate) mod graph;
 mod layers;
 mod places;
+pub use places::market_stall;
 mod pubs;
+/// The beer garden's plan (`garden.rs` reads it).
+pub(crate) use pubs::{has_screen, BENCH_OFF, GARDEN, SCREEN, SCREENS, SCREEN_H, SCREEN_W, TABLES, TABLE_HALF};
 mod quarry;
 mod rock;
 mod dress;
@@ -77,7 +81,7 @@ mod works;
 pub use far::{far_cell, far_ground_graph, skyline_cells, FarCell};
 #[cfg(test)]
 pub(crate) use far::skyline_of;
-pub use graph::{district_graph, district_name_graph, drawn_road_y, map_json, surface_y_graph, verge_horses};
+pub use graph::{drawn_road_y, map_json, verge_horses};
 pub(crate) use graph::{flocks_near, graze_ok, hard_ground, hedge_view, GRAZE_CLEAR, GRAZE_HARD};
 pub use signs::{fingerpost_arms, fingerpost_at, miles, plates_at, town_signs};
 pub use water::outfall_at;
@@ -85,9 +89,9 @@ pub(crate) use station::station_spots;
 /// Where a signal head's lenses are (`render/signals.rs` lights them).
 pub(crate) use furniture::{SIGNAL_LENS, SIGNAL_LENS_OUT};
 /// Half the side of Beck Lane Ground's site (`stadium.rs`; `roads::layout::site_half`).
-pub(crate) use stadium::HALF as STADIUM_HALF;
+pub(crate) use crate::roads::sites::STADIUM_HALF;
 /// What each kind of named place is (`places::KINDS`).
-pub(crate) use places::{place_kind, Track};
+pub(crate) use places::place_kind;
 use places::{At, Bays, SiteKit};
 
 impl F {

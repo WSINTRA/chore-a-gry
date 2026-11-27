@@ -2,7 +2,7 @@
 //! (`gen_beach`, in the Front's layer of its tile), not by the table's builders.
 use super::*;
 
-pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "pier", sign: Some((1, Some("The Front"))), ..PlaceKind::NAME };
+pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "pier", sign: Some((1, Some("The Front"))), ..PlaceKind::PLAIN };
 
 /// The pier: a planked deck on iron legs from the promenade out over the sands, lamps and seats
 /// down it and a pavilion of amusements on the head (`world::pier_deck` is its walking surface).

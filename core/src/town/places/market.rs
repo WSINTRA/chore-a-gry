@@ -4,7 +4,13 @@ use super::*;
 use crate::roads::layout::Place;
 use crate::roads::Net;
 
-pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "market", sign: Some((0, Some("Town Centre"))), build: Some(build), far: Some(far), ..PlaceKind::FREE_SITE };
+pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "market", sign: Some((0, Some("Town Centre"))), build: Some(build), far: Some(far), ..PlaceKind::PLAIN };
+
+/// Is the market stall in row `r`, place `k` put up? (The crowd stands at the same ones.)
+pub fn market_stall(ci: i32, cj: i32, r: usize, k: usize) -> bool {
+    // (the first column is under the shops down the side of the square)
+    k != 0 && !((-25.0 + k as f32 * 10.0).abs() < 6.0 && r == 1) && hash(ci, cj, 700 + (r * 6 + k) as u32) % 100 < 88
+}
 
 fn build(g: &mut Gen, _: &Net, at: &At) {
     market(g, &at.f);
@@ -70,7 +76,7 @@ fn market(g: &mut Gen, c: &F) {
         for k in 0..6 {
             let (x, z) = (-25.0 + k as f32 * 10.0, -22.0 + r as f32 * 13.0);
             // (which stalls are up is by hash: the people at them are placed by the same rule)
-            if crate::crowd::market_stall(g.ci, g.cj, r, k) {
+            if market_stall(g.ci, g.cj, r, k) {
                 let col = cols[(r * 2 + k) % 5];
                 stall(g, c, x, z, col);
             }

@@ -17,15 +17,57 @@ use crate::json::Obj;
 use crate::sim::Sim;
 use crate::story::Director;
 
+/// What a feature may know of the story (`Cx::story`, `Feature::snapshot`): a narrow view of
+/// the director, which implements it, so that a feature reads what the story has done through
+/// these and not the director's insides.
+pub(crate) trait StoryView {
+    /// A scene is under way.
+    fn active(&self) -> bool;
+    /// The story has set this flag.
+    fn flag(&self, flag: &str) -> bool;
+    /// This scene has been played through.
+    fn done(&self, scene: &str) -> bool;
+    /// The player's standing with a group (0 if it has none).
+    fn standing(&self, group: &str) -> i32;
+    /// The HUD's text with the Romanes words he knows in place of the English ones.
+    fn swap_hud(&self, text: &str) -> String;
+    /// The story's own snapshot fields (harness/docs/story.md).
+    fn snapshot(&self) -> String;
+}
+
 /// What a feature may reach while it runs.
 pub(crate) struct Cx<'a> {
     pub(crate) sim: &'a mut Sim,
-    pub(crate) story: &'a mut Director,
+    /// The director: a feature sees it through `story`, the story's own feature
+    /// (`story::Scenes`) through `director`.
+    story: &'a mut Director,
     /// Hour of the day, 0-24 (`App::hour`).
     pub(crate) hour: &'a mut f32,
     /// Set by a command to fix the harness's camera at a point looking at a point, each y a
     /// height above the ground there (as `photo` does).
     pub(crate) camera: Option<([f32; 3], [f32; 3])>,
+}
+
+impl<'a> Cx<'a> {
+    pub(crate) fn new(sim: &'a mut Sim, story: &'a mut Director, hour: &'a mut f32) -> Self {
+        Cx { sim, story, hour, camera: None }
+    }
+
+    /// What the story has done, for a feature.
+    pub(crate) fn story(&self) -> &dyn StoryView {
+        &*self.story
+    }
+
+    /// What the story has done, beside the simulation to change.
+    pub(crate) fn split(&mut self) -> (&dyn StoryView, &mut Sim) {
+        (&*self.story, &mut *self.sim)
+    }
+
+    /// The director itself, with the simulation and the hour: for the story's own feature
+    /// (`story::Scenes`) only.
+    pub(crate) fn director(&mut self) -> (&mut Director, &mut Sim, &mut f32) {
+        (&mut *self.story, &mut *self.sim, &mut *self.hour)
+    }
 }
 
 pub(crate) trait Feature {
@@ -47,7 +89,7 @@ pub(crate) trait Feature {
     }
 
     /// Its snapshot fields, as JSON fields after a comma (`,"a":1,"b":2`).
-    fn snapshot(&self, _sim: &Sim, _story: &Director) -> String {
+    fn snapshot(&self, _sim: &Sim, _story: &dyn StoryView) -> String {
         String::new()
     }
 

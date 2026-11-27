@@ -5,7 +5,7 @@ use crate::roads::layout::Place;
 use crate::roads::{self, dist, lerp, sub, unit, Net};
 use crate::town::far::col;
 
-pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "hide", build: Some(build), far: Some(far), ..PlaceKind::NAME };
+pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "hide", build: Some(build), far: Some(far), ..PlaceKind::PLAIN };
 
 fn build(g: &mut Gen, n: &Net, at: &At) {
     crate::town::camp::camp(g, n, at.k);

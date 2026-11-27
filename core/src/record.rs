@@ -434,7 +434,7 @@ impl crate::feature::Feature for Record {
         SNAPSHOT_KEYS
     }
 
-    fn snapshot(&self, sim: &crate::sim::Sim, _story: &crate::story::Director) -> String {
+    fn snapshot(&self, sim: &crate::sim::Sim, _story: &dyn crate::feature::StoryView) -> String {
         let pages = sim.record.pages();
         format!(
             ",\"record\":{},\"gazette_n\":{},\"gazette_pages\":{},\"gazette_answers\":{}",
@@ -449,9 +449,9 @@ impl crate::feature::Feature for Record {
     /// done); the searches and the fair fights lost, from where they are counted; a save when
     /// something changed.
     fn after_story(&mut self, cx: &mut crate::feature::Cx) {
-        let (st, sim) = (&cx.story.st, &mut *cx.sim);
+        let (st, sim) = cx.split();
         let r = &mut sim.record;
-        let on = |f: &str| st.flags.contains(f);
+        let on = |f: &str| st.flag(f);
         let was = (r.green, r.fair, r.van, r.viaduct);
         r.green |= on("crossing.fought");
         r.fair |= on("fair.won");
