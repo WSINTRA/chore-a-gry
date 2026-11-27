@@ -237,6 +237,44 @@ impl SiteClip {
         out
     }
 
+    /// The runs of a line a builder lays in frame `f`, from `a` to `b` (as fractions of it, in
+    /// order), that stand `margin` or more off every road and its pavement: the whole line when
+    /// the site is clear of the roads; none shorter than half a metre.
+    pub(super) fn off_road_runs(&self, f: &F, a: Q, b: Q, margin: f32) -> Vec<(f32, f32)> {
+        if self.whole {
+            return vec![(0.0, 1.0)];
+        }
+        let len = (b.0 - a.0).hypot(b.1 - a.1);
+        let k = ((len / 0.25).ceil() as usize).max(1);
+        let ok: Vec<bool> = (0..=k)
+            .map(|i| {
+                let t = i as f32 / k as f32;
+                let (x, z) = f.p(a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
+                self.n.clearance([x, z], |_| true, |c| c.corridor()) >= margin
+            })
+            .collect();
+        if ok.iter().all(|o| *o) {
+            return vec![(0.0, 1.0)];
+        }
+        let mut out = vec![];
+        let mut from: Option<usize> = None;
+        for i in 0..=k {
+            match (ok[i], from) {
+                (true, None) => from = Some(i),
+                (false, Some(s)) => {
+                    out.push((s as f32 / k as f32, (i - 1) as f32 / k as f32));
+                    from = None;
+                }
+                _ => {}
+            }
+        }
+        if let Some(s) = from {
+            out.push((s as f32 / k as f32, 1.0));
+        }
+        out.retain(|(t0, t1)| (t1 - t0) * len >= 0.5);
+        out
+    }
+
     /// A rectangle a builder lays in frame `f`, in the site's frame, if it is square to it.
     pub(super) fn local_rect(&self, f: &F, x0: f32, z0: f32, x1: f32, z1: f32) -> Option<Rect> {
         let (ex, ez) = (self.f.p(1.0, 0.0), self.f.p(0.0, 1.0));

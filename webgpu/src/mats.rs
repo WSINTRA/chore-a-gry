@@ -224,6 +224,9 @@ pub struct Mats {
     pub maps: Vec<Option<Maps>>,
     /// uniform roughness of the generated textures as made, for live tuning
     rough0: Vec<f32>,
+    /// the mean colour of each generated texture (sRGB bytes; black: not generated here): what
+    /// it comes to in the distance, where grass tufts take it on (`grass.rs`)
+    mean: Vec<[u8; 3]>,
     /// head and tail lamps: palette colours that glow after dark (`sky::apply` sets how much)
     pub car_lamp: Handle<StandardMaterial>,
     /// the soft column of light over a job marker
@@ -509,6 +512,21 @@ impl Mats {
         }
         self.rough0[t] = r;
     }
+
+    /// The mean colour of a generated texture (`mean`), if it was made here.
+    pub fn mean(&self, t: usize) -> Option<[u8; 3]> {
+        self.mean.get(t).copied().filter(|c| *c != [0; 3])
+    }
+
+    fn set_mean(&mut self, t: usize, rgba: &[u8]) {
+        if self.mean.len() <= t {
+            self.mean.resize(tex::T_COUNT, [0; 3]);
+        }
+        // averaged as light, as the mips average it
+        let (lut, back) = (srgb_to_linear_lut(), linear_to_srgb_lut());
+        let n = (rgba.len() / 4).max(1) as f32;
+        self.mean[t] = [0, 1, 2].map(|k| back[(rgba.chunks_exact(4).map(|p| lut[p[k] as usize]).sum::<f32>() / n * 4096.0 + 0.5) as usize].max(1));
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -742,6 +760,7 @@ pub fn make_generated(t: usize, mats: &mut Mats, materials: &mut Assets<Standard
     let cut = o.alpha && has_cutout(&o.rgba);
     let rough = roughness(t, o.rough);
     mats.set_rough0(t, rough);
+    mats.set_mean(t, &o.rgba);
     let mut m = StandardMaterial {
         perceptual_roughness: rough,
         reflectance: 0.5,

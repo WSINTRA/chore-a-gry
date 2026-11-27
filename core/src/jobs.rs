@@ -647,10 +647,12 @@ impl Sim {
                 while rows.len() < 3 {
                     rows.push(Row { title: String::new(), desc: String::new(), pay: String::new(), lock: String::new() });
                 }
-                rows.push(Row { title: "The yard".into(), desc: "Feed, harness, the trap, the varder: and one day a second cob".into(), pay: String::new(), lock: String::new() });
+                rows.push(Row { title: "The yard \u{203a}".into(), desc: "Feed, harness, the trap, the varder: and one day a second cob".into(), pay: "shop".into(), lock: String::new() });
             }
         } else {
             self.jobs.menu_title = "THE WAGON \u{b7} YARD".to_string();
+            // (what he has on him, so that the prices mean something)
+            self.jobs.menu_note = format!("You've {} in your pocket", money(self.player.cash));
             self.jobs.yard = self.yard_items();
             for y in &self.jobs.yard {
                 let (title, desc) = match *y {
@@ -667,7 +669,7 @@ impl Sim {
             while rows.len() < 3 {
                 rows.push(Row { title: String::new(), desc: String::new(), pay: String::new(), lock: String::new() });
             }
-            rows.push(Row { title: "Back to the work".into(), desc: String::new(), pay: String::new(), lock: String::new() });
+            rows.push(Row { title: "\u{2039} Back to the work".into(), desc: String::new(), pay: String::new(), lock: String::new() });
         }
         self.jobs.rows = rows;
 
@@ -886,7 +888,8 @@ impl Sim {
             }
             o.push('}');
         } else if !j.rows.is_empty() {
-            let _ = write!(o, ",\"menu\":{{\"title\":\"{}\",\"note\":\"{}\",\"rows\":[", esc(&j.menu_title), esc(&j.menu_note));
+            // (`yard`: the wagon's shop page, which the page draws in its own colour)
+            let _ = write!(o, ",\"menu\":{{\"title\":\"{}\",\"note\":\"{}\",\"yard\":{},\"rows\":[", esc(&j.menu_title), esc(&j.menu_note), j.page == 1);
             for (k, r) in j.rows.iter().enumerate() {
                 let _ = write!(o, "{}[\"{}\",\"{}\",\"{}\",\"{}\"]", if k > 0 { "," } else { "" }, esc(&r.title), esc(&r.desc), esc(&r.pay), esc(&r.lock));
             }

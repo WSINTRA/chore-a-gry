@@ -257,7 +257,13 @@ pub fn planarize(raws: &[Raw], bridges: &[P], tags: &[(P, NodeKind, f32)]) -> (V
             if n.kind == NodeKind::Roundabout {
                 t = n.r;
                 mouth = n.r;
-            } else if n.out.len() >= 3 {
+            } else if n.out.len() >= 3 || (n.out.len() == 2 && n.kind == NodeKind::Plain) {
+                // (two roads meeting end to end at a sharp angle, turning 45 degrees or more,
+                // are a corner, cut back and kerbed round as a junction's are; a gentler bend is
+                // not cut, and keeps the plots along it. Uncut, each road's strip ran on to the
+                // middle of a sharp one, its pavement and lines across the other's carriageway:
+                // Dorman Street into Lowther Street)
+                let straight_on = if n.out.len() == 2 { -0.7 } else { -0.87 };
                 let d = leaving(ed, at_b);
                 for &(o, ob) in &n.out {
                     if o == e {
@@ -265,7 +271,7 @@ pub fn planarize(raws: &[Raw], bridges: &[P], tags: &[(P, NodeKind, f32)]) -> (V
                     }
                     let od = &edges[o as usize];
                     let c = dot(d, leaving(od, ob));
-                    if c < -0.87 {
+                    if c < straight_on {
                         continue;
                     }
                     let sin = (1.0 - c * c).max(0.0).sqrt().max(0.45);

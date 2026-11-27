@@ -802,9 +802,10 @@ impl Net {
         (s, Some(h))
     }
 
-    /// The outline of the carriageway of a plain junction of three or more roads (as
-    /// `town::graph` surfaces it): round it clockwise, each arm's end from kerb to kerb and the
-    /// kerb round the corner to the next. Empty for a roundabout, a turning head, a bend or an end.
+    /// The outline of the carriageway of a plain junction of three or more roads, or of a corner
+    /// where two meet end to end (as `town::graph` surfaces it): round it clockwise, each arm's
+    /// end from kerb to kerb and the kerb round the corner to the next. Empty for a roundabout, a
+    /// turning head, a bend nearly straight on or an end.
     pub fn junction_rim(&self, ni: u32) -> Vec<P> {
         self.junction_rim_where(ni, |_| true)
     }
@@ -813,7 +814,10 @@ impl Net {
     /// streets and an alley is, to the traffic, a street running on.
     pub fn junction_rim_where(&self, ni: u32, keep: impl Fn(&Edge) -> bool) -> Vec<P> {
         let nd = &self.nodes[ni as usize];
-        if matches!(nd.kind, NodeKind::Roundabout | NodeKind::Head) || nd.out.iter().filter(|o| keep(&self.edges[o.0 as usize])).count() < 3 {
+        // (a corner of two roads end to end, cut back from it, is one too)
+        let kept = nd.out.iter().filter(|o| keep(&self.edges[o.0 as usize])).count();
+        let corner = nd.out.len() == 2 && kept == 2 && nd.out.iter().any(|&(e, at_b)| if at_b { self.edges[e as usize].tb } else { self.edges[e as usize].ta } > 0.0);
+        if matches!(nd.kind, NodeKind::Roundabout | NodeKind::Head) || (kept < 3 && !corner) {
             return vec![];
         }
         let arms: Vec<(P, P, Class)> = nd

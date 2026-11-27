@@ -1,4 +1,4 @@
-0xb635c75c0bae2c06
+0x66f7d09d6c74edd6
 at_board	0:false
 job	0:""	40:"tarmac"	260:""	581:"story"
 job_blocked	40:false
@@ -10,7 +10,7 @@ job_last	0:""	260:#6abb4ebd
 job_last_pay	0:0
 job_left	40:1
 job_lent	40:true	581:false
-job_place	40:"Unity Terrace"	581:""
+job_place	40:"Shinwell Road"	581:""
 job_stage	0:-1	40:0	260:-1	581:0
 job_stages	40:2	581:1
 job_text	40:#6cf9bee6	581:#fa510899

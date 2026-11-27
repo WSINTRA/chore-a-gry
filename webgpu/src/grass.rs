@@ -6,7 +6,9 @@
 //! cards from a small atlas of grass clumps and flowers, placed by a random stream that depends
 //! only on the tile, so a tile always grows the same grass. Tiles out of reach are dropped.
 //! The foliage material (`leaf.wesl`) bends the tufts in the wind and sinks them into the ground
-//! over the last metres of their range, so there is no edge to see.
+//! over the last metres of their range, so there is no edge to see, and beyond the first few
+//! metres gives them the colour of the ground they grow on, so that blades too thin for a pixel
+//! do not flicker against it.
 //!
 //! High quality only. Tufts cast no shadows and are not in the core's scene at all.
 use crate::mats;
@@ -35,12 +37,23 @@ const DENSITY: f32 = 11.0;
 /// Tiles built per frame at most, so walking into new grass never costs a frame.
 const PER_FRAME: usize = 3;
 
-/// A triangle of grass: its corners, how thick the grass grows on it (0..1), and the scene node
-/// it came from.
+/// A triangle of grass: its corners, how thick the grass grows on it (0..1), the mean colour of
+/// its texture (`pack_colour`), and the scene node it came from.
 struct Tri {
     p: [Vec3; 3],
     lush: f32,
+    ground: f32,
     node: u32,
+}
+
+/// A colour (sRGB bytes) in one number for a vertex colour channel: six bits a channel, so that
+/// it comes through the interpolation between a card's corners unchanged (`leaf.wesl` unpacks
+/// it). Without one (-1) a tuft keeps its own colour into the distance.
+fn pack_colour(c: Option<[u8; 3]>) -> f32 {
+    c.map_or(-1.0, |c| {
+        let [r, g, b] = c.map(|v| ((v as f32 / 255.0 * 63.0).round() as u32).min(63));
+        ((r * 64 + g) * 64 + b) as f32
+    })
 }
 
 #[derive(Resource, Default)]
@@ -76,7 +89,7 @@ fn tile_of(p: Vec3) -> (i32, i32) {
 
 impl Grass {
     /// Files the grass triangles of new nodes and forgets those of removed ones.
-    pub fn note(&mut self, seen: &mut Seen) {
+    pub fn note(&mut self, seen: &mut Seen, mats: &mats::Mats) {
         for node in seen.gone.drain(..) {
             for k in self.nodes.remove(&node).unwrap_or_default() {
                 if let Some(v) = self.tiles.get_mut(&k) {
@@ -91,9 +104,9 @@ impl Grass {
         for (node, surfs) in seen.made.drain(..) {
             let mut keys: Vec<(i32, i32)> = vec![];
             for (mesh, mat) in &surfs {
-                let lush = match mat {
-                    Mat::Tex(t) => tex::traits(*t).grass,
-                    _ => 1.0,
+                let (lush, ground) = match mat {
+                    Mat::Tex(t) => (tex::traits(*t).grass, pack_colour(mats.mean(*t))),
+                    _ => (1.0, -1.0),
                 };
                 for t in &mesh.t {
                     let p = t.0.map(|i| crate::mirror::v3(&mesh.v[i as usize].position));
@@ -103,7 +116,7 @@ impl Grass {
                         continue;
                     }
                     let k = tile_of((p[0] + p[1] + p[2]) / 3.0);
-                    self.tiles.entry(k).or_default().push(Tri { p, lush, node });
+                    self.tiles.entry(k).or_default().push(Tri { p, lush, ground, node });
                     if !keys.contains(&k) {
                         keys.push(k);
                     }
@@ -322,7 +335,7 @@ fn build(key: (i32, i32), tiles: &HashMap<(i32, i32), Vec<Tri>>) -> Option<(Mesh
                     let n = (Vec3::Y + side * s * 0.6).normalize();
                     nor.push([n.x, n.y, n.z]);
                     uv.push([if s < 0.0 { u0 } else { u1 }, 1.0 - v]);
-                    col.push([v, (r1 / (0.45 + 0.8 * long)).min(1.0), tall, 1.0]);
+                    col.push([v, (r1 / (0.45 + 0.8 * long)).min(1.0), tall, t.ground]);
                 }
                 idx.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
             }

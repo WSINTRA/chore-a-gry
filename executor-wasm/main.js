@@ -433,6 +433,7 @@ function drawJobs(j) {
       last.menuKey = key
       el.workTitle.textContent = menu.title
       el.workNote.textContent = menu.note
+      el.work.classList.toggle('yard', !!menu.yard)
       el.workList.innerHTML = menu.rows.map((r, i) => r[0]
         ? `<li class="${r[3] ? 'lock' : ''}"><kbd>${i + 1}</kbd><b>${escHtml(r[0])}</b><em>${escHtml(r[3] || r[2])}</em><small>${escHtml(r[1])}</small></li>`
         : '<li class="gap"></li>').join('')
