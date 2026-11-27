@@ -13,6 +13,8 @@ use super::*;
 /// sprint once he is blown.
 pub const WALK: f32 = 4.2;
 pub(crate) const SPRINT: f32 = 8.6;
+/// How fast he walks with a bale in his arms, m/s.
+pub(crate) const CARRY_V: f32 = 1.45;
 pub(crate) const BLOWN: f32 = 6.0;
 /// Seconds of flat-out sprint on a full bar, and seconds to fill it again from empty.
 pub(crate) const STAMINA_S: f32 = 5.5;
@@ -595,6 +597,8 @@ impl Sim {
         let (roll, jump_now) = self.foot_keys(inp, box_frame.is_some(), dt);
         // (and with his hands up he moves as a fighter does: no faster than his stance allows)
         let box_top = self.box_speed(1.0e6, inp.sprint);
+        // (a bale in his arms: a steady walk, no running with it)
+        let box_top = if self.player.carry { box_top.min(CARRY_V) } else { box_top };
 
         let mut sound: Option<(&'static str, f32)> = None;
         {

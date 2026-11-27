@@ -242,6 +242,9 @@ pub struct Car {
     pub(crate) pace: f32,
     /// Stride count (see `horse_stride`); the fraction is where the legs are in the stride.
     pub(crate) stride: f32,
+    /// STORY HOOK: no horse in its shafts (`vehicle <id> trap ... unhitched`): the shafts rest on
+    /// the ground, nobody can get up on it, and it goes nowhere.
+    pub(crate) unhitched: bool,
     // --- left at the kerb (`sim/parking.rs`) ---
     /// Came from a kerb spot.
     pub(crate) kerb: bool,
@@ -368,7 +371,7 @@ impl Sim {
     /// Harness: sits the player on the nearest vehicle at once, no getting in.
     pub fn mount_nearest(&mut self) {
         let (px, pz) = (self.player.x, self.player.z);
-        let best = (0..self.cars.len()).filter(|i| !self.cars[*i].wreck && self.cars[*i].burn < 0.0).min_by(|a, b| (self.cars[*a].x - px).hypot(self.cars[*a].z - pz).total_cmp(&(self.cars[*b].x - px).hypot(self.cars[*b].z - pz)));
+        let best = (0..self.cars.len()).filter(|i| !self.cars[*i].wreck && self.cars[*i].burn < 0.0 && !self.cars[*i].unhitched).min_by(|a, b| (self.cars[*a].x - px).hypot(self.cars[*a].z - pz).total_cmp(&(self.cars[*b].x - px).hypot(self.cars[*b].z - pz)));
         if let Some(i) = best {
             if let Some(j) = self.player_car() {
                 self.cars[j].driver = Driver::None;
@@ -634,7 +637,8 @@ impl Sim {
             self.heat.seen = true;
         }
         let ps = self.player.vx.hypot(self.player.vz);
-        if gang && ai.see && d < 48.0 {
+        // (in a story's chase from further off: it is to be seen on his tail, not round the block)
+        if gang && ai.see && d < if self.gang.forced.is_some() { 75.0 } else { 48.0 } {
             // GANG HOOK: close and in sight, it boxes him in rather than ramming him
             ai.direct = true;
             let (t, s, h, o) = self.gang_drive(i);

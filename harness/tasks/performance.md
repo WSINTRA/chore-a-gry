@@ -531,7 +531,7 @@ different files and can run in parallel; tasks in one lane go in order.
 
 ### Medium (a day or two each)
 
-- [ ] **PF7 Far map in chunks.** Even with PF1–PF2 a rebuild is one frame of 2,304 cells and a
+- [x] **PF7 Far map in chunks.** Even with PF1–PF2 a rebuild is one frame of 2,304 cells and a
   35–56 MB upload. Split each far layer (ground, buildings, woods, lit windows, lamps) into 8 × 8
   cell chunks, kept while inside the square, built one chunk a frame as they come in (nearest
   first), dropped as they leave; the near-vegetation pass the same way (only the chunks whose
@@ -542,6 +542,47 @@ different files and can run in parallel; tasks in one lane go in order.
   `views`, `new-aerial`, `night` shots unchanged. Lane F, after PF1–PF2. Size 1–2 days.
   Trade-off: more draws and more code in `far.rs`; the far map may be a chunk behind for a few
   frames 1.9 km away.
+  **Done 11-27.** `render/far.rs` draws the square as chunks of 8 × 8 cells (`FAR_CHUNK`) on a
+  fixed grid, each four nodes (ground with the stand-in buildings, lit windows, trees and hedges,
+  their lamps), the chunks at the square's edge cut by it where it is off the grid (every other
+  tile, and the shorter reaches of PF11's presets). When the square moves (a re-centring, or a
+  change of reach from the quality menu) only the chunks that are new or cut differently are
+  made, out of sight, under a work budget counted in units, never in time (`FAR_BUDGET` 128 a
+  frame: a cell put into a chunk is one, a cell new to the square, whose stand-in and ground are
+  made first, eight: so at most two chunks or 16 new cells a frame), and none in a frame that
+  loaded or dropped tiles unless they have waited 30 frames. The old chunks stay drawn until the
+  last new one is made; then all of them change places in one frame, with the skyline, so there
+  is never a hole or a cell drawn twice. A re-centring brings ~200 new cells, so it takes some
+  15 frames or more (a quarter of a second, ~8 m at 120 km/h, against a 160 m dead band). A jump (over 30 m between frames: the start, `tp`, `cartp`, a story's cut) builds it
+  all at once, as before. The near-trees layer is gone: each chunk leaves out the trees of its
+  loaded cells and makes its trees again when they change (on the first frame with no tile
+  change, as before). The overlay's cause is now "far-map chunks" (`Render::far_made`, a count of
+  chunks made). Core tests `render::far::tests::the_far_map_is_built_a_few_chunks_a_frame_and_shown_whole`
+  (at 120 km/h up Garth Road and along the High Street: no frame makes over 8 MB of far map, the
+  old square is drawn whole and unchanged until the new is ready, and the result is the map made
+  at once there) and `the_far_map_reaches_as_far_as_asked` (a change of reach is chunked too).
+  Told golden `shell_town` re-blessed: `nodes` +89 from frame 1 on (the chunks), nothing else.
+  Shipped build, 120 km/h, `--overlay` (its causes name the far map's frames):
+
+  | Route | Load | > 50 / > 100 ms | Worst ms | 1% low fps | Far-map frames > 50 ms (worst) | Largest upload in a frame |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | garth, before (`5436749`) | 9–12 | 8 / 6 | 169 | 18.4 | 6 (111–159) | 35 MB |
+  | garth, after (two runs) | 7–9; 23–27 | 1 / 0; 0 / 0 | 54; 47 | 26.0; 26.7 | 0; 0 | 12.7 MB (tiles) |
+  | centre, before | 12–15 | 14 / 5 | 185 | 15.7 | 4 (128–168) | 38 MB |
+  | centre, after (two runs) | 7–9; 23–27 | 7 / 0; 1 / 0 | 99; 81 | 21.6; 26.4 | 0; 0 | 4.5 MB |
+  | south, before | 14–18 | 23 / 13 | 199 | 20.1 | 18 (up to 187) | 36 MB |
+  | south, after | 23–30 | 1 / 0 | 57 | 27.1 | 0 | 12.7 MB (tiles) |
+  | west, before | 14–18 | 35 / 20 | 286 | 16.1 | 24 (up to 281) | 44 MB |
+  | west, after | 23–30 | 4 / 0 | 77 | 26.0 | 0 | 13.1 MB (tiles) |
+
+  ("after" is the merged build with PF8, PF11 and PF16 in; a run of the chunks alone, before the
+  new cells were weighted, still had one 102–122 ms frame on `south` at its turn, 128 new cells
+  of country ground in one frame: hence `FAR_NEW`.) The frames over 8 MB left are tiles' (the
+  same 7 on `garth` as before); the far map's are 2–4.5 MB. `gpuprobe` (load 10–25, same day,
+  before against after): `wide-aerial` draws 2,258 → 2,379 (+121), main thread 2.46 → 2.38 ms,
+  GPU busy 25.3 → 25.3 ms; `centre-street` 1,515 → 1,648. `views`, `new-aerial`, `night` and a
+  run of 23 aerial shots every 40 m up Garth Road and Staithe Bank across three re-centrings show
+  the far map whole to the horizon, no hole at a chunk edge or at the square's.
 - [x] **PF8 A height cache for unloaded ground.** `roads::ground::land` on an unloaded tile does
   four `Ground::exact` evaluations per point; tile building and the far map spend most of their
   time there (`exact_dry_as` ~30 ms of a slow frame). Keep the 4 m lattice of each tile once
@@ -750,6 +791,76 @@ different files and can run in parallel; tasks in one lane go in order.
   `-O1`, each with `gpuprobe --spots centre-street,fair-crowd` and `load.mjs`. Code:
   `webgpu/Cargo.toml`. Fixed when: the table is here and a change is kept only if it costs under
   2% of frame time and 0.2 s of start-up. Lane D (after PF13, same file). Size 3 h.
+
+### GPU buffers made every frame
+
+- [x] **PF19 Buffers made and dropped every frame.** On the Air (PF5) the page made 2.6 GB of GPU
+  buffers over a 76 s drive on `garth` (53,934 buffers, 710 a second) and 1.5 GB over 60 s in
+  the `centre` (39,088, 650 a second), with 2.1–2.5 GB uploaded, and the overlay blamed "GPU
+  upload" for 30–40 of the frames over 50 ms. wgpu never calls `destroy` on the web, so every
+  buffer Bevy drops waits for the browser's garbage collector. Run: `drive.mjs` (now with a
+  census of buffers by label, size and usage, writes by the buffer written, destroys counted, and
+  `--stacks` for the call stacks on a symbols build; harness/README.md). Code: `webgpu/`. Lane M.
+  **Done 11-27.** What made buffers, from `drive.mjs --route garth --kmh 120` on `main` at
+  `5436749` (shipped build; stacks from a symbols build), per frame at 57 fps:
+
+  | Source | Buffers a frame | Bytes a frame | Why |
+  | --- | --- | --- | --- |
+  | The three foliage materials (trees, hedges, grass: `surfaces.rs`) | 6 (`material uniform data 0`, 192 B, and the `Leaf` uniform, 32 B, each) | 0.7 KB | the wind's time was written into each material every frame, so Bevy prepared all three again: new uniform buffers and bind groups (and `as_bind_group`'s CPU work) |
+  | Bevy's light clustering on the GPU (`bevy_pbr` `cluster/gpu.rs`) | 5 | 510 KB (index lists 256 KB and offsets 115 KB made mapped, Z slices 115 KB, scratch 12 KB, metadata) | Bevy 0.20 makes a view's clustering buffers anew every frame (`prepare_clusters_for_gpu_clustering`); no setting keeps them |
+  | SSAO's settings (`ssao_settings_buffer`, 8 B) | 1 | 8 B | Bevy, every frame; its component's field is private |
+  | The sky probe's filter constants (~10 × 24 B) | 0.4 | 0.1 KB | only on the few frames every 2 s the probe is refiltered (GP4): left |
+  | The fire's material (`FxMat`, 48 B) | 0.4 on `garth` | – | its time and the dusk written every frame while sprites show |
+
+  Not sources: the mirror (`mirror.rs`) touches `Assets<Mesh>` only for new nodes, and posing
+  moves transforms and joints, never meshes (at a walk no mesh is uploaded at all). Of the
+  upload, a walk is 220 KB a frame: 153 KB of it Bevy's skin uniforms (every skinned figure's
+  joints, written whole each frame), the rest instance and view uniforms; at 120 km/h 580 KB a
+  frame on average, the rest of it new tiles' and the far map's meshes (PF7, PF10).
+
+  Fixes: the foliage's wind takes Bevy's own time (`globals.time` in `leaf.wesl` and
+  `leaf_prepass.wesl`, the prepass's binding 1) and its materials are touched only when the
+  settings change; the fire's shaders likewise, its material only when a value moves by over
+  0.5%; the sky's glow, lamp, car-lamp and lit-window materials only when their glow moves by
+  over 0.5% (once the hour moves they were rewritten every frame), the gloss material only when
+  the settings change (`sky.rs`). Lights are clustered on the CPU (Bevy's older path and its
+  fallback; `?clusters=gpu` gives the GPU path back), which makes two buffers a frame instead of
+  five, both reachable, and `clusters.rs` destroys them once the frame that used them is
+  submitted. Bevy offers no supported way to keep them from frame to frame (the fields and the
+  stream `prepare_clusters_for_cpu_clustering` reads are private), so three buffers a frame
+  (cluster offsets 115 KB and index lists, SSAO's 8 B) remain: Bevy's floor without a patched
+  `bevy_pbr`. Night shots (`high-street-night`, `estate-night`, `gas-works-night`) are the same
+  with either clustering but for the rain streaks; the main thread's time at the night spots is
+  within noise (`gpuprobe`, ±0.5 ms).
+
+  Studio, shipped builds of `5436749` (before) and this change (after), driven alternately, load
+  in brackets; "left to the collector" is made minus destroyed:
+
+  | Run | Buffers a second | Made MB/s | Left to the collector MB/s | Upload KB a frame (p50 / mean) | Main thread a frame (p50) | > 50 ms |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | garth 120 km/h, before (32–56) | 716 | 28.0 | 28.0 | 337 / 593 | 8.6 ms | 7 |
+  | garth 120 km/h, after (22–47) | 199 | 7.2 | 0.9 | 338 / 583 | 7.2 ms | 6 |
+  | centre 120 km/h, before (31–43) | 708 | 27.1 | 27.1 | 332 / 518 | 8.8 ms | 10 |
+  | centre 120 km/h, after (16–35) | 197 | 6.4 | 0.17 | 321 / 502 | 8.3 ms | 12 |
+  | centre at 5 km/h (a walk), before (11–29) | 721 | 28.1 | 28.1 | 220 / 222 | 9.1 ms | 0 |
+  | centre at 5 km/h, after (7–24) | 204 | 6.5 | 0.03 | 217 / 219 | 8.4 ms | 0 |
+
+  Against the targets: buffers made a second fell 3.6× (not the 10× asked: the three a frame left
+  are Bevy's own), and what is left for the garbage collector fell from 28 MB/s to under 1 MB/s
+  (to 0.03 MB/s at a walk); the upload at a walk was already 220 KB a frame (under 1 MB). The
+  frames over 50 ms on the Studio are the far map and tiles, as before (other tasks); none is an
+  upload at a steady speed. The main thread saves ~0.5–1.4 ms a frame (no foliage materials
+  prepared again each frame). Expected on the Air: ~200 buffers a second instead of 650–710, and
+  ~70 MB over a 76 s drive left to the collector instead of 2.6 GB, so Chrome's GPU memory no
+  longer climbs by gigabytes between collections; the overlay's "GPU upload or new buffers"
+  hitches should fall to those of tile and far-map uploads, which PF7 and PF10 take on. Also
+  fewer GPU passes (GPU clustering's five raster and compute passes and its readback each frame
+  are gone), which helps the Air's GPU-bound frame a little. To be confirmed with
+  `drive.mjs --air` (PF5).
+  Further, if wanted: a `[patch]` of `bevy_pbr` keeping a view's cluster buffers between frames
+  (write in place, as `StorageBuffer::write_buffer` already does when the size fits) would take
+  the count to ~1 a frame; and the skin uniforms (153 KB a frame) shrink only with fewer posed
+  figures.
 
 ## First batch
 

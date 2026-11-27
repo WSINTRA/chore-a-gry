@@ -7,15 +7,21 @@ wait 1.5
 wait 0.5
 shot 01-door-objective
 story goto
-wait 1.2
+until story_mode == act 10
+wait 1.0
 shot 01-door-there
+wait 1.8
+shot 01-door-peer
 until story_n >= 1 60
 # stage tether (go 2)
 wait 0.5
 shot 02-tether-objective
 story goto
-wait 1.2
+until story_mode == act 10
+wait 1.0
 shot 02-tether-there
+wait 1.8
+shot 02-tether-examine
 until story_n >= 2 60
 # stage neighbour (talk 3)
 story goto
@@ -45,22 +51,31 @@ until story_n >= 3 60
 wait 0.5
 shot 04-fire-objective
 story goto
-wait 1.2
+until story_mode == act 10
+wait 1.0
 shot 04-fire-there
+wait 1.8
+shot 04-fire-kindle
 until story_n >= 4 60
 # stage hay (fetch 5)
 wait 0.5
 shot 05-hay-objective
 story goto
-wait 1.2
+until story_mode == act 10
+wait 1.0
 shot 05-hay-there
+wait 1.8
+shot 05-hay-lift
 until story_n >= 5 60
 # stage feed (deliver 6)
 wait 0.5
 shot 06-feed-objective
 story goto
-wait 1.2
+until story_mode == act 10
+wait 1.0
 shot 06-feed-there
+wait 1.8
+shot 06-feed-setdown
 until story_n >= 6 60
 # stage cob (job 7)
 until job == gry 6

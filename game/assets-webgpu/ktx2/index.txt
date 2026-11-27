@@ -87,6 +87,7 @@ prop_signal
 prop_signs
 prop_skip
 prop_stall
+prop_tether
 prop_trolley
 prop_washer
 prop_wheelie
@@ -249,6 +250,8 @@ prop_skip_n
 prop_skip_r
 prop_stall_n
 prop_stall_r
+prop_tether_n
+prop_tether_r
 prop_trolley_n
 prop_trolley_r
 prop_washer_n

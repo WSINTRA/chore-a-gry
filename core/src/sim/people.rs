@@ -267,6 +267,9 @@ pub struct Player {
     /// PLAY-AS HOOK: whom the player is: `None` Ladjo, else one of the story's people with a model
     /// of their own, drawn on the shared rig with the same controls (`Sim::play_as`).
     pub(crate) look: Option<CastId>,
+    /// STORY HOOK: a bale of hay in his arms, taken up by a scene (`act lift`, put down by `act
+    /// setdown`): drawn as a job's is, and he walks with it, no faster.
+    pub(crate) carry: bool,
 }
 
 /// PLAY-AS HOOK: what is kept of Ladjo while the player is somebody else, and given back to him
@@ -449,11 +452,14 @@ impl Sim {
         let (px, pz) = (self.player.x, self.player.z);
         let mut best = None;
         let mut bd = 4.4f32;
+        // (the vehicle a job wants him in counts a step and a half nearer: by the chored trap
+        // with a bike left lying beside it, F takes the trap)
+        let wanted = self.jobs.active.as_ref().and_then(|j| j.car);
         for (i, c) in self.cars.iter().enumerate() {
-            if c.wreck || c.burn >= 0.0 || c.held {
+            if c.wreck || c.burn >= 0.0 || c.held || c.unhitched {
                 continue;
             }
-            let d = (c.x - px).hypot(c.z - pz);
+            let d = (c.x - px).hypot(c.z - pz) - if Some(c.id) == wanted { 1.5 } else { 0.0 };
             if d < bd {
                 bd = d;
                 best = Some(i);

@@ -233,8 +233,13 @@ fn scenes_following_on_put_nothing_out_in_view() {
     let (px, pz) = (sim.player.x, sim.player.z);
     look(&mut sim, (px + 5.0, pz + 5.0), (px + 5.0, pz + 60.0));
     d.update(&mut sim, DT);
-    assert!(d.run.as_ref().unwrap().waiting.is_empty());
     assert!(d.actor_pos(&sim, "maureen").is_some());
+    // (and the cob's cut rope by his stake, once that is behind him too)
+    let (tx, tz, _) = d.mark("tether").unwrap();
+    let (ax, az) = ((px - tx) / (px - tx).hypot(pz - tz), (pz - tz) / (px - tx).hypot(pz - tz));
+    look(&mut sim, (tx + ax * 20.0, tz + az * 20.0), (tx + ax * 80.0, tz + az * 80.0));
+    d.update(&mut sim, DT);
+    assert!(d.run.as_ref().unwrap().waiting.is_empty(), "{:?}", d.run.as_ref().unwrap().waiting);
 }
 
 /// A `put` of someone in view is a walk, finished once out of sight; Maureen needed while still
@@ -1084,7 +1089,8 @@ fn the_homecoming_has_its_bale_its_fire_and_the_cobs_out_in_the_intake() {
     assert!(d.errors.is_empty(), "{:?}", d.errors);
 }
 
-/// 05: the cob is with Maureen's mare while his trap burns, not on his tether by the fire.
+/// 05: the cob is with Maureen's mare while his trap burns, not on his tether by the fire, nor
+/// in the trap's shafts: it stands unhitched, nobody can get up on it, and no horse is by it.
 #[test]
 fn the_cob_is_off_the_green_while_the_trap_burns() {
     let mut sim = Sim::new(20261);
@@ -1092,7 +1098,24 @@ fn the_cob_is_off_the_green_while_the_trap_burns() {
     assert!(d.start(&mut sim, "05-crossing-over", true), "{:?}", d.errors);
     run(&mut d, &mut sim, 0.5);
     assert!(sim.horses.iter().filter(|h| h.spot.home).all(|h| h.away), "the cob is on his tether");
+    assert!(no_horse_by_the_burning_trap(&d, &sim), "05's trap was not put out");
+    // he walks up to it: nothing to get on
+    let t = d.vehicle("cart").and_then(|id| sim.cars.iter().find(|c| c.id == id)).map(|c| c.local(1.4, -0.7)).unwrap();
+    (sim.player.x, sim.player.z) = t;
+    sim.step(&Input::default(), DT);
+    assert_ne!(sim.prompt, "Get on the trap");
     assert!(d.errors.is_empty(), "{:?}", d.errors);
+}
+
+/// 05's trap, if it is out yet: unhitched, and no horse, loose or in shafts, stands by it. True
+/// if it is out.
+fn no_horse_by_the_burning_trap(d: &Director, sim: &Sim) -> bool {
+    let Some(c) = d.vehicle("cart").and_then(|id| sim.cars.iter().find(|c| c.id == id)) else { return false };
+    assert!(c.is_trap() && c.unhitched, "05's trap has a horse in its shafts");
+    let near = |x: f32, z: f32| (x - c.x).hypot(z - c.z) < 8.0;
+    assert!(!sim.horses.iter().any(|h| !h.away && near(h.x, h.z)), "a horse stands by the burning trap");
+    assert!(!sim.cars.iter().any(|o| o.id != c.id && o.is_trap() && !o.unhitched && near(o.x, o.z)), "a horse and trap stands by the burning trap");
+    true
 }
 
 /// Where a take is loudest (seconds), to stand the page's clock there.
@@ -1450,6 +1473,8 @@ fn the_days_before_the_fair_pass_by_sleeping_and_hold_the_scenes_to_their_days()
     live(&mut d, &mut sim, 3.5);
     assert_eq!(d.scene_id(), Some("05-crossing-over"), "{}", d.snapshot());
     assert_eq!(field(&d, "story_day"), "wed");
+    // (reached by playing, the trap is as unhitched as on a jump, once it is out)
+    no_horse_by_the_burning_trap(&d, &sim);
     skip_out(&mut d, &mut sim, "05-crossing-over");
     live(&mut d, &mut sim, 0.5);
     assert_eq!(d.scene_id(), None, "something followed 05 before the fair");
@@ -1664,4 +1689,54 @@ fn sophis_van_is_her_own_and_keeps_to_the_carriageway() {
         }
     }
     assert!(off.is_empty(), "her van off the carriageway: {off:?}");
+}
+
+/// 05's chase: Mallone's two motors come, jumped to as played, and stay on his tail all the way
+/// up to the allotments, in his sight, rather than circling a block out of it (the author saw
+/// none), the dev menu's "no police" on or not. He is driven along the roads at a steady 14 m/s.
+#[test]
+fn the_chase_up_to_the_allotments_has_his_motors_on_his_tail() {
+    let mut sim = Sim::new(20261);
+    let mut d = Director::default();
+    // (as the author played it: the dev menu's "no police" on, which is the police's, not his)
+    sim.dev.no_heat = true;
+    assert!(d.jump(&mut sim, "05-crossing-over", Some("chase"), false), "{:?}", d.errors);
+    run(&mut d, &mut sim, 0.2);
+    let safe = d.mark("safe").unwrap();
+    let n = crate::roads::net();
+    let route = n.route(n.nearest_junction(sim.player.x, sim.player.z), n.nearest_junction(safe.0, safe.1)).unwrap();
+    let mut pts: Vec<(f32, f32)> = vec![(sim.player.x, sim.player.z)];
+    pts.extend(route.iter().map(|k| (n.nodes[*k as usize].x, n.nodes[*k as usize].z)));
+    pts.push((safe.0, safe.1));
+    let (mut seg, mut along, mut t) = (0usize, 0.0f32, 0.0f32);
+    // (the furthest the nearest of them was off him, once they have had a few seconds to come)
+    let (mut most, mut worst) = (0, 0.0f32);
+    while seg + 1 < pts.len() && t < 90.0 && field(&d, "story_stage_id") == "chase" {
+        let (p0, p1) = (pts[seg], pts[seg + 1]);
+        let len = (p1.0 - p0.0).hypot(p1.1 - p0.1).max(0.01);
+        along += 14.0 * DT;
+        if along > len {
+            along -= len;
+            seg += 1;
+            continue;
+        }
+        let h = (p1.0 - p0.0).atan2(p1.1 - p0.1);
+        if let Some(i) = sim.player_car() {
+            let c = &mut sim.cars[i];
+            (c.x, c.z, c.h, c.vx, c.vz) = (p0.0 + (p1.0 - p0.0) * along / len, p0.1 + (p1.1 - p0.1) * along / len, h, h.sin() * 14.0, h.cos() * 14.0);
+        }
+        sim.step(&Input::default(), DT);
+        d.update(&mut sim, DT);
+        t += DT;
+        let (px, pz) = (sim.player.x, sim.player.z);
+        let motors: Vec<f32> = sim.cars.iter().filter(|c| sim.gang.motor(c.id) == 1).map(|c| (c.x - px).hypot(c.z - pz)).collect();
+        most = most.max(motors.len());
+        if t > 8.0 {
+            worst = worst.max(motors.iter().copied().fold(f32::MAX, f32::min));
+        }
+    }
+    assert!(t > 20.0, "the drive was over in {t} s");
+    assert_eq!(most, 2, "two of his motors came");
+    assert!(worst < 40.0, "the nearest of them fell {worst:.0} m behind him");
+    assert!(d.errors.is_empty(), "{:?}", d.errors);
 }

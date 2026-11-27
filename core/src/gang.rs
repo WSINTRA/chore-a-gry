@@ -322,14 +322,14 @@ impl Gang {
     }
 
     /// His motors all well off and getting no nearer (`lost`) or not: whether it is time to call
-    /// one back (after 12 s lost).
+    /// one back (after 12 s lost; a story's chase, which lasts a short drive, after 4 s).
     fn lost(&mut self, lost: bool, dt: f32) -> bool {
         if !lost {
             self.lost_t = 0.0;
             return false;
         }
         self.lost_t += dt;
-        if self.lost_t > 12.0 {
+        if self.lost_t > if self.forced.is_some() { 4.0 } else { 12.0 } {
             self.lost_t = 0.0;
             return true;
         }
@@ -482,10 +482,13 @@ impl Sim {
                 self.gang_send_lad(on, lvl);
             }
         }
-        // a motor that has lost its way in the estates is called back and another sent
+        // a motor that has lost its way in the estates is called back and another sent (in a
+        // story's chase, one left behind out of the picture: a fresh one comes up behind him, so
+        // that they are on his tail for the short drive the chase lasts, not circling a block)
         let cars = self.gang_cars();
-        let far = cars.iter().map(|i| (*i, (self.cars[*i].x - px).hypot(self.cars[*i].z - pz))).max_by(|a, b| a.1.total_cmp(&b.1));
-        let lost = far.is_some_and(|f| f.1 > 70.0) && cars.iter().all(|i| (self.cars[*i].x - px).hypot(self.cars[*i].z - pz) > 50.0);
+        let forced = self.gang.forced.is_some();
+        let far = cars.iter().map(|i| (*i, (self.cars[*i].x - px).hypot(self.cars[*i].z - pz))).filter(|f| !forced || !self.in_sight(self.cars[f.0].x, self.cars[f.0].z, 3.0)).max_by(|a, b| a.1.total_cmp(&b.1));
+        let lost = if forced { far.is_some_and(|f| f.1 > 60.0) } else { far.is_some_and(|f| f.1 > 70.0) && cars.iter().all(|i| (self.cars[*i].x - px).hypot(self.cars[*i].z - pz) > 50.0) };
         if self.gang.lost(lost, dt) {
             if let Some((i, _)) = far {
                 self.cars[i].dead = true;
@@ -621,17 +624,21 @@ impl Sim {
         let (px, pz) = (self.player.x, self.player.z);
         let n = crate::roads::net();
         let mut cand: Vec<u32> = vec![];
-        // a story's chase starts close by; otherwise they come from further off
-        let near0 = if self.gang.forced.is_some() { 45.0 } else { 70.0 };
-        n.nodes_near(px, pz, 200.0, |k| {
+        // a story's chase starts close by, behind him; otherwise they come from further off
+        let forced = self.gang.forced.is_some();
+        let (near0, far0) = if forced { (30.0, 120.0) } else { (70.0, 200.0) };
+        n.nodes_near(px, pz, far0, |k| {
             let nd = &n.nodes[k as usize];
             let d = (nd.x - px).hypot(nd.z - pz);
-            if (near0..=200.0).contains(&d) && neighbors(k as i32, 0).1 > 0 && nd.out.iter().any(|o| n.edges[o.0 as usize].class.traffic()) {
+            if (near0..=far0).contains(&d) && neighbors(k as i32, 0).1 > 0 && nd.out.iter().any(|o| n.edges[o.0 as usize].class.traffic()) {
                 cand.push(k);
             }
         });
         let mut pick = None;
-        for attempt in 0..14 {
+        if forced {
+            pick = self.gang_chase_start(&cand);
+        }
+        for attempt in 0..if pick.is_some() { 0 } else { 14 } {
             if cand.is_empty() {
                 break;
             }
@@ -670,6 +677,32 @@ impl Sim {
         c.vz = hd.cos() * 12.0;
         c.ai = Some(ai);
         self.gang.set_motor(id, 1);
+    }
+
+    /// A story's chase: the junction a motor sets off from, of `cand`: the one most nearly
+    /// behind him (the way he is going, or facing), with nothing parked on it, where the camera
+    /// is not looking (it comes up after him, not out of thin air in front of him). None if no
+    /// junction will do.
+    fn gang_chase_start(&self, cand: &[u32]) -> Option<i32> {
+        let (px, pz) = (self.player.x, self.player.z);
+        let (vx, vz) = (self.player.vx, self.player.vz);
+        let sp = vx.hypot(vz);
+        let h = self.player_car().map_or(self.player.heading, |i| self.cars[i].h);
+        let (fx, fz) = if sp > 2.0 { (vx / sp, vz / sp) } else { (h.sin(), h.cos()) };
+        let mut best: Option<(f32, i32)> = None;
+        for &k in cand {
+            let (x, z) = node_pos(k as i32, 0);
+            if self.cars.iter().any(|c| !c.asleep && (c.x - x).abs() < 10.0 && (c.z - z).abs() < 10.0) || !self.world.cells.contains_key(&cell_of(x, z)) || self.in_sight(x, z, 3.0) {
+                continue;
+            }
+            let d = (x - px).hypot(z - pz).max(0.1);
+            // behind him first, then nearer
+            let score = ((x - px) * fx + (z - pz) * fz) / d + d / 240.0;
+            if best.is_none_or(|b| score < b.0) {
+                best = Some((score, k as i32));
+            }
+        }
+        best.map(|b| b.1)
     }
 
     /// GANG HOOK (`car_ai`, close to the player and in sight of him): one of Mallone's motors

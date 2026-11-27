@@ -73,8 +73,9 @@ pub enum Fx {
     Explosion { p: V3, size: f32 },
     Smoke { p: V3, dark: bool },
     Fire { p: V3 },
-    /// A small flame: a camp fire in its hearth (`story` `burn ... low`).
-    Hearth { p: V3 },
+    /// A small flame: a camp fire in its hearth (`story` `burn ... low`, `act kindle`), `k` how
+    /// far it has taken, 0..1 (a fire just catching is a flicker of small tongues and little light).
+    Hearth { p: V3, k: f32 },
     Spark { p: V3 },
     Blood { p: V3 },
     Tracer { a: V3, b: V3, cop: bool },
@@ -240,6 +241,7 @@ impl Sim {
                 perf: Default::default(),
                 moves: Default::default(),
                 look: None,
+                carry: false,
             },
             cars: vec![],
             humans: vec![],
@@ -767,7 +769,7 @@ impl Sim {
                 }
             } else if self.player.board.is_none() {
                 let (px, pz) = (self.player.x, self.player.z);
-                let near = self.cars.iter().enumerate().filter(|(_, c)| !c.wreck && c.burn < 0.0).map(|(i, c)| ((c.x - px).hypot(c.z - pz), c.kind, i)).filter(|c| c.0 < 4.4).min_by(|a, b| a.0.total_cmp(&b.0));
+                let near = self.cars.iter().enumerate().filter(|(_, c)| !c.wreck && c.burn < 0.0 && !c.unhitched).map(|(i, c)| ((c.x - px).hypot(c.z - pz), c.kind, i)).filter(|c| c.0 < 4.4).min_by(|a, b| a.0.total_cmp(&b.0));
                 if let Some((_, kind, i)) = near {
                     self.prompt = match kind {
                         // RIDE HOOK: somebody else's trap, with them on it: a ride, not a theft

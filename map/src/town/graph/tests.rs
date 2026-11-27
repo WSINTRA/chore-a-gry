@@ -431,7 +431,7 @@ const GOLDEN: &[(&str, &str, u64)] = &[
     ("the green", "areas",
         0x53080fe8df2a16d7),
     ("the green", "site camp",
-        0xb60a06026b7b0bae),
+        0x9f4ab90b99550cfd),
     ("the green", "far",
         0x7ad83b1494af0d34),
     ("high street", "ground",

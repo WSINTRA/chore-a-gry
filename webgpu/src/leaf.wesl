@@ -23,7 +23,8 @@ import bevy_pbr::render::{
 import bevy_pbr::render::pbr_functions::visibility_range_dither;
 
 struct Leaf {
-    // x: time, y: time of the frame before, z: strength of the wind (0 still, 1 a breeze),
+    // x, y: unused (the wind's time is Bevy's `globals.time`, so that the material is not
+    // changed every frame), z: strength of the wind (0 still, 1 a breeze),
     // w: how much light comes through a leaf towards the eye
     params: vec4<f32>,
     // xy: the way the wind blows (x, z), z and w: grass sinks into the ground between these
@@ -64,14 +65,14 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
 @if(VERTEX_COLORS) {
     // grass: the tip leans and shivers, the root holds; far tufts sink away
     let hold = vertex.color.r * vertex.color.r;
-    world = vec4<f32>(world.xyz + wind_push(world.xyz, leaf.params.x + vertex.color.g * 3.0, hold * 1.6, 0.03), 1.0);
+    world = vec4<f32>(world.xyz + wind_push(world.xyz, view_bindings::globals.time + vertex.color.g * 3.0, hold * 1.6, 0.03), 1.0);
     let far = distance(world.xz, view_bindings::view.world_position.xz);
     let sink = smoothstep(leaf.wind.z, leaf.wind.w, far + vertex.color.g * 6.0);
     world.y -= vertex.color.r * vertex.color.b * sink;
 } @else {
 @if(VERTEX_UVS_A) {
     let is_leaf = step(vertex.uv.y, 0.5);
-    world = vec4<f32>(world.xyz + wind_push(world.xyz, leaf.params.x, is_leaf, 0.022), 1.0);
+    world = vec4<f32>(world.xyz + wind_push(world.xyz, view_bindings::globals.time, is_leaf, 0.022), 1.0);
 }
 }
     out.world_position = world;

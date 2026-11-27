@@ -97,13 +97,18 @@ in it; the 1% lows, frames over 33/50/100 ms, and with `--profile` (a build with
 own. The game steps by the wall clock as in play (`&step=real` in the page's address; `--fixed`
 keeps the harness's 1/60 s a frame). `--overlay` puts the frame-time overlay up (below) and keeps
 its hitches and their causes. Writes `out/gpu/drive/<tag>.json`, `.svg` (frame times along the
-drive) and `.cpuprofile`; `--analyse <tag>` attributes a saved run again.
+drive) and `.cpuprofile`; `--analyse <tag>` attributes a saved run again. Every run also takes a
+census of GPU buffers (PF19): buffers made a second and a frame's upload (`churn`), the buffers
+made and the writes grouped by the buffer's label, size and usage (rates a second, the top
+fifteen printed, sixty in the JSON's `census`), and how many were `destroy`ed; with `--stacks` (on
+a build with symbols, `--pkg`) the JSON keeps the call stacks of the first two of each group,
+which name the Bevy system or material that made them.
 
 The frame-time overlay: `?perf=1` in the page's address, or the key left of 1 (` or §; with
 Shift, the counts start again), in play or under the harness (`hwTest.perf(true)`; it is never up
 in a run that does not ask). It shows the frame rate now, the mean and the 1% low, the worst frame
 of the last 10 s, the last 300 frame times with lines at 33 and 50 ms, the frames over 50 and 100
-ms, and what the last of those was doing: a far-map rebuild, tiles built, a GPU upload or new GPU
+ms, and what the last of those was doing: far-map chunks made, tiles built, a GPU upload or new GPU
 buffers, else the game's own frame or what was outside it (`executor-wasm/main.js`, `perf`; the
 core's part is `core/src/app/perf.rs`). Down, it costs nothing: no loop, no element, no timing.
 

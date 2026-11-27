@@ -249,6 +249,12 @@ pub struct Render {
     rider: Option<(Look, HumanGfx)>,
     /// the bale in the player's arms
     bale: H,
+    /// STORY HOOK: where the player's hands were as he was posed this frame (left, right) and how
+    /// far what he reached for is in his right hand (`gesture::Body::hold`): a tether's rope
+    /// taken up (`act.rs`)
+    player_hands: Option<([V3; 2], f32)>,
+    /// the tethers' ropes: by prop, the rope's pieces and its cut end
+    ropes: HashMap<u32, (Vec<H>, H)>,
     /// job markers: the whole thing and the beacon that turns in it
     markers: HashMap<u32, (H, H)>,
     beacon_surf: Mesh,
@@ -333,6 +339,17 @@ fn model_surfs(m: PropModel, color: u32) -> Surfs {
         .collect()
 }
 
+/// One part of a prop's model (its own origin kept: the part is built about it).
+fn model_part_surfs(m: PropModel, name: &str) -> Surfs {
+    let t = meshgen::prop_tex(m);
+    meshgen::prop_models(m).iter().filter(|part| part.name == name).map(|part| (part.geo.clone().build(), Mat::Tex(t))).collect()
+}
+
+/// A tether's rope pieces as built (assets/props.py `tether`): `rope` this long along +z, and the
+/// cut end `rope_end` this long, its cut face at the far end.
+const ROPE_PIECE: f32 = 0.2;
+const ROPE_END_LEN: f32 = 0.05;
+
 fn glow_surface(color: u32, f: impl FnOnce(&mut Geo)) -> Mesh {
     let mut g = Geo::default();
     g.uv_fix = Some(crate::meshgen::pal_uv(color));
@@ -388,8 +405,8 @@ impl Render {
         let ps = person_surf(meshgen::player_models(), meshgen::player_bones(), mats.tex[crate::tex::T_PLAYER], held);
         let player = build_human(scene, &ps, 1.0);
         let bale = mesh_node(scene, model_surfs(PropModel::Bale, 0), true);
-        scene.node(bale).set_position(v3(0.0, 1.13, 0.37)).set_rotation(rot_x(0.12)).set_scale(v3(0.86, 0.86, 0.86)).set_visibility(false);
-        scene.link(bale, player.body);
+        scene.node(bale).set_position(v3(0.0, 0.55, 0.31)).set_visibility(false);
+        scene.link(bale, player.root);
         // job markers: the beacon in one glowing colour, and a soft column of light over it
         let beacon_surf = {
             let mut g = Geo::default();
@@ -485,6 +502,8 @@ impl Render {
             gun_surf,
             rider: None,
             bale,
+            player_hands: None,
+            ropes: HashMap::new(),
             markers: HashMap::new(),
             beacon_surf,
             beam_surf,
@@ -547,8 +566,44 @@ impl Render {
                 PropKind::Butt => parts_surfaces(mats, crate::models::butt_parts()),
                 PropKind::Patrin => parts_surfaces(mats, crate::models::patrin_parts()),
                 PropKind::Campfire => parts_surfaces(mats, crate::models::campfire_parts()),
+                // (the stake is the town's, by his cob's spot on The Green: the prop is the rope
+                // knotted to it, `sync_rope`)
+                PropKind::Tether => vec![],
             })
             .clone()
+    }
+
+    /// STORY HOOK: a tether's rope, from the knot at its stake's ring to its cut end: lying in the
+    /// grass, or taken up in the player's right hand as he examines it (`act::rope_points`,
+    /// `gesture::Body::hold`). Pieces of rope (assets/props.py `tether` part `rope`, 0.2 m along
+    /// +z) laid end to end through the points, the cut end (`rope_end`) on the last.
+    fn sync_rope(&mut self, scene: &mut Scene, pr: &crate::sim::Prop) {
+        let n = crate::act::ROPE_POINTS - 1;
+        if !self.ropes.contains_key(&pr.id) {
+            let piece = model_part_surfs(PropModel::Tether, "rope");
+            let end = model_part_surfs(PropModel::Tether, "rope_end");
+            let pieces = (0..n).map(|_| mesh_node(scene, piece.clone(), true)).collect();
+            let end = mesh_node(scene, end, true);
+            self.ropes.insert(pr.id, (pieces, end));
+        }
+        let y0 = surface_y(pr.x, pr.z);
+        // (his hand, if he is at this rope and has it)
+        let hand = self.player_hands.filter(|(h, held)| *held > 0.0 && (h[1].x - pr.x).hypot(h[1].z - pr.z) < crate::act::ROPE_LEN + 0.6);
+        let pts = crate::act::rope_points((pr.x, pr.z), y0, pr.yaw, hand.map(|h| h.0[1]), hand.map_or(0.0, |h| h.1), surface_y);
+        let (pieces, end) = &self.ropes[&pr.id];
+        for (k, h) in pieces.iter().enumerate() {
+            let (a, b) = (pts[k], pts[k + 1]);
+            // (the last piece stops where the cut end begins)
+            let b = if k + 1 == n { b - (b - a).normalize() * ROPE_END_LEN } else { b };
+            let d = b - a;
+            let len = d.norm().max(1e-4);
+            let q = UnitQuaternion::rotation_between(&Vector3::z(), &(d / len)).unwrap_or_else(UnitQuaternion::identity);
+            scene.node(*h).set_position(a).set_rotation(q).set_scale(v3(1.0, 1.0, len / ROPE_PIECE));
+        }
+        let (a, b) = (pts[n - 1], pts[n]);
+        let dir = (b - a).try_normalize(1e-5).unwrap_or(Vector3::z());
+        let q = UnitQuaternion::rotation_between(&Vector3::z(), &dir).unwrap_or_else(UnitQuaternion::identity);
+        scene.node(*end).set_position(b - dir * ROPE_END_LEN).set_rotation(q);
     }
 
     /// A job marker: the beacon on the ground, a ring round the place to stop in (lying on the
@@ -608,10 +663,10 @@ impl Render {
         }
     }
 
-    /// The far map's tile (`far::FAR_TILE` cells square) it was last built round: a change is a
-    /// rebuild (the frame-time overlay's cause, `app/perf.rs`).
-    pub(crate) fn far_tile(&self) -> Option<(i32, i32)> {
-        self.far.tile
+    /// How many chunks of the far map have been made so far: a frame that made any is named by
+    /// the frame-time overlay (`app/perf.rs`).
+    pub(crate) fn far_made(&self) -> u32 {
+        self.far.made
     }
 
     /// How far the far map reaches, cells each way (`App::set_far_reach`).
@@ -718,11 +773,20 @@ impl Render {
             let lift = if pr.state == 0 { 0.0 } else { -r * 0.6 + r * 0.6 * pr.tumble.sin().abs() + 0.02 };
             let y = if pr.state == 0 { surface_y(pr.x, pr.z) } else { pr.y + lift };
             set(scene, self.props[&pr.id], v3(pr.x, y, pr.z), rot_y(pr.yaw) * rot_x(pr.tumble));
+            if pr.kind == PropKind::Tether {
+                self.sync_rope(scene, pr);
+            }
         }
         let gone: Vec<u32> = self.props.keys().filter(|k| !seen.contains(k)).copied().collect();
         for k in gone {
             if let Some(h) = self.props.remove(&k) {
                 scene.remove(h);
+            }
+            if let Some((pieces, end)) = self.ropes.remove(&k) {
+                for h in pieces {
+                    scene.remove(h);
+                }
+                scene.remove(end);
             }
         }
     }
@@ -1289,7 +1353,9 @@ mod tests {
         let mut scene = Scene::new();
         let mut r = Render::new(&mut scene);
         r.sync(&mut scene, &mut s, 1.0 / 60.0);
-        assert!(r.far.nodes[..3].iter().all(|n| n.is_some()), "ground, buildings and far trees are there from the first frame");
+        // (the chunks out at sea, east of the town, have nothing)
+        assert!(r.far.chunks.len() >= 36 && r.far.chunks.values().filter(|c| c.nodes[0].is_some()).count() >= 20, "ground and buildings are there from the first frame");
+        assert!(r.far.chunks.values().filter(|c| c.nodes[2].is_some()).count() >= 20, "and far trees");
         assert!(r.far.cells.len() > 1000);
         // a stand-in box never rises above the buildings it stands in for: the tallest point of
         // each tile's stand-in against the tile's own solid things, over the town's districts
@@ -1307,7 +1373,8 @@ mod tests {
     }
 
     /// A shorter far map (the client's `low` and `medium` presets, `App::set_far_reach`): built
-    /// again on the next frame to the new square, its cells beyond it let go, and back to the
+    /// again to the new square from the next frame, a few chunks a frame like any re-centring
+    /// (the old square drawn until the new is whole), its cells beyond it let go, and back to the
     /// full square when asked; out of range is held to what the near trees need and `FAR_R`.
     #[test]
     fn the_far_map_reaches_as_far_as_asked() {
@@ -1316,9 +1383,25 @@ mod tests {
         let mut r = Render::new(&mut scene);
         r.sync(&mut scene, &mut s, 1.0 / 60.0);
         let (full, builds) = (r.far.cells.len(), r.far.builds);
+        let area = |r: &Render| r.far.chunks.values().map(|c| ((c.rect[2] - c.rect[0]) * (c.rect[3] - c.rect[1])) as usize).sum::<usize>();
+        // frames until the new square is drawn
+        let settle = |r: &mut Render, scene: &mut Scene, s: &mut Sim| {
+            let before = area(r);
+            let mut frames = 0;
+            loop {
+                r.sync(scene, s, 1.0 / 60.0);
+                frames += 1;
+                if r.far.todo.is_empty() && r.far.next.is_empty() {
+                    return frames;
+                }
+                assert_eq!(area(r), before, "the old square is drawn whole until the new is made");
+            }
+        };
         r.set_far_reach(16);
-        r.sync(&mut scene, &mut s, 1.0 / 60.0);
-        assert_eq!(r.far.builds, builds + 1, "built again at once");
+        // (the chunks inside the smaller square are kept: only those cut by its edge are made)
+        settle(&mut r, &mut scene, &mut s);
+        assert_eq!(r.far.builds, builds + 1, "built again");
+        assert_eq!(area(&r), 32 * 32);
         let short = r.far.cells.len();
         // (a square of 2 × 16 kept, and `FAR_TILE` round it, against 2 × 24 and the same)
         assert!(short < full * 8 / 10, "{short} cells kept of {full}");
@@ -1327,7 +1410,8 @@ mod tests {
         assert_eq!(r.far.builds, builds + 1, "the same reach again builds nothing");
         r.set_far_reach(100);
         assert_eq!(r.far.far_r(), far::FAR_R);
-        r.sync(&mut scene, &mut s, 1.0 / 60.0);
+        assert!(settle(&mut r, &mut scene, &mut s) > 1, "a few chunks a frame, not all at once");
+        assert_eq!(area(&r), 48 * 48);
         assert!(r.far.cells.len() >= full, "the full square again");
         r.set_far_reach(1);
         assert!(r.far.far_r() > far::FAR_NEAR);
@@ -1348,14 +1432,14 @@ mod tests {
         s.player.x = 176.0;
         s.player.z = -440.0;
         r.sync(&mut scene, &mut s, 1.0 / 60.0);
-        assert!(r.far.nodes[7].is_some() && r.far.nodes[8].is_some(), "from the pier the hill's ground and rock are drawn");
+        assert!(r.far.sky[0].is_some() && r.far.sky[1].is_some(), "from the pier the hill's ground and rock are drawn");
         let mut scene = Scene::new();
         let mut r = Render::new(&mut scene);
         let mut s = Sim::new(27);
         s.player.x = -1900.0;
         s.player.z = 200.0;
         r.sync(&mut scene, &mut s, 1.0 / 60.0);
-        assert!(r.far.nodes[7].is_none() && r.far.nodes[8].is_none(), "on the hill its tiles are the square's, not drawn again");
+        assert!(r.far.sky[0].is_none() && r.far.sky[1].is_none(), "on the hill its tiles are the square's, not drawn again");
         let n = crate::roads::net();
         let power = n.layout.places.iter().find(|p| p.kind == "power").expect("a power station");
         let with = crate::town::skyline_of(n, &["football", "power"]);

@@ -1,0 +1,81 @@
+# Scene 02's actions (docs/story/actions.md) close up and at play's distance: up the wagon's steps, the cut tether, lighting the fire, the bale lifted, carried and put down by the mare, who eats
+story reset
+story start 02-the-green
+until story_scene == 02-the-green 10
+time 11
+wait 1.5
+# the door: up the steps, a look in
+story goto
+until story_mode == act 10
+wait 1.2
+burst door-play 4 0.7
+orbit 120 3.2 1.5 1.1
+burst door-close 3 0.6
+orbit off
+until story_n >= 1 20
+# the tether: down by the rope's cut end, taken up, turned over, a look off
+wait 0.5
+story goto
+until story_mode == act 10
+wait 0.8
+shot tether-play-walk
+orbit 70 2.4 1.2 0.6
+burst tether-close 8 0.55
+orbit off
+until story_n >= 2 20
+# Maureen: her arms folded, then explaining (the Gazette), a shrug (they didn't print that bit)
+story goto
+until story_control == true 10
+wait 1.5
+shot maureen-fold
+story next
+wait 0.6
+story next
+wait 0.6
+story next
+wait 0.8
+burst maureen-explain 2 0.6
+orbit 140 3.6 1.6 1.2
+shot maureen-explain-wide
+orbit off
+story next
+wait 0.6
+story next
+wait 0.4
+burst maureen-shrug 2 0.4
+orbit 140 3.6 1.6 1.2
+shot maureen-shrug-wide
+orbit off
+story skip
+until story_n >= 3 20
+# the fire: knelt, sticks, the match, the blow, the fire taking
+wait 0.5
+story goto
+until story_mode == act 10
+wait 1.2
+burst fire-play 3 0.8
+orbit 60 2.2 1.2 0.5
+burst fire-close 8 0.6
+orbit off
+until story_n >= 4 20
+wait 2
+shot fire-lit
+# the bale: lifted, carried, put down, the mare at it
+wait 0.5
+story goto
+until story_mode == act 10
+wait 0.8
+orbit 80 2.6 1.3 0.6
+burst lift-close 5 0.45
+orbit off
+until story_n >= 5 20
+story goto
+until story_mode == act 10
+wait 0.6
+orbit 70 2.8 1.3 0.6
+burst setdown-close 5 0.45
+orbit off
+until story_n >= 6 20
+wait 4
+shot mare-eats
+expect story_errors == 0

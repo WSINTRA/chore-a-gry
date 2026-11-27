@@ -1,0 +1,387 @@
+//! A stage's action (`act <action> <mark>`, docs/story/actions.md): when he has got where the
+//! stage wanted him, the controls are the scene's while he walks the last step to where the
+//! thing is done from, turns to it and does it (a gesture of the whole body, `gesture.rs`), the
+//! camera drawing in a little; Space skips it. What it leaves (a fire lit, a bale carried or put
+//! down) is done at its moment, or at once when it is skipped. And the fires lit so kept going
+//! from then on, over the scene's end and a reload (`kept_fires`).
+use super::*;
+use crate::gesture::{action_reach, EXAMINE, KINDLE, KINDLE_CATCH, LIFT, LIFT_GRAB, PEER, SETDOWN, SETDOWN_LET};
+use crate::math::V3;
+use crate::world::PropKind;
+
+/// An action under way.
+#[derive(Clone, Debug)]
+pub(super) struct ActRun {
+    /// The gesture (`gesture::EXAMINE` ...), and the mark it is done at.
+    pub(super) g: u8,
+    mark: String,
+    /// The point it is done at (a rope's end, a fire's middle, a bale's), where he stands to do
+    /// it and the way he faces.
+    at: (f32, f32),
+    stand: (f32, f32),
+    heading: f32,
+    /// Seconds into the gesture; below zero while he walks the last step and turns.
+    pub(super) t: f32,
+    walked: f32,
+    /// Where he is on the way there: kept here, not taken back from the simulation, which would
+    /// push him off the thing (a bale, the wagon's side) every frame.
+    pos: Option<(f32, f32)>,
+    /// His speed on the way, m/s (likewise his own: the simulation stops him every frame).
+    v: f32,
+    /// What it leaves has been done (the fire lit, the bale taken up or put down).
+    left: bool,
+    /// The camera as play had it when the action began (its eye and what it looked at), eased
+    /// from.
+    cam0: Option<([f32; 3], [f32; 3])>,
+    cam_k: f32,
+}
+
+/// How fast he walks the last step, m/s.
+const STEP_V: f32 = 1.2;
+
+/// Flags of the fires lit by `kindle`, kept going: `lit:<scene>:<mark>`.
+const LIT: &str = "lit:";
+
+impl Director {
+    /// He has got where the stage wanted him: the action begins (`Phase::Act`).
+    pub(super) fn act_begin(&mut self, sim: &mut Sim, st: &StageDef) -> Option<Phase> {
+        let (action, mark, _) = st.act.as_ref()?;
+        let g = gesture_code(action);
+        let (tx, tz, _) = self.mark(mark)?;
+        // where it is done from: along a tether's rope, square on to a bale's side, or from the
+        // side the stage brought him to it (its own mark), else from where he is
+        let prop = sim.props.iter().filter(|p| (p.x - tx).hypot(p.z - tz) < 0.8).min_by(|a, b| (a.x - tx).hypot(a.z - tz).total_cmp(&(b.x - tx).hypot(b.z - tz)));
+        let (px, pz) = (sim.player.x, sim.player.z);
+        let unit = |x: f32, z: f32| {
+            let l = x.hypot(z);
+            if l > 1e-3 { Some((x / l, z / l)) } else { None }
+        };
+        let (at, u) = match prop.map(|p| (p.kind, p.x, p.z, p.yaw)) {
+            Some((PropKind::Tether, x, z, yaw)) if g == EXAMINE => (crate::act::tether_end(x, z, yaw), crate::act::rope_dir(yaw)),
+            Some((PropKind::Bale, x, z, yaw)) if g == LIFT => {
+                // (its length is across him: he comes at it from the side he is on)
+                let n = (yaw.sin(), yaw.cos());
+                let s = if (px - x) * n.0 + (pz - z) * n.1 >= 0.0 { 1.0 } else { -1.0 };
+                ((x, z), (n.0 * s, n.1 * s))
+            }
+            _ => {
+                let own = match &st.verb {
+                    Verb::Go { mark, .. } | Verb::Fetch { mark, .. } | Verb::Deliver { mark, .. } => self.mark(mark).map(|m| (m.0, m.1)),
+                    _ => None,
+                };
+                let u = own.and_then(|(mx, mz)| unit(mx - tx, mz - tz).filter(|_| (mx - tx).hypot(mz - tz) > 0.5)).or_else(|| unit(px - tx, pz - tz)).unwrap_or((0.0, 1.0));
+                ((tx, tz), u)
+            }
+        };
+        let heading = (-u.0).atan2(-u.1);
+        // the thing is this far ahead of his feet, and (`examine`'s rope end, in his right hand)
+        // a little to his right
+        let (ox, oz) = match g {
+            EXAMINE => (-0.12, action_reach(g)),
+            PEER => (0.0, 1.40),
+            _ => (0.0, action_reach(g)),
+        };
+        let (f, left) = ((heading.sin(), heading.cos()), (heading.cos(), -heading.sin()));
+        let stand = (at.0 - f.0 * oz - left.0 * ox, at.1 - f.1 * oz - left.1 * ox);
+        let cam0 = Some(([sim.cam.pos.x, sim.cam.pos.y, sim.cam.pos.z], [sim.cam.target.x, sim.cam.target.y, sim.cam.target.z]));
+        // (not walking off anywhere now)
+        if sim.player.car.is_none() {
+            sim.player.moves.vx = 0.0;
+            sim.player.moves.vz = 0.0;
+        }
+        Some(Phase::Act(Box::new(ActRun { g, mark: mark.clone(), at, stand, heading, t: -1.0, walked: 0.0, pos: None, v: sim.player.speed.min(4.5), left: false, cam0, cam_k: 0.0 })))
+    }
+
+    /// One frame of an action: the last step, the turn, the gesture, what it leaves; skipped,
+    /// all of it at once.
+    pub(super) fn tick_act(&mut self, sim: &mut Sim, mut a: Box<ActRun>, dt: f32) -> (Phase, bool) {
+        self.control = true;
+        if self.skip_key {
+            self.act_finish(sim, &mut a);
+            return (Phase::Act(a), true);
+        }
+        // (on a trap or in a motor: down first)
+        if sim.player.car.is_some() {
+            sim.exit_car();
+            return (Phase::Act(a), false);
+        }
+        if sim.player.board.is_some() || sim.player.rag.is_some() || sim.player.dead {
+            return (Phase::Act(a), false);
+        }
+        let len = crate::gesture::once(a.g).unwrap_or(3.0);
+        let p = &mut sim.player;
+        p.moves.vx = 0.0;
+        p.moves.vz = 0.0;
+        if a.t < 0.0 {
+            // the last step: slowing into it, and turning to it
+            a.walked += dt;
+            let (x, z) = *a.pos.get_or_insert((p.x, p.z));
+            (p.x, p.z) = (x, z);
+            let (dx, dz) = (a.stand.0 - p.x, a.stand.1 - p.z);
+            let d = dx.hypot(dz);
+            if d > 0.03 && a.walked < 8.0 {
+                let want = (STEP_V).min(0.3 + d * 1.8);
+                let v = a.v + (want - a.v).clamp(-4.0 * dt, 3.0 * dt);
+                a.v = v;
+                let step = (v * dt).min(d);
+                p.x += dx / d * step;
+                p.z += dz / d * step;
+                a.pos = Some((p.x, p.z));
+                // (facing where he walks, and the thing as he comes up to it)
+                let walk_h = dx.atan2(dz);
+                let k = smooth(d, 0.15, 0.6);
+                let face = lerp_angle(a.heading, walk_h, k);
+                p.heading = lerp_angle(p.heading, face, (7.0 * dt).min(1.0));
+                p.speed = v;
+                p.phase += v * dt * gait_rate(v);
+            } else {
+                if a.walked >= 8.0 || d <= 0.03 {
+                    p.x = a.stand.0;
+                    p.z = a.stand.1;
+                    a.pos = Some(a.stand);
+                }
+                p.speed = 0.0;
+                let err = wrap(a.heading - p.heading);
+                p.heading = lerp_angle(p.heading, a.heading, (6.0 * dt).min(1.0));
+                if err.abs() < 0.07 {
+                    p.heading = a.heading;
+                    a.t = 0.0;
+                    self.act_gesture(Some(a.g), 0.0);
+                }
+            }
+            p.y = ground_y(p.x, p.z);
+        } else {
+            a.t += dt;
+            p.speed = 0.0;
+            p.heading = a.heading;
+            p.x = a.stand.0;
+            p.z = a.stand.1;
+            p.y = ground_y(p.x, p.z);
+            self.act_gesture(Some(a.g), a.t);
+            self.act_moments(sim, &mut a, dt);
+        }
+        self.act_camera(sim, &mut a, dt);
+        if a.t >= len {
+            self.act_finish(sim, &mut a);
+            return (Phase::Act(a), true);
+        }
+        (Phase::Act(a), false)
+    }
+
+    /// Ladjo's gesture is the action's (or, `None`, his own again).
+    fn act_gesture(&mut self, g: Option<u8>, t: f32) {
+        let Some(run) = self.run.as_mut() else { return };
+        match g {
+            Some(g) => {
+                run.ladjo.gesture = g;
+                run.ladjo.gesture_t = t;
+                run.ladjo.line_g = false;
+                // (his head is the action's: he looks at what he is doing)
+                run.ladjo.look = Some("ahead".into());
+            }
+            None => {
+                run.ladjo.gesture = run.ladjo.base;
+                run.ladjo.gesture_t = 10.0;
+                run.ladjo.look = None;
+            }
+        }
+    }
+
+    /// The moments of an action: the match struck and the fire catching, the bale off the
+    /// ground and on it, and their sounds.
+    fn act_moments(&mut self, sim: &mut Sim, a: &mut ActRun, dt: f32) {
+        let (t0, t) = (a.t - dt, a.t);
+        let at = |m: f32| t0 < m && t >= m;
+        match a.g {
+            KINDLE => {
+                if at(2.84) {
+                    sim.fx.push(Fx::Sound { name: "strike", vol: 0.7 });
+                }
+                if at(4.62) {
+                    sim.fx.push(Fx::Sound { name: "blow", vol: 0.5 });
+                }
+                // a wisp off the match as it goes in
+                if at(3.55) {
+                    let y = ground_y(a.at.0, a.at.1);
+                    sim.fx.push(Fx::Smoke { p: crate::math::v3(a.at.0, y + 0.25, a.at.1), dark: false });
+                }
+                if t >= KINDLE_CATCH && !a.left {
+                    self.act_leave(sim, a);
+                }
+            }
+            LIFT if t >= LIFT_GRAB && !a.left => self.act_leave(sim, a),
+            SETDOWN if t >= SETDOWN_LET && !a.left => self.act_leave(sim, a),
+            _ => {}
+        }
+    }
+
+    /// What the action leaves: the fire lit (and kept going), the bale in his arms, the bale on
+    /// the ground (a tethered horse by it goes to it and eats).
+    fn act_leave(&mut self, sim: &mut Sim, a: &mut ActRun) {
+        a.left = true;
+        match a.g {
+            KINDLE => {
+                let flag = lit_flag(self.scene_id().unwrap_or_default(), &a.mark);
+                self.st.flags.insert(flag.clone());
+                self.lit.retain(|f| f.0 != flag);
+                self.lit.push((flag, a.at.0, a.at.1, self.time));
+            }
+            LIFT => {
+                // the bale on the mark goes up in his arms
+                let (x, z) = a.at;
+                if let Some(i) = sim.props.iter().position(|p| p.kind == PropKind::Bale && (p.x - x).hypot(p.z - z) < 1.2) {
+                    let id = sim.props.remove(i).id;
+                    if let Some(run) = self.run.as_mut() {
+                        run.props.retain(|p| *p != id);
+                    }
+                }
+                sim.player.carry = true;
+                sim.fx.push(Fx::Sound { name: "step", vol: 0.6 });
+            }
+            SETDOWN => {
+                sim.player.carry = false;
+                let (x, z) = a.at;
+                let id = sim.id();
+                sim.props.push(crate::sim::Prop { id, kind: PropKind::Bale, color: 0, x, y: ground_y(x, z), z, yaw: a.heading, keep: true, ..Default::default() });
+                if let Some(run) = self.run.as_mut() {
+                    run.props.push(id);
+                }
+                sim.feed_horses(x, z);
+                sim.fx.push(Fx::Sound { name: "step", vol: 0.8 });
+            }
+            _ => {}
+        }
+    }
+
+    /// The action done, or skipped: whatever it leaves is left, he is where it left him and his
+    /// gesture is his own again.
+    pub(super) fn act_finish(&mut self, sim: &mut Sim, a: &mut ActRun) {
+        if !a.left && matches!(a.g, KINDLE | LIFT | SETDOWN) {
+            self.act_leave(sim, a);
+        }
+        if a.t < 0.0 && sim.player.car.is_none() {
+            teleport(sim, a.stand.0, a.stand.1, a.heading);
+        }
+        self.act_gesture(None, 0.0);
+        if let Some(run) = self.run.as_mut() {
+            run.ladjo.gesture_t = 10.0;
+        }
+        sim.player.perf.gesture = 0;
+    }
+
+    /// A stage with an action passed over (`story skip`): what it leaves is left all the same.
+    pub(super) fn act_skipped(&mut self, sim: &mut Sim, st: &StageDef) {
+        if let Some(Phase::Act(mut a)) = self.act_begin(sim, st) {
+            a.t = 0.0;
+            self.act_finish(sim, &mut a);
+        }
+    }
+
+    /// The camera while he does it: play's own, drawn in a little closer and lower and turned
+    /// onto the thing he is at, eased into from where it was (and out of it again by play's own
+    /// camera as it follows him).
+    fn act_camera(&mut self, sim: &Sim, a: &mut ActRun, dt: f32) {
+        let Some((eye0, at0)) = a.cam0 else { return };
+        a.cam_k = (a.cam_k + dt / 1.1).min(1.0);
+        let k = smooth(a.cam_k, 0.0, 1.0);
+        let (sx, sz) = a.stand;
+        let gy = ground_y(sx, sz);
+        // what it looks at: between him and the thing, low (for `peer`, up at the door)
+        let (lx, lz) = (sx * 0.55 + a.at.0 * 0.45, sz * 0.55 + a.at.1 * 0.45);
+        let look_h = if a.g == PEER { 1.6 } else { 0.85 };
+        let target = crate::math::v3(lx, gy + look_h, lz);
+        // from play's bearing, nearer: about 3 m off him, a little over his head (not through
+        // the wagon or a wall: tried from where he stands, outside the thing)
+        let (bx, bz) = (eye0[0] - sx, eye0[2] - sz);
+        let bl = bx.hypot(bz).max(0.01);
+        let (ux, uz) = (bx / bl, bz / bl);
+        let dist = 2.9;
+        let h = if a.g == PEER { 1.9 } else { 1.75 };
+        let from = crate::math::v3(sx, gy + h, sz);
+        let dir = crate::math::v3(ux, 0.0, uz);
+        let reach = sim.world.ray_boxes(from, dir, dist + 0.3).map_or(dist, |hit| (hit - 0.3).clamp(0.9, dist));
+        let ex = sx + ux * reach;
+        let ez = sz + uz * reach;
+        let eye = crate::math::v3(ex, (ground_y(ex, ez) + h).max(gy + h), ez);
+        let mix = |p: [f32; 3], q: V3| [p[0] + (q.x - p[0]) * k, p[1] + (q.y - p[1]) * k, p[2] + (q.z - p[2]) * k];
+        self.camera = Some((mix(eye0, eye), mix(at0, target), GAME_FOV));
+    }
+
+    /// Every frame: the fires `kindle` lit, kept going wherever the story is (each a flag in the
+    /// save, so they are alight again after a reload): small flames growing into a fire over
+    /// the first seconds, wood smoke, the crackle of it near.
+    pub(super) fn kept_fires(&mut self, sim: &mut Sim, dt: f32) {
+        // (each flag found where its scene's mark is, once)
+        let flags: Vec<String> = self.st.flags.iter().filter(|f| f.starts_with(LIT)).cloned().collect();
+        self.lit.retain(|f| flags.contains(&f.0));
+        for f in flags {
+            if self.lit.iter().any(|l| l.0 == f) {
+                continue;
+            }
+            let mut it = f[LIT.len()..].splitn(2, ':');
+            let (Some(scene), Some(mark)) = (it.next(), it.next()) else { continue };
+            if let Some((x, z)) = mark_in(scene, mark) {
+                self.lit.push((f.clone(), x, z, f32::MIN));
+            }
+        }
+        if self.lit.is_empty() {
+            return;
+        }
+        let tick = (self.time / 0.12).floor() != ((self.time - dt) / 0.12).floor();
+        if !tick {
+            return;
+        }
+        let (px, pz) = (sim.player.x, sim.player.z);
+        let (cp, ct) = (sim.cam.pos, sim.cam.target);
+        for &(_, x, z, since) in &self.lit {
+            let d = (x - px).hypot(z - pz);
+            if d > 90.0 {
+                continue;
+            }
+            let age = if since == f32::MIN { 100.0 } else { self.time - since };
+            // catching: a flicker in the kindling, then taking hold over five seconds or so
+            let k = 0.12 + 0.88 * smooth(age, 0.4, 6.5);
+            let y = ground_y(x, z);
+            let a = self.time * 5.1;
+            let r = 0.06 + 0.19 * k;
+            sim.fx.push(Fx::Hearth { p: crate::math::v3(x + a.sin() * r, y + 0.1, z + a.cos() * r * 0.9), k });
+            // (smoke first and thicker while it catches: then a thread of it)
+            let every = if k < 0.6 { 1.1 } else { 2.2 };
+            if (self.time / every).fract() < 0.12 / every {
+                sim.fx.push(Fx::Smoke { p: crate::math::v3(x, y + 0.6 + 0.4 * k, z), dark: false });
+            }
+            // a crackle near it, from its side of him
+            if d < 16.0 && (self.time * 7.3 + x).sin() > 0.55 - 0.35 * k {
+                let vol = (1.0 - d / 16.0).powi(2) * (0.25 + 0.5 * k);
+                let (fx_, fz_) = (ct.x - cp.x, ct.z - cp.z);
+                let fl = fx_.hypot(fz_).max(1e-3);
+                let (dx, dz) = (x - cp.x, z - cp.z);
+                let dl = dx.hypot(dz).max(1e-3);
+                let pan = -((dx * -fz_ + dz * fx_) / (dl * fl)).clamp(-1.0, 1.0);
+                sim.fx.push(Fx::SoundAt { name: "crackle", vol, pan });
+            }
+        }
+    }
+}
+
+/// The flag that keeps the fire `kindle` lit at a scene's mark alight.
+pub(super) fn lit_flag(scene: &str, mark: &str) -> String {
+    format!("{LIT}{scene}:{mark}")
+}
+
+/// Where a scene's mark is in the town (as the scene would find it when it began), for a fire
+/// a finished scene lit.
+fn mark_in(scene: &str, mark: &str) -> Option<(f32, f32)> {
+    let sc = story().scene(scene)?;
+    let m = sc.marks.iter().find(|m| m.id == mark)?;
+    let p = sc.place(&m.place)?;
+    let spot = places::find(&p.name).or_else(|| p.fallback.as_deref().and_then(places::find))?;
+    Some(match m.frame {
+        Frame::Front => spot.front(m.a, m.b),
+        Frame::Centre => (spot.cx + m.a, spot.cz + m.b),
+    })
+}
+
+fn smooth(t: f32, a: f32, b: f32) -> f32 {
+    crate::math::smooth(t, a, b)
+}

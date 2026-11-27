@@ -884,10 +884,55 @@ def folk():
     return (1.0, 1.0, 1.2), 512
 
 
+def tether():
+    """A horse's tether stake on a green: an iron pin driven into the ground, its head burred by
+    the hammer, a swivel eye on top with a ring through it, and a hemp rope knotted to the ring
+    whose length goes off to the end the game draws (`core/src/act.rs`). Parts, each about its
+    own origin: `stake` (the origin on the ground at the pin; the rope leaves the knot at -y
+    0.035, 0.26 up, along -y), `rope` (a 0.2 m piece of the rope from its origin along -y: the
+    game lays pieces end to end) and `rope_end` (its last 0.05 m along -y, cut clean and square:
+    the pale fresh fibres of the cut face, no fraying, so it reads as cut, not worn through)."""
+    iron = paint("iron", (0.05, 0.046, 0.044), [rust((0, 0, 0.08), (0.08, 0.08, 0.22), a=0.55, scale=60.0, thresh=0.55, col=(0.13, 0.055, 0.025)),
+                                                 {"c": (0, 0, -0.02), "r": (0.08, 0.08, 0.06), "col": (0.12, 0.09, 0.06), "a": 0.8, "soft": 0.6}],
+                 mottle=0.25, mottle_scale=90.0, rough=0.55, surf="metal")
+    hemp_layers = [{"c": (0, 0, 0), "r": (9, 9, 9), "col": (0.20, 0.15, 0.08), "a": 0.35, "soft": 0.1, "noise": 140.0, "thresh": 0.55, "width": 0.08}]
+    hemp = paint("hemp", (0.27, 0.205, 0.12), hemp_layers, weave=0.55, period=0.007, mottle=0.2, mottle_scale=80.0, wear=0.15, rough=0.92, surf="cloth")
+    R = 0.0085
+    # -- the stake
+    k.set_part("stake", (0, 0, 0))
+    k.cyl("pin", 0.011, 0.30, (0, 0, 0.10), iron, segs=8, r2=0.013)
+    k.cyl("pin_point", 0.002, 0.08, (0, 0, -0.09), iron, segs=8, r2=0.011)
+    k.lathe("pin_head", [(0.0, 0.0), (0.017, 0.0), (0.021, 0.008), (0.019, 0.016), (0.0, 0.018)], (0, 0, 0.245), iron, segs=10)
+    # the swivel eye and the ring through it, stood in the plane the rope goes off in
+    k.lathe("eye", [(0.010, -0.006), (0.016, -0.006), (0.016, 0.006), (0.010, 0.006)], (0, 0, 0.276), iron, rot=(0, PI / 2, 0), segs=12, closed=True)
+    k.lathe("ring", [(0.026, -0.0045), (0.035, -0.0045), (0.035, 0.0045), (0.026, 0.0045)], (0, -0.018, 0.262), iron, rot=(PI / 2, 0, PI / 2), segs=18, closed=True)
+    # the knot: a round turn and two half hitches on the ring's bottom, the standing part going
+    # off along -y, the tail end tucked back
+    loops = []
+    for i, a0 in enumerate((0.0, 0.9, 1.8)):
+        pts = [(0.004 * (i - 1) + 0.0, -0.018 - 0.035 * math.cos(a0) * 0.2 - 0.012 * math.cos(t), 0.262 - 0.03 + 0.013 * math.sin(t)) for t in [j / 10 * 2 * PI for j in range(11)]]
+        loops.append(pts)
+    for i, pts in enumerate(loops):
+        k.tube("knot", [(x + (i - 1) * 0.008, y, z) for x, y, z in pts], R * 0.95, hemp, segs=7)
+    k.tube("knot_lead", [(0.0, -0.022, 0.236), (0.0, -0.030, 0.252), (0.0, -0.035, 0.26)], R, hemp, segs=7)
+    k.tube("knot_tail", [(0.012, -0.012, 0.236), (0.024, -0.006, 0.215), (0.028, 0.004, 0.198)], R * 0.9, hemp, segs=7)
+    # -- a piece of the rope, and its cut end
+    k.set_part("rope", (0, 0, 0))
+    k.tube("rope", [(0, 0, 0), (0, -0.1, 0), (0, -0.2, 0)], R, hemp, segs=8, cap=False)
+    k.set_part("rope_end", (0, 0, 0))
+    cut = paint("ropecut", (0.27, 0.205, 0.12), hemp_layers + [{"c": (0, -0.05, 0), "r": (0.02, 0.0035, 0.02), "col": (0.78, 0.68, 0.47), "a": 1.0, "soft": 0.25},
+                                                                   {"c": (0, -0.05, 0), "r": (0.004, 0.0008, 0.004), "col": (0.62, 0.52, 0.34), "a": 0.6, "soft": 0.4}],
+                weave=0.55, period=0.007, mottle=0.2, mottle_scale=80.0, rough=0.92, surf="cloth")
+    k.tube("rope_end", [(0, 0, 0), (0, -0.05, 0)], R, cut, segs=8)
+    return (0.3, 0.3, 0.32), 256
+
+
 PROPS = {"fridge": fridge, "washer": washer, "cooker": cooker, "bale": bale, "roundbale": roundbale, "roundbale_hay": roundbale_hay, "stall": stall, "board": board,
          "phonebox": phonebox, "postbox": postbox, "wheelie": wheelie, "trolley": trolley, "cone": cone, "bench": bench, "skip": skip, "beacon": beacon,
          # what the townsfolk carry (assets/people.py FOLK): after the rest, its own file at the end of the game's list
-         "folk": folk}
+         "folk": folk,
+         # a story's: the tether stake on The Green with its cut rope (core/src/act.rs)
+         "tether": tether}
 GREY = (0.22, 0.22, 0.23)
 # see-through materials, by prop: the opacity written into the atlas's alpha (assets/MAPS.md,
 # "Glass"). Under a half: the WebGL client cuts the pane out, the WebGPU client draws it as glass.
