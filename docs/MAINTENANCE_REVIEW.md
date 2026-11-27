@@ -730,10 +730,9 @@ value per effort; dependencies are noted.
     has the guns); every other shell command is either nobody's or a word several share
     (`goto`, `watch`), so it stays. `complexity.py`: functions over 200 lines 18 → 4, longest
     430 → 279, p99 161 → 133, over 100 decision points 9 → 2, over 50 32 → 21, nested 7+
-    deep 17 → 11. The four left are
-    `town/graph/nodes.rs::node_surface`, `town/graph/edges.rs::edge_surface`,
-    `town/station.rs::station` (left to M10, which is working in `town/`) and `Sim::step`
-    (left to M11, which is reordering it).
+    deep 17 → 11. `Sim::step` was left to M11, which split it; with M10 and M11 merged the
+    count is 3: `town/graph/nodes.rs::node_surface`, `town/graph/edges.rs::edge_surface` and
+    `town/station.rs::station` (left alone while M10 was working in `town/`).
 - [x] **M17 Shrink and speed up the client build.** *QW (measure first)*
   - Done 2026-11-26 (Studio slot `m17`, load average 3-20 from other agents, so the build before,
     `wasm-opt` and core `"s"` were measured twice, an hour apart). Kept: `wasm-opt -O2` (it needs the features rustc
