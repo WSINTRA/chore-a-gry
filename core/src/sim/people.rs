@@ -48,17 +48,33 @@ pub struct Board {
     /// RIDE HOOK: up beside somebody else driving a trap, or down from it (`ride.rs`): to and
     /// from the passenger's side of the seat, the driver keeping the reins.
     pub(crate) ride: bool,
+    /// MOTO HOOK: on or off a bike, and how (`sim/moto/mount.rs`): its own way on, times and pose.
+    pub(crate) moto: Option<moto::Mount>,
 }
 
 impl Board {
     pub(super) fn walk_t(&self) -> f32 {
         (self.len / BOARD_RUN).max(0.08)
     }
+    pub(super) fn reach_t(&self) -> f32 {
+        self.moto.map_or(BOARD_REACH, |m| m.reach_t())
+    }
     pub(super) fn in_t(&self) -> f32 {
-        if self.trap { BOARD_IN + 0.3 } else { BOARD_IN }
+        match self.moto {
+            Some(m) => m.in_t(),
+            None if self.trap => BOARD_IN + 0.3,
+            None => BOARD_IN,
+        }
     }
     pub(super) fn out_t(&self) -> f32 {
-        if self.trap { BOARD_OUT + 0.12 } else { BOARD_OUT }
+        match self.moto {
+            Some(m) => m.out_t(),
+            None if self.trap => BOARD_OUT + 0.12,
+            None => BOARD_OUT,
+        }
+    }
+    pub(super) fn clear_t(&self) -> f32 {
+        self.moto.map_or(BOARD_CLEAR, |m| m.clear_t())
     }
     /// The stage and how far through it (0..1).
     pub fn stage(&self) -> (BoardStage, f32) {
@@ -66,22 +82,22 @@ impl Board {
             if self.t < self.out_t() {
                 (BoardStage::Out, self.t / self.out_t())
             } else {
-                (BoardStage::Clear, ((self.t - self.out_t()) / BOARD_CLEAR).min(1.0))
+                (BoardStage::Clear, ((self.t - self.out_t()) / self.clear_t()).min(1.0))
             }
         } else {
             let w = self.walk_t();
             if self.t < w {
                 (BoardStage::Approach, self.t / w)
-            } else if self.t < w + BOARD_REACH {
-                (BoardStage::Reach, (self.t - w) / BOARD_REACH)
+            } else if self.t < w + self.reach_t() {
+                (BoardStage::Reach, (self.t - w) / self.reach_t())
             } else {
-                (BoardStage::In, ((self.t - w - BOARD_REACH) / self.in_t()).min(1.0))
+                (BoardStage::In, ((self.t - w - self.reach_t()) / self.in_t()).min(1.0))
             }
         }
     }
     /// Whole length of the sequence in seconds.
     pub(crate) fn duration(&self) -> f32 {
-        if self.leaving { self.out_t() + BOARD_CLEAR } else { self.walk_t() + BOARD_REACH + self.in_t() }
+        if self.leaving { self.out_t() + self.clear_t() } else { self.walk_t() + self.reach_t() + self.in_t() }
     }
     /// Point at a distance along the path, and the direction of travel there (right, forward).
     pub(super) fn along(&self, d: f32) -> ((f32, f32), (f32, f32)) {
@@ -112,6 +128,9 @@ pub struct BoardView {
     pub(crate) trap: bool,
     pub(crate) side: f32,
     pub(crate) seat_y: f32,
+    /// MOTO HOOK: on or off a bike: how, and how far through it (past the walk round), 0..1.
+    pub(crate) moto: Option<(moto::Mount, f32)>,
+    pub(crate) leaving: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -485,10 +504,14 @@ impl Sim {
             c.pristine = false;
         }
         let (kind, id) = (self.cars[i].kind, self.cars[i].id);
-        // (a bike is got on from either side, as a trap is climbed: `sim/moto.rs`)
-        let trap = matches!(kind, CarKind::Trap | CarKind::Moto);
-        let sp = kind.spec();
         let (r0, f0) = self.cars[i].to_local(px, pz);
+        // MOTO HOOK: a bike is got on its own ways (`sim/moto/mount.rs`)
+        if kind == CarKind::Moto && !ride {
+            self.moto_board_on(i, r0, f0);
+            return;
+        }
+        let trap = kind == CarKind::Trap;
+        let sp = kind.spec();
         // The driver's door is on the right; the trap has a step either side. If the door is
         // against a wall he goes in from the other side and slides across. (Up beside a driver
         // it is the nearside step, whichever side he is on.)
@@ -536,7 +559,7 @@ impl Sim {
             self.ride_ask(i, path, n, len);
             return;
         }
-        self.player.board = Some(Board { car: id, leaving: false, t: 0.0, total: 0.0, path, n, len, side, trap, latch: false, ride: false });
+        self.player.board = Some(Board { car: id, leaving: false, t: 0.0, total: 0.0, path, n, len, side, trap, latch: false, ride: false, moto: None });
         self.player.kx = 0.0;
         self.player.kz = 0.0;
     }
@@ -602,13 +625,18 @@ impl Sim {
             }
             return;
         }
+        // MOTO HOOK: off a bike with a leg over, or a hop (`sim/moto/mount.rs`)
+        if kind == CarKind::Moto {
+            self.moto_board_off(i, sp);
+            return;
+        }
         let seat = seat_local(kind);
         let door = door_local(kind, side);
         let mut path = [(seat.0, seat.1); 4];
         path[1] = (door.0 + side * 0.12, door.1);
         let len = (path[1].0 - path[0].0).hypot(path[1].1 - path[0].1);
-        let trap = matches!(kind, CarKind::Trap | CarKind::Moto);
-        self.player.board = Some(Board { car: id, leaving: true, t: 0.0, total: 0.0, path, n: 2, len, side, trap, latch: false, ride: false });
+        let trap = kind == CarKind::Trap;
+        self.player.board = Some(Board { car: id, leaving: true, t: 0.0, total: 0.0, path, n: 2, len, side, trap, latch: false, ride: false, moto: None });
         let (x, z) = self.cars[i].local(seat.0, seat.1);
         self.player.x = x;
         self.player.z = z;
@@ -656,9 +684,13 @@ impl Sim {
         if b.t >= b.duration() {
             if b.leaving {
                 let (x, z) = self.cars[i].local(b.path[1].0, b.path[1].1);
+                // (hopped off a rolling bike, he carries on a step or two)
+                let (kx, kz) = if b.moto == Some(moto::Mount::Hop) { (self.cars[i].vx * 0.6, self.cars[i].vz * 0.6) } else { (0.0, 0.0) };
                 let p = &mut self.player;
                 p.x = x;
                 p.z = z;
+                p.kx = kx;
+                p.kz = kz;
                 p.speed = 0.0;
                 self.world.collide_circle(&mut self.player.x, &mut self.player.z, 0.38);
             } else if b.ride {
@@ -673,7 +705,10 @@ impl Sim {
         let seat = if b.ride { passenger_local(kind) } else { seat_local(kind) };
         // heading that looks across the vehicle from the door
         let facing = ch + b.side * PI / 2.0;
-        let (local, heading, speed) = match stage {
+        // MOTO HOOK: on or off a bike (past the walk round to it), his hips where
+        // `sim/moto/mount.rs` says
+        let moto = b.moto.filter(|_| stage != BoardStage::Approach).map(|m| self.moto_board_step(i, &mut b, m, dt));
+        let (local, heading, speed) = if let Some((at, h)) = moto { (at, h, 0.0) } else { match stage {
             BoardStage::Approach => {
                 let (pt, dir) = b.along(b.len * k);
                 // direction of travel in the world
@@ -708,7 +743,7 @@ impl Sim {
                 }
                 (b.path[1], lerp_angle(self.player.heading, ch - b.side * 0.25, 8.0 * dt), 0.0)
             }
-        };
+        } };
         let (x, z) = self.cars[i].local(local.0, local.1);
         let p = &mut self.player;
         p.vx = (x - p.x) / dt.max(1e-4);
@@ -728,7 +763,7 @@ impl Sim {
         let b = self.player.board.as_ref()?;
         let c = self.cars.iter().find(|c| c.id == b.car)?;
         let (stage, k) = b.stage();
-        Some(BoardView { car: b.car, stage, k, trap: b.trap, side: b.side, seat_y: seat_local(c.kind).2 })
+        Some(BoardView { car: b.car, stage, k, trap: b.trap, side: b.side, seat_y: seat_local(c.kind).2, moto: b.moto.map(|m| (m, b.mount_u(m))), leaving: b.leaving })
     }
 
     /// How far a vehicle's driver's door stands open, 0..1 (for models that have a door to swing).
@@ -772,7 +807,8 @@ impl Sim {
         }
         if self.player.board.is_some() {
             // F again while getting in: think better of it
-            if inp.use_pressed && self.player.board.as_ref().map_or(false, |b| !b.leaving) {
+            // (on a bike, only before he is off the ground: MOTO HOOK)
+            if inp.use_pressed && self.player.board.as_ref().map_or(false, |b| !b.leaving && (b.moto.is_none() || b.stage().0 != BoardStage::In)) {
                 self.player.board = None;
                 self.player.speed = 0.0;
             } else {
@@ -814,7 +850,9 @@ impl Sim {
             let c = &mut self.cars[i];
             c.throttle = inp.fwd;
             let target = -inp.strafe;
-            c.steer += (target - c.steer).clamp(-5.0 * dt, 5.0 * dt);
+            // (a bike's bars come round quicker than a wheel: MOTO HOOK)
+            let rate = if c.is_moto() { moto::STEER_RATE } else { 5.0 };
+            c.steer += (target - c.steer).clamp(-rate * dt, rate * dt);
             c.hb = inp.jump;
             c.push = inp.sprint;
             c.pace = 0.0;
