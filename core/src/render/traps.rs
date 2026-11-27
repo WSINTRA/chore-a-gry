@@ -29,6 +29,11 @@ pub(super) struct TrapGfx {
 const SHIFT: f32 = 0.08;
 const RIDER_RIGHT: f32 = -0.25;
 
+/// The cart's wheel radius, and where the underside of a shaft's tip is (metres ahead of the
+/// axle, metres up) on level ground (`assets/cart.py`: `R`, the last point of the shafts).
+const WHEEL_R: f32 = 0.62;
+const SHAFT_TIP: (f32, f32) = (3.15, 1.04);
+
 /// A coursing field: dog, hare, the three men and the slip lead.
 pub(super) struct CourseGfx {
     pub(super) dog: Rig,
@@ -73,7 +78,8 @@ impl Render {
         };
         let reins = [rein(), rein(), rein(), rein()];
         let z = v3(0.0, 0.0, 0.0);
-        if c.wreck {
+        // (and a trap stood unhitched for a scene has no horse at all)
+        if c.wreck || c.unhitched {
             scene.node(horse.rig.root).set_visibility(false);
         }
         TrapGfx { root: rig.root, body: rig.parts["body"], wheels: [rig.parts["wheel_l"], rig.parts["wheel_r"]], horse, driver: None, load: vec![], reins, cart_h: c.h, lead: 0.0, horse_points: HorsePoints { bit: [z, z], terret: [z, z], hooves: [z; 4] }, charred: c.wreck, shift: 0.0 }
@@ -128,25 +134,50 @@ impl Render {
         let (ax, az) = c.local(0.0, -TRAP_AXLE_BACK);
         let (hx, hz) = (ax + g.cart_h.sin() * 2.05, az + g.cart_h.cos() * 2.05);
         let (ay, hy) = (ground_y(ax, az), ground_y(hx, hz));
-        // shafts follow the lie of the land between axle and horse
-        let pitch = ((hy - ay) / 2.05).atan();
         let broken = c.broken();
-        let cart_q = rot_y(g.cart_h - PI / 2.0) * rot_z(pitch) * rot_x(if broken { 0.17 } else { 0.0 });
-        set(scene, g.root, v3(ax, ay, az), cart_q);
+        let list = rot_x(if broken { 0.17 } else { 0.0 });
+        let (pitch, at) = if c.unhitched {
+            // no horse: tipped forward on the axle until the shaft tips rest on the ground
+            let (tx, tz) = (ax + g.cart_h.sin() * SHAFT_TIP.0, az + g.cart_h.cos() * SHAFT_TIP.0);
+            let (r, up) = (SHAFT_TIP.0.hypot(SHAFT_TIP.1 - WHEEL_R), (SHAFT_TIP.1 - WHEEL_R).atan2(SHAFT_TIP.0));
+            let drop = ((ground_y(tx, tz) - ay - WHEEL_R) / r).clamp(-1.0, 1.0);
+            let pitch = drop.asin() - up;
+            // (turned about the axle, not the ground under it: the wheels stay where they stand)
+            let tilt = rot_z(pitch) * list;
+            (pitch, v3(0.0, WHEEL_R, 0.0) - tilt * v3(0.0, WHEEL_R, 0.0))
+        } else {
+            // shafts follow the lie of the land between axle and horse
+            (((hy - ay) / 2.05).atan(), v3(0.0, 0.0, 0.0))
+        };
+        let tilt = rot_z(pitch) * list;
+        let yaw = rot_y(g.cart_h - PI / 2.0);
+        let cart_q = yaw * tilt;
+        set(scene, g.root, v3(ax, ay, az) + yaw * at, cart_q);
         let roll = -c.odo / 0.62;
         for (i, w) in g.wheels.iter().enumerate() {
             let side = if i == 0 { -1.0 } else { 1.0 };
             if broken && i == 1 {
-                // the off wheel lies in the road beside it
-                scene.node(*w).set_position(v3(-0.5, 0.2, 1.35)).set_rotation(rot_x(PI / 2.0 - 0.12));
+                // the off wheel lies in the road beside it (tipped forward on its shafts, the
+                // cart lifts it no further off the ground than when only listing)
+                let (mut p, mut q) = (v3(-0.5, 0.2, 1.35), rot_x(PI / 2.0 - 0.12));
+                if c.unhitched {
+                    let inv = tilt.inverse();
+                    (p, q) = (inv * (list * p - at), inv * list * q);
+                }
+                scene.node(*w).set_position(p).set_rotation(q);
             } else {
                 scene.node(*w).set_position(v3(0.0, 0.62, side * 0.78)).set_rotation(rot_z(roll - side * (c.h - g.cart_h) * 0.3));
             }
         }
-        let anim = HorseAnim { x: hx, z: hz, heading: horse_h, speed: c.fwd().abs(), stride: c.stride, t: time, harness: true, turn: c.yaw_rate, feed: false };
-        let pts = animate_horse(scene, &mut g.horse, &anim, dt);
+        // (an unhitched trap's horse is not there to pose: its points stay where they were)
+        let pts = if c.unhitched {
+            g.horse_points.clone()
+        } else {
+            let anim = HorseAnim { x: hx, z: hz, heading: horse_h, speed: c.fwd().abs(), stride: c.stride, t: time, harness: true, turn: c.yaw_rate, feed: false };
+            animate_horse(scene, &mut g.horse, &anim, dt)
+        };
         g.horse_points = pts.clone();
-        if (v3(hx, cam.y, hz) - cam).norm() < 80.0 {
+        if !c.unhitched && (v3(hx, cam.y, hz) - cam).norm() < 80.0 {
             let sink = pts.hooves.iter().map(|h| ground_y(h.x, h.z) - h.y).fold(f32::MIN, f32::max);
             self.hoof_sink = self.hoof_sink.max(sink);
         }

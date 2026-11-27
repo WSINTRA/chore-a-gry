@@ -191,6 +191,8 @@ pub(crate) struct VehicleDef {
     pub(crate) mark: String,
     pub(crate) face: Face,
     pub(crate) colour: u32,
+    /// A trap with no horse in its shafts (`unhitched`): they rest on the ground.
+    pub(crate) unhitched: bool,
     pub(crate) line: usize,
 }
 
@@ -1277,10 +1279,10 @@ fn parse_placement(t: &[String], p: &mut P, n: usize) -> Placement {
     pl
 }
 
-/// `vehicle <id> <kind> at <mark> [face ...] [colour|coat <n>]`.
+/// `vehicle <id> <kind> at <mark> [face ...] [colour|coat <n>] [unhitched]`.
 fn parse_vehicle(t: &[String], p: &mut P, n: usize) -> VehicleDef {
     let a = |i: usize| t.get(i).cloned().unwrap_or_default();
-    let mut v = VehicleDef { id: a(1), kind: a(2), mark: a(4), face: Face::Place, colour: 0, line: n };
+    let mut v = VehicleDef { id: a(1), kind: a(2), mark: a(4), face: Face::Place, colour: 0, unhitched: false, line: n };
     let mut i = 5;
     while i < t.len() {
         match t[i].as_str() {
@@ -1292,8 +1294,15 @@ fn parse_vehicle(t: &[String], p: &mut P, n: usize) -> VehicleDef {
                 v.colour = num(t.get(i + 1)).unwrap_or(0);
                 i += 2;
             }
+            "unhitched" => {
+                if v.kind != "trap" {
+                    p.err(n, format!("unhitched: only a trap has shafts to stand empty, not a {}", v.kind));
+                }
+                v.unhitched = true;
+                i += 1;
+            }
             w => {
-                p.err(n, format!("unexpected \"{}\" in a vehicle line (face, colour)", w));
+                p.err(n, format!("unexpected \"{}\" in a vehicle line (face, colour, unhitched)", w));
                 i += 1;
             }
         }

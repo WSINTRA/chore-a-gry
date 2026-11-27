@@ -287,6 +287,7 @@ impl Director {
         if let Some(c) = sim.cars.iter_mut().find(|c| c.id == new) {
             c.pristine = false;
             c.job = true;
+            c.unhitched = v.unhitched;
         }
         if let Some(q) = self.run.as_mut().and_then(|r| r.vehicles.iter_mut().find(|v| v.0 == id)) {
             q.1 = new;

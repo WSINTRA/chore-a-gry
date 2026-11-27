@@ -769,7 +769,7 @@ impl Sim {
                 }
             } else if self.player.board.is_none() {
                 let (px, pz) = (self.player.x, self.player.z);
-                let near = self.cars.iter().enumerate().filter(|(_, c)| !c.wreck && c.burn < 0.0).map(|(i, c)| ((c.x - px).hypot(c.z - pz), c.kind, i)).filter(|c| c.0 < 4.4).min_by(|a, b| a.0.total_cmp(&b.0));
+                let near = self.cars.iter().enumerate().filter(|(_, c)| !c.wreck && c.burn < 0.0 && !c.unhitched).map(|(i, c)| ((c.x - px).hypot(c.z - pz), c.kind, i)).filter(|c| c.0 < 4.4).min_by(|a, b| a.0.total_cmp(&b.0));
                 if let Some((_, kind, i)) = near {
                     self.prompt = match kind {
                         // RIDE HOOK: somebody else's trap, with them on it: a ride, not a theft

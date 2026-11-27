@@ -456,7 +456,7 @@ impl Sim {
         // with a bike left lying beside it, F takes the trap)
         let wanted = self.jobs.active.as_ref().and_then(|j| j.car);
         for (i, c) in self.cars.iter().enumerate() {
-            if c.wreck || c.burn >= 0.0 || c.held {
+            if c.wreck || c.burn >= 0.0 || c.held || c.unhitched {
                 continue;
             }
             let d = (c.x - px).hypot(c.z - pz) - if Some(c.id) == wanted { 1.5 } else { 0.0 };
