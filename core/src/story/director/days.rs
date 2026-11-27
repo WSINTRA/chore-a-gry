@@ -402,3 +402,65 @@ impl Director {
         )
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn with(flags: &[&str]) -> Director {
+        let mut d = Director::default();
+        d.st.flags.extend(flags.iter().map(|f| f.to_string()));
+        d
+    }
+
+    /// The HUD's day: nothing before the days begin, the day and how long till the fair while
+    /// they run, the fair's own day once they are out, nothing once the fair is over; and the
+    /// checker knows every flag the calendar sets.
+    #[test]
+    fn the_hud_says_the_day_and_how_long_till_the_fair() {
+        assert_eq!(with(&["today.tue"]).day_text(), None);
+        assert_eq!(with(&[ON, "today.tue"]).day_text().as_deref(), Some("Tuesday, three days till the fair"));
+        assert_eq!(with(&[ON, "today.mon"]).day_text().as_deref(), Some("Monday, four days till the fair"));
+        assert_eq!(with(&[ON, OUT, "today.thu"]).day_text().as_deref(), Some(FAIR_DAY));
+        let mut over = with(&[ON, OUT]);
+        over.st.done.insert("06-the-horse-fair".into());
+        assert_eq!(over.day_text(), None);
+        assert!(with(&[ON]).days_on() && !with(&[ON, OUT]).days_on() && !with(&[]).days_on());
+        assert_eq!(with(&[ON, "today.wed"]).today(), Some(2));
+        let cal = calendar_flags();
+        for (d, _, _) in DAYS {
+            assert!(cal.contains(&format!("today.{d}")) && cal.contains(&format!("evening.{d}")));
+        }
+        assert!(cal.contains(&OUT.to_string()));
+    }
+
+    /// The story's errands are offered while their needs hold, once a day, within their hours;
+    /// each starts on a mark the town has, and so does the bed.
+    #[test]
+    fn the_errands_are_offered_on_their_days_and_start_on_the_map() {
+        let s = story();
+        let si = |id: &str| s.scene_index(id).unwrap();
+        let mut d = with(&[ON, "today.tue"]);
+        d.st.done.insert("04-the-old-man".into());
+        d.hour = 10.0;
+        assert!(d.offered(si("days-tue")) && !d.offered(si("days-wed")) && d.offered(si("days-chores")));
+        d.hour = 18.0;
+        assert!(!d.offered(si("days-chores")), "the chores offered after their hours");
+        d.st.done.insert("days-tue".into());
+        assert!(!d.offered(si("days-tue")), "an errand done today offered again");
+        assert!(!d.offered(si("days-neighbours")) && !d.offered(si("04-the-old-man")), "not an errand");
+        let errands: Vec<usize> = (0..s.scenes.len()).filter(|i| s.scenes[*i].errand).collect();
+        assert!(errands.len() >= 4);
+        for i in errands {
+            assert!(d.errand_start(i).is_some(), "errand {} starts off the map", s.scenes[i].id);
+        }
+        assert!(d.bed().is_some(), "no bed");
+        // to bed: a dip, but only while the days run
+        let mut idle = with(&[]);
+        idle.sleep();
+        assert!(idle.dip.is_none());
+        let mut tired = with(&[ON, "today.mon"]);
+        tired.sleep();
+        assert!(tired.dip.as_ref().is_some_and(|x| x.sleep));
+    }
+}
