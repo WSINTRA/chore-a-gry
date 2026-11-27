@@ -157,6 +157,7 @@ pub(crate) const COMMANDS: &[&str] = &[
     "seed",
     "sheep",
     "show",
+    "snap",
     "spawn",
     "speed",
     "street",
@@ -201,6 +202,11 @@ impl App {
             "speed" => self.time_scale = g(0, 1.0).clamp(0.0, 8.0),
             // `perf 1|0`: the page's frame-time overlay is up or not (`app/perf.rs`)
             "perf" => perf::set(g(0, 0.0) > 0.5),
+            // `snap reset`: the snap measure starts again (harness/docs/blend.md)
+            "snap" => {
+                self.render.snap.reset();
+                self.render.snap_npc.reset();
+            }
             // `seed <n>`: every random choice from here on (traffic, dispatch, people, crowds,
             // fights, the gang, the animals, the effects) comes from this seed. The game opens on
             // `SEED` whatever happens, so a scenario only needs this to try other draws.
