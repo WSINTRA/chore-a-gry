@@ -12,7 +12,7 @@
 //   node mouth.mjs --report                out/mouth/report.html from metrics.json (with
 //                                          out/mouth/findings.html put in, if there is one)
 //
-// Options: --client webgpu (webgpu), --cam close|game (close: an orbit camera 0.75 m in front
+// Options: --cam close|game (close: an orbit camera 0.75 m in front
 // of Ladjo's face for the whole run; game: the cut scene's and the conversation's own cameras).
 // Output: out/mouth/<client>-<cam>/<scene>/log.json and frames/ (only round the lines), then
 // clips/<take>.mp4 (30 fps, the take on the sound track), strip-<take>.jpg and report.html.
@@ -22,15 +22,15 @@
 // replayed through window.hwTest with the cut scenes played out from a moment before their first
 // recorded line (not sought shot by shot or skipped), conversations left to run at their own pace
 // (no `story next`), and the run stopped after the last stage that has lines worth measuring.
-import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
+import { HARNESS as HERE, ROOT, needBuild, serve } from './lib/serve.mjs'
+import { launch, onErrors, openGame, screencast } from './lib/browser.mjs'
+import { compare, inputStep } from './lib/steps.mjs'
+import { game } from './lib/snap.mjs'
+import { options } from './lib/args.mjs'
 
-const HERE = path.dirname(fileURLToPath(import.meta.url))
-const ROOT = path.resolve(HERE, '..')
-const WEB = path.join(ROOT, 'executor-wasm')
 // --dir <name>: runs, metrics and report under out/mouth/<name>/ (to keep a before and an after)
 const OUT = path.join(HERE, 'out', 'mouth', ...(() => { const i = process.argv.indexOf('--dir'); return i < 0 ? [] : [process.argv.splice(i, 2)[1]] })())
 const W = 1280, H = 720, FPS = 30
@@ -41,10 +41,9 @@ const FULL = 0.24 * 180 / Math.PI
 const SCENES = { '01-out': 6, '02-the-green': 3, '03-graft': 5, '04-the-old-man': 4, '05-crossing-over': 3, '06-market-day': 2 }
 const DEFAULT = ['01-out', '02-the-green', '04-the-old-man', '05-crossing-over']
 
-const argv = process.argv.slice(2)
-const flag = (name, dflt) => { const i = argv.indexOf('--' + name); if (i < 0) return dflt; const v = argv[i + 1]; argv.splice(i, 2); return v }
-const has = (name) => { const i = argv.indexOf('--' + name); if (i < 0) return false; argv.splice(i, 1); return true }
-const client = flag('client', process.env.HW_CLIENT || 'webgpu')
+const { argv, flag, has } = options()
+// (the only client: the logs' field and the runs' folder name)
+const client = 'webgpu'
 const cam = flag('cam', 'close')
 const analyseOnly = has('analyse')
 const wanted = argv.filter((a) => !a.startsWith('--'))
@@ -115,54 +114,11 @@ function steps(scene, story) {
     }
     if (op === 'tap' && /^[1-4]$/.test(args[0])) out.push({ op: 'wait', args: ['1.5'] })
     if ((op === 'story' && args[0] === 'goto') || (op === 'job' && args[0] === 'goto')) out.push({ op: 'quiet', args: [] })
-    out.push(PASS.has(op) ? { op: 'cmd', args, raw: l } : { op, args, raw: l })
+    out.push({ op, args, raw: l })
   }
   // the last line let finish
   out.push({ op: 'quiet', args: [] }, { op: 'wait', args: ['1.0'] })
   return out
-}
-
-const PASS = new Set(['tp', 'face', 'look', 'speed', 'orbit', 'photo', 'lineup', 'spawn', 'ped', 'heat', 'knock', 'hp', 'cash', 'weapon', 'job', 'rep', 'own', 'progress', 'cartp', 'carhp', 'mount', 'traffic', 'bolt', 'goto', 'course', 'watch', 'time', 'gfx', 'show', 'burn', 'aerial', 'place', 'story', 'street', 'placecam', 'act', 'rush', 'ignite', 'box', 'gang', 'prej', 'stealth', 'seed'])
-
-function compare(actual, op, wanted) {
-  if (actual === undefined) return false
-  const w = wanted === 'true' ? true : wanted === 'false' ? false : isNaN(Number(wanted)) ? wanted : Number(wanted)
-  switch (op) {
-    case '==': case '=': return actual === w
-    case '!=': return actual !== w
-    case '>': return actual > w
-    case '<': return actual < w
-    case '>=': return actual >= w
-    case '<=': return actual <= w
-    case '~': return String(actual).toLowerCase().includes(String(w).toLowerCase())
-  }
-  return false
-}
-
-// ------------------------------------------------------------------ static server (as hw.mjs serves the page)
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.png': 'image/png', '.json': 'application/json', '.registry': 'application/json', '.hwm': 'application/octet-stream', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.flac': 'audio/flac' }
-function serve() {
-  const server = http.createServer((req, res) => {
-    const p = decodeURIComponent(new URL(req.url, 'http://x').pathname)
-    const file = path.join(WEB, p === '/' ? 'index.html' : p)
-    if (!file.startsWith(WEB)) { res.writeHead(403); return res.end() }
-    if (p === '/music/index.json') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('[]') }
-    fs.readFile(file, (err, data) => {
-      if (err) { res.writeHead(404); return res.end('not found') }
-      const head = { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store', 'accept-ranges': 'bytes' }
-      const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '')
-      if (m && (m[1] || m[2]) && data.length) {
-        const a = m[1] ? Number(m[1]) : Math.max(0, data.length - Number(m[2]))
-        const b = m[1] && m[2] ? Math.min(Number(m[2]), data.length - 1) : data.length - 1
-        if (a > b) { res.writeHead(416, { 'content-range': `bytes */${data.length}` }); return res.end() }
-        res.writeHead(206, { ...head, 'content-range': `bytes ${a}-${b}/${data.length}` })
-        return res.end(data.subarray(a, b + 1))
-      }
-      res.writeHead(200, head)
-      res.end(data)
-    })
-  })
-  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port })))
 }
 
 // ------------------------------------------------------------------ filming one scene
@@ -186,14 +142,12 @@ const SPY = () => {
 async function film(browser, base, scene, story, dir) {
   const page = await browser.newPage({ viewport: { width: W, height: H } })
   const warnings = []
-  page.on('console', (m) => { const t = m.text(); if ((m.type() === 'error' || /panicked|RuntimeError/.test(t)) && !/AudioContext|resources\.registry/.test(t)) warnings.push('console: ' + t.slice(0, 300)) })
-  page.on('pageerror', (e) => warnings.push('page error: ' + String(e).slice(0, 300)))
+  onErrors(page, (t) => warnings.push('console: ' + t.slice(0, 300)), (e) => warnings.push('page error: ' + e.slice(0, 300)))
   await page.addInitScript(SPY)
-  await page.goto(`${base}/?auto=test&client=${client}`)
-  await page.waitForFunction(() => window.__hwReady && window.__hwSnap, null, { timeout: 180000 })
-  const snap = () => page.evaluate(() => window.hwTest.snapshot())
-  const call = (fn, ...a) => page.evaluate(([fn, a]) => window.hwTest[fn](...a), [fn, a])
-  const wait = async (secs) => { if (!(await call('after', secs, 60))) throw new Error(`the game clock stopped (waiting ${secs} s)`) }
+  await openGame(page, base)
+  const g = game(page, { stall: 60 })
+  const { snap, call, wait } = g
+  const commands = await g.commands()
   await wait(0.6)
   await page.evaluate(() => { document.getElementById('hud').style.visibility = 'hidden' })
   if (cam === 'close') await call('cmd', 'orbit 0 0.7 1.6 1.58')
@@ -218,58 +172,36 @@ async function film(browser, base, scene, story, dir) {
   const fdir = path.join(dir, 'frames')
   fs.rmSync(fdir, { recursive: true, force: true })
   fs.mkdirSync(fdir, { recursive: true })
-  const frames = [], writes = []
-  const cdp = await page.context().newCDPSession(page)
-  cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
-    cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {})
-    const now = Date.now()
-    const ts = metadata && metadata.timestamp && Math.abs(metadata.timestamp * 1000 - now) < 5000 ? metadata.timestamp * 1000 : now
-    const file = `f${String(frames.length).padStart(6, '0')}.jpg`
-    frames.push({ wall: ts, file })
-    writes.push(fs.promises.writeFile(path.join(fdir, file), Buffer.from(data, 'base64')))
-  })
-  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 85, maxWidth: W, maxHeight: H, everyNthFrame: 1 })
+  const cast = await screencast(page, fdir, { width: W, height: H, quality: 85, names: true })
+  await cast.start()
 
   const t0 = Date.now()
   for (const st of steps(scene, story)) {
     if (Date.now() - t0 > 20 * 60 * 1000) { warnings.push('stopped: past 20 minutes of real time'); break }
     const a = st.args
     try {
+      if (await inputStep(g, st)) continue
       switch (st.op) {
         case 'mark': console.log(`   stage ${a[0]}`); break
-        case 'cmd': await call('cmd', st.raw); await wait(0.08); break
-        case 'wait': await wait(Number(a[0])); break
-        case 'tap': await call('tap', a[0]); await wait(0.12); break
-        case 'hold': { const keys = a[0].split('+'); for (const k of keys) await call('down', k); await wait(Number(a[1] ?? 1)); for (const k of keys) await call('up', k); break }
-        case 'key': await call(a[1] === 'up' ? 'up' : 'down', a[0]); break
-        case 'release': await call('releaseAll'); break
-        case 'quiet': {
-          const limit = (await call('clock')) + 60
-          let calm = 0
-          while ((await call('clock')) < limit) { const s = await snap(); calm = s.story_line ? 0 : calm + 1; if (calm >= 3) break; await wait(0.25) }
-          break
-        }
+        case 'cmd': await g.cmd(st.raw); break
+        case 'quiet': await g.quiet(60); break
         case 'until': {
-          const limit = (await call('clock')) + Number(a[3] ?? 15)
-          let ok = false, s
           const n0 = (await snap()).story_n
-          for (;;) {
-            s = await snap(); ok = compare(s[a[0]], a[1], a[2])
-            if (!ok && (a[0] === 'story_control' || a[0] === 'story_mode') && s.story_n > n0) ok = true
-            if (ok || (await call('clock')) >= limit) break
-            await wait(1 / 60)
-          }
+          const { ok, s } = await g.until((s) => compare(s[a[0]], a[1], a[2]) || ((a[0] === 'story_control' || a[0] === 'story_mode') && s.story_n > n0), Number(a[3] ?? 15))
           if (!ok) warnings.push(`timed out: ${st.raw} (it was ${JSON.stringify(s && s[a[0]])})`)
           break
         }
-        default: warnings.push(`step not understood: ${st.raw}`)
+        default:
+          if (commands.has(st.op)) await g.cmd(st.raw)
+          else warnings.push(`step not understood: ${st.raw}`)
       }
     } catch (e) { warnings.push(`step failed "${st.raw}": ${String(e).slice(0, 200)}`); break }
   }
-  await cdp.send('Page.stopScreencast').catch(() => {})
+  await cast.stop()
   const M = await page.evaluate(() => ({ log: window.__mouth.log, ev: window.__mouth.ev, latency: window.__mouth.ctx ? [window.__mouth.ctx.baseLatency || 0, window.__mouth.ctx.outputLatency || 0, window.__mouth.ctx.state, window.__mouth.ctx.sampleRate] : null }))
   await page.close()
-  await Promise.all(writes)
+  await cast.done()
+  const frames = cast.frames
   // keep the frames round the lines only
   const keep = windows(M.log)
   let kept = 0
@@ -715,18 +647,17 @@ else if (analyseOnly) {
   fs.writeFileSync(path.join(OUT, 'summary.json'), JSON.stringify(short, null, 1))
   console.log(`${all.length} lines measured -> out/mouth/metrics.json, summary.json`)
 } else {
-  const { chromium } = await import('playwright')
   const story = readStory()
   const scenes = wanted.length ? wanted : DEFAULT
-  const wasm = path.join('pkg-webgpu', 'chore_client_bg.wasm')
-  if (!fs.existsSync(path.join(WEB, wasm))) { console.error(`no build found: run \`node hw.mjs build\` first`); process.exit(2) }
-  const { server, port } = await serve()
-  const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', '--enable-unsafe-webgpu', '--enable-features=WebGPU'] })
+  needBuild()
+  // (the radio silent: only the takes on the sound track)
+  const { server, base } = await serve({ music: 'none' })
+  const browser = await launch({ autoplay: true })
   for (const sc of scenes) {
     console.log(`== ${sc} (${client}, ${cam} camera)`)
     const dir = path.join(OUT, `${client}-${cam}`, sc)
     fs.mkdirSync(dir, { recursive: true })
-    await film(browser, `http://127.0.0.1:${port}`, sc, story, dir)
+    await film(browser, base, sc, story, dir)
   }
   await browser.close()
   server.close()
