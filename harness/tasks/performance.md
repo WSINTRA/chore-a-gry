@@ -446,6 +446,22 @@ different files and can run in parallel; tasks in one lane go in order.
   only Playwright's Chromium): `node gpu/drive.mjs --route garth --kmh 120 --headed --capped`. Fixed when: the author can see the graph while playing
   and this file has the Air's row for `garth` and `centre` (before and after PF1–PF4). Lane H.
   Size 2–3 h. Trade-off: none (off by default).
+  Done (11-27), but for the Air's rows: the overlay is `?perf=1` or the key left of 1 (Shift with
+  it resets): frame rate now, mean and 1% low, the worst frame of the last 10 s, the graph with
+  lines at 33 and 50 ms, frames over 50 and 100 ms, and the last hitch's cause (far-map rebuild,
+  tiles built, GPU upload or new buffers, else the game's frame or outside it; the core's timings
+  are `core/src/app/perf.rs`, read only, nothing when down). On the Air, with the game served by
+  `tools/serve/serve.mjs`: `cd harness && node gpu/drive.mjs --air` (garth and centre at 120 km/h,
+  headed, Chrome if installed, the window's own size and pixel ratio, vsync, the overlay up; prints
+  a row for the table below per route; harness/README.md, "A drive on the Air"). `moto` is
+  steered along Garth Road now, its whole length, 1.25 km from its north end (unsteered it drifted
+  10 m east out of the lane and was thrown off at the roadside by Number 31, (−70, 20), 170 m on).
+  The author's targets: a steady frame on the Air, no frame over 50 ms; the game starts on high.
+
+  | Route (Air) | Window | Frames | p50 ms | p99 ms | Worst ms | 1% low fps | > 50 ms | > 100 ms | Time in frames > 33 ms |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | garth, before PF1–PF4 | | | | | | | | | |
+  | centre, before PF1–PF4 | | | | | | | | | |
 - [ ] **PF6 Measure the steady frame again on a quiet Studio, and flag paced runs.** Today's
   tables were taken under load 9–70, with frames paced near 60 fps or alternating ~8/~28 ms while
   the main thread's time stayed the same, and `gpuprobe`'s `wasm` column read low against the
