@@ -80,3 +80,34 @@ static UNKNOWN: PlaceKind = PlaceKind { name: "?", ..PlaceKind::PLAIN };
 pub(crate) fn place_kind(name: &str) -> &'static PlaceKind {
     KINDS.iter().copied().find(|k| k.name == name).unwrap_or(&UNKNOWN)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Each kind is found by its word and has its line in the layout's table; a word that names
+    /// none is a plain site with nothing built on it; a builder's frame turns the way the
+    /// place's front looks.
+    #[test]
+    fn every_kind_is_found_by_its_word_with_its_site() {
+        for k in KINDS {
+            let f = place_kind(k.name);
+            assert!(f.name == k.name && f.build.map(|b| b as usize) == k.build.map(|b| b as usize) && f.skyline == k.skyline, "{} not found", k.name);
+            assert_eq!(k.site().name, k.name, "{} has no line in roads::sites::SITES", k.name);
+        }
+        let u = place_kind("no-such-kind");
+        assert!(u.name == "?" && u.build.is_none() && u.far.is_none() && u.sign.is_none() && u.site().half == 32.0);
+        let n = crate::roads::net();
+        for k in 0..n.layout.places.len() {
+            let at = At::new(n, k);
+            let f = at.pl.face;
+            // the lattice's way round of a face square to the map: 0 north (-z), 1 south, 2
+            // west, 3 east (a slanting face goes north or south once it looks 30 degrees that
+            // way, not to the nearest: only the warehouse uses it, on a square site)
+            let want = [[0.0, -1.0], [0.0, 1.0], [-1.0, 0.0], [1.0, 0.0]][at.rot as usize];
+            if f[0].abs().max(f[1].abs()) > 0.99 {
+                assert!(f[0] * want[0] + f[1] * want[1] > 0.99, "{}: face {:?} turned {}", at.pl.name, f, at.rot);
+            }
+        }
+    }
+}
