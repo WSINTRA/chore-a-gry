@@ -909,3 +909,194 @@ pub fn take_lengths(dir: &std::path::Path, takes: &[String]) -> BTreeMap<String,
     }
     m
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const CAST: &str = "ladjo \"Ladjo\" player ladjo #e8c070\nnarrator \"Narrator\" none narrator #ffffff\nabraham \"Abraham\" ped:4 abraham #9fd0ff\nsophi \"Sophi\" person:sophi sophi #ffc0c0\n";
+    const WORDS: &str = "gry \"gry\" \"horse\" \"GRY\" animals \"horse\" docs\nyog \"yog\" \"fire\" \"YOG\" home \"fire\" docs\n";
+    const RULES: &str = "ban-in-narration-and-hud badword\nwarn-anywhere fortune\n";
+    const MUSIC: &str = "out \"x/out.opus\"\n";
+
+    /// A scene with nothing wrong in it.
+    const GOOD: &str = r#"scene 01-a
+title "A"
+start gate
+place green "The Green"
+mark gate green front 0 0
+mark wagon green centre -20 -16
+cast abraham at wagon face ladjo
+vehicle trap trap at gate
+stage walk go wagon
+  text "Walk to the {gry}"
+stage chat talk abraham hello
+stage pic cut look
+dialogue hello
+  say h1 abraham "Where's your {gry}?"
+  choose pick
+    option yes "Tell him" then flag told
+    option no "Say nothing"
+  say h2 ladjo "Gone." if hello.no
+cut look
+  0 shot 2 wide on wagon
+  0 line h1
+  2 shot 1.5 close on abraham lens 85
+  3.5 end
+"#;
+
+    fn story_of(cast: &str, words: &str, scene: &str) -> Story {
+        parse_story(cast, words, RULES, MUSIC, &[("story/scenes/01-a.txt", scene)])
+    }
+
+    fn issues(s: &Story) -> Vec<String> {
+        check(s).issues.iter().map(|i| i.to_string()).collect()
+    }
+
+    #[test]
+    fn a_good_scene_has_nothing_wrong() {
+        let got = issues(&story_of(CAST, WORDS, GOOD));
+        assert!(got.is_empty(), "{:#?}", got);
+    }
+
+    /// Each rule, broken once in an otherwise good scene, is an error (or a warning, `!`) on the
+    /// line that breaks it, saying what is wrong.
+    #[test]
+    fn each_rule_broken_is_reported_on_its_line() {
+        // (replace, with, the line it is on (found by this text in the bad scene), what is said)
+        let cases: &[(&str, &str, &str, &str)] = &[
+            // the scene's head
+            ("scene 01-a", "scene 01-b", "scene 01-b", "must match the file name"),
+            ("title \"A\"", "title \"\"", "scene 01-a", "the scene has no title"),
+            ("title \"A\"", "title \"A badword\"", "title", "\"badword\" may not be used"),
+            ("start gate", "start nowhere", "scene 01-a", "start: unknown mark \"nowhere\""),
+            ("start gate\n", "", "scene 01-a", "needs a `start <mark>` line"),
+            ("start gate", "start gate\nmusic nope", "scene 01-a", "unknown music cue \"nope\""),
+            ("start gate", "start gate\nneeds 09-z", "needs 09-z", "needs the scene \"09-z\""),
+            ("start gate", "start gate\nneeds 01-a", "needs 01-a", "comes later in the story (or is this scene)"),
+            ("start gate", "start gate\nneeds flag:never", "needs flag", "needs the flag \"never\""),
+            ("start gate", "start gate\nplay abraham", "play abraham", "has no model of their own"),
+            ("start gate", "start gate\nplay nobody", "play nobody", "play: unknown character"),
+            // places and marks
+            ("place green \"The Green\"", "place green \"The Green\"\nplace green \"The Green\"", "place green#2", "alias \"green\" is used twice"),
+            ("place green \"The Green\"", "place green \"The Green\"\nplace moon \"The Moon\"", "place moon", "unknown place \"The Moon\""),
+            ("place green \"The Green\"", "place green \"The Green\"\nplace moon \"The Moon\" fallback \"Mars\"", "place moon", "fallback place \"Mars\" is not on the map"),
+            ("mark gate green front 0 0", "mark gate green front 0 0\nmark gate green front 1 1", "mark gate green front 1", "the mark \"gate\" is defined twice"),
+            ("mark gate green front 0 0", "mark gate green front 0 0\nmark pit yard front 1 1", "mark pit", "which is not a `place` of this scene"),
+            // vehicles, props, the set
+            ("vehicle trap trap at gate", "vehicle trap rocket at gate", "vehicle", "unknown vehicle kind \"rocket\""),
+            ("vehicle trap trap at gate", "vehicle trap trap at moon", "vehicle", "unknown mark \"moon\""),
+            ("vehicle trap trap at gate", "vehicle trap trap at gate face nobody", "vehicle", "\"nobody\" is not a character in the scene"),
+            ("vehicle trap trap at gate", "vehicle trap trap at gate\nprop p sofa at gate", "prop p", "unknown prop kind \"sofa\""),
+            ("vehicle trap trap at gate", "vehicle trap trap at gate\nprop p bale at moon", "prop p", "unknown mark \"moon\""),
+            ("vehicle trap trap at gate", "vehicle trap trap at gate\nclear gate 0", "clear gate", "`clear` wants a mark and a radius"),
+            ("vehicle trap trap at gate", "vehicle trap trap at gate\nclear moon 10", "clear moon", "unknown mark \"moon\""),
+            ("vehicle trap trap at gate", "vehicle trap trap at gate\nbackdrop gate", "backdrop", "!`backdrop` is for a scene's fight"),
+            // the cast on the set
+            ("cast abraham at wagon face ladjo", "cast abraham at wagon face ladjo\ncast nobody at wagon", "cast nobody", "unknown character \"nobody\""),
+            ("cast abraham at wagon face ladjo", "cast abraham at wagon face ladjo\ncast narrator at wagon", "cast narrator", "is heard, not seen"),
+            ("cast abraham at wagon face ladjo", "cast abraham at moon", "cast abraham", "unknown mark \"moon\""),
+            ("cast abraham at wagon face ladjo", "cast abraham at wagon gesture juggle", "cast abraham", "unknown gesture \"juggle\""),
+            ("cast abraham at wagon face ladjo", "cast abraham at wagon hand claw", "cast abraham", "unknown hand pose \"claw\""),
+            ("cast abraham at wagon face ladjo", "cast abraham at wagon on trap", "cast abraham", "only the player"),
+            ("cast abraham at wagon face ladjo", "cast abraham at wagon\ncast ladjo at gate on van", "cast ladjo", "unknown vehicle \"van\""),
+            ("mark wagon green centre -20 -16", "mark wagon green centre -20 -16\nmark warm green centre 1 1\ncast sophi at warm", "cast sophi", "\"warm\" is the name of an expression"),
+            // dialogue
+            ("\ncut look\n", "\ndialogue hello\n  say h9 ladjo \"Hi.\"\ncut look\n", "dialogue hello#2", "the dialogue \"hello\" is defined twice"),
+            ("\ncut look\n", "\ndialogue empty\ncut look\n", "dialogue empty", "the dialogue \"empty\" has no lines"),
+            ("  say h2 ladjo", "  say h1 ladjo \"Again.\"\n  say h2 ladjo", "say h1 ladjo", "the line key \"h1\" is also used"),
+            ("  say h2 ladjo", "  say h.3 ladjo \"Dot.\"\n  say h2 ladjo", "say h.3", "letters, digits, - and _ only"),
+            ("  say h2 ladjo", "  say h3 ladjo \"Hm.\" face smug\n  say h2 ladjo", "say h3", "unknown expression \"smug\""),
+            ("  say h2 ladjo", "  say h3 ladjo \"Hm.\" gesture juggle\n  say h2 ladjo", "say h3", "unknown gesture \"juggle\""),
+            ("  say h2 ladjo", "  say h3 nobody \"Hm.\"\n  say h2 ladjo", "say h3", "unknown speaker \"nobody\""),
+            ("  say h2 ladjo", "  say h3 sophi \"Hm.\"\n  say h2 ladjo", "say h3", "\"sophi\" is not in this scene"),
+            ("  say h2 ladjo", "  say h3 ladjo \"\"\n  say h2 ladjo", "say h3", "an empty line"),
+            ("  say h2 ladjo", "  say h3 narrator \"A badword.\"\n  say h2 ladjo", "say h3", "\"badword\" may not be used"),
+            ("  say h2 ladjo", "  say h3 ladjo \"Hm, gry.\"\n  say h2 ladjo", "say h3", "!looks like the Romanes word"),
+            ("  say h2 ladjo", "  say h3 ladjo \"A {gryy}.\"\n  say h2 ladjo", "say h3", "unknown word {gryy}"),
+            ("  say h2 ladjo", "  say h3 ladjo \"Hm.\" if never\n  say h2 ladjo", "say h3", "if: no scene sets the flag \"never\""),
+            ("    option no \"Say nothing\"\n", "", "choose pick", "a choice needs at least two options"),
+            ("    option no \"Say nothing\"", "    option no \"Say nothing\"\n    option a \"A\"\n    option b \"B\"\n    option c \"C\"", "choose pick", "at most four options"),
+            ("option yes \"Tell him\" then flag told", "option yes \"Tell him\" then learn zzz", "option yes", "unknown word \"zzz\""),
+            // cut scenes
+            ("  3.5 end", "  3 sound x", "cut look", "has no `<t> end` line"),
+            ("  0 line h1", "  0 line h1\n  9 sound x", "9 sound", "outside the timeline"),
+            ("0 shot 2 wide on wagon", "0 shot 2 wide on moon", "0 shot", "\"moon\" is not a character in the scene"),
+            ("0 shot 2 wide on wagon", "0 shot 2 wide on wagon from moon", "0 shot", "unknown mark \"moon\""),
+            ("lens 85", "lens 2", "2 shot", "lens is a focal length in mm"),
+            ("  0 line h1", "  0 line h1\n  1 move abraham to moon", "1 move", "unknown mark \"moon\""),
+            ("  0 line h1", "  0 line h1\n  1 move sophi to gate", "1 move", "\"sophi\" is not in this scene"),
+            ("  0 line h1", "  0 line h1\n  1 hand abraham claw", "1 hand", "unknown hand pose \"claw\""),
+            ("  0 line h1", "  0 line h1\n  1 hand abraham fist up", "1 hand", "ends with left, right or nothing"),
+            ("  0 line h1", "  0 line h1\n  1 look abraham moon", "1 look", "\"moon\" is not a character"),
+            ("  0 line h1", "  0 line h1\n  1 gesture abraham juggle", "1 gesture", "unknown gesture \"juggle\""),
+            ("  0 line h1", "  0 line h9", "0 line", "no line with the key \"h9\""),
+            ("  0 line h1", "  0 line h1\n  1 music nope", "1 music", "unknown music cue \"nope\""),
+            ("  0 line h1", "  0 line h1\n  1 title \"A badword\" 2", "1 title", "\"badword\" may not be used"),
+            ("  0 line h1", "  0 line h1\n  1 gazette 9 2", "1 gazette", "gazette <n> <secs>"),
+            ("  0 line h1", "  0 line h1\n  1 answer 0", "1 answer", "answer <n>: n is a page"),
+            ("  0 line h1", "  0 line h1\n  1 answer 1", "1 answer", "which this scene does not have (record::ANSWER_KEYS)"),
+            ("  0 line h1", "  0 line h1\n  1 drive van to gate 2", "1 drive", "unknown vehicle \"van\""),
+            ("  0 line h1", "  0 line h1\n  1 drive trap to moon 2", "1 drive", "unknown mark \"moon\""),
+            ("  0 line h1", "  0 line h1\n  1 door van open", "1 door", "unknown vehicle \"van\""),
+            ("  0 line h1", "  0 line h1\n  1 do teleport moon", "1 do", "unknown mark \"moon\""),
+            ("2 shot 1.5 close", "2.5 shot 1 close", "2.5 shot", "no shot from 2.00s to 2.50s"),
+            ("2 shot 1.5 close", "1.5 shot 2 close", "1.5 shot", "before the last one ends"),
+            ("  3.5 end", "  4 end", "cut look", "the shots end at 3.50s but the timeline ends at 4.00s"),
+            ("  0 shot 2 wide on wagon\n  0 line h1\n  2 shot 1.5 close on abraham lens 85\n", "  0 line h1\n", "cut look", "has no shots"),
+            // stages
+            ("stage pic cut look", "stage pic cut look\nstage pic wait 1", "stage pic wait", "the stage \"pic\" is defined twice"),
+            ("stage walk go wagon", "stage walk go moon", "stage walk", "unknown mark \"moon\""),
+            ("stage pic cut look", "stage pic cut look\nstage r ride van gate\n  text \"Ride\"", "stage r", "unknown vehicle \"van\""),
+            ("stage chat talk abraham hello", "stage chat talk abraham hullo", "stage chat", "no dialogue \"hullo\""),
+            ("stage chat talk abraham hello", "stage chat talk sophi hello", "stage chat", "\"sophi\" is not in this scene"),
+            ("stage pic cut look", "stage pic cut lok", "stage pic", "no cut \"lok\""),
+            ("stage pic cut look", "stage pic cut look\nstage f fight abraham:ninja\n  text \"Fight\"", "stage f", "\"ninja\" is not a way of fighting"),
+            ("stage pic cut look", "stage pic cut look\nstage b bout abraham ninja gate\n  text \"Box\"", "stage b", "\"ninja\" is not a way of fighting"),
+            ("stage pic cut look", "stage pic cut look\nstage j job juggling\n  text \"Job\"", "stage j", "unknown job kind \"juggling\""),
+            ("stage pic cut look", "stage pic cut look\nstage g goto nowhere", "stage g", "goto: no stage \"nowhere\""),
+            ("stage pic cut look", "stage pic cut look\nstage d go gate", "stage d", "needs a `text` line"),
+            ("stage pic cut look", "stage pic cut look\n  if never", "stage pic", "if: no scene sets the flag \"never\""),
+            ("stage pic cut look", "stage pic cut look\nstage e end\nstage lost wait 1", "stage lost", "can never be reached"),
+            ("stage pic cut look", "stage pic cut look\n  then lead pony gate", "stage pic", "a horse of The Green is `cob` or `mare`"),
+            ("stage pic cut look", "stage pic cut look\n  then goto nowhere", "stage pic", "goto: no stage \"nowhere\""),
+            ("stage walk go wagon\n  text \"Walk to the {gry}\"\nstage chat talk abraham hello\nstage pic cut look\n", "", "scene 01-a", "the scene has no stages"),
+            // what nothing plays
+            ("stage pic cut look", "stage pic wait 1", "cut look", "!the cut \"look\" is not played by any stage"),
+            ("stage chat talk abraham hello", "stage chat wait 1", "dialogue hello", "!the dialogue \"hello\" is not played by any stage or cut"),
+            ("title \"A\"", "title \"A\"\nbarks", "dialogue hello", "must be named after who says it"),
+        ];
+        for (from, to, at, msg) in cases {
+            assert_eq!(GOOD.matches(from).count(), 1, "`{from}` is not in the good scene once");
+            let bad = GOOD.replacen(from, to, 1);
+            // the line (the n-th, `#n`) that starts with `at`
+            let (at, nth) = at.split_once('#').map_or((*at, 1), |(a, n)| (a, n.parse().unwrap()));
+            let line = bad.lines().enumerate().filter(|(_, l)| l.trim_start().starts_with(at)).nth(nth - 1).map(|(i, _)| i + 1).unwrap_or_else(|| panic!("`{at}` not in the bad scene"));
+            let (warn, msg) = match msg.strip_prefix('!') {
+                Some(m) => (true, m),
+                None => (false, *msg),
+            };
+            let want = format!("story/scenes/01-a.txt:{}: {}: ", line, if warn { "warning" } else { "error" });
+            let got = issues(&story_of(CAST, WORDS, &bad));
+            assert!(got.iter().any(|i| i.starts_with(&want) && i.contains(msg)), "`{to}`: expected `{want}` ... {msg} in:\n{}", got.join("\n"));
+        }
+    }
+
+    /// The word list and the cast list are checked too, and the same scene id twice.
+    #[test]
+    fn the_word_and_cast_lists_and_scene_ids_are_checked() {
+        let got = issues(&story_of(CAST, &format!("{WORDS}rom \"rom\" \"man\" \"\" people \"-\" docs\n"), GOOD));
+        assert!(got.iter().any(|i| i.starts_with("story/words.txt:3: error: ") && i.contains("needs a spelling, a meaning and a respelling")), "{:#?}", got);
+        let got = issues(&story_of(&CAST.replace("#9fd0ff", "#9fd"), WORDS, GOOD));
+        assert!(got.iter().any(|i| i.starts_with("story/cast.txt:3: error: ") && i.contains("colour \"#9fd\" is #rrggbb")), "{:#?}", got);
+        let got = issues(&story_of(&CAST.replace("narrator \"Narrator\" none narrator #ffffff\n", ""), WORDS, GOOD));
+        assert!(got.iter().any(|i| i.starts_with("story/cast.txt:1: error: ") && i.contains("must have `ladjo` (the player) and `narrator`")), "{:#?}", got);
+        let two = parse_story(CAST, WORDS, RULES, MUSIC, &[("story/scenes/01-a.txt", GOOD), ("story/scenes/x/01-a.txt", GOOD)]);
+        let got = issues(&two);
+        assert!(got.iter().any(|i| i.starts_with("story/scenes/x/01-a.txt:1: error: ") && i.contains("scene id \"01-a\" is also used by story/scenes/01-a.txt")), "{:#?}", got);
+        // a fallback the map has: not an error, but the place is listed as needed
+        let r = check(&story_of(CAST, WORDS, &GOOD.replace("place green \"The Green\"", "place green \"The Green\"\nplace moon \"The Moon\" fallback \"The Green\"")));
+        assert_eq!(r.errors(), 0);
+        assert_eq!(r.needed.iter().map(|n| (n.name.as_str(), n.fallback.as_str())).collect::<Vec<_>>(), vec![("The Moon", "The Green")]);
+    }
+}
