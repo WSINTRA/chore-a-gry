@@ -10,10 +10,11 @@
 //! metres gives them the colour of the ground they grow on, so that blades too thin for a pixel
 //! do not flicker against it.
 //!
-//! High quality only. Tufts cast no shadows and are not in the core's scene at all.
+//! At every quality preset (the author's choice: `low` keeps them, harness/tasks/performance.md).
+//! Tufts cast no shadows and are not in the core's scene at all.
 use crate::mats;
 use crate::surfaces::{Foliage, Leaf, Surfaces, GRASS_FADE};
-use crate::{Feed, Quality};
+use crate::Feed;
 use bevy::{
     asset::RenderAssetUsages,
     camera::primitives::Aabb,
@@ -357,7 +358,6 @@ fn build(key: (i32, i32), tiles: &HashMap<(i32, i32), Vec<Tri>>) -> Option<(Mesh
 #[allow(clippy::too_many_arguments)]
 pub fn update(
     feed: Res<Feed>,
-    q: Res<Quality>,
     tune: Res<crate::sky::Tune>,
     mut grass: ResMut<Grass>,
     mut surfaces: ResMut<Surfaces>,
@@ -367,7 +367,7 @@ pub fn update(
     mut leaves: ResMut<Assets<Foliage>>,
 ) {
     let g = &mut *grass;
-    if !q.high || tune.grass < 0.5 {
+    if tune.grass < 0.5 {
         for (_, e) in g.built.drain() {
             commands.entity(e).try_despawn();
         }
@@ -390,7 +390,9 @@ pub fn update(
                 diffuse_transmission: 0.25,
                 ..default()
             },
-            extension: Leaf::default(),
+            // still, until `surfaces::update` gives it the wind (not at all when the page started
+            // on the low preset), but sinking out of sight over the last metres all the same
+            extension: Leaf { params: Vec4::new(0.0, 0.0, 0.0, tune.leaf_glow), wind: Vec4::new(1.0, 0.0, GRASS_FADE.0, GRASS_FADE.1) },
         }));
     }
     let Some(material) = surfaces.grass.clone() else { return };

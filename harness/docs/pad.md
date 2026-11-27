@@ -138,4 +138,7 @@ The page adds these (`gp.state()`), not the game: `pad_connected`, `pad_id`, `pa
 `pad_fwd` and `pad_strafe` (the axes handed to the game), `pad_list` (`work`, `choices`, `menu` or
 none) and `pad_focus` (the row, or the menu item's id: `go`, `more`, `padlook` ...), `pad_prompt`
 (the button or key the use prompt shows), `pad_hint` (the board's hint as shown), `pad_rumble`
-(the setting), `pad_rumbles` (pulses played), `pad_look` (the look speed), `menu_open`, `more_open`.
+(the setting), `pad_rumbles` (pulses played), `pad_look` (the look speed), `menu_open`, `more_open`;
+and from `quality.js` the graphics preset: `quality` (`low`, `medium`, `high`), `quality_boot` (the
+one the page started on) and `quality_reload` (the water and wet roads wait for a reload). On the
+menu's Graphics button (`quality`) left lowers the preset, right raises it and A steps it down.

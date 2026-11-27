@@ -110,6 +110,12 @@ impl App {
         Camera { pos: c.pos, target: c.target, fov: c.fov }
     }
 
+    /// How far the far map reaches, 80 m cells each way from its middle: 24 (1.9 km) unless a
+    /// client asks for less for its quality preset (between 14 and 24; built again if it changes).
+    pub fn set_far_reach(&mut self, cells: i32) {
+        self.render.set_far_reach(cells)
+    }
+
     /// No harness camera is set (`orbit`, `photo` ...): the follow camera is in use.
     fn photo_off(&self) -> bool {
         matches!(self.photo, Photo::Off)

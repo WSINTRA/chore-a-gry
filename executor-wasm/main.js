@@ -7,6 +7,8 @@ import { gp } from './gamepad.js'
 // saves to a file, credits) and the controls the menu lists: their own files
 import * as beta from './beta.js'
 import './controls.js'
+// the graphics preset (low, medium, high) and its button on the menu
+import * as quality from './quality.js'
 // the developer's menu (`?dev=1`): nothing at all without it
 import * as dev from './dev.js'
 
@@ -654,7 +656,7 @@ window.hwTest = {
   perfLog() { return perf.log.map((h) => ({ ms: Math.round(h.ms * 10) / 10, at: Math.round(h.at), why: h.why })) },
   // its counts while it is up (null when down): for the debug info (beta.js)
   perfStats() { return perf.stats() },
-  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), ...media.state(), ...busker.state(), ...garden.state(), ...clocks.state(), ...gp.state(), ...dev.state(), hud_overlap: hudOverlap() } : null },
+  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), ...media.state(), ...busker.state(), ...garden.state(), ...clocks.state(), ...gp.state(), ...quality.state(), ...dev.state(), hud_overlap: hudOverlap() } : null },
   // the HUD's layout: `fill` shows every panel at once with long text, `off` lets the game draw it again
   layout(what) {
     lay.fill = ['play', 'talk', 'cut'].includes(what) ? what : false
@@ -1713,8 +1715,10 @@ const NO_WEBGPU = 'THIS BROWSER HAS NO WEBGPU'
 // needs of it); if not, a page that says so in place of the big download
 const moduleGame = beta.preflight()
   .then((no) => { if (no) { beta.unsupported(no); throw new Error(NO_WEBGPU) } return import('./pkg-webgpu/chore_client.js') })
-  .then(async ({ default: init, boot, main }) => {
+  .then(async ({ default: init, boot, main, set_quality }) => {
       await init()
+      // (before boot: the preset the game starts on)
+      quality.attach(set_quality)
       $('go').classList.add('loading')
       window.hw.loading(0)
       try { boot() } catch (e) { if (!notAnError(e)) throw e }

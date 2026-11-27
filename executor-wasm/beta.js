@@ -7,6 +7,7 @@
 // main.js imports it first, so its error log starts before anything else runs. Settings the
 // author fills in are in config.js.
 import { BETA, FEEDBACK } from './config.js'
+import { quality, reloadNeeded } from './quality.js'
 
 const $ = (id) => document.getElementById(id)
 const params = new URLSearchParams(location.search)
@@ -255,7 +256,7 @@ export function debugText() {
     L.push(`Features: ${g.features.join(' ') || 'none'}`)
     L.push(`Limits: ${Object.entries(g.limits).map(([k, v]) => `${k.replace(/^max/, '')} ${v}`).join(', ')}`)
   } else L.push('GPU adapter: none')
-  L.push(`Quality: ${params.get('quality') || 'high (default)'}${['tex', 'dpr', 'mpix'].filter((k) => params.get(k)).map((k) => `, ${k}=${params.get(k)}`).join('')}`)
+  L.push(`Quality: ${quality.level} (${{ address: 'from the address', saved: 'chosen before', default: 'the default', menu: 'chosen in the menu' }[quality.from]}${quality.boot !== quality.level ? `; the page started on ${quality.boot}${reloadNeeded() ? ', water and wet roads still as that until reloaded' : ''}` : ''})${['tex', 'dpr', 'mpix'].filter((k) => params.get(k)).map((k) => `, ${k}=${params.get(k)}`).join('')}`)
   L.push(`Screen: window ${innerWidth}x${innerHeight}, screen ${screen.width}x${screen.height}, pixel ratio ${devicePixelRatio}`)
   const perf = window.hwTest && window.hwTest.perfStats && window.hwTest.perfStats()
   if (perf) L.push(`Frames (the overlay, ${perf.frames} frames): mean ${perf.mean} fps, 1% low ${perf.low} fps, worst of the last 10 s ${perf.worst10} ms, over 50 ms ${perf.over50}, over 100 ms ${perf.over100}${perf.hitches.length ? `; last hitches: ${perf.hitches.join('; ')}` : ''}`)
