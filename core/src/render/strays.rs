@@ -13,6 +13,9 @@ pub(crate) struct StraysGfx {
     whole: DogWhole,
 }
 
+/// The strays' posing (`render::POSING`).
+pub(crate) const POSES: &[(Pass, Pose)] = &[(Pass::Around, |r, cx| r.strays.sync(cx.scene, cx.sim, &r.mats, &r.hound_surf, cx.sim.cam.pos, r.time, cx.dt))];
+
 impl Default for StraysGfx {
     fn default() -> Self {
         StraysGfx { dogs: HashMap::new(), whole: dog_whole(crate::meshgen::hound_models()) }

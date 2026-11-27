@@ -24,7 +24,11 @@ Where things live:
   data (`meshgen.rs`; `models.rs` is only the shared skeleton and the weapons), the description of what must be drawn (`gfx.rs`: a small scene
   of nodes), the code that poses it every frame (`render.rs`, `beasts.rs`: all animation), and the
   shell the client runs (`app.rs`: the frame, snapshot, HUD, audio; `app/commands.rs`: its harness
-  commands; `feature.rs`: the features wired into it, each from its own file; `js.rs`: the page bridge).
+  commands; `feature.rs`: the features wired into it, each from its own file, and the declared
+  order of the step's systems: a new system registers `(Phase, fn)` in a `STEPS` (or
+  `PROMPTS`) list in its own file and adds that list in `feature.rs`, and its posing a
+  `(Pass, fn)` in a `POSES` list in its `render/` file, added to `render::POSING`; neither edits
+  `Sim::step` nor `Render::sync`; `js.rs`: the page bridge).
   All unit tests are here: `cargo test -p chore_core --release`. Explain a golden re-bless in the
   commit message, not in the test (the test's doc comment says only what it pins and how to re-bless).
 - `game/assets/`, `game/assets-webgpu/`: the baked models and textures only. The Fyrox (WebGL2)

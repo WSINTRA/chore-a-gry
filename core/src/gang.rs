@@ -10,7 +10,7 @@
 use crate::boxing::{Fighter, Style};
 use crate::crowd::{Act, Spot, Stay};
 use crate::roads::P;
-use crate::sim::{Ai, CarKind, Driver, Fx, HKind, Sim, CAR_COLORS};
+use crate::sim::{Ai, CarKind, Driver, Fx, HKind, Phase, Sim, Step, CAR_COLORS};
 use crate::world::*;
 use std::f32::consts::PI;
 use std::fmt::Write as _;
@@ -362,6 +362,9 @@ impl Gang {
         self.threat.floor().clamp(0.0, 5.0) as u8
     }
 }
+
+/// GANG's system in the step (`feature::STEPS`): Mallone's lookouts and lads.
+pub(crate) const STEPS: &[(Phase, Step)] = &[(Phase::Features, |s, _, dt| s.update_gang(dt))];
 
 impl Sim {
     fn gang_lads(&self) -> usize {

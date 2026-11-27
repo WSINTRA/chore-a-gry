@@ -12,6 +12,12 @@ pub(crate) struct StealthGfx {
     gate_open: f32,
 }
 
+/// STEALTH's posing (`render::POSING`).
+pub(crate) const POSES: &[(Pass, Pose)] = &[(Pass::Around, |r, cx| {
+    let hound_mat = r.mats.tex[crate::tex::T_HOUND].clone();
+    r.stealth.sync(cx.scene, cx.sim, &r.mats, &r.hound_surf, &hound_mat, r.time, cx.dt)
+})];
+
 /// A leaf hinged at its local origin, `w` wide along +z and `h` high, in one colour.
 fn leaf(scene: &mut Scene, mats: &Mats, w: f32, h: f32, t: f32, hex: u32, handle: bool) -> H {
     let mut g = Geo::default();
