@@ -76,3 +76,9 @@ opt-level = 3
 # section that would tell wasm-opt): with `--enable-bulk-memory` alone it fails to validate.
 [package.metadata.wasm-pack.profile.release]
 wasm-opt = ["-O2", "--enable-bulk-memory", "--enable-nontrapping-float-to-int", "--enable-sign-ext", "--enable-mutable-globals", "--enable-reference-types", "--enable-multivalue"]
+
+# wasm-pack reads `profile.custom` (not `profile.iterate`) for every `--profile <name>` build, and
+# its default there is a bare `-O` with none of the flags above, which fails on bulk memory. The
+# iterate build is for looking, not shipping: no wasm-opt at all.
+[package.metadata.wasm-pack.profile.custom]
+wasm-opt = false

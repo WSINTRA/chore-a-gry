@@ -23,8 +23,9 @@ const OUT = path.join(HERE, 'out', 'story')
 const argv = process.argv.slice(2)
 const flag = (name, dflt) => { const i = argv.indexOf('--' + name); if (i < 0) return dflt; const v = argv[i + 1]; argv.splice(i, 2); return v }
 const has = (name) => { const i = argv.indexOf('--' + name); if (i < 0) return false; argv.splice(i, 1); return true }
-// (`--client webgpu` is still taken for old command lines; it is the only client)
-const client = flag('client', 'webgpu') && 'webgpu'
+// `--client webgpu` is still taken, and ignored, so that old command lines work (as in hw.mjs)
+const oldClient = flag('client', 'webgpu')
+if (oldClient !== 'webgpu') { console.error(`--client ${oldClient}: the WebGL (Fyrox) client is retired; the game is the WebGPU client`); process.exit(2) }
 const local = has('local'), noBuild = has('no-build'), noRun = has('no-run')
 const env = { ...process.env, CAG_SLOT: process.env.CAG_SLOT || 'story' }
 
@@ -135,18 +136,17 @@ if (cmd === 'status') {
     const ok = local ? sh('node', ['hw.mjs', 'build', '--no-test'], { cwd: HERE }) : sh('harness/remote.sh', ['build', '--no-test'])
     if (!ok) { console.error('the build failed'); process.exit(1) }
     const b = readJson(path.join(OUT, 'build.json')) || {}
-    b[client] = storyHash()
+    b.webgpu = storyHash()
     fs.writeFileSync(path.join(OUT, 'build.json'), JSON.stringify(b, null, 1) + '\n')
   }
   // (e) play every scene, and its contact sheet
   let failed = false
   if (!noRun && want.length) {
-    const runClient = client
     const names = want.map((id) => 'story-' + id)
     const ok = local ? sh('node', ['hw.mjs', 'run', ...names], { cwd: HERE }) : sh('harness/remote.sh', ['run', ...names])
     failed = !ok
     for (const id of want) {
-      const sheet = path.join(scenarioDir(runClient, id), 'contact.png')
+      const sheet = path.join(scenarioDir('webgpu', id), 'contact.png')
       if (fs.existsSync(sheet)) fs.copyFileSync(sheet, path.join(OUT, `${id}.png`))
     }
   }

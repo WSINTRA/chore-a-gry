@@ -7,7 +7,7 @@ from common import component, OUT
 
 UTIL = {'rot_x', 'rot_y', 'rot_z', 'smooth', 'smooth01', 'lerp_angle', 'wrap_angle', 'hash', 'Rng', 'V3', 'v3', 'DEFAULT_HOUR',
         'CELL', 'road_x', 'road_z', 'cell_of', 'block_center', 'T_COUNT', 'SHORE', 'mix', 'blend', 'rest_joints', 'is_car', 'PERSON_COUNT',
-        'T_CARS', 'T_PEOPLE', 'T_PROPS', 'T_TREES', 'Light', 'horse_stride', 'line_secs', 'NEAR'}
+        'id', 'ids', 'traits', 'T_TREES', 'Light', 'horse_stride', 'line_secs', 'NEAR'}
 edges = defaultdict(lambda: defaultdict(set))
 for mod, rel in modgraph.MODS.items():
     items, _ = modgraph.deps_of(rel, mod)

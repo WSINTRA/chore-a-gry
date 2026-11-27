@@ -698,6 +698,11 @@ value per effort; dependencies are noted.
     fps cannot tell these apart; the wasm ms per frame is the CPU-side measure. A one-line core
     change still costs 112 s in release (`codegen-units = 1`): that is what `iterate` is for.
     `tools/metrics/studio_times.sh` now times the iterate profile too.
+  - Fixed 2026-11-26: in a fresh slot `build --iterate` failed in `wasm-opt` ("bulk memory
+    operations"). wasm-pack reads `package.metadata.wasm-pack.profile.custom` for any
+    `--profile <name>`, never `profile.iterate`, and its default there is a bare `-O` with no
+    feature flags. `profile.custom` now sets `wasm-opt = false`: iterate builds skip it (42.6 MB,
+    about 14 s after a one-line change, slot `itfix`); release still runs it (31.6 MB).
   - Problem: 33.2 MB wasm, `wasm-opt` off; 118 s to rebuild the client after a one-line core
     change.
   - Change: try `wasm-opt -O2 --enable-bulk-memory` (as the Cargo.toml note asks), `lto =
