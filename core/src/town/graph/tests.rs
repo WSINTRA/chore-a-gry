@@ -297,25 +297,28 @@ pub(crate) fn layer_hashes(ci: i32, cj: i32) -> (Vec<(String, u64)>, u64) {
 /// Each tile's layers (the cell a point is in, `grid::cell_of`, so that a tile follows the map
 /// when the network is edited): (tile, layer, hash), and the tiles' whole near hashes.
 pub(crate) fn tile_layers(tiles: &[(&'static str, f32, f32)]) -> (Vec<(&'static str, String, u64)>, Vec<(&'static str, u64)>) {
-    std::thread::scope(|sc| {
-        let hs: Vec<_> = tiles
-            .iter()
-            .map(|&(name, x, z)| {
-                sc.spawn(move || {
-                    let (ci, cj) = crate::grid::cell_of(x, z);
-                    (name, layer_hashes(ci, cj))
+    // (four tiles at a time: each is built, hashed and dropped on its own thread, so that only
+    // their hashes are kept)
+    let (mut rows, mut whole) = (vec![], vec![]);
+    for chunk in tiles.chunks(4) {
+        std::thread::scope(|sc| {
+            let hs: Vec<_> = chunk
+                .iter()
+                .map(|&(name, x, z)| {
+                    sc.spawn(move || {
+                        let (ci, cj) = crate::grid::cell_of(x, z);
+                        (name, layer_hashes(ci, cj))
+                    })
                 })
-            })
-            .collect();
-        let mut rows = vec![];
-        let mut whole = vec![];
-        for h in hs {
-            let (name, (ls, w)) = h.join().unwrap();
-            rows.extend(ls.into_iter().map(|(l, v)| (name, l, v)));
-            whole.push((name, w));
-        }
-        (rows, whole)
-    })
+                .collect();
+            for h in hs {
+                let (name, (ls, w)) = h.join().unwrap();
+                rows.extend(ls.into_iter().map(|(l, v)| (name, l, v)));
+                whole.push((name, w));
+            }
+        });
+    }
+    (rows, whole)
 }
 
 /// Compares each tile's layers with the golden ones and names the layers that changed, came or
