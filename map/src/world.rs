@@ -398,6 +398,10 @@ pub enum PropKind {
     Butt,
     Patrin,
     Campfire,
+    /// STORY HOOK: an iron tether stake with a length of rope still knotted to its ring, the end
+    /// cut clean (assets/props.py `tether`): the rope lies along the prop's facing, and a man
+    /// examining it takes its end up in his hand (`core/src/act.rs`).
+    Tether,
 }
 
 impl PropKind {
@@ -419,6 +423,7 @@ impl PropKind {
             PropKind::Butt => (0.34, 1.07),
             PropKind::Patrin => (0.1, 0.95),
             PropKind::Campfire => (0.5, 0.3),
+            PropKind::Tether => (0.05, 0.35),
         }
     }
 }

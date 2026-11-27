@@ -46,6 +46,13 @@ To do, in the order of `docs/STORY.md` section 10:
   hand poses for everyone including Ladjo, seats on a step, a bale, a bench; the named cast on
   their own models (`core/src/face.rs`, `core/src/gesture.rs`, scenario `faces`). Still open:
   S7b-S7e.
+- [x] **S7f Actions at the place** (docs/story/actions.md, scenario `story-actions`): a stage
+  that gets him somewhere can have him do something there (`act examine|peer|kindle|lift|setdown
+  <mark>`), the whole body knelt, squatting or up a step, Space to skip. 02-the-green has him look
+  in at the wagon door, kneel at the cob's tether and take up its cut rope (prop `tether`), light
+  the hearth (kept alight from then on), lift the bale, carry it and put it down by the mare, who
+  eats. Still to come: the mare drinking (no water put out for her yet); feet slide a little as he
+  turns on the spot into an action.
 - [ ] **S7b Lean.** `pose lean` still stands upright (no wall or gate to lean on); `gesture gate`
   leans on nothing. Fixed when: a lean shot reads against a wall in `faces`.
 - [ ] **S7c Props in hands.** The mug, the cigarette (`gesture tab`), the reins in a scene are hand

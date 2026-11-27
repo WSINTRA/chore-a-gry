@@ -46,6 +46,8 @@ pub(super) enum Phase {
     Ride { talk: Option<Talk>, driver: Actor, look: crate::look::Look },
     Work(u32),
     Follow,
+    /// He does something where the stage brought him (`act`, `act.rs`).
+    Act(Box<ActRun>),
 }
 
 /// The longest a cut scene's last picture is held for a take still playing at its end.
@@ -85,6 +87,8 @@ impl Director {
                 l.t > 0.0
             });
             self.score_clock(dt);
+            // the fires he has lit, kept going (`act.rs`)
+            self.kept_fires(sim, dt);
             // the week before the fair: the calendar, what is offered, the regulars (`days.rs`)
             self.days_tick(sim, dt);
             self.hold(sim);
@@ -119,6 +123,7 @@ impl Director {
         }
         self.move_actors(sim, dt);
         self.burn(sim, dt);
+        self.kept_fires(sim, dt);
         // (a cut scene held at a time by the harness holds its gestures there too)
         if !matches!(self.run.as_ref().map(|r| &r.phase), Some(Phase::Cut(c)) if c.paused) {
             self.gesture_clock(dt);
@@ -577,7 +582,15 @@ impl Director {
     /// One frame of a stage under way. Returns the phase and whether the stage is done.
     pub(super) fn tick(&mut self, sim: &mut Sim, st: &StageDef, phase: Phase, dt: f32) -> (Phase, bool) {
         match phase {
-            Phase::Job { kind, retry } => self.tick_job(sim, st, kind, retry, dt),
+            Phase::Job { kind, retry } => match self.tick_job(sim, st, kind, retry, dt) {
+                // there: and now what he does there, if the stage has him do something
+                (ph, true) => match self.act_begin(sim, st) {
+                    Some(act) => (act, false),
+                    None => (ph, true),
+                },
+                other => other,
+            },
+            Phase::Act(a) => self.tick_act(sim, a, dt),
             Phase::Approach { down } => self.tick_approach(sim, st, down),
             Phase::Talk(t) => self.tick_talk(sim, t, dt),
             Phase::Cut(c) => self.tick_cut(sim, c, dt),

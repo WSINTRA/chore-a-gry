@@ -1570,13 +1570,23 @@ impl Gen {
         (x, z)
     }
     fn horse(&mut self, mut spot: HorseSpot) {
+        /// From the home stake to the foot of the wagon's steps: (-4.5, -6.1) m.
+        const HOME_STAKE_YAW: f32 = -2.5059;
         (spot.x, spot.z) = self.clear_of_trees(spot.x, spot.z);
         let (x, z) = (spot.x, spot.z);
         let base = ground_y(x, z);
         self.c.horses.push(spot);
+        let home = spot.home;
         self.lifted(base, |g| {
             g.c.colliders.push(Collider { min_x: x - 0.9, max_x: x + 0.9, min_z: z - 0.9, max_z: z + 0.9, h: 1.8, los: false });
-            g.p.col(0x6b5236).prism(&tr(x + 2.4, -0.1, z + 1.6), 0.035, 0.03, 0.45, 6, true);
+            if home {
+                // his cob's: an iron stake with its ring and knot (assets/props.py `tether`), the
+                // knot's lead turned towards the wagon's steps (02-the-green lays the cut rope
+                // that way from it)
+                g.model0_part(PropModel::Tether, "stake", x + 2.4, z + 1.6, HOME_STAKE_YAW);
+            } else {
+                g.p.col(0x6b5236).prism(&tr(x + 2.4, -0.1, z + 1.6), 0.035, 0.03, 0.45, 6, true);
+            }
         });
     }
     /// A horse loose in a field: it wanders, so it has no fixed collider (animals.rs keeps people

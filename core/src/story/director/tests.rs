@@ -233,8 +233,12 @@ fn scenes_following_on_put_nothing_out_in_view() {
     let (px, pz) = (sim.player.x, sim.player.z);
     look(&mut sim, (px + 5.0, pz + 5.0), (px + 5.0, pz + 60.0));
     d.update(&mut sim, DT);
-    assert!(d.run.as_ref().unwrap().waiting.is_empty());
     assert!(d.actor_pos(&sim, "maureen").is_some());
+    // (and the cob's cut rope by his stake, once that is behind him too)
+    let (tx, tz, _) = d.mark("tether").unwrap();
+    look(&mut sim, (px, pz), (px + (px - tx) * 10.0, pz + (pz - tz) * 10.0));
+    d.update(&mut sim, DT);
+    assert!(d.run.as_ref().unwrap().waiting.is_empty(), "{:?}", d.run.as_ref().unwrap().waiting);
 }
 
 /// A `put` of someone in view is a walk, finished once out of sight; Maureen needed while still
