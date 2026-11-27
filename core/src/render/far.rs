@@ -14,7 +14,7 @@ pub(super) const FAR_TILE: i32 = 4;
 pub(super) const FAR_SLACK: i32 = 2;
 
 /// ...and reaches this many cells each way from the middle of the tile (1.9 km; beyond it only
-/// the skyline, `town::skyline_cells`).
+/// the skyline, `town::skyline_cells`), or fewer when the client asks (`Far::set_reach`).
 pub(super) const FAR_R: i32 = 24;
 
 /// Cells this near the middle of the tile have their trees and hedges in a mesh of their own,
@@ -45,6 +45,9 @@ pub(super) struct Far {
     pub(super) stale: bool,
     /// How many times the whole distant map has been built (a harness and test count).
     pub(super) builds: u32,
+    /// How far it reaches, cells each way from the middle of its tile, when the client asks for
+    /// less than `FAR_R` (its quality preset: `App::set_far_reach`; 0 = `FAR_R`).
+    pub(super) reach: i32,
 }
 
 /// A far cell as kept: its stand-in and its ground.
@@ -100,6 +103,21 @@ fn add_ground(dst: &mut Parts, src: &Parts) {
 pub(crate) const POSES: &[(Pass, Pose)] = &[(Pass::Far, |r, cx| r.far.sync(cx.scene, &r.mats, cx.sim, cx.moved, cx.lamps_on))];
 
 impl Far {
+    /// How far the square reaches, cells each way from the middle of its tile.
+    pub(super) fn far_r(&self) -> i32 {
+        if self.reach > 0 { self.reach } else { FAR_R }
+    }
+
+    /// Asks for the square to reach `r` cells each way (at least past the cells that can be
+    /// loaded, at most `FAR_R`): built again on the next frame if that changes it.
+    pub(super) fn set_reach(&mut self, r: i32) {
+        let r = r.clamp(FAR_NEAR + FAR_TILE, FAR_R);
+        if r != self.far_r() {
+            self.reach = r;
+            self.tile = None;
+        }
+    }
+
     /// Brings the distant map up to date with where the player is and which cells are loaded.
     /// `moved`: cells were loaded or dropped this frame.
     pub(super) fn sync(&mut self, scene: &mut Scene, mats: &Mats, sim: &Sim, moved: bool, lamps_on: bool) {
@@ -107,17 +125,18 @@ impl Far {
         let tile = far_tile_for(self.tile, pc);
         let mid = (tile.0 * FAR_TILE + FAR_TILE / 2, tile.1 * FAR_TILE + FAR_TILE / 2);
         let near = |k: (i32, i32)| (k.0 - mid.0).abs() <= FAR_NEAR && (k.1 - mid.1).abs() <= FAR_NEAR;
+        let far_r = self.far_r();
         self.stale |= moved;
         let fresh = self.tile != Some(tile);
         if fresh {
             self.tile = Some(tile);
             self.builds += 1;
             let sky = crate::town::skyline_cells();
-            self.cells.retain(|k, _| ((k.0 - mid.0).abs() <= FAR_R + FAR_TILE && (k.1 - mid.1).abs() <= FAR_R + FAR_TILE) || sky.contains(k));
+            self.cells.retain(|k, _| ((k.0 - mid.0).abs() <= far_r + FAR_TILE && (k.1 - mid.1).abs() <= far_r + FAR_TILE) || sky.contains(k));
             let mut ground = Parts::default();
             let (mut hard, mut soft, mut lit, mut lit_soft) = (Geo::default(), Geo::default(), Geo::default(), Geo::default());
-            for cj in mid.1 - FAR_R..mid.1 + FAR_R {
-                for ci in mid.0 - FAR_R..mid.0 + FAR_R {
+            for cj in mid.1 - far_r..mid.1 + far_r {
+                for ci in mid.0 - far_r..mid.0 + far_r {
                     let k = self.cells.entry((ci, cj)).or_insert_with(|| Kept::new(ci, cj));
                     add_ground(&mut ground, &k.ground);
                     let c = &k.cell;
@@ -134,7 +153,7 @@ impl Far {
             // what stands on it, by day (it is too far off for its lamps to count)
             let (mut sky_ground, mut sky_geo) = (Parts::default(), Geo::default());
             for &(ci, cj) in sky {
-                if (ci - mid.0).abs() < FAR_R && (cj - mid.1).abs() < FAR_R {
+                if (ci - mid.0).abs() < far_r && (cj - mid.1).abs() < far_r {
                     continue;
                 }
                 let k = self.cells.entry((ci, cj)).or_insert_with(|| Kept::new(ci, cj));

@@ -21,25 +21,25 @@
 //! Entities are pooled and rewritten every frame; which lamp a pooled light stands for does not
 //! matter, since none of them owns anything.
 use crate::sky::{smooth, Tune};
-use crate::{Feed, Quality};
+use crate::{Feed, Level, Quality};
 use bevy::prelude::*;
 use chore_core::gfx::{Light, LightKind};
 
-/// Per kind: how many become lights at high and low quality, and beyond what distance (metres
-/// from the camera) none do.
-fn budget(kind: LightKind, q: &Quality) -> (usize, f32) {
-    let (high, low, far) = match kind {
-        LightKind::Lamp => (40, 10, 190.0),
-        LightKind::Spill => (28, 6, 80.0),
-        LightKind::Head => (8, 3, 150.0),
-        LightKind::Tail => (6, 0, 60.0),
-        LightKind::Blue => (4, 2, 160.0),
+/// Per kind: how many become lights at the high, medium and low presets (`quality.rs`), and
+/// beyond what distance (metres from the camera) none do.
+fn budget(kind: LightKind, q: Level) -> (usize, f32) {
+    let (high, medium, low, far) = match kind {
+        LightKind::Lamp => (40, 24, 10, 190.0),
+        LightKind::Spill => (28, 16, 6, 80.0),
+        LightKind::Head => (8, 5, 3, 150.0),
+        LightKind::Tail => (6, 3, 0, 60.0),
+        LightKind::Blue => (4, 3, 2, 160.0),
         // burning cars and the flash of an explosion (`fire.rs`, `chore_core::fx`)
-        LightKind::Fire => (6, 3, 220.0),
+        LightKind::Fire => (6, 4, 3, 220.0),
         // the warehouse's strip lights (`chore_core::docks`), on day and night
-        LightKind::Strip => (10, 5, 60.0),
+        LightKind::Strip => (10, 8, 5, 60.0),
     };
-    (if q.high { high } else { low }, far)
+    (match q { Level::High => high, Level::Medium => medium, Level::Low => low }, far)
 }
 
 const KINDS: [LightKind; 7] = [LightKind::Lamp, LightKind::Spill, LightKind::Head, LightKind::Tail, LightKind::Blue, LightKind::Fire, LightKind::Strip];
@@ -55,9 +55,10 @@ pub struct Pool {
 #[derive(Component)]
 pub struct Pooled;
 
-pub fn setup(mut commands: Commands, q: Res<Quality>) {
+pub fn setup(mut commands: Commands) {
     let mut pool = Pool::default();
-    let count = |kinds: &[LightKind]| kinds.iter().map(|k| budget(*k, &q).0).sum::<usize>();
+    // (enough for the high preset whatever the page started on: it may be chosen while it runs)
+    let count = |kinds: &[LightKind]| kinds.iter().map(|k| budget(*k, Level::High).0).sum::<usize>();
     for _ in 0..count(&[LightKind::Lamp, LightKind::Spill, LightKind::Head, LightKind::Strip]) {
         pool.spots.push(commands.spawn((SpotLight { shadow_maps_enabled: false, ..default() }, Transform::default(), Visibility::Hidden, Pooled)).id());
     }
@@ -88,7 +89,7 @@ pub fn apply(
     let mut shadow_given = false;
     let mut fire_shadow_left = fire.light_shadow > 0.5;
     // contact shadows: the distance of the `contact_n`th nearest lamp or headlamp within 40 m
-    let contact_within = if q.high && tune.contact > 0.5 && tune.contact_n >= 1.0 {
+    let contact_within = if q.high() && tune.contact > 0.5 && tune.contact_n >= 1.0 {
         let mut near: Vec<f32> = feed
             .lights
             .iter()
@@ -102,7 +103,7 @@ pub fn apply(
         -1.0
     };
     for kind in KINDS {
-        let (n, far) = budget(kind, &q);
+        let (n, far) = budget(kind, q.level);
         let n = ((n as f32 * tune.light_n) as usize).min(n * 2);
         let fixed = matches!(kind, LightKind::Lamp | LightKind::Spill);
         let (lumens, range) = match kind {
@@ -166,7 +167,7 @@ pub fn apply(
                         LightKind::Head => (0.16, 0.40),
                         _ => (0.2, 0.55),
                     };
-                    let shadow = kind == LightKind::Head && q.high && tune.head_shadow > 0.5 && !shadow_given;
+                    let shadow = kind == LightKind::Head && q.level >= Level::Medium && tune.head_shadow > 0.5 && !shadow_given;
                     shadow_given |= shadow;
                     *s = SpotLight {
                         color: color(l.color),
@@ -187,7 +188,7 @@ pub fn apply(
                     *t = Transform::from_translation(pos);
                     let is_fire = kind == LightKind::Fire;
                     // the nearest fire may throw shadows (`gfx fire_shadow 1`): people and cars against it
-                    let shadow = is_fire && q.high && fire_shadow_left && *d < 60.0;
+                    let shadow = is_fire && q.level >= Level::Medium && fire_shadow_left && *d < 60.0;
                     fire_shadow_left &= !shadow;
                     *p = PointLight { color: color(l.color), intensity: lumens * k, range, radius: if is_fire { 0.6 } else { 0.1 }, shadow_maps_enabled: shadow, ..default() };
                     *v = Visibility::Visible;

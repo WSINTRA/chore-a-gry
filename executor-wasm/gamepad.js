@@ -9,6 +9,8 @@
 // written down in harness/docs/pad.md; the harness drives a stand-in pad (`hwTest.pad`, the
 // scenario step `pad`).
 
+import * as quality from './quality.js'
+
 // the standard mapping's buttons
 const BTN = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, view: 8, start: 9, l3: 10, r3: 11, up: 12, down: 13, left: 14, right: 15 }
 const NAMES = Object.keys(BTN)
@@ -217,9 +219,10 @@ function decorate() {
 // ------------------------------------------------------------------ the title screen and the pause menu
 const menuOpen = () => { const m = $('menu'); return !!m && m.style.display !== 'none' && getComputedStyle(m).display !== 'none' }
 // (in the order they are on the page, so that down goes down)
-// (with the beta's row, beta.js: the credits, debug info and Export save. Not Send feedback, a new
+// (with the graphics preset, quality.js, and the beta's row, beta.js: the credits, debug info and
+// Export save. Not Send feedback, a new
 // window a pad's button may not open, nor Import save and the reset, which ask by confirm())
-const menuItems = () => ['go', 'moresum', 'padlook', 'padinvert', 'padrumble', 'bcopy', 'bcredits', 'bexport'].map((id) => (id === 'moresum' ? $('more') && $('more').querySelector('summary') : $(id))).filter(shown)
+const menuItems = () => ['go', 'moresum', 'padlook', 'padinvert', 'padrumble', 'quality', 'bcopy', 'bcredits', 'bexport'].map((id) => (id === 'moresum' ? $('more') && $('more').querySelector('summary') : $(id))).filter(shown)
   .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
 
 function menu(hit, down, ls) {
@@ -246,6 +249,8 @@ function menu(hit, down, ls) {
   const el = items[pad.menuFocus]
   for (const e of items) e.classList.toggle('pfocus', e === el)
   if (side && el.id === 'padlook') { el.value = String(Math.round((Number(el.value) + side * 0.1) * 10) / 10); el.dispatchEvent(new Event('input')) }
+  // the graphics preset (quality.js): left lowers it, right raises it, A steps it down
+  if (side && el.id === 'quality') quality.step(side)
   if (hit('a')) {
     if (el.id === 'go') resume()
     else if (el.tagName === 'SUMMARY') { const d = el.parentElement; d.open = !d.open }
