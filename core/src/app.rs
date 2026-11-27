@@ -380,6 +380,8 @@ impl App {
     /// One displayed frame: harness commands, input, the simulation (sub-stepped), camera
     /// overrides, posing the scene, and everything the page is told (sounds, HUD, snapshot).
     pub fn frame(&mut self, real_dt: f32) {
+        // the frame-time overlay's timings (`?perf=1`; nothing when it is off)
+        let mut probe = perf::Probe::start(&self.render);
         loop {
             let c = js::cmd();
             if c.is_empty() {
@@ -500,7 +502,13 @@ impl App {
         self.render.story_unarmed = self.story.control;
         self.render.hour = self.hour;
         self.sim.hour = self.hour;
+        if let Some(p) = &mut probe {
+            p.posing(&self.sim);
+        }
         self.render.sync(&mut self.scene, &mut self.sim, dt_world);
+        if let Some(p) = probe {
+            p.end(&self.render);
+        }
         // the cap on The Quarry, and the rain that follows it
         if let Some(rain) = self.cap.step(dt_world, self.hour, self.clock, !self.fixed_step) {
             self.gfx.push(("rain".to_string(), rain));
@@ -539,6 +547,7 @@ impl App {
 }
 
 pub(crate) mod commands;
+pub(crate) mod perf;
 mod photo;
 #[cfg(test)]
 mod tests;

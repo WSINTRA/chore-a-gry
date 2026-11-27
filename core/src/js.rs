@@ -104,6 +104,14 @@ mod imp {
         /// (`hwTest.commands`), so they keep no list of their own.
         #[wasm_bindgen(js_namespace = hw)]
         pub fn commands(json: &str);
+        /// The page's clock (`performance.now()`, ms): only for the frame-time overlay's timings.
+        #[wasm_bindgen(js_namespace = performance, js_name = now)]
+        pub fn now() -> f64;
+        /// The frame-time overlay (`?perf=1`), every frame while it is on (`app/perf.rs`): the
+        /// core's ms up to posing (commands, input, the simulation, tiles built) and posing (the
+        /// far map), how many map tiles were built and whether the far map was rebuilt.
+        #[wasm_bindgen(js_namespace = hw)]
+        pub fn perf(step_ms: f32, pose_ms: f32, tiles: u32, far: bool);
     }
 }
 
@@ -237,6 +245,12 @@ mod imp {
     }
     /// (not told: a fixed list, which the told golden need not pin)
     pub fn commands(_json: &str) {}
+    pub fn now() -> f64 {
+        0.0
+    }
+    pub fn perf(step_ms: f32, pose_ms: f32, tiles: u32, far: bool) {
+        tell(|| format!("perf {step_ms} {pose_ms} {tiles} {far}"));
+    }
 }
 
 pub use imp::*;

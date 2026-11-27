@@ -1,6 +1,6 @@
 :root { --pink:#ff3fa4; --cyan:#29e6ff; --gold:#ffd23f; --ink:#0d1020; }
 html, body { margin:0; height:100%; overflow:hidden; background:#0d1020; color:#fff; font-family:"Avenir Next Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif; user-select:none; -webkit-user-select:none; }
-canvas:not(#map) { position:fixed !important; inset:0; width:100vw !important; height:100vh !important; display:block; outline:none; }
+canvas:not(#map):not(#perfg) { position:fixed !important; inset:0; width:100vw !important; height:100vh !important; display:block; outline:none; }
 #hud { position:fixed; inset:0; pointer-events:none; text-shadow:0 2px 0 rgba(0,0,0,.55); z-index:5; display:none; }
 #tr { position:absolute; top:18px; right:22px; text-align:right; }
 #heat { display:flex; gap:9px; justify-content:flex-end; margin-bottom:10px; padding-right:4px; }
@@ -79,7 +79,9 @@ canvas:not(#map) { position:fixed !important; inset:0; width:100vw !important; h
 #work.yard { border-left-color:#4fd27f; background:rgba(10,30,20,.78); }
 #work.yard h3 { color:#6fe398; }
 #work.yard #worknote { color:#fff; opacity:.9; }
-#workhint { margin-top:6px; font-size:13px; opacity:.7; letter-spacing:.5px; }
+/* (it stays in sight at the foot of the list when the list is cut short and scrolls: on a solid
+   strip, the text dimmed rather than the strip) */
+#workhint { position:sticky; bottom:-12px; margin:6px -16px -12px; padding:6px 16px 10px; background:rgb(22,24,38); font-size:13px; color:rgba(255,255,255,.7); letter-spacing:.5px; }
 #banner { position:absolute; left:50%; top:23%; transform:translateX(-50%); text-align:center; display:none; background:rgba(13,16,32,.72); padding:10px 28px 12px; border-radius:12px; text-shadow:none; max-width:80vw; }
 #banner h2 { margin:0; font-size:40px; font-style:italic; font-weight:900; letter-spacing:1px; color:#8dffb0; }
 #banner.bad h2 { color:#ff5d6d; }
@@ -266,3 +268,8 @@ body.pad #go[data-pad]::before { content:attr(data-pad); display:inline-flex; al
 #padset input { accent-color:var(--sign); width:140px; }
 #padset button { font:inherit; font-size:15px; color:var(--cream); background:rgba(var(--dusk),.62); border:1px solid rgba(244,234,210,.45); border-radius:4px; padding:3px 10px; cursor:pointer; }
 #menu #padset .pfocus { outline:3px solid var(--cream); outline-offset:3px; }
+
+/* the frame-time overlay (?perf=1, the key left of 1: main.js, `perf`) */
+#perf { position:fixed; left:12px; top:50%; transform:translateY(-50%); z-index:7; pointer-events:none; display:none; background:rgba(8,10,20,.72); border-radius:6px; padding:6px 8px 8px; color:#e8e8e8; }
+#perf pre { margin:0 0 5px; font:11px/1.35 ui-monospace,Menlo,monospace; white-space:pre-wrap; width:300px; }
+#perfg { display:block; width:300px; height:64px; }

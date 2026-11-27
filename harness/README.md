@@ -74,15 +74,44 @@ turn; `node gpu/report.mjs --import out/gpu/data` builds `out/gpu/report.html` f
 (`tasks/gpu.md`). It also stands at `the-green`, `gas-works-dusk`, `gas-works-night`,
 `police-chase`, `cut-scene` and `garth-road-moto` (moving: a spot's steps may hold a key, `key w down`).
 
-`node gpu/drive.mjs [--route garth|centre|south|west|moto] [--kmh 120] [--laps 2] [--profile]`
-`[--pkg <dir>] [--fixed] [--quality low]` finds the hitches of a fast drive (`tasks/performance.md`):
-every presented frame of a fixed route driven on rails at a set speed (`cartp lane` before each
-frame; `moto` rides the scrambler with the throttle held), with the pipelines, buffers and uploads
-asked of the GPU in it; the 1% lows, frames over 33/50/100 ms, and with `--profile` (a build with
-symbols, as for `gpuprobe --profile`) what the main thread did in the slow frames, each of the worst
-ten on its own. The game steps by the wall clock as in play (`&step=real` in the page's address;
-`--fixed` keeps the harness's 1/60 s a frame). Writes `out/gpu/drive/<tag>.json`, `.svg` (frame
-times along the drive) and `.cpuprofile`; `--analyse <tag>` attributes a saved run again.
+`node gpu/drive.mjs [--route garth|centre|south|west|moto[,..]] [--kmh 120] [--laps 2] [--profile]`
+`[--pkg <dir>] [--fixed] [--quality low] [--overlay] [--base <url>]` finds the hitches of a fast
+drive (`tasks/performance.md`): every presented frame of a fixed route driven on rails at a set
+speed (`cartp lane` before each frame; `moto` rides the scrambler down Garth Road with the throttle
+held, steered from the page with A and D), with the pipelines, buffers and uploads asked of the GPU
+in it; the 1% lows, frames over 33/50/100 ms, and with `--profile` (a build with symbols, as for
+`gpuprobe --profile`) what the main thread did in the slow frames, each of the worst ten on its
+own. The game steps by the wall clock as in play (`&step=real` in the page's address; `--fixed`
+keeps the harness's 1/60 s a frame). `--overlay` puts the frame-time overlay up (below) and keeps
+its hitches and their causes. Writes `out/gpu/drive/<tag>.json`, `.svg` (frame times along the
+drive) and `.cpuprofile`; `--analyse <tag>` attributes a saved run again.
+
+The frame-time overlay: `?perf=1` in the page's address, or the key left of 1 (` or §; with
+Shift, the counts start again), in play or under the harness (`hwTest.perf(true)`; it is never up
+in a run that does not ask). It shows the frame rate now, the mean and the 1% low, the worst frame
+of the last 10 s, the last 300 frame times with lines at 33 and 50 ms, the frames over 50 and 100
+ms, and what the last of those was doing: a far-map rebuild, tiles built, a GPU upload or new GPU
+buffers, else the game's own frame or what was outside it (`executor-wasm/main.js`, `perf`; the
+core's part is `core/src/app/perf.rs`). Down, it costs nothing: no loop, no element, no timing.
+
+### A drive on the Air
+
+On the author's MacBook Air, with the game built (`executor-wasm/pkg-webgpu/` there) and served
+(`node tools/serve/serve.mjs`, http://127.0.0.1:4173), in a second terminal:
+
+    cd harness && npm install && node gpu/drive.mjs --air
+
+(`npm install` once: Playwright, two packages, 19 MB, no browser download.) A window opens on the
+Air's own screen, at its own size and pixel ratio and the display's frame rate, in Google Chrome
+if it is installed (else Playwright's Chromium, which `npx playwright install chromium` fetches
+once if it is not there: 150 MB), on high with the overlay up; it drives Garth Road and then the
+town centre at 120 km/h, there and back, about four minutes. Leave the machine alone meanwhile.
+For each route it prints the summary (frames, p50/p99/worst ms, the 1% low, frames over 33, 50
+and 100 ms), the target line (no frame over 50 ms: met or missed, and how), the overlay's causes
+of the frames over 50 ms, and a row for `tasks/performance.md`; the results are in
+`harness/out/gpu/drive/garth-120-air.json` and `centre-120-air.json` (every frame) and the `.svg`
+pictures beside them. `--route moto` (or `garth,centre,moto`) adds the scrambler, `--quality low`
+the low setting (tags `-low-air`), `--size 1280x720 --dpr 2` a set window.
 
 ## The town and where to stand in it
 
