@@ -542,7 +542,7 @@ different files and can run in parallel; tasks in one lane go in order.
   `views`, `new-aerial`, `night` shots unchanged. Lane F, after PF1–PF2. Size 1–2 days.
   Trade-off: more draws and more code in `far.rs`; the far map may be a chunk behind for a few
   frames 1.9 km away.
-- [ ] **PF8 A height cache for unloaded ground.** `roads::ground::land` on an unloaded tile does
+- [x] **PF8 A height cache for unloaded ground.** `roads::ground::land` on an unloaded tile does
   four `Ground::exact` evaluations per point; tile building and the far map spend most of their
   time there (`exact_dry_as` ~30 ms of a slow frame). Keep the 4 m lattice of each tile once
   computed (as `ground::cache` does for loaded tiles, but never dropped beyond the far square, or
@@ -550,6 +550,38 @@ different files and can run in parallel; tasks in one lane go in order.
   `map/src/roads/ground.rs`. Fixed when: `exact_dry_as` falls by at least half in the slow frames
   of `south`, and `cargo test -p chore_map --release` (the tile goldens) passes unchanged. Lane G.
   Size 1 day. Trade-off: 2–4 MB of memory; must give exactly the same heights.
+  **Done 11-27.** `ground::lattice` keeps every lattice point's `exact` height once worked out,
+  in blocks of a tile's 20 × 20 points (`LATTICE`, at most 3,000 blocks, 4.8 MB; past that the
+  blocks more than 26 tiles from the one asked for go); `land` on a tile that is not loaded,
+  `cache` (a tile as it loads) and `far_bulge` all read it. The lattice's coordinates are whole
+  metres, so a point is the same `f32`s whichever tile or far square asks and the heights are
+  bit for bit the old ones: every tile golden passes unchanged. Measured natively first
+  (`cargo test -p chore_map --release tile_building_time -- --ignored --nocapture`: the `south`
+  route at 120 km/h, one tile a frame, as `App::frame` builds them), three runs each, load 7–20:
+
+  | | `exact` calls / time while streaming (timed build) | tile frames mean / p50 / p90 / worst ms | first 9 × 9 square |
+  | --- | --- | --- | --- |
+  | before | 811 k / 309 ms | 4.9 / 4.2 / 9.0 / 28–29 | 870–890 ms |
+  | after | 144 k / 51 ms (the new tiles' own points) | 4.5 / 3.9 / 8.4 / 26–34 | 510–540 ms |
+
+  So `exact_dry_as` falls by over four fifths in tile building, but it was only ~11% of a tile:
+  `gen_tile` falls ~8% (the first square, which asks its neighbours' unbuilt points over and over,
+  by 40%). What is left of a tile is the builders (plots, cover, meshes: PF9); `height`/`land`
+  themselves, cached, are ~1.7 M calls and well under 10% of it. The far map's `far_bulge` now
+  shares the tiles' points (PF7's rebuilds get it for free). In the browser (shipped build,
+  `drive.mjs` at 120 km/h; "tile frames": within 10 m after a cell edge that is not a far-tile
+  line) the difference is inside the noise of a loaded machine (before load 11–20, after 25–75):
+
+  | Route | Tile frames: main thread p50 / p90 / p99 ms | > 33 / > 50 ms | All frames > 50 / > 100 ms |
+  | --- | --- | --- | --- |
+  | garth ×2, before | 7.8 / 10.7 / 24.7 (1,554) | 22 / 0 | 12 / 12 |
+  | garth ×2, after | 8.5 / 12.1 / 23.1 (1,580) | 31 / 0 | 12 / 12 |
+  | south, before | 6.3 / 11.6 / 25.1 (2,291) | 35 / 1 | 22 / 11 |
+  | south, after | 6.5 / 11.1 / 23.6 (2,384) | 19 / 0 | 21 / 12 |
+
+  No tile frame on either route reaches 50 ms any more in these runs (PF4 saw 55–57 ms out of
+  town); the frames over 50 ms are all outside those windows (all but one with a 24–37 MB
+  upload: far-map rebuilds, PF7).
 - [ ] **PF9 Build a tile in stages.** After PF4 a tile is still one lump (~10–25 ms: ground,
   plots, cover, meshes). Make `ensure` resumable: a tile in progress keeps its builder's state and
   each frame runs the next stage (lattice, roads, plots, cover, dressing, meshes) under a work
@@ -589,7 +621,7 @@ different files and can run in parallel; tasks in one lane go in order.
   the table is in this file and the best is the default. Lane D. Size 2–3 h. Trade-off: build time
   (−O3 is slower to optimise).
 
-- [ ] **PF16 Bake the procedural textures.** Start-up spends 3.8–3.9 s making the generated
+- [x] **PF16 Bake the procedural textures.** Start-up spends 3.8–3.9 s making the generated
   textures (`map/src/tex.rs`) on the main thread, and they are RGBA8 in GPU memory (a third of the
   625 MB at `centre-street`). They are deterministic: bake them with `tools/maps` into the same
   BC7/ASTC KTX2 as the shipped textures (GP5), keep the generator as the source and a core test
@@ -602,6 +634,33 @@ different files and can run in parallel; tasks in one lane go in order.
   artefacts. Lane M (after PF3 and PF10, same files) or a separate agent if those are done. Size
   1 day. Trade-off: the download grows by the baked files (BC7 is 1 byte a texel: estimate
   15–30 MB, to be measured), a bake step to remember after changing `tex.rs` (the test catches it).
+  **Done 11-27.** `tools/maps` (`gen.rs`, also `-- --gen` alone, ~2 min on the Studio) runs every
+  generator `tex::generated` lists (every texture that is not a shipped file or a photographic
+  set, so one added to `tex.rs` is baked by the next run) and writes `game/assets-webgpu/ktx2/gen/`:
+  the colour, the normal and roughness maps where there is a normal map, and the emission, each
+  as BC7/BC5 and ASTC KTX2 with the mips the client would make (`ktx.rs`'s), and `index.txt`, a
+  line a texture: `tex::baked_entry` (size, roughness, mean colour, cut, lit and the
+  `tex::fingerprint` of the generator output it was made from) and each file's hash. The client
+  (`lib.rs` `request`/`load_step`, `mats::make_baked`) fetches that index beside `ktx2/index.txt`,
+  downloads the baked files of the family the GPU takes and generates only what is not baked (all
+  of it under `?tex=png` or on a GPU with neither family). The test
+  `tex::tests::the_baked_textures_are_what_generate_makes` generates every texture and fails,
+  naming the command, when a texture's line differs from what `generate` makes now (fingerprint,
+  roughness, flags), a file is missing or not the bytes baked, or something is baked that is no
+  longer generated; it shares the generated textures with the texture golden
+  (`every_texture_slot_is_as_it_was`, whose fingerprints the index carries), so the two together
+  pin the generator and the bake to it. Measured on the Studio, shipped build, same day (before
+  load 26–34, after 57–88):
+
+  | | ready (`load.mjs`, median of 3) | client's loading | generated textures | texture memory at `centre-street` | download (BC family) |
+  | --- | --- | --- | --- | --- | --- |
+  | before | 10.43 s | 7.19–7.40 s | 3.89–4.01 s | 627 MB (RGBA8 sRGB 165, RGBA8 102, RG8 54) | 182.8 MB, of it KTX2 80.4 |
+  | after | 6.40 s | 3.32–3.41 s | 0.28–0.29 s (the files' decode) | 405 MB (BC7 sRGB 125, BC5 60, BC7 36) | 217.9 MB, of it KTX2 115.5 |
+
+  42 textures, 247 files: +35.1 MB to download in either family (zstd-packed already: 35.1 MB
+  gzipped too), +67 MB in the repository for both. The three 2048² atlases with normal, roughness
+  and emission (`atlas1`, `atlas3`, `garage_door`) are 20 MB of it. Shots `materials`,
+  `photo-mats`, `night`: no block artefacts seen (see the commit).
 
 ### Deep (weeks)
 

@@ -14,5 +14,8 @@ flate2 = "1"
 # ARM's astcenc for ASTC, zstd supercompression
 ctt = { version = "0.6", default-features = false, features = ["encoder-intel", "encoder-astcenc", "ispc-prebuilt", "rayon"] }
 
+# the game's texture generators (gen.rs), without the shipped models compiled in
+chore_map = { path = "../../map", default-features = false }
+
 [profile.release]
 opt-level = 3
