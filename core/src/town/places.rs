@@ -24,6 +24,7 @@ mod fair;
 mod field;
 mod football;
 mod gasworks;
+mod horses;
 mod market;
 mod mast;
 mod postoffice;
@@ -74,7 +75,7 @@ pub(in crate::town) const KINDS: &[&PlaceKind] = &[
     &PlaceKind { name: "pier", sign: Some((1, Some("The Front"))), ..PlaceKind::NAME },
     &fair::KIND,
     &PlaceKind { name: "coursing", ..PlaceKind::NAME },
-    &PlaceKind { name: "horses", ..PlaceKind::NAME },
+    &horses::KIND,
     &PlaceKind { name: "amusements", ..PlaceKind::NAME },
     &PlaceKind { name: "harbour", ..PlaceKind::NAME },
     &PlaceKind { name: "phonebox", snap: Snap::Kerb, ..PlaceKind::NAME },

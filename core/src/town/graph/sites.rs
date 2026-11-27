@@ -54,12 +54,6 @@ fn old_spot(g: &mut Gen, n: &Net, k: usize) {
     let pl = &n.layout.places[k];
     let (x, z) = (pl.x, pl.z);
     match pl.kind.as_str() {
-        "horses" => {
-            for k in 0..3 {
-                let a = k as f32 * 2.1 + 0.4;
-                g.loose_horse(x + a.cos() * 12.0, z + a.sin() * 12.0, 9.0);
-            }
-        }
         "coursing" => {
             g.c.coursing.push(CourseSpot { x, z: z + 24.0, yaw: PI, len: 54.0, half: 24.0 });
             for (dx, dz) in crate::animals::COURSE_MEN {
