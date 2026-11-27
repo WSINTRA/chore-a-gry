@@ -121,7 +121,7 @@ fn texture_url(l: &Loading, family: mats::TexFamily, dir: &str, stem: &str) -> S
 /// Starts every download.
 fn request(l: &mut Loading, family: mats::TexFamily) {
     for t in 0..tex::T_COUNT {
-        match meshgen::shipped_png(t) {
+        match tex::shipped_png(t) {
             Some(file) => {
                 assets::fetch(texture_url(l, family, "assets", file.trim_end_matches(".png")));
                 l.waiting += 1;
@@ -133,8 +133,6 @@ fn request(l: &mut Loading, family: mats::TexFamily) {
                     l.waiting += 2;
                 }
             }
-            // a reserved slot: nothing draws it
-            None if t == tex::T_RESERVED_21 => {}
             None => l.generate.push(t),
         }
     }
@@ -149,7 +147,7 @@ fn request(l: &mut Loading, family: mats::TexFamily) {
         l.waiting += 1;
     }
     // one step for each download, decode and generated texture, and one for building the world
-    l.total = l.waiting + (0..tex::T_COUNT).filter(|t| meshgen::shipped_png(*t).is_some()).count() + l.maps.len() + l.generate.len() + 1;
+    l.total = l.waiting + (0..tex::T_COUNT).filter(|t| tex::shipped_png(*t).is_some()).count() + l.maps.len() + l.generate.len() + 1;
 }
 
 fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<StandardMaterial>, images: &mut Assets<Image>) {
@@ -213,7 +211,7 @@ fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<Stand
                     let map = [("_n.png", 0), ("_r.png", 1)].into_iter().find_map(|(suffix, k)| Some((name.strip_suffix(suffix)?, k)));
                     if let Some((slot, k)) = map.and_then(|(n, k)| Some((l.maps.get_mut(n)?, k))) {
                         slot[k] = Some((bytes, ktx.is_some()));
-                    } else if let Some(t) = (0..tex::T_COUNT).find(|t| meshgen::shipped_png(*t) == Some(name.as_str())) {
+                    } else if let Some(t) = (0..tex::T_COUNT).find(|t| tex::shipped_png(*t) == Some(name.as_str())) {
                         l.decode.push((t, bytes, ktx.and_then(|stem| l.ktx.get(stem).copied())));
                     }
                 }
@@ -240,7 +238,7 @@ fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<Stand
             }
             Err(e) => {
                 l.failed = true;
-                return fail(&format!("could not decode {}: {e}", meshgen::shipped_png(t).unwrap_or("?")));
+                return fail(&format!("could not decode {}: {e}", tex::shipped_png(t).unwrap_or("?")));
             }
         }
         l.done += 1;

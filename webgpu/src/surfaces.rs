@@ -68,19 +68,14 @@ impl MaterialExtension for Leaf {
 
 /// The textures that are ground to stand water on: roads, pavements, yards, setts.
 pub fn is_ground(t: usize) -> bool {
-    matches!(t, tex::T_TARMAC | tex::T_PAVE | tex::T_COBBLE | tex::T_CONCRETE)
+    tex::traits(t).ground
 }
 
 /// The open country drawn by the same shader (`ground.wesl`, `country`): its small repeat laid
 /// twice, drifted and turned, and varied over tens of metres (V46). Its mode (`Wet::more.w`):
 /// 1 the heather moor, 2 a crop in rows, 3 meadow; 0 for anything else.
 pub fn country_mode(t: usize) -> f32 {
-    match t {
-        tex::T_MOOR => 1.0,
-        tex::T_CROP => 2.0,
-        tex::T_FIELD => 3.0,
-        _ => 0.0,
-    }
+    tex::traits(t).country as f32
 }
 
 /// The extended materials, by the texture id they stand in for.

@@ -25,6 +25,10 @@ impl Hash {
     pub(crate) fn m(&mut self, v: f32) {
         self.n((v as f64 * 1000.0).round() as i64);
     }
+    /// A texture, by name (its id moves when a texture is added).
+    pub(crate) fn tex(&mut self, t: usize) {
+        self.bytes(crate::tex::name(t).as_bytes());
+    }
     /// A direction, an angle or a texture coordinate, to a thousandth.
     pub(crate) fn k(&mut self, v: f32) {
         self.n((v as f64 * 1000.0).round() as i64);
@@ -50,7 +54,7 @@ impl Hash {
             self.geo(g);
         }
         for (t, g) in &p.tex {
-            self.n(*t as i64);
+            self.tex(*t);
             self.geo(g);
         }
         // (nothing for a tile without planting, so those hash as they did before there was any)
@@ -58,7 +62,7 @@ impl Hash {
             for (t, g) in lod {
                 self.bytes(b"veg");
                 self.n(l as i64);
-                self.n(*t as i64);
+                self.tex(*t);
                 self.geo(g);
             }
         }
@@ -70,7 +74,7 @@ impl Hash {
         // (nothing for a tile without glass, so those hash as they did before there was any)
         for (t, g) in &p.glass {
             self.bytes(b"glass");
-            self.n(*t as i64);
+            self.tex(*t);
             self.geo(g);
         }
         for l in &p.lights {
@@ -155,11 +159,23 @@ impl Hash {
         [s.x, s.z, s.len, s.half].map(|x| self.m(x));
         self.k(s.yaw);
     }
-    /// A buffer's name in a layer's hash. A texture goes in by its slot number (`tex::T_*`):
-    /// when the textures have names (M8 in `docs/MAINTENANCE_REVIEW.md`), hash the name here, so
-    /// that renumbering the slots moves no layer.
+    /// A buffer's name in a layer's hash, a texture's by its name (`by_name`).
     fn buf(&mut self, b: &Buf) {
+        let (b, name) = by_name(b);
         self.bytes(format!("{b:?}").as_bytes());
+        self.bytes(name.as_bytes());
+    }
+}
+
+/// A buffer with its texture's id put to 0, and the texture's name (`""` for a buffer without
+/// one): what a layer's hash takes, and the order its buffers are hashed in, so that renumbering
+/// the textures moves no layer.
+fn by_name(b: &Buf) -> (Buf, &'static str) {
+    match *b {
+        Buf::Tex(t) => (Buf::Tex(0), crate::tex::name(t)),
+        Buf::Glass(t) => (Buf::Glass(0), crate::tex::name(t)),
+        Buf::Veg(l, t) => (Buf::Veg(l, 0), crate::tex::name(t)),
+        _ => (b.clone(), ""),
     }
 }
 
@@ -170,8 +186,8 @@ fn far_hash(ci: i32, cj: i32) -> u64 {
     for g in [&far.hard, &far.soft, &far.lit, &far.lit_soft] {
         f.geo(g);
     }
-    f.n(far.inner as i64);
-    f.n(far.verge as i64);
+    f.tex(far.inner);
+    f.tex(far.verge);
     f.0
 }
 
@@ -206,7 +222,9 @@ pub(crate) fn layer_hashes(ci: i32, cj: i32) -> (Vec<(String, u64)>, u64) {
     let geos = geos(&parts);
     let blank = || crate::town::new_gen(ci, cj, cell.kind).c;
     let (mut kept_c, mut kept_o) = (Hash(0), Hash(0));
-    for (b, &(v1, t1)) in &end {
+    let mut end: Vec<_> = end.into_iter().collect();
+    end.sort_by_key(|(b, _)| by_name(b));
+    for &(ref b, (v1, t1)) in &end {
         for (i, m) in marks.iter().enumerate() {
             let (v0, t0) = m.lens.get(b).copied().unwrap_or((0, 0));
             let (va, ta) = marks.get(i + 1).map_or((v1, t1), |n| n.lens.get(b).copied().unwrap_or((0, 0)));
@@ -281,6 +299,8 @@ pub(crate) fn layer_hashes(ci: i32, cj: i32) -> (Vec<(String, u64)>, u64) {
     cell.obbs.iter().for_each(|o| all_o.obb(o));
     assert!(kept_c.0 == all_c.0 && kept_o.0 == all_o.0, "the layers' solid things are not the tile's");
     // (a geometry's texture-coordinate fix, should one ever be left set, with the ground)
+    let mut geos = geos;
+    geos.sort_by_key(|(b, _)| by_name(b));
     for (b, g) in &geos {
         if let Some((u, v)) = g.uv_fix {
             put(Layer::Ground, b, &mut |h| {
@@ -389,163 +409,163 @@ const TILES: &[(&str, f32, f32)] = &[
 /// which layers changed and why in the commit message, not here.
 const GOLDEN: &[(&str, &str, u64)] = &[
     ("start", "ground",
-        0xce0374843399ba83),
+        0xbfc2f46ecdf01ba1),
     ("start", "carriageway",
-        0x2263397312cc9020),
+        0xa55329b9a0af7ad6),
     ("start", "pavements",
-        0xc0aee5d5e131e849),
+        0xd222cec900fa296f),
     ("start", "furniture",
-        0x6f21737808b0f0b4),
+        0xff19e75c98946c96),
     ("start", "plots",
-        0x098982ca7a38a555),
+        0x9d395920135cc72b),
     ("start", "far",
-        0xa88d215d2742d813),
+        0xa3f99aad639f962b),
     ("the green", "ground",
-        0x5bda511b24f91d2c),
+        0xcbdedaea50c7686e),
     ("the green", "carriageway",
-        0xd0b3e6463a0311de),
+        0x5d088e3ef7798ecc),
     ("the green", "pavements",
-        0x6a8bba7059e8a30f),
+        0x82aea20aa126e7c7),
     ("the green", "furniture",
-        0x753cddeec1c79fda),
+        0x1d4f508a4295c494),
     ("the green", "areas",
-        0x6edfdb53684a52ef),
+        0x53080fe8df2a16d7),
     ("the green", "site camp",
-        0x3671c81656f92f77),
+        0xb60a06026b7b0bae),
     ("the green", "far",
-        0x6a22427e66cb412c),
+        0x7ad83b1494af0d34),
     ("high street", "ground",
-        0x579b21c1c4ba129d),
+        0x5c126fb55797f7a0),
     ("high street", "carriageway",
-        0x8e1f6fdebe2e7042),
+        0xe1ff3ec782886c88),
     ("high street", "pavements",
-        0x3275d4fb232f3a50),
+        0xf59534fefbfdb72e),
     ("high street", "furniture",
-        0xb5c768ef687f2b58),
+        0x793f9c8ec22c7a28),
     ("high street", "site pub",
-        0x3637366bbc4b1a84),
+        0xb3da734ad3ba8239),
     ("high street", "far",
-        0xac7d156488723ec9),
+        0x01ae456d858948e9),
     ("staithe bank terraces", "ground",
-        0xfbab17e020a71bb1),
+        0x5006692e2653e55e),
     ("staithe bank terraces", "carriageway",
-        0xe4211552550ec59d),
+        0x7a761fe258fa538e),
     ("staithe bank terraces", "pavements",
-        0xb2a0e460279ab479),
+        0x7d0911642260ebe3),
     ("staithe bank terraces", "furniture",
-        0x12fcb0f1f53c557c),
+        0x6bd5f636926f1318),
     ("staithe bank terraces", "plots",
-        0x3e476bedeff2e139),
+        0x7c1a7b520390b29b),
     ("staithe bank terraces", "site pub",
         0x17e4abf499444e27),
     ("staithe bank terraces", "far",
-        0xf97986198e3886c5),
+        0xba5ff4044cdc0665),
     ("the heights", "ground",
-        0x609df8fa4b177afd),
+        0xb582d62f0d7963af),
     ("the heights", "carriageway",
-        0x2e2aebeda0cb1ef2),
+        0x92729683007fd7ec),
     ("the heights", "pavements",
-        0x93b443f8a0dc385b),
+        0xbcf4e7f5b0a0b1b1),
     ("the heights", "plots",
-        0xab794991ff49bf08),
+        0x753613e5f1786383),
     ("the heights", "far",
-        0xca97f32f223de009),
+        0x084032900311d729),
     ("howe bank estate", "ground",
-        0x81c8fcdb24ce1455),
+        0x2780ad5b356fe692),
     ("howe bank estate", "structures",
         0x1bddf50919d3163f),
     ("howe bank estate", "country",
-        0xa5037cbf5f8efc6b),
+        0x5ea858a5ca687660),
     ("howe bank estate", "site shops",
-        0x0d95539d341167ab),
+        0x145ffc42cb861420),
     ("howe bank estate", "far",
-        0xf55882629c5bbbe3),
+        0xe6625a3f1e86a67b),
     ("bypass bridge", "ground",
-        0xaafdd533008aec97),
+        0x8e39ce1494bd5818),
     ("bypass bridge", "carriageway",
-        0x7bc4056ab57b14b2),
+        0xdeaea9a2b5ac7f8b),
     ("bypass bridge", "pavements",
-        0x56ccd94cde209315),
+        0xe2347a11791e3311),
     ("bypass bridge", "furniture",
-        0x605428d828d3e6a8),
+        0xd2f16ac374c67a0f),
     ("bypass bridge", "structures",
-        0x6adeb0b5ddef4c4b),
+        0xaa17a4cf80a244a3),
     ("bypass bridge", "country",
-        0x2990cd7fe1e2daa7),
+        0x436f7692bc352fea),
     ("bypass bridge", "far",
-        0x74276293fc31419d),
+        0xf6fadbeeb7433fbd),
     ("hare ings", "ground",
-        0xb30a50a809f1f77c),
+        0xd6edf64d549e7270),
     ("hare ings", "site coursing",
         0x0d8c2d12eaa47a3f),
     ("hare ings", "far",
-        0x51522236395725a5),
+        0x5441a958f1a17445),
     ("howe top", "ground",
-        0x4c951a71dd0efbbf),
+        0xaf46becbf3e990b0),
     ("howe top", "country",
         0xd7975252bb3a61d2),
     ("howe top", "site trig",
-        0x0d555de701127bf6),
+        0xb0cc92fcf90a8b93),
     ("howe top", "far",
-        0x51522236395725a5),
+        0x5441a958f1a17445),
     ("blea rigg mine", "ground",
-        0xe664e83d0d0e878e),
+        0xc206e561b6365393),
     ("blea rigg mine", "carriageway",
-        0x811a8efd9a6ad196),
+        0xdca7ca5d39243938),
     ("blea rigg mine", "pavements",
-        0xa34a1b57f2fe9f0b),
+        0x7eb4efd402feff49),
     ("blea rigg mine", "furniture",
-        0xc5a3c83d59ecda12),
+        0x0a558f52637c6a46),
     ("blea rigg mine", "country",
-        0x66235ebbdff19a77),
+        0x360bdc29f06c245d),
     ("blea rigg mine", "site enginehouse",
-        0x372bfdacfef5bf61),
+        0x158b120c1db0238d),
     ("blea rigg mine", "far",
-        0x51522236395725a5),
+        0x5441a958f1a17445),
     ("the soft hour", "ground",
-        0xec1afea07e1edaaa),
+        0x56267bd7de631eab),
     ("the soft hour", "country",
-        0xcadabedbe252f125),
+        0x58237a79af1f21f3),
     ("the soft hour", "far",
-        0x39cb43bd39ff4abc),
+        0x744706eeecd12444),
     ("raven gill lane deer track", "ground",
-        0x6751606cb2935574),
+        0xeea6974941515d12),
     ("raven gill lane deer track", "carriageway",
-        0x7b90ae7f24e07ac7),
+        0xa9f34c24b1b0401b),
     ("raven gill lane deer track", "country",
-        0xe80e421a1cffae44),
+        0x45c650973219eb57),
     ("raven gill lane deer track", "far",
-        0x775fe7f65b8dc666),
+        0x221cd9238e233c9e),
     ("the quarry crag", "ground",
-        0x5d6db7c19eedb162),
+        0x89ee91897ee45d31),
     ("the quarry crag", "country",
-        0xcb63c7a5995e7380),
+        0xd1f68b949a7df9b4),
     ("the quarry crag", "far",
-        0x12b4ab6065aa820a),
+        0x253520ae0aefd0c2),
     ("the quarry crag east", "ground",
-        0xd41310673a2beee4),
+        0xbe083fffcf55654b),
     ("the quarry crag east", "carriageway",
-        0x73a237c15c7b35d5),
+        0x521cf43bca2a2842),
     ("the quarry crag east", "country",
-        0xad5de891f1e0c812),
+        0xd29864e1d9fa0932),
     ("the quarry crag east", "far",
-        0xa0d9e48b9dc778d0),
+        0x8651435c970d5878),
     ("the quarry summit", "ground",
-        0x77cf0928e0c2523b),
+        0x543299ba734d7042),
     ("the quarry summit", "carriageway",
-        0xbeaf64d9edd96c13),
+        0x8cea2410189c2478),
     ("the quarry summit", "country",
-        0x2803554bd0e21675),
+        0x1f67d422dcba1fcc),
     ("the quarry summit", "site trig",
-        0xeb37b1f9b9e1ff81),
+        0x3937da05e3f928f4),
     ("the quarry summit", "far",
-        0x51522236395725a5),
+        0x5441a958f1a17445),
     ("the quarry scree", "ground",
-        0xfe4540ef16f47286),
+        0x18ef46127ba4e218),
     ("the quarry scree", "country",
-        0x923c607ea4a36e09),
+        0xbf474f36181707b2),
     ("the quarry scree", "far",
-        0xa15948993fa4b83a),
+        0x040b919d1a456d72),
 ];
 
 /// Characterisation: every layer of every ordinary tile of `TILES` is built as it was.

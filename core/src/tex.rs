@@ -1211,195 +1211,316 @@ fn atlas2() -> TexOut {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Tiling surfaces
+// The texture table
 // ---------------------------------------------------------------------------------------------
 
-pub const T_TARMAC: usize = 0;
-pub const T_PAVE: usize = 1;
-pub const T_GRASS: usize = 2;
-pub const T_BRICK: usize = 3;
-pub const T_BRICK_BUFF: usize = 4;
-pub const T_PEBBLE: usize = 5;
-pub const T_CONCRETE: usize = 6;
-pub const T_SLATE: usize = 7;
-pub const T_PANTILE: usize = 8;
-pub const T_CORRUG: usize = 9;
-pub(crate) const T_FENCE: usize = 10;
-pub(crate) const T_HEDGE: usize = 11;
-pub const T_SAND: usize = 12;
-pub const T_COBBLE: usize = 13;
-pub const T_WATER: usize = 14;
-pub(crate) const T_FELT: usize = 15;
-pub(crate) const T_FOLIAGE: usize = 16;
-pub(crate) const T_RAIL: usize = 17;
-pub(crate) const T_PIEBALD: usize = 18;
-pub const T_ATLAS1: usize = 19;
-pub const T_ATLAS2: usize = 20;
-/// Reserved, unused: the painted sky of the retired WebGL client's dome. Nothing draws it and
-/// the client loads nothing for it; the slot stays so that the slots after it keep their
-/// numbers. `generate` gives it (as any id it does not know) the old sky.
-pub const T_RESERVED_21: usize = 21;
-pub const T_FIELD: usize = 22;
-pub const T_CROP: usize = 23;
-pub const T_MOOR: usize = 24;
-pub(crate) const T_STONE: usize = 25;
-/// Leaf and bark atlas rendered in Blender (game/assets/trees.png); not generated here.
-pub const T_TREES: usize = 26;
-/// Baked atlases of the Blender-built wagon and horse (assets/vardo.py, assets/horse.py).
-pub const T_VARDO: usize = 27;
-pub(crate) const T_HORSE: usize = 28;
-/// Baked atlas of the Blender-built player (assets/player.py).
-pub const T_PLAYER: usize = 29;
-/// The cob's other coats (same mesh and unwrap as T_HORSE): bay, skewbald, dapple grey.
-pub const T_HORSE_BAY: usize = 30;
-pub(crate) const T_HORSE_SKEW: usize = 31;
-pub(crate) const T_HORSE_GREY: usize = 32;
-/// The trap, the running dog and the hare (assets/cart.py, hound.py, hare.py).
-pub const T_CART: usize = 33;
-pub(crate) const T_HOUND: usize = 34;
-pub(crate) const T_HARE: usize = 35;
-/// Baked atlases of the Blender-built vehicles (`meshgen::CAR_NAMES`, assets/cars.py), people
-/// (`meshgen::PERSON_NAMES`, assets/people.py) and props (`meshgen::PROP_NAMES`, assets/props.py):
-/// one texture id each, in the order of those lists.
-pub const T_CARS: usize = 36;
-pub(crate) const T_PEOPLE: usize = T_CARS + 8;
-pub(crate) const T_PROPS: usize = T_PEOPLE + crate::meshgen::PERSON_COUNT;
-/// A beck's banks at the waterline: mud and shingle (generated; after the shipped atlases).
-pub const T_BANK: usize = T_PROPS + crate::meshgen::PROP_COUNT;
-/// The sand the tide has just left: darker and glossy (generated).
-pub const T_WETSAND: usize = T_BANK + 1;
-/// Surfaces the town needed besides the first generated set (each backed by a photographic set,
-/// see `PHOTO`, with a generated stand-in in `generate`): English-bond brick (Victorian
-/// industrial walls), the prison's sandstone ashlar, the granite of the quays, cement render,
-/// rusted corrugated sheeting, concrete block and board-marked concrete panels.
-pub const T_BRICK_EB: usize = T_WETSAND + 1;
-pub const T_PRISON_STONE: usize = T_BRICK_EB + 1;
-pub const T_QUAY_GRANITE: usize = T_PRISON_STONE + 1;
-pub const T_RENDER: usize = T_QUAY_GRANITE + 1;
-pub const T_CORRUG_RUST: usize = T_RENDER + 1;
-pub const T_BLOCK: usize = T_CORRUG_RUST + 1;
-pub const T_PANEL: usize = T_BLOCK + 1;
-/// Baked atlases of the third-party models (`meshgen::PropModel::BsBusStop` .., assets/blendswap.py)
-/// and of ours made after them (`PropModel::PrisonGate`), after every other slot so that adding
-/// one renumbers nothing.
-pub const T_BLENDSWAP: usize = T_PANEL + 1;
-/// The hill ewe (assets/sheep.py) and her other colours (same mesh and unwrap): a Swaledale, a
-/// muddy fleece, a lamb (`world::SheepSpot::coat`, `SHEEP_COATS`).
-pub const T_SHEEP: usize = T_BLENDSWAP + crate::meshgen::BLENDSWAP_COUNT;
-pub(crate) const T_SHEEP_SWALE: usize = T_SHEEP + 1;
-pub(crate) const T_SHEEP_DARK: usize = T_SHEEP + 2;
-pub(crate) const T_SHEEP_LAMB: usize = T_SHEEP + 3;
-/// The town bus's atlas (assets/bus.py, `meshgen::car_tex`), after every other slot.
-pub const T_BUS: usize = T_SHEEP + 4;
-/// The atlases of the named cast who have models after the townspeople's (`meshgen::cast_person`:
-/// the lads, the dealer, Brenda), after every other slot.
-pub const T_CAST_MORE: usize = T_BUS + 1;
-/// The third facade atlas: the shop fronts that came after the first two were full (`fronts.rs`),
-/// after every other slot so that adding it renumbered nothing.
-pub const T_ATLAS3: usize = T_CAST_MORE + crate::meshgen::CAST_MORE;
-/// The townsfolk's atlases (`meshgen::FOLK`, assets/people.py) and what they carry
-/// (`meshgen::folk_props`), after every other slot.
-pub const T_FOLK: usize = T_ATLAS3 + 1;
-pub const T_FOLK_PROP: usize = T_FOLK + crate::meshgen::FOLK_COUNT;
-/// The stray dogs' coats (assets/hound.py's variants, on the running dog's mesh and unwrap): a
-/// brindle mongrel, a black-and-tan terrier cross, a scruffy grey (`STRAY_COATS`), after every
-/// other slot.
-pub(crate) const T_STRAY_BRINDLE: usize = T_FOLK_PROP + 1;
-pub(crate) const T_STRAY_TERRIER: usize = T_FOLK_PROP + 2;
-pub(crate) const T_STRAY_GREY: usize = T_FOLK_PROP + 3;
-/// The Quarry's cover (`roads::hill::Cover`, generated; after every other slot): bracken, high and
-/// green in August; bare trampled sandstone grit and peat (the top, the worn paths); the crag's
-/// jointed sandstone and its scree.
-pub const T_BRACKEN: usize = T_STRAY_GREY + 1;
-pub const T_SCAR: usize = T_STRAY_GREY + 2;
-pub const T_CRAG: usize = T_STRAY_GREY + 3;
-/// The council lock-ups' doors, sixteen to an atlas (`tex/garage.rs`: steel up-and-over, a bare
-/// rusted one, timber side-hung pairs), after every other slot.
-pub const T_GARAGE_DOOR: usize = T_CRAG + 1;
-/// The allotments' atlas of alpha-cut cards (`tex/allot.rs`: bean, pea and crop leaves, netting,
-/// carpet, and the canes' flat colours), after every other slot (after the garage doors: both
-/// branches took T_CRAG + 1, and the later merged moved to the end, integration E).
-pub const T_ALLOT: usize = T_GARAGE_DOOR + 1;
-/// Dug allotment soil (generated, `tex/allot.rs`; after every other slot): the plots' beds.
-pub const T_SOIL: usize = T_ALLOT + 1;
-/// Beck Lane Ground (`town/stadium.rs`, generated; after every other slot): the stands' silver
-/// profiled steel cladding, the rows of red seats on a rake (a row a repeat of `tile_m`'s v,
-/// four seats its u), and the pitch mown in stripes (two stripes a repeat of u). (The branch
-/// took T_CRAG + 1 to + 3, as the garage doors and the allotments had; merged after them, they
-/// move to the end, integration E.)
-pub const T_CLAD: usize = T_SOIL + 1;
-pub const T_SEATS: usize = T_SOIL + 2;
-pub const T_PITCH: usize = T_SOIL + 3;
-/// The soft clocks' face (`tex/dial.rs`, `clocks.rs`; generated): a pocket watch's enamel dial
-/// and its brass bezel filling the square.
-pub const T_DIAL: usize = T_PITCH + 1;
-/// The cob's further coats (assets/horse.py, 2026-11-26; same mesh, unwrap and maps as
-/// T_HORSE), after the dial: `HORSE_MORE` of them, in the order of `coats` from
-/// `coats::CHESTNUT` (`meshgen::HORSE_MORE_PNG` names their files).
-pub const T_HORSE_MORE: usize = T_DIAL + 1;
-pub const HORSE_MORE: usize = 9;
-/// The moor's dry-stone walls (gritstone rubble, `tex/works.rs`), a gas holder's riveted lifts
-/// and a cooling tower's weathered shell (`town/works.rs`), generated, after the coats.
-pub const T_RUBBLE: usize = T_HORSE_MORE + HORSE_MORE;
-pub const T_HOLDER: usize = T_RUBBLE + 1;
-pub const T_TOWER: usize = T_RUBBLE + 2;
-/// The Quarry's crag, its fallen blocks and the cap's pavement and boulders (`town/rock.rs`,
-/// generated, `tex/limestone.rs`; after the works): pale cream-grey weathered limestone,
-/// laid on in world metres.
-pub const T_LIMESTONE: usize = T_TOWER + 1;
-/// The same stone's tops (what looks up: the clints of the pavement, the tops of blocks and
-/// ledges), weathered flat with no beds to show.
-pub const T_LIMESTONE_TOP: usize = T_TOWER + 2;
-/// A farm's collie (`town/farm.rs`): the stray dogs' running dog in a black-and-white working
-/// coat (assets/hound.py's `collie` variant, `hound_collie.png`), after the limestone.
-pub(crate) const T_COLLIE: usize = T_LIMESTONE_TOP + 1;
-/// Estate agents' boards and graffiti, each its own picture, put on walls by where they stand
-/// (`tex/decals.rs`, `Gen::agent_board`, `Gen::graffiti`; generated, cut out; after the collie).
-pub const T_DECALS: usize = T_COLLIE + 1;
-/// A burnt-out car's finish: soot, rust, primer (`tex/decals.rs` `burnt_tile`; generated), drawn by the client's `Mat::Burnt` over a wreck's own relief.
-pub const T_BURNT: usize = T_COLLIE + 2;
-/// The field hedges' atlas (`tex/hedge.rs`, generated; after the burnt finish): the species'
-/// leaf sprays, the hedges' bodies, the verge's tall plants, a laid hedge's stems, and flat
-/// colours for gates, posts and wire. Drawn by `town/hedge.rs` in the cells' planting.
-pub const T_HEDGEROW: usize = T_BURNT + 1;
-pub const T_COUNT: usize = T_HEDGEROW + 1;
+/// What a client needs to know of a surface besides its pixels: one value a texture
+/// (`traits`), written in the tables with `S` and its builders (`S.rough(0.9).ground()`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SurfaceTraits {
+    /// The client's roughness: for a generated texture in place of the uniform one it was made
+    /// with (`TexOut::rough`: those were chosen for the retired client, which read them
+    /// differently); for a shipped atlas its roughness where it has no maps (`shipped_rough`).
+    /// `None` keeps those.
+    pub rough: Option<f32>,
+    /// Metres one repeat of a tiling surface covers (u, v; `tile_m`). A photographic set's own
+    /// take their place while the set is there.
+    pub tile: (f32, f32),
+    /// Ground that stands water when wet: roads, pavements, yards, setts.
+    pub ground: bool,
+    /// Open country, drawn by the client's country shader: 1 the heather moor, 2 a crop in rows,
+    /// 3 meadow; 0 none.
+    pub country: u8,
+    /// Lies flat on what it is on (the ground of a map cell, water, boards and graffiti on
+    /// walls): a client need not let it cast a sun shadow.
+    pub flat: bool,
+    /// A vehicle's atlas: painted metal (`is_car`).
+    pub car: bool,
+    /// How thick grass tufts grow on it in the client (1 the verges' and the green's; 0 none).
+    pub grass: f32,
+}
 
-/// Texture slots backed by a photographic texture set instead of a generated texture.
-///
-/// One line a slot: the slot, the set (a folder `assets/textures/<set>/` holding `color`, `normal`
-/// (OpenGL convention), `rough` and optionally `ao`, `metal` maps and a `set.txt`), and the
-/// metres one repeat of the set covers across and down. `tools/maps` turns the folder into
+/// A surface with no traits of its own; the start of every line of the tables.
+pub(crate) const S: SurfaceTraits = SurfaceTraits { rough: None, tile: (1.0, 1.0), ground: false, country: 0, flat: false, car: false, grass: 0.0 };
+
+impl SurfaceTraits {
+    pub(crate) const fn rough(self, r: f32) -> Self {
+        Self { rough: Some(r), ..self }
+    }
+    pub(crate) const fn tile(self, u: f32, v: f32) -> Self {
+        Self { tile: (u, v), ..self }
+    }
+    pub(crate) const fn ground(self) -> Self {
+        Self { ground: true, ..self }
+    }
+    pub(crate) const fn country(self, mode: u8) -> Self {
+        Self { country: mode, ..self }
+    }
+    pub(crate) const fn flat(self) -> Self {
+        Self { flat: true, ..self }
+    }
+    pub(crate) const fn car(self) -> Self {
+        Self { car: true, ..self }
+    }
+    pub(crate) const fn grass(self, k: f32) -> Self {
+        Self { grass: k, ..self }
+    }
+}
+
+/// Where a texture's pixels come from.
+#[derive(Clone, Copy)]
+pub enum Src {
+    /// Made in code, here (`generate`).
+    Gen(fn() -> TexOut),
+    /// Shipped: `game/assets/<name>.png`, baked in Blender (with its maps in
+    /// `game/assets-webgpu/`, `assets/MAPS.md`).
+    File,
+    /// A photographic texture set (`photo!`), with a generated stand-in for `generate`.
+    Photo { set: &'static str, png: &'static str, u: f32, v: f32, stand_in: fn() -> TexOut },
+}
+use Src::{File, Gen};
+
+/// One texture: its name, where it comes from, and its traits.
+#[derive(Clone, Copy)]
+pub struct TexDef {
+    pub name: &'static str,
+    /// `<name>.png`: the file of a shipped one (`Src::File`).
+    pub png: &'static str,
+    pub src: Src,
+    pub traits: SurfaceTraits,
+}
+
+/// A surface backed by a photographic texture set instead of a generated texture: the set (a
+/// folder `assets/textures/<set>/` holding `color`, `normal` (OpenGL convention), `rough` and
+/// optionally `ao`, `metal` maps and a `set.txt`), the metres one repeat of the set covers across
+/// and down, and the generated stand-in. `tools/maps` turns the folder into
 /// `game/assets/surf_<set>.png` (colour) and `game/assets-webgpu/surf_<set>_n.png`, `_r.png`
-/// (normal; roughness and metallic), which the client loads in place of `generate(t)`. A slot
-/// without a line here stays generated. `assets/MAPS.md`, "Photographic surfaces".
+/// (normal; roughness and metallic), which the client loads in place of the stand-in.
+/// `assets/MAPS.md`, "Photographic surfaces".
 macro_rules! photo {
-    ($($t:ident => $set:literal, $u:expr, $v:expr;)*) => {
-        /// (slot, set, colour file in `game/assets/`, metres across, metres down)
-        pub const PHOTO: &[(usize, &str, &str, f32, f32)] = &[$(($t, $set, concat!("surf_", $set, ".png"), $u, $v)),*];
+    ($set:literal, $u:expr, $v:expr, $stand_in:expr) => {
+        Src::Photo { set: $set, png: concat!("surf_", $set, ".png"), u: $u, v: $v, stand_in: $stand_in }
     };
 }
 
-photo! {
-    T_BRICK => "brick_estate", 1.4, 1.4;
-    T_BRICK_EB => "brick_english", 1.25, 1.25;
-    T_RENDER => "render", 3.0, 3.0;
-    T_PANEL => "concrete_panels", 4.0, 4.0;
-    T_BLOCK => "concrete_blocks", 0.9, 0.9;
-    T_CORRUG => "corrugated_painted", 2.0, 2.0;
-    T_CORRUG_RUST => "corrugated_rusty", 2.0, 2.0;
-    T_PRISON_STONE => "prison_stone", 3.0, 3.0;
-    T_QUAY_GRANITE => "quay_granite", 2.0, 2.0;
-    T_PANTILE => "pantile", 2.2, 2.2;
-    T_COBBLE => "setts", 2.0, 2.0;
+/// The textures of this file: one line each, `"name" T_CONST: source, traits;`, in order of
+/// name (the build fails otherwise). A texture's id is its place among these and the models'
+/// atlases (`meshgen::shipped!`, which name theirs after the model) together, so ids move when
+/// one is added: hold on to the constants, and to names (`id`, `find`) wherever an id is kept or
+/// hashed. Adding a texture is a line here and its generator.
+macro_rules! textures {
+    ($($name:literal $c:ident: $src:expr, $tr:expr;)*) => {
+        const OWN: &[TexDef] = &[$(TexDef { name: $name, png: concat!($name, ".png"), src: $src, traits: $tr }),*];
+        $(pub const $c: usize = id($name);)*
+    };
 }
 
-fn photo_line(t: usize) -> Option<usize> {
-    PHOTO.iter().position(|p| p.0 == t)
+textures! {
+    "allot" T_ALLOT: Gen(allot::allot_atlas), S;
+    "atlas1" T_ATLAS1: Gen(atlas1), S.rough(0.88);
+    "atlas2" T_ATLAS2: Gen(atlas2), S.rough(0.88);
+    "atlas3" T_ATLAS3: Gen(fronts::atlas3), S.rough(0.88);
+    "bank" T_BANK: Gen(bank_tile), S.tile(5.0, 5.0).flat();
+    "block" T_BLOCK: photo!("concrete_blocks", 0.9, 0.9, concrete_tile), S.tile(4.0, 4.0);
+    "bracken" T_BRACKEN: Gen(bracken_tile), S.tile(5.0, 5.0).flat();
+    "brick" T_BRICK: photo!("brick_estate", 1.4, 1.4, || brick_tile(&BRICK_RED, 41)), S.tile(1.8, 1.8);
+    "brick_buff" T_BRICK_BUFF: Gen(|| brick_tile(&BRICK_BUFF, 45)), S.rough(0.9).tile(1.8, 1.8);
+    "brick_eb" T_BRICK_EB: photo!("brick_english", 1.25, 1.25, || brick_tile(&BRICK_SOOT, 47)), S.tile(1.8, 1.8);
+    "burnt" T_BURNT: Gen(decals::burnt_tile), S;
+    "clad" T_CLAD: Gen(clad_tile), S.tile(2.0, 2.0);
+    "cobble" T_COBBLE: photo!("setts", 2.0, 2.0, cobble_tile), S.tile(2.0, 2.0).ground().flat();
+    "concrete" T_CONCRETE: Gen(concrete_tile), S.rough(0.88).tile(4.0, 4.0).ground();
+    "corrug" T_CORRUG: photo!("corrugated_painted", 2.0, 2.0, corrug_tile), S.tile(3.0, 3.0);
+    "corrug_rust" T_CORRUG_RUST: photo!("corrugated_rusty", 2.0, 2.0, corrug_tile), S.tile(3.0, 3.0);
+    "crag" T_CRAG: Gen(crag_tile), S.tile(4.0, 4.0);
+    "crop" T_CROP: Gen(crop_tile), S.tile(6.0, 6.0).country(2);
+    "decals" T_DECALS: Gen(decals::atlas), S.flat();
+    "dial" T_DIAL: Gen(dial::dial_tile), S;
+    "felt" T_FELT: Gen(felt_tile), S.tile(4.0, 4.0);
+    "fence" T_FENCE: Gen(fence_tile), S.tile(1.8, 1.8);
+    "field" T_FIELD: Gen(field_tile), S.tile(6.0, 6.0).country(3).flat().grass(0.55);
+    "foliage" T_FOLIAGE: Gen(foliage_tile), S;
+    "garage_door" T_GARAGE_DOOR: Gen(garage::atlas), S;
+    "grass" T_GRASS: Gen(grass), S.tile(5.0, 5.0).flat().grass(1.0);
+    "hedge" T_HEDGE: Gen(hedge_tile), S.tile(2.0, 2.0);
+    "hedgerow" T_HEDGEROW: Gen(hedge::hedge_atlas), S;
+    "holder" T_HOLDER: Gen(works::holder_tile), S.tile(3.0, 1.5);
+    "horse_bay" T_HORSE_BAY: File, S;
+    "horse_black" T_HORSE_BLACK: File, S;
+    "horse_blueroan" T_HORSE_BLUEROAN: File, S;
+    "horse_chestnut" T_HORSE_CHESTNUT: File, S;
+    "horse_chestnut_flaxen" T_HORSE_CHESTNUT_FLAXEN: File, S;
+    "horse_dapple" T_HORSE_DAPPLE: File, S;
+    "horse_dun" T_HORSE_DUN: File, S;
+    "horse_grey" T_HORSE_GREY: File, S;
+    "horse_palomino" T_HORSE_PALOMINO: File, S;
+    "horse_skewbald" T_HORSE_SKEW: File, S;
+    "horse_spotted" T_HORSE_SPOTTED: File, S;
+    "horse_tricolour" T_HORSE_TRICOLOUR: File, S;
+    "hound_blacktan" T_STRAY_TERRIER: File, S;
+    "hound_brindle" T_STRAY_BRINDLE: File, S;
+    "hound_collie" T_COLLIE: File, S;
+    "hound_grey" T_STRAY_GREY: File, S;
+    "limestone" T_LIMESTONE: Gen(limestone::limestone_tile), S.tile(4.0, 4.0);
+    "limestone_top" T_LIMESTONE_TOP: Gen(limestone::limestone_top_tile), S.tile(4.0, 4.0);
+    "moor" T_MOOR: Gen(moor_tile), S.tile(7.0, 7.0).country(1);
+    "panel" T_PANEL: photo!("concrete_panels", 4.0, 4.0, concrete_tile), S.tile(4.0, 4.0);
+    "pantile" T_PANTILE: photo!("pantile", 2.2, 2.2, || roof_tile(false)), S.tile(2.4, 2.4);
+    "pave" T_PAVE: Gen(paving), S.rough(0.82).tile(2.4, 2.4).ground().flat();
+    "pebble" T_PEBBLE: Gen(pebble_tile), S.rough(0.95).tile(2.5, 2.5);
+    "piebald" T_PIEBALD: Gen(piebald_tile), S;
+    "pitch" T_PITCH: Gen(pitch_tile), S.tile(12.0, 12.0);
+    "prison_stone" T_PRISON_STONE: photo!("prison_stone", 3.0, 3.0, stone_tile), S.tile(2.4, 1.2);
+    "quay_granite" T_QUAY_GRANITE: photo!("quay_granite", 2.0, 2.0, stone_tile), S.tile(2.4, 1.2);
+    "rail" T_RAIL: Gen(rail_tile), S.tile(2.0, 1.1);
+    "render" T_RENDER: photo!("render", 3.0, 3.0, render_tile), S.tile(2.5, 2.5);
+    "rubble" T_RUBBLE: Gen(works::rubble_tile), S.tile(2.0, 1.2);
+    "sand" T_SAND: Gen(sand_tile), S.rough(0.85).tile(8.0, 8.0).flat();
+    "scar" T_SCAR: Gen(scar_tile), S.tile(4.0, 4.0).flat();
+    "seats" T_SEATS: Gen(seats_tile), S.tile(2.0, 0.8);
+    "sheep_dark" T_SHEEP_DARK: File, S;
+    "sheep_lamb" T_SHEEP_LAMB: File, S;
+    "sheep_swale" T_SHEEP_SWALE: File, S;
+    "slate" T_SLATE: Gen(|| roof_tile(true)), S.rough(0.48).tile(2.4, 2.4);
+    "soil" T_SOIL: Gen(allot::soil_tile), S.tile(2.5, 2.5).flat();
+    "stone" T_STONE: Gen(stone_tile), S.tile(2.4, 1.2);
+    "tarmac" T_TARMAC: Gen(tarmac), S.rough(0.9).tile(6.0, 6.0).ground().flat();
+    "tower" T_TOWER: Gen(works::tower_tile), S.tile(8.0, 8.0);
+    "water" T_WATER: Gen(water_tile), S.rough(0.08).tile(16.0, 16.0).flat();
+    "wetsand" T_WETSAND: Gen(wet_sand_tile), S.tile(8.0, 8.0).flat();
+}
+
+/// The models' atlases that code names (each is `<model>.png`, `meshgen::shipped!`).
+pub const T_BUS: usize = id("car_bus");
+pub const T_CART: usize = id("cart");
+pub const T_FOLK_PROP: usize = id("prop_folk");
+pub const T_HARE: usize = id("hare");
+pub const T_HORSE: usize = id("horse");
+pub const T_HOUND: usize = id("hound");
+pub const T_PLAYER: usize = id("player");
+pub const T_SHEEP: usize = id("sheep");
+pub const T_TREES: usize = id("trees");
+pub const T_VARDO: usize = id("vardo");
+
+/// How many textures there are: ids run from 0 to this.
+pub const T_COUNT: usize = OWN.len() + crate::meshgen::MODEL_TEX.len();
+const TABLE: [TexDef; T_COUNT] = merged(OWN, crate::meshgen::MODEL_TEX);
+/// Every texture, by id: this file's and the models' atlases, in order of name.
+pub static TEXTURES: [TexDef; T_COUNT] = TABLE;
+
+/// Does `a` sort before `b` (as `str`'s `Ord`: by bytes)?
+const fn before(a: &str, b: &str) -> bool {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    let mut i = 0;
+    while i < a.len() && i < b.len() {
+        if a[i] != b[i] {
+            return a[i] < b[i];
+        }
+        i += 1;
+    }
+    a.len() < b.len()
+}
+
+pub(crate) const fn same(a: &str, b: &str) -> bool {
+    !before(a, b) && !before(b, a)
+}
+
+/// The two lists, each in order of name, as one in order of name.
+const fn merged(a: &[TexDef], b: &[TexDef]) -> [TexDef; T_COUNT] {
+    let mut out = [TexDef { name: "", png: "", src: File, traits: S }; T_COUNT];
+    let (mut i, mut j) = (0, 0);
+    while i + j < T_COUNT {
+        if i > 0 && i < a.len() {
+            assert!(before(a[i - 1].name, a[i].name), "tex.rs's textures are not in order of name (or one is named twice)");
+        }
+        if j > 0 && j < b.len() {
+            assert!(before(b[j - 1].name, b[j].name), "meshgen's models are not in order of name (or one is named twice)");
+        }
+        if j == b.len() || (i < a.len() && before(a[i].name, b[j].name)) {
+            out[i + j] = a[i];
+            i += 1;
+        } else {
+            assert!(i == a.len() || !same(a[i].name, b[j].name), "a texture in tex.rs has the name of a model");
+            out[i + j] = b[j];
+            j += 1;
+        }
+    }
+    out
+}
+
+/// The id of the texture called `name` (at compile time: an unknown name fails the build).
+pub const fn id(name: &str) -> usize {
+    let mut i = 0;
+    while i < T_COUNT {
+        if same(TABLE[i].name, name) {
+            return i;
+        }
+        i += 1;
+    }
+    panic!("no texture of that name")
+}
+
+/// The ids of the textures called `names`, in their order.
+pub(crate) const fn ids<const N: usize>(names: [&str; N]) -> [usize; N] {
+    let mut out = [0; N];
+    let mut i = 0;
+    while i < N {
+        out[i] = id(names[i]);
+        i += 1;
+    }
+    out
+}
+
+/// The id of the texture called `name`, if there is one.
+pub fn find(name: &str) -> Option<usize> {
+    TEXTURES.binary_search_by(|d| d.name.cmp(name)).ok()
+}
+
+/// The name of texture `t`: what to keep or hash in place of its id, which moves when a
+/// texture is added.
+pub fn name(t: usize) -> &'static str {
+    TEXTURES[t].name
+}
+
+/// What a client needs to know of texture `t`'s surface.
+pub fn traits(t: usize) -> &'static SurfaceTraits {
+    &TEXTURES[t].traits
+}
+
+/// The photographic set of texture `t`, if it has one: (set, colour file in `game/assets/`,
+/// metres across, metres down).
+pub fn photo(t: usize) -> Option<(&'static str, &'static str, f32, f32)> {
+    match TEXTURES[t].src {
+        Src::Photo { set, png, u, v, .. } => Some((set, png, u, v)),
+        _ => None,
+    }
 }
 
 /// The colour file (in `game/assets/`) of a slot backed by a photographic set.
 pub fn photo_png(t: usize) -> Option<&'static str> {
-    Some(PHOTO[photo_line(t)?].2)
+    photo(t).map(|p| p.1)
+}
+
+/// File name (in `game/assets/`) of the PNG a client binds for texture `t`, if it is not
+/// generated in code: a Blender-built model's atlas or coat, or the colour of a photographic
+/// surface set, whose maps are `assets-webgpu/surf_<set>_n.png`, `_r.png`.
+pub fn shipped_png(t: usize) -> Option<&'static str> {
+    match TEXTURES[t].src {
+        Src::File => Some(TEXTURES[t].png),
+        Src::Photo { png, .. } => Some(png),
+        Src::Gen(_) => None,
+    }
+}
+
+/// Uniform roughness of a shipped atlas or set where it has no maps (the generated textures
+/// carry their own, `TexOut::rough`).
+pub fn shipped_rough(t: usize) -> f32 {
+    match (traits(t).rough, photo(t)) {
+        (Some(r), _) => r,
+        // masonry, render, roofs, setts: their maps carry the rest
+        (None, Some(_)) => 0.85,
+        (None, None) => 0.745,
+    }
 }
 
 /// What a `gfx::Mat::Tint` colour is multiplied by besides the texture: the tinted parts are
@@ -1409,18 +1530,24 @@ pub fn tint_gain(t: usize) -> f32 {
 }
 /// Is this the atlas of a vehicle (painted metal: a client may give it a polished finish)?
 pub fn is_car(t: usize) -> bool {
-    (T_CARS..T_PEOPLE).contains(&t) || t == T_BUS
+    traits(t).car
 }
 /// Horse coat textures, indexed by `world::HorseSpot::coat` (the numbers in `coats`).
-pub const HORSE_COATS: [usize; crate::coats::COATS] = {
-    let mut c = [T_HORSE, T_HORSE_BAY, T_HORSE_SKEW, T_HORSE_GREY, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-    let mut i = 0;
-    while i < HORSE_MORE {
-        c[4 + i] = T_HORSE_MORE + i;
-        i += 1;
-    }
-    c
-};
+pub const HORSE_COATS: [usize; crate::coats::COATS] = [
+    T_HORSE,
+    T_HORSE_BAY,
+    T_HORSE_SKEW,
+    T_HORSE_GREY,
+    T_HORSE_CHESTNUT,
+    T_HORSE_CHESTNUT_FLAXEN,
+    T_HORSE_BLACK,
+    T_HORSE_BLUEROAN,
+    T_HORSE_DUN,
+    T_HORSE_PALOMINO,
+    T_HORSE_DAPPLE,
+    T_HORSE_SPOTTED,
+    T_HORSE_TRICOLOUR,
+];
 /// Sheep colours, indexed by `world::SheepSpot::coat`: Mule, Swaledale, muddy, lamb.
 pub const SHEEP_COATS: [usize; 4] = [T_SHEEP, T_SHEEP_SWALE, T_SHEEP_DARK, T_SHEEP_LAMB];
 /// The stray dogs' coats, indexed by `strays::Stray::coat`.
@@ -1428,51 +1555,15 @@ pub const STRAY_COATS: [usize; 3] = [T_STRAY_BRINDLE, T_STRAY_TERRIER, T_STRAY_G
 
 /// Metres covered by one repeat of each tiling texture (u, v).
 pub fn tile_m(t: usize) -> (f32, f32) {
-    if let Some(i) = photo_line(t) {
-        return (PHOTO[i].3, PHOTO[i].4);
-    }
-    match t {
-        T_TARMAC => (6.0, 6.0),
-        T_PAVE => (2.4, 2.4),
-        T_GRASS => (5.0, 5.0),
-        T_BRICK | T_BRICK_BUFF => (1.8, 1.8),
-        T_PEBBLE => (2.5, 2.5),
-        T_CONCRETE => (4.0, 4.0),
-        T_SLATE | T_PANTILE => (2.4, 2.4),
-        T_CORRUG => (3.0, 3.0),
-        T_FENCE => (1.8, 1.8),
-        T_HEDGE => (2.0, 2.0),
-        T_SAND => (8.0, 8.0),
-        T_COBBLE => (2.0, 2.0),
-        T_WATER => (16.0, 16.0),
-        T_FELT => (4.0, 4.0),
-        T_RAIL => (2.0, 1.1),
-        T_FIELD => (6.0, 6.0),
-        T_CROP => (6.0, 6.0),
-        T_MOOR => (7.0, 7.0),
-        T_STONE => (2.4, 1.2),
-        T_BANK => (5.0, 5.0),
-        T_WETSAND => (8.0, 8.0),
-        T_BRACKEN => (5.0, 5.0),
-        T_SCAR => (4.0, 4.0),
-        T_CRAG => (4.0, 4.0),
-        T_SOIL => (2.5, 2.5),
-        T_CLAD => (2.0, 2.0),
-        T_SEATS => (2.0, 0.8),
-        T_PITCH => (12.0, 12.0),
-        T_RUBBLE => (2.0, 1.2),
-        T_HOLDER => (3.0, 1.5),
-        T_TOWER => (8.0, 8.0),
-        T_LIMESTONE | T_LIMESTONE_TOP => (4.0, 4.0),
-        // (the generated stand-ins of the newer slots, when their sets are taken out)
-        T_BRICK_EB => (1.8, 1.8),
-        T_PRISON_STONE | T_QUAY_GRANITE => (2.4, 1.2),
-        T_RENDER => (2.5, 2.5),
-        T_CORRUG_RUST => (3.0, 3.0),
-        T_BLOCK | T_PANEL => (4.0, 4.0),
-        _ => (1.0, 1.0),
+    match photo(t) {
+        Some((_, _, u, v)) => (u, v),
+        None => traits(t).tile,
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Tiling surfaces
+// ---------------------------------------------------------------------------------------------
 
 fn tile(n: usize, mut f: impl FnMut(f32, f32, f32, f32) -> (C3, f32)) -> Img {
     let mut im = Img::new(n, n);
@@ -2041,100 +2132,12 @@ pub fn sun_dir() -> [f32; 3] {
     [v[0] / l, v[1] / l, v[2] / l]
 }
 
-/// Equirectangular sky: u = azimuth, v = 0 at the zenith to 1 just below the horizon. What
-/// `generate` makes for an id it does not know (and the reserved `T_RESERVED_21`).
-fn sky() -> TexOut {
-    let (w, h) = (2048usize, 512usize);
-    let mut im = Img::new(w, h).with_em();
-    let s = sun_dir();
-    for y in 0..h {
-        for x in 0..w {
-            let az = (x as f32 + 0.5) / w as f32 * TAU;
-            let el = (1.0 - (y as f32 + 0.5) / h as f32 * 1.08) * PI / 2.0;
-            let d = [az.sin() * el.cos(), el.sin(), az.cos() * el.cos()];
-            let up = d[1].max(0.0);
-            let sd = (d[0] * s[0] + d[1] * s[1] + d[2] * s[2]).clamp(-1.0, 1.0);
-            let mut c = mix3(hx(0xd8c3a0), hx(0x4a6c98), up.powf(0.45));
-            // warm haze towards the sun
-            c = mix3(c, hx(0xffd9a0), (sd.max(0.0)).powf(6.0) * 0.6 * (1.0 - up));
-            // cloud deck projected on a plane overhead
-            let k = 1.0 / (d[1] + 0.12).max(0.05);
-            let (cu, cv) = (d[0] * k * 0.1, d[2] * k * 0.1);
-            let n = fbm(cu.rem_euclid(1.0), cv.rem_euclid(1.0), 5, 4, 191);
-            let n2 = fbm((cu + 0.03 * s[0]).rem_euclid(1.0), (cv + 0.03 * s[2]).rem_euclid(1.0), 5, 4, 191);
-            let cover = ((n - 0.46) * 4.5).clamp(0.0, 1.0);
-            let lit = ((n - n2) * 7.0 + 0.5).clamp(0.0, 1.0);
-            let warm = mix3(hx(0xf6e6cc), hx(0xffd0a0), (sd.max(0.0)).powf(3.0));
-            let cloud = mix3(hx(0x5d6672), warm, lit * 0.8 + 0.1);
-            let fade = ((d[1] + 0.02) * 9.0).clamp(0.0, 1.0);
-            c = mix3(c, cloud, cover * 0.92 * fade);
-            // sun disc and glare
-            let glare = (sd.max(0.0)).powf(180.0) * (1.0 - cover * 0.6) * 2.0 + (sd.max(0.0)).powf(24.0) * 0.35;
-            c = [c[0] + glare * 1.0, c[1] + glare * 0.86, c[2] + glare * 0.6];
-            let i = y * w + x;
-            // the engine multiplies emission by albedo, so the albedo stays white
-            im.c[i] = [1.0; 3];
-            im.em[i] = c;
-        }
-    }
-    out(&im, 0.0, false, 1.0)
-}
-
+/// Makes texture `t`: a generated one, or a photographic set's generated stand-in. A shipped
+/// file is not made here (`shipped_png`).
 pub fn generate(t: usize) -> TexOut {
-    match t {
-        T_TARMAC => tarmac(),
-        T_PAVE => paving(),
-        T_GRASS => grass(),
-        T_BRICK => brick_tile(&BRICK_RED, 41),
-        T_BRICK_BUFF => brick_tile(&BRICK_BUFF, 45),
-        T_PEBBLE => pebble_tile(),
-        T_CONCRETE => concrete_tile(),
-        T_SLATE => roof_tile(true),
-        T_PANTILE => roof_tile(false),
-        T_CORRUG => corrug_tile(),
-        T_FENCE => fence_tile(),
-        T_HEDGE => hedge_tile(),
-        T_SAND => sand_tile(),
-        T_COBBLE => cobble_tile(),
-        T_WATER => water_tile(),
-        T_FELT => felt_tile(),
-        T_FOLIAGE => foliage_tile(),
-        T_RAIL => rail_tile(),
-        T_PIEBALD => piebald_tile(),
-        T_ATLAS1 => atlas1(),
-        T_ATLAS2 => atlas2(),
-        T_ATLAS3 => fronts::atlas3(),
-        T_FIELD => field_tile(),
-        T_CROP => crop_tile(),
-        T_MOOR => moor_tile(),
-        T_STONE => stone_tile(),
-        T_BANK => bank_tile(),
-        T_WETSAND => wet_sand_tile(),
-        T_BRACKEN => bracken_tile(),
-        T_SCAR => scar_tile(),
-        T_CRAG => crag_tile(),
-        T_GARAGE_DOOR => garage::atlas(),
-        T_ALLOT => allot::allot_atlas(),
-        T_SOIL => allot::soil_tile(),
-        T_CLAD => clad_tile(),
-        T_SEATS => seats_tile(),
-        T_PITCH => pitch_tile(),
-        T_DIAL => dial::dial_tile(),
-        T_RUBBLE => works::rubble_tile(),
-        T_HOLDER => works::holder_tile(),
-        T_TOWER => works::tower_tile(),
-        T_LIMESTONE => limestone::limestone_tile(),
-        T_LIMESTONE_TOP => limestone::limestone_top_tile(),
-        T_DECALS => decals::atlas(),
-        T_BURNT => decals::burnt_tile(),
-        T_HEDGEROW => hedge::hedge_atlas(),
-        // the newer slots are drawn from photographs (`PHOTO`); these stand in without them
-        T_BRICK_EB => brick_tile(&BRICK_SOOT, 47),
-        T_PRISON_STONE | T_QUAY_GRANITE => stone_tile(),
-        T_RENDER => render_tile(),
-        T_CORRUG_RUST => corrug_tile(),
-        T_BLOCK | T_PANEL => concrete_tile(),
-        _ => sky(),
+    match TEXTURES[t].src {
+        Src::Gen(f) | Src::Photo { stand_in: f, .. } => f(),
+        Src::File => panic!("texture {} is shipped as a file, not generated", TEXTURES[t].name),
     }
 }
 
@@ -2165,12 +2168,10 @@ mod tests {
         h
     }
 
-    /// Hash of what a slot is drawn with: for a slot backed by a photographic set (`PHOTO`),
-    /// the bytes of its three shipped files and its metres per repeat; otherwise what `generate`
-    /// makes.
+    /// Hash of what a texture is drawn with: for one backed by a photographic set, the bytes of
+    /// its three shipped files and its metres per repeat; otherwise what `generate` makes.
     fn slot_hash(t: usize) -> u64 {
-        let Some(i) = photo_line(t) else { return hash(&generate(t)) };
-        let (_, set, _, u, v) = PHOTO[i];
+        let Some((set, _, u, v)) = photo(t) else { return hash(&generate(t)) };
         let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
         let mut h = 0xcbf2_9ce4_8422_2325u64;
         for f in [format!("{root}/game/assets/surf_{set}.png"), format!("{root}/game/assets-webgpu/surf_{set}_n.png"), format!("{root}/game/assets-webgpu/surf_{set}_r.png")] {
@@ -2182,88 +2183,76 @@ mod tests {
         h
     }
 
-    /// The slots the table covers: the first generated set (`T_TARMAC` .. `T_STONE`;
-    /// `T_RESERVED_21` among them), then the newer surface slots (`T_BRICK_EB` .. `T_PANEL`), then the third
-    /// facade atlas, the garage doors' atlas, then the allotments' atlas and soil, then the decals
-    /// and the burnt finish.
-    fn golden_ids() -> Vec<usize> {
-        (0..26).chain(T_BRICK_EB..T_BLENDSWAP).chain([T_ATLAS3, T_GARAGE_DOOR, T_ALLOT, T_SOIL, T_DIAL, T_RUBBLE, T_HOLDER, T_TOWER, T_LIMESTONE, T_LIMESTONE_TOP, T_DECALS, T_BURNT, T_HEDGEROW]).collect()
-    }
-
-    /// What every texture slot hashed to when this was written (`slot_hash`: the photographic
-    /// sets' files, the generated textures' pixels). A change meant to alter a texture, or a set
-    /// added, replaced or re-graded, updates its line: run
+    /// What every texture that is not a shipped file hashed to when this was written
+    /// (`slot_hash`: the photographic sets' files, the generated textures' pixels), by name. A
+    /// change meant to alter a texture, or a texture or set added, replaced or re-graded,
+    /// updates its line: run
     /// `TEX_GOLDEN=1 cargo test -p chore_core --release every_texture_slot -- --nocapture`
     /// and copy the table it prints; say what changed and why in the commit message, not here.
-    const GOLDEN: [u64; 46] = [
-        0xfcb55505d9d49d6e, // 0 tarmac
-        0x930d13be411bf70a, // 1 paving
-        0x044efecd7deffd0c, // 2 grass
-        0x99e4419942944959, // 3 brick: photo, brick_estate
-        0x60c96f997534a1b0, // 4 buff brick
-        0xbd54b2cc65b9f7a8, // 5 pebble dash
-        0x5c8eb35bf6301bb8, // 6 concrete
-        0xaf1626ece18420e3, // 7 slate
-        0xf55b6c180ea33396, // 8 pantile: photo, pantile
-        0x963e3d4b9961691b, // 9 corrugated: photo, corrugated_painted
-        0xfbcfc24b69d5f49b, // 10 fence
-        0xf05e63cc5a292eee, // 11 hedge
-        0xa614d1fa362f58fd, // 12 sand
-        0x693bf040653067dd, // 13 cobbles: photo, setts
-        0xe6e9faede0034cd1, // 14 water
-        0x74c1c9fdce4c6022, // 15 felt
-        0x4c19fef9ae3a91f6, // 16 foliage
-        0xc16b963defcfc7f6, // 17 rail
-        0xb01608d025397d1a, // 18 piebald
-        0x4542a4e69e237746, // 19 atlas 1
-        0x69f1187253f32f0e, // 20 atlas 2
-        0x703dfbf1203bf632, // 21 sky
-        0xbde1b73dd4b0249c, // 22 field
-        0x9a3ee8ea57245729, // 23 crop
-        0x494cb17c5b236593, // 24 moor
-        0xb7f96c2a551c56ca, // 25 stone
-        0x25a6187bd6a8ae5b, // T_BRICK_EB: photo, brick_english
-        0x7e3758040ab63335, // T_PRISON_STONE: photo, prison_stone
-        0x5eb2aa7cb928aa62, // T_QUAY_GRANITE: photo, quay_granite
-        0xbb133fb152860f27, // T_RENDER: photo, render
-        0x9e7f38df93b8b2a5, // T_CORRUG_RUST: photo, corrugated_rusty
-        0xed57756a669d0ef4, // T_BLOCK: photo, concrete_blocks
-        0xf95c74ef0ec5dcfe, // T_PANEL: photo, concrete_panels
-        0xc8e2f583ded575b6, // T_ATLAS3: generated, the third facade atlas (tex/fronts.rs; tex/superstore.rs in its last four slots)
-        0xa879f8e3f65681b9, // T_GARAGE_DOOR: generated, the garage doors (tex/garage.rs)
-        0xe85dc9ebd5aced5b, // T_ALLOT: generated, the allotments' cards (tex/allot.rs)
-        0xb3932a6c6e0a7db6, // T_SOIL: generated, the allotments' dug soil (tex/allot.rs)
-        0x8f9b5e7da9b2f305, // T_DIAL: generated, the soft clocks' face (tex/dial.rs)
-        0x969c4ae4d51e9d23, // T_RUBBLE: generated, dry-stone gritstone rubble (tex/works.rs)
-        0x39afe6bef16eeb42, // T_HOLDER: generated, a gas holder's riveted lifts (tex/works.rs)
-        0xed558d873acd0c0d, // T_TOWER: generated, a cooling tower's weathered shell (tex/works.rs)
-        0x47b0730df9e262ec, // T_LIMESTONE: generated, The Quarry's limestone (tex/limestone.rs)
-        0x49e74ebd4bd476f6, // T_LIMESTONE_TOP: generated, the limestone's weathered tops (tex/limestone.rs)
-        0xea7babd2eab41c83, // T_DECALS: generated, agents' boards and graffiti (tex/decals.rs)
-        0x2c80a2b020ce6cc3, // T_BURNT: generated, a burnt-out car's finish (tex/decals.rs)
-        0xe8772287af090794, // T_HEDGEROW: generated, the field hedges' atlas (tex/hedge.rs)
+    const GOLDEN: &[(&str, u64)] = &[
+        ("allot", 0xe85dc9ebd5aced5b),
+        ("atlas1", 0x4542a4e69e237746),
+        ("atlas2", 0x69f1187253f32f0e),
+        ("atlas3", 0xc8e2f583ded575b6),
+        ("bank", 0xa0150cdd212bec9d),
+        ("block", 0xed57756a669d0ef4), // photo: concrete_blocks
+        ("bracken", 0x8b1ddf65ac5cec14),
+        ("brick", 0x99e4419942944959), // photo: brick_estate
+        ("brick_buff", 0x60c96f997534a1b0),
+        ("brick_eb", 0x25a6187bd6a8ae5b), // photo: brick_english
+        ("burnt", 0x2c80a2b020ce6cc3),
+        ("clad", 0xf3f07c6dbab9b24e),
+        ("cobble", 0x693bf040653067dd), // photo: setts
+        ("concrete", 0x5c8eb35bf6301bb8),
+        ("corrug", 0x963e3d4b9961691b), // photo: corrugated_painted
+        ("corrug_rust", 0x9e7f38df93b8b2a5), // photo: corrugated_rusty
+        ("crag", 0xf2e9b9ecbeb63ace),
+        ("crop", 0x9a3ee8ea57245729),
+        ("decals", 0xea7babd2eab41c83),
+        ("dial", 0x8f9b5e7da9b2f305),
+        ("felt", 0x74c1c9fdce4c6022),
+        ("fence", 0xfbcfc24b69d5f49b),
+        ("field", 0xbde1b73dd4b0249c),
+        ("foliage", 0x4c19fef9ae3a91f6),
+        ("garage_door", 0xa879f8e3f65681b9),
+        ("grass", 0x044efecd7deffd0c),
+        ("hedge", 0xf05e63cc5a292eee),
+        ("hedgerow", 0xe8772287af090794),
+        ("holder", 0x39afe6bef16eeb42),
+        ("limestone", 0x47b0730df9e262ec),
+        ("limestone_top", 0x49e74ebd4bd476f6),
+        ("moor", 0x494cb17c5b236593),
+        ("panel", 0xf95c74ef0ec5dcfe), // photo: concrete_panels
+        ("pantile", 0xf55b6c180ea33396), // photo: pantile
+        ("pave", 0x930d13be411bf70a),
+        ("pebble", 0xbd54b2cc65b9f7a8),
+        ("piebald", 0xb01608d025397d1a),
+        ("pitch", 0x2ecf7832949e82b8),
+        ("prison_stone", 0x7e3758040ab63335), // photo: prison_stone
+        ("quay_granite", 0x5eb2aa7cb928aa62), // photo: quay_granite
+        ("rail", 0xc16b963defcfc7f6),
+        ("render", 0xbb133fb152860f27), // photo: render
+        ("rubble", 0x969c4ae4d51e9d23),
+        ("sand", 0xa614d1fa362f58fd),
+        ("scar", 0xc8ce93ba0f9df782),
+        ("seats", 0x2df83cfdd1c87eee),
+        ("slate", 0xaf1626ece18420e3),
+        ("soil", 0xb3932a6c6e0a7db6),
+        ("stone", 0xb7f96c2a551c56ca),
+        ("tarmac", 0xfcb55505d9d49d6e),
+        ("tower", 0xed558d873acd0c0d),
+        ("water", 0xe6e9faede0034cd1),
+        ("wetsand", 0x05ad29633981ee80),
     ];
 
     /// Writes a generated texture's colour (and emission, `<file>.em.ppm`; normal map,
     /// `<file>.n.ppm`; roughness map, `<file>.r.pgm`) as PPM files to look
-    /// at: `TEX_DUMP=<id or atlasN> TEX_DUMP_TO=<file.ppm> cargo test -p chore_core --release dump_texture -- --ignored`.
+    /// at: `TEX_DUMP=<name or id> TEX_DUMP_TO=<file.ppm> cargo test -p chore_core --release dump_texture -- --ignored`.
     #[test]
     #[ignore]
     fn dump_texture() {
         let (Ok(id), Ok(to)) = (std::env::var("TEX_DUMP"), std::env::var("TEX_DUMP_TO")) else { return };
-        let id = match id.as_str() {
-            "atlas1" => T_ATLAS1,
-            "atlas2" => T_ATLAS2,
-            "atlas3" => T_ATLAS3,
-            "garage" => T_GARAGE_DOOR,
-            "allot" => T_ALLOT,
-            "soil" => T_SOIL,
-            "dial" => T_DIAL,
-            "decals" => T_DECALS,
-            "burnt" => T_BURNT,
-            "hedge" => T_HEDGEROW,
-            n => n.parse().expect("TEX_DUMP: a texture id or atlas1, atlas2, atlas3, garage, allot, soil, dial, decals, burnt, hedge"),
-        };
+        let id = find(&id).or_else(|| id.parse().ok()).expect("TEX_DUMP: a texture's name (tex::TEXTURES) or id");
         let o = generate(id);
         let ppm = |b: &[u8]| {
             let mut v = format!("P6 {} {} 255\n", o.w, o.h).into_bytes();
@@ -2285,25 +2274,42 @@ mod tests {
         }
     }
 
-    /// Characterisation: every texture slot is drawn with what it was (the files of the
-    /// photographic sets, or what `generate` makes).
+    /// Characterisation: every texture that is not a shipped file is drawn with what it was (the
+    /// files of the photographic sets, or what `generate` makes).
     #[test]
     fn every_texture_slot_is_as_it_was() {
-        let ids = golden_ids();
-        let got: Vec<u64> = std::thread::scope(|sc| {
-            let hs: Vec<_> = ids.iter().map(|t| sc.spawn(move || slot_hash(*t))).collect();
+        let ids: Vec<usize> = (0..T_COUNT).filter(|t| !matches!(TEXTURES[*t].src, Src::File)).collect();
+        let got: Vec<(&str, u64)> = std::thread::scope(|sc| {
+            let hs: Vec<_> = ids.iter().map(|t| sc.spawn(move || (name(*t), slot_hash(*t)))).collect();
             hs.into_iter().map(|h| h.join().unwrap()).collect()
         });
         if std::env::var("TEX_GOLDEN").is_ok() {
-            println!("    const GOLDEN: [u64; {}] = [", got.len());
-            for (t, h) in ids.iter().zip(&got) {
-                let what = PHOTO.iter().find(|p| p.0 == *t).map(|p| format!("photo: {}", p.1)).unwrap_or_else(|| "generated".into());
-                println!("        0x{h:016x}, // {t} {what}");
+            println!("    const GOLDEN: &[(&str, u64)] = &[");
+            for (n, h) in &got {
+                let what = photo(find(n).unwrap()).map(|p| format!(" // photo: {}", p.0)).unwrap_or_default();
+                println!("        ({n:?}, 0x{h:016x}),{what}");
             }
             println!("    ];");
         }
-        assert_eq!(got.len(), GOLDEN.len(), "slots were added: GOLDEN says how to update the table");
-        let changed: Vec<usize> = (0..got.len()).filter(|k| got[*k] != GOLDEN[*k]).map(|k| ids[k]).collect();
-        assert!(changed.is_empty(), "texture slots changed: ids {changed:?} (GOLDEN says how to update them when that is meant)");
+        let golden: std::collections::BTreeMap<&str, u64> = GOLDEN.iter().copied().collect();
+        let changed: Vec<&str> = got.iter().filter(|(n, h)| golden.get(n) != Some(h)).map(|(n, _)| *n).collect();
+        let gone: Vec<&str> = golden.keys().filter(|n| find(n).is_none_or(|t| matches!(TEXTURES[t].src, Src::File))).copied().collect();
+        assert!(changed.is_empty() && gone.is_empty(), "textures changed or added: {changed:?}; gone: {gone:?} (GOLDEN says how to update them when that is meant)");
+    }
+
+    /// The table is what the ids hang on: in order of name (the build checks), `find` and `id`
+    /// agree, and every texture is made one way or shipped as a file of its name.
+    #[test]
+    fn textures_are_found_by_name() {
+        for (t, d) in TEXTURES.iter().enumerate() {
+            assert_eq!(find(d.name), Some(t));
+            assert_eq!(id(d.name), t);
+            assert_eq!(d.png, format!("{}.png", d.name));
+        }
+        assert!(TEXTURES.windows(2).all(|w| w[0].name < w[1].name));
+        assert_eq!(name(T_TARMAC), "tarmac");
+        assert_eq!(shipped_png(T_STRAY_TERRIER), Some("hound_blacktan.png"));
+        assert_eq!(shipped_png(T_BRICK), Some("surf_brick_estate.png"));
+        assert_eq!(shipped_png(T_GRASS), None);
     }
 }

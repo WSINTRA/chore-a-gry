@@ -449,7 +449,7 @@ impl Mats {
                         m.base_color = Color::linear_rgb(c, c, c);
                     }
                 }
-                None if chore_core::meshgen::shipped_png(t).is_none() => {
+                None if chore_core::tex::shipped_png(t).is_none() => {
                     let mut k = tune.rough.get(&t).copied().unwrap_or(1.0);
                     if self.plain_wet && is_ground(t) {
                         // damp all over: darker and glossier, and that is all
@@ -729,29 +729,11 @@ pub fn make_palette(mats: &mut Mats, materials: &mut Assets<StandardMaterial>, i
     });
 }
 
-/// Roughness of the generated surfaces where the physically based look wants something other
-/// than the uniform value the texture was made with (those were chosen for the other client,
-/// whose shading reads them differently): wet-looking things low, masonry and soil high.
+/// Roughness of a generated surface: the core's (`tex::SurfaceTraits::rough`: wet-looking
+/// things low, masonry and soil high; the tarmac's damp patches are in its roughness map), or
+/// else the uniform value the texture was made with.
 fn roughness(t: usize, rough: f32) -> f32 {
-    match t {
-        // (open water is `water.rs`'s; this is only its ripples)
-        tex::T_WATER => 0.08,
-        // (the tarmac carries a map of its own: dry 0.9, damp patches down to 0.55)
-        tex::T_TARMAC => 0.9,
-        tex::T_PAVE => 0.82,
-        tex::T_COBBLE => 0.62,
-        tex::T_BRICK | tex::T_BRICK_BUFF => 0.9,
-        tex::T_PEBBLE => 0.95,
-        tex::T_CONCRETE => 0.88,
-        // slate has a sheen, clay pantiles a dull glaze, felt none
-        tex::T_SLATE => 0.48,
-        tex::T_PANTILE => 0.7,
-        tex::T_CORRUG => 0.5,
-        tex::T_SAND => 0.85,
-        // the house and shop fronts: masonry; their panes are in the roughness map
-        tex::T_ATLAS1 | tex::T_ATLAS2 | tex::T_ATLAS3 => 0.88,
-        _ => rough.clamp(0.08, 1.0),
-    }
+    tex::traits(t).rough.unwrap_or(rough.clamp(0.08, 1.0))
 }
 
 /// The material for a generated texture (`tex::generate`).
@@ -825,7 +807,7 @@ fn apply_maps(m: &mut StandardMaterial, maps: Option<&Maps>, t: usize, tune: &Tu
             m.normal_map_texture = None;
             m.metallic_roughness_texture = None;
             m.occlusion_texture = None;
-            m.perceptual_roughness = chore_core::meshgen::shipped_rough(t);
+            m.perceptual_roughness = chore_core::tex::shipped_rough(t);
             m.metallic = 0.0;
             m.reflectance = 0.35;
         }
@@ -899,7 +881,7 @@ pub fn add_maps(mats: &mut Mats, t: usize, maps: &Maps, materials: &mut Assets<S
 /// variants of the horse share the piebald's (the sheep's and the stray dogs' coats likewise), and
 /// the beacon has none.
 pub fn maps_name(t: usize) -> Option<&'static str> {
-    let file = chore_core::meshgen::shipped_png(t)?;
+    let file = chore_core::tex::shipped_png(t)?;
     match file.strip_suffix(".png")? {
         "prop_beacon" => None,
         n if n.starts_with("horse_") => Some("horse"),

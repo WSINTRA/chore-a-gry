@@ -455,125 +455,157 @@ fn hwm_tangents(geo: &mut Geo) {
 /// The shipped model files (`game/assets/<name>.hwm` with the atlas `<name>.png`), parsed once.
 /// Native builds compile the files in (feature `embed-models`); the WebGPU
 /// client downloads them and hands them over with `provide_model` before the simulation is made.
+///
+/// One line a model, `"name"` and, if its atlas has any, the traits of its surface
+/// (`tex::SurfaceTraits`), in order of name (the build fails otherwise). A model's id is its place
+/// in the list, and its atlas is the texture of the same name (`tex::TEXTURES`): code holds on to
+/// them by name (`model_id`, `tex::id`). Adding a model is one line here.
 macro_rules! shipped {
-    ($n:literal; $($name:literal),* $(,)?) => {
-        pub const MODEL_FILES: [&str; $n] = [$($name),*];
-        const PNG_FILES: [&str; $n] = [$(concat!($name, ".png")),*];
+    (@traits) => { crate::tex::S };
+    (@traits $tr:expr) => { $tr };
+    ($($name:literal $(: $tr:expr)?,)*) => {
+        const MODEL_COUNT: usize = [$($name),*].len();
+        pub const MODEL_FILES: [&str; MODEL_COUNT] = [$($name),*];
+        /// The models' atlases, for `tex::TEXTURES`.
+        pub(crate) const MODEL_TEX: &[crate::tex::TexDef] = &[$(crate::tex::TexDef { name: $name, png: concat!($name, ".png"), src: crate::tex::Src::File, traits: shipped!(@traits $($tr)?) }),*];
         #[cfg(feature = "embed-models")]
-        static EMBEDDED: [&[u8]; $n] = [$(include_bytes!(concat!("../../game/assets/", $name, ".hwm"))),*];
-        static MODELS: [std::sync::OnceLock<Hwm>; $n] = [const { std::sync::OnceLock::new() }; $n];
+        static EMBEDDED: [&[u8]; MODEL_COUNT] = [$(include_bytes!(concat!("../../game/assets/", $name, ".hwm"))),*];
+        static MODELS: [std::sync::OnceLock<Hwm>; MODEL_COUNT] = [const { std::sync::OnceLock::new() }; MODEL_COUNT];
     };
 }
-shipped!(75;
-    // (the order is the model ids, and the texture ids `T_*` follow it: never reorder or insert,
-    // only append, and move `M_*` and `PERSON_*` with it)
-    "vardo",
-    "horse",
-    "cart",
-    "hound",
-    "hare",
-    "player",
-    "trees",
-    "car_sedan",
-    "car_sports",
-    "car_van",
-    "car_police",
-    "car_swat",
-    "car_hatch",
-    "car_mini",
-    "car_jeep",
-    "person_trackie",
-    "person_shell",
-    "person_stripes",
-    "person_redwhite",
-    "person_oldlad",
-    "person_puffer",
-    "person_coat",
-    "person_workman",
-    "person_hoodie",
-    "person_denim",
-    "person_bobby_hivis",
-    "person_bobby_jumper",
-    "person_armed",
-    "person_abraham",
-    "person_sophi",
-    "person_maureen",
-    "person_lieutenant",
-    "person_mallone",
-    "person_constable",
-    "prop_fridge",
-    "prop_washer",
-    "prop_cooker",
-    "prop_bale",
-    "prop_roundbale",
-    "prop_roundbale_hay",
-    "prop_stall",
-    "prop_board",
-    "prop_phonebox",
-    "prop_postbox",
-    "prop_wheelie",
-    "prop_trolley",
-    "prop_cone",
-    "prop_bench",
-    "prop_skip",
-    "prop_beacon",
-    // street furniture of our own (assets/furniture.py; each family has parts, `Gen::model0_part`)
-    "prop_lamp",
-    "prop_railing",
-    "prop_cabinet",
-    "prop_pole",
-    "prop_signal",
-    "prop_armco",
-    "prop_signs",
+// (`S` is `tex::S`, the surface with no traits of its own)
+use crate::tex::S;
+shipped! {
     // third-party models (assets/blendswap.py, assets/blendswap/CREDITS.md), each behind its
     // `BLENDSWAP_*` switch in town.rs
     "bs_busstop",
-    "bs_shelter",
     "bs_dockcrane",
     "bs_prison",
-    // models of our own made after the third-party ones (their texture ids follow on)
-    "prop_prisongate",
-    // more animals, after the rest so that adding them renumbered nothing
-    "sheep",
-    // the town bus (assets/bus.py), a vehicle like the others but last, so nothing renumbers
-    "car_bus",
-    // the named cast who used to wear a townsperson's model (`CAST_MODELS` from `CAST_OWN` on):
-    // last, so nothing renumbers
+    "bs_shelter",
+    "car_bus": S.car().rough(0.6),
+    "car_hatch": S.car().rough(0.6),
+    "car_jeep": S.car().rough(0.6),
+    "car_mini": S.car().rough(0.6),
+    "car_police": S.car().rough(0.6),
+    "car_sedan": S.car().rough(0.6),
+    "car_sports": S.car().rough(0.6),
+    "car_swat": S.car().rough(0.6),
+    "car_van": S.car().rough(0.6),
+    "cart",
+    "hare",
+    "horse",
+    "hound",
+    "person_abraham",
+    "person_armed",
+    "person_bobby_hivis",
+    "person_bobby_jumper",
+    "person_brenda",
+    "person_busker",
+    "person_coat",
+    "person_constable",
+    "person_dealer",
+    "person_denim",
+    "person_goth",
+    "person_headscarf",
+    "person_hoodie",
     "person_lad_one",
     "person_lad_two",
-    "person_dealer",
-    "person_brenda",
-    // more townsfolk and the busker (assets/people.py `FOLK`), and what they carry (assets/props.py
-    // `folk`): last, so nothing renumbers
-    "person_pensioner",
+    "person_lieutenant",
+    "person_mallone",
+    "person_maureen",
     "person_mum",
+    "person_oldlad",
+    "person_pensioner",
     "person_postie",
-    "person_headscarf",
-    "person_goth",
-    "person_busker",
+    "person_puffer",
+    "person_redwhite",
+    "person_shell",
+    "person_sophi",
+    "person_stripes",
+    "person_trackie",
+    "person_workman",
+    "player",
+    // street furniture of our own (assets/furniture.py; each family has parts, `Gen::model0_part`)
+    // and the props (assets/props.py)
+    "prop_armco",
+    "prop_bale",
+    "prop_beacon",
+    "prop_bench",
+    "prop_board",
+    "prop_cabinet",
+    "prop_cone",
+    "prop_cooker",
     "prop_folk",
-);
-const M_CARS: usize = 7;
-const M_PEOPLE: usize = M_CARS + 8;
-const M_PROPS: usize = M_PEOPLE + PERSON_COUNT;
-const M_SHEEP: usize = M_PROPS + PROP_COUNT + BLENDSWAP_COUNT;
-const M_BUS: usize = M_SHEEP + 1;
-const M_CAST_MORE: usize = M_BUS + 1;
-const M_FOLK: usize = M_CAST_MORE + CAST_MORE;
-const M_FOLK_PROP: usize = M_FOLK + FOLK_COUNT;
+    "prop_fridge",
+    "prop_lamp",
+    "prop_phonebox",
+    "prop_pole",
+    "prop_postbox",
+    "prop_prisongate",
+    "prop_railing",
+    "prop_roundbale",
+    "prop_roundbale_hay",
+    "prop_signal",
+    "prop_signs",
+    "prop_skip",
+    "prop_stall",
+    "prop_trolley",
+    "prop_washer",
+    "prop_wheelie",
+    "sheep",
+    "trees": S.rough(0.92),
+    "vardo",
+}
+
+/// The id of the model called `name` (at compile time: an unknown name fails the build).
+const fn model_id(name: &str) -> usize {
+    let mut i = 0;
+    while i < MODEL_COUNT {
+        if crate::tex::same(MODEL_FILES[i], name) {
+            return i;
+        }
+        i += 1;
+    }
+    panic!("no model of that name")
+}
+
+/// The ids of the models called `names`, in their order.
+const fn model_ids<const N: usize>(names: [&str; N]) -> [usize; N] {
+    let mut out = [0; N];
+    let mut i = 0;
+    while i < N {
+        out[i] = model_id(names[i]);
+        i += 1;
+    }
+    out
+}
+
+const M_VARDO: usize = model_id("vardo");
+const M_HORSE: usize = model_id("horse");
+const M_CART: usize = model_id("cart");
+const M_HOUND: usize = model_id("hound");
+const M_HARE: usize = model_id("hare");
+const M_PLAYER: usize = model_id("player");
+const M_TREES: usize = model_id("trees");
+const M_SHEEP: usize = model_id("sheep");
+const M_BUS: usize = model_id("car_bus");
+const M_FOLK_PROP: usize = model_id("prop_folk");
 
 /// The vehicles, in the order of `sim::CarKind` (the trap is `cart_models`).
 pub(crate) const CAR_COUNT: usize = 8;
-/// `CarKind::Bus as usize`: the bus comes after the trap, and its model and atlas after every
-/// other (`car_file`, `car_tex`).
+/// `CarKind::Bus as usize`: the bus comes after the trap (`car_file`, `car_tex`).
 pub(crate) const CAR_BUS: usize = 9;
 /// Slots of the vehicles' delivery notes, indexed by `CarKind as usize` (the trap's is empty).
 const CAR_SLOTS: usize = CAR_BUS + 1;
+/// The vehicles' models, in the order of `sim::CarKind`.
+const CAR_FILES: [&str; CAR_COUNT] = ["car_sedan", "car_sports", "car_van", "car_police", "car_swat", "car_hatch", "car_mini", "car_jeep"];
+const M_CARS: [usize; CAR_COUNT] = model_ids(CAR_FILES);
+const CAR_TEX: [usize; CAR_COUNT] = crate::tex::ids(CAR_FILES);
 
 /// Index into `MODEL_FILES` of vehicle `i` (`CarKind as usize`), if it is a Blender-built one.
 fn car_file(i: usize) -> Option<usize> {
     match i {
-        _ if i < CAR_COUNT => Some(M_CARS + i),
+        _ if i < CAR_COUNT => Some(M_CARS[i]),
         CAR_BUS => Some(M_BUS),
         _ => None,
     }
@@ -600,21 +632,50 @@ pub fn cast_person(i: usize) -> usize {
     if i < CAST_OWN { PERSON_CAST + i } else { PERSON_COUNT + (i - CAST_OWN) }
 }
 
-/// Index into `MODEL_FILES` of person model `i` (the later cast's files, then the townsfolk's,
-/// come after every other).
-fn person_file(i: usize) -> usize {
-    if i < PERSON_COUNT {
-        M_PEOPLE + i
-    } else if i < PERSON_FOLK {
-        M_CAST_MORE + (i - PERSON_COUNT)
-    } else {
-        M_FOLK + (i - PERSON_FOLK)
-    }
-}
 /// The townsfolk after the later cast (`FOLK`): person models `PERSON_FOLK..PERSON_FOLK +
-/// FOLK_COUNT`, whose files come after every other (`M_FOLK`).
+/// FOLK_COUNT`.
 pub const PERSON_FOLK: usize = PERSON_COUNT + CAST_MORE;
 pub const FOLK_COUNT: usize = 6;
+/// The person models' files, by person model: the townspeople and police (`PERSON_COUNT`), the
+/// later cast (`CAST_MODELS` from `CAST_OWN` on), the townsfolk (`FOLK`).
+const PERSON_FILES: [&str; PERSON_FOLK + FOLK_COUNT] = [
+    "person_trackie",
+    "person_shell",
+    "person_stripes",
+    "person_redwhite",
+    "person_oldlad",
+    "person_puffer",
+    "person_coat",
+    "person_workman",
+    "person_hoodie",
+    "person_denim",
+    "person_bobby_hivis",
+    "person_bobby_jumper",
+    "person_armed",
+    "person_abraham",
+    "person_sophi",
+    "person_maureen",
+    "person_lieutenant",
+    "person_mallone",
+    "person_constable",
+    "person_lad_one",
+    "person_lad_two",
+    "person_dealer",
+    "person_brenda",
+    "person_pensioner",
+    "person_mum",
+    "person_postie",
+    "person_headscarf",
+    "person_goth",
+    "person_busker",
+];
+const M_PERSON: [usize; PERSON_FOLK + FOLK_COUNT] = model_ids(PERSON_FILES);
+const PERSON_TEX: [usize; PERSON_FOLK + FOLK_COUNT] = crate::tex::ids(PERSON_FILES);
+
+/// Index into `MODEL_FILES` of person model `i`.
+fn person_file(i: usize) -> usize {
+    M_PERSON[i]
+}
 /// The townsfolk by name, in the order of their files: the five that walk the town
 /// (`sim::folk_look`) and the busker, who only plays in the market place.
 pub const FOLK: [&str; FOLK_COUNT] = ["pensioner", "mum", "postie", "headscarf", "goth", "busker"];
@@ -630,7 +691,7 @@ pub const FOLK_WALKERS: usize = 5;
 /// Sophi, Maureen and Brenda; the pensioner, the mum, the woman in the headscarf and the goth girl).
 pub const PERSON_WOMEN: [usize; 9] = [5, 6, 14, 15, PERSON_COUNT + 3, PERSON_FOLK + FOLK_PENSIONER, PERSON_FOLK + FOLK_MUM, PERSON_FOLK + FOLK_HEADSCARF, PERSON_FOLK + FOLK_GOTH];
 
-/// Props, in the order of the files above.
+/// Props (`PROP_FILES`).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum PropModel {
     Fridge,
@@ -669,16 +730,44 @@ pub enum PropModel {
     BsDockCrane,
     /// Prison, nathanblanchard12, CC-BY 3.0: a cell block, the inner wings of HMP North Sands.
     BsPrison,
-    // ours again, after the third-party ones so that nothing is renumbered
     /// HMP North Sands' gatehouse (assets/prison_gate.py): the arch's dressings, the gates
     /// (parts `gate_l`, `gate_r`, `wicket`), windows, the visitors' door, its fittings, the sign.
     PrisonGate,
 }
-/// How many of the props are the game's own (their texture ids run from `tex::T_PROPS`).
-pub(crate) const PROP_COUNT: usize = PropModel::BsBusStop as usize;
-/// The models after them: the third-party ones, then any of ours added since (their texture ids
-/// run from `tex::T_BLENDSWAP`, after every other slot, so that adding one renumbers nothing).
-pub(crate) const BLENDSWAP_COUNT: usize = PropModel::PrisonGate as usize + 1 - PROP_COUNT;
+const PROP_KINDS: usize = PropModel::PrisonGate as usize + 1;
+/// The props' files, in the order of `PropModel`.
+const PROP_FILES: [&str; PROP_KINDS] = [
+    "prop_fridge",
+    "prop_washer",
+    "prop_cooker",
+    "prop_bale",
+    "prop_roundbale",
+    "prop_roundbale_hay",
+    "prop_stall",
+    "prop_board",
+    "prop_phonebox",
+    "prop_postbox",
+    "prop_wheelie",
+    "prop_trolley",
+    "prop_cone",
+    "prop_bench",
+    "prop_skip",
+    "prop_beacon",
+    "prop_lamp",
+    "prop_railing",
+    "prop_cabinet",
+    "prop_pole",
+    "prop_signal",
+    "prop_armco",
+    "prop_signs",
+    "bs_busstop",
+    "bs_shelter",
+    "bs_dockcrane",
+    "bs_prison",
+    "prop_prisongate",
+];
+const M_PROP: [usize; PROP_KINDS] = model_ids(PROP_FILES);
+const PROP_TEX: [usize; PROP_KINDS] = crate::tex::ids(PROP_FILES);
 
 /// Hands over the bytes of `<name>.hwm`. Later calls for the same name are ignored.
 pub fn provide_model(name: &str, bytes: &[u8]) {
@@ -731,29 +820,20 @@ pub fn folk_props() -> &'static [Model] {
 }
 
 pub fn prop_models(p: PropModel) -> &'static [Model] {
-    model(M_PROPS + p as usize)
+    model(M_PROP[p as usize])
 }
 
 pub fn car_tex(i: usize) -> usize {
     if i == CAR_BUS {
         return crate::tex::T_BUS;
     }
-    crate::tex::T_CARS + i
+    CAR_TEX[i]
 }
 pub(crate) fn person_tex(i: usize) -> usize {
-    if i < PERSON_COUNT {
-        crate::tex::T_PEOPLE + i
-    } else if i < PERSON_FOLK {
-        crate::tex::T_CAST_MORE + (i - PERSON_COUNT)
-    } else {
-        crate::tex::T_FOLK + (i - PERSON_FOLK)
-    }
+    PERSON_TEX[i]
 }
 pub(crate) fn prop_tex(p: PropModel) -> usize {
-    match p as usize {
-        i if i >= PROP_COUNT => crate::tex::T_BLENDSWAP + (i - PROP_COUNT),
-        i => crate::tex::T_PROPS + i,
-    }
+    PROP_TEX[p as usize]
 }
 
 // --- what the vehicles' .json files say (seat, lamps, wheel size) -----------------------------
@@ -1019,7 +1099,7 @@ pub fn split_glass(geo: &Geo, pivot: V3) -> (Geo, Geo) {
 
 /// The open-lot wagon and its hearth, as one static model (assets/vardo.py).
 pub fn vardo_models() -> &'static [Model] {
-    model(0)
+    model(M_VARDO)
 }
 
 /// The wagon without the hearth it is baked with (the fire ring, kettle iron, water jack, bucket
@@ -1048,23 +1128,23 @@ pub fn vardo_bare() -> &'static Geo {
 /// The cob, as rigid parts with pivots (assets/horse.py): body, neck, head, ear_l, ear_r,
 /// {fl,fr,hl,hr}_{u,l} and tail.
 pub fn horse_models() -> &'static [Model] {
-    model(1)
+    model(M_HORSE)
 }
 
 /// The two-wheeled trap (assets/cart.py): body, wheel_l, wheel_r. Origin on the ground under the
 /// axle, +x towards the horse.
 pub fn cart_models() -> &'static [Model] {
-    model(2)
+    model(M_CART)
 }
 
 /// The running dog (assets/hound.py): body, neck, head, {fl,fr,hl,hr}_{u,l}, tail.
 pub fn hound_models() -> &'static [Model] {
-    model(3)
+    model(M_HOUND)
 }
 
 /// The hare (assets/hare.py): body, head, fl, fr, hl, hr.
 pub fn hare_models() -> &'static [Model] {
-    model(4)
+    model(M_HARE)
 }
 
 /// The hill ewe (assets/sheep.py): body, neck, head, ear_l, ear_r, horns (shown on the
@@ -1077,80 +1157,17 @@ pub fn sheep_models() -> &'static [Model] {
 /// thigh_l/r, shin_l/r, upper_l/r, fore_l/r and hand_r, the fist round the pistol grip), or one
 /// skinned mesh `skin` weighted to bones of those names (`player_bones`).
 pub fn player_models() -> &'static [Model] {
-    model(5)
+    model(M_PLAYER)
 }
 
 /// The bones of the player's skinned mesh; empty when the model is rigid parts.
 pub fn player_bones() -> &'static [Bone] {
-    &file(5).bones
+    &file(M_PLAYER).bones
 }
 
 /// Trees: two variants each of oak, ash, thorn and pine, in that order.
 pub fn tree_models() -> &'static [Model] {
-    model(6)
-}
-
-/// Index into `MODEL_FILES` of the model whose atlas a texture id is, if it is a shipped one.
-fn atlas_file(t: usize) -> Option<usize> {
-    use crate::tex::*;
-    Some(match t {
-        T_TREES => 6,
-        T_VARDO => 0,
-        T_HORSE => 1,
-        T_PLAYER => 5,
-        T_CART => 2,
-        T_HOUND => 3,
-        T_HARE => 4,
-        _ if (T_CARS..T_BANK).contains(&t) => M_CARS + (t - T_CARS),
-        _ if (T_BLENDSWAP..T_SHEEP).contains(&t) => M_PROPS + PROP_COUNT + (t - T_BLENDSWAP),
-        T_SHEEP => M_SHEEP,
-        T_BUS => M_BUS,
-        _ if (T_CAST_MORE..T_CAST_MORE + CAST_MORE).contains(&t) => M_CAST_MORE + (t - T_CAST_MORE),
-        _ if (T_FOLK..T_FOLK + FOLK_COUNT).contains(&t) => M_FOLK + (t - T_FOLK),
-        T_FOLK_PROP => M_FOLK_PROP,
-        _ => return None,
-    })
-}
-
-/// File name (in `game/assets/`) of the PNG atlas shipped for a texture id, if it is not
-/// generated in code: a Blender-built model's atlas, or the colour of a photographic surface
-/// set (`tex::PHOTO`), whose maps are `assets-webgpu/surf_<set>_n.png`, `_r.png`.
-pub fn shipped_png(t: usize) -> Option<&'static str> {
-    use crate::tex::*;
-    Some(match t {
-        T_HORSE_BAY => "horse_bay.png",
-        T_HORSE_SKEW => "horse_skewbald.png",
-        T_HORSE_GREY => "horse_grey.png",
-        T_SHEEP_SWALE => "sheep_swale.png",
-        T_SHEEP_DARK => "sheep_dark.png",
-        T_SHEEP_LAMB => "sheep_lamb.png",
-        T_STRAY_BRINDLE => "hound_brindle.png",
-        T_STRAY_TERRIER => "hound_blacktan.png",
-        T_STRAY_GREY => "hound_grey.png",
-        _ if (T_HORSE_MORE..T_HORSE_MORE + HORSE_MORE).contains(&t) => HORSE_MORE_PNG[t - T_HORSE_MORE],
-        T_COLLIE => "hound_collie.png",
-        _ => match atlas_file(t) {
-            Some(i) => PNG_FILES[i],
-            // a tiling surface backed by a photographic set (`tex::PHOTO`)
-            None => photo_png(t)?,
-        },
-    })
-}
-
-/// The files of the cob's further coats (`tex::T_HORSE_MORE..`), in the order of `coats` from
-/// `coats::CHESTNUT`.
-pub const HORSE_MORE_PNG: [&str; crate::tex::HORSE_MORE] = [
-    "horse_chestnut.png", "horse_chestnut_flaxen.png", "horse_black.png", "horse_blueroan.png", "horse_dun.png",
-    "horse_palomino.png", "horse_dapple.png", "horse_spotted.png", "horse_tricolour.png",
-];
-
-/// Uniform roughness of a shipped atlas (the generated textures carry their own, `TexOut::rough`).
-pub fn shipped_rough(t: usize) -> f32 {
-    if crate::tex::photo_png(t).is_some() {
-        // masonry, render, roofs, setts: their maps carry the rest (WebGPU)
-        return 0.85;
-    }
-    if t == crate::tex::T_TREES { 0.92 } else if crate::tex::is_car(t) { 0.6 } else { 0.745 }
+    model(M_TREES)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1366,30 +1383,24 @@ pub(crate) fn synthetic_hwm3() -> Vec<u8> {
 /// file has bones.
 #[cfg(test)]
 pub(crate) fn shipped_skinned() -> Vec<(&'static str, &'static Hwm)> {
-    std::iter::once(5).chain(M_PEOPLE..M_PEOPLE + PERSON_COUNT).chain(M_CAST_MORE..M_CAST_MORE + CAST_MORE).chain(M_FOLK..M_FOLK + FOLK_COUNT).map(|i| (MODEL_FILES[i], file(i))).filter(|(_, f)| !f.bones.is_empty()).collect()
+    std::iter::once(M_PLAYER).chain(M_PERSON).map(|i| (MODEL_FILES[i], file(i))).filter(|(_, f)| !f.bones.is_empty()).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tex::shipped_png;
 
-    /// A client binds, for every texture id, the PNG `shipped_png` names, or else what
-    /// `tex::generate` makes, which for an id it does not know is the sky. Every id but the
-    /// reserved one must have one or the other, every shipped file must be in `game/assets/`, and every model file must
-    /// have its atlas.
+    /// A client binds, for every texture, the PNG `tex::shipped_png` names, or else what
+    /// `tex::generate` makes: every shipped file must be in `game/assets/`, and every model file
+    /// must have its atlas.
     #[test]
     fn every_model_and_texture_the_core_draws_has_a_source() {
         let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../game/assets");
-        let sky = crate::tex::generate(crate::tex::T_RESERVED_21).rgba;
         let mut missing = vec![];
         for t in 0..crate::tex::T_COUNT {
-            match shipped_png(t) {
-                Some(f) if !assets.join(f).is_file() => missing.push(format!("{t}: {f} not in game/assets")),
-                Some(_) => {}
-                None if t != crate::tex::T_RESERVED_21 && crate::tex::generate(t).rgba == sky => {
-                    missing.push(format!("{t}: neither shipped nor generated (it would be drawn in the sky texture)"))
-                }
-                None => {}
+            if let Some(f) = shipped_png(t).filter(|f| !assets.join(f).is_file()) {
+                missing.push(format!("{}: {f} not in game/assets", crate::tex::name(t)));
             }
         }
         for (i, name) in MODEL_FILES.iter().enumerate() {
@@ -1658,7 +1669,7 @@ mod tests {
     #[test]
     fn every_car_has_its_parts_its_notes_and_glass_that_can_be_told_apart() {
         for i in 0..CAR_COUNT {
-            let name = MODEL_FILES[M_CARS + i];
+            let name = MODEL_FILES[M_CARS[i]];
             let models = car_models(i);
             let part = |n: &str| models.iter().find(|m| m.name == n).unwrap_or_else(|| panic!("{name} has no {n}"));
             for n in ["body", "wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr", "door_fl", "door_fr"] {
@@ -1753,15 +1764,14 @@ mod tests {
             let m = cast_person(i);
             assert!(m >= PERSON_CAST, "{n} wears a townsperson's model");
             assert_eq!(MODEL_FILES[person_file(m)], format!("person_{n}"));
-            assert_eq!(shipped_png(person_tex(m)), Some(PNG_FILES[person_file(m)]));
+            assert_eq!(shipped_png(person_tex(m)), Some(format!("{}.png", MODEL_FILES[person_file(m)]).as_str()));
             assert!(person_models(m).iter().any(|p| !p.geo.w.is_empty()), "person_{n} is skinned");
         }
-        assert_eq!(MODEL_FILES[M_PROPS + PropModel::Beacon as usize], "prop_beacon");
-        assert_eq!(MODEL_FILES[M_PROPS + PropModel::BsPrison as usize], "bs_prison");
-        assert_eq!(M_FOLK_PROP + 1, MODEL_FILES.len());
+        assert_eq!(MODEL_FILES[M_PROP[PropModel::Beacon as usize]], "prop_beacon");
+        assert_eq!(MODEL_FILES[M_PROP[PropModel::BsPrison as usize]], "bs_prison");
         for (i, n) in FOLK.iter().enumerate() {
             assert_eq!(MODEL_FILES[person_file(PERSON_FOLK + i)], format!("person_{n}"));
-            assert_eq!(shipped_png(person_tex(PERSON_FOLK + i)), Some(PNG_FILES[person_file(PERSON_FOLK + i)]));
+            assert_eq!(shipped_png(person_tex(PERSON_FOLK + i)), Some(format!("{}.png", MODEL_FILES[person_file(PERSON_FOLK + i)]).as_str()));
             assert!(person_models(PERSON_FOLK + i).iter().any(|p| !p.geo.w.is_empty()), "person_{n} is skinned");
         }
         assert_eq!(shipped_png(crate::tex::T_FOLK_PROP), Some("prop_folk.png"));
@@ -1781,10 +1791,17 @@ mod tests {
             assert!(prop_models(PropModel::PrisonGate).iter().any(|m| m.name == p), "prop_prisongate has no {p}");
         }
         assert_eq!(shipped_png(prop_tex(PropModel::Beacon)), Some("prop_beacon.png"));
-        assert_eq!(MODEL_FILES[M_PROPS + PropModel::Wheelie as usize], "prop_wheelie");
+        assert_eq!(MODEL_FILES[M_PROP[PropModel::Wheelie as usize]], "prop_wheelie");
         assert!(prop_models(PropModel::Wheelie).iter().any(|p| p.name == "body_paint"));
-        assert_eq!(shipped_png(crate::tex::T_PROPS + PropModel::Skip as usize), Some("prop_skip.png"));
-        assert_eq!(shipped_png(crate::tex::T_CARS + 5), Some("car_hatch.png"));
+        assert_eq!(shipped_png(prop_tex(PropModel::Skip)), Some("prop_skip.png"));
+        assert_eq!(shipped_png(car_tex(5)), Some("car_hatch.png"));
         assert_eq!(shipped_png(crate::tex::T_HORSE_BAY), Some("horse_bay.png"));
+        // every model's atlas is the texture of its name, and every person and prop has its file
+        for (i, n) in MODEL_FILES.iter().enumerate() {
+            assert_eq!(model_id(n), i);
+            assert_eq!(crate::tex::find(n).map(|t| crate::tex::name(t)), Some(*n));
+        }
+        assert_eq!(PROP_FILES.iter().collect::<std::collections::HashSet<_>>().len(), PROP_KINDS);
+        assert_eq!(PERSON_FILES.iter().collect::<std::collections::HashSet<_>>().len(), PERSON_FILES.len());
     }
 }
