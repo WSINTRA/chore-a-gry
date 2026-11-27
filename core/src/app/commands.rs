@@ -151,6 +151,7 @@ pub(crate) const COMMANDS: &[&str] = &[
     "photo",
     "place",
     "placecam",
+    "ride",
     "seed",
     "sheep",
     "show",
@@ -234,6 +235,14 @@ impl App {
             "spawn" => spawn(s, word, line, &a),
             // horses, traps and coursing (see harness/docs/animals.md)
             "mount" => s.mount_nearest(),
+            // `ride meet`: by the nearside step of the nearest trap with a driver (`ride.rs`)
+            "ride" => {
+                if word == "meet" {
+                    s.ride_meet();
+                } else {
+                    js::error(&format!("ride: \"{line}\" (ride meet)"));
+                }
+            }
             "traffic" => {
                 if word == "trap" {
                     for _ in 0..(g(0, 1.0) as usize).clamp(1, 6) {

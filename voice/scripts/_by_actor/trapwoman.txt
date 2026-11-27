@@ -1,0 +1,25 @@
+VOICE: trapwoman (parts: The woman on the trap)
+Made by the story pipeline. Do not edit.
+3 takes, 0 recorded.
+
+take     ride-along.g1-trapwoman
+scene    ride-along "Getting up beside them"
+speaker  The woman on the trap (trapwoman)
+line     Up you come, pet. I'm not going out of me way, mind.
+note     fifties, a scarf over her hair; shuffling along to make room
+file     voice/takes/ride-along.g1-trapwoman.wav  (not recorded yet)
+
+take     ride-along.g2-trapwoman
+scene    ride-along "Getting up beside them"
+speaker  The woman on the trap (trapwoman)
+line     Mind me shopping. And keep your hands off them reins, she's particular.
+note     brisk, not unfriendly
+file     voice/takes/ride-along.g2-trapwoman.wav  (not recorded yet)
+
+take     ride-along.g3-trapwoman
+scene    ride-along "Getting up beside them"
+speaker  The woman on the trap (trapwoman)
+line     Ladjo. Sit still and say nowt, and you can come as far as I'm going.
+note     dry; a nod for a hello
+file     voice/takes/ride-along.g3-trapwoman.wav  (not recorded yet)
+

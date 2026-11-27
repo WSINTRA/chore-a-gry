@@ -20,7 +20,14 @@ pub(super) struct TrapGfx {
     pub(super) horse_points: HorsePoints,
     /// BOXING HOOK: built charred (burnt by Mallone's lads, `story` `burn`).
     pub(super) charred: bool,
+    /// RIDE HOOK: how far the driver has shifted along the seat to make room (0..1).
+    pub(super) shift: f32,
 }
+
+/// RIDE HOOK: metres the driver moves along the seat for Ladjo, and where Ladjo sits then
+/// (metres right of the middle: on the nearside half, his hands in his lap).
+const SHIFT: f32 = 0.08;
+const RIDER_RIGHT: f32 = -0.25;
 
 /// A coursing field: dog, hare, the three men and the slip lead.
 pub(super) struct CourseGfx {
@@ -69,14 +76,17 @@ impl Render {
         if c.wreck {
             scene.node(horse.rig.root).set_visibility(false);
         }
-        TrapGfx { root: rig.root, body: rig.parts["body"], wheels: [rig.parts["wheel_l"], rig.parts["wheel_r"]], horse, driver: None, load: vec![], reins, cart_h: c.h, lead: 0.0, horse_points: HorsePoints { bit: [z, z], terret: [z, z], hooves: [z; 4] }, charred: c.wreck }
+        TrapGfx { root: rig.root, body: rig.parts["body"], wheels: [rig.parts["wheel_l"], rig.parts["wheel_r"]], horse, driver: None, load: vec![], reins, cart_h: c.h, lead: 0.0, horse_points: HorsePoints { bit: [z, z], terret: [z, z], hooves: [z; 4] }, charred: c.wreck, shift: 0.0 }
     }
 
     /// Draws a horse and trap: the cart on its axle, the horse between the shafts a little ahead
     /// of the cart into a turn, wheels turning with the ground covered, and the driver if it has
-    /// one of its own (the player on the seat is posed by the caller).
-    /// Returns where the driver's hip point is and the cart's heading.
-    pub(super) fn sync_trap(&mut self, scene: &mut Scene, c: &Car, time: f32, dt: f32) -> (V3, f32) {
+    /// one of its own (the player on the seat is posed by the caller). `ride`: Ladjo is climbing
+    /// up beside its driver, or sat there, this long (`Sim::ride_view`): the driver shifts along
+    /// the seat and looks round at him.
+    /// Returns where the driver's hip point is, the cart's heading, and where a passenger's hip
+    /// point is beside the driver.
+    pub(super) fn sync_trap(&mut self, scene: &mut Scene, c: &Car, time: f32, dt: f32, ride: Option<f32>) -> (V3, f32, V3) {
         if self.traps.get(&c.id).is_some_and(|g| g.charred != c.wreck) {
             // burnt out since it was built: built again, charred
             if let Some(g) = self.traps.remove(&c.id) {
@@ -140,14 +150,17 @@ impl Render {
             let sink = pts.hooves.iter().map(|h| ground_y(h.x, h.z) - h.y).fold(f32::MIN, f32::max);
             self.hoof_sink = self.hoof_sink.max(sink);
         }
-        // the seat, on the right of the box
+        // the seat, on the right of the box (RIDE HOOK: the driver moves along it to make room)
         let seat = seat_local(CarKind::Trap);
+        g.shift += ((if ride.is_some() { 1.0 } else { 0.0 }) - g.shift).clamp(-dt * 2.5, dt * 2.5);
         let (fs, fc) = (g.cart_h.sin(), g.cart_h.cos());
-        let sx = ax + fs * 0.08 - fc * seat.0;
-        let sz = az + fc * 0.08 + fs * seat.0;
-        let hip = v3(sx, ay, sz);
+        let at = |right: f32| v3(ax + fs * 0.08 - fc * right, ay, az + fc * 0.08 + fs * right);
+        let hip = at(seat.0);
+        let rider = at(RIDER_RIGHT);
         let mut hands: Option<[V3; 2]> = None;
         if let Some(d) = g.driver.as_mut() {
+            let dh = at(seat.0 + SHIFT * crate::math::smooth01(g.shift));
+            let (sx, sz) = (dh.x, dh.z);
             let mut gait = Gait::on_foot(sx, ay, sz, g.cart_h, 0.0, 0.0);
             gait.sit = [1.0, 1.0];
             gait.seat = seat.2;
@@ -157,11 +170,16 @@ impl Render {
             gait.hands = Some(h);
             gait.grip = [crate::gesture::H_REINS; 2];
             gait.near = near_cam(cam, hip);
+            // (RIDE HOOK: he looks round at whoever is climbing up beside him, and says hello)
+            if let Some(t) = ride {
+                let k = crate::math::smooth01(t / 0.6) * (1.0 - crate::math::smooth01((t - 3.2) / 0.8));
+                gait.look = (0.75 * k, -0.1 * k);
+            }
             pose_human(scene, d, &gait, dt);
             hands = Some(hand_world(&gait, &h.0));
         }
         self.sync_reins(scene, c.id, hands, &pts);
-        (hip, self.traps[&c.id].cart_h)
+        (hip, self.traps[&c.id].cart_h, rider)
     }
 
     /// Reins: hand to the terret on the pad, terret to the bit, each side.

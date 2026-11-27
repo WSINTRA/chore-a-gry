@@ -45,6 +45,9 @@ pub struct Board {
     pub(crate) side: f32,
     pub(crate) trap: bool,
     pub(crate) latch: bool,
+    /// RIDE HOOK: up beside somebody else driving a trap, or down from it (`ride.rs`): to and
+    /// from the passenger's side of the seat, the driver keeping the reins.
+    pub(crate) ride: bool,
 }
 
 impl Board {
@@ -457,7 +460,9 @@ impl Sim {
             }
         }
         let Some(i) = best else { return };
-        if self.cars[i].driver == Driver::Ai {
+        // RIDE HOOK: a trap somebody is driving is not his to take: he asks to get up beside them
+        let ride = self.ride_offered(i);
+        if self.cars[i].driver == Driver::Ai && !ride {
             let cop = self.cars[i].kind.is_cop();
             self.bail_out(i, true);
             if cop {
@@ -466,20 +471,23 @@ impl Sim {
                 self.crime(10.0, 1);
             }
         }
-        let c = &mut self.cars[i];
-        c.ai = None;
-        c.hb = true;
-        c.throttle = 0.0;
-        c.pristine = false;
-        let (kind, id) = (c.kind, c.id);
+        if !ride {
+            let c = &mut self.cars[i];
+            c.ai = None;
+            c.hb = true;
+            c.throttle = 0.0;
+            c.pristine = false;
+        }
+        let (kind, id) = (self.cars[i].kind, self.cars[i].id);
         // (a bike is got on from either side, as a trap is climbed: `sim/moto.rs`)
         let trap = matches!(kind, CarKind::Trap | CarKind::Moto);
         let sp = kind.spec();
-        let (r0, f0) = c.to_local(px, pz);
+        let (r0, f0) = self.cars[i].to_local(px, pz);
         // The driver's door is on the right; the trap has a step either side. If the door is
-        // against a wall he goes in from the other side and slides across.
-        let mut side = if trap && r0 < 0.0 { -1.0 } else { 1.0 };
-        for _ in 0..2 {
+        // against a wall he goes in from the other side and slides across. (Up beside a driver
+        // it is the nearside step, whichever side he is on.)
+        let mut side = if ride || (trap && r0 < 0.0) { -1.0 } else { 1.0 };
+        for _ in 0..if ride { 0 } else { 2 } {
             let d = door_local(kind, side);
             let (mut wx, mut wz) = self.cars[i].local(d.0, d.1);
             let (ox, oz) = (wx, wz);
@@ -518,7 +526,11 @@ impl Sim {
         path[n] = door;
         n += 1;
         let len = (1..n).map(|k| (path[k].0 - path[k - 1].0).hypot(path[k].1 - path[k - 1].1)).sum();
-        self.player.board = Some(Board { car: id, leaving: false, t: 0.0, total: 0.0, path, n, len, side, trap, latch: false });
+        if ride {
+            self.ride_ask(i, path, n, len);
+            return;
+        }
+        self.player.board = Some(Board { car: id, leaving: false, t: 0.0, total: 0.0, path, n, len, side, trap, latch: false, ride: false });
         self.player.kx = 0.0;
         self.player.kz = 0.0;
     }
@@ -590,7 +602,7 @@ impl Sim {
         path[1] = (door.0 + side * 0.12, door.1);
         let len = (path[1].0 - path[0].0).hypot(path[1].1 - path[0].1);
         let trap = matches!(kind, CarKind::Trap | CarKind::Moto);
-        self.player.board = Some(Board { car: id, leaving: true, t: 0.0, total: 0.0, path, n: 2, len, side, trap, latch: false });
+        self.player.board = Some(Board { car: id, leaving: true, t: 0.0, total: 0.0, path, n: 2, len, side, trap, latch: false, ride: false });
         let (x, z) = self.cars[i].local(seat.0, seat.1);
         self.player.x = x;
         self.player.z = z;
@@ -607,7 +619,10 @@ impl Sim {
     pub(super) fn update_board(&mut self, dt: f32) {
         let Some(mut b) = self.player.board.take() else { return };
         let Some(i) = self.car_index(b.car) else { return };
-        if self.cars[i].wreck || self.cars[i].burn >= 0.0 || (!b.leaving && self.cars[i].driver != Driver::None) {
+        // (RIDE HOOK: climbing up beside a driver wants the driver there; anything else an
+        // empty seat)
+        let want = if b.ride { Driver::Ai } else { Driver::None };
+        if self.cars[i].wreck || self.cars[i].burn >= 0.0 || (!b.leaving && self.cars[i].driver != want) {
             return;
         }
         b.total += dt;
@@ -640,6 +655,8 @@ impl Sim {
                 p.z = z;
                 p.speed = 0.0;
                 self.world.collide_circle(&mut self.player.x, &mut self.player.z, 0.38);
+            } else if b.ride {
+                self.ride_on(i);
             } else {
                 self.seat_player(i);
             }
@@ -647,7 +664,7 @@ impl Sim {
         }
         let (stage, k) = b.stage();
         let ease = k * k * (3.0 - 2.0 * k);
-        let seat = seat_local(kind);
+        let seat = if b.ride { passenger_local(kind) } else { seat_local(kind) };
         // heading that looks across the vehicle from the door
         let facing = ch + b.side * PI / 2.0;
         let (local, heading, speed) = match stage {
@@ -754,6 +771,14 @@ impl Sim {
                 self.player.speed = 0.0;
             } else {
                 self.update_board(dt);
+            }
+            self.player.fire_latch = inp.fire;
+            return;
+        }
+        // RIDE HOOK: up beside somebody else driving a trap: F gets him down, nothing else is his
+        if self.riding() {
+            if inp.use_pressed {
+                self.ride_use();
             }
             self.player.fire_latch = inp.fire;
             return;

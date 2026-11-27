@@ -27,7 +27,8 @@ impl Sim {
         self.player.cash -= job.stake;
         if job.kind.needs_van() {
             // your own van or 4x4 if it is to hand (or whatever van you are sat in); else a lend of one
-            let pid = self.player.car;
+            // (RIDE HOOK: not somebody else's trap he is riding along on)
+            let pid = self.driving_car();
             let (px, pz) = (self.player.x, self.player.z);
             // (a scrap round off the back of a trap is the old way of doing it; hot tarmac is not)
             let rag_and_bone = job.kind == JobKind::Scrap;
@@ -244,7 +245,8 @@ impl Sim {
         }
         // knocks: damage to the job's vehicle, or to whatever is being driven
         let mut dmg = 0.0f32;
-        match car_i.or(self.player_car()) {
+        // (RIDE HOOK: a ride on somebody else's trap is not his driving)
+        match car_i.or(self.player_car().filter(|_| !self.riding())) {
             Some(i) => {
                 let c = &self.cars[i];
                 if self.jobs.track.0 == c.id {
@@ -296,6 +298,8 @@ impl Sim {
         // targets of the current stage
         let mut blocked = false;
         let pcar = self.player.car;
+        // (RIDE HOOK: sat beside somebody else's driver he is driving nothing)
+        let dcar = self.driving_car();
         let (px, pz) = (self.player.x, self.player.z);
         let clean = job.stages[job.stage].clean;
         let mut hit = None;
@@ -315,7 +319,7 @@ impl Sim {
                 Mode::Any if job.kind == JobKind::Story && pcar.is_some() => d < t.r + STORY_PULL_UP,
                 Mode::Any => d < t.r,
                 Mode::Foot => pcar.is_none() && d < t.r,
-                Mode::Drive => pcar.is_some() && (job.car.is_none() || pcar == job.car) && d < t.r && (!t.stop || self.player.speed < 2.5),
+                Mode::Drive => dcar.is_some() && (job.car.is_none() || dcar == job.car) && d < t.r && (!t.stop || self.player.speed < 2.5),
                 Mode::Enter => job.car.is_some() && pcar == job.car,
             };
             if ok && pickup_stage {
@@ -385,7 +389,8 @@ impl Sim {
     /// pulled up, a hand to the door, in and across onto the seat, and from then on sat in it.
     pub(super) fn rider_tick(&mut self, job: &mut Job, pulled_up: bool, dt: f32) {
         let Some(r) = job.rider.as_mut() else { return };
-        let Some(i) = self.player_car() else {
+        // (RIDE HOOK: nobody climbs into a trap he is only riding along on)
+        let Some(i) = self.player_car().filter(|_| !self.riding()) else {
             if r.state != RiderState::Seated {
                 r.state = RiderState::Wait;
                 r.speed = 0.0;

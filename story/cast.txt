@@ -55,3 +55,9 @@ stallholder   "Brenda"                 person:brenda     brenda      #f0b48a
 dazza         "Dazza"                  ped:0    dazza       #ffd84a
 kev           "Little Kev"             ped:1    kev         #7fd4ff
 shaun         "Shaun"                  ped:8    shaun       #ff9fce
+# Whoever is driving a horse and trap in the town's traffic when Ladjo asks to get up beside them
+# (core/src/ride.rs): a man or a woman by the driver's model (the renderer's `driver_look`), any
+# of the town's horse folk, travellers or not. A greeting each, said in passing
+# (story/scenes/ride-along.txt).
+trapman       "The man on the trap"    ped:4    trapman     #d8c39a
+trapwoman     "The woman on the trap"  ped:6    trapwoman   #e6c1a8
