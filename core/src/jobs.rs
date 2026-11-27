@@ -84,7 +84,7 @@ pub(crate) struct Rider {
     pub(crate) phase: f32,
     pub(crate) speed: f32,
     /// which townsperson (as `Human::look`)
-    pub(crate) look: u32,
+    pub(crate) look: crate::look::Look,
     pub(crate) state: RiderState,
     /// seconds into `Reach` or `In`
     pub(crate) t: f32,
@@ -110,7 +110,7 @@ pub(crate) struct RiderView {
     pub(crate) heading: f32,
     pub(crate) phase: f32,
     pub(crate) speed: f32,
-    pub(crate) look: u32,
+    pub(crate) look: crate::look::Look,
     /// the vehicle they are getting into or sat in
     pub(crate) car: Option<u32>,
     pub(crate) state: RiderState,

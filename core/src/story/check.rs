@@ -163,7 +163,7 @@ impl C<'_> {
     fn playable(&mut self, file: &str, line: usize, id: &str) {
         match self.story.cast(id).map(|k| &k.look) {
             Some(Look::Player) => {}
-            Some(Look::Ped(l)) if l & crate::sim::NAMED_LOOK != 0 => {}
+            Some(Look::Wears(l)) if l.cast().is_some() => {}
             Some(_) => self.err(file, line, format!("play: \"{}\" has no model of their own to play as (a `person:<name>` look in story/cast.txt)", id)),
             None => self.err(file, line, format!("play: unknown character \"{}\" (story/cast.txt)", id)),
         }

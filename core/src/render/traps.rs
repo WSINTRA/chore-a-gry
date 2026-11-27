@@ -98,8 +98,8 @@ impl Render {
         let want_driver = c.driver == Driver::Ai;
         if want_driver != self.traps[&c.id].driver.is_some() {
             let d = if want_driver {
-                let (hs, size) = self.ped_surf(driver_look(c.id));
-                Some(build_human(scene, &hs, size).with_hunch(look_hunch(driver_look(c.id))))
+                let (hs, size) = self.look_surf(driver_look(c.id));
+                Some(build_human(scene, &hs, size).with_hunch(driver_look(c.id).hunch()))
             } else {
                 None
             };
@@ -256,9 +256,9 @@ impl Render {
                 let mut men = vec![];
                 for k in 0..3u32 {
                     // men of the town: not the two women's models
-                    let look = [0u32, 1, 2, 3, 4, 7, 8, 9][((c.id.wrapping_mul(7919) + k * 13) >> 2) as usize % 8] + 10 * (c.id + k);
-                    let (hs, size) = self.ped_surf(look);
-                    men.push(build_human(scene, &hs, size).with_hunch(look_hunch(look)));
+                    let look = Look::town([0u32, 1, 2, 3, 4, 7, 8, 9][((c.id.wrapping_mul(7919) + k * 13) >> 2) as usize % 8], c.id + k);
+                    let (hs, size) = self.look_surf(look);
+                    men.push(build_human(scene, &hs, size).with_hunch(look.hunch()));
                 }
                 let lead = mesh_node(scene, vec![(self.line_surf.clone(), self.mats.solid.clone())], false);
                 self.courses.insert(c.id, CourseGfx { dog, hare, men, lead });

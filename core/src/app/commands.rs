@@ -91,7 +91,7 @@ pub(super) fn lineup(sim: &mut Sim) {
     for k in 0..13 {
         let kind = if k < 10 { HKind::Ped } else if k < 12 { HKind::Cop } else { HKind::Swat };
         let i = sim.spawn_human(kind, x - 6.6 + k as f32 * 1.1, z - 4.0);
-        sim.humans[i].look = k as u32;
+        sim.humans[i].look = kind.wear(k as u32);
     }
 }
 
@@ -334,7 +334,7 @@ impl App {
             // `watch busker [deg dist height]`: round the busker nearest the player
             "busker" => {
                 let (px, pz) = (s.player.x, s.player.z);
-                let b = s.humans.iter().filter(|h| crate::sim::folk_of(h.look) == Some(crate::meshgen::FOLK_BUSKER)).min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz)));
+                let b = s.humans.iter().filter(|h| h.look.folk() == Some(crate::look::FolkId::Busker)).min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz)));
                 match b {
                     Some(h) => Photo::Ped(h.id, g(0, 20.0).to_radians(), g(1, 3.0), g(2, 1.6)),
                     None => Photo::Off,
@@ -390,20 +390,20 @@ impl App {
         // side by side, so that several can be put down and looked at together
         let across = ((s.humans.len() % 7) as f32 - 3.0) * 0.85;
         let i = s.spawn_human(kind, x + h.sin() * 3.0 + h.cos() * across, z + h.cos() * 3.0 - h.sin() * across);
-        s.humans[i].look = g(0, 0.0) as u32;
+        s.humans[i].look = kind.wear(g(0, 0.0) as u32);
         self.last_ped = Some(s.humans[i].id);
         // `ped cast <name>`: one of the story's people with a model of their own
         if word == "cast" {
             let name = line.split_whitespace().nth(2).unwrap_or("");
-            s.humans[i].look = crate::sim::NAMED_LOOK | crate::meshgen::CAST_MODELS.iter().position(|n| *n == name).unwrap_or(0) as u32;
+            s.humans[i].look = crate::look::Look::Cast(crate::look::CastId::by_name(name).unwrap_or(crate::look::CastId::Abraham));
         }
-        // `ped folk <name|index> [height 0-7]`: one of the townsfolk (`meshgen::FOLK`; the
+        // `ped folk <name|index> [height 0-7]`: one of the townsfolk (`look::FolkId`; the
         // busker among them, who walks about like anyone when he is not at his place)
         if word == "folk" {
             let what = line.split_whitespace().nth(2).unwrap_or("0");
-            let k = crate::meshgen::FOLK.iter().position(|n| *n == what).or_else(|| what.parse().ok()).unwrap_or(0);
+            let k = crate::look::FolkId::by_name(what).unwrap_or(crate::look::FolkId::Pensioner);
             let tall = if what.parse::<usize>().is_ok() { g(1, 3.0) } else { g(0, 3.0) };
-            s.humans[i].look = crate::sim::folk(k, (tall as u32) << 8);
+            s.humans[i].look = crate::look::Look::Folk(k, tall as u8);
         }
     }
 }

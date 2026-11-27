@@ -129,12 +129,11 @@ pub(crate) const TROLLEY: Gear = Gear { a: (-0.23, -0.36), b: (-0.23, -0.70), r:
 pub(crate) const BAGS: Gear = Gear { a: (-0.13, 0.02), b: (0.13, 0.02), r: 0.29 };
 
 /// What somebody of this look carries that takes room (none for most).
-pub(crate) fn gear(look: u32) -> Option<Gear> {
-    use crate::meshgen::*;
-    match folk_of(look) {
-        Some(FOLK_MUM) => Some(PRAM),
-        Some(FOLK_PENSIONER) => Some(TROLLEY),
-        Some(FOLK_HEADSCARF) => Some(BAGS),
+pub(crate) fn gear(look: Look) -> Option<Gear> {
+    match look.folk() {
+        Some(FolkId::Mum) => Some(PRAM),
+        Some(FolkId::Pensioner) => Some(TROLLEY),
+        Some(FolkId::Headscarf) => Some(BAGS),
         _ => None,
     }
 }
@@ -146,7 +145,7 @@ fn world_of(x: f32, z: f32, heading: f32, p: (f32, f32)) -> (f32, f32) {
 }
 
 /// Where what somebody of this look carries is, stood at (x, z) facing `heading`.
-pub fn gear_at(look: u32, x: f32, z: f32, heading: f32) -> Option<Capsule> {
+pub fn gear_at(look: Look, x: f32, z: f32, heading: f32) -> Option<Capsule> {
     gear(look).map(|g| Capsule { a: world_of(x, z, heading, g.a), b: world_of(x, z, heading, g.b), r: g.r })
 }
 
@@ -160,12 +159,12 @@ pub(crate) fn carried(h: &Human) -> Option<Capsule> {
 }
 
 /// How far ahead of somebody's feet their front is: the front of the pram, or their own.
-fn front(look: u32) -> f32 {
+fn front(look: Look) -> f32 {
     gear(look).map_or(BODY_R, |g| (g.a.1.max(g.b.1) + g.r).max(BODY_R))
 }
 
 /// Half the width of what goes first: the pram's, or their own.
-fn half_width(look: u32) -> f32 {
+fn half_width(look: Look) -> f32 {
     gear(look).map_or(BODY_R, |g| (g.a.0.abs().max(g.b.0.abs()) + g.r).max(BODY_R))
 }
 
@@ -628,7 +627,7 @@ impl crate::feature::Feature for Carrying {
     /// point given the same way, and then on her own way.
     fn command(&mut self, cx: &mut crate::feature::Cx, _line: &str, args: &[&str]) {
         let what = args.first().copied().unwrap_or("mum");
-        let k = crate::meshgen::FOLK.iter().position(|n| *n == what).or_else(|| what.parse().ok()).unwrap_or(crate::meshgen::FOLK_MUM);
+        let k = FolkId::by_name(what).unwrap_or(FolkId::Mum);
         let a: Vec<f32> = args.iter().skip(1).filter_map(|v| v.parse().ok()).collect();
         let g = |i: usize, d: f32| a.get(i).copied().unwrap_or(d);
         let s = &mut *cx.sim;
@@ -637,7 +636,7 @@ impl crate::feature::Feature for Carrying {
         let (from, to) = (at(g(0, 8.0), g(1, 0.0)), at(g(2, -6.0), g(3, 0.0)));
         let i = s.spawn_human(HKind::Ped, from.0, from.1);
         let w = &mut s.humans[i];
-        w.look = folk(k, 3 << 8);
+        w.look = Look::Folk(k, 3);
         w.heading = (to.0 - from.0).atan2(to.1 - from.1);
         w.y = ground_y(from.0, from.1);
         w.node = None;
@@ -733,10 +732,10 @@ mod tests {
     }
 
     /// One of the townsfolk put down at `from`, walking to `to`.
-    fn put(s: &mut Sim, k: usize, from: (f32, f32), to: (f32, f32)) -> u32 {
+    fn put(s: &mut Sim, k: FolkId, from: (f32, f32), to: (f32, f32)) -> u32 {
         let i = s.spawn_human(HKind::Ped, from.0, from.1);
         let h = &mut s.humans[i];
-        h.look = folk(k, 3 << 8);
+        h.look = Look::Folk(k, 3);
         h.heading = (to.0 - from.0).atan2(to.1 - from.1);
         h.y = ground_y(from.0, from.1);
         h.node = None;
@@ -769,13 +768,13 @@ mod tests {
         assert!((a.gap(&Capsule { a: (1.0, -1.0), b: (1.0, 3.0), r: 0.2 }) - 0.5).abs() < 1e-5);
         // the pram ahead of the mum, the trolley behind the pensioner at her right hand (her
         // right is -x facing +z)
-        let p = gear_at(folk(crate::meshgen::FOLK_MUM, 0), 10.0, 0.0, 0.0).unwrap();
+        let p = gear_at(Look::Folk(FolkId::Mum, 0), 10.0, 0.0, 0.0).unwrap();
         assert!(p.a.1 > 0.6 && p.b.1 + p.r > 1.35 && p.a.0 == 10.0);
-        let p = gear_at(folk(crate::meshgen::FOLK_MUM, 0), 0.0, 0.0, PI / 2.0).unwrap();
+        let p = gear_at(Look::Folk(FolkId::Mum, 0), 0.0, 0.0, PI / 2.0).unwrap();
         assert!(p.b.0 > 1.0 && p.b.1.abs() < 1e-5);
-        let t = gear_at(folk(crate::meshgen::FOLK_PENSIONER, 0), 0.0, 0.0, 0.0).unwrap();
+        let t = gear_at(Look::Folk(FolkId::Pensioner, 0), 0.0, 0.0, 0.0).unwrap();
         assert!(t.a.0 < -0.2 && t.b.1 - t.r < -0.85);
-        assert!(gear_at(folk(crate::meshgen::FOLK_GOTH, 0), 0.0, 0.0, 0.0).is_none() && gear_at(1234, 0.0, 0.0, 0.0).is_none());
+        assert!(gear_at(Look::Folk(FolkId::Goth, 0), 0.0, 0.0, 0.0).is_none() && gear_at(Look::Town(1234), 0.0, 0.0, 0.0).is_none());
     }
 
     /// Stood in her way on open ground, she slows, stops short of him, steers round him and goes
@@ -783,7 +782,7 @@ mod tests {
     #[test]
     fn a_pram_pusher_stops_for_him_and_steers_round() {
         let (x, z) = open_spot();
-        for (k, off) in [(crate::meshgen::FOLK_MUM, 0.0), (crate::meshgen::FOLK_MUM, 0.3), (crate::meshgen::FOLK_PENSIONER, 0.0)] {
+        for (k, off) in [(FolkId::Mum, 0.0), (FolkId::Mum, 0.3), (FolkId::Pensioner, 0.0)] {
             let mut s = alone(x, z, 0.0);
             let to = (x - off, z - 7.0);
             let id = put(&mut s, k, (x + off, z + 7.0), to);
@@ -800,10 +799,10 @@ mod tests {
                 there |= (h.x - to.0).hypot(h.z - to.1) < 1.5;
                 assert!(h.rag.is_none() && h.panic <= 0.0, "she was knocked over or frightened");
             }
-            eprintln!("folk {k} off {off}: worst overlap {worst:.3} stopped {stopped}");
-            assert!(worst < TOL, "folk {k}: what she carries went {worst:.3} m into somebody");
-            assert!(there, "folk {k} never got round him");
-            assert!(stopped || k != crate::meshgen::FOLK_MUM, "she never slowed for him");
+            eprintln!("folk {k:?} off {off}: worst overlap {worst:.3} stopped {stopped}");
+            assert!(worst < TOL, "folk {k:?}: what she carries went {worst:.3} m into somebody");
+            assert!(there, "folk {k:?} never got round him");
+            assert!(stopped || k != FolkId::Mum, "she never slowed for him");
         }
     }
 
@@ -820,7 +819,7 @@ mod tests {
             ("side, running", (x - 1.4, z + 2.0), (x + 9.0, z + 2.0), 0.0, true),
         ] {
             let mut s = alone(x, z, his_heading);
-            let id = put(&mut s, crate::meshgen::FOLK_MUM, her_from, her_to);
+            let id = put(&mut s, FolkId::Mum, her_from, her_to);
             let hp = who(&s, id).hp;
             // (the measure finds him in the pram, put there)
             let c = gear_at(who(&s, id).look, her_from.0, her_from.1, who(&s, id).heading).unwrap();
@@ -853,7 +852,7 @@ mod tests {
     #[test]
     fn turning_a_pram_between_a_van_and_a_wall_never_puts_it_in_the_wall() {
         let (x, z) = (-742.4, -612.1);
-        for (k, back) in [(crate::meshgen::FOLK_MUM, 1.0), (crate::meshgen::FOLK_MUM, -1.0), (crate::meshgen::FOLK_PENSIONER, 1.0)] {
+        for (k, back) in [(FolkId::Mum, 1.0), (FolkId::Mum, -1.0), (FolkId::Pensioner, 1.0)] {
             let mut s = alone(x, z + 4.0, 0.0);
             s.spawn_car(CarKind::Van, -743.52, -610.44, 1.71, 0xe8e6de);
             let to = (x + 40.0 * back, z);
@@ -866,8 +865,8 @@ mod tests {
                 s.humans.retain(|h| h.id == id);
                 let h = who(&s, id);
                 let c = gear_at(h.look, h.x, h.z, h.heading).unwrap();
-                assert!(!s.world.inside_solid(h.x, h.z, 0.05), "folk {k} back {back}: in the wall at {:.2}, {:.2}, frame {f}", h.x, h.z);
-                assert!(c.discs().iter().all(|d| !s.world.inside_solid(d.0, d.1, 0.05)), "folk {k} back {back}: what she carries in the wall at {:.2}, {:.2} heading {:.2}, frame {f}", h.x, h.z, h.heading);
+                assert!(!s.world.inside_solid(h.x, h.z, 0.05), "folk {k:?} back {back}: in the wall at {:.2}, {:.2}, frame {f}", h.x, h.z);
+                assert!(c.discs().iter().all(|d| !s.world.inside_solid(d.0, d.1, 0.05)), "folk {k:?} back {back}: what she carries in the wall at {:.2}, {:.2} heading {:.2}, frame {f}", h.x, h.z, h.heading);
             }
         }
     }
@@ -896,7 +895,7 @@ mod tests {
         for side in [0.0, 0.5, -0.5] {
             let (px, pz) = at(0.0, side);
             let mut s = alone(px, pz, 0.0);
-            for k in [crate::meshgen::FOLK_MUM, crate::meshgen::FOLK_PENSIONER] {
+            for k in [FolkId::Mum, FolkId::Pensioner] {
                 s.humans.clear();
                 let to = at(-10.0, 0.0);
                 let id = put(&mut s, k, at(9.0, 0.0), to);
@@ -912,12 +911,12 @@ mod tests {
                     if !got_by && (crate::strays::on_carriageway(h.x, h.z) || c.discs().iter().any(|d| crate::strays::on_carriageway(d.0, d.1))) {
                         road += 1;
                     }
-                    assert!(!s.world.inside_solid(h.x, h.z, 0.0), "folk {k} walked into a wall");
+                    assert!(!s.world.inside_solid(h.x, h.z, 0.0), "folk {k:?} walked into a wall");
                     got_by |= (h.x - to.0).hypot(h.z - to.1) < 2.0;
                 }
-                eprintln!("side {side} folk {k}: worst {worst:.3} road frames {road} got by {got_by}");
-                assert!(worst < TOL, "side {side} folk {k}: overlap {worst:.3}");
-                assert_eq!(road, 0, "side {side} folk {k}: out in the road for {road} frames");
+                eprintln!("side {side} folk {k:?}: worst {worst:.3} road frames {road} got by {got_by}");
+                assert!(worst < TOL, "side {side} folk {k:?}: overlap {worst:.3}");
+                assert_eq!(road, 0, "side {side} folk {k:?}: out in the road for {road} frames");
             }
         }
     }
@@ -952,24 +951,24 @@ mod tests {
             // with room for what they carry: `Sim::crowd_manage`) given a pram or a trolley
             let walkers: Vec<u32> = s.humans.iter().filter(|h| s.crowd.stay(h.id).is_none()).map(|h| h.id).collect();
             for h in s.humans.iter_mut() {
-                if seen.insert(h.id) && walkers.contains(&h.id) && h.kind == HKind::Ped && folk_of(h.look).is_none() && !h.actor {
+                if seen.insert(h.id) && walkers.contains(&h.id) && h.kind == HKind::Ped && h.look.folk().is_none() && !h.actor {
                     if h.id % 2 == 0 {
-                        h.look = folk(crate::meshgen::FOLK_MUM, h.look);
+                        h.look = Look::Folk(FolkId::Mum, (h.look.to_u32() >> 8) as u8);
                     } else if h.id % 5 == 1 {
-                        h.look = folk(crate::meshgen::FOLK_PENSIONER, h.look);
+                        h.look = Look::Folk(FolkId::Pensioner, (h.look.to_u32() >> 8) as u8);
                     }
                 }
             }
             s.step(&inp, DT);
             worst = worst.max(s.gear_overlap(s.player.x, s.player.z, 70.0));
-            prams = prams.max(s.humans.iter().filter(|h| folk_of(h.look) == Some(crate::meshgen::FOLK_MUM)).count());
+            prams = prams.max(s.humans.iter().filter(|h| h.look.folk() == Some(FolkId::Mum)).count());
             cases = cases.max(s.cases().len());
             for h in &s.humans {
                 if h.dead || h.rag.is_some() || h.actor || h.kind != HKind::Ped {
                     continue;
                 }
                 if let Some(c) = gear_at(h.look, h.x, h.z, h.heading) {
-                    assert!(c.discs().iter().all(|d| !s.world.inside_solid(d.0, d.1, 0.05)), "a pram or a trolley in a wall at {:.1}, {:.1} (folk {:?}, heading {:.2}, speed {:.2}, pose {}, at a place {:?}, frame {f})", h.x, h.z, folk_of(h.look), h.heading, h.speed, h.pose, s.crowd.stay(h.id).map(|st| st.spot.act));
+                    assert!(c.discs().iter().all(|d| !s.world.inside_solid(d.0, d.1, 0.05)), "a pram or a trolley in a wall at {:.1}, {:.1} (folk {:?}, heading {:.2}, speed {:.2}, pose {}, at a place {:?}, frame {f})", h.x, h.z, h.look.folk(), h.heading, h.speed, h.pose, s.crowd.stay(h.id).map(|st| st.spot.act));
                 }
                 let walker = s.crowd.stay(h.id).is_none();
                 if walker && f % 30 == 0 {
@@ -1003,7 +1002,7 @@ mod tests {
         let got = |pram: bool| -> (usize, usize) {
             let (mut moving, mut all) = (0, 0);
             for id in &ids {
-                let is_pram = s.humans.iter().find(|h| h.id == *id).map_or(*id % 2 == 0, |h| folk_of(h.look) == Some(crate::meshgen::FOLK_MUM));
+                let is_pram = s.humans.iter().find(|h| h.id == *id).map_or(*id % 2 == 0, |h| h.look.folk() == Some(FolkId::Mum));
                 if is_pram != pram {
                     continue;
                 }

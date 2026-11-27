@@ -22,6 +22,7 @@ pub mod fx;
 pub mod gfx;
 pub mod grid;
 pub mod jobs;
+pub mod look;
 pub mod js;
 mod json;
 pub mod math;

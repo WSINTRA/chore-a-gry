@@ -43,7 +43,7 @@ pub(super) enum Phase {
     /// it began (and what he was driving), where a failed chase is set up again.
     Chase { retry: f32, from: (f32, f32, f32, Option<CarKind>) },
     /// DRIVEN HOOK: driven somewhere by one of them, with lines over the ride.
-    Ride { talk: Option<Talk>, driver: Actor, look: u32 },
+    Ride { talk: Option<Talk>, driver: Actor, look: crate::look::Look },
     Work(u32),
     Follow,
 }
@@ -458,9 +458,10 @@ impl Director {
                 None => Phase::Wait(0.0),
             },
             Verb::Passenger { vehicle, driver, mark, dialogue } => {
-                let look = story().cast(driver).map_or(5, |k| match k.look {
-                    Look::Ped(l) => l,
-                    _ => 5,
+                // (a townsperson, not the police, at the wheel)
+                let look = story().cast(driver).map_or(crate::look::Look::Town(5), |k| match k.look {
+                    Look::Wears(l) if !matches!(l, crate::look::Look::Bobby(_) | crate::look::Look::Armed(_)) => l,
+                    _ => crate::look::Look::Town(5),
                 });
                 match (self.mark(mark), self.vehicle(vehicle), self.take_actor(driver)) {
                     (Some((x, z, _)), Some(vid), Some(a)) => {

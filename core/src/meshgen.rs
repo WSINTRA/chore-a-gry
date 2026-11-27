@@ -610,86 +610,14 @@ fn car_file(i: usize) -> Option<usize> {
         _ => None,
     }
 }
-/// The townspeople and police: the ten pedestrian looks in the order the game has always
-/// numbered them, then the two beat bobbies and the armed officer, then the story's named cast
-/// (`CAST_MODELS`).
-pub const PERSON_COUNT: usize = 19;
-/// The first of the named cast's own models, in the order of `CAST_MODELS`.
-pub const PERSON_CAST: usize = 13;
-/// The story's people who have a model of their own (`story/cast.txt`, look `person:<name>`).
-/// The first `CAST_OWN` are person models `PERSON_CAST..`; the rest (`CAST_MORE` of them: those
-/// who wore a townsperson's model until 2026-11-25, so a stranger in the street looked like
-/// them) are person models `PERSON_COUNT..`, with their files and atlases after every other
-/// (`cast_person`).
-pub const CAST_MODELS: [&str; CAST_OWN + CAST_MORE] = ["abraham", "sophi", "maureen", "lieutenant", "mallone", "constable", "lad_one", "lad_two", "dealer", "brenda"];
-pub const CAST_OWN: usize = 6;
-pub const CAST_MORE: usize = 4;
-pub(crate) const PERSON_BOBBY: usize = 10;
-pub(crate) const PERSON_ARMED: usize = 12;
-
-/// The person model of the named cast member `i` (an index into `CAST_MODELS`).
-pub fn cast_person(i: usize) -> usize {
-    if i < CAST_OWN { PERSON_CAST + i } else { PERSON_COUNT + (i - CAST_OWN) }
-}
-
-/// The townsfolk after the later cast (`FOLK`): person models `PERSON_FOLK..PERSON_FOLK +
-/// FOLK_COUNT`.
-pub const PERSON_FOLK: usize = PERSON_COUNT + CAST_MORE;
-pub const FOLK_COUNT: usize = 6;
-/// The person models' files, by person model: the townspeople and police (`PERSON_COUNT`), the
-/// later cast (`CAST_MODELS` from `CAST_OWN` on), the townsfolk (`FOLK`).
-const PERSON_FILES: [&str; PERSON_FOLK + FOLK_COUNT] = [
-    "person_trackie",
-    "person_shell",
-    "person_stripes",
-    "person_redwhite",
-    "person_oldlad",
-    "person_puffer",
-    "person_coat",
-    "person_workman",
-    "person_hoodie",
-    "person_denim",
-    "person_bobby_hivis",
-    "person_bobby_jumper",
-    "person_armed",
-    "person_abraham",
-    "person_sophi",
-    "person_maureen",
-    "person_lieutenant",
-    "person_mallone",
-    "person_constable",
-    "person_lad_one",
-    "person_lad_two",
-    "person_dealer",
-    "person_brenda",
-    "person_pensioner",
-    "person_mum",
-    "person_postie",
-    "person_headscarf",
-    "person_goth",
-    "person_busker",
-];
-const M_PERSON: [usize; PERSON_FOLK + FOLK_COUNT] = model_ids(PERSON_FILES);
-const PERSON_TEX: [usize; PERSON_FOLK + FOLK_COUNT] = crate::tex::ids(PERSON_FILES);
+/// The person models (`look::PEOPLE`, one row each), by their index there.
+const M_PERSON: [usize; crate::look::PEOPLE.len()] = model_ids(crate::look::FILES);
+const PERSON_TEX: [usize; crate::look::PEOPLE.len()] = crate::tex::ids(crate::look::FILES);
 
 /// Index into `MODEL_FILES` of person model `i`.
 fn person_file(i: usize) -> usize {
     M_PERSON[i]
 }
-/// The townsfolk by name, in the order of their files: the five that walk the town
-/// (`sim::folk_look`) and the busker, who only plays in the market place.
-pub const FOLK: [&str; FOLK_COUNT] = ["pensioner", "mum", "postie", "headscarf", "goth", "busker"];
-pub const FOLK_PENSIONER: usize = 0;
-pub const FOLK_MUM: usize = 1;
-pub const FOLK_POSTIE: usize = 2;
-pub const FOLK_HEADSCARF: usize = 3;
-pub const FOLK_GOTH: usize = 4;
-pub const FOLK_BUSKER: usize = 5;
-/// How many of the townsfolk a passer-by may be (the busker is not one).
-pub const FOLK_WALKERS: usize = 5;
-/// The women are built on the men's joints: draw them smaller (the puffer jacket, the long coat,
-/// Sophi, Maureen and Brenda; the pensioner, the mum, the woman in the headscarf and the goth girl).
-pub const PERSON_WOMEN: [usize; 9] = [5, 6, 14, 15, PERSON_COUNT + 3, PERSON_FOLK + FOLK_PENSIONER, PERSON_FOLK + FOLK_MUM, PERSON_FOLK + FOLK_HEADSCARF, PERSON_FOLK + FOLK_GOTH];
 
 /// Props (`PROP_FILES`).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -799,10 +727,8 @@ pub fn car_name(i: usize) -> &'static str {
     car_file(i).map_or("?", |f| MODEL_FILES[f])
 }
 
-/// A townsperson or officer, on the player's parts and pivots (assets/PEOPLE.md): either the
-/// eleven rigid parts or one skinned mesh `skin` with the bones of `person_bones`. `i` from
-/// `PERSON_COUNT` on is one of the later named cast (`cast_person`), from `PERSON_FOLK` on one of
-/// the townsfolk (`FOLK`).
+/// Person model `i` (`look::PEOPLE`), on the player's parts and pivots (assets/PEOPLE.md): either
+/// the eleven rigid parts or one skinned mesh `skin` with the bones of `person_bones`.
 pub fn person_models(i: usize) -> &'static [Model] {
     model(person_file(i))
 }
@@ -1748,7 +1674,7 @@ mod tests {
 
     #[test]
     fn people_and_props_are_all_there() {
-        for i in 0..PERSON_FOLK + FOLK_COUNT {
+        for i in 0..crate::look::PEOPLE.len() {
             let m = person_models(i);
             // one skinned mesh, or the eleven rigid parts
             if m.iter().any(|p| !p.geo.w.is_empty()) {
@@ -1759,21 +1685,18 @@ mod tests {
                 assert!(m.iter().any(|p| p.name == n), "{} has no {n}", MODEL_FILES[person_file(i)]);
             }
         }
-        // every named cast member's model is their own file, and none is a townsperson's
-        for (i, n) in CAST_MODELS.iter().enumerate() {
-            let m = cast_person(i);
-            assert!(m >= PERSON_CAST, "{n} wears a townsperson's model");
-            assert_eq!(MODEL_FILES[person_file(m)], format!("person_{n}"));
-            assert_eq!(shipped_png(person_tex(m)), Some(format!("{}.png", MODEL_FILES[person_file(m)]).as_str()));
-            assert!(person_models(m).iter().any(|p| !p.geo.w.is_empty()), "person_{n} is skinned");
+        // every person model is its own file and atlas, the named cast's and the townsfolk's skinned,
+        // and none of the cast wears a townsperson's model
+        for (i, p) in crate::look::PEOPLE.iter().enumerate() {
+            assert_eq!(MODEL_FILES[person_file(i)], p.file);
+            assert_eq!(shipped_png(person_tex(i)), Some(format!("{}.png", p.file).as_str()));
+        }
+        for m in crate::look::CastId::ALL.map(|c| c.person()).into_iter().chain(crate::look::FolkId::ALL.map(|f| f.person())) {
+            assert!(!crate::look::TOWN.contains(&m), "{} wears a townsperson's model", crate::look::PEOPLE[m].file);
+            assert!(person_models(m).iter().any(|p| !p.geo.w.is_empty()), "{} is skinned", crate::look::PEOPLE[m].file);
         }
         assert_eq!(MODEL_FILES[M_PROP[PropModel::Beacon as usize]], "prop_beacon");
         assert_eq!(MODEL_FILES[M_PROP[PropModel::BsPrison as usize]], "bs_prison");
-        for (i, n) in FOLK.iter().enumerate() {
-            assert_eq!(MODEL_FILES[person_file(PERSON_FOLK + i)], format!("person_{n}"));
-            assert_eq!(shipped_png(person_tex(PERSON_FOLK + i)), Some(format!("{}.png", MODEL_FILES[person_file(PERSON_FOLK + i)]).as_str()));
-            assert!(person_models(PERSON_FOLK + i).iter().any(|p| !p.geo.w.is_empty()), "person_{n} is skinned");
-        }
         assert_eq!(shipped_png(crate::tex::T_FOLK_PROP), Some("prop_folk.png"));
         for p in ["pram", "shoptrolley", "guitar", "case"] {
             assert!(folk_props().iter().any(|m| m.name == p), "prop_folk has no {p}");
@@ -1802,6 +1725,5 @@ mod tests {
             assert_eq!(crate::tex::find(n).map(|t| crate::tex::name(t)), Some(*n));
         }
         assert_eq!(PROP_FILES.iter().collect::<std::collections::HashSet<_>>().len(), PROP_KINDS);
-        assert_eq!(PERSON_FILES.iter().collect::<std::collections::HashSet<_>>().len(), PERSON_FILES.len());
     }
 }

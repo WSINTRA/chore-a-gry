@@ -15,7 +15,7 @@
 //! it as injustice and not as bad luck; no slur is ever used in those words. The Gazette's
 //! headlines are the town's voice, in the world, not the game's. Hooks are marked
 //! `PREJUDICE HOOK`.
-use crate::sim::{Ai, Driver, Fx, HKind, Phase, Prompt, Sim, Step};
+use crate::sim::{Ai, Driver, Fx, HKind, Look, Phase, Prompt, Sim, Step};
 use crate::math::lerp_angle;
 use crate::world::*;
 use std::fmt::Write as _;
@@ -207,7 +207,7 @@ impl Sim {
         let i = self.spawn_human(HKind::Cop, x, z);
         let h = &mut self.humans[i];
         h.actor = true;
-        h.look = 0;
+        h.look = Look::Bobby(0);
         h.y = ground_y(x, z);
         let cop = h.id;
         self.prej.search = Some(Search { stage: SearchStage::Approach, t: 0.0, cop, car: held, at: (px, pz) });
@@ -361,7 +361,7 @@ impl Sim {
                     let i = self.spawn_human(HKind::Ped, s.x, s.z);
                     let h = &mut self.humans[i];
                     h.actor = true;
-                    h.look = 6 + 10 * (k as u32 % 4);
+                    h.look = Look::town(6, k as u32 % 4);
                     h.heading = s.face;
                     h.y = ground_y(s.x, s.z);
                     self.prej.keeper = h.id;

@@ -5,6 +5,7 @@ use crate::world::*;
 use std::f32::consts::PI;
 use crate::grid::cell_of;
 use crate::math::{Rng, hash, wrap_angle};
+pub use crate::look::{CastId, FolkId, Look};
 
 mod cars;
 pub use cars::*;

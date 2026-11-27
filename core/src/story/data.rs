@@ -28,10 +28,10 @@ impl fmt::Display for Issue {
 pub enum Look {
     /// The player's own model (Ladjo).
     Player,
-    /// A townsperson model: `look % 10` is the model, the tens pick the height (see `render::ped_model`).
-    Ped(u32),
-    /// A police officer: 0 the hi-vis jacket, 1 the jumper.
-    Cop(u32),
+    /// Somebody of the town (`ped:<n>`, a passer-by's look number: `look::Look`), a beat bobby
+    /// (`cop:<n>`: 0 the hi-vis jacket, 1 the jumper) or one of the story's people in their own
+    /// model (`person:<name>`).
+    Wears(crate::look::Look),
     /// Heard and not seen (the narrator).
     None,
 }
@@ -717,17 +717,17 @@ pub(crate) fn parse_cast(file: &str, text: &str, issues: &mut Vec<Issue>) -> Vec
             _ if t[2] == "player" => Look::Player,
             _ if t[2] == "none" => Look::None,
             Some(("ped", k)) => match k.parse() {
-                Ok(k) => Look::Ped(k),
+                Ok(k) => Look::Wears(crate::look::Look::from_u32(k)),
                 Err(_) => {
                     p.err(n, format!("look \"{}\": ped:<number>", t[2]));
                     continue;
                 }
             },
-            Some(("cop", k)) => Look::Cop(k.parse().unwrap_or(0)),
-            Some(("person", k)) => match crate::meshgen::CAST_MODELS.iter().position(|m| *m == k) {
-                Some(i) => Look::Ped(crate::sim::NAMED_LOOK | i as u32),
+            Some(("cop", k)) => Look::Wears(crate::look::Look::Bobby(k.parse().unwrap_or(0))),
+            Some(("person", k)) => match crate::look::CastId::by_name(k) {
+                Some(c) => Look::Wears(crate::look::Look::Cast(c)),
                 None => {
-                    p.err(n, format!("look \"{}\": person:<{}>", t[2], crate::meshgen::CAST_MODELS.join("|")));
+                    p.err(n, format!("look \"{}\": person:<{}>", t[2], crate::look::CastId::ALL.map(|c| c.name()).join("|")));
                     continue;
                 }
             },

@@ -102,7 +102,7 @@ impl crate::feature::Feature for Scenes {
 
     fn snapshot(&self, sim: &Sim, story: &Director) -> String {
         // (PLAY-AS HOOK: whom the player is: the cast member with his look, Ladjo by default)
-        let me = sim.player.look.and_then(|l| data::story().cast.iter().find(|c| c.look == data::Look::Ped(l))).map_or("ladjo", |c| c.id.as_str());
+        let me = sim.player.look.and_then(|l| data::story().cast.iter().find(|c| c.look == data::Look::Wears(crate::look::Look::Cast(l)))).map_or("ladjo", |c| c.id.as_str());
         format!("{},\"story_me\":\"{}\"", story.snapshot(), me)
     }
 

@@ -202,8 +202,8 @@ pub(super) const DETAIL_VIEW: f32 = 55.0;
 pub(super) const FAR_CELL: f32 = 0.11;
 
 /// Which townsperson drives a vehicle.
-pub(super) fn driver_look(id: u32) -> u32 {
-    id.wrapping_mul(2654435761) >> 8
+pub(super) fn driver_look(id: u32) -> Look {
+    Look::Town(id.wrapping_mul(2654435761) >> 8)
 }
 
 /// The surfaces of one of the Blender-built props: its parts as they stand, the `_paint` part (the
@@ -609,8 +609,13 @@ impl Render {
                 let d = if want_driver {
                     // (DRIVEN HOOK: the story's driver when somebody is taking the player somewhere)
                     let look = sim.driven_car().filter(|d| d.0 == c.id).map_or(driver_look(c.id), |d| d.1);
-                    let (hs, size) = if c.kind.is_cop() { self.human_surf(if c.kind == CarKind::Swat { HKind::Swat } else { HKind::Cop }, c.id) } else { self.ped_surf(look) };
-                    Some(build_human(scene, &hs, size).with_hunch(look_hunch(look)))
+                    // (the police by the car's number; stooped, all of them, as the townsperson would be)
+                    let (hs, size) = self.look_surf(match c.kind {
+                        CarKind::Swat => Look::Armed(c.id),
+                        k if k.is_cop() => Look::Bobby(c.id),
+                        _ => look,
+                    });
+                    Some(build_human(scene, &hs, size).with_hunch(look.hunch()))
                 } else {
                     None
                 };

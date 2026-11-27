@@ -533,7 +533,7 @@ impl Sim {
         let style = [Style::BigLad, Style::Brawler, Style::Boxer, Style::Brawler][self.stealth.guards.len() % 4];
         let i = self.spawn_human(HKind::Ped, x, z);
         let h = &mut self.humans[i];
-        h.look = style.spec().look + 10 * (h.id % 7);
+        h.look = style.spec().look.taller(h.id % 7);
         h.y = ground_y(x, z);
         h.node = None;
         h.heading = heading;
