@@ -329,6 +329,8 @@ impl App {
         let mut scene = Scene::new();
         let render = render::Render::new(&mut scene);
         let mut sim = Sim::new(SEED);
+        // (the frame builds the tiles, one at a time: `frame`)
+        sim.tiles_each_step = 0;
         let saved = js::load();
         sim.load_progress(&saved);
         sim.extra_load(&saved);
@@ -346,7 +348,7 @@ impl App {
             sim.cam.yaw = js::dbg(3);
             sim.player.heading = js::dbg(3) + std::f32::consts::PI;
             // every cell round the new start is made now, as `Sim::new` does for the usual one,
-            // so the first frame drawn is complete and nothing arrives a few cells a frame after it
+            // so the first frame drawn is complete and nothing arrives a cell a frame after it
             sim.world.ensure(sim.player.x, sim.player.z, 10_000);
             sim.absorb_fresh_cells();
             if js::dbg(4) > 0.5 {
@@ -458,8 +460,12 @@ impl App {
         }
         let dt_world = if frozen { 0.0 } else { dt };
         if js::active() && dt > 0.0 && !frozen {
+            // one new tile a frame however many steps the frame takes (and however long it
+            // took: counted in tiles, never in time, so that what the page is told is the same
+            // on every machine), those ahead of him first (`Sim::stream_tiles`)
+            self.sim.stream_tiles(1);
             // sub-step so fast objects cannot tunnel through thin obstacles on slow frames
-            let n = ((dt * 75.0).ceil() as usize).clamp(1, 4);
+            let n =((dt * 75.0).ceil() as usize).clamp(1, 4);
             let mut sub = inp;
             for _ in 0..n {
                 self.sim.step(&sub, dt / n as f32);

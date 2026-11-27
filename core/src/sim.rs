@@ -110,6 +110,12 @@ pub struct Sim {
     pub(crate) kept: Option<Box<people::Kept>>,
     /// Seconds of the fade back in after going down (`down_fade`).
     wake_t: f32,
+    /// How many tiles each step builds round him (`stream_tiles`): one for a `Sim` stepped on its
+    /// own (the tests, a step to a frame); none under `App`, which builds one a frame itself, so
+    /// that a frame of several sub-steps still builds only one.
+    pub(crate) tiles_each_step: usize,
+    /// Where he was when the tiles were last streamed: which way he is going.
+    tiles_at: (f32, f32),
     /// The safety net under the ground (`sim/rescue.rs`): how often it caught something.
     pub(crate) rescues: Rescues,
     pub(crate) cam: Cam,
@@ -246,6 +252,8 @@ impl Sim {
             story: StoryHold::default(),
             kept: None,
             wake_t: 0.0,
+            tiles_each_step: 1,
+            tiles_at: (0.0, 0.0),
             rescues: Rescues::default(),
             cam: Cam { yaw: -PI / 2.0, pitch: 0.28, pos: v3(-65.0, 3.0, 14.5), target: v3(-70.4, 1.6, 14.5), dist: 5.2, idle: 9.0, shake: 0.0, fov: 58f32.to_radians(), lift: 0.0 },
             fx: vec![],
@@ -359,6 +367,28 @@ impl Sim {
         self.absorb_fresh_cells();
         self.parking_tick(0.0, true);
         self.cars.retain(|c| !c.dead);
+    }
+
+    /// Builds up to `budget` of the missing tiles round him, those ahead of the way he is going
+    /// first (`World::ensure_toward`), and lets in what they hold. Moved further than any vehicle
+    /// goes in a frame since last time (a teleport or a cut that did not build the town round
+    /// where it put him), everything at once, so that the view never jumps into a hole.
+    pub(crate) fn stream_tiles(&mut self, budget: usize) {
+        /// Metres between two calls beyond which he jumped rather than went.
+        const JUMP: f32 = 30.0;
+        let (x, z) = (self.player.x, self.player.z);
+        let (dx, dz) = (x - self.tiles_at.0, z - self.tiles_at.1);
+        self.tiles_at = (x, z);
+        let moved = dx.hypot(dz);
+        let dir = if moved > 0.05 {
+            (dx, dz)
+        } else {
+            // standing still: the way he (or what he drives) faces
+            let h = self.player_car().map_or(self.player.heading, |i| self.cars[i].h);
+            (h.sin(), h.cos())
+        };
+        self.world.ensure_toward(x, z, dir, if moved > JUMP { usize::MAX } else { budget });
+        self.absorb_fresh_cells();
     }
 
     pub(crate) fn absorb_fresh_cells(&mut self) {
@@ -551,8 +581,9 @@ impl Sim {
         }
         self.wake_t = (self.wake_t - dt).max(0.0);
 
-        self.world.ensure(self.player.x, self.player.z, 2);
-        self.absorb_fresh_cells();
+        if self.tiles_each_step > 0 {
+            self.stream_tiles(self.tiles_each_step);
+        }
 
         if self.respawn_t > 0.0 {
             self.respawn_t -= dt;

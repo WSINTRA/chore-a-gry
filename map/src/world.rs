@@ -25,6 +25,9 @@ pub const BEACH0: f32 = 196.0;
 pub const MAX_X: f32 = 288.0;
 pub const LANE: f32 = 4.0;
 pub(crate) const LOAD_R: i32 = 4;
+/// The rings of cells round his own that `World::ensure` makes whatever its budget: out to 160 m
+/// and more, further than the camera is ever behind him.
+pub(crate) const NEAR_R: i32 = 2;
 /// Height of the pavement above the carriageway.
 pub const PAVE_Y: f32 = 0.1;
 
@@ -559,33 +562,46 @@ impl World {
         World { cells: HashMap::new(), new_geo: vec![], fresh: vec![], dropped: vec![], source }
     }
 
-    /// Makes sure every cell around the point exists; drops far ones. `budget` limits new cells per call.
+    /// Makes sure every cell around the point exists, nearest first; drops far ones. `budget`
+    /// limits new cells per call (`ensure_toward`).
     pub fn ensure(&mut self, x: f32, z: f32, budget: usize) {
+        self.ensure_toward(x, z, (0.0, 0.0), budget);
+    }
+
+    /// `ensure`, and of the missing cells one ring out from his own, those furthest ahead along
+    /// `dir` (any length; none: the ring in its usual order) first. `budget` counts cells, never
+    /// time, so that what is made when does not depend on the machine; the cells within `NEAR_R`
+    /// rings of his own are made whatever the budget, so that however far behind the rest are
+    /// there is never a hole under him or the camera.
+    pub fn ensure_toward(&mut self, x: f32, z: f32, dir: (f32, f32), budget: usize) {
         let (ci, cj) = cell_of(x, z);
         let mut made = 0;
         // nearest first
-        for r in 0..=LOAD_R {
+        'rings: for r in 0..=LOAD_R {
+            let mut ring: Vec<(i32, i32)> = vec![];
             for di in -r..=r {
                 for dj in -r..=r {
-                    if di.abs().max(dj.abs()) != r {
-                        continue;
+                    if di.abs().max(dj.abs()) == r && !self.cells.contains_key(&(ci + di, cj + dj)) {
+                        ring.push((ci + di, cj + dj));
                     }
-                    let k = (ci + di, cj + dj);
-                    if self.cells.contains_key(&k) {
-                        continue;
-                    }
-                    if made >= budget {
-                        return;
-                    }
-                    crate::roads::ground::cache(k.0, k.1);
-                    let (cell, parts) = (self.source)(k.0, k.1);
-                    self.cells.insert(k, cell);
-                    // (made again before the renderer heard it had gone: it is not gone)
-                    self.dropped.retain(|d| *d != k);
-                    self.new_geo.push((k, parts));
-                    self.fresh.push(k);
-                    made += 1;
                 }
+            }
+            // ahead first: by how far the cell's middle is along `dir` from him (a stable sort,
+            // so with no heading, or abreast, the usual order)
+            let along = |k: &(i32, i32)| (road_x(k.0) + CELL * 0.5 - x) * dir.0 + (road_z(k.1) + CELL * 0.5 - z) * dir.1;
+            ring.sort_by(|a, b| along(b).partial_cmp(&along(a)).unwrap_or(std::cmp::Ordering::Equal));
+            for k in ring {
+                if made >= budget && r > NEAR_R {
+                    break 'rings;
+                }
+                crate::roads::ground::cache(k.0, k.1);
+                let (cell, parts) = (self.source)(k.0, k.1);
+                self.cells.insert(k, cell);
+                // (made again before the renderer heard it had gone: it is not gone)
+                self.dropped.retain(|d| *d != k);
+                self.new_geo.push((k, parts));
+                self.fresh.push(k);
+                made += 1;
             }
         }
         let far: Vec<(i32, i32)> = self.cells.keys().filter(|k| (k.0 - ci).abs() > LOAD_R + 1 || (k.1 - cj).abs() > LOAD_R + 1).copied().collect();

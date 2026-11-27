@@ -4,6 +4,7 @@ use crate::sun::sun_at;
 use super::*;
 
 mod mirror;
+mod tiles;
 mod told;
 
 #[test]

@@ -398,7 +398,7 @@ different files and can run in parallel; tasks in one lane go in order.
   `bufKB` per frame) and `gpuprobe` (`mem.bufMB`). Fixed when: no frame creates over 64 MB of
   buffers on `garth`, and buffer memory at `centre-street` is no higher. Lane M. Size 2–3 h.
   Trade-off: memory reserved up front; check on the Air (PF5).
-- [ ] **PF4 One tile a frame.** `World::ensure` builds two tiles a simulation step (four a frame,
+- [x] **PF4 One tile a frame.** `World::ensure` builds two tiles a simulation step (four a frame,
   eight after a slow one). Make the budget one tile per frame (counted in `App::frame`, not per
   step), ahead of the player's heading first (sort the missing tiles of the ring by the dot
   product with his velocity). Run `drive.mjs --route garth --profile` (today 40–110 ms frames at
@@ -409,6 +409,36 @@ different files and can run in parallel; tasks in one lane go in order.
   under 20, `pops` stays 0 in `green-horses` and `boundaries`. Lane T. Size 3–4 h. Trade-off: the
   told golden's `cells`/`parked` fields move (re-bless with the reason in the commit); tiles arrive
   over 9 frames instead of 3 (5 m of travel at 120 km/h; tiles are made 240 m out).
+  **Done 2026-11-27.** `App::frame` builds one tile a frame (`Sim::stream_tiles`; a `Sim` stepped
+  on its own, as in the tests, one a step), the missing ones of the nearest ring furthest ahead
+  of the way he is going first (`World::ensure_toward`). The budget counts tiles, never time. Two
+  safety nets, both counted in tiles too: the two rings round his cell (out to 160 m and more) are
+  built whatever the budget, so a hole can never be under him or the camera, and a move of over
+  30 m between two frames (any teleport or cut, harness `tp` and `cartp` included) builds the
+  whole square at once. Core test `one_tile_a_frame_keeps_ahead_at_top_speed`: at 49 and 60 m/s,
+  at 60 and 15 fps, along and diagonally across the grid, no frame builds two tiles and none is
+  missing within three rings. `drive.mjs` at 120 km/h, shipped build (before: `main` at
+  `f548b25`), the same `drive.mjs`; "tile frames" are those within 10 m after crossing a cell edge
+  that is not a far-tile line:
+
+  | Route | Load | Tile frames > 50 / > 100 ms, worst | All frames > 50 / > 100 ms | 1% low fps | Worst frame |
+  | --- | --- | --- | --- | --- | --- |
+  | garth, before | 3–14 | 28 / 6, 171 ms | 47 / 14 | 7.3 | 432 |
+  | garth, after | 2 | 0 / 0, 48 ms | 6 / 6 | 11.8 | 371 |
+  | centre, before | 5–7 | 21 / 10, 448 ms | 48 / 32 | 3.2 | 549 |
+  | centre, after | 4–5 | 5 / 1, 347 ms | 24 / 18 | 4.1 | 414 |
+  | south, before | 1 | 80 / 6, 114 ms | 129 / 27 | 9.0 | 424 |
+  | south, after | 1 | 4 / 0, 55 ms | 26 / 20 | 12.7 | 368 |
+  | west, before | 1 | 92 / 9, 128 ms | 165 / 52 | 5.9 | 556 |
+  | west, after | 1–2 | 4 / 0, 57 ms | 47 / 36 | 8.0 | 493 |
+
+  Every frame over 100 ms left is a far-map rebuild (PF1, PF2, PF7; centre's 347 ms "tile frame"
+  is one, on the High Street's far-tile line). Not quite the "fixed when": on `garth` 25 of 470
+  tile frames are still 33–50 ms (42 of 406 before; 1% of the other frames are), and a few tile
+  frames out of town reach 55 ms: one tile of `gen_tile` on top of the frame, which PF9 takes
+  apart. `pops` stays 0 in `green-horses` and `boundaries`; shots at 177 km/h along Garth Road,
+  the bypass and South Road (chase camera 5 m past each cell edge, and aerials) show no hole and
+  nothing arriving in view.
 - [ ] **PF5 A frame-time overlay and a drive on the Air.** The Air cannot be measured from the
   Studio. Add `?perf=1` to the page (`executor-wasm/main.js`): a small corner graph of the last
   300 frame times from `requestAnimationFrame`, with p50, p99, the 1% low and a count of frames
