@@ -3,7 +3,7 @@
 use super::*;
 use crate::roads::Net;
 
-pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "field", build: Some(build), ..PlaceKind::FREE_SITE };
+pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "field", build: Some(build), ..PlaceKind::PLAIN };
 
 fn build(g: &mut Gen, _: &Net, at: &At) {
     field(g, &at.f);

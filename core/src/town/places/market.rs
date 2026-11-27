@@ -4,7 +4,7 @@ use super::*;
 use crate::roads::layout::Place;
 use crate::roads::Net;
 
-pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "market", sign: Some((0, Some("Town Centre"))), build: Some(build), far: Some(far), ..PlaceKind::FREE_SITE };
+pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "market", sign: Some((0, Some("Town Centre"))), build: Some(build), far: Some(far), ..PlaceKind::PLAIN };
 
 fn build(g: &mut Gen, _: &Net, at: &At) {
     market(g, &at.f);

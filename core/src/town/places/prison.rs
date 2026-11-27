@@ -5,7 +5,7 @@ use super::*;
 use crate::roads::layout::Place;
 use crate::roads::Net;
 
-pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "prison", build: Some(build), far: Some(far), ..PlaceKind::SITE };
+pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "prison", build: Some(build), far: Some(far), ..PlaceKind::PLAIN };
 
 fn build(g: &mut Gen, _: &Net, at: &At) {
     crate::town::gatehouse::gatehouse(g, &at.f);

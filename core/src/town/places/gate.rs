@@ -5,7 +5,7 @@ use crate::roads::layout::Place;
 use crate::roads::{self, add, left, mul, Net, P};
 use crate::town::far::col;
 
-pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "gate", snap: Snap::Lane, build: Some(build), far: Some(far), ..PlaceKind::NAME };
+pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "gate", build: Some(build), far: Some(far), ..PlaceKind::PLAIN };
 
 fn build(g: &mut Gen, n: &Net, at: &At) {
     gateposts(g, n, at.pl.x, at.pl.z, at.pl.face);

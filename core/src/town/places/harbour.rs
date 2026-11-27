@@ -4,7 +4,7 @@ use super::*;
 use crate::roads::Net;
 use crate::town::water;
 
-pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "harbour", build: Some(build), ..PlaceKind::NAME };
+pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "harbour", build: Some(build), ..PlaceKind::PLAIN };
 
 fn build(g: &mut Gen, _: &Net, at: &At) {
     let (x, z) = (at.pl.x, at.pl.z);

@@ -18,8 +18,8 @@
 //! on the land where they are (`on_land`).
 use super::*;
 
-/// Half the side of the ground's square site (`roads::layout::site_half`).
-pub(crate) const HALF: f32 = 52.0;
+/// Half the side of the ground's square site (the layout's: `roads::sites::STADIUM_HALF`).
+pub(crate) use crate::roads::sites::STADIUM_HALF as HALF;
 /// The pitch: half its length (along local x), half its width, and the z of its middle.
 const PITCH: (f32, f32, f32) = (36.0, 23.0, -1.0);
 /// Red, white and the club's navy, and the silver and greys of the steel.

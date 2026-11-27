@@ -6,7 +6,7 @@ use crate::roads::{self, add, dist, ground, left, lerp, mul};
 use crate::town::far::{col, speck};
 use crate::town::graph::{viaduct_piers, VIADUCT_PIER};
 
-pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "viaduct", far: Some(far), ..PlaceKind::NAME };
+pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "viaduct", far: Some(far), ..PlaceKind::PLAIN };
 
 /// The deck as a slab and the piers as posts, inside the real ones; its lamps.
 fn far(out: &mut FarCell, pl: &Place) {

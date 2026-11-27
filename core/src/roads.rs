@@ -14,6 +14,7 @@ pub mod hill;
 pub mod layout;
 pub mod patterns;
 pub mod picture;
+pub mod sites;
 pub mod spots;
 
 use std::f32::consts::{PI, TAU};

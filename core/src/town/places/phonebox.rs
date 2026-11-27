@@ -5,7 +5,7 @@ use crate::roads::layout::Place;
 use crate::roads::{Net, P};
 use crate::town::far::{col, speck};
 
-pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "phonebox", snap: Snap::Kerb, build: Some(build), far: Some(far), ..PlaceKind::NAME };
+pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "phonebox", build: Some(build), far: Some(far), ..PlaceKind::PLAIN };
 
 fn build(g: &mut Gen, _: &Net, at: &At) {
     phone_kiosk(g, at.pl.x, at.pl.z, at.pl.face);

@@ -11,7 +11,7 @@ use crate::signfont::{self, Face};
 
 mod kind;
 mod kit;
-pub(crate) use kind::{place_kind, PlaceKind, Snap, Track};
+pub(crate) use kind::{place_kind, PlaceKind};
 pub(in crate::town) use kind::At;
 pub(in crate::town) use kit::{Bays, SiteKit, FAR_BRICK, FAR_SLATE, FAR_STONE};
 pub(super) use pier::pier;
@@ -77,10 +77,10 @@ pub(in crate::town) const KINDS: &[&PlaceKind] = &[
     &farm::KIND,
     &green::KIND,
     &camp::KIND,
-    &PlaceKind { name: "bridge", ..PlaceKind::NAME },
-    &PlaceKind { name: "place", ..PlaceKind::NAME },
+    &PlaceKind { name: "bridge", ..PlaceKind::PLAIN },
+    &PlaceKind { name: "place", ..PlaceKind::PLAIN },
     &hide::KIND,
-    &PlaceKind { name: "docks", ..PlaceKind::NAME },
+    &PlaceKind { name: "docks", ..PlaceKind::PLAIN },
     &mast::KIND,
     &trig::KIND,
     &enginehouse::KIND,
@@ -89,10 +89,10 @@ pub(in crate::town) const KINDS: &[&PlaceKind] = &[
     &fair::KIND,
     &coursing::KIND,
     &horses::KIND,
-    &PlaceKind { name: "amusements", ..PlaceKind::NAME },
+    &PlaceKind { name: "amusements", ..PlaceKind::PLAIN },
     &harbour::KIND,
     &phonebox::KIND,
-    &PlaceKind { name: "door", snap: Snap::Door, ..PlaceKind::NAME },
+    &PlaceKind { name: "door", ..PlaceKind::PLAIN },
     &gate::KIND,
     &folly::KIND,
     &clocks::KIND,

@@ -189,7 +189,7 @@ const DISTRICT_MARGIN: f32 = 8.0;
 impl Sim {
     pub fn new(seed: u32) -> Self {
         let mut s = Sim {
-            world: World::default(),
+            world: World::new(crate::town::gen_cell),
             rngs: Rngs::new(seed),
             time: 0.0,
             player: Player {

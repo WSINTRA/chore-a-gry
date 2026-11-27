@@ -205,10 +205,52 @@ pub(crate) const PIER_HALF: f32 = 3.6;
 pub(crate) const PIER_HEAD_HALF: f32 = 9.0;
 pub(crate) const PIER_Y: f32 = 1.7;
 
-/// Height of the walkable surface: pavements, verges and the promenade sit a kerb above the
-/// road, and the pier's deck above the sands.
+/// Height of the walkable surface: pavements and kerbed verges a kerb above the road, the
+/// sites of the named places likewise, the promenade and the pier's deck as they were.
 pub fn surface_y(x: f32, z: f32) -> f32 {
-    crate::town::surface_y_graph(x, z)
+    use crate::roads::{Class, Surface};
+    let (a, b) = front_range();
+    if x >= 168.0 && z > a && z < b {
+        if x >= 196.0 {
+            return pier_deck(x, z).unwrap_or_else(|| ground_y(x, z));
+        }
+        return PAVE_Y;
+    }
+    let n = crate::roads::net();
+    let gy = ground_y(x, z);
+    match n.surface(x, z) {
+        (Surface::Pavement, _) => gy + PAVE_Y,
+        (Surface::Verge, Some(h)) if n.edges[h.edge as usize].class == Class::Estate => gy + PAVE_Y,
+        (Surface::Median, _) => gy + 0.16,
+        (Surface::Off, _) => {
+            if on_paved_site(x, z) {
+                gy + PAVE_Y
+            } else {
+                gy
+            }
+        }
+        _ => gy,
+    }
+}
+
+/// On the square of a named place's paved site. `town::graph::site_paving` paves all of it, or
+/// where a street still crosses it only its part off the roads; the whole square is asked here
+/// all the same, so that no kerb car stands by such a site (`sim/parking.rs`): the road's edge
+/// beside one is not kerbed, and its verge can stand above the carriageway (Chapel Street by The
+/// Wagon and Horses, 8 cm).
+pub(crate) fn on_paved_site(x: f32, z: f32) -> bool {
+    crate::roads::net().layout.places.iter().any(|p| {
+        let (dx, dz) = (x - p.x, z - p.z);
+        p.half > 0.0 && !crate::roads::sites::site(&p.kind).unpaved && (dx * p.face[0] + dz * p.face[1]).abs() < p.half && (dz * p.face[0] - dx * p.face[1]).abs() < p.half
+    })
+}
+
+/// The z range in which the old promenade, sands and pier are built along the Front: the least
+/// and greatest z of its districts.
+pub(crate) fn front_range() -> (f32, f32) {
+    use crate::roads::layout::Pattern;
+    static R: std::sync::OnceLock<(f32, f32)> = std::sync::OnceLock::new();
+    *R.get_or_init(|| crate::roads::net().layout.districts.iter().filter(|d| d.pattern == Pattern::Front).fold((f32::MAX, f32::MIN), |r, d| (r.0.min(d.bb.1), r.1.max(d.bb.3))))
 }
 
 
@@ -272,13 +314,44 @@ pub enum District {
 /// The variant names are historical: `Downtown` is a tower-block estate, `Midtown` the town centre,
 /// `Suburb` a council estate of semis and `OldTown` the Victorian terraces.
 pub fn district(ci: i32, cj: i32) -> District {
-    crate::town::district_graph(ci, cj)
+    use crate::roads::layout::{Land, Pattern};
+    let n = crate::roads::net();
+    let (cx, cz) = block_center(ci, cj);
+    match n.layout.land([cx, cz]) {
+        Land::Sea => District::Beach,
+        Land::District(d) => match n.layout.districts[d as usize].pattern {
+            Pattern::Terraces => District::OldTown,
+            Pattern::Centre => District::Midtown,
+            Pattern::Works => District::Industrial,
+            Pattern::Towers => District::Downtown,
+            Pattern::Front => District::Beach,
+            _ => District::Suburb,
+        },
+        Land::Area(a) => match n.layout.areas[a as usize].kind.as_str() {
+            "pasture" | "fair" | "wood" | "paddock" | "pitch" => District::Country,
+            "docks" | "quay" | "prison" | "carpark" => District::Industrial,
+            _ => District::Suburb,
+        },
+        Land::Country => District::Country,
+    }
+}
+
+/// The name of the plan's district or named area a tile's middle is in, if any.
+fn layout_name(ci: i32, cj: i32) -> Option<String> {
+    use crate::roads::layout::Land;
+    let n = crate::roads::net();
+    let (cx, cz) = block_center(ci, cj);
+    match n.layout.land([cx, cz]) {
+        Land::District(d) => Some(n.layout.districts[d as usize].name.clone()),
+        Land::Area(a) if !n.layout.areas[a as usize].name.is_empty() => Some(n.layout.areas[a as usize].name.clone()),
+        _ => None,
+    }
 }
 
 /// The name shown for where the player is: the plan's named area inside the heartland, an
 /// invented one outside it.
 pub fn district_name(ci: i32, cj: i32) -> String {
-    if let Some(n) = crate::town::district_name_graph(ci, cj) {
+    if let Some(n) = layout_name(ci, cj) {
         return n;
     }
     if let Some(n) = plan().area_name(ci, cj) {
@@ -515,7 +588,11 @@ impl Cell {
     }
 }
 
-#[derive(Default)]
+/// What builds a tile (`ensure`): its solid things and spots, and its geometry. The town's
+/// builder (`town::gen_cell`) in the game, handed in by whoever makes the world (`Sim::new`), so
+/// that the world does not reach up into the town.
+pub type TileSource = fn(i32, i32) -> (Cell, Parts);
+
 pub struct World {
     pub(crate) cells: HashMap<(i32, i32), Cell>,
     /// Geometry of freshly generated cells, waiting for the renderer.
@@ -524,9 +601,27 @@ pub struct World {
     pub(crate) fresh: Vec<(i32, i32)>,
     /// Cells dropped since last drained.
     pub(crate) dropped: Vec<(i32, i32)>,
+    /// What builds the tiles `ensure` makes.
+    source: TileSource,
+}
+
+/// A world with no tile source: its tiles are the ones put in its `cells` by hand (the tests');
+/// asking it to make one is a mistake.
+impl Default for World {
+    fn default() -> Self {
+        fn none(ci: i32, cj: i32) -> (Cell, Parts) {
+            panic!("a World::default() was asked to make tile {ci},{cj}: make it with World::new and a tile source");
+        }
+        World::new(none)
+    }
 }
 
 impl World {
+    /// An empty world whose tiles `source` builds.
+    pub fn new(source: TileSource) -> Self {
+        World { cells: HashMap::new(), new_geo: vec![], fresh: vec![], dropped: vec![], source }
+    }
+
     /// Makes sure every cell around the point exists; drops far ones. `budget` limits new cells per call.
     pub fn ensure(&mut self, x: f32, z: f32, budget: usize) {
         let (ci, cj) = cell_of(x, z);
@@ -546,7 +641,7 @@ impl World {
                         return;
                     }
                     crate::roads::ground::cache(k.0, k.1);
-                    let (cell, parts) = crate::town::gen_cell(k.0, k.1);
+                    let (cell, parts) = (self.source)(k.0, k.1);
                     self.cells.insert(k, cell);
                     // (made again before the renderer heard it had gone: it is not gone)
                     self.dropped.retain(|d| *d != k);
