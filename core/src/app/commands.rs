@@ -148,6 +148,7 @@ pub(crate) const COMMANDS: &[&str] = &[
     "mount",
     "orbit",
     "ped",
+    "perf",
     "photo",
     "place",
     "placecam",
@@ -197,6 +198,8 @@ impl App {
                 s.cam.pitch = g(1, s.cam.pitch);
             }
             "speed" => self.time_scale = g(0, 1.0).clamp(0.0, 8.0),
+            // `perf 1|0`: the page's frame-time overlay is up or not (`app/perf.rs`)
+            "perf" => perf::set(g(0, 0.0) > 0.5),
             // `seed <n>`: every random choice from here on (traffic, dispatch, people, crowds,
             // fights, the gang, the animals, the effects) comes from this seed. The game opens on
             // `SEED` whatever happens, so a scenario only needs this to try other draws.

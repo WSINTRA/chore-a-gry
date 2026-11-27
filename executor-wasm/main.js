@@ -637,6 +637,11 @@ window.hwTest = {
   // the map: `scale` px per metre (1.15 is the game's own), or 'big' for the whole-town map in the middle of the screen
   map(scale) { setMap(scale === 'big' ? true : scale === 'small' ? false : mapView.big, Number(scale) || (scale === 'big' ? 0.115 : scale === 'small' ? 1.15 : mapView.scale)) },
   hud() { return window.__hwState || null },
+  // the frame-time overlay (`?perf=1`): up (true) or down (false), or 'reset' its counts; off
+  // unless a run asks
+  perf(on) { if (on === 'reset') perf.reset(); else perf.show(!!on) },
+  // its hitches since it went up: [{ ms, at (page ms), why }]
+  perfLog() { return perf.log.map((h) => ({ ms: Math.round(h.ms * 10) / 10, at: Math.round(h.at), why: h.why })) },
   snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), ...media.state(), ...busker.state(), ...garden.state(), ...clocks.state(), hud_overlap: hudOverlap() } : null },
   // the HUD's layout: `fill` shows every panel at once with long text, `off` lets the game draw it again
   layout(what) {
@@ -676,6 +681,8 @@ window.hw = {
   fixedStep: () => TEST && !REAL_STEP,
   clock: (t) => { gameClock = t },
   commands: (json) => { COMMANDS = JSON.parse(json) },
+  // the frame-time overlay: the game's frame while it is up (core/src/app/perf.rs)
+  perf: (step, pose, tiles, far) => perf.told(step, pose, tiles, far),
   keyTable: (json) => { Object.assign(BITS, JSON.parse(json)); for (const [code, name] of Object.entries(KEYNAMES)) KEYBITS[code] = BITS[name] },
   ready: () => { el.hud.style.display = 'block'; window.__hwReady = true },
   // the HUD by name (`App::hud`, core/src/app.rs)
@@ -1501,6 +1508,141 @@ const clocks = {
   },
   state() { return { clocks_gain: +this.vol.toFixed(3), clocks_hush: +this.hush.toFixed(3), clocks_played: this.played } },
 }
+
+// ---------------------------------------------------------------- the frame-time overlay
+// Off by default; `?perf=1` puts it up from the start, the key left of 1 (` or §) puts it up and
+// takes it down, with Shift it starts the counts again (harness/tasks/performance.md, PF5). It
+// shows the frame rate now (the last half second), the mean and the 1% low since the counts
+// started, the worst frame of the last 10 s, the last 300 frame times (lines at 33 and 50 ms),
+// how many frames took over 50 and over 100 ms, and what the last of those was doing where the
+// game can say: while it is up the core tells it of each frame (`hw.perf`, `perf 1`:
+// core/src/app/perf.rs) its own time, the map tiles built and whether the far map was rebuilt,
+// and it counts what is written to the GPU and the buffers made there. Frames are timed from
+// requestAnimationFrame, as the player sees them. Down, it has no loop, no element and no wrappers.
+const perf = {
+  on: false, el: null, g: null, txt: null, raf: 0, prev: 0, shownAt: 0,
+  // the last 300 frame times (a ring); every frame since the counts started, in 1 ms bins (the
+  // last for a second and over); the frames of the last 10 s as [when, ms]
+  ring: new Float32Array(300), ri: 0, hist: new Uint32Array(1001), frames: 0, total: 0, over50: 0, over100: 0, recent: [],
+  // what the game said of each frame (`hw.perf`), with the GPU work that followed it
+  // and the hitches since the counts started (the last 500), for a runner (`hwTest.perfLog`)
+  said: [], hitch: null, log: [], origGpu: null,
+  reset() { this.ring.fill(0); this.hist.fill(0); this.frames = 0; this.total = 0; this.over50 = 0; this.over100 = 0; this.recent = []; this.hitch = null; this.log = []; this.prev = 0 },
+  show(on) {
+    if (on === this.on) return
+    this.on = on
+    test.cmds.push(on ? 'perf 1' : 'perf 0')
+    if (on) {
+      if (!this.el) {
+        this.el = document.createElement('div'); this.el.id = 'perf'
+        const c = document.createElement('canvas'); c.id = 'perfg'; this.txt = document.createElement('pre')
+        this.el.append(this.txt, c); document.body.append(this.el)
+        const k = Math.min(2, devicePixelRatio || 1); c.width = 300 * k; c.height = 64 * k
+        this.g = c.getContext('2d'); this.g.scale(k, k)
+      }
+      this.el.style.display = 'block'
+      this.gpu(true)
+      this.reset()
+      this.raf = requestAnimationFrame((t) => this.tick(t))
+    } else {
+      cancelAnimationFrame(this.raf)
+      this.gpu(false)
+      this.said = []
+      if (this.el) this.el.style.display = 'none'
+    }
+  },
+  // counts bytes written to the GPU and buffers made there into the frame the game last told of
+  // (Bevy uploads after the game's frame, in the same callback); put back as they were when down
+  gpu(on) {
+    if (!('gpu' in navigator) || !window.GPUQueue) return
+    const Q = GPUQueue.prototype, D = GPUDevice.prototype
+    if (!on) { if (this.origGpu) { [Q.writeBuffer, Q.writeTexture, D.createBuffer] = this.origGpu; this.origGpu = null } return }
+    if (this.origGpu) return
+    const [wb, wt, cb] = (this.origGpu = [Q.writeBuffer, Q.writeTexture, D.createBuffer])
+    const add = (k, n) => { const s = this.said[this.said.length - 1]; if (s) s[k] += n }
+    const len = (x) => (x && (x.byteLength ?? x.length)) || 0
+    Q.writeBuffer = function (b, off, data, dOff, size) { add('up', size !== undefined ? size * (data.BYTES_PER_ELEMENT || 1) : len(data) - (dOff || 0) * (data.BYTES_PER_ELEMENT || 1)); return wb.apply(this, arguments) }
+    Q.writeTexture = function (dst, data) { add('up', len(data)); return wt.apply(this, arguments) }
+    D.createBuffer = function (d) { add('made', (d && d.size) || 0); return cb.apply(this, arguments) }
+  },
+  // the game's frame (`hw.perf`)
+  told(step, pose, tiles, far) { if (this.on) { this.said.push({ at: performance.now(), step, pose, tiles, far, up: 0, made: 0 }); if (this.said.length > 120) this.said.shift() } },
+  // what the frame from `t0` to `t1` was doing, from what the game said in it
+  cause(ms, t0, t1) {
+    const s = { step: 0, pose: 0, tiles: 0, far: false, up: 0, made: 0, n: 0 }
+    for (const e of this.said) if (e.at >= t0 && e.at < t1) { s.n++; s.step += e.step; s.pose += e.pose; s.tiles += e.tiles; s.far ||= e.far; s.up += e.up; s.made += e.made }
+    const MB = (b) => (b / 1048576).toFixed(b < 10485760 ? 1 : 0)
+    const why = []
+    if (s.far) why.push(`far-map rebuild (posing ${Math.round(s.pose)} ms)`)
+    if (s.tiles) why.push(`${s.tiles} tile${s.tiles > 1 ? 's' : ''} built (${Math.round(s.step)} ms)`)
+    if (s.made >= 32 << 20) why.push(`new GPU buffers ${MB(s.made)} MB`)
+    if (s.up >= 4 << 20) why.push(`GPU upload ${MB(s.up)} MB`)
+    const core = s.step + s.pose
+    if (!why.length) why.push(!s.n ? 'no game frame in it' : core > ms / 2 ? `the game's frame ${Math.round(core)} ms` : `outside the game (its frame ${Math.round(core)} ms): Bevy, the browser or the GPU`)
+    return why.join(' + ')
+  },
+  tick(t) {
+    this.raf = requestAnimationFrame((u) => this.tick(u))
+    // a frame runs from one animation frame in which the game drew to the next: a browser that
+    // calls these faster than it shows frames (the harness's uncapped one) has many between two
+    // of the game's (while the game says nothing, as before it has started, every one counts)
+    const last = this.said[this.said.length - 1]
+    if (last && this.prev && last.at < this.prev && t - last.at < 1000) return
+    const prev = this.prev
+    this.prev = t
+    // (not the first frame, nor a gap while the tab was hidden)
+    if (!prev || t - prev > 5000) return
+    const ms = t - prev
+    this.ring[this.ri] = ms; this.ri = (this.ri + 1) % this.ring.length
+    this.hist[Math.min(1000, Math.floor(ms))]++
+    this.frames++; this.total += ms
+    this.recent.push([t, ms])
+    while (this.recent.length && this.recent[0][0] < t - 10000) this.recent.shift()
+    if (ms > 50) {
+      this.over50++
+      if (ms > 100) this.over100++
+      this.hitch = { ms, at: t, why: this.cause(ms, prev, t) }
+      this.log.push(this.hitch); if (this.log.length > 500) this.log.shift()
+    }
+    while (this.said.length && this.said[0].at < t - 1000) this.said.shift()
+    this.draw(t)
+  },
+  draw(t) {
+    const g = this.g, W = 300, H = 64, top = 100
+    const y = (ms) => H - (Math.min(ms, top) / top) * H
+    g.clearRect(0, 0, W, H)
+    g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 0, W, H)
+    for (let i = 0; i < this.ring.length; i++) {
+      const ms = this.ring[(this.ri + i) % this.ring.length]
+      if (!ms) continue
+      g.fillStyle = ms > 50 ? '#ff4d4d' : ms > 33.4 ? '#ffc94d' : '#7de08d'
+      g.fillRect(i, y(ms), 1, H - y(ms))
+    }
+    for (const [ms, c] of [[33.3, 'rgba(255,201,77,.9)'], [50, 'rgba(255,77,77,.9)']]) { g.fillStyle = c; g.fillRect(0, Math.round(y(ms)), W, 1) }
+    g.fillStyle = '#fff'; g.font = '9px ui-monospace,Menlo,monospace'; g.fillText('50', W - 13, y(50) - 2); g.fillText('33', W - 13, y(33.3) - 2)
+    // the words four times a second
+    if (t - this.shownAt < 250) return
+    this.shownAt = t
+    const now = this.recent.filter(([at]) => at > t - 500)
+    const fpsNow = now.length ? (1000 * now.length) / now.reduce((a, [, ms]) => a + ms, 0) : 0
+    const worst10 = this.recent.reduce((a, [, ms]) => Math.max(a, ms), 0)
+    // the 1% low: the mean of the slowest 1% of frames since the counts started, as a frame rate
+    let want = Math.max(1, Math.floor(this.frames / 100)), n = 0, sum = 0
+    for (let i = 1000; i >= 0 && n < want; i--) { const k = Math.min(this.hist[i], want - n); n += k; sum += k * (i + 0.5) }
+    const f = (x) => (x ? x.toFixed(0) : '-')
+    const h = this.hitch
+    this.txt.textContent = `fps ${f(fpsNow)}  mean ${f(this.frames ? (1000 * this.frames) / this.total : 0)}  1% low ${f(n ? (1000 * n) / sum : 0)}\n` +
+      `worst in 10 s ${worst10.toFixed(0)} ms   >50 ms ${this.over50}  >100 ms ${this.over100}\n` +
+      (h ? `last hitch ${h.ms.toFixed(0)} ms, ${((t - h.at) / 1000).toFixed(0)} s ago:\n${h.why}` : 'no hitch yet')
+  },
+}
+addEventListener('keydown', (e) => {
+  if ((e.code !== 'Backquote' && e.code !== 'IntlBackslash') || e.repeat) return
+  e.preventDefault()
+  if (e.shiftKey && perf.on) perf.reset()
+  else perf.show(!perf.on)
+}, true)
+if (params.get('perf') === '1') perf.show(true)
 
 // ---------------------------------------------------------------- scripted input for automated checks
 const t0 = performance.now()

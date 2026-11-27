@@ -608,6 +608,12 @@ impl Render {
         }
     }
 
+    /// The far map's tile (`far::FAR_TILE` cells square) it was last built round: a change is a
+    /// rebuild (the frame-time overlay's cause, `app/perf.rs`).
+    pub(crate) fn far_tile(&self) -> Option<(i32, i32)> {
+        self.far.tile
+    }
+
     fn cam_near(&self, p: V3) -> bool {
         near_cam(self.cam, p)
     }
