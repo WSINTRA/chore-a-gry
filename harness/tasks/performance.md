@@ -5,6 +5,14 @@ do not clash with `gpu.md`'s GP or `webgpu.md`'s G). Read `gpu.md` first: its qu
 GP18) are in, and its medium and long-term tasks (GP8, GP15, GP16) overlap with some here, which
 say so.
 
+## Decisions (2026-11-27)
+
+- The target on the MacBook Air is a **steady** frame rate with no hitch over 50 ms, not peak fps.
+- The `low` preset keeps the grass tufts.
+- The game always starts on `high`.
+- The host is a Linode 2 GB Debian Nginx VPS (may change).
+- Told-golden re-blesses are OK when intended.
+
 **Why now.** In a smoke test on the MacBook Air, driving fast dropped frames and stuttered. That is
 the headline below, and it is not mainly the draw distance: it is the main thread building the
 map in big lumps as he drives, the worst a third of a second long every 320 m.
@@ -375,7 +383,7 @@ different files and can run in parallel; tasks in one lane go in order.
 
 ### Quick wins (hours each)
 
-- [ ] **PF1 Far map: re-centre with a dead band.** The High Street lies on the far-tile line
+- [x] **PF1 Far map: re-centre with a dead band.** The High Street lies on the far-tile line
   z = −560 and the far map is rebuilt every time a car's lane crosses it. Run:
   `drive.mjs --route centre --kmh 120` (today 18 frames over 200 ms in 60 s, 1% low 3 fps). Code:
   `core/src/render/far.rs` `Far::sync` (keep the tile until the player is a whole tile past its
@@ -383,7 +391,12 @@ different files and can run in parallel; tasks in one lane go in order.
   line does not rebuild. Fixed when: `centre` has at most 4 frames over 200 ms a lap and `garth`
   is unchanged or better; `views` and `new-aerial` shots show no hole at the far map's edge.
   Lane F. Size 2–3 h. Trade-off: none visible.
-- [ ] **PF2 Far map: keep each far cell's ground.** `far_ground_graph` is recomputed for all
+  Done (11-27) with PF2: `far.rs` `far_tile_for` keeps the tile until he is `FAR_SLACK` = 2 cells
+  (160 m) past its edge either way, then centres on the tile he is in (at most 320 m off-centre);
+  `FAR_NEAR` 8 → 10 so every cell that can be loaded is still in the near trees' layer (the
+  `shell_town` told golden's `nodes` moved by one for that). Core tests
+  `render::far::tests`. `views`, `new-aerial` unchanged, no hole.
+- [x] **PF2 Far map: keep each far cell's ground.** `far_ground_graph` is recomputed for all
   2,304 cells at every rebuild: ~210 ms of each 350–430 ms rebuild frame on the Studio (worst ten
   of `drive.mjs --route garth --kmh 120 --profile --pkg ../webgpu/target/prof-pkg`). Code:
   `core/src/render/far.rs` (`Far::cells` keeps a `Parts` of ground per cell beside its `FarCell`,
@@ -391,6 +404,22 @@ different files and can run in parallel; tasks in one lane go in order.
   of that run `far_ground_graph` appears only for the cells new to the square (under 25 ms), and the
   shipped `garth` run's worst frame is under 200 ms. Lane F (PF1 first or together: same function).
   Size 2–3 h. Trade-off: a few MB of memory; the far map looks the same.
+  Done (11-27): `Far::cells` keeps a `Kept` (stand-in and ground) per cell, made when it enters the
+  square; a rebuild only copies them into the layers (`extend`, no identity transform). Shipped
+  build, 120 km/h, same day (load in brackets):
+
+  | Route | Frames over 200 ms | Over 100 ms | Worst ms | 1% low fps | Far-rebuild frame |
+  | --- | --- | --- | --- | --- | --- |
+  | centre, before (8–22) | 19 | 32 | 585 | 3.2 | 350–585 ms, 19 a lap |
+  | centre, after, two runs (10; 14–19) | 3, 3 | 20, 23 | 234, 291 | 8.0, 8.1 | 150–291 ms, ~6 a lap |
+  | garth, before (22) | 6 | 12 | 441 | 7.6 | 356–441 ms |
+  | garth, after, two runs (8–10; 9–14) | 1, 1 | 13, 15 | 255, 224 | 9.9, 10.2 | 150–255 ms |
+
+  Profiled `garth` after (load 27–59): `far_ground_graph` 15 ms in the rebuild frame (the new
+  cells only), the far posing 17–36 ms; a rebuild alone is ~140–150 ms, nearly all of it Bevy
+  (extract ~20–30, mesh upload ~16–24, wgpu and JS glue) for the ~40 MB upload (PF3, PF7, PF10).
+  The worst frames (218–226 ms) are a far rebuild in the same frame as tiles (`world.ensure`
+  ~68 ms, PF4). Not met: the shipped `garth` worst frame under 200 ms (224–255; PF4 and PF7).
 - [ ] **PF3 Size Bevy's mesh slab up front.** The first far rebuild made a 448 MB vertex buffer
   and copied the old into it. Code: `webgpu/src/lib.rs` (insert `MeshAllocatorSettings` with
   `slab_allocator_settings` tuned: try `large_threshold` 16 MB so the far map's meshes get buffers
