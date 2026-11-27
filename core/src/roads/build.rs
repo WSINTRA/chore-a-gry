@@ -663,3 +663,98 @@ fn leaving(e: &Edge, at_b: bool) -> P {
     let s = (e.len * 0.5).min(8.0);
     if at_b { unit(sub(e.at(e.len - s).0, e.pts[e.pts.len() - 1])) } else { unit(sub(e.at(s).0, e.pts[0])) }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn raw(a: P, b: P, class: Class, head: bool) -> Raw {
+        Raw { pts: resample(&[a, b], STEP), class, name: 1, oneway: false, gen: false, head }
+    }
+
+    /// The node nearest a point.
+    fn at(nodes: &[Node], p: P) -> &Node {
+        nodes.iter().min_by(|a, b| dist([a.x, a.z], p).total_cmp(&dist([b.x, b.z], p))).unwrap()
+    }
+
+    /// Two streets crossing: a junction where they cross with the four arms round it clockwise
+    /// from north, each arm cut back into it by the width of the other road; their far ends
+    /// stop. Over a bridge they do not meet (and the one not joined to the other is dropped);
+    /// tagged, the junction is a roundabout.
+    #[test]
+    fn crossing_roads_meet_in_a_junction_unless_bridged() {
+        let roads = [raw([-100.0, 0.0], [100.0, 0.0], Class::Street, false), raw([0.0, -100.0], [0.0, 100.0], Class::Main, false)];
+        let (nodes, edges) = planarize(&roads, &[], &[]);
+        assert_eq!((nodes.len(), edges.len()), (5, 4));
+        let j = at(&nodes, [0.0, 0.0]);
+        assert!(dist([j.x, j.z], [0.0, 0.0]) < 0.5 && j.kind == NodeKind::Plain && j.out.len() == 4);
+        let bearings: Vec<f32> = j.out.iter().map(|(e, b)| bearing(leaving(&edges[*e as usize], *b))).collect();
+        assert!(bearings.windows(2).all(|w| w[0] < w[1]), "arms not in order round the junction: {:?}", bearings);
+        for (e, b) in &j.out {
+            let ed = &edges[*e as usize];
+            assert!((ed.len - 100.0).abs() < 1.0, "an arm {} m long", ed.len);
+            let other = if ed.class == Class::Main { Class::Street } else { Class::Main };
+            let (t, m) = if *b { (ed.tb, ed.mb) } else { (ed.ta, ed.ma) };
+            assert!(m >= other.half() - 0.01 && t > m, "arm of the {:?} cut back {t} (mouth {m})", ed.class);
+            let (far_t, far) = if *b { (ed.ta, ed.a) } else { (ed.tb, ed.b) };
+            assert_eq!((far_t, nodes[far as usize].kind), (0.0, NodeKind::End));
+        }
+        // over a bridge they do not meet, and a road not joined to the rest is dropped
+        let (nodes, edges) = planarize(&roads, &[[0.0, 0.0]], &[]);
+        assert_eq!((nodes.len(), edges.len()), (2, 1), "the bridge's roads meet");
+        assert!(nodes.iter().all(|n| n.kind == NodeKind::End) && (edges[0].len - 200.0).abs() < 1.0);
+        let (nodes, edges) = planarize(&roads, &[], &[([2.0, 1.0], NodeKind::Roundabout, 14.0)]);
+        let j = at(&nodes, [0.0, 0.0]);
+        assert_eq!((j.kind, j.r), (NodeKind::Roundabout, 14.0));
+        assert!(j.out.iter().all(|(e, b)| (if *b { edges[*e as usize].tb } else { edges[*e as usize].ta }) == 14.0));
+    }
+
+    /// A road that stops just short of another joins it (a T), one further off is not joined
+    /// (and is dropped); a dead-end estate road ends in a turning head, a lane in nothing.
+    #[test]
+    fn a_road_ending_near_another_joins_it() {
+        let main = raw([-100.0, 0.0], [100.0, 0.0], Class::Street, false);
+        let (nodes, _) = planarize(&[main.clone(), raw([20.0, 6.0], [20.0, 120.0], Class::Estate, true)], &[], &[]);
+        let t = at(&nodes, [20.0, 0.0]);
+        assert!(t.out.len() == 3 && dist([t.x, t.z], [20.0, 0.0]) < 2.0, "no T: {} arms at ({}, {})", t.out.len(), t.x, t.z);
+        let head = at(&nodes, [20.0, 120.0]);
+        assert_eq!((head.kind, head.r), (NodeKind::Head, 9.0));
+        let (nodes, edges) = planarize(&[main.clone(), raw([20.0, 20.0], [20.0, 120.0], Class::Lane, true)], &[], &[]);
+        assert_eq!((nodes.len(), edges.len()), (2, 1), "a road 20 m off was joined");
+        assert_eq!(edges[0].class, Class::Street);
+        let (nodes, _) = planarize(&[main, raw([20.0, 6.0], [20.0, 120.0], Class::Lane, true)], &[], &[]);
+        assert_eq!(at(&nodes, [20.0, 120.0]).kind, NodeKind::End);
+    }
+
+    /// What the generators ask the roads drawn so far: how near a road is, what a ray meets and
+    /// at what angle, where a generated road may go; and a generated road is cut at a barrier,
+    /// kept out of an area, and run on to join a road ahead of its free end.
+    #[test]
+    fn the_context_answers_what_is_near_and_cuts_generated_roads() {
+        let mut ctx = Ctx::new();
+        assert_eq!((ctx.name("A Street"), ctx.name("B Road"), ctx.name("A Street")), (1, 2, 1));
+        ctx.add(raw([-100.0, 0.0], [100.0, 0.0], Class::Street, false));
+        ctx.add(raw([60.0, -100.0], [60.0, 100.0], Class::Main, false));
+        assert!((ctx.near([0.0, 7.0], 30.0) - 7.0).abs() < 0.01);
+        assert_eq!(ctx.near([0.0, 50.0], 30.0), 30.0);
+        assert!((ctx.near_upto([55.0, 50.0], 30.0, 1) - 30.0).abs() < 0.01, "near_upto counted a later road");
+        assert!((ctx.clear_of_roads([0.0, 20.0], 40.0) - (20.0 - Class::Street.corridor())).abs() < 0.01);
+        let (t, sin, class) = ctx.ray([0.0, 30.0], unit([1.0, -1.0]), 100.0).unwrap();
+        assert!((t - 30.0 * 2f32.sqrt()).abs() < 0.1 && (sin - 0.5f32.sqrt()).abs() < 0.01 && class == Class::Street, "{t} {sin} {class:?}");
+        assert!(ctx.ray([0.0, 30.0], [0.0, 1.0], 100.0).is_none());
+        // a railway with 10 m kept clear, and a park
+        ctx.barrier(&[[-100.0, 40.0], [100.0, 40.0]], 10.0);
+        let park = vec![[-80.0, 60.0], [-40.0, 60.0], [-40.0, 100.0], [-80.0, 100.0]];
+        ctx.keep_out.push((park.clone(), bbox(&park)));
+        assert!(!ctx.open([0.0, 45.0]) && ctx.open([0.0, 55.0]) && !ctx.open([-60.0, 80.0]) && ctx.open([-20.0, 80.0]));
+        let n = ctx.raws.len();
+        // across the railway: cut in two either side of it; the piece south of it runs on south
+        // to the street, the piece north of it (too short) is dropped
+        ctx.add_gen(Raw { gen: true, ..raw([20.0, 10.0], [20.0, 60.0], Class::Estate, false) }, 12.0, 30.0);
+        let made = &ctx.raws[n..];
+        assert_eq!(made.len(), 1, "{} pieces", made.len());
+        let (first, last) = (made[0].pts[0], *made[0].pts.last().unwrap());
+        assert!(first[1] < 1.0 && first[1] > -2.0 && last[1] < 30.0 + 1e-3, "{:?} .. {:?}", first, last);
+        assert!(made[0].pts.iter().all(|p| ctx.open(*p)));
+    }
+}

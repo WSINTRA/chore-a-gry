@@ -135,3 +135,69 @@ impl Rng {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Angles come back into -PI..PI the same both ways, and a turn between two goes the short
+    /// way round; smoothstep runs from 0 to 1 and never back.
+    #[test]
+    fn angles_wrap_and_turn_the_short_way() {
+        for k in -400..400 {
+            let a = k as f32 * 0.137;
+            let (w, e) = (wrap_angle(a), wrap_angle_euclid(a));
+            assert!((-PI..=PI).contains(&w) && (-PI..=PI).contains(&e), "{a}: {w} {e}");
+            assert!(((w - a) / TAU - ((w - a) / TAU).round()).abs() < 1e-4, "{a} wrapped to {w}, not a whole turn away");
+            assert!((w - e).abs() < 1e-3 || (w.abs() - PI).abs() < 1e-3, "{a}: {w} against {e}");
+        }
+        assert!((lerp_angle(3.0, -3.0, 0.5) - (3.0 + (TAU - 6.0) / 2.0)).abs() < 1e-5, "went the long way");
+        assert_eq!(lerp_angle(1.0, 2.0, 2.0), 2.0);
+        let mut last = 0.0;
+        for k in 0..=100 {
+            let s = smooth(k as f32 / 10.0, 2.0, 8.0);
+            assert!(s >= last && (0.0..=1.0).contains(&s));
+            last = s;
+        }
+        assert_eq!((smooth(2.0, 2.0, 8.0), smooth(8.0, 2.0, 8.0), smooth01(0.5)), (0.0, 1.0, 0.5));
+        assert_eq!(mix3([0.0, 1.0, 2.0], [2.0, 1.0, 0.0], 0.25), [0.5, 1.0, 1.5]);
+        assert_eq!(mix(v3(0.0, 0.0, 0.0), v3(4.0, 8.0, -4.0), 0.5), v3(2.0, 4.0, -2.0));
+        assert!((rot_y(PI / 2.0) * v3(1.0, 0.0, 0.0) - v3(0.0, 0.0, -1.0)).norm() < 1e-6);
+        assert!((rot_x(PI / 2.0) * v3(0.0, 1.0, 0.0) - v3(0.0, 0.0, 1.0)).norm() < 1e-6);
+        assert!((rot_z(PI / 2.0) * v3(1.0, 0.0, 0.0) - v3(0.0, 1.0, 0.0)).norm() < 1e-6);
+    }
+
+    /// The hashes and the dice: the same every time from the same input, spread evenly over
+    /// their range, and different for different inputs; named and keyed streams their own.
+    #[test]
+    fn hashes_and_dice_are_repeatable_and_even() {
+        assert_eq!(hash(3, -7, 11), hash(3, -7, 11));
+        assert_ne!(hash(3, -7, 11), hash(-7, 3, 11));
+        assert_ne!(hash(3, -7, 11), hash(3, -7, 12));
+        let mut bins = [0u32; 10];
+        for k in 0..20000u32 {
+            let (a, b) = (hash_n(k), hash_xz(k as f32 * 0.37, -(k as f32) * 0.11, 5));
+            assert!((0.0..1.0).contains(&a) && (0.0..=1.0).contains(&b));
+            bins[(a * 10.0) as usize] += 1;
+        }
+        assert!(bins.iter().all(|n| (1700..2300).contains(n)), "hash_n is lumpy: {:?}", bins);
+        assert_eq!(hash_xz(1.0, 2.0, 3), hash_xz(1.01, 2.01, 3), "a sixteenth of a metre apart");
+        let mut r = Rng(99);
+        let draws: Vec<f32> = (0..20000).map(|_| r.f()).collect();
+        assert!(draws.iter().all(|x| (0.0..1.0).contains(x)));
+        let mean = draws.iter().sum::<f32>() / draws.len() as f32;
+        assert!((mean - 0.5).abs() < 0.01, "mean {mean}");
+        assert_eq!(Rng(99).f(), draws[0]);
+        let mut r = Rng(5);
+        let idx: Vec<usize> = (0..3000).map(|_| r.idx(3)).collect();
+        assert!((0..3).all(|i| idx.iter().filter(|x| **x == i).count() > 850));
+        assert_eq!(Rng(5).idx(0), 0);
+        let signs = (0..1000).map(|_| r.sign()).sum::<f32>();
+        assert!(signs.abs() < 120.0 && (0..1000).all(|_| (2.0..3.0).contains(&r.range(2.0, 3.0))));
+        assert!((0..1000).filter(|_| r.chance(0.25)).count().abs_diff(250) < 50);
+        assert_eq!(Rng::named(1, "traffic").f(), Rng::named(1, "traffic").f());
+        assert_ne!(Rng::named(1, "traffic").f(), Rng::named(1, "police").f());
+        assert_ne!(Rng::keyed(1, 2, 3, 4).f(), Rng::keyed(1, 2, 4, 4).f());
+        assert_eq!(Rng::keyed(1, 2, 3, 4).f(), Rng::keyed(1, 2, 3, 4).f());
+    }
+}

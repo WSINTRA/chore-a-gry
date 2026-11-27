@@ -297,3 +297,79 @@ pub fn windbreak_parts(color: u32) -> Parts {
     }
     p
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// (min, max) of a mesh's points along an axis.
+    fn extent(g: &Geo, k: usize) -> (f32, f32) {
+        g.v.iter().fold((f32::MAX, f32::MIN), |(a, b), v| (a.min(v.position[k]), b.max(v.position[k])))
+    }
+
+    /// The skeleton: each joint once, the left side the mirror of the right, the knee a thigh
+    /// below the hip, the elbow an upper arm below the shoulder, the hand a forearm below that,
+    /// the neck over the shoulders.
+    #[test]
+    fn the_rest_skeleton_is_a_mirrored_chain_of_its_lengths() {
+        let j = rest_joints();
+        let get = |n: &str| j.iter().find(|x| x.0 == n).unwrap_or_else(|| panic!("no joint {n}")).1;
+        let mut names: Vec<&str> = j.iter().map(|x| x.0).collect();
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), j.len());
+        for part in ["thigh", "shin", "upper", "fore"] {
+            let (l, r) = (get(&format!("{part}_l")), get(&format!("{part}_r")));
+            assert_eq!([l[0], l[1], l[2]], [-r[0], r[1], r[2]], "{part}");
+            assert!(l[0] > 0.0, "{part}: +x is the left");
+        }
+        let near = |a: f32, b: f32| (a - b).abs() < 1e-5;
+        assert!(near(get("thigh_l")[1] - get("shin_l")[1], KNEE));
+        assert!(near(get("upper_r")[1] - get("fore_r")[1], ELBOW));
+        assert!(near(get("fore_r")[1] - get("hand_r")[1], HAND));
+        assert!(get("head")[1] > get("upper_l")[1] && get("upper_l")[1] > get("thigh_l")[1]);
+        // a figure stands on its soles: the hip is a thigh and a shin-and-foot up
+        assert!(near(HIP_Y, KNEE + FOOT));
+    }
+
+    /// Each weapon is its own shape held at the palm, its barrel forward along -y and its top up
+    /// +z, the pistol shortest, the SMG next, the long guns longest; the left hand's place on it is on it.
+    #[test]
+    fn the_weapons_lie_along_the_forearm_and_the_fore_hand_is_on_them() {
+        let len: Vec<f32> = (0..WEAPON_SHAPES)
+            .map(|w| {
+                let g = weapon_geo(w);
+                assert!(!g.v.is_empty() && g.t.len() * 3 >= g.v.len() / 2, "weapon {w} has no mesh");
+                let (y, z) = (extent(&g, 1), extent(&g, 2));
+                assert!(y.0 < -0.12, "weapon {w}: nothing forward of the hand");
+                assert!(z.1 > 0.04, "weapon {w}: nothing over the hand");
+                assert!(g.v.iter().any(|v| v.position.norm() < 0.06), "weapon {w}: no grip at the palm");
+                let (d, _) = weapon_fore_hand(w);
+                assert!(-d >= y.0 && -d <= y.1, "weapon {w}: the left hand {d} m forward is off it ({:?})", y);
+                y.1 - y.0
+            })
+            .collect();
+        assert!(len[0] < len[1] && len[1] < len[2] && len[1] < len[3], "lengths {:?}", len);
+        assert_eq!(weapon_fore_hand(0), (0.0, 0.0));
+        for (n, g) in [("receiver", receiver_geo()), ("tab", tab_geo()), ("ember", ember_geo()), ("lighter", lighter_geo()), ("flame", flame_geo())] {
+            assert!(!g.v.is_empty(), "{n} is empty");
+        }
+    }
+
+    /// The scene props built in code stand on the ground at their size: the windbreak 3 m of
+    /// poles, its panels in the colour asked for.
+    #[test]
+    fn the_props_built_in_code_stand_on_the_ground() {
+        for (n, p) in [("brazier", brazier_parts()), ("butt", butt_parts()), ("patrin", patrin_parts()), ("campfire", campfire_parts()), ("windbreak", windbreak_parts(0x2050a0))] {
+            let g = &p.solid;
+            assert!(!g.v.is_empty(), "{n} is empty");
+            let y = extent(g, 1);
+            assert!(y.0 > -0.05 && y.0 < 0.1 && y.1 < 2.0, "{n} stands from {} to {}", y.0, y.1);
+        }
+        let wb = windbreak_parts(0x2050a0).solid;
+        let x = extent(&wb, 0);
+        assert!((x.0 + 1.53).abs() < 0.05 && (x.1 - 1.53).abs() < 0.05, "{:?}", x);
+        let uvs = |c: u32| windbreak_parts(c).solid.v.iter().map(|v| (v.tex_coord.x * 1e4) as i64).collect::<Vec<_>>();
+        assert_ne!(uvs(0x2050a0), uvs(0xa02020));
+    }
+}
