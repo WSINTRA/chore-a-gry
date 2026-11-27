@@ -17,6 +17,7 @@ const SHELL: &[(&str, &[&str])] = &[
     ("shell_pops", &["pops", "pop_last", "people_pops"]),
     ("shell_faces", &["mouth", "mouth_other", "lips", "lips_other"]),
     ("shell_ground", &["ground_rescues", "ground_rescue", "far_gap", "cam_ground", "hoof_sink"]),
+    ("shell_blend", &["snap_max", "snap_joint", "snap_over", "snap_frames", "snap_now", "snap_npc", "snap_npc_joint", "snap_npc_over", "blends", "blend_cause", "blend_held"]),
     (
         "shell_animals",
         &[

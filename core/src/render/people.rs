@@ -81,6 +81,40 @@ pub(super) struct HumanGfx {
     pub(super) was: (u8, f32),
     /// The tab, the lighter and its flame of the gesture `tab` (`gesture::tab`): Ladjo has them.
     pub(super) tab: Option<TabGfx>,
+    /// The joints as the blending sees them (`blend.rs`), the inertial blend that takes out what
+    /// jumps between frames, and the snap measure.
+    pub(super) joints: Vec<blend::Joint>,
+    pub(super) inertia: blend::Inertia,
+    pub(super) meter: blend::SnapMeter,
+    /// The rates of the smoothed speed, aim and gesture (critically damped: `blend::spring`).
+    pub(super) rates: [f32; 3],
+    /// STEALTH: into the crouch and out of it (`Gait::sneak` is where he wants to be), eased with
+    /// a settle; the legs lead, the trunk and then the arms follow.
+    pub(super) crouch: blend::Tween,
+    /// Sitting down and getting up (`seat_fade`): how far, and the pose sat in.
+    pub(super) seated: blend::Tween,
+    pub(super) seat_was: u8,
+    /// A blend the posing asks for this frame whatever the joints do (`blend::Settle::force`).
+    pub(super) interrupt: bool,
+    /// A gun drawn (1) or put away (0): the right hand goes to the hip and back meanwhile, the
+    /// gun shown from half way (`None` before the first pose: as he is).
+    pub(super) draw: Option<blend::Tween>,
+    /// Which way the figure is drawn facing on foot (`turn_follow`): that heading, how fast it is
+    /// closing on the one asked for, where he stood and the clock then.
+    pub(super) yaw: Option<(f32, f32, V3, f32)>,
+    /// BOXING HOOK: the fighter's hands as drawn (`guard_follow`).
+    pub(super) guard: Option<GuardFollow>,
+}
+
+/// The hands of a fighter's guard as drawn: where (left, right, in his own space) and how much,
+/// each with its rate, and the clock then (`guard_follow`).
+#[derive(Clone, Copy)]
+pub(super) struct GuardFollow {
+    at: [V3; 2],
+    w: [f32; 2],
+    at_v: [V3; 2],
+    w_v: [f32; 2],
+    t: f32,
 }
 
 /// The things of the gesture `tab` (`models::tab_geo` and the rest): the tab in his right hand
@@ -376,7 +410,47 @@ pub(super) fn build_human(scene: &mut Scene, hs: &HumanSurf, scale: f32) -> Huma
     });
     // (the tab is Ladjo's, as the telephone receiver is: whoever has that has this)
     let tab = if hs.guns.iter().any(|(w, _)| *w == crate::models::RECEIVER) { tab_gfx(scene, head, hand, fingers[0].as_ref().and_then(|f| f.hand)) } else { None };
-    HumanGfx { root, body, leg, shin, arm, fore, gun, guns, head, hand, skin, scale, speed: 0.0, aim: 0.0, look: (0.0, 0.0), face, fingers, trunk, hunch: 1.0, carry: None, nod: (99.0, 0.0), act: -1.0, was: (0, 0.0), tab }
+    HumanGfx { root, body, leg, shin, arm, fore, gun, guns, head, hand, skin, scale, speed: 0.0, aim: 0.0, look: (0.0, 0.0), face, fingers, trunk, hunch: 1.0, carry: None, nod: (99.0, 0.0), act: -1.0, was: (0, 0.0), tab, joints: vec![], inertia: Default::default(), meter: Default::default(), rates: [0.0; 3], crouch: Default::default(), seated: Default::default(), seat_was: 0, interrupt: false, draw: None, yaw: None, guard: None }.with_joints()
+}
+
+impl HumanGfx {
+    /// Lists the figure's joints for the blending (`blend::Joint`): the root, the pelvis, the
+    /// back, the legs and feet, the collarbones and arms, the hand and the head.
+    fn with_joints(mut self) -> Self {
+        use blend::{Joint, Mask};
+        let mut j = vec![];
+        let mut add = |h: H, group: Mask, name: &'static str, major: bool, on_root: bool| j.push(Joint { h, group, name, major, on_root });
+        add(self.root, Mask::ROOT, "root", true, false);
+        add(self.body, Mask::LOWER, "pelvis", true, true);
+        const SIDE: [[&str; 6]; 2] = [["thigh_l", "shin_l", "foot_l", "toe_l", "upper_l", "fore_l"], ["thigh_r", "shin_r", "foot_r", "toe_r", "upper_r", "fore_r"]];
+        for k in 0..2 {
+            add(self.leg[k], Mask::LOWER, SIDE[k][0], true, true);
+            add(self.shin[k], Mask::LOWER, SIDE[k][1], true, false);
+            add(self.arm[k], Mask::UPPER, SIDE[k][4], true, true);
+            add(self.fore[k], Mask::UPPER, SIDE[k][5], true, false);
+        }
+        if let Some(t) = &self.trunk {
+            for (k, name) in BACK.iter().enumerate() {
+                add(t.back[k], Mask::UPPER, name, true, false);
+            }
+            for k in 0..2 {
+                add(t.foot[k], Mask::LOWER, SIDE[k][2], false, false);
+                add(t.toe[k], Mask::LOWER, SIDE[k][3], false, false);
+                add(t.clav[k], Mask::UPPER, ["clav_l", "clav_r"][k], false, false);
+            }
+        }
+        add(self.gun, Mask::UPPER, "wrist_r", false, false);
+        if let Some(h) = self.head {
+            add(h, Mask::HEAD, "head", true, false);
+        }
+        self.joints = j;
+        self
+    }
+
+    /// Measures this frame's pose for the snap measure (`blend::SnapMeter`).
+    pub(super) fn measure(&mut self, scene: &Scene, now: f32, dt: f32, fast: blend::Mask) -> (f32, &'static str) {
+        self.meter.measure(scene, &self.joints, now, dt, fast)
+    }
 }
 
 /// Finds skeleton v2's bones among a skinned figure's, and hangs the head from the chest (at the
@@ -523,6 +597,9 @@ pub(super) struct Gait {
     pub(super) floor: Option<Floor>,
     /// Each thigh turned out to its side, radians (astride a bike: `render/motos.rs`).
     pub(super) splay: f32,
+    /// The joints moving fast on purpose this frame (a punch, a roll): the blending leaves them
+    /// sharp (`blend::Settle::fast`).
+    pub(super) fast: blend::Mask,
     /// MOTO HOOK: each leg (left, right) set outright, (thigh forward, knee bend, thigh turned
     /// out towards +x), taken over the rest by the weight given: getting on and off a bike, a
     /// foot put down off its peg (`render/motos.rs`).
@@ -560,14 +637,14 @@ pub(super) fn floor_gait(f: &crate::ragdoll::fall::Fall, left: f32, t: f32) -> G
 impl Gait {
     /// Standing or walking on the ground.
     pub(super) fn on_foot(x: f32, y: f32, z: f32, heading: f32, phase: f32, speed: f32) -> Gait {
-        Gait { x, y, z, heading, phase, speed, aiming: false, elev: 0.0, armed: false, dead: false, look: (0.0, 0.0), t: 0.0, sit: [0.0; 2], seat: 0.0, rise: 0.0, duck: 0.0, hands: None, weapon: 0, drive: 0.0, shrink: 1.0, frame: None, sit_legs: (1.36, 1.28), perf: Default::default(), grip: [crate::gesture::H_RELAXED; 2], near: false, boxing: None, sneak: 0.0, floor: None, splay: 0.0, legs: None }
+        Gait { x, y, z, heading, phase, speed, aiming: false, elev: 0.0, armed: false, dead: false, look: (0.0, 0.0), t: 0.0, sit: [0.0; 2], seat: 0.0, rise: 0.0, duck: 0.0, hands: None, weapon: 0, drive: 0.0, shrink: 1.0, frame: None, sit_legs: (1.36, 1.28), perf: Default::default(), grip: [crate::gesture::H_RELAXED; 2], near: false, boxing: None, sneak: 0.0, floor: None, splay: 0.0, legs: None, fast: blend::Mask::NONE }
     }
 }
 
 /// How somebody at a place holds themselves when they are still (`crowd.rs`, `Human::pose`):
 /// sat on a bench, legs folded and hips at seat height. (Leaning has no pose of its own yet:
 /// they stand with their back to the wall.)
-pub(super) fn stay_pose(g: &mut Gait, h: &crate::sim::Human, perf: crate::gesture::Perform) {
+pub(super) fn stay_pose(g: &mut Gait, fig: &mut HumanGfx, h: &crate::sim::Human, perf: crate::gesture::Perform, dt: f32) {
     g.perf = perf;
     // STORY HOOK: what a story scene's people do with their hands (`story::data::GESTURES`;
     // `gesture.rs` turns it into hands, head and shoulders in `pose_human`)
@@ -575,22 +652,48 @@ pub(super) fn stay_pose(g: &mut Gait, h: &crate::sim::Human, perf: crate::gestur
         g.perf.gesture = h.gesture;
     }
     if h.speed < 0.1 && !h.dead {
-        seat_pose(g, h.pose);
+        seat_fade(g, fig, h.pose, dt);
     } else {
         g.perf.gesture = 0;
+        seat_fade(g, fig, 0, dt);
     }
 }
 
 /// Sits a figure that is still in one of `gesture::POSES` (a bench, a step, a bale, a trap's seat).
 pub(super) fn seat_pose(g: &mut Gait, pose: u8) {
-    if let Some((hip, legs, lean, hands)) = crate::gesture::seat(pose) {
-        g.sit = [1.0, 1.0];
+    seat_pose_w(g, pose, 1.0);
+}
+
+/// `seat_pose` taken `w` of the way (0: stood, 1: sat).
+pub(super) fn seat_pose_w(g: &mut Gait, pose: u8, w: f32) {
+    if let Some((hip, legs, lean, hands)) = crate::gesture::seat(pose).filter(|_| w > 1e-3) {
+        g.sit = [w, w];
         g.seat = hip;
         g.sit_legs = legs;
-        g.duck += lean;
+        g.duck += lean * w;
         // (a drinker sat at a table keeps the pint in hand, `gesture::PINT`)
         if g.hands.is_none() && !crate::gesture::holds_pint(g.perf.gesture) {
-            g.hands = Some((hands, [0.75, 0.75]));
+            g.hands = Some((hands, [0.75 * w, 0.75 * w]));
+        }
+    }
+}
+
+/// Sits a figure down into `pose` (one of `gesture::POSES`; 0 or another that is no seat: up
+/// again) over about half a second rather than at once: the hips lowered and the legs folded
+/// together, eased, the chest coming forward over the knees on the way down and up.
+pub(super) fn seat_fade(gait: &mut Gait, g: &mut HumanGfx, pose: u8, dt: f32) {
+    let sits = crate::gesture::seat(pose).is_some();
+    if sits {
+        g.seat_was = pose;
+    }
+    let down = sits && g.seated.target() < 0.5;
+    let (dur, e) = if sits || down { (0.6, blend::Ease::InOut) } else { (0.5, blend::Ease::InOut) };
+    let w = g.seated.go(if sits { 1.0 } else { 0.0 }, dur, 1.0, e, dt);
+    if w > 1e-3 {
+        seat_pose_w(gait, g.seat_was, w);
+        // (the weight over the feet: forward as the hips go back and down, and as they come up)
+        if g.seated.busy() {
+            gait.duck += 0.28 * (g.seated.progress() * PI).sin();
         }
     }
 }
@@ -730,6 +833,11 @@ struct Motion {
     p_yaw: f32,
     p_roll: f32,
     sway: f32,
+    /// (STEALTH) how far into the crouch the legs, the trunk and the arms are (`HumanGfx::crouch`):
+    /// the legs lead and the rest follow; below 0 the push up out of it.
+    sn_legs: f32,
+    sn_trunk: f32,
+    sn_arms: f32,
 }
 
 /// The trunk as posed (`pose_trunk`): the body's frame, the chest's (that the head, the shoulders
@@ -743,13 +851,100 @@ struct Torso {
     head_ref: UnitQuaternion<f32>,
 }
 
+/// Poses a figure for this frame (`pose_figure`), then takes out whatever jumped since the last
+/// (`settle_figure`). Posing that lays more over the figure after this (`moves::pose`) calls the
+/// two itself, settling last.
 pub(super) fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32) {
+    pose_figure(scene, g, p, dt);
+    settle_figure(scene, g, p, dt);
+}
+
+/// The inertial blend over a figure's pose as posed this frame (`blend::Inertia`), and its
+/// skin's joints placed again if it moved anything.
+pub(super) fn settle_figure(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32) {
+    let s = blend::Settle { now: p.t, dt, fast: p.fast, force: std::mem::take(&mut g.interrupt), frame: p.frame };
+    g.inertia.settle(scene, &g.joints, g.root, s);
+    if g.inertia.blending() {
+        pose_helpers(scene, g);
+    }
+}
+
+/// A figure on foot turns to a new heading over a moment rather than in a frame (the simulation
+/// may turn him round at once: to where he aims, to a key pressed the other way, at a corner of
+/// a path): the heading he is drawn with follows the one asked for on a critically damped spring.
+/// Not in a vehicle, on the floor or dead, nor after a jump to somewhere else.
+pub(super) fn turn_follow(g: &mut HumanGfx, gait: &mut Gait, dt: f32) {
+    if gait.frame.is_some() || gait.floor.is_some() || gait.dead || dt <= 0.0 {
+        g.yaw = None;
+        return;
+    }
+    let at = v3(gait.x, gait.y, gait.z);
+    let (mut off, mut rate) = match g.yaw {
+        // (what is off is taken from the heading asked for now, which may have moved on)
+        Some((drawn, rate, was, t)) if (at - was).norm() < 1.2 && gait.t > t && gait.t - t < dt * 2.5 + 1e-3 => (crate::math::wrap_angle_euclid(drawn - gait.heading), rate),
+        _ => (0.0, 0.0),
+    };
+    blend::spring(&mut off, &mut rate, 0.0, 15.0, dt);
+    gait.heading += off;
+    g.yaw = Some((gait.heading, rate, at, gait.t));
+}
+
+/// BOXING HOOK: a fighter's hands follow the guard on critically damped springs rather than as
+/// fast as the stance changes (squaring up, standing down, back to the guard after a punch, the
+/// guard let go when the fight is over); a punch, a slip or a blow taken (`Gait::fast`) is drawn
+/// as it is. Only where nothing else holds his hands.
+pub(super) fn guard_follow(g: &mut HumanGfx, gait: &mut Gait, dt: f32) {
+    const OMEGA: f32 = 18.0;
+    let st = g.guard.filter(|s| gait.t > s.t && gait.t - s.t < dt * 2.5 + 1e-3);
+    let want = match (gait.boxing.is_some(), gait.hands, st) {
+        (true, Some(h), _) => h,
+        // let go: the hands down from where they were
+        (false, None, Some(s)) if s.w[0].max(s.w[1]) > 0.01 => (s.at, [0.0; 2]),
+        _ => {
+            g.guard = None;
+            return;
+        }
+    };
+    let mut s = st.unwrap_or(GuardFollow { at: want.0, w: [0.0; 2], at_v: [V3::zeros(); 2], w_v: [0.0; 2], t: gait.t });
+    if gait.fast.has(blend::Mask::UPPER) {
+        s = GuardFollow { at: want.0, w: want.1, at_v: [V3::zeros(); 2], w_v: [0.0; 2], t: gait.t };
+    } else {
+        for k in 0..2 {
+            for a in 0..3 {
+                blend::spring(&mut s.at[k][a], &mut s.at_v[k][a], want.0[k][a], OMEGA, dt);
+            }
+            blend::spring(&mut s.w[k], &mut s.w_v[k], want.1[k], OMEGA, dt);
+            s.w[k] = s.w[k].clamp(0.0, 1.0);
+        }
+    }
+    s.t = gait.t;
+    g.guard = Some(s);
+    gait.hands = Some((s.at, s.w));
+}
+
+/// The figure out of a ragdoll's pose this frame: the next frame stood blends out of it.
+pub(super) fn ragdoll_drawn(scene: &Scene, g: &mut HumanGfx, now: f32) {
+    g.inertia.after_ragdoll(scene, &g.joints, now);
+}
+
+/// Where the ankle is ahead of the hip for a thigh `th` forward and a knee bent `kn`, metres.
+fn ankle_ahead(th: f32, kn: f32) -> f32 {
+    KNEE * th.sin() + FOOT * (th - kn).sin()
+}
+
+/// How far the crouch bends the thighs forward and the knees, all the way down.
+const CROUCH_THIGH: f32 = 0.75;
+const CROUCH_KNEE: f32 = 1.35;
+
+/// Poses a figure for this frame, as the gait says, before any blending.
+pub(super) fn pose_figure(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32) {
     let id = UnitQuaternion::identity();
-    // ease in and out of walking and aiming so poses never snap
-    let k = (dt * 12.0).min(1.0);
-    g.speed += (p.speed - g.speed) * k;
-    g.aim += ((if p.aiming && !p.dead { 1.0 } else { 0.0 }) - g.aim) * (dt * 16.0).min(1.0);
-    let sp = if p.dead { 0.0 } else { g.speed };
+    // ease in and out of walking and aiming so poses never snap (critically damped: no kink in
+    // how fast a walk or the arms come up as they start)
+    blend::spring(&mut g.speed, &mut g.rates[0], p.speed, 13.0, dt);
+    blend::spring(&mut g.aim, &mut g.rates[1], if p.aiming && !p.dead { 1.0 } else { 0.0 }, 22.0, dt);
+    g.aim = g.aim.clamp(0.0, 1.0);
+    let sp = if p.dead { 0.0 } else { g.speed.max(0.0) };
     let aim = g.aim;
     let walk = (sp / 1.0).min(1.0);
     let run = {
@@ -783,15 +978,29 @@ pub(super) fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32)
     } else {
         still
     };
-    g.act = if g.act < 0.0 { want } else { g.act + (want - g.act) * (dt * 7.0).min(1.0) };
+    if g.act < 0.0 {
+        g.act = want;
+    } else {
+        blend::spring(&mut g.act, &mut g.rates[2], want, 10.0, dt);
+        g.act = g.act.clamp(0.0, 1.0);
+    }
     let act = (g.was.0 > 0 && g.act > 1e-3).then(|| crate::gesture::body(g.was.0, g.was.1, p.t, sat > 0.5).scaled(g.act)).unwrap_or_default();
     // the tab's things (and the hands it wants) go with the gesture itself
     let tab = act.tab.filter(|_| matches!(p.perf.gesture, crate::gesture::TAB | crate::gesture::KINDLE) && !p.dead);
     let (roll, breath, chest) = if p.near { crate::gesture::idle(p.t) } else { (0.0, 0.0, 0.0) };
     let roll = roll * still * (1.0 - sat);
 
+    // STEALTH: into the crouch over about a third of a second, the knees and hips first, the
+    // chest coming forward over them a little after and the arms in last, overshooting a touch
+    // and settling; out of it a little quicker, with a push up past standing before he settles
+    let (dur, e) = if p.sneak > g.crouch.target() || p.sneak > 0.5 { (0.36, blend::Ease::Settle(0.07)) } else { (0.3, blend::Ease::Settle(0.08)) };
+    g.crouch.go(p.sneak.clamp(0.0, 1.0), dur, 1.0, e, dt);
+    let (sn_legs, sn_trunk, sn_arms) = (g.crouch.value(), g.crouch.lag(0.12).max(-0.05), g.crouch.lag(0.22).max(0.0));
+    let push = (-sn_legs).max(0.0);
+    let sn_legs = sn_legs.max(0.0);
+
     // torso: leans into the run, shoulders counter-rotate against the hips
-    let lean = 0.035 * walk + 0.20 * run + 0.03 * aim + p.duck + act.lean + chest * still + p.boxing.map_or(0.0, |b| b.lean) + p.sneak * 0.42;
+    let lean = 0.035 * walk + 0.20 * run + 0.03 * aim + p.duck + act.lean + chest * still + p.boxing.map_or(0.0, |b| b.lean) + sn_trunk * 0.42;
     let twist = (0.07 * walk + 0.08 * run) * ph.sin() * (1.0 - aim) + p.boxing.map_or(0.0, |b| b.twist);
     // (BOXING HOOK: a slip or a hit tips the chest to one side)
     let side = p.boxing.map_or(0.0, |b| b.side);
@@ -801,7 +1010,7 @@ pub(super) fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32)
     // shoulders against it; stood still the weight sits on one leg (`gesture::idle` says which, and
     // when it goes over), that hip up, the other knee easy. Without those bones none of this is done
     let v2 = g.trunk.is_some() && !p.dead;
-    let stride = if v2 { walk * (1.0 - sat) * (1.0 - p.sneak.min(1.0)) } else { 0.0 };
+    let stride = if v2 { walk * (1.0 - sat) * (1.0 - sn_legs.min(1.0)) } else { 0.0 };
     // > 0 while the left leg swings through
     let swing_l = (ph + 0.4).cos();
     // > 0 with the weight on the left foot
@@ -809,14 +1018,24 @@ pub(super) fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32)
     let p_yaw = -0.09 * stride * ph.sin();
     let p_roll = -0.065 * stride * (1.0 - 0.5 * run) * swing_l + 0.055 * stand;
     let sway = -0.022 * stride * (1.0 - 0.6 * run) * swing_l + 0.03 * stand;
-    let m = Motion { walk, run, amp, knee_swing, ph, aim, bx_crouch, bx_stance, still, breath, roll, lean, twist, side, v2, stride, stand, p_yaw, p_roll, sway };
+    let m = Motion { walk, run, amp, knee_swing, ph, aim, bx_crouch, bx_stance, still, breath, roll, lean, twist, side, v2, stride, stand, p_yaw, p_roll, sway, sn_legs, sn_trunk, sn_arms };
 
     let (legs, feet, splay, low) = leg_angles(g, p, &m, &act);
     let size = g.scale * p.shrink;
     let lift = (-(HIP_Y + low) + run * 0.07 * ph.sin().powi(2)) * size;
-    let lift = lift + (p.seat - HIP_Y * size - lift) * sat + p.rise + act.rise;
-    // (an action moves him on: up a step)
-    let (fx, fz) = (p.heading.sin() * act.fwd, p.heading.cos() * act.fwd);
+    let lift = lift + (p.seat - HIP_Y * size - lift) * sat + p.rise + act.rise + push * 0.45 * size;
+    // (an action moves him on: up a step; STEALTH: the hips go back as he crouches, so that his
+    // feet stay where they are)
+    let plant = if sn_legs > 0.0 {
+        let d: f32 = legs.iter().map(|&(th, kn)| ankle_ahead(th, kn) - ankle_ahead(th - CROUCH_THIGH * sn_legs, kn - CROUCH_KNEE * sn_legs)).sum::<f32>() * 0.5;
+        // (not as far as a leg is set outright: `Gait::legs`)
+        let kept = 1.0 - p.legs.map_or(0.0, |(_, w)| (w[0] + w[1]) * 0.5);
+        d * (1.0 - walk) * size * kept
+    } else {
+        0.0
+    };
+    let fwd = act.fwd - plant;
+    let (fx, fz) = (p.heading.sin() * fwd, p.heading.cos() * fwd);
     let (at, turn) = if p.dead {
         (v3(p.x, p.y + 0.14, p.z), rot_y(p.heading) * rot_x(-PI / 2.0))
     } else if let Some(f) = p.floor {
@@ -836,11 +1055,17 @@ pub(super) fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32)
     let torso = pose_trunk(scene, g, &m);
     // (an action's hands placed above the ground: in his own space, which is down with him)
     let act_hands_y = if act.ground { -lift / size } else { 0.0 };
-    let wrist_q = pose_limbs(scene, g, p, &m, &torso, &act, (legs, feet, splay), act_hands_y);
     // (STORY HOOK: the receiver of a call box, held to the ear, `gesture::PHONE`)
     let phone = p.perf.gesture == crate::gesture::PHONE && !p.dead;
+    // a gun drawn or put away: the right hand down to the hip and back up, the gun in it from
+    // half way (into the aim from there, if he aims)
+    let armed = p.armed && !p.dead && !phone;
+    let dr = g.draw.get_or_insert(blend::Tween::at(if armed { 1.0 } else { 0.0 }));
+    dr.go(if armed { 1.0 } else { 0.0 }, 0.42, 1.0, blend::Ease::InOut, dt);
+    let (shown, to_hip) = (dr.value() > 0.5, if dr.busy() { (dr.progress() * PI).sin() * 0.9 } else { 0.0 });
+    let wrist_q = pose_limbs(scene, g, p, &m, &torso, &act, (legs, feet, splay), act_hands_y, to_hip);
     for (i, (w, h)) in g.guns.iter().enumerate() {
-        let want = if *w == crate::models::RECEIVER { phone } else { p.armed && !p.dead && !phone && i == p.weapon };
+        let want = if *w == crate::models::RECEIVER { phone } else { armed && shown && i == p.weapon };
         if scene.get(*h).is_some_and(|n| n.visible != want) {
             scene.node(*h).set_visibility(want);
         }
@@ -886,7 +1111,7 @@ fn leg_angles(g: &HumanGfx, p: &Gait, m: &Motion, act: &crate::gesture::Body) ->
         let (th, kn) = (th + (p.sit_legs.0 + 0.12 * p.drive - th) * s, kn + (p.sit_legs.1 - 0.62 * p.drive - kn) * s);
         let (th, kn) = (th + bx_crouch + bx_stance * if kx == 0 { 0.2 } else { -0.16 }, kn + bx_crouch * 2.0 + bx_stance * 0.08);
         // (STEALTH: crouched, the thighs come forward and the knees fold)
-        let (th, kn) = (th + p.sneak * 0.75, kn + p.sneak * 1.35);
+        let (th, kn) = (th + m.sn_legs * CROUCH_THIGH, kn + m.sn_legs * CROUCH_KNEE);
         // (skeleton v2) the leg the weight is off, stood still: knee easy, foot a little forward
         let free = (-sx * stand).max(0.0);
         let (mut th, mut kn) = (th + 0.06 * free, kn + 0.16 * free);
@@ -997,7 +1222,7 @@ fn pose_trunk(scene: &mut Scene, g: &HumanGfx, m: &Motion) -> Torso {
 /// swinging against them, on the gun when he aims and to a gesture's or a hold's hand targets.
 /// Returns the turn each wrist has from the arm (the gun squared to the line of fire).
 #[allow(clippy::type_complexity)]
-fn pose_limbs(scene: &mut Scene, g: &HumanGfx, p: &Gait, m: &Motion, torso: &Torso, act: &crate::gesture::Body, (legs, feet, splay): ([(f32, f32); 2], [(f32, f32); 2], [f32; 2]), ground_y: f32) -> [UnitQuaternion<f32>; 2] {
+fn pose_limbs(scene: &mut Scene, g: &HumanGfx, p: &Gait, m: &Motion, torso: &Torso, act: &crate::gesture::Body, (legs, feet, splay): ([(f32, f32); 2], [(f32, f32); 2], [f32; 2]), ground_y: f32, to_hip: f32) -> [UnitQuaternion<f32>; 2] {
     let id = UnitQuaternion::identity();
     let Motion { walk, run, amp, ph, aim, twist, v2, stride, still, breath, .. } = *m;
     let Torso { body_f, chest_f, chest_at, qb, .. } = *torso;
@@ -1005,7 +1230,9 @@ fn pose_limbs(scene: &mut Scene, g: &HumanGfx, p: &Gait, m: &Motion, torso: &Tor
     // (a gesture's hands that go with the chest: where they are on him as he leans and hunches;
     // an action's at things on the ground: their heights above it)
     let act_hands = act.hands.map(|(t, w)| (if act.chest { t.map(|x| chest_f.0 + chest_f.1 * (x - chest_at)) } else if act.ground { t.map(|x| x + v3(0.0, ground_y, 0.0)) } else { t }, w));
-    let hands_want = p.hands.or(act_hands);
+    // (a gun drawn or put away: the right hand to the hip on his right, where it is carried)
+    let holster = (to_hip > 1e-3).then(|| ([v3(0.2, 0.9, 0.06), v3(-0.2, HIP_Y - 0.02, -0.03)], [0.0, to_hip]));
+    let hands_want = p.hands.or(act_hands).or(holster);
     let elbows = act.elbows.filter(|_| p.hands.is_none()).map(|e| if act.chest { e.map(|v| chest_f.1 * v) } else { e });
 
     // aim: both hands meet on the pistol, pushed out along the line of fire
@@ -1045,9 +1272,11 @@ fn pose_limbs(scene: &mut Scene, g: &HumanGfx, p: &Gait, m: &Motion, torso: &Tor
         // arm swings against the leg on its own side, elbow relaxed and folding as it comes forward
         let f = ph + if kx == 1 { PI } else { 0.0 };
         let sw = -f.sin();
-        let sh_a = (0.60 * amp * (1.0 - run) + 0.62 * run) * sw - 0.12 * run + 0.03;
-        let el = 0.14 + 0.16 * walk + 0.16 * walk * (1.0 - run) * sw.max(0.0) + run * (1.15 + 0.25 * sw);
-        let ua_w = rot_y(twist) * rot_z(sx * (0.045 + 0.05 * run)) * rot_x(-sh_a);
+        // (STEALTH: crouched, the arms come in, forward and bent, and swing less)
+        let sn = m.sn_arms;
+        let sh_a = (0.60 * amp * (1.0 - run) + 0.62 * run) * sw * (1.0 - 0.55 * sn) - 0.12 * run + 0.03 + 0.26 * sn;
+        let el = 0.14 + 0.16 * walk + 0.16 * walk * (1.0 - run) * sw.max(0.0) + run * (1.15 + 0.25 * sw) + 0.85 * sn;
+        let ua_w = rot_y(twist) * rot_z(sx * (0.045 + 0.05 * run - 0.03 * sn)) * rot_x(-sh_a);
         let fa_w = rot_y(-sx * 0.35 * run) * rot_x(-el);
         let sh = match &g.trunk {
             Some(t) if v2 => {
@@ -1279,6 +1508,39 @@ impl Render {
     }
 }
 
+/// The people within this of the camera count in the snap measure (`Render::snap_npc`).
+const SNAP_NEAR: f32 = 30.0;
+
+/// The player's joints moving fast on purpose: his punches, slips and blows taken, and the whole
+/// of him in a roll.
+fn player_fast(sim: &Sim) -> blend::Mask {
+    if matches!(sim.player.moves.state, crate::sim::moves::Move::Roll | crate::sim::moves::Move::RollOut) {
+        return blend::Mask::ALL;
+    }
+    fight_fast(Some(&sim.boxing.me).filter(|_| sim.boxing.fists))
+}
+
+/// Going down under a blow is fast on purpose: the whole figure (getting up is not).
+fn fall_fast(f: &crate::ragdoll::fall::Fall, other: blend::Mask) -> blend::Mask {
+    if f.age < FALL_FAST {
+        blend::Mask::ALL
+    } else {
+        other
+    }
+}
+
+/// How long going down under a blow is fast on purpose (`fall_fast`): until he is on the floor.
+const FALL_FAST: f32 = crate::ragdoll::fall::FALL;
+
+/// The joints of a fighter moving fast on purpose (a punch thrown, a slip, a blow taken):
+/// left sharp by the blending and not counted by the snap measure.
+pub(super) fn fight_fast(f: Option<&crate::boxing::Fighter>) -> blend::Mask {
+    match f {
+        Some(f) if f.mv.is_some() || f.react > 0.0 || f.slip != 0 => blend::Mask::UPPER | blend::Mask::HEAD,
+        _ => blend::Mask::NONE,
+    }
+}
+
 impl Render {
     /// The townspeople, the police and everyone else on foot.
     pub(super) fn sync_humans(&mut self, scene: &mut Scene, sim: &Sim, dt: f32) {
@@ -1308,10 +1570,15 @@ impl Render {
                         // BOXING HOOK: put down by fists, drawn as a pose
                         Some(f) => {
                             let mut gait = floor_gait(f, rd.t, self.time + h.id as f32);
+                            gait.fast = fall_fast(f, fight_fast(sim.boxing.fighter(h.id)));
+                            guard_follow(g, &mut gait, dt);
                             gait.near = (h.x - cam.x).hypot(h.z - cam.z) < crate::face::NEAR;
                             pose_human(scene, g, &gait, dt);
                         }
-                        None => pose_ragdoll(scene, g, rd, false),
+                        None => {
+                            pose_ragdoll(scene, g, rd, false);
+                            ragdoll_drawn(scene, g, self.time + h.id as f32);
+                        }
                     }
                 }
                 None => {
@@ -1321,7 +1588,8 @@ impl Render {
                     gait.t = self.time + h.id as f32;
                     gait.dead = h.dead;
                     gait.near = (h.x - cam.x).hypot(h.z - cam.z) < crate::face::NEAR;
-                    stay_pose(&mut gait, h, sim.acting.perf(h.id));
+                    gait.fast = fight_fast(sim.boxing.fighter(h.id));
+                    stay_pose(&mut gait, g, h, sim.acting.perf(h.id), dt);
                     // BOXING HOOK: squared up, punching, hit, getting up; a lookout on his phone
                     if let Some(b) = crate::fight::human_pose(h, sim.boxing.fighter(h.id), sim.gang.signal(h.id), gait.t).filter(|_| !h.dead) {
                         gait.boxing = Some(b);
@@ -1337,7 +1605,24 @@ impl Render {
                     // the townsfolk's things in their hands, the busker's guitar and nod, a drinker's pint
                     super::folk::hold_folk(scene, g, &mut gait, h, (sim.player.x, sim.player.z), dt);
                     self.folk.hold_pint(scene, &self.mats, g, &mut gait, h, dt);
+                    if !h.dead {
+                        guard_follow(g, &mut gait, dt);
+                    }
+                    turn_follow(g, &mut gait, dt);
                     pose_human(scene, g, &gait, dt)
+                }
+            }
+            // (the snap measure of the people near the camera)
+            let fast = match h.rag.as_ref().and_then(|rd| rd.script.as_ref()) {
+                Some(f) => fall_fast(f, fight_fast(sim.boxing.fighter(h.id))),
+                None => fight_fast(sim.boxing.fighter(h.id)),
+            };
+            if h.rag.as_ref().is_some_and(|rd| rd.script.is_none() || h.dead) {
+                g.meter.ragdoll(scene, &g.joints, self.time);
+            } else {
+                let m = g.measure(scene, self.time, dt, fast);
+                if (h.x - cam.x).hypot(h.z - cam.z) < SNAP_NEAR {
+                    self.snap_npc.add(m);
                 }
             }
         }
@@ -1540,10 +1825,15 @@ impl Render {
                 // BOXING HOOK: put down by fists, drawn as a pose
                 Some(rd) if rd.script.is_some() && !p.dead => {
                     let mut gait = floor_gait(rd.script.as_ref().unwrap(), rd.t, self.time);
+                    gait.fast = fall_fast(rd.script.as_ref().unwrap(), player_fast(sim));
+                    guard_follow(&mut self.player, &mut gait, dt);
                     gait.near = self.cam_near(v3(p.x, p.y, p.z));
                     pose_human(scene, &mut self.player, &gait, dt);
                 }
-                Some(rd) => pose_ragdoll(scene, &self.player, rd, true),
+                Some(rd) => {
+                    pose_ragdoll(scene, &self.player, rd, true);
+                    ragdoll_drawn(scene, &mut self.player, self.time);
+                }
                 None => {
                     // the camera looks down on the player, so the line of fire drops by its pitch
                     let elev = (0.04 - sim.cam.pitch).clamp(-1.0, 0.6);
@@ -1564,9 +1854,10 @@ impl Render {
                     // (on the move a gesture waits until he is still, unless it is one done
                     // walking: `pose_human`)
                     gait.perf = p.perf;
-                    if board.is_none() && p.speed < 0.1 {
-                        seat_pose(&mut gait, p.perf.pose);
-                    } else if board.is_some() {
+                    // (sat down and got up eased: `seat_fade`)
+                    let sit = if board.is_none() && p.speed < 0.1 { p.perf.pose } else { 0 };
+                    seat_fade(&mut gait, &mut self.player, sit, dt);
+                    if board.is_some() {
                         gait.perf.gesture = 0;
                     }
                     if let Some(b) = board {
@@ -1595,18 +1886,37 @@ impl Render {
                         gait.armed = false;
                         gait.aiming = false;
                     }
-                    pose_human(scene, &mut self.player, &gait, dt);
+                    // (a punch, a slip, a blow taken, a roll: fast on purpose, not blended)
+                    gait.fast = player_fast(sim);
+                    if !carrying && board.is_none() {
+                        guard_follow(&mut self.player, &mut gait, dt);
+                    }
+                    turn_follow(&mut self.player, &mut gait, dt);
+                    pose_figure(scene, &mut self.player, &gait, dt);
+                    // MOVES HOOK: sprint, jump and rolls over the walk (render/moves.rs)
+                    if board.is_none() && !p.dead {
+                        moves::pose(scene, &mut self.player, &mut self.moves_gfx, p, (gait.x, gait.y, gait.z, gait.heading), dt);
+                    }
+                    // what jumped since the last frame blended out, the moves' layer with the rest
+                    settle_figure(scene, &mut self.player, &gait, dt);
                     // (where his hands are now: the rope he takes up, the bale between them)
                     hands_at = self.hands_now(scene);
                     if carrying {
                         self.hang_bale(scene, p.speed);
                     }
-                    // MOVES HOOK: sprint, jump and rolls over the walk (render/moves.rs)
-                    if board.is_none() && !p.dead {
-                        moves::pose(scene, &mut self.player, &mut self.moves_gfx, p, (gait.x, gait.y, gait.z, gait.heading), dt);
-                    }
                 }
             }
+        }
+        // (the snap measure: his pose this frame against the last)
+        let fast = match p.rag.as_ref().and_then(|rd| rd.script.as_ref()) {
+            Some(f) => fall_fast(f, player_fast(sim)),
+            None => player_fast(sim),
+        };
+        if p.rag.as_ref().is_some_and(|rd| rd.script.is_none() || p.dead) && p.car.is_none() {
+            self.player.meter.ragdoll(scene, &self.player.joints, self.time);
+        } else {
+            let m = self.player.measure(scene, self.time, dt, fast);
+            self.snap.add(m);
         }
         // (and what he holds in his right hand, for what is posed after him: `act::rope_points`)
         let hold = if crate::gesture::action(p.perf.gesture) { crate::gesture::body(p.perf.gesture, p.perf.gesture_t, 0.0, false).hold } else { 0.0 };

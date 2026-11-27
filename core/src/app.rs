@@ -103,6 +103,8 @@ pub const SNAPSHOT_KEYS: &[&str] = &[
     "mouth", "mouth_other", "lips", "lips_other",
     // App::ground_snapshot: the ground everything stands on is the ground drawn
     "ground_rescues", "ground_rescue", "far_gap", "cam_ground", "hoof_sink",
+    // App::blend_snapshot: the snap measure of the posing (`render/blend.rs`, harness/docs/blend.md)
+    "snap_max", "snap_joint", "snap_over", "snap_frames", "snap_now", "snap_npc", "snap_npc_joint", "snap_npc_over", "blends", "blend_cause", "blend_held",
     // Sim::animals_snapshot
     "bus_dist", "bus_wait", "bus_stop", "on_trap", "gait", "wind", "bolting", "car_broken", "boarding", "traps", "trap_dist", "horses", "horses_loose", "horse_dist", "horses_near", "trap_pops", "course", "course_runs", "course_gap", "hare_out", "dog_kmh", "riding", "ride_ai", "ride_m", "ride_hold", "ride_last", "ride_bark", "rides", "sheep", "sheep_dist", "sheep_walking", "sheep_alert", "sheep_off",
 ];
@@ -148,6 +150,18 @@ impl App {
         )
     }
 
+    /// The snap measure of the posing since `snap reset` (harness/docs/blend.md): the worst turn
+    /// of one of the player's major joints in a frame (degrees, at 60 frames a second, punches
+    /// and rolls left out), which joint, the frames over the threshold and those measured, this
+    /// frame's worst; the same for the people near the camera; the player's inertial blends.
+    fn blend_snapshot(&self) -> String {
+        let (p, n) = (&self.render.snap, &self.render.snap_npc);
+        format!(
+            ",\"snap_max\":{:.1},\"snap_joint\":\"{}\",\"snap_over\":{},\"snap_frames\":{},\"snap_now\":{:.1},\"snap_npc\":{:.1},\"snap_npc_joint\":\"{}\",\"snap_npc_over\":{},\"blends\":{},\"blend_cause\":\"{}\",\"blend_held\":{}",
+            p.worst, p.joint, p.over, p.frames, p.now, n.worst, n.joint, n.over, self.render.player_blends().0, self.render.player_blends().1, self.render.player_blends().2
+        )
+    }
+
     /// The snapshot the harness asserts on, as JSON (harness/docs/*.md, "Snapshot fields").
     pub(crate) fn snapshot_json(&self) -> String {
         let s = &self.sim;
@@ -156,7 +170,7 @@ impl App {
         let mut o = String::with_capacity(512);
         let _ = write!(
             o,
-            "{{\"t\":{:.2},\"clock\":{:.3},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_mph\":{:.0},\"car_hp\":{:.0},\"car_upper\":{},\"car_y\":{:.2},\"car_tilt\":{:.1},\"car_wet\":{:.2},\"heat\":{},\"cars\":{},\"humans\":{},\"humans_in_walls\":{},\"in_wall\":\"{}\",\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"place\":\"{}\",\"street\":\"{}\",\"parked\":{},\"parked_wrecks\":{},\"car_parked\":{},\"parked_seen\":{},\"cars_gone_in_sight\":{},\"pops\":{},\"pop_last\":\"{}\",\"people_pops\":{},\"mouth\":{:.2},\"mouth_other\":{:.2},\"lips\":{:.2},\"lips_other\":{:.2},\"clock_run\":{},\"clock_held\":{},\"clock_speed\":{},\"clock_min\":{},\"clock_text\":\"{}\",\"day_hint\":\"{}\",\"lamps_on\":{}{}{}{}}}",
+            "{{\"t\":{:.2},\"clock\":{:.3},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_mph\":{:.0},\"car_hp\":{:.0},\"car_upper\":{},\"car_y\":{:.2},\"car_tilt\":{:.1},\"car_wet\":{:.2},\"heat\":{},\"cars\":{},\"humans\":{},\"humans_in_walls\":{},\"in_wall\":\"{}\",\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"place\":\"{}\",\"street\":\"{}\",\"parked\":{},\"parked_wrecks\":{},\"car_parked\":{},\"parked_seen\":{},\"cars_gone_in_sight\":{},\"pops\":{},\"pop_last\":\"{}\",\"people_pops\":{},\"mouth\":{:.2},\"mouth_other\":{:.2},\"lips\":{:.2},\"lips_other\":{:.2},\"clock_run\":{},\"clock_held\":{},\"clock_speed\":{},\"clock_min\":{},\"clock_text\":\"{}\",\"day_hint\":\"{}\",\"lamps_on\":{}{}{}{}{}}}",
             s.time,
             self.clock,
             self.fps,
@@ -220,6 +234,7 @@ impl App {
             self.story.day_hint().unwrap_or(""),
             crate::daytime::lamps_on(self.hour),
             self.ground_snapshot(),
+            self.blend_snapshot(),
             s.animals_snapshot(),
             // the features' fields
             self.features.iter().map(|f| f.snapshot(s, &self.story)).collect::<String>(),
