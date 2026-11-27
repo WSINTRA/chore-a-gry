@@ -127,7 +127,9 @@ pub(super) fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
             }
         }
         _ => {
-            if arms.len() < 3 {
+            // (a corner where two roads meet end to end is one when they are cut back from it,
+            // `roads::build::planarize`; a bend nearly straight on is not, and is the roads')
+            if arms.len() < 2 || (arms.len() == 2 && !nd.out.iter().any(|&(e, at_b)| if at_b { n.edges[e as usize].tb } else { n.edges[e as usize].ta } > 0.0)) {
                 return;
             }
             // The kerb between each arm and the next is a curve: the two kerb lines run on from
@@ -169,7 +171,9 @@ pub(super) fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
             }).collect();
             let mid = gr.node_mid[ni as usize];
             let mut rim: Vec<(P, f32)> = vec![];
-            let mut corners: Vec<(Vec<(P, f32)>, Vec<P>, bool)> = vec![];
+            // each corner: its kerb, the back of its pavement, whether it is paved, and the line
+            // between an estate road's kerbed grass verge and its pavement carried round it
+            let mut corners: Vec<(Vec<(P, f32)>, Vec<P>, bool, Option<Vec<P>>)> = vec![];
             for k in 0..arms.len() {
                 let ((pa, da, ca), (pb, db, cb)) = (arms[k], arms[(k + 1) % arms.len()]);
                 let (ya, yb) = (ends[k], ends[(k + 1) % arms.len()]);
@@ -197,7 +201,17 @@ pub(super) fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
                 let (wa, wb) = if paved { (wa.max(1.6), wb.max(1.6)) } else { (ca.verge(), cb.verge()) };
                 let (ba, bb) = (add(pa, mul(la, -(ca.half() + wa))), add(pb, mul(lb, cb.half() + wb)));
                 let back = if curved.is_some() { back_round(ba, da, bb, db) } else { straight(ba, bb) };
-                corners.push((kerb, back, paved));
+                // An estate road's kerbed grass verge goes on round the corner between the kerb
+                // and the pavement, narrowing to nothing onto a road without one (the corner was
+                // paved right out to the kerb, twice the width of the pavement it ran on into,
+                // which narrowed to a strip behind the grass).
+                let kv = |c: Class| if c == Class::Estate && paved { c.verge() } else { 0.0 };
+                let (va, vb) = (kv(ca), kv(cb));
+                let verge = (va > 0.0 || vb > 0.0).then(|| {
+                    let (qa, qb) = (add(pa, mul(la, -(ca.half() + va))), add(pb, mul(lb, cb.half() + vb)));
+                    if curved.is_some() { back_round(qa, da, qb, db) } else { straight(qa, qb) }
+                });
+                corners.push((kerb, back, paved, verge));
             }
             // the fan from the middle to the rim in rings, each point no lower than the ground
             // (as the kerb's), so that the ground does not come up through it between them
@@ -228,15 +242,17 @@ pub(super) fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
                 }
             }
             layers::mark(g, Layer::Pavements);
-            for (kerb, back, paved) in &corners {
+            // (the strip between two lines round a corner is laid a pair of points at a time
+            // even where one line stands still: a kerb's curve and its pavement's back leave the
+            // roads at different points, so one may repeat a point where the other goes on, and
+            // skipping that step left a wedge of the ground showing where each arm's pavement
+            // ran on from the corner's; a triangle with no area is dropped by `quad_n`)
+            for (kerb, back, paved, verge) in &corners {
                 if !*paved {
                     // a grass verge round the corner (V6: nothing was drawn there, and the ground
                     // showed through as tarmac in squares)
                     for i in 0..kerb.len() - 1 {
                         let ((ka, ya), (kb, yb)) = (kerb[i], kerb[i + 1]);
-                        if dist(ka, kb) < 0.02 || dist(ka, back[i]) < 0.05 {
-                            continue;
-                        }
                         let (ta, tb) = (ya + 0.03, yb + 0.03);
                         g.tri_y(T_GRASS, [(ka, ta), (back[i], ta), (back[i + 1], tb)]);
                         g.tri_y(T_GRASS, [(ka, ta), (back[i + 1], tb), (kb, tb)]);
@@ -246,14 +262,22 @@ pub(super) fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
                 let l = g.lift;
                 for i in 0..kerb.len() - 1 {
                     let ((ka, ya), (kb, yb)) = (kerb[i], kerb[i + 1]);
-                    if dist(ka, kb) < 0.02 {
-                        continue;
-                    }
                     let (ta, tb) = (ya + PAVE_Y + SKIN, yb + PAVE_Y + SKIN);
-                    g.tri_y(T_PAVE, [(ka, ta), (back[i], ta), (back[i + 1], tb)]);
-                    g.tri_y(T_PAVE, [(ka, ta), (back[i + 1], tb), (kb, tb)]);
-                    let q = [v3(ka[0], ya - l, ka[1]), v3(kb[0], yb - l, kb[1]), v3(kb[0], tb - l, kb[1]), v3(ka[0], ta - l, ka[1])];
-                    g.p.tex(T_CONCRETE).quad2(q, [(0.0, 0.3), (1.0, 0.3), (1.0, 0.0), (0.0, 0.0)]);
+                    // the paving from the kerb (or from the grass of a verge) to its back
+                    let (fa, fb) = match verge {
+                        Some(v) => {
+                            g.tri_y(T_GRASS, [(ka, ta), (v[i], ta), (v[i + 1], tb)]);
+                            g.tri_y(T_GRASS, [(ka, ta), (v[i + 1], tb), (kb, tb)]);
+                            (v[i], v[i + 1])
+                        }
+                        None => (ka, kb),
+                    };
+                    g.tri_y(T_PAVE, [(fa, ta), (back[i], ta), (back[i + 1], tb)]);
+                    g.tri_y(T_PAVE, [(fa, ta), (back[i + 1], tb), (fb, tb)]);
+                    if dist(ka, kb) > 0.02 {
+                        let q = [v3(ka[0], ya - l, ka[1]), v3(kb[0], yb - l, kb[1]), v3(kb[0], tb - l, kb[1]), v3(ka[0], ta - l, ka[1])];
+                        g.p.tex(T_CONCRETE).quad2(q, [(0.0, 0.3), (1.0, 0.3), (1.0, 0.0), (0.0, 0.0)]);
+                    }
                     // (and its back edge down under the ground, as along the roads)
                     let (qa, qb) = (back[i], back[i + 1]);
                     if dist(qa, qb) > 0.02 {
