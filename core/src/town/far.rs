@@ -225,11 +225,6 @@ fn old_far(out: &mut FarCell, pl: &roads::layout::Place) {
                 }
             }
         }
-        "phonebox" => {
-            let gy = ground_y(pl.x, pl.z) + PAVE_Y;
-            far::col(&mut out.hard, 0x8a1810).cuboid(v3(pl.x, gy + 1.15, pl.z), v3(0.8, 2.3, 0.8));
-            speck(&mut out.lit, 0xfff2d8, v3(pl.x, gy + 1.5, pl.z), 0.6);
-        }
         "gate" => {
             let (l, half) = (left(pl.face), gate_half(roads::net(), pl.x, pl.z));
             for side in [-1.0f32, 1.0] {

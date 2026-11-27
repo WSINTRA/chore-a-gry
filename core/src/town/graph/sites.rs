@@ -54,7 +54,6 @@ fn old_spot(g: &mut Gen, n: &Net, k: usize) {
     let pl = &n.layout.places[k];
     let (x, z) = (pl.x, pl.z);
     match pl.kind.as_str() {
-        "phonebox" => phone_kiosk(g, x, z, pl.face),
         "gate" => gateposts(g, n, x, z, pl.face),
         "folly" => places::folly(g, x, z, folly_face(n, x, z)),
         _ => {}
@@ -64,19 +63,6 @@ fn old_spot(g: &mut Gen, n: &Net, k: usize) {
 /// Which way a folly's front (its doorway) looks: down its hill, away from the summit.
 pub(in crate::town) fn folly_face(n: &Net, x: f32, z: f32) -> P {
     n.layout.hills.iter().min_by(|a, b| a.polar([x, z]).0.total_cmp(&b.polar([x, z]).0)).map_or([-1.0, 0.0], |h| unit(sub([x, z], h.c)))
-}
-
-/// A red telephone kiosk at the back of the pavement, its door to the road (`face`), lit inside
-/// after dark.
-pub(super) fn phone_kiosk(g: &mut Gen, x: f32, z: f32, face: P) {
-    let base = ground_y(x, z) + PAVE_Y;
-    let yaw = face[0].atan2(face[1]);
-    g.lifted(base, |g| {
-        // the model has real glass and a ceiling lamp of its own; the light it throws:
-        g.model0(PropModel::PhoneBox, x, z, yaw);
-        g.p.lights.push(crate::gfx::Light { kind: crate::gfx::LightKind::Spill, pos: v3(x, 2.0, z), dir: v3(face[0], -0.4, face[1]), color: 0xfff0d0, power: 0.35 });
-        g.c.colliders.push(Collider { min_x: x - 0.48, max_x: x + 0.48, min_z: z - 0.48, max_z: z + 0.48, h: 2.5, los: false });
-    });
 }
 
 /// Half the distance between the gateposts of a lane: its carriageway and a little.

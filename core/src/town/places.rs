@@ -32,6 +32,7 @@ mod hide;
 mod horses;
 mod market;
 mod mast;
+mod phonebox;
 mod postoffice;
 mod power;
 mod prison;
@@ -83,7 +84,7 @@ pub(in crate::town) const KINDS: &[&PlaceKind] = &[
     &horses::KIND,
     &PlaceKind { name: "amusements", ..PlaceKind::NAME },
     &harbour::KIND,
-    &PlaceKind { name: "phonebox", snap: Snap::Kerb, ..PlaceKind::NAME },
+    &phonebox::KIND,
     &PlaceKind { name: "door", snap: Snap::Door, ..PlaceKind::NAME },
     &PlaceKind { name: "gate", snap: Snap::Lane, ..PlaceKind::NAME },
     &PlaceKind { name: "folly", ..PlaceKind::NAME },
