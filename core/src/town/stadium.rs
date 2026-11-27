@@ -402,6 +402,8 @@ fn stand(g: &mut Gen, c: &F, s: &Stand) {
         let x = k * l;
         g.cbox(&f, 0xc4c8cb, x - 1.8, s.back, x + 1.8, s.back + 1.4, DEEP, s.yb - 0.9);
         g.gbox(&f, 0x4a5c68, x - 0.5, s.back + 1.38, x + 0.5, s.back + 1.45, 1.0, s.yb - 2.6);
+        // (solid of its own: it stands 1.2 m out past the back wall's collider)
+        g.coll(&f, x - 1.8, s.back, x + 1.8, s.back + 1.4, s.yb - 0.9, true);
     }
     // doors out of the back at the level of the land there: exits and the stores' shutters
     if !s.main {

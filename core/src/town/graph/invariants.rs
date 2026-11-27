@@ -225,12 +225,9 @@ fn assert_ok(kind: &str, site: impl Fn(&str) -> Site, solid_slack: f32) {
 }
 
 /// Beck Lane Ground (`town/stadium.rs`) keeps to its site, off the roads, and is solid where it is drawn.
-/// (A wall's foot may be 1.3 m from anything solid here, not 0.3: the stair cores standing out of
-/// the back of a stand reach 1.2 m past its collider, `stadium::stand`. Give them a collider of
-/// their own and bring this back to 0.3.)
 #[test]
 fn the_football_ground_keeps_to_its_site_and_is_solid() {
-    assert_ok("football", square, 1.3);
+    assert_ok("football", square, 0.3);
 }
 
 /// The allotments (`places/allot.rs`) keep to their site, off the roads, and are solid where drawn.

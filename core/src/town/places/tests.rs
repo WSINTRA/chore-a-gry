@@ -124,7 +124,7 @@ const GOLDEN: &[(&str, &str, u64)] = &[
     ("beck lane ground", "ground",
         0xd714ec2df87169e9),
     ("beck lane ground", "site football",
-        0x168b0317fca9ee85),
+        0xdab41a9314e9ca81),
     ("beck lane ground", "far",
         0xeb5f321462f74a8f),
     ("viaduct", "ground",
