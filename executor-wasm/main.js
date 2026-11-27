@@ -1605,7 +1605,7 @@ const perf = {
     for (const e of this.said) if (e.at >= t0 && e.at < t1) { s.n++; s.step += e.step; s.pose += e.pose; s.tiles += e.tiles; s.far ||= e.far; s.up += e.up; s.made += e.made }
     const MB = (b) => (b / 1048576).toFixed(b < 10485760 ? 1 : 0)
     const why = []
-    if (s.far) why.push(`far-map rebuild (posing ${Math.round(s.pose)} ms)`)
+    if (s.far) why.push(`far-map chunks (posing ${Math.round(s.pose)} ms)`)
     if (s.tiles) why.push(`${s.tiles} tile${s.tiles > 1 ? 's' : ''} built (${Math.round(s.step)} ms)`)
     if (s.made >= 32 << 20) why.push(`new GPU buffers ${MB(s.made)} MB`)
     if (s.up >= 4 << 20) why.push(`GPU upload ${MB(s.up)} MB`)

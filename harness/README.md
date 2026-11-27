@@ -108,7 +108,7 @@ The frame-time overlay: `?perf=1` in the page's address, or the key left of 1 (`
 Shift, the counts start again), in play or under the harness (`hwTest.perf(true)`; it is never up
 in a run that does not ask). It shows the frame rate now, the mean and the 1% low, the worst frame
 of the last 10 s, the last 300 frame times with lines at 33 and 50 ms, the frames over 50 and 100
-ms, and what the last of those was doing: a far-map rebuild, tiles built, a GPU upload or new GPU
+ms, and what the last of those was doing: far-map chunks made, tiles built, a GPU upload or new GPU
 buffers, else the game's own frame or what was outside it (`executor-wasm/main.js`, `perf`; the
 core's part is `core/src/app/perf.rs`). Down, it costs nothing: no loop, no element, no timing.
 
