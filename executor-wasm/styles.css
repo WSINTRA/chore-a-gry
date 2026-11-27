@@ -75,6 +75,10 @@ canvas:not(#map) { position:fixed !important; inset:0; width:100vw !important; h
 #work li.lock em { color:#ffb0b0; font-size:15px; }
 #worknote { color:#ff8fa3; font-weight:700; font-size:16px; }
 #worknote:empty { display:none; }
+/* the wagon's yard (its shop page): the varder's green in place of the work's gold */
+#work.yard { border-left-color:#4fd27f; background:rgba(10,30,20,.78); }
+#work.yard h3 { color:#6fe398; }
+#work.yard #worknote { color:#fff; opacity:.9; }
 #workhint { margin-top:6px; font-size:13px; opacity:.7; letter-spacing:.5px; }
 #banner { position:absolute; left:50%; top:23%; transform:translateX(-50%); text-align:center; display:none; background:rgba(13,16,32,.72); padding:10px 28px 12px; border-radius:12px; text-shadow:none; max-width:80vw; }
 #banner h2 { margin:0; font-size:40px; font-style:italic; font-weight:900; letter-spacing:1px; color:#8dffb0; }

@@ -29,6 +29,10 @@ pub(super) struct SiteClip {
     pub(super) whole: bool,
     /// The surfaces the builder has laid on the site (`Gen::top`), in its frame.
     pub(super) tops: Vec<Rect>,
+    /// (tests) Every surface the builder has laid while building the site: its corners in the
+    /// world and its height above the ground.
+    #[cfg(test)]
+    pub(super) laid: Vec<([Q; 4], f32)>,
     /// How far each corner of the lattice stands off the roads (empty when `whole`).
     c: Vec<f32>,
     n: &'static Net,
@@ -90,7 +94,7 @@ impl SiteClip {
             })
             .collect();
         let whole = c.iter().all(|c| *c >= -super::graph::SITE_SLACK);
-        SiteClip { f, h, whole, tops: vec![], c: if whole { vec![] } else { c }, n }
+        SiteClip { f, h, whole, tops: vec![], #[cfg(test)] laid: vec![], c: if whole { vec![] } else { c }, n }
     }
 
     fn step(&self) -> f32 {
