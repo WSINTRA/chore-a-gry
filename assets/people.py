@@ -18,6 +18,8 @@ import person_kit as pk
 importlib.reload(pk)
 from person_kit import PI, lerp, ss, bump, wrap, mixc, mulc, hexc, zband, paint
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+import bpy
 
 ARGS = globals().get("ARGS", {})
 ONLY = [s for s in str(ARGS.get("only", "")).split(",") if s]
@@ -124,6 +126,227 @@ def jeans_mat(name, cx, base=(0.045, 0.095, 0.22), fade=0.5):
         zband(0.096, 0.100, (0.50, 0.33, 0.12), a=0.6, soft=0.4),
     ]
     return paint(name, base, L, weave=0.30, period=0.0035, wear=0.22, rough=0.9)
+
+
+# ------------------------------------------------------------------------------------------------
+# gold, as the estate lads wore it in the late nineties (the scramblers: dazza, kev, shaun).
+# Mallone's chain, watch and ring are his own (mallone()); the townswomen's hoops are in their
+# builders. Everything here is a little bigger than life, so it reads as gold at game distance,
+# and kept clear of the cloth under it so that nothing fights or pokes through as he moves.
+# ------------------------------------------------------------------------------------------------
+GOLD = (0.95, 0.66, 0.20)      # bright yellow gold (linear): a metal's colour is its reflection
+
+
+def gold_mat(name="gold", col=GOLD, rough=0.16):
+    """Gold: metal (metallic 1 in the roughness map) and smooth, so it catches the sun."""
+    return paint(name, col, mottle=0.05, mottle_scale=300.0, rough=rough, surf="metal")
+
+
+def _outer_bvh():
+    """Everything on the trunk and the head built so far, but the hair: what a chain lies on."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    vs, fs = [], []
+    for ob, part in pk.k.objs:
+        if part not in ("body", "head") or ob.get("hwm_dens", 1.0) < 1.0:
+            continue
+        ev = ob.evaluated_get(dg)
+        me = ev.to_mesh()
+        M = ob.matrix_world.copy()
+        n0 = len(vs)
+        vs.extend(M @ v.co for v in me.vertices)
+        fs.extend([n0 + i for i in p.vertices] for p in me.polygons)
+        ev.to_mesh_clear()
+    return BVHTree.FromPolygons(vs, fs)
+
+
+def _clear_of(bvh, p, gap, out):
+    """`p` moved out until it is `gap` from the nearest surface (`out` if it is on it)."""
+    for _ in range(6):
+        loc, _n, _i, d = bvh.find_nearest(p)
+        if loc is None or d >= gap - 1e-5:
+            break
+        away = (p - loc).normalized() if d > 1e-6 else out
+        if away.dot(out) < 0:      # inside a shell: out the way the chain faces
+            away = out
+        p = loc + away * gap
+    return p
+
+
+def neck_loop(B, front_z, back_z=1.478, r=0.003, clear=0.0025, n=80, smooth=6):
+    """A chain round the neck as it hangs: over the back of the collar (or the top, or the neck)
+    at `back_z`, down over the collarbones to `front_z` in the middle of the chest, lying on
+    whatever is outermost there. Returns [(point, normal out of the cloth)], a closed loop from the
+    front round his left. `r` is how far the chain stands from its centre line towards the cloth;
+    every point is kept `r + clear` off it."""
+    bvh = _outer_bvh()
+    gap = r + clear
+    pts, outs = [], []
+    for i in range(n):
+        a = i / n * 2 * PI
+        drop = max(math.cos(a), 0.0) ** 1.6
+        z = back_z - (back_z - front_z) * drop
+        yc = B.T(z)[3]
+        c = Vector((0.0, yc, z))
+        q = B.pt(z, a)
+        out = Vector((q.x, q.y - yc, 0.0)).normalized()
+        # (from above and outside round the back and sides, so that it comes to rest where the
+        # collar or the neck meets the shoulders, not out on a bulky top's shoulder line;
+        # level at the front, where it hangs against the chest)
+        o = c + out * 0.40 + Vector((0, 0, 0.30 * (1.0 - drop)))
+        hit = bvh.ray_cast(o, (c - o).normalized(), 1.0)[0]
+        p = (hit if hit is not None else q) + out * gap
+        pts.append(_clear_of(bvh, p, gap, out))
+        outs.append(out)
+    for _ in range(smooth):
+        pts = [pts[i] * 0.5 + (pts[i - 1] + pts[(i + 1) % n]) * 0.25 for i in range(n)]
+        pts = [_clear_of(bvh, p, gap, o) for p, o in zip(pts, outs)]
+    loop = []
+    for p, o in zip(pts, outs):
+        loc, nor, _i, d = bvh.find_nearest(p)
+        nn = (p - loc).normalized() if loc is not None and d > 1e-6 else o
+        loop.append((p, nn if nn.dot(o) > 0 else o))
+    return loop
+
+
+def _resample(loop, step):
+    """Points every `step` along a closed loop [(point, normal)], with the tangent there:
+    [(point, tangent, normal)]."""
+    P = [p for p, _ in loop] + [loop[0][0]]
+    seg = [(P[i + 1] - P[i]).length for i in range(len(loop))]
+    total = sum(seg)
+    m = max(3, round(total / step))
+    out, i, acc = [], 0, 0.0
+    for j in range(m):
+        s = total * j / m
+        while acc + seg[i] < s:
+            acc += seg[i]
+            i += 1
+        t = (s - acc) / max(seg[i], 1e-9)
+        p = P[i].lerp(P[i + 1], t)
+        nn = loop[i][1].lerp(loop[(i + 1) % len(loop)][1], t).normalized()
+        out.append((p, (P[i + 1] - P[i]).normalized(), nn))
+    # tangents from the neighbours, so a link sits along the chain and not along one segment
+    return [(p, (out[(j + 1) % m][0] - out[j - 1][0]).normalized(), nn) for j, (p, _t, nn) in enumerate(out)]
+
+
+def chain_links(name, loop, mat, L=0.024, W=0.014, wire=0.0028, twist=0.45, belcher=False, nth=8, nsec=4, rigid=False):
+    """A chain of real links along a closed loop [(point, normal)], one mesh: each link a ring of
+    wire `wire` thick, `L` long and `W` wide outside, overlapping the next as a chain's do. Curb
+    (`belcher` False): the links lie nearly flat on the cloth, leaning by +-`twist` in turn about
+    the chain, as a curb's twisted links do; belcher: every other link stands a quarter turn up."""
+    step = L - 2.0 * wire - 0.25 * (L - 2.0 * wire)
+    a, b = L / 2 - wire, W / 2 - wire
+    verts, faces = [], []
+    for j, (c, t, nn) in enumerate(_resample(loop, step)):
+        bi = t.cross(nn).normalized()
+        nn = bi.cross(t).normalized()
+        ang = (PI / 2 if j % 2 else 0.0) if belcher else (twist if j % 2 else -twist)
+        side = bi * math.cos(ang) + nn * math.sin(ang)
+        plane = t.cross(side).normalized()
+        base = len(verts)
+        for i in range(nth):
+            th = i / nth * 2 * PI
+            cp = c + t * (a * math.cos(th)) + side * (b * math.sin(th))
+            rad = (t * (math.cos(th) / a) + side * (math.sin(th) / b)).normalized()
+            for kk in range(nsec):
+                ph = kk / nsec * 2 * PI
+                verts.append(tuple(cp + (rad * math.cos(ph) + plane * math.sin(ph)) * wire))
+        for i in range(nth):
+            for kk in range(nsec):
+                v0 = base + i * nsec + kk
+                v1 = base + i * nsec + (kk + 1) % nsec
+                v2 = base + ((i + 1) % nth) * nsec + (kk + 1) % nsec
+                v3 = base + ((i + 1) % nth) * nsec + kk
+                faces.append((v0, v1, v2, v3))
+    ob = pk.k.mesh(name, verts, faces, mat, smooth=True)
+    return pk.k.rigid(ob) if rigid else ob
+
+
+def loop_tube(name, loop, r, mat, nsec=6, step=0.004):
+    """A fine chain: a tube of radius `r` along a closed loop [(point, normal)], its sections
+    framed by the cloth's normal (so it does not pinch where it runs across, as `Kit.tube` does)."""
+    pts = _resample(loop, step)
+    verts, faces = [], []
+    m = len(pts)
+    for c, t, nn in pts:
+        bi = t.cross(nn).normalized()
+        nn = bi.cross(t).normalized()
+        for kk in range(nsec):
+            ph = kk / nsec * 2 * PI
+            verts.append(tuple(c + (nn * math.cos(ph) + bi * math.sin(ph)) * r))
+    for j in range(m):
+        for kk in range(nsec):
+            faces.append((j * nsec + kk, j * nsec + (kk + 1) % nsec, ((j + 1) % m) * nsec + (kk + 1) % nsec, ((j + 1) % m) * nsec + kk))
+    return pk.k.mesh(name, verts, faces, mat, smooth=True)
+
+
+# the fingers as person_kit.hand_parts builds them: across, length, radius, curl (index, middle,
+# ring, little)
+FINGERS = ((-0.0290, 0.074, 0.0083, 0.85), (-0.0100, 0.084, 0.0085, 1.0), (0.0090, 0.078, 0.0080, 1.15), (0.0265, 0.061, 0.0071, 1.3))
+
+
+def sovereign(B, s, finger, mat, face=0.0112):
+    """A sovereign ring on a finger (`s` 1 his left hand, -1 his right; `finger` 0 index .. 3
+    little): a heavy band on the first joint and a big round face on the back of the finger, a
+    raised boss in a sunk field inside a raised rim, no design on it. Rigid on the finger's bone.
+    Faces this size on two fingers side by side would touch: one to a hand, or skip a finger."""
+    ly, L_, rf, curl = FINGERS[finger]
+    Hs, K = B.hand_s, hwm.HumanSkeleton
+    A = 0.14 * curl
+    d = Vector((-math.sin(A), ly * 2.2 + 0.015, -math.cos(A))).normalized()
+    c0 = Vector((0.002, ly, K.KNUCKLE)) + d * L_ * 0.46 * 0.45
+    tf = lambda c: Vector((s * pk.SH_X + s * c[0] * Hs, c[1] * Hs, pk.WRIST_Z + c[2] * Hs))
+    k = pk.k
+    k.set_part(("idx_" if finger == 0 else "fng_") + ("l" if s > 0 else "r"), tf((0.002, ly, K.KNUCKLE)))
+    rr = rf * Hs * 0.97 + 0.0012
+    k.rigid(k.lathe("sov_band", [(rr + 0.0019 * math.cos(t), 0.0030 * math.sin(t)) for t in [i / 6 * 2 * PI for i in range(6)]], tuple(tf(c0)), mat, rot=(0, s * A, 0), segs=12,
+                    closed=True))
+    R = face
+    prof = [(0.0, 0.0052), (0.30 * R, 0.0050), (0.48 * R, 0.0040), (0.66 * R, 0.0036), (0.80 * R, 0.0038), (0.86 * R, 0.0048), (0.95 * R, 0.0047), (R, 0.0036), (R, 0.0)]
+    k.rigid(k.lathe("sov_face", prof, tuple(tf(c0) + Vector((s * (rr + 0.0004), 0, 0))), mat, rot=(0, s * PI / 2, 0), segs=16))
+    k.set_part("body")
+
+
+def sleeper(H, s, mat, R=0.0125, wire=0.0017):
+    """A gold sleeper (a plain hoop) through the lobe of one ear (`s` 1 his left). Call it inside
+    Head.build's extras: it is built at life size and enlarged with the head."""
+    h = H.h
+    e = h["ear"]
+    lobe_x, lobe_z = 0.0735 * h["cw"], 1.648 - 0.024 * e
+    top = lobe_z - 0.010 * e + 0.0045      # through the lobe a little above its foot
+    pk.k.lathe("sleeper", [(R + wire * math.cos(t), wire * math.sin(t)) for t in [i / 6 * 2 * PI for i in range(6)]], (s * (lobe_x + 0.0012), 0.020, top - R), mat,
+               rot=(PI / 2, 0, s * 0.4), segs=16, closed=True)
+
+
+def id_bracelet(B, s, mat, z=0.806):
+    """A gold ID bracelet loose on the wrist: chunky curb links and a plain flat plate on the back
+    of the wrist (nothing engraved). Rigid on the forearm, as Mallone's watch is."""
+    cx = s * pk.SH_X
+    k = pk.k
+    k.set_part("fore_" + ("l" if s > 0 else "r"), (cx, 0, pk.ELBOW_Z))
+    rc = 0.031 * B.limb + 0.0075
+    n = 36
+    ring = [(Vector((cx + rc * math.cos(i / n * 2 * PI), rc * math.sin(i / n * 2 * PI), z)), Vector((math.cos(i / n * 2 * PI), math.sin(i / n * 2 * PI), 0.0))) for i in range(n)]
+    chain_links("id_chain", ring, mat, L=0.020, W=0.011, wire=0.0022, twist=0.5, nth=6, nsec=4, rigid=True)
+    k.rigid(k.box("id_plate", (0.0040, 0.034, 0.013), (cx + s * (rc + 0.0035), 0.0, z), mat, bevel=0.0016))
+    k.set_part("body")
+
+
+def watch(B, s, mat, dial_col=(0.06, 0.05, 0.04), z=0.808, face=0.0175):
+    """A chunky gold-look watch on a wrist (`s` 1 his left): a heavy round band, a big round case
+    on the back of the wrist, a dark dial with a few gold marks under its glass. Rigid on the forearm."""
+    cx = s * pk.SH_X
+    k = pk.k
+    k.set_part("fore_" + ("l" if s > 0 else "r"), (cx, 0, pk.ELBOW_Z))
+    r = 0.031 * B.limb + 0.0015
+    k.rigid(k.lathe("watch_band", [(r + 0.0036 * math.cos(t), 0.0068 * math.sin(t)) for t in [i / 6 * 2 * PI for i in range(6)]], (cx, 0.0, z), mat, segs=16, closed=True))
+    at = Vector((cx + s * (r + 0.0028), 0.0, z))
+    k.rigid(k.lathe("watch_case", [(0.0, 0.0050), (0.78 * face, 0.0050), (0.86 * face, 0.0062), (face, 0.0045), (face, 0.0)], tuple(at), mat, rot=(0, s * PI / 2, 0), segs=16))
+    dial = paint("dial", dial_col, [{"c": tuple(at + Vector((s * 0.006, 0, 0))), "r": (0.004, 0.0012, 0.0012 + 0.5 * face), "col": (0.6, 0.45, 0.15), "a": 0.9, "soft": 0.3},
+                                    {"c": tuple(at + Vector((s * 0.006, 0, 0))), "r": (0.004, 0.0012 + 0.5 * face, 0.0012), "col": (0.6, 0.45, 0.15), "a": 0.9, "soft": 0.3}],
+                 rough=0.12, surf="glass")
+    k.rigid(k.lathe("watch_dial", [(0.0, 0.0002), (0.74 * face, 0.0)], tuple(at + Vector((s * 0.0052, 0, 0))), dial, rot=(0, s * PI / 2, 0), segs=16))
+    k.set_part("body")
 
 
 GREY = (0.22, 0.22, 0.23)
@@ -1148,6 +1371,121 @@ def constable():
     return bobby_hivis(H, "constable")
 
 
+# The lads on the scramblers (core/src/scramblers.rs, story/scenes/scramblers.txt): three teenagers
+# off the estates, dressed as the estate dressed in the late nineties, gold and all. The gold is a
+# send-up of the fashion, worn as boys wear what makes them feel big: the eldest has the most.
+def dazza():
+    """Dazza, seventeen, the eldest: as much gold as he can get on him. A chunky gold curb chain
+    over a royal blue tracksuit top unzipped down his chest and a white T-shirt; a sovereign ring
+    on each hand and a smaller one on his right index finger; a gold ID bracelet on his right
+    wrist; a sleeper in his left ear. Gelled short hair; trackie bottoms; white trainers."""
+    H = pk.Head("dazza", PALE, H_MOUSE, crop="short", crop_a=0.9, stubble=0.12, iris=BLUE_EYE, blush=0.34, freckles=0.15, eye_shadow=0.35)
+    B = pk.Body(H.skin, sh=0.98, waist=0.93, hip=0.95, depth=0.93, limb=0.95, neck=0.94)
+    gold = gold_mat()
+    hair_c = mixc(H_MOUSE, H_BROWN, 0.4)
+    H.build(lambda: (pk.style("crop", hair_mat(hair_c, 0.25), top=0.026, side=0.008, count=90, seed=23), sleeper(H, 1, gold)))
+    royal = (0.018, 0.050, 0.30)
+    kw = dict(weave=0.10, period=0.003, wear=0.10, rough=0.55)
+    top = paint("top", royal, [
+        {"c": (0, -0.2, 1.2), "r": (0.0035, 0.2, 0.33), "col": SILVER, "a": 0.9, "soft": 0.3},              # zip
+        zband(0.895, 0.935, mulc(royal, 0.6), a=0.8, soft=0.15),                                          # ribbed hem
+        zband(1.30, 1.31, WHITE, a=0.9, soft=0.3),                                                         # piping across the chest
+    ], **kw)
+    B.neck()
+    B.pelvis(paint("seat", royal, **kw))
+    # (the T-shirt under the open top kept to the band below the foot of the opening)
+    B.under(paint("tee", WHITE, weave=0.05, period=0.003, wear=0.05), keep=lambda a, z: z > 1.36 or (z > 1.10 and abs(wrap(a)) < 0.9))
+    v = lambda z: 0.0 if z < 1.24 else 0.44 * ((z - 1.24) / 0.22) ** 1.1
+    B.garment("top", top, 0.895, off=0.011, a0=v, flare=0.006,
+              wr=lambda a, z: 0.003 * math.sin(z * 60 + 2.0 * math.sin(a * 3)) * bump(z, 1.0, 0.08) - 0.006 * bump(z, 0.90, 0.02))
+    B.stand_collar(paint("collar", royal, [zband(1.512, 1.53, WHITE, soft=0.3)], **kw), top=1.522, gap=0.62, lean=0.012)
+    k = pk.k
+    k.set_part("body")
+    chain_links("chain", neck_loop(B, 1.315, r=0.0060), gold, L=0.024, W=0.014, wire=0.0028, twist=0.45)
+    for s in (1, -1):
+        sl = paint("sleeve%d" % s, royal, side_stripes(s * SH_X, s, 1.12, 0.36, WHITE) + [zband(0.82, 0.85, mulc(royal, 0.6), a=0.8)], **kw)
+        B.arm(s, sl, off=0.006)
+        lg = paint("leg%d" % s, royal, side_stripes(s * HIP_X, s, 0.45, 0.42, WHITE), weave=0.10, period=0.003, wear=0.14, rough=0.55)
+        B.leg(s, lg, lw=1.07)
+    sovereign(B, 1, 2, gold)
+    sovereign(B, -1, 2, gold)
+    sovereign(B, -1, 0, gold, face=0.0085)
+    id_bracelet(B, -1, gold)
+    trainers(B, WHITE, flash=royal)
+    return finish("dazza")
+
+
+def kev():
+    """Little Kev, fourteen, the youngest: a shell suit two sizes too big for him, black with jade
+    and hot pink, zipped to the chin; a thin gold chain over it and a sovereign on his right hand
+    that is too big for his finger; a red baseball cap; white trainers."""
+    H = pk.Head("kev", FAIR, H_BLOND, crop="short", crop_a=0.85, freckles=0.5, iris=BLUE_EYE, blush=0.42, eye_shadow=0.15)
+    B = pk.Body(H.skin, sh=0.93, waist=0.90, hip=0.92, depth=0.90, limb=0.90, neck=0.88, hand=0.94, foot=0.96)
+    gold = gold_mat()
+    capm = paint("cap", (0.40, 0.025, 0.025), weave=0.08, period=0.003, wear=0.10)
+    H.build(lambda: (pk.baseball_cap(capm), pk.style("under", hair_mat(H_BLOND, 0.3), hat="cap")))
+    black, jade, pink = (0.014, 0.014, 0.018), (0.010, 0.22, 0.12), (0.55, 0.02, 0.22)
+    kw = dict(mottle=0.14, mottle_scale=28.0, wear=0.10, rough=0.4)
+    flash = [{"c": (0, 0, 1.20), "r": (0.5, 0.5, 0.022), "rot": (0, -0.42, 0), "col": jade, "a": 1.0, "soft": 0.1},
+             {"c": (0, 0, 1.15), "r": (0.5, 0.5, 0.016), "rot": (0, -0.42, 0), "col": pink, "a": 1.0, "soft": 0.1}]
+    top = paint("top", black, flash + [
+        {"c": (0, -0.2, 1.2), "r": (0.0035, 0.2, 0.33), "col": SILVER, "a": 0.9, "soft": 0.3},
+        zband(0.86, 0.90, mulc(jade, 0.7), a=0.9, soft=0.15)], **kw)
+    B.neck()
+    B.pelvis(paint("seat", black, **kw))
+    B.under(paint("tee", (0.55, 0.55, 0.50), weave=0.05), keep=lambda a, z: z > 1.36)
+    v = lambda z: 0.0 if z < 1.42 else 0.30 * ((z - 1.42) / 0.05) ** 1.2
+    # (too big: it stands off him, hangs low and bags at the hem)
+    B.garment("top", top, 0.86, off=0.024, a0=v, flare=0.010,
+              wr=lambda a, z: 0.006 * math.sin(z * 40 + 2.5 * math.sin(a * 3)) * bump(z, 1.02, 0.12) - 0.010 * bump(z, 0.865, 0.02) + 0.008 * bump(z, 0.92, 0.04))
+    B.stand_collar(paint("collar", jade, [zband(1.515, 1.54, black, soft=0.2)], **kw), top=1.530, gap=0.26, off=0.020, base_off=0.022)
+    B.neck_fill(top, 1.458, 0.024, yoke=0.03, gap=0.36)
+    k = pk.k
+    k.set_part("body")
+    loop_tube("chain", neck_loop(B, 1.355, back_z=1.470, r=0.0022), 0.0022, gold)
+    for s in (1, -1):
+        sl = paint("sleeve%d" % s, black, [zband(1.17, 1.21, jade, soft=0.05), zband(1.21, 1.225, pink, soft=0.2), zband(0.80, 0.84, mulc(jade, 0.7), a=0.9)], **kw)
+        B.arm(s, sl, off=0.018, wr_amt=1.8, cuff_z=0.815)
+        lg = paint("leg%d" % s, black, [{"c": (s * (HIP_X + 0.12), 0.0, 0.50), "r": (0.12, 0.020, 0.32), "col": jade, "a": 1.0, "soft": 0.1},
+                                        zband(0.07, 0.10, mulc(black, 0.5), a=0.85)], **kw)
+        B.leg(s, lg, lw=1.16)
+    sovereign(B, -1, 2, gold, face=0.0105)
+    trainers(B, WHITE, flash=pink, toe=(0.5, 0.5, 0.5))
+    return finish("kev")
+
+
+def shaun():
+    """Shaun, sixteen, deadpan: a white T-shirt with a chunky gold belcher chain over it, a big
+    gold-look watch on his left wrist; a navy baseball cap; grey marl trackie bottoms; white
+    trainers."""
+    H = pk.Head("shaun", mixc(FAIR, RUDDY, 0.4), H_BROWN, crop="short", crop_a=0.9, stubble=0.2, iris=(0.12, 0.09, 0.05), blush=0.32, eye_shadow=0.4)
+    B = pk.Body(H.skin, sh=0.99, waist=0.95, hip=0.96, depth=0.95, limb=0.97, neck=0.95)
+    gold = gold_mat()
+    navy = (0.012, 0.018, 0.060)
+    capm = paint("cap", navy, weave=0.08, period=0.003, wear=0.12)
+    H.build(lambda: (pk.baseball_cap(capm), pk.style("under", hair_mat(H_BROWN, 0.3), hat="cap")))
+    tee = paint("tee", WHITE, [zband(0.86, 0.875, mulc(WHITE, 0.85), a=0.6, soft=0.3)], weave=0.05, period=0.0025, wear=0.06, rough=0.75)
+    marl = (0.20, 0.20, 0.21)
+    B.neck()
+    B.pelvis(paint("seat", marl, weave=0.25, period=0.004, wear=0.15, fleck=(0.32, 0.32, 0.33), fleck_amt=0.3))
+    B.under(H.skin, z0=1.38, keep=lambda a, z: z > 1.40)
+    B.garment("tee", tee, 0.86, z1=1.475, off=0.010, closed=True, flare=0.010, yoke=0.020, ns=24,
+              wr=lambda a, z: 0.004 * math.sin(a * 7 + z * 14) * ss((1.05 - z) / 0.15) + 0.003 * math.sin(z * 50 + 2 * math.sin(a * 3)) * bump(z, 1.0, 0.08))
+    # a crew neck: a ribbed band from the shoulders up round the foot of the neck
+    B.stand_collar(paint("crew", WHITE, weave=0.12, period=0.002, wear=0.06, rough=0.8), top=1.492, off=0.004, gap=0.0, base_z=1.462, base_off=0.012, ns=24, rim=0.003)
+    k = pk.k
+    k.set_part("body")
+    chain_links("chain", neck_loop(B, 1.345, back_z=1.482, r=0.0072), gold, L=0.021, W=0.0145, wire=0.0027, belcher=True)
+    for s in (1, -1):
+        sl = paint("sleeve%d" % s, WHITE, [zband(1.20, 1.215, mulc(WHITE, 0.85), a=0.6, soft=0.3)], weave=0.05, period=0.0025, rough=0.75)
+        B.arm(s, sl, short=True, off=0.004)
+        lg = paint("leg%d" % s, marl, [zband(0.075, 0.11, mulc(marl, 0.7), a=0.8, soft=0.2)], weave=0.25, period=0.004, wear=0.15, fleck=(0.32, 0.32, 0.33), fleck_amt=0.3)
+        B.leg(s, lg, lw=1.08)
+    watch(B, 1, gold, z=0.812)
+    trainers(B, WHITE, flash=navy)
+    return finish("shaun")
+
+
 # ---- more townsfolk (the "folk": `meshgen::FOLK`, after the cast so that nothing renumbers) -----
 # Ordinary people of the town in the late nineties, of different ages, builds and skin tones;
 # each carries something of their day: a shopping trolley, a pram, a post bag, carrier bags, a
@@ -1459,6 +1797,8 @@ PEOPLE = {"trackie": trackie, "shell": shell, "stripes": stripes, "redwhite": re
           # the named cast
           "abraham": abraham, "sophi": sophi, "maureen": maureen, "lieutenant": lieutenant, "mallone": mallone, "constable": constable,
           "lad_one": lad_one, "lad_two": lad_two, "dealer": dealer, "brenda": brenda,
+          # the lads on the scramblers
+          "dazza": dazza, "kev": kev, "shaun": shaun,
           # more townsfolk, and the busker
           **FOLK}
 

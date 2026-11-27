@@ -40,11 +40,13 @@ person_brenda
 person_busker
 person_coat
 person_constable
+person_dazza
 person_dealer
 person_denim
 person_goth
 person_headscarf
 person_hoodie
+person_kev
 person_lad_one
 person_lad_two
 person_lieutenant
@@ -56,6 +58,7 @@ person_pensioner
 person_postie
 person_puffer
 person_redwhite
+person_shaun
 person_shell
 person_sophi
 person_stripes
@@ -156,6 +159,8 @@ person_coat_n
 person_coat_r
 person_constable_n
 person_constable_r
+person_dazza_n
+person_dazza_r
 person_dealer_n
 person_dealer_r
 person_denim_n
@@ -166,6 +171,8 @@ person_headscarf_n
 person_headscarf_r
 person_hoodie_n
 person_hoodie_r
+person_kev_n
+person_kev_r
 person_lad_one_n
 person_lad_one_r
 person_lad_two_n
@@ -188,6 +195,8 @@ person_puffer_n
 person_puffer_r
 person_redwhite_n
 person_redwhite_r
+person_shaun_n
+person_shaun_r
 person_shell_n
 person_shell_r
 person_sophi_n

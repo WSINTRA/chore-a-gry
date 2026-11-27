@@ -539,6 +539,16 @@ HEADS = {
     # Brenda, the stallholder: a woman in her fifties, round and firm, smile lines
     "brenda": dict(scale=1.06, fw=1.05, cw=1.02, jaw=0.96, chin=0.94, chin_w=0.98, cheek=1.05, jowl=0.45, chin2=0.4, brow=0.25, nose=0.92, nose_w=1.04, nose_len=-0.002,
                    jaw_z=0.004, nostril=0.4, lips=0.9, ear=0.92, neck=0.88, crease=1.1, bags=0.5, cheekbone=0.95, temple=0.2, socket=0.6, muzzle=0.98, malar=1.25, jawline=0.4),
+    # the lads on the scramblers: Dazza, seventeen, a lean face with a square jaw coming
+    # (a firmer `jawline` than the default, or less `crease`, split his throat and spiked his scalp)
+    "dazza": dict(fw=0.99, jaw=1.02, chin=1.02, chin_w=1.0, cheek=0.45, brow=0.8, nose=0.95, nose_w=0.98, nose_tip=0.001, neck=0.95, crease=0.4, cheekbone=1.02, ear=1.02,
+                  temple=0.5, socket=0.85, malar=1.05),
+    # Little Kev, fourteen: still a boy's face, round and soft, a small turned-up nose, big ears
+    "kev": dict(scale=1.12, fw=1.0, cw=0.98, jaw=0.88, chin=0.86, chin_w=0.92, cheek=0.9, brow=0.5, nose=0.84, nose_w=0.96, nose_len=-0.004, nose_tip=0.003, lips=1.0, ear=1.10,
+                neck=0.86, crease=0.05, cheekbone=0.88, temple=0.3, socket=0.7, malar=1.2, jawline=0.5),
+    # Shaun, sixteen: a longer face, a straight nose, a level brow
+    "shaun": dict(fw=0.98, cw=0.99, jaw=1.0, chin=1.05, chin_w=0.96, cheek=0.4, brow=0.9, nose=1.0, nose_w=0.98, nose_len=0.002, neck=0.96, crease=0.4, cheekbone=1.04,
+                  temple=0.5, socket=0.9, malar=1.0),
 }
 
 

@@ -9,7 +9,7 @@
 #                    of eight heights (as `ped` in harness/README.md)
 #         cop:<n>    a police officer: 0 the hi-vis jacket, 1 the jumper
 #         person:<name>  a model of their own (assets/people.py): abraham sophi maureen lieutenant
-#                    mallone constable lad_one lad_two dealer brenda. Everyone who is named and seen
+#                    mallone constable lad_one lad_two dealer brenda dazza kev shaun. Everyone who is named and seen
 #                    has one: a ped:<n> look is a townsperson's, and a stranger in the street
 #                    would wear it too.
 #         none       heard, not seen (the narrator)
@@ -50,11 +50,15 @@ bill          "Geordie Bill"           ped:37   bill        #c9b8e8
 stallholder   "Brenda"                 person:brenda     brenda      #f0b48a
 # The lads on the scramblers on the estates' recs (core/src/scramblers.rs; the `barks` scene
 # `scramblers`): bored, cheeky, loud, and they know him from the estate as everybody does. Heard
-# in passing, seen on their bikes in the townspeople's models (`scramblers::LADS`: Dazza in the
-# navy tracksuit and white cap, Kev in the shell suit, Shaun in the hoodie), as here.
-dazza         "Dazza"                  ped:0    dazza       #ffd84a
-kev           "Little Kev"             ped:1    kev         #7fd4ff
-shaun         "Shaun"                  ped:8    shaun       #ff9fce
+# in passing, seen on their bikes in models of their own (`scramblers::LADS`), dressed as the
+# estate dressed in the late nineties, the gold a send-up of the fashion: Dazza (seventeen) in a
+# royal blue tracksuit open over a white T-shirt, a chunky gold chain, sovereigns, an ID bracelet
+# and a sleeper; Little Kev (fourteen) in a black shell suit too big for him, a thin chain, one
+# sovereign, a red cap; Shaun (sixteen) in a white T-shirt, a gold belcher chain, a big watch, a
+# navy cap.
+dazza         "Dazza"                  person:dazza      dazza       #ffd84a
+kev           "Little Kev"             person:kev        kev         #7fd4ff
+shaun         "Shaun"                  person:shaun      shaun       #ff9fce
 # Whoever is driving a horse and trap in the town's traffic when Ladjo asks to get up beside them
 # (core/src/ride.rs): a man or a woman by the driver's model (the renderer's `driver_look`), any
 # of the town's horse folk, travellers or not. A greeting each, said in passing
