@@ -1758,8 +1758,37 @@ fn the_chase_up_to_the_allotments_has_his_motors_on_his_tail() {
     let safe = d.mark("safe").unwrap();
     let n = crate::roads::net();
     let route = n.route(n.nearest_junction(sim.player.x, sim.player.z), n.nearest_junction(safe.0, safe.1)).unwrap();
+    // (along the roads' own lines from junction to junction, not straight between them: Garth
+    // Road curves round Whinney Ings, and a straight line from Meadow Way's junction to the
+    // allotments' gate took him, and the motors after him, off the road and through the corner
+    // of the building site, where its hoarding stops them)
     let mut pts: Vec<(f32, f32)> = vec![(sim.player.x, sim.player.z)];
-    pts.extend(route.iter().map(|k| (n.nodes[*k as usize].x, n.nodes[*k as usize].z)));
+    for w in route.windows(2) {
+        let via = n.nodes[w[0] as usize].out.iter().map(|&(e, at_b)| (&n.edges[e as usize], at_b)).find(|(ed, at_b)| (if *at_b { ed.a } else { ed.b }) == w[1]);
+        match via {
+            Some((ed, at_b)) => {
+                let mut line: Vec<(f32, f32)> = ed.pts.iter().map(|q| (q[0], q[1])).collect();
+                if at_b {
+                    line.reverse();
+                }
+                pts.extend(line);
+            }
+            None => pts.push((n.nodes[w[1] as usize].x, n.nodes[w[1] as usize].z)),
+        }
+    }
+    if route.len() == 1 {
+        pts.push((n.nodes[route[0] as usize].x, n.nodes[route[0] as usize].z));
+    }
+    // (and on from the last junction along the mark's road to the point of it nearest the mark)
+    if let (Some(&last), Some(h)) = (route.last(), n.nearest(safe.0, safe.1, 30.0)) {
+        let ed = &n.edges[h.edge as usize];
+        let on = |k: usize| (ed.pts[k][0], ed.pts[k][1]);
+        if ed.a == last {
+            pts.extend((0..ed.pts.len()).filter(|&k| ed.cum[k] < h.s).map(on));
+        } else if ed.b == last {
+            pts.extend((0..ed.pts.len()).rev().filter(|&k| ed.cum[k] > h.s).map(on));
+        }
+    }
     pts.push((safe.0, safe.1));
     let (mut seg, mut along, mut t) = (0usize, 0.0f32, 0.0f32);
     // (the furthest the nearest of them was off him, once they have had a few seconds to come)
@@ -1790,7 +1819,7 @@ fn the_chase_up_to_the_allotments_has_his_motors_on_his_tail() {
     }
     assert!(t > 20.0, "the drive was over in {t} s");
     assert_eq!(most, 2, "two of his motors came");
-    assert!(worst < 45.0, "the nearest of them fell {worst:.0} m behind him");
+    assert!(worst < 40.0, "the nearest of them fell {worst:.0} m behind him");
     assert!(d.errors.is_empty(), "{:?}", d.errors);
 }
 
