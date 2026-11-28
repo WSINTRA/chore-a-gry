@@ -190,7 +190,7 @@ fn place_far(out: &mut FarCell, pl: &roads::layout::Place) {
 /// The roof of a stand-in house (`far_tile`): the real roof's pitch (`rise` over half the depth,
 /// ridge along the frontage, hipped or gabled) on a box `w` by `d` drawn half a metre in from the
 /// real walls, its eaves at `ye`, so that it stays inside the real roof.
-fn far_roof(g: &mut crate::meshgen::Geo, f: &F, w: f32, d: f32, ye: f32, rise: f32, hip: bool) {
+pub(super) fn far_roof(g: &mut crate::meshgen::Geo, f: &F, w: f32, d: f32, ye: f32, rise: f32, hip: bool) {
     let half = d * 0.5;
     let t = half - 0.5;
     let yr = ye + rise * t / half;
@@ -283,6 +283,8 @@ pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
     for pl in n.layout.places.iter().filter(|p| p.half == 0.0 && inside(x0, z0, [p.x, p.z])) {
         place_far(&mut out, pl);
     }
+    // a building site's houses, cabins and hoarding, tile by tile as it is built (`town/newbuild.rs`)
+    super::newbuild::far(&mut out, x0, z0);
     // Mallone's warehouse on the staithe and its two cranes (`town/docks.rs`), drawn only where
     // the real tile is not: the warehouse is hollow
     if let Some((ox, oz, gy)) = crate::docks::origin().filter(|o| inside(x0, z0, [o.0, o.1])) {

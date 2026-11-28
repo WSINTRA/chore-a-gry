@@ -248,7 +248,10 @@ pub(super) fn floodlight(g: &mut Gen, f: &F, x: f32, z: f32) {
         g.cbox(f, 0x4a4f53, x - 0.7, z - 0.04, x + 0.7, z + 0.04, 7.9, 7.98);
         for dx in [-0.5f32, 0.5] {
             g.cbox(f, 0x2a2c2e, x + dx - 0.2, z - 0.12, x + dx + 0.2, z + 0.22, 7.6, 7.9);
+            let m = f.mat(x + dx, 7.58, z + 0.05);
+            g.p.lamp(0xfff2d8).cuboid_m(&m, v3(0.34, 0.04, 0.28), (1.0, 1.0, 1.0));
         }
+        g.p.lights.push(crate::gfx::Light { kind: crate::gfx::LightKind::Lamp, pos: v3(wx, 7.5, wz), dir: v3(0.0, -1.0, 0.0), color: 0xfff0d8, power: 1.7 });
         g.coll(f, x - 0.1, z - 0.1, x + 0.1, z + 0.1, 8.0, false);
     });
 }
@@ -309,8 +312,11 @@ fn gate(g: &mut Gen, n: &Net, s: &Site, x0: f32, z0: f32) {
         let base = g.level(&f, hut.0, hut.1, hut.2, hut.3);
         g.lifted(base, |g| {
             cabin(g, &f, hut, 0.0, 0x56645c, true);
+            // its window, the light on in it after dark
             let m = f.mat(7.9, 1.5, hut.3 + 0.02);
-            g.p.gloss(0x1c2228).cuboid_m(&m, v3(0.7, 0.6, 0.03), (1.0, 1.0, 1.0));
+            g.p.lamp(0xe8d8a8).cuboid_m(&m, v3(0.7, 0.6, 0.03), (1.0, 1.0, 1.0));
+            let (lx, lz) = f.p(7.9, hut.3 + 0.9);
+            g.p.lights.push(crate::gfx::Light { kind: crate::gfx::LightKind::Spill, pos: v3(lx, 1.5, lz), dir: v3(lx - hx, -0.4, lz - hz).normalize(), color: 0xffd8a0, power: 0.5 });
             g.coll(&f, hut.0, hut.1, hut.2, hut.3, 2.6, true);
         });
     });
@@ -647,6 +653,56 @@ fn phase2(g: &mut Gen, n: &Net, s: &Site, x0: f32, z0: f32) {
             g.coll(&f, -1.6, 0.0, 1.6, 0.2, 5.4, false);
         });
     });
+}
+
+/// The boxes that stand in for the cabins far off, in the compound's frame: the welfare cabins,
+/// the site office, the store; and the sales cabin in its own (x0, z0, x1, z1, height).
+const FAR_YARD: [(f32, f32, f32, f32, f32, u32); 3] = [(22.0, 7.0, 31.75, 10.05, 5.2, 0x54685f), (34.0, 7.0, 40.0, 10.0, 2.6, 0x5d646c), (22.0, 14.5, 28.06, 16.94, 2.59, 0x6a4a3a)];
+
+/// The furniture's stand-ins on the far map in this tile: the cabins and the store as boxes and
+/// the hoarding as a strip (where the real tile is not), and after dark the two floodlights and
+/// the watchman's window.
+pub(super) fn far(out: &mut FarCell, n: &Net, s: &Site, x0: f32, z0: f32) {
+    use crate::town::far::col;
+    let here = |x: f32, z: f32| graph::inside(x0, z0, [x, z]);
+    let boxed = |out: &mut FarCell, f: &F, r: (f32, f32, f32, f32), h: f32, hex: u32| {
+        let (mx, mz) = f.p((r.0 + r.2) * 0.5, (r.1 + r.3) * 0.5);
+        if here(mx, mz) {
+            col(&mut out.soft, hex).cuboid_m(&f.mat((r.0 + r.2) * 0.5, ground_y(mx, mz) + h * 0.5 - 0.3, (r.1 + r.3) * 0.5), v3(r.2 - r.0 - 0.4, h, r.3 - r.1 - 0.4), (1.0, 1.0, 1.0));
+        }
+    };
+    let cf = compound_frame(s);
+    for (a, b, c, d, h, hex) in FAR_YARD {
+        boxed(out, &cf, (a, b, c, d), h, hex);
+    }
+    let (p, d) = along_line(&s.front_show, 13.5);
+    let sf = inward(p, d, s.into);
+    boxed(out, &sf, (-4.9, 4.0, 4.9, 7.0), 3.0, 0xd9d4c2);
+    // the hoarding, a sheet at a time as it is built
+    for (chain, yard) in [(&s.front_yard, true), (&s.front_show, false)] {
+        let (s0, total) = (front_start(n, chain), chain_len(chain));
+        let gap = old_gate_sheet(n, s);
+        let mut k = 0;
+        while s0 + (k as f32 + 0.5) * SHEET < total {
+            let (sa, sb) = (s0 + k as f32 * SHEET, (s0 + (k + 1) as f32 * SHEET).min(total));
+            let (a, b) = (along_line(chain, sa).0, along_line(chain, sb).0);
+            let mid = roads::lerp(a, b, 0.5);
+            if here(mid[0], mid[1]) && !(yard && (k == gap || k == gap + 1)) && (yard || (sa + sb) * 0.5 >= SHOW_RUN) {
+                let dir = unit(sub(b, a));
+                let f = F::free(mid[0], mid[1], dir[0], dir[1]);
+                col(&mut out.soft, 0xd6cfba).cuboid_m(&f.mat(0.0, ground_y(mid[0], mid[1]) + 1.1, 0.0), v3(dist(a, b), 2.4, 0.08), (1.0, 1.0, 1.0));
+            }
+            k += 1;
+        }
+    }
+    // after dark: the floodlights over the compound and the sales front, the watchman's window
+    let gf = F::free(s.gate_at[0], s.gate_at[1], s.into[0], s.into[1]);
+    let half = n.nearest(s.gate[0], s.gate[1], 4.0).map_or(4.5, |h| n.edges[h.edge as usize].class.half()) + 0.3;
+    for ((x, z), up, hex, w) in [(cf.p(21.0, 12.0), 7.6, 0xfff2d8, 1.2), (sf.p(-6.2, 6.0), 7.6, 0xfff2d8, 1.2), (gf.p(7.9, -half - 7.0), 1.5, 0xe8d8a8, 0.6)] {
+        if here(x, z) {
+            crate::town::far::speck(&mut out.lit_soft, hex, v3(x, ground_y(x, z) + up, z), w);
+        }
+    }
 }
 
 /// The site's furniture in the part of it that is in this tile.

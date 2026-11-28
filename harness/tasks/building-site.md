@@ -422,7 +422,7 @@ NB12 and NB13 come last. Sizes are an agent's working hours.
   building site at a glance, and `town::graph::tests` (nothing on a road or pavement, no paving
   under the builder's own surfaces) pass.
 
-- [ ] **NB6 Far off and after dark (about 2 h).**
+- [x] **NB6 Far off and after dark (about 2 h).** Done 11-28 (`newbuild::far`, per tile from `far::far_tile`; the floodlights, the hut and the lit blinds in `yard.rs` and `house.rs`).
   - The far stand-in (`PlaceKind::far`): the houses as boxes at their stage's height (roofs only
     where tiled or felted), the cabins, the heaps, and the hoarding as a strip, each inside the
     real thing, so nothing pops in at 320 m.

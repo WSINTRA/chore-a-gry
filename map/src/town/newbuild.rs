@@ -442,6 +442,18 @@ pub(super) fn tile(g: &mut Gen, ai: usize, x0: f32, z0: f32) {
     yard::build(g, roads::net(), s, x0, z0);
 }
 
+/// The site's stand-ins on the far map in this tile (`far::far_tile`): each house that has got as
+/// far as its shell as a box inside it, under a roof once it is felted, the cabins and the store
+/// as boxes and the hoarding as a strip where the real tile is not; after dark a lit window in
+/// the houses that are lived in, the watchman's, and the two floodlights.
+pub(super) fn far(out: &mut FarCell, x0: f32, z0: f32) {
+    let Some(s) = site().filter(|s| s.bb.2 > x0 && s.bb.0 < x0 + CELL && s.bb.3 > z0 && s.bb.1 < z0 + CELL) else { return };
+    for p in s.plots.iter().filter(|p| graph::inside(x0, z0, p.centre())) {
+        house::far(out, p);
+    }
+    yard::far(out, roads::net(), s, x0, z0);
+}
+
 /// The plots whose house or scaffold a point may be on, each with the point in its frame.
 fn plots_near(x: f32, z: f32) -> impl Iterator<Item = (&'static Plot, f32, f32)> {
     const M: f32 = 6.0;

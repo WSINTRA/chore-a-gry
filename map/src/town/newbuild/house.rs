@@ -346,6 +346,35 @@ pub(super) fn picture(g: &mut Gen, f: &F, uv: (f32, f32, f32, f32), x: f32, z: f
     }
 }
 
+/// A house's stand-in on the far map (`super::far`): a box half a metre inside its walls once it
+/// is a shell, the roof half a metre under the real one once it is felted (in the felt's grey
+/// or the tiles' brown), and for a house lived in a lit window inside its front.
+pub(super) fn far(out: &mut FarCell, p: &Plot) {
+    if p.stage < Stage::Shell {
+        return;
+    }
+    let (f, sh) = (p.frame(), p.shape());
+    let (w, d, h) = (sh.x1 - sh.x0, sh.d, sh.eaves - 0.5);
+    super::super::far::col(&mut out.hard, 0xa85a3c).cuboid_m(&f.mat((sh.x0 + sh.x1) * 0.5, p.base + h * 0.5 - 0.5, d * 0.5), v3(w - 1.0, h + 1.0, d - 1.0), (1.0, 1.0, 1.0));
+    if p.stage >= Stage::Felt {
+        let (ox, oz) = f.p(sh.x0, 0.0);
+        let lf = F { ox, oz, ..f };
+        let hex = if p.stage == Stage::Felt { 0x4a4b4d } else { 0x6b4a38 };
+        super::super::far::far_roof(super::super::far::col(&mut out.hard, hex), &lf, w, d, p.base + sh.eaves - 0.5, sh.rise(), false);
+    }
+    if p.stage == Stage::Done {
+        for o in openings(&sh).iter().filter(|o| lit(p, o)) {
+            let (x, z) = f.p(o.cx, if o.back { sh.d - 0.45 } else { 0.45 });
+            crate::town::far::speck(&mut out.lit, 0xffc888, v3(x, p.base + (o.y0 + o.y1) * 0.5, z), 0.8);
+        }
+    }
+}
+
+/// Is the light on behind this window of a house that is lived in? One in three or so.
+fn lit(p: &Plot, o: &Op) -> bool {
+    p.stage == Stage::Done && o.what == What::Window && hash((o.cx * 4.0) as i32 + i32::from(o.back) * 97, (o.y0 * 4.0) as i32, p.key) % 3 == 0
+}
+
 /// The house on a plot, at its stage.
 pub(super) fn build(g: &mut Gen, p: &Plot) {
     let (f, sh) = (p.frame(), p.shape());
@@ -718,7 +747,7 @@ fn scaffold(g: &mut Gen, f: &F, sh: &Shape, p: &Plot) {
 /// A window stuck on the front wall or the back: a white plastic frame with its sill, two or
 /// three lights of dark glass, a top light across each and stuck-on bars; `curtains`: drawn
 /// back at its sides.
-fn window(g: &mut Gen, f: &F, sh: &Shape, o: &Op, curtains: Option<u32>) {
+fn window(g: &mut Gen, f: &F, sh: &Shape, o: &Op, curtains: Option<u32>, lit: bool) {
     // (out of the wall: towards -z on the front, +z on the back)
     let (zf, s) = if o.back { (sh.d, 1.0f32) } else { (0.0, -1.0) };
     let slice = |g: &mut Gen, gloss: bool, hex: u32, x0: f32, x1: f32, y0: f32, y1: f32, a: f32, b: f32| {
@@ -752,6 +781,15 @@ fn window(g: &mut Gen, f: &F, sh: &Shape, o: &Op, curtains: Option<u32>) {
         for (a, b) in [(x0 + 0.08, x0 + 0.08 + o.w * 0.14), (x1 - 0.08 - o.w * 0.14, x1 - 0.08)] {
             slice(g, false, hex, a, b, o.y0 + 0.07, o.y1 - 0.07, 0.05, 0.056);
         }
+    }
+    if lit {
+        // the blind down and the light on behind it after dark (a lamp's material: it glows
+        // when the lamps do), and what it throws out on the ground
+        let (za, zb) = (zf + s * 0.05, zf + s * 0.054);
+        let m = f.mat(o.cx, (o.y0 + o.y1) * 0.5, (za + zb) * 0.5);
+        g.p.lamp(0xf0d8a8).cuboid_m(&m, v3(o.w - 0.16, o.y1 - o.y0 - 0.14, 0.004), (1.0, 1.0, 1.0));
+        let out = f.v(o.cx, 0.0, zf + s) - f.v(o.cx, 0.0, zf);
+        g.p.lights.push(crate::gfx::Light { kind: crate::gfx::LightKind::Spill, pos: f.v(o.cx, (o.y0 + o.y1) * 0.5, zf + s * 0.9), dir: (out + v3(0.0, -0.35, 0.0)).normalize(), color: 0xffc888, power: 0.35 });
     }
 }
 
@@ -822,7 +860,7 @@ fn finished(g: &mut Gen, f: &F, sh: &Shape, p: &Plot) {
         match o.what {
             What::Door => front_door(g, f, o, door),
             What::GarageDoor => garage_door(g, f, o.cx - o.w * 0.5, o.cx + o.w * 0.5, 0.0, o.y0, o.y1),
-            _ => window(g, f, sh, o, curtains),
+            _ => window(g, f, sh, o, curtains, lit(p, o)),
         }
     }
     if sh.gable {
