@@ -483,6 +483,7 @@ shipped! {
     "bs_prison",
     "bs_shelter",
     "car_bus": S.car().rough(0.6),
+    "car_dumper": S.car().rough(0.75),
     "car_hatch": S.car().rough(0.6),
     "car_jeep": S.car().rough(0.6),
     "car_mini": S.car().rough(0.6),
@@ -545,6 +546,7 @@ shipped! {
     "prop_cabinet",
     "prop_cone",
     "prop_cooker",
+    "prop_excavator": S.rough(0.7),
     "prop_folk",
     "prop_fridge",
     "prop_lamp",
@@ -695,8 +697,12 @@ pub enum PropModel {
     /// `stake`, and `rope` and `rope_end`, the pieces its rope is drawn with (each from its own
     /// origin along +z), the rope's end cut clean.
     Tether,
+    /// The building site's 360 tracked excavator (assets/plant.py `kind=excavator`): parts
+    /// `body` (the undercarriage), `house` and `glass` (the cab's panes), `boom`, `dipper`,
+    /// `bucket`, each hung on the one before by its pivot; placed and posed by `town/plant.rs`.
+    Excavator,
 }
-const PROP_KINDS: usize = PropModel::Tether as usize + 1;
+const PROP_KINDS: usize = PropModel::Excavator as usize + 1;
 /// The props' files, in the order of `PropModel`.
 const PROP_FILES: [&str; PROP_KINDS] = [
     "prop_fridge",
@@ -728,6 +734,7 @@ const PROP_FILES: [&str; PROP_KINDS] = [
     "bs_prison",
     "prop_prisongate",
     "prop_tether",
+    "prop_excavator",
 ];
 const M_PROP: [usize; PROP_KINDS] = model_ids(PROP_FILES);
 const PROP_TEX: [usize; PROP_KINDS] = crate::tex::ids(PROP_FILES);

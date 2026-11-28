@@ -433,7 +433,7 @@ NB12 and NB13 come last. Sizes are an agent's working hours.
   Fixed when `newbuild-from-the-fair` shows no pop-in walking towards it, and `newbuild-night`
   shows the pools of floodlight and a dark road.
 
-- [ ] **NB7 Plant from Blender (about 1 day for the two needed, more for the optional ones;
+- [x] **NB7 Plant from Blender (done 11-28: the two needed, `assets/plant.py`; the excavator stands dug in by the plot at footings, `town/plant.rs`; not drivable, and no optional plant: open question 5) (about 1 day for the two needed, more for the optional ones;
   parallel from the start).** Scripts in `assets/` (`assets/props.py` or a new `plant.py`),
   baked, listed in `meshgen.rs`, then `tools/maps` re-run (a core test fails until you do). No
   maker's badges or names; colours from no maker:

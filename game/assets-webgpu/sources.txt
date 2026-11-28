@@ -14,6 +14,9 @@ bs_shelter_r.png game/assets/bs_shelter_r.png=dd7ba9bb0b44205e
 car_bus.hwm.z game/assets/car_bus.hwm=4d0c52fb4acb3c52
 car_bus_n.png game/assets/car_bus_n.png=7b5750e3b809a96d
 car_bus_r.png game/assets/car_bus_r.png=97680f8d84361b50
+car_dumper.hwm.z game/assets/car_dumper.hwm=eed2c1fd2009db3a
+car_dumper_n.png game/assets/car_dumper_n.png=092954788b21c276
+car_dumper_r.png game/assets/car_dumper_r.png=38159a8b644644a3
 car_hatch.hwm.z game/assets/car_hatch.hwm=7373a279070193d2
 car_hatch_n.png game/assets/car_hatch_n.png=a123f6d445aa3ec6
 car_hatch_r.png game/assets/car_hatch_r.png=5a555d1c78191414
@@ -95,6 +98,12 @@ ktx2/car_bus_n.astc.ktx2 game/assets-webgpu/car_bus_n.png=d712a4135218f1cd
 ktx2/car_bus_n.bc.ktx2 game/assets-webgpu/car_bus_n.png=d712a4135218f1cd
 ktx2/car_bus_r.astc.ktx2 game/assets-webgpu/car_bus_r.png=d74876a64987ab76 game/assets-webgpu/car_bus_n.png=d712a4135218f1cd
 ktx2/car_bus_r.bc.ktx2 game/assets-webgpu/car_bus_r.png=d74876a64987ab76 game/assets-webgpu/car_bus_n.png=d712a4135218f1cd
+ktx2/car_dumper.astc.ktx2 game/assets/car_dumper.png=d74143db580b3c08
+ktx2/car_dumper.bc.ktx2 game/assets/car_dumper.png=d74143db580b3c08
+ktx2/car_dumper_n.astc.ktx2 game/assets-webgpu/car_dumper_n.png=f804e0e4f074bcbf
+ktx2/car_dumper_n.bc.ktx2 game/assets-webgpu/car_dumper_n.png=f804e0e4f074bcbf
+ktx2/car_dumper_r.astc.ktx2 game/assets-webgpu/car_dumper_r.png=e734b724a7a7c1d4 game/assets-webgpu/car_dumper_n.png=f804e0e4f074bcbf
+ktx2/car_dumper_r.bc.ktx2 game/assets-webgpu/car_dumper_r.png=e734b724a7a7c1d4 game/assets-webgpu/car_dumper_n.png=f804e0e4f074bcbf
 ktx2/car_hatch.astc.ktx2 game/assets/car_hatch.png=ef8315c2ce762044
 ktx2/car_hatch.bc.ktx2 game/assets/car_hatch.png=ef8315c2ce762044
 ktx2/car_hatch_n.astc.ktx2 game/assets-webgpu/car_hatch_n.png=0ef5f27024ddd83c
@@ -479,6 +488,12 @@ ktx2/prop_cooker_n.astc.ktx2 game/assets-webgpu/prop_cooker_n.png=e41d1f503f1a86
 ktx2/prop_cooker_n.bc.ktx2 game/assets-webgpu/prop_cooker_n.png=e41d1f503f1a86c3
 ktx2/prop_cooker_r.astc.ktx2 game/assets-webgpu/prop_cooker_r.png=68e0c7c13eee7c85 game/assets-webgpu/prop_cooker_n.png=e41d1f503f1a86c3
 ktx2/prop_cooker_r.bc.ktx2 game/assets-webgpu/prop_cooker_r.png=68e0c7c13eee7c85 game/assets-webgpu/prop_cooker_n.png=e41d1f503f1a86c3
+ktx2/prop_excavator.astc.ktx2 game/assets/prop_excavator.png=cf74b99ebe7010f5
+ktx2/prop_excavator.bc.ktx2 game/assets/prop_excavator.png=cf74b99ebe7010f5
+ktx2/prop_excavator_n.astc.ktx2 game/assets-webgpu/prop_excavator_n.png=bf6e993739405a59
+ktx2/prop_excavator_n.bc.ktx2 game/assets-webgpu/prop_excavator_n.png=bf6e993739405a59
+ktx2/prop_excavator_r.astc.ktx2 game/assets-webgpu/prop_excavator_r.png=c9ebcfdc8efadcfd game/assets-webgpu/prop_excavator_n.png=bf6e993739405a59
+ktx2/prop_excavator_r.bc.ktx2 game/assets-webgpu/prop_excavator_r.png=c9ebcfdc8efadcfd game/assets-webgpu/prop_excavator_n.png=bf6e993739405a59
 ktx2/prop_folk.astc.ktx2 game/assets/prop_folk.png=d8de9896c14800cd
 ktx2/prop_folk.bc.ktx2 game/assets/prop_folk.png=d8de9896c14800cd
 ktx2/prop_folk_n.astc.ktx2 game/assets-webgpu/prop_folk_n.png=4190e60219265814
@@ -804,6 +819,9 @@ prop_cone_r.png game/assets/prop_cone_r.png=ef68794fcc2c17a5
 prop_cooker.hwm.z game/assets/prop_cooker.hwm=9fb0e1e74d2bdf90
 prop_cooker_n.png game/assets/prop_cooker_n.png=96d09e38c1c28cb6
 prop_cooker_r.png game/assets/prop_cooker_r.png=60c3eceab2df17c9
+prop_excavator.hwm.z game/assets/prop_excavator.hwm=1a1176c4aeb784e3
+prop_excavator_n.png game/assets/prop_excavator_n.png=2eb0b78d3937e9f4
+prop_excavator_r.png game/assets/prop_excavator_r.png=ff36cca33b9c7d41
 prop_folk.hwm.z game/assets/prop_folk.hwm=f4661e251b075514
 prop_folk_n.png game/assets/prop_folk_n.png=ff27219576840c1a
 prop_folk_r.png game/assets/prop_folk_r.png=f45c76115e837c83

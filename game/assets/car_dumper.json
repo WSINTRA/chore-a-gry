@@ -1,0 +1,119 @@
+{
+ "parts": [
+  "body",
+  "skip",
+  "steer",
+  "wheel_fl",
+  "wheel_fr",
+  "wheel_rl",
+  "wheel_rr"
+ ],
+ "pivots": {
+  "body": [
+   0.0,
+   0.0,
+   -0.0
+  ],
+  "skip": [
+   1.12,
+   0.74,
+   -0.0
+  ],
+  "steer": [
+   -0.2,
+   1.46,
+   -0.0
+  ],
+  "wheel_fl": [
+   0.6,
+   0.42,
+   -0.62
+  ],
+  "wheel_fr": [
+   0.6,
+   0.42,
+   0.62
+  ],
+  "wheel_rl": [
+   -1.0,
+   0.42,
+   -0.62
+  ],
+  "wheel_rr": [
+   -1.0,
+   0.42,
+   0.62
+  ]
+ },
+ "tris": {
+  "body": 2124,
+  "skip": 316,
+  "steer": 292,
+  "wheel_fl": 1028,
+  "wheel_fr": 1028,
+  "wheel_rl": 1028,
+  "wheel_rr": 1028
+ },
+ "total_tris": 6844,
+ "atlas": 1024,
+ "marks": {
+  "driver_seat": [
+   [
+    -0.6,
+    1.24,
+    -0.0
+   ]
+  ],
+  "bars": [
+   [
+    -0.208,
+    1.478,
+    -0.18
+   ],
+   [
+    -0.208,
+    1.478,
+    0.18
+   ]
+  ],
+  "pegs": [
+   [
+    -0.1,
+    0.625,
+    -0.24
+   ],
+   [
+    -0.1,
+    0.625,
+    0.24
+   ]
+  ],
+  "exhaust": [
+   [
+    -1.36,
+    1.88,
+    0.28
+   ]
+  ]
+ },
+ "kind": "dumper",
+ "wheel_radius": 0.42,
+ "tyre_width": 0.3,
+ "half_track": 0.62,
+ "axle_front": 0.6,
+ "axle_rear": -1.0,
+ "steer_axis": [
+  0.3881,
+  -0.9216,
+  -0.0
+ ],
+ "height": 2.3,
+ "tinted": false,
+ "tip_deg": 62.0,
+ "size": {
+  "length": 3.63,
+  "width": 1.54,
+  "seat": 1.1399999856948853,
+  "bar": 2.23
+ }
+}

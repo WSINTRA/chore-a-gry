@@ -705,6 +705,15 @@ pub(super) fn far(out: &mut FarCell, n: &Net, s: &Site, x0: f32, z0: f32) {
     }
 }
 
+/// The 360 excavator (`town/plant.rs`), dug in beside the plot whose footings are going in:
+/// where it stands and the way it faces (a vehicle's heading), its arm towards the trenches.
+fn digger(s: &Site) -> Option<(P, f32)> {
+    let p = s.plots.iter().find(|p| p.stage == Stage::Footings)?;
+    let (f, sh) = (p.frame(), p.shape());
+    let (x, z) = f.p(sh.gx1() + 6.2, sh.d * 0.5);
+    Some(([x, z], (-f.ex).atan2(-f.ez)))
+}
+
 /// The site's furniture in the part of it that is in this tile.
 pub(super) fn build(g: &mut Gen, n: &Net, s: &Site, x0: f32, z0: f32) {
     boundary(g, n, s, x0, z0);
@@ -714,5 +723,8 @@ pub(super) fn build(g: &mut Gen, n: &Net, s: &Site, x0: f32, z0: f32) {
     sales(g, n, s, x0, z0);
     compound(g, s, x0, z0);
     phase2(g, n, s, x0, z0);
+    if let Some((at, yaw)) = digger(s) {
+        stood(g, x0, z0, at, 8.0, |g| crate::town::plant::excavator(g, at[0], at[1], yaw, true));
+    }
     let _ = sheet;
 }
