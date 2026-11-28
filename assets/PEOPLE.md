@@ -235,9 +235,15 @@ dark; the first set were all one pink that burnt out to white in the sun.
 | `person_kev` | 18287 | `kev` | fair, freckled; blond | red baseball cap; locks under it | slight, a boy (hands 0.94) | black shell suit two sizes too big (it stands off him, bags at the hem, long in the sleeve), jade and hot pink flashes, zipped to the collar; a thin gold chain over it, lying on the collar's foot; one sovereign, too big, on his right hand; white trainers |
 | `person_shaun` | 19755 | `shaun` | fair to ruddy; brown | navy baseball cap; locks under it | slim | white T-shirt with a crew neck; a chunky gold belcher chain over it; a big gold-look watch (left wrist); grey marl trackie bottoms; white trainers |
 | `person_busker` | 17390 | `wiry` | fair and ruddy, weathered; brown hair to the collar, a week's stubble | `curtains` | average | dark red and black check shirt open over a grey T-shirt; faded jeans; brown boots; plays the guitar (`prop_folk` `guitar`), its case open on the pavement (`case`) |
+| `person_genie` | 11006 | `bloke` | kiln-ash grey, white dust on the tops of the shoulders; bald, clean-shaven | none | a strongman: very broad shoulders and chest, narrow waist, thick arms and neck (hands 1.12) | bare trunk and arms with the muscle modelled and its shadows painted; oxblood cloth wraps round the wrists and knuckles; a tarred rope three times round the waist; no legs: a fluted funnel of smoke, soot going to sulphur yellow at its point (part `body`) |
+| `person_yardman` | 16064 | `abraham` | Abraham's own (olive, weathered; white hair) with a short full white beard and moustache (a rigid blob on the head) | grey tweed flat cap; locks under it | Abraham's | green tweed sweater with a ribbed crew neck; plain dark grey trousers; plain brown shoes |
 <!-- /people -->
 
-The last three are the lads on the scramblers (`look::CastId` `Dazza`, `Kev`, `Shaun`;
+`person_genie` and `person_yardman` are the eggs' (`core/src/eggs/genie.rs`, `yardman.rs`;
+`look::CastId` `Genie`, `Yardman`): what Ladjo is drawn as when he has taken the bag of white
+dust (an original figure: not any film's, programme's or game's genie), and the man who stands by
+Hartwell's Yard, built as the author described him (his likeness to Abraham is deliberate and
+unexplained: leave it so). The three before them are the lads on the scramblers (`look::CastId` `Dazza`, `Kev`, `Shaun`;
 `scramblers::LADS`; their fourth, who does not talk, is a passer-by in the red-and-white shirt).
 
 The six before them are the townsfolk (`look::FolkId`; each person model is one row of `map/src/look.rs`'s `PEOPLE`: its file, size, stoop, pace and gun):

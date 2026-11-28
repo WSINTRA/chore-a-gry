@@ -1486,6 +1486,124 @@ def shaun():
     return finish("shaun")
 
 
+def yardman():
+    """The man by Hartwell's Yard (`core/src/eggs/yardman.rs`), as the author describes him
+    (his likeness to Abraham is deliberate and unexplained: leave it so):
+    Abraham's face (his sculpt, skin and years, painted as his is) with a beard, white as his
+    hair; a flat cap like Ladjo's, in grey; a green tweed sweater; plain dark grey trousers;
+    plain brown shoes. Nothing else: no jewellery, nothing in his hands."""
+    H = pk.Head("abraham", OLIVE_OLD, H_WHITE, weather=0.8, crop="receding", stubble=0.6, stubble_col=(0.55, 0.54, 0.52), iris=(0.10, 0.06, 0.03), blush=0.18, wrinkles=1.15,
+                brow=(0.34, 0.33, 0.31), brow_w=1.25, eye_open=0.86, lip_a=0.4, eye_shadow=0.5)
+    B = pk.Body(H.skin, sh=0.98, waist=1.02, hip=1.0, depth=1.0, belly=0.02, limb=0.97, neck=0.98)
+    k = pk.k
+    grey = (0.15, 0.15, 0.155)
+    capm = k.mat_cloth("cap", grey, weave=0.40, period=0.004, fleck=(0.28, 0.28, 0.29), fleck_amt=0.4, wear=0.15)
+
+    def extras():
+        pk.flat_cap(capm)
+        white = hair_mat(H_WHITE, 0.45)
+        pk.style("under", white, line=pk.LINE_HIGH, hat="flat_cap", length=0.018)
+        pk.brows(hair_mat((0.62, 0.61, 0.58), 0.3), bushy=1.4, spread=1.05)
+        # the beard: full but kept short, over the chin, along the jaw and up to the ears, and a
+        # moustache over the lip (life size, on the head; the mouth left clear)
+        parts = [("e", (0, -0.076, 1.550), (0.028, 0.016, 0.020)), ("e", (0, -0.091, 1.557), (0.024, 0.010, 0.017)), ("e", (0, -0.097, 1.5975), (0.012, 0.006, 0.006))]
+        for s in (1, -1):
+            parts += [("e", (s * 0.032, -0.064, 1.556), (0.022, 0.016, 0.020)), ("e", (s * 0.052, -0.042, 1.572), (0.014, 0.020, 0.024)), ("e", (s * 0.064, -0.016, 1.600), (0.007, 0.016, 0.028)),
+                      ("e", (s * 0.046, -0.066, 1.584), (0.012, 0.010, 0.018)), ("e", (s * 0.030, -0.084, 1.566), (0.014, 0.010, 0.016)), ("c", (s * 0.004, -0.098, 1.598), (s * 0.031, -0.087, 1.587), 0.0075, 0.0055)]
+        pk.hair_blob("beard", white, parts, tris=700)
+    H.build(extras)
+    green = (0.030, 0.075, 0.034)
+    tweed = dict(weave=0.45, period=0.0045, fleck=(0.11, 0.17, 0.07), fleck_amt=0.5, wear=0.15)
+    sw = k.mat_cloth("jumper", green, **tweed)
+    trous = (0.040, 0.040, 0.044)
+    B.neck()
+    B.pelvis(paint("seat", trous, weave=0.3, period=0.004, wear=0.15))
+    B.under(H.skin, z0=1.38, keep=lambda a, z: z > 1.40)
+    B.garment("jumper", sw, 0.86, z1=1.478, off=0.015, closed=True, flare=0.010, ns=24,
+              wr=lambda a, z: 0.004 * math.sin(z * 44 + 2.2 * math.sin(a * 3)) * bump(z, 1.0, 0.10) - 0.005 * bump(z, 0.87, 0.02))
+    # a crew neck, ribbed
+    B.stand_collar(k.mat_cloth("crew", mulc(green, 0.85), **tweed), top=1.497, off=0.005, gap=0.0, base_z=1.462, base_off=0.014, ns=24, rim=0.004)
+    for s in (1, -1):
+        sl = k.mat_cloth("sleeve%d" % s, green, layers=[zband(0.80, 0.84, mulc(green, 0.7), a=0.6, soft=0.2)], **tweed)
+        B.arm(s, sl, off=0.012, wr_amt=1.2)
+        B.leg(s, paint("leg%d" % s, trous, weave=0.3, period=0.004, wear=0.15), lw=1.06)
+    boots(B, (0.20, 0.10, 0.045), top=0.135, toe_scuff=0.2)
+    return finish("yardman")
+
+
+def genie():
+    """The Genie (the bag of white dust's egg, `core/src/eggs/genie.rs`): what Ladjo is for a
+    while. An original figure, like no genie of film, television or a game: a fairground
+    strongman cast in kiln ash. Bald and clean-shaven, a boxer's heavy brow and thick neck; the
+    skin a warm ash grey with white dust lying on the tops of the shoulders; a very heavily
+    muscled trunk and arms, bare; oxblood cloth wraps round the wrists and knuckles (a
+    bare-knuckle man's, not bangles); a tarred rope wound round the waist. Below the rope there
+    are no legs: the trunk runs down into a fluted funnel of works-chimney smoke, soot at the top
+    going to sulphur yellow at its point, which the game turns and wobbles and hangs with wisps
+    (`render/eggs.rs`). No hair of any kind, no jewellery, nothing in his hands."""
+    ASH = (0.150, 0.132, 0.115)
+    DUST = (0.70, 0.69, 0.65)
+    OX = (0.105, 0.016, 0.018)
+    g = lambda x, w: math.exp(-(x / w) ** 2)
+    H = pk.Head("bloke", ASH, mulc(ASH, 0.5), crop=None, stubble=0.0, iris=(0.30, 0.19, 0.05), blush=0.10, blotch=0.12, eye_shadow=0.6, wrinkles=0.35, brow=mulc(ASH, 0.45), brow_w=1.25,
+                lip=mulc(ASH, 0.72), lip_a=0.8)
+    B = pk.Body(H.skin, sh=1.36, waist=0.80, hip=0.78, depth=1.16, chest=0.040, limb=1.50, neck=1.36, hand=1.12)
+    H.build(None)
+    k = pk.k
+    # the trunk, bare: pectorals, the groove of the breastbone, the blocks of the belly, the
+    # wings of the back and the slope up to the neck, each with its shadow painted under it; dust
+    # on the tops of the shoulders
+    shade = mulc(ASH, 0.42)
+    line = lambda c, r, a=0.75: {"c": c, "r": r, "col": shade, "a": a, "soft": 0.7}
+    cuts = [line((0, -0.13, 1.31), (0.010, 0.07, 0.085)), line((0, -0.13, 1.11), (0.007, 0.07, 0.12), 0.65)]
+    for s in (1, -1):
+        cuts += [line((s * 0.095, -0.13, 1.238), (0.085, 0.08, 0.013)), line((s * 0.19, -0.02, 1.20), (0.012, 0.09, 0.11), 0.5), line((s * 0.11, 0.13, 1.30), (0.012, 0.07, 0.12), 0.45)]
+    for z in (1.065, 1.135, 1.20):
+        cuts.append(line((0, -0.13, z), (0.085, 0.07, 0.0065), 0.6))
+    cuts.append(line((0, 0.13, 1.20), (0.008, 0.07, 0.22), 0.6))
+    trunk = paint("skin_trunk", ASH, cuts + [zband(1.46, 1.56, DUST, a=0.28, soft=0.9)], rough=0.6, mottle=0.12, mottle_scale=120.0, wear=0.05)
+
+    def muscle(a, z):
+        f = abs(wrap(a))
+        return (0.036 * g(f - 0.50, 0.33) * g(z - 1.315, 0.07) - 0.014 * g(f, 0.10) * g(z - 1.30, 0.10)
+                + 0.012 * g(f - 0.21, 0.12) * max(0.0, math.sin((z - 0.99) / 0.075 * PI)) * ss((1.23 - z) / 0.03) * ss((z - 0.985) / 0.02)
+                - 0.006 * g(f, 0.05) * ss((1.24 - z) / 0.05)
+                + 0.034 * g(f - 1.90, 0.40) * g(z - 1.25, 0.11) + 0.022 * g(f - 2.65, 0.32) * g(z - 1.41, 0.06) - 0.010 * g(f - PI, 0.10) * ss((1.40 - z) / 0.1))
+    k.set_part("body")
+    pk.form("trunk", B.T, trunk, [0.93, 0.975, 1.02, 1.06, 1.10, 1.14, 1.19, 1.215, 1.24, 1.265, 1.29, 1.33, 1.37, 1.40, 1.425, 1.445, 1.47, 1.50], nseg=32, p=pk.TP, caps=(False, True), wr=muscle)
+    # the rope round his waist, three turns of it, tarred
+    tar = paint("cord", (0.035, 0.026, 0.018), stripes=[dict(axis="z", period=0.012, duty=0.3, col=(0.010, 0.008, 0.006), a=0.7)], weave=0.5, period=0.003, rough=0.9, surf="fibre")
+    B.garment("rope", tar, 0.925, z1=1.005, off=0.014, closed=True, yoke=0.0, ns=24, zs=[0.925, 0.95, 0.975, 1.005], hang=0.90,
+              wr=lambda a, z: 0.007 * abs(math.sin((z - 0.925) / 0.0267 * PI)))
+    # the funnel he stands on: a twister's, flared where it takes the trunk in, drawn in to a
+    # point that trails behind him, fluted on the turn and ringed where the smoke rolls
+    soot, sulphur = (0.030, 0.027, 0.024), (0.42, 0.33, 0.085)
+    smoke = paint("smoke", soot, [zband(0.06, 0.50, sulphur, a=0.85, soft=0.9), zband(0.58, 0.74, (0.17, 0.16, 0.145), a=0.5, soft=0.8)],
+                  stripes=[dict(axis="z", period=0.11, duty=0.35, col=(0.22, 0.21, 0.19), a=0.22)], mottle=0.35, mottle_scale=22.0, rough=0.95, surf="plain")
+    rows = []
+    for i in range(15):
+        t = i / 14.0
+        z = 0.06 + 0.91 * t
+        r = 0.016 + 0.118 * t ** 2.0 + 0.050 * g(t - 0.90, 0.10) + 0.010 * math.sin(t * 11.0) * t
+        rows.append((z, r * 1.12, r, r, 0.03 + 0.11 * (1.0 - t) ** 1.6 + 0.02 * math.sin(t * 6.0) * (1.0 - t)))
+    pk.form("funnel", pk.Curve(rows), smoke, [r[0] for r in rows], nseg=22, caps=(True, False), lip=(0, 0.03),
+            wr=lambda a, z: 0.030 * (z - 0.02) * math.sin(3.0 * a + z * 15.0))
+    # a curl of smoke thrown off either side of the funnel, each on a shin: the walk he no longer
+    # does flicks them as he goes (and the game's skeleton has its two legs' worth of skin)
+    for s in (1, -1):
+        k.set_part("shin_l" if s > 0 else "shin_r", (s * HIP_X, 0, KNEE_Z))
+        curl = [(0.10 + 0.26 * i / 6.0, 0.007 + 0.017 * (i / 6.0), 0.007 + 0.017 * (i / 6.0), 0.007 + 0.017 * (i / 6.0), 0.05 * math.sin(i * 0.9 + s)) for i in range(7)]
+        pk.form("curl%d" % s, pk.Curve(curl), smoke, [r[0] for r in curl], nseg=8, cx=s * (HIP_X + 0.03), caps=(True, True))
+    # the arms, bare and thick: the cap of the shoulder, the upper arm, the forearm; the wraps
+    for s in (1, -1):
+        arm = paint("skin_arm%d" % s, ASH, [zband(0.795, 0.905, OX, a=0.96, soft=0.05), zband(0.690, 0.755, OX, a=0.96, soft=0.08), zband(1.45, 1.50, DUST, a=0.28, soft=0.9),
+                                            zband(1.165, 1.19, shade, a=0.55, soft=0.8), zband(1.065, 1.085, shade, a=0.4, soft=0.8)], rough=0.6, mottle=0.12, mottle_scale=120.0, wear=0.05)
+        B.skin = arm
+        B.arm(s, arm, puff=lambda a, z: 0.020 * g(z - (SH_Z - 0.02), 0.045) + 0.024 * g(z - (SH_Z - 0.14), 0.055) + 0.012 * g(z - (ELBOW_Z - 0.075), 0.05))
+    B.skin = H.skin
+    return finish("genie")
+
+
 # ---- more townsfolk (the "folk": `meshgen::FOLK`, after the cast so that nothing renumbers) -----
 # Ordinary people of the town in the late nineties, of different ages, builds and skin tones;
 # each carries something of their day: a shopping trolley, a pram, a post bag, carrier bags, a
@@ -1800,7 +1918,11 @@ PEOPLE = {"trackie": trackie, "shell": shell, "stripes": stripes, "redwhite": re
           # the lads on the scramblers
           "dazza": dazza, "kev": kev, "shaun": shaun,
           # more townsfolk, and the busker
-          **FOLK}
+          **FOLK,
+          # the Genie (the bag of white dust: core/src/eggs/genie.rs), last
+          "genie": genie,
+          # the man by Hartwell's Yard (core/src/eggs/yardman.rs)
+          "yardman": yardman}
 
 if ARGS.get("list"):
     result = {"names": list(PEOPLE)}

@@ -1347,6 +1347,8 @@ pub mod embedded {
         ("story/scenes/scramblers.txt", include_str!("../../../story/scenes/scramblers.txt")),
         // riding along beside somebody else's driver (ride.rs): their greetings, never played as a scene
         ("story/scenes/ride-along.txt", include_str!("../../../story/scenes/ride-along.txt")),
+        // the man by Hartwell's Yard (eggs/yardman.rs): one line said in passing
+        ("story/scenes/eggs.txt", include_str!("../../../story/scenes/eggs.txt")),
     ];
 }
 

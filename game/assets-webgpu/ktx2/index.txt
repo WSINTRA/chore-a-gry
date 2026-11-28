@@ -43,6 +43,7 @@ person_constable
 person_dazza
 person_dealer
 person_denim
+person_genie
 person_goth
 person_headscarf
 person_hoodie
@@ -64,6 +65,7 @@ person_sophi
 person_stripes
 person_trackie
 person_workman
+person_yardman
 player
 prop_armco
 prop_bale
@@ -166,6 +168,8 @@ person_dealer_n
 person_dealer_r
 person_denim_n
 person_denim_r
+person_genie_n
+person_genie_r
 person_goth_n
 person_goth_r
 person_headscarf_n
@@ -208,6 +212,8 @@ person_trackie_n
 person_trackie_r
 person_workman_n
 person_workman_r
+person_yardman_n
+person_yardman_r
 prop_armco_n
 prop_armco_r
 prop_bale_n

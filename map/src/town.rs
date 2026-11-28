@@ -53,6 +53,7 @@ const LAMP_CONCRETE_Z: f32 = 6.95;
 mod camp;
 mod clocks;
 pub mod softclocks;
+pub mod mushrooms;
 mod docks;
 mod drystone;
 mod far;
@@ -78,7 +79,7 @@ mod station;
 mod superstore;
 mod water;
 mod works;
-pub use far::{far_cell, far_ground_graph, skyline_cells, FarCell};
+pub use far::{far_cell, far_ground_graph, skyline_cells, FarCell, BLOB_LEAF, BLOB_PINE};
 #[cfg(any(test, feature = "testkit"))]
 pub use far::skyline_of;
 pub use graph::{drawn_road_y, map_json, road_top, verge_horses, wheel_top, ROAD_SKIN};

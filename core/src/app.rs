@@ -490,6 +490,8 @@ impl App {
         }
         // STORY HOOK: a cut scene or a conversation takes the controls
         self.story.input(&mut inp, pressed);
+        // (a feature whose state is its own takes its key here: `Feature::input`)
+        self.each_feature(|f, cx| f.input(cx, &mut inp));
         if self.story.control {
             inp.roll = 0;
         }
@@ -561,6 +563,9 @@ impl App {
         self.sim.view = Some((self.sim.cam.pos, self.sim.cam.target, self.sim.cam.fov));
         self.render.story_unarmed = self.story.control;
         self.render.varder_show = self.story.varder_shown();
+        for f in &mut self.features {
+            f.pose(&mut self.render);
+        }
         self.render.hour = self.hour;
         self.sim.hour = self.hour;
         if let Some(p) = &mut probe {

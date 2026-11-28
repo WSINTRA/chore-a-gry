@@ -13,6 +13,7 @@ use std::f32::consts::{PI, TAU};
 
 pub(crate) mod allot;
 mod dial;
+mod softtrees;
 /// The soft clocks' small seconds dial: its middle (b of the face's unit disc) and radius.
 pub use dial::SUB as DIAL_SUB;
 pub(crate) mod decals;
@@ -1386,6 +1387,7 @@ textures! {
     "sheep_lamb" T_SHEEP_LAMB: File, S;
     "sheep_swale" T_SHEEP_SWALE: File, S;
     "slate" T_SLATE: Gen(|| roof_tile(true)), S.rough(0.48).tile(2.4, 2.4);
+    "softtrees" T_SOFTTREES: Gen(softtrees::atlas), S.rough(0.7);
     "soil" T_SOIL: Gen(allot::soil_tile), S.tile(2.5, 2.5).flat();
     "stone" T_STONE: Gen(stone_tile), S.tile(2.4, 1.2);
     "tarmac" T_TARMAC: Gen(tarmac), S.rough(0.9).tile(6.0, 6.0).ground().flat();
@@ -2482,6 +2484,7 @@ mod tests {
         ("scar", 0xc8ce93ba0f9df782),
         ("seats", 0x2df83cfdd1c87eee),
         ("slate", 0xaf1626ece18420e3),
+        ("softtrees", 0xb8a4b34e4170c610),
         ("soil", 0xb3932a6c6e0a7db6),
         ("stone", 0xb7f96c2a551c56ca),
         ("tarmac", 0xfcb55505d9d49d6e),

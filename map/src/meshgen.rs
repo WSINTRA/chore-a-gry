@@ -507,6 +507,7 @@ shipped! {
     "person_dazza",
     "person_dealer",
     "person_denim",
+    "person_genie",
     "person_goth",
     "person_headscarf",
     "person_hoodie",
@@ -528,6 +529,7 @@ shipped! {
     "person_stripes",
     "person_trackie",
     "person_workman",
+    "person_yardman",
     "player",
     // street furniture of our own (assets/furniture.py; each family has parts, `Gen::model0_part`)
     // and the props (assets/props.py)

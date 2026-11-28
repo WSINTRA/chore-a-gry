@@ -259,6 +259,12 @@ ktx2/person_denim_n.astc.ktx2 game/assets-webgpu/person_denim_n.png=d2b320c62468
 ktx2/person_denim_n.bc.ktx2 game/assets-webgpu/person_denim_n.png=d2b320c624684ba2
 ktx2/person_denim_r.astc.ktx2 game/assets-webgpu/person_denim_r.png=5b22f8b3c8d6a209 game/assets-webgpu/person_denim_n.png=d2b320c624684ba2
 ktx2/person_denim_r.bc.ktx2 game/assets-webgpu/person_denim_r.png=5b22f8b3c8d6a209 game/assets-webgpu/person_denim_n.png=d2b320c624684ba2
+ktx2/person_genie.astc.ktx2 game/assets/person_genie.png=a48b80cacab3c510
+ktx2/person_genie.bc.ktx2 game/assets/person_genie.png=a48b80cacab3c510
+ktx2/person_genie_n.astc.ktx2 game/assets-webgpu/person_genie_n.png=8fef62fe21849643
+ktx2/person_genie_n.bc.ktx2 game/assets-webgpu/person_genie_n.png=8fef62fe21849643
+ktx2/person_genie_r.astc.ktx2 game/assets-webgpu/person_genie_r.png=2703f90a0b169512 game/assets-webgpu/person_genie_n.png=8fef62fe21849643
+ktx2/person_genie_r.bc.ktx2 game/assets-webgpu/person_genie_r.png=2703f90a0b169512 game/assets-webgpu/person_genie_n.png=8fef62fe21849643
 ktx2/person_goth.astc.ktx2 game/assets/person_goth.png=08d5f6131c6a9b05
 ktx2/person_goth.bc.ktx2 game/assets/person_goth.png=08d5f6131c6a9b05
 ktx2/person_goth_n.astc.ktx2 game/assets-webgpu/person_goth_n.png=cacc0a064eca4434
@@ -385,6 +391,12 @@ ktx2/person_workman_n.astc.ktx2 game/assets-webgpu/person_workman_n.png=a326fd72
 ktx2/person_workman_n.bc.ktx2 game/assets-webgpu/person_workman_n.png=a326fd724f99cf54
 ktx2/person_workman_r.astc.ktx2 game/assets-webgpu/person_workman_r.png=3549c4926688ed9b game/assets-webgpu/person_workman_n.png=a326fd724f99cf54
 ktx2/person_workman_r.bc.ktx2 game/assets-webgpu/person_workman_r.png=3549c4926688ed9b game/assets-webgpu/person_workman_n.png=a326fd724f99cf54
+ktx2/person_yardman.astc.ktx2 game/assets/person_yardman.png=8c5d1d6a05bb12bd
+ktx2/person_yardman.bc.ktx2 game/assets/person_yardman.png=8c5d1d6a05bb12bd
+ktx2/person_yardman_n.astc.ktx2 game/assets-webgpu/person_yardman_n.png=5825112c456888cf
+ktx2/person_yardman_n.bc.ktx2 game/assets-webgpu/person_yardman_n.png=5825112c456888cf
+ktx2/person_yardman_r.astc.ktx2 game/assets-webgpu/person_yardman_r.png=d8998204c09d9c2a game/assets-webgpu/person_yardman_n.png=5825112c456888cf
+ktx2/person_yardman_r.bc.ktx2 game/assets-webgpu/person_yardman_r.png=d8998204c09d9c2a game/assets-webgpu/person_yardman_n.png=5825112c456888cf
 ktx2/player.astc.ktx2 game/assets/player.png=83d3939dc10c64ec
 ktx2/player.bc.ktx2 game/assets/player.png=83d3939dc10c64ec
 ktx2/prop_armco.astc.ktx2 game/assets/prop_armco.png=cde4fdb70b614e09
@@ -662,6 +674,9 @@ person_dealer_r.png game/assets/person_dealer_r.png=33863774db857189
 person_denim.hwm.z game/assets/person_denim.hwm=d15a345ee63c87bb
 person_denim_n.png game/assets/person_denim_n.png=dc504769d9cd0651
 person_denim_r.png game/assets/person_denim_r.png=1aaede0cecf12131
+person_genie.hwm.z game/assets/person_genie.hwm=e7fb79ee4534d009
+person_genie_n.png game/assets/person_genie_n.png=0bd463af5a9963b7
+person_genie_r.png game/assets/person_genie_r.png=42e74779dc3bcaa6
 person_goth.hwm.z game/assets/person_goth.hwm=5c96220205928f04
 person_goth_n.png game/assets/person_goth_n.png=8273eb21d44c8415
 person_goth_r.png game/assets/person_goth_r.png=1c1df76611df3d9d
@@ -725,6 +740,9 @@ person_trackie_r.png game/assets/person_trackie_r.png=f89321a20d3492c5
 person_workman.hwm.z game/assets/person_workman.hwm=41c67154a3d90ace
 person_workman_n.png game/assets/person_workman_n.png=69f7f2fd0597a1ce
 person_workman_r.png game/assets/person_workman_r.png=2de0c4114855ec90
+person_yardman.hwm.z game/assets/person_yardman.hwm=2b9dee37f8750974
+person_yardman_n.png game/assets/person_yardman_n.png=c8cde8b80d86d28e
+person_yardman_r.png game/assets/person_yardman_r.png=0d1c02cbdddd88a2
 player.hwm.z game/assets/player.hwm=f82f858e52b55035
 player_n.png game/assets/player_n.png=e47b37a29fd84d3e
 player_r.png game/assets/player_r.png=0540bed60666caf7 game/assets/player_id.png=6e65f0e25314e98e

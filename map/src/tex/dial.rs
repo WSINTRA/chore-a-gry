@@ -66,7 +66,7 @@ fn numeral(s: &str, x: f32, y: f32, px: f32) -> f32 {
 }
 
 /// The colour, height and roughness of the face at (a, b) of the unit disc.
-fn face(a: f32, b: f32, px: f32) -> (C3, f32, f32) {
+pub(super) fn face(a: f32, b: f32, px: f32) -> (C3, f32, f32) {
     let r = a.hypot(b);
     let ang = a.atan2(b);
     let brass = hx(0xb8923e);

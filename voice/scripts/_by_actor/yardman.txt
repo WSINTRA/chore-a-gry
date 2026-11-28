@@ -1,0 +1,11 @@
+VOICE: yardman (parts: The man by the yard)
+Made by the story pipeline. Do not edit.
+1 takes, 0 recorded.
+
+take     eggs.salvador
+scene    eggs "The man by the yard"
+speaker  The man by the yard (yardman)
+line     knew Salvador did the Salvia and Dhali did the Marley, you get me, now we get melting clocks and a corrupt landed gentry
+note     said straight, and meant: a man telling him something he has thought about
+file     voice/takes/eggs.salvador.wav  (not recorded yet)
+

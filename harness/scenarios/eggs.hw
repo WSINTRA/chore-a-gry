@@ -1,0 +1,137 @@
+# The three eggs (core/src/eggs.rs, harness/docs/eggs.md): a mushroom picked in the woods and the trees clock trees near and far, then trees again; the bag of dust by the Market Place and the Genie from the front, the side and on the move, ended by a flogging and by being nicked; the man by Hartwell's Yard and his line.
+hud off
+time 13
+# --- the mushroom
+clocks 30
+wait 2
+eggs mushroom 1.2
+wait 2
+expect eggs_soft == 0
+expect eggs_trees == 0
+expect eggs_mush_d < 1.6
+orbit 40 2.6 1.0 0.25
+wait 1
+shot mushroom-in-the-wood
+orbit off
+hud on
+wait 1
+shot mushroom-prompt
+hud off
+tap f
+until eggs_soft > 0 5
+expect eggs_picked == 1
+expect eggs_mush_d == -1
+until eggs_trees > 8 10
+until eggs_far > 3 20
+wait 4
+orbit 20 9 3 2.5
+wait 1
+shot clock-trees-in-the-wood
+orbit 200 5 1.6 3.5
+wait 1
+shot clock-trees-looking-up
+orbit off
+# the soft clocks' own clearing among them
+clocks 14
+wait 3
+shot clock-trees-round-the-clearing
+# far: the woods across the moor from the lane, and from above
+aerial 260
+wait 3
+shot clock-trees-far-from-above
+aerial off
+place Raven Howe
+wait 4
+shot clock-trees-far-from-the-howe
+# the clock moves on three hours: trees again
+time 16.5
+until eggs_soft == 0 5
+until eggs_trees == 0 20
+until eggs_far == 0 60
+clocks 30
+wait 3
+shot trees-again
+# --- the bag of dust
+time 13
+eggs bag 1.3
+wait 2
+expect eggs_bag == true
+expect eggs_genie == false
+orbit 30 3.4 1.5 0.3
+wait 1
+shot bag-by-the-market
+orbit 180 16 7 1
+wait 1
+shot bag-where-in-the-market
+orbit off
+tap f
+until eggs_genie == true 5
+expect eggs_bag == false
+expect story_me == ladjo
+orbit 0 4.2 1.5 1.1
+wait 1
+shot genie-front
+orbit 90 4.2 1.5 1.1
+wait 1
+shot genie-side
+orbit 180 4.2 1.7 1.1
+wait 1
+shot genie-back
+orbit 25 2.2 1.6 1.45
+wait 1
+shot genie-close
+orbit 100 5 1.5 1.1
+key w down
+wait 1.2
+shot genie-moving
+wait 0.6
+key shift down
+wait 0.8
+shot genie-moving-fast
+release
+orbit off
+wait 1
+# flogged: Ladjo again at once
+eggs flog
+until dead == true 5
+expect eggs_genie == false
+shot flogged-as-ladjo
+until dead == false 20
+wait 1
+expect eggs_genie == false
+# the Genie again, and nicked
+eggs genie on
+wait 1
+expect eggs_genie == true
+eggs nick
+until dead == true 5
+expect eggs_genie == false
+until dead == false 20
+wait 2
+# --- the man by the yard
+story stop
+time 13
+eggs yard 6
+wait 3
+expect eggs_yard_said == 0
+orbit 200 5 1.6 1.2
+wait 1
+shot the-man-by-the-yard
+orbit off
+eggs yard 6
+wait 1
+key w down
+until eggs_yard_d < 3 10
+release
+until eggs_yard_said == 1 10
+expect story_bark == salvador
+hud on
+wait 0.5
+shot his-line
+hud off
+eggs yard 1.6
+wait 2
+orbit 200 1.2 1.65 1.6
+wait 1
+shot the-man-close
+orbit off
