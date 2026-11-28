@@ -442,6 +442,24 @@ pub(super) fn compound_frame(s: &Site) -> F {
 /// Where the site's dumpers are left in the plant pen, in the compound's frame.
 pub(super) const DUMPERS: [(f32, f32); 2] = [(13.5, 11.0), (17.0, 11.0)];
 
+/// Where the site's dumpers are left (`super::dumpers`): in the pen, nose to its way in, and
+/// one beside the plot whose slab is down, along the side of it.
+pub(super) fn dumpers(s: &Site) -> Vec<(P, f32)> {
+    let f = compound_frame(s);
+    // (a heading is the angle from +z towards +x: the pen's way in is on its +z side)
+    let (zx, zz) = (f.p(0.0, 1.0).0 - f.ox, f.p(0.0, 1.0).1 - f.oz);
+    let mut v: Vec<(P, f32)> = DUMPERS.iter().map(|&(x, z)| ([f.p(x, z).0, f.p(x, z).1], zx.atan2(zz))).collect();
+    if let Some(p) = s.plots.iter().find(|p| p.stage == Stage::Slab) {
+        // (on whichever side of it no other plot is)
+        let (pf, sh) = (p.frame(), p.shape());
+        let side = [sh.gx1() + 3.2, sh.x0 - 3.2].into_iter().map(|x| pf.p(x, sh.d * 0.5)).find(|&(x, z)| !s.plots.iter().any(|o| !std::ptr::eq(o, p) && o.holds([x, z])));
+        if let Some((x, z)) = side {
+            v.push(([x, z], (-pf.ez).atan2(pf.ex)));
+        }
+    }
+    v
+}
+
 /// The compound, between the gate and the beck: the plant pen with the bowser in it, the
 /// welfare cabins two high with the stair up their end, the site office, two portaloos, the
 /// container store, three bays of sand and stone, and the laydown of pipes, kerbs and trusses.
@@ -607,7 +625,8 @@ fn phase2(g: &mut Gen, n: &Net, s: &Site, x0: f32, z0: f32) {
     let head = n.nodes.iter().filter(|nd| nd.kind == roads::NodeKind::Head && nd.out.iter().all(|&(e, _)| n.edges[e as usize].unadopted) && poly_contains(&a.poly, [nd.x, nd.z])).max_by(|p, q| dist([p.x, p.z], s.gate).total_cmp(&dist([q.x, q.z], s.gate)));
     if let Some(h) = head {
         let f = F::free(h.x, h.z, s.into[0], s.into[1]);
-        let ok = |p: P, m: f32| poly_contains(&a.poly, p) && poly_dist(&a.poly, p) > m && !s.plots.iter().any(|o| o.holds(p)) && n.layout.rises.iter().all(|r| r.at(p) < 0.2);
+        let dig = digger(s).map(|d| d.0);
+        let ok = |p: P, m: f32| poly_contains(&a.poly, p) && poly_dist(&a.poly, p) > m && !s.plots.iter().any(|o| o.holds(p)) && n.layout.rises.iter().all(|r| r.at(p) < 0.2) && dig.is_none_or(|d| dist(d, p) > 10.0);
         for (x, z, w, d) in [(-4.0f32, -31.0f32, 9.6f32, 8.6f32), (12.0, -29.0, 7.4, 8.0), (12.0, -43.0, 10.4, 7.6), (-6.0, 15.0, 12.0, 8.0), (10.0, 17.0, 7.4, 8.0), (10.0, 31.0, 9.6, 8.6)] {
             let (wx, wz) = f.p(x, z + d * 0.5);
             let corners = [(-w * 0.5, 0.0), (w * 0.5, 0.0), (w * 0.5, d), (-w * 0.5, d)].map(|(cx, cz)| f.p(x + cx, z + cz));

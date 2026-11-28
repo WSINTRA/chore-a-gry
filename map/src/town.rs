@@ -67,6 +67,7 @@ pub mod graph;
 mod layers;
 mod places;
 mod plant;
+pub use plant::{dumper_spots, DumperSpot};
 pub use places::market_stall;
 mod pubs;
 /// The beer garden's plan (`garden.rs` reads it).

@@ -6,8 +6,8 @@
 //! pivot), built with the arm stretched out level, so a pose is four angles. The hydraulic rams
 //! are drawn here, between the lugs the model has for them, since their length is the pose's.
 //!
-//! The site's builder (`places/newbuild.rs`) calls `excavator`. The dumper is a vehicle
-//! (`CarKind::Dumper`), not scenery.
+//! The site's builder (`newbuild/yard.rs`) calls `excavator`. The dumper is a vehicle
+//! (`CarKind::Dumper`), not scenery: `dumper_spots` says where the site keeps its own.
 use super::*;
 
 /// A pose of the excavator, degrees: the house slewed to its left of the tracks' line, the boom
@@ -39,6 +39,22 @@ const BARREL: f32 = 0.58;
 const TRACKS: (f32, f32, f32, f32) = (1.68, 1.09, 0.18, 0.80);
 /// The house: half its length and width, its middle behind the slew ring, the cab roof.
 const HOUSE: (f32, f32, f32, f32) = (1.47, 1.02, -0.21, 2.76);
+
+/// Where one of the site's dumpers stands when nobody has it out: a point of the map and its
+/// heading (0 looks along +z, as a vehicle's).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DumperSpot {
+    pub x: f32,
+    pub z: f32,
+    pub h: f32,
+}
+
+/// Where the site keeps its dumpers (the plant pen, a plot being built): the game stands a real
+/// one on each when the ground there is made (`chore_core`'s `plant.rs`). Keep them off the
+/// roads and clear of anything solid: `newbuild::dumpers` says where.
+pub fn dumper_spots() -> Vec<DumperSpot> {
+    super::newbuild::dumpers().into_iter().map(|(p, h)| DumperSpot { x: p[0], z: p[1], h }).collect()
+}
 
 fn about(p: V3, turn: Matrix4<f32>) -> Matrix4<f32> {
     tr(p.x, p.y, p.z) * turn * tr(-p.x, -p.y, -p.z)

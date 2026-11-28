@@ -26,6 +26,7 @@ pub mod fx;
 pub mod jobs;
 pub mod js;
 mod json;
+mod plant;
 pub mod prejudice;
 mod radio;
 /// The busker's tune, heard near him in the market place.

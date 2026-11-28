@@ -90,7 +90,8 @@ pub(super) fn car_surf(kind: CarKind) -> CarSurf {
     let mut wheels = vec![];
     for (name, front) in [("wheel_fl", true), ("wheel_fr", true), ("wheel_rl", false), ("wheel_rr", false)] {
         if let Some((m, p)) = whole(name) {
-            wheels.push((m, p, front));
+            // (the dumper steers with its back pair: `farmgfx::steers_behind`)
+            wheels.push((m, p, front != farmgfx::steers_behind(kind)));
         }
     }
     let mut lights = vec![];
@@ -681,7 +682,8 @@ impl Render {
                     let roll = turn(g.wheel_r);
                     for (k, (h, front)) in g.wheels.iter().enumerate() {
                         let roll = g.radii.get(k).map_or(roll, |r| turn(*r));
-                        scene.node(*h).set_rotation(if *front { rot_y(g.steer) * roll } else { roll });
+                        let lock = if farmgfx::steers_behind(c.kind) { -g.steer } else { g.steer };
+                        scene.node(*h).set_rotation(if *front { rot_y(lock) * roll } else { roll });
                     }
                 }
                 if !g.extras.is_empty() {

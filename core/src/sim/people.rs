@@ -861,6 +861,7 @@ impl Sim {
                 CarKind::Moto => moto::STEER_RATE,
                 CarKind::Tractor => tractor::STEER_RATE,
                 CarKind::Quad => quad::STEER_RATE,
+                CarKind::Dumper => dumper::STEER_RATE,
                 _ => 5.0,
             };
             c.steer += (target - c.steer).clamp(-rate * dt, rate * dt);

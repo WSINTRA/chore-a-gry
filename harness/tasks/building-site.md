@@ -449,7 +449,7 @@ NB12 and NB13 come last. Sizes are an agent's working hours.
   Fixed when the props stand in `newbuild-over-the-site` with their colliders, and the bake and
   `tools/maps` outputs are committed.
 
-- [ ] **NB8 The dumper as a vehicle (about 4 h, after NB7's dumper).**
+- [x] **NB8 The dumper as a vehicle (about 4 h, after NB7's dumper).** Done 11-28: `CarKind::Dumper`, `core/src/plant.rs`, `harness/docs/plant.md`; T tips the skip; the site keeps three (`newbuild::dumpers`: two in the plant pen, one by the plot whose slab is down). Taking a parked one raises no heat, as with any parked vehicle.
   - Add `CarKind::Dumper` last in `sim/cars.rs`, so nothing renumbers, as `Moto` was.
   - Slow (about 15 mph), heavy, and it tips the skip with a key.
   - It is never in the traffic: one or two parked in the plant pen, and one about the plots by

@@ -170,7 +170,7 @@ impl Plot {
     }
 
     /// Is the point on the plot?
-    fn holds(&self, p: P) -> bool {
+    pub(super) fn holds(&self, p: P) -> bool {
         let (x, z) = self.local(p[0], p[1]);
         x.abs() <= self.kind.frontage() * 0.5 && z >= -SETBACK && z <= self.shape().d + BACK
     }
@@ -440,6 +440,12 @@ pub(super) fn tile(g: &mut Gen, ai: usize, x0: f32, z0: f32) {
         stood(g, x0, z0, p.centre(), 22.0, |g| house::build(g, p));
     }
     yard::build(g, roads::net(), s, x0, z0);
+}
+
+/// Where the site's dumpers stand when nobody has one out, each with its heading (a vehicle's):
+/// two in the plant pen, and one out by the plot whose slab is down.
+pub(super) fn dumpers() -> Vec<(P, f32)> {
+    site().map(yard::dumpers).unwrap_or_default()
 }
 
 /// The site's stand-ins on the far map in this tile (`far::far_tile`): each house that has got as

@@ -17,7 +17,7 @@
 use crate::feature::{Cx, Feature, StoryView};
 use crate::grid::cell_of;
 use crate::math::wrap_angle;
-use crate::sim::{door_local, quad, tractor, trailer, Car, CarKind, Driver, Fx, Sim};
+use crate::sim::{door_local, dumper, quad, tractor, trailer, Car, CarKind, Driver, Fx, Sim};
 use crate::town::{FarmKit, FarmKitSpot};
 
 /// A farm's vehicles are looked to when he is this near it, metres.
@@ -389,6 +389,8 @@ fn engine(c: Option<&Car>) -> (u8, f32, f32) {
     match c.map(|c| (c.kind, c)) {
         Some((CarKind::Tractor, c)) => (1, (c.fwd().abs() / tractor::MAX).min(1.2), c.throttle.abs()),
         Some((CarKind::Quad, c)) => (2, (c.fwd().abs() / quad::MAX).min(1.2), c.throttle.max(0.0)),
+        // (the building site's dumper has the same sort of diesel: `plant.rs`)
+        Some((CarKind::Dumper, c)) => (1, (c.fwd().abs() / dumper::MAX).min(1.2), c.throttle.abs()),
         _ => (0, 0.0, 0.0),
     }
 }
