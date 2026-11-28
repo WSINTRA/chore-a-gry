@@ -227,8 +227,8 @@ fn check(t: &mut Tally, w: Option<&World>, x: f32, z: f32, k: usize) {
         assert_eq!(f.level, Level::Ground);
     }
     // (a kerb is no higher than a kerb, and the wheel on it is on what feet are on there: the
-    // top as it is drawn, but where two roads far apart in height are laid one over the other,
-    // `town::WHEELS_OFF`; one road's pavement may run on over the edge of another's carriageway)
+    // top as it is drawn; but one road's pavement may run on over the edge of another's
+    // carriageway, where the wheel is on the carriageway)
     assert!(kerb >= 0.0 && kerb < 0.5, "a kerb of {kerb} m at {x}, {z}");
     if kerb > 0.0 && matches!(feet.kind, Kind::Carriageway | Kind::Pavement | Kind::Verge | Kind::Median) {
         t.kerbs += 1;

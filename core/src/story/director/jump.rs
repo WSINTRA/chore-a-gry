@@ -181,48 +181,23 @@ fn replay(b: &mut Before, sc: &Scene, pages: usize) {
 /// A line heard: its Romanes words heard, its effects.
 fn line(b: &mut Before, sc: &Scene, l: &Line, goto: &mut Option<usize>, pages: usize) {
     for w in words_in(&l.text) {
-        hear(&mut b.st, &w, HEARD);
+        b.st.hear(&w, HEARD);
     }
     effects(b, sc, &l.then, goto, pages);
 }
 
-fn hear(st: &mut State, w: &str, level: u8) {
-    let had = st.words.get(w).copied().unwrap_or(0);
-    st.words.insert(w.to_string(), had.max(level));
-}
-
-/// The effects on the story's state (`Director::apply`'s, without the world's).
+/// A scene's effects on what a playthrough has: the story's state by its own rules
+/// (`State::apply`), his money and his name, and where the scene goes next. What else an effect
+/// does is the world's, which the jump sets up itself (`Director::jump`).
 fn effects(b: &mut Before, sc: &Scene, fx: &[Effect], goto: &mut Option<usize>, pages: usize) {
     for e in fx {
-        match e {
-            Effect::Flag(f) => {
-                b.st.flags.insert(f.clone());
+        if b.st.apply(e, || pages) {
+            match e {
+                Effect::Cash(n) => b.cash += n,
+                Effect::Rep(n) => b.rep = (b.rep + n).max(0),
+                Effect::Goto(s) => *goto = sc.stage_index(s),
+                _ => {}
             }
-            Effect::Unflag(f) => {
-                b.st.flags.remove(f);
-            }
-            Effect::Learn(w) => hear(&mut b.st, w, KNOWN),
-            Effect::Hear(w) => hear(&mut b.st, w, HEARD),
-            Effect::Label(w, _, _) => hear(&mut b.st, w, MET),
-            Effect::Standing(who, n) => *b.st.standing.entry(who.clone()).or_insert(0) += n,
-            Effect::Item(it, n) => *b.st.items.entry(it.clone()).or_insert(0) += n,
-            Effect::Unlock(u) => {
-                b.st.flags.insert(format!("unlock:{}", u));
-            }
-            Effect::Cash(n) => b.cash += n,
-            Effect::Rep(n) => b.rep = (b.rep + n).max(0),
-            Effect::Goto(s) => *goto = sc.stage_index(s),
-            Effect::Gazette => {
-                for k in 1..=crate::record::MAX_PAGES {
-                    let f = format!("gazette.{k}");
-                    if k <= pages {
-                        b.st.flags.insert(f);
-                    } else {
-                        b.st.flags.remove(&f);
-                    }
-                }
-            }
-            _ => {}
         }
     }
 }

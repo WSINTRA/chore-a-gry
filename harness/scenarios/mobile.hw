@@ -10,6 +10,7 @@ expect render_auto == 1.3
 expect render_scale >= 0.9
 expect render_scale <= 1.35
 expect fs_mode == api
+expect fs_ask == false
 shot play
 layout play
 wait 0.5
@@ -43,6 +44,8 @@ shot fullscreen
 page key Alt+Enter
 wait 0.5
 expect fs_on == false
+# (left by our own key: the "Tap for full screen" prompt does not come up)
+expect fs_ask == false
 # held upright in play: the turn-sideways screen, the game's clock held (a shot reads no clock)
 size 412 915
 shot rotate

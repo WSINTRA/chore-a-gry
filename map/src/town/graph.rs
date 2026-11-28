@@ -217,37 +217,15 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
 /// `None` where they lay nothing a wheel is held up by: off the roads, on a footpath, a
 /// roundabout's island, under a bridge's span.
 ///
-/// Never more than `WHEELS_OFF` from where the ground was graded to the roads there
-/// (`ground::graded`: smooth from any road to the next, the nearer counting for nearly all of
-/// it), a skin over it. Where two roads are laid one over the other at heights far apart (a slip
-/// road leaving the bypass as it climbs to its bridge, a lane along a main road a bank above
-/// it) what is drawn is a step a metre or two high across the carriageway, which a vehicle
-/// crossing from the one road to the other cannot be stood on: there it keeps within
-/// `WHEELS_OFF` of the smooth way between them.
+/// It is what is drawn and nothing else: roads that lie over each other are laid at one height
+/// (`ground::meet`), so the carriageway has no step to keep a vehicle off. (It was held within
+/// 0.3 m of the ground as graded, to carry it across the steps of a metre and more where the
+/// bypass's slip roads and the track along South Road were laid through the roads they leave.)
 pub(crate) fn wheel_top(x: f32, z: f32) -> Option<(f32, f32)> {
     let (hi, kerbed, level) = laid_kerbed(roads::net(), x, z, true)?;
     // (where a carriageway is laid a wheel is on it, whatever paving of another road's runs
     // over its edge)
-    let kerb = if level { 0.0 } else { kerbed - hi };
-    // (a viaduct's deck or a small bridge's over a beck has no ground graded to it)
-    if ground::span_y(x, z).is_some() || ground::viaduct_y(x, z).is_some() {
-        return Some((hi, kerb));
-    }
-    let line = ground::graded(x, z) + SKIN;
-    Some((line + (hi - line).clamp(-WHEELS_OFF, WHEELS_OFF), kerb))
-}
-
-/// How far from the ground as graded (`wheel_top`) the roads may lay what a vehicle stands on.
-pub(crate) const WHEELS_OFF: f32 = 0.3;
-
-/// How far from the ground as graded the highest of what the roads lay at a point is, for a
-/// wheel (`wheel_top`); 0 where nothing is laid.
-#[cfg(test)]
-pub(crate) fn wheels_off(x: f32, z: f32) -> f32 {
-    if ground::span_y(x, z).is_some() || ground::viaduct_y(x, z).is_some() {
-        return 0.0;
-    }
-    laid(roads::net(), x, z, true).map_or(0.0, |hi| hi - ground::graded(x, z) - SKIN)
+    Some((hi, if level { 0.0 } else { kerbed - hi }))
 }
 
 /// The top of what the road builders lay at a point, the height a foot or a wheel stands at on
@@ -305,6 +283,9 @@ fn laid_kerbed(n: &Net, x: f32, z: f32, wheels: bool) -> Option<(f32, f32, bool)
         // strips, or past an end of the road, or by a bend, where their mitred and square ends
         // and the nearest point on the road's line part, only where a strip is laid)
         let inside = !past && along >= lo && along <= hi;
+        // (within its carriageway anywhere along it: between the end of its strips and a
+        // junction, and at an end that is kerbed across)
+        carriageway |= ed.class != Class::Path && ed.class.band(d) == Surface::Carriageway;
         if along < lo - 3.0 || along > hi + 3.0 || d > ed.class.corridor().max(ed.class.half() * 1.6 + 2.3) {
             continue;
         }
@@ -318,7 +299,6 @@ fn laid_kerbed(n: &Net, x: f32, z: f32, wheels: bool) -> Option<(f32, f32, bool)
             // on the very strip `edge_surface` lays between the two sections either side (or
             // the stretch before or after, by a bend)
             let band = ed.class.band(d);
-            carriageway |= band == Surface::Carriageway;
             let (o0, o1) = band_span(ed.class, band, side);
             // (for a wheel a band is laid at the carriageway's level, `SKIN`, and what it is
             // drawn over that is its kerb)
@@ -359,7 +339,8 @@ pub(crate) struct JunctionTops {
     pub(crate) bb: [f32; 4],
     pub(crate) tris: Vec<[V3; 3]>,
     /// How far each of them stands over the carriageway beside it, for a wheel (`wheel_top`):
-    /// nothing for tarmac and cobbles, a kerb for a corner's paving or grass; `None` for what
+    /// nothing for tarmac and cobbles, a kerb for a corner's paving or kerbed grass, 3 cm for
+    /// the grass verges round an unpaved corner, a reservation's height; `None` for what
     /// holds no wheel up (a roundabout's island: a vehicle goes through it at the road's level).
     pub(crate) kerb: Vec<Option<f32>>,
 }
@@ -388,20 +369,37 @@ pub(crate) fn junction_tops(ni: u32) -> std::sync::Arc<JunctionTops> {
     let mut bb = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
     let mut tris = vec![];
     let mut kerb = vec![];
+    // what its grass is: a dual carriageway's reservation carried through (between the ends of
+    // its two roads), the verges round the corners of a junction none of whose corners is
+    // paved, 3 cm up, or a paved corner's kerbed verge
+    let end = |k: usize| {
+        let (e, at_b) = nd.out[k];
+        let ed = &n.edges[e as usize];
+        ed.at(if at_b { ed.len - ed.tb } else { ed.ta }).0
+    };
+    let class = |k: usize| n.edges[nd.out[k % nd.out.len()].0 as usize].class;
+    let through = nodes::reservation(n, ni).map(|(k0, k1)| (end(k0), end(k1)));
+    let town = edges::in_town(n, [nd.x, nd.z]);
+    let paved = (0..nd.out.len()).any(|k| nodes::corner_paved(town, class(k), class(k + 1)));
     for (tex, geo) in p.tex.iter().filter(|(t, _)| WALKED.contains(t)) {
-        let k = if [T_TARMAC, T_COBBLE, T_SCAR].contains(tex) {
-            Some(0.0)
-        } else if *tex == T_GRASS && nd.kind == NodeKind::Roundabout {
-            None
-        } else {
-            Some(PAVE_Y)
-        };
         for tri in &geo.t {
             let v = tri.0.map(|k| geo.v[k as usize].position);
             // (upward, as seen from above: not a kerb's face)
             if ((v[1].x - v[0].x) * (v[2].z - v[0].z) - (v[2].x - v[0].x) * (v[1].z - v[0].z)).abs() < 1e-6 {
                 continue;
             }
+            let mid = [(v[0].x + v[1].x + v[2].x) / 3.0, (v[0].z + v[1].z + v[2].z) / 3.0];
+            let k = if [T_TARMAC, T_COBBLE, T_SCAR].contains(tex) {
+                Some(0.0)
+            } else if *tex == T_GRASS && nd.kind == NodeKind::Roundabout {
+                None
+            } else if *tex == T_GRASS && through.is_some_and(|(a, b)| roads::seg_dist(mid, a, b).0 < Class::Dual.median() + 0.05) {
+                Some(nodes::RESERVATION)
+            } else if *tex == T_GRASS && !paved {
+                Some(0.03)
+            } else {
+                Some(PAVE_Y)
+            };
             for q in &v {
                 bb = [bb[0].min(q.x), bb[1].min(q.z), bb[2].max(q.x), bb[3].max(q.z)];
             }

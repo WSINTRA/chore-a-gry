@@ -5,20 +5,20 @@
 //!
 //! Every number here can be changed while the game runs with the harness command
 //! `gfx <name> <value>` (see `Tune`), which is how they were chosen.
+use crate::air::{Air, Mist};
 use crate::mats::Mats;
 use bevy::{
     anti_alias::{contrast_adaptive_sharpening::ContrastAdaptiveSharpening, taa::TemporalAntiAliasing},
     camera::Exposure,
     core_pipeline::tonemapping::Tonemapping,
     light::{
-        atmosphere::{Falloff, PhaseFunction, ScatteringMedium, ScatteringTerm},
+        atmosphere::ScatteringMedium,
         light_consts::lux,
         Atmosphere, AtmosphereEnvironmentMapLight, CascadeShadowConfigBuilder, DirectionalLightShadowMap, GeneratedEnvironmentMapLight, GlobalAmbientLight, SunDisk,
     },
     pbr::{AtmosphereSettings, ContactShadows, ScreenSpaceAmbientOcclusion},
     render::view::{ColorGrading, ColorGradingGlobal, ColorGradingSection},
     post_process::bloom::Bloom,
-    curve::{FunctionCurve, Interval},
     prelude::*,
 };
 
@@ -245,6 +245,17 @@ pub fn sun_elevation(hour: f32) -> f32 {
     chore_core::sun::sun_at(hour)[1].clamp(-1.0, 1.0).asin().to_degrees()
 }
 
+/// The exposure (EV100) of the dead of night: the eye wide open.
+const EV_NIGHT: f32 = 4.6;
+
+/// The exposure (EV100) for a height of the sun, degrees: it follows the light the way an eye
+/// does, wide open at night, stopped down at noon. Through sunset it opens a little later than
+/// the light falls (from 6 degrees up to 7 down), so that the picture never brightens as the sun
+/// goes, and it is fully open by 7.5 degrees down, where the twilight has all but gone.
+pub fn exposure(el: f32) -> f32 {
+    EV_NIGHT + 1.2 * smooth(el, -7.5, -3.5) + 5.3 * smooth(el, -7.0, 6.0) + 1.5 * smooth(el, 4.0, 35.0)
+}
+
 /// How dark it is at an hour: 0 by day, 1 at night, in between through dusk and dawn.
 pub fn dark_at(hour: f32) -> f32 {
     1.0 - smooth(sun_elevation(hour), -5.0, 9.0)
@@ -252,10 +263,8 @@ pub fn dark_at(hour: f32) -> f32 {
 
 #[derive(Resource)]
 pub struct Sky {
-    medium: Handle<ScatteringMedium>,
     /// what the scene was last set up for, so assets are only touched when something changed
     applied: Option<(Tune, f32, f32)>,
-    mist_applied: (f32, f32),
     /// the hour the colour grading was last set for
     graded: f32,
 }
@@ -265,53 +274,8 @@ pub struct Sun;
 #[derive(Component)]
 pub struct Moon;
 
-/// Depth of the air that is drawn, metres. Falloffs are fractions of it. The real thing has no
-/// top, and Bevy's stock earth takes 100 km; 40 km holds all but a hundredth of the air and the
-/// ozone layer, and makes the table below two and a half times finer where it matters.
-const AIR: f32 = 40_000.0;
 /// Radius of the planet, metres.
 const GROUND: f32 = 6_360_000.0;
-/// Samples of the medium over that depth, and of its phase functions over the angle to the light.
-/// The two must be the same number: Bevy 0.20.1 builds the scattering table with the two axes
-/// confused (`bevy_pbr/src/medium.rs`: the column is taken modulo the phase resolution), which
-/// only comes out right for a square table. With the 1024 x 256 this file used to ask for, the
-/// single-scattering table was nonsense and the sky was lit by multiple scattering alone, which
-/// is much of why distance used to go milky white. The samples are 39 m apart (the lowest at
-/// 20 m), so that is as thin as a layer of fog can be.
-const AIR_STEPS: u32 = 1024;
-
-/// Earth's air with two things added near the ground, each given as scattering per metre at
-/// sea level. Haze thins slowly with height (to a third over `haze_h`) and scatters blue a
-/// little more than red: it is the aerial perspective, the veil that makes two kilometres look
-/// like two kilometres. Fog lies on the low ground, thinning to nothing `fog_h` metres up, and
-/// is white: the mist in the beck valley, over the town and on the sands at dawn, which the
-/// moor tops (80 to 90 m) stand clear of.
-fn medium(haze: f32, haze_h: f32, fog: f32, fog_h: f32) -> ScatteringMedium {
-    let mut terms = vec![
-        // the air itself: 8 km scale height
-        ScatteringTerm { absorption: Vec3::ZERO, scattering: Vec3::new(5.802e-6, 13.558e-6, 33.100e-6), falloff: Falloff::Exponential { scale: 8_000.0 / AIR }, phase: PhaseFunction::Rayleigh },
-        // dust high and low: 1.2 km
-        ScatteringTerm { absorption: Vec3::splat(3.996e-6), scattering: Vec3::splat(0.444e-6), falloff: Falloff::Exponential { scale: 1_200.0 / AIR }, phase: PhaseFunction::Mie { asymmetry: 0.8 } },
-        // ozone, about 25 km up (the falloff parameter is 1 on the ground and 0 at the top)
-        ScatteringTerm { absorption: Vec3::new(0.650e-6, 1.881e-6, 0.085e-6), scattering: Vec3::ZERO, falloff: Falloff::Tent { center: 1.0 - 25_000.0 / AIR, width: 30_000.0 / AIR }, phase: PhaseFunction::Isotropic },
-        ScatteringTerm {
-            absorption: Vec3::splat(haze * 0.04),
-            scattering: Vec3::new(0.78, 0.89, 1.0) * haze,
-            falloff: Falloff::Exponential { scale: haze_h / AIR },
-            phase: PhaseFunction::Mie { asymmetry: 0.6 },
-        },
-    ];
-    if fog > 0.0 {
-        let top = fog_h.max(1.5 * AIR / AIR_STEPS as f32);
-        terms.push(ScatteringTerm {
-            absorption: Vec3::splat(fog * 0.03),
-            scattering: Vec3::new(0.95, 0.97, 1.0) * fog,
-            falloff: Falloff::from_curve(FunctionCurve::new(Interval::UNIT, move |p: f32| (1.0 - (1.0 - p) * AIR / top).max(0.0))),
-            phase: PhaseFunction::Mie { asymmetry: 0.7 },
-        });
-    }
-    ScatteringMedium::new(AIR_STEPS, AIR_STEPS, terms)
-}
 
 /// Haze and valley fog per metre for an hour. The haze is a little thicker at dawn and dusk;
 /// the fog gathers overnight, is at its thickest at first light and has burnt off by mid-morning.
@@ -338,10 +302,11 @@ fn cascades(tune: &Tune) -> bevy::light::CascadeShadowConfig {
 pub fn setup(mut commands: Commands, mut mediums: ResMut<Assets<ScatteringMedium>>, quality: Res<crate::Quality>) {
     let mut tune = Tune::default();
     quality.tune(&mut tune);
-    let mist = mist_at(chore_core::sun::DEFAULT_HOUR, &tune);
-    let handle = mediums.add(medium(mist.0, tune.mist_h, mist.1, tune.fog_h));
-    commands.spawn(Atmosphere { inner_radius: GROUND, outer_radius: GROUND + AIR, ..Atmosphere::earth(handle.clone()) });
-    commands.insert_resource(Sky { medium: handle, applied: None, mist_applied: mist, graded: -1.0 });
+    let (haze, fog) = mist_at(chore_core::sun::DEFAULT_HOUR, &tune);
+    let air = Air::new(Mist { haze, haze_h: tune.mist_h, fog, fog_h: tune.fog_h }, &mut mediums);
+    commands.spawn(Atmosphere { inner_radius: GROUND, outer_radius: GROUND + crate::air::DEPTH, ..Atmosphere::earth(air.medium()) });
+    commands.insert_resource(air);
+    commands.insert_resource(Sky { applied: None, graded: -1.0 });
     commands.insert_resource(DirectionalLightShadowMap { size: 2048 });
     commands.insert_resource(ClearColor(Color::BLACK));
     commands.spawn((
@@ -392,10 +357,10 @@ pub fn apply(
     indoor: f32,
     tune: &Tune,
     sky: &mut Sky,
+    air: &mut Air,
     mats: &Mats,
     commands: &mut Commands,
     materials: &mut Assets<StandardMaterial>,
-    mediums: &mut Assets<ScatteringMedium>,
     ambient: &mut GlobalAmbientLight,
     sun: &mut Query<(Entity, &mut Transform, &mut DirectionalLight), (With<Sun>, Without<Camera3d>, Without<crate::mirror::NodeTag>)>,
     moon: &mut Query<&mut DirectionalLight, (With<Moon>, Without<Sun>)>,
@@ -414,25 +379,30 @@ pub fn apply(
 
     let s = chore_core::sun::sun_at(hour);
     let el = sun_elevation(hour);
-    // once the sun is under the horizon nothing on the ground should catch it, and the afterglow goes
-    let up = smooth(el, -7.0, -0.5);
+    // The light from day to night must only ever fall (P74: dusk used to be darker than the night
+    // after it; `harness/gpu/daylight.mjs --check` holds it). Three things make it so:
+    // - the sun goes on lighting the air from under the horizon, as it does, and the atmosphere
+    //   makes the twilight of it; it is only faded out between 6 and 14 degrees down, where that
+    //   has gone by itself (it used to be cut between the horizon and 7 degrees down, which took
+    //   the dusk out of the sky while the eye was still half shut);
+    // - the eye (`exposure`) opens no faster than that light falls;
+    // - the night's own light, the moon and the flat fill, is given as it looks after exposure,
+    //   so that it comes up to its full night level while there is still twilight over it and
+    //   then stays there (the moon used to be 40 lux whatever the exposure: at dusk, with the eye
+    //   a stop or two short of open, it gave a third of the light it gives at night).
+    let up = smooth(el, -14.0, -6.0);
+    let ev_out = exposure(el) + tune.ev;
     for mut m in moon.iter_mut() {
-        m.illuminance = tune.moon * (1.0 - smooth(el, -4.0, 3.0));
+        m.illuminance = tune.moon * (1.0 - smooth(el, -6.0, 0.0)) * 2f32.powf(ev_out - EV_NIGHT - tune.ev);
     }
     for (e, mut t, mut light) in sun.iter_mut() {
         *t = Transform::default().looking_to(-Vec3::new(s[0], s[1], s[2]), Vec3::Y);
-        light.illuminance = lux::RAW_SUNLIGHT * up * up;
+        light.illuminance = lux::RAW_SUNLIGHT * up;
         light.shadow_maps_enabled = el > -1.0;
         if tune_changed && !fresh {
             commands.entity(e).insert(cascades(tune));
         }
     }
-    // exposure follows the light the way an eye does: wide open at night, stopped down at noon
-    // (chosen by eye through dusk with the lamps on: twilight is held open longer than the light
-    // falls, so the sky keeps its colour over streets that are already lamp-lit; but once the
-    // sky's own light has gone, by 10 degrees down, the eye is fully open: the deep dusk between
-    // used to be darker than the night after it)
-    let ev_out = 4.6 + 1.2 * smooth(el, -10.0, -5.0) + 5.3 * smooth(el, -6.0, 6.0) + 1.5 * smooth(el, 4.0, 35.0) + tune.ev;
     let ev = ev_out - tune.indoor_ev * indoor * smooth(el, -6.0, 6.0);
     let dark = dark_at(hour);
     for (e, mut x, mut bloom, mut env) in cam.iter_mut() {
@@ -467,12 +437,11 @@ pub fn apply(
     let fill = Vec3::new(0.62, 0.72, 1.0).lerp(Vec3::new(1.0, 0.97, 0.92), grey);
     *ambient = GlobalAmbientLight { color: Color::srgb(fill.x, fill.y, fill.z), brightness: (tune.ambient + tune.ambient_night * dark) * 1.2 * 2f32.powf(ev_out) * fill_k, ..default() };
 
-    let mist = mist_at(hour, tune);
-    if (mist.0 - sky.mist_applied.0).abs() > mist.0 * 0.02 || (mist.1 - sky.mist_applied.1).abs() > mist.1 * 0.02 + 1e-7 || tune_changed {
-        sky.mist_applied = mist;
-        if let Some(mut m) = mediums.get_mut(&sky.medium) {
-            *m = medium(mist.0, tune.mist_h, mist.1, tune.fog_h);
-        }
+    // (the mist follows the hour in steps of a fiftieth: each is a few frames' writing for `air`)
+    let (haze, fog) = mist_at(hour, tune);
+    let was = air.mist();
+    if (haze - was.haze).abs() > haze * 0.02 || (fog - was.fog).abs() > fog * 0.02 + 1e-7 || tune_changed {
+        air.set(Mist { haze, haze_h: tune.mist_h, fog, fog_h: tune.fog_h });
     }
 
     // A material touched with `get_mut` is prepared again by Bevy, with a new uniform buffer and
@@ -526,10 +495,10 @@ pub struct ProbeGate {
 /// change in the camera's height), and for a few frames every two seconds in case a change was
 /// missed or the filter's pipelines were not ready the first time (harness/tasks/gpu.md, GP4).
 /// The sky's own cube map is still drawn every frame (cheap), so a refilter is never stale.
-pub fn probe_gate(tune: Res<Tune>, sky: Res<Sky>, feed: Res<crate::Feed>, mut st: Local<ProbeGate>, mut commands: Commands, cam: Query<(Entity, Option<&GeneratedEnvironmentMapLight>, Has<bevy::light::EnvironmentMapLight>), With<Camera3d>>) {
+pub fn probe_gate(tune: Res<Tune>, air: Res<Air>, feed: Res<crate::Feed>, mut st: Local<ProbeGate>, mut commands: Commands, cam: Query<(Entity, Option<&GeneratedEnvironmentMapLight>, Has<bevy::light::EnvironmentMapLight>), With<Camera3d>>) {
     let Ok((e, gen, filtered)) = cam.single() else { return };
     st.frames += 1;
-    let key = [(feed.hour * 50.0).round(), (sky.mist_applied.0 * 1e7).round(), (sky.mist_applied.1 * 1e7).round(), tune.mist_h, tune.fog_h, (feed.cam.y / 40.0).round()];
+    let key = [(feed.hour * 50.0).round(), (air.mist().haze * 1e7).round(), (air.mist().fog * 1e7).round(), tune.mist_h, tune.fog_h, (feed.cam.y / 40.0).round()];
     let changed = st.key.replace(key) != Some(key);
     // until the world is up (the filter's pipelines compile while it loads), and whenever
     // something changed or every two seconds: on for a few frames

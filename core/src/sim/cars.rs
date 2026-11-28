@@ -998,6 +998,7 @@ impl Sim {
         // lasts longer; a new harness, it comes back quicker; a better wheel, a knocked trap
         // does not go lame
         let kit = self.jobs.kit;
+        let cops_bog = !self.dev.cops_fly_grass;
         {
             let c = &mut self.cars[i];
             let sp = c.kind.spec();
@@ -1016,8 +1017,10 @@ impl Sim {
             let trap = c.kind == CarKind::Trap;
             let moto = c.kind == CarKind::Moto;
             // (grass, fields and the moor: a bike barely notices, a car bogs down; only what can
-            // be off the road is asked, the traffic keeps to it)
-            c.soft = (moto || c.driver == Driver::Player) && super::moto::soft_ground(c.x, c.z);
+            // be off the road is asked, his own and the police after him: the traffic keeps to it)
+            // (DEV HOOK: `dev copgrass 0` lets them fly over it as they did, `dev.rs`)
+            let after_him = cops_bog && c.kind.is_cop() && c.ai.as_ref().is_some_and(|a| a.chase);
+            c.soft = (moto || c.driver == Driver::Player || after_him) && super::moto::soft_ground(c.x, c.z);
             let max = if c.soft && !moto { max * super::moto::soft_car(c.kind) } else { max };
             // (FARM HOOK: the tractor and the quad go their own ways: `sim/tractor.rs`, `sim/quad.rs`)
             let farm = matches!(c.kind, CarKind::Tractor | CarKind::Quad);
@@ -1162,19 +1165,21 @@ impl Sim {
     }
 
     pub(crate) fn explode_car(&mut self, i: usize) {
-        let (x, z, p_hit, cop, was_player) = {
+        let (x, z, p_hit, cop, was_player, moto) = {
             let c = &mut self.cars[i];
             c.wreck = true;
             c.burn = -1.0;
             c.wreck_t = 0.0;
             c.hp = 0.0;
-            (c.x, c.z, c.p_hit, c.kind.is_cop(), c.driver == Driver::Player)
+            (c.x, c.z, c.p_hit, c.kind.is_cop(), c.driver == Driver::Player, c.is_moto())
         };
+        // (SCRAMBLERS HOOK: a bike's small tank goes up, not a car's: `moto::BLAST`)
+        let (radius, dmg, on_it) = if moto { super::moto::BLAST } else { (9.0, 140.0, 250.0) };
         if was_player {
             self.exit_car();
-            self.hurt_player(250.0);
+            self.hurt_player(on_it);
         }
-        self.explode(v3(x, ground_y(x, z) + 1.0, z), 9.0, 140.0, p_hit);
+        self.explode(v3(x, ground_y(x, z) + 1.0, z), radius, dmg, p_hit);
         // (nothing is paid for what burns after he has gone down)
         if p_hit && !self.player.dead {
             // RECORD HOOK: a car he wrecked

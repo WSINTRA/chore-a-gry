@@ -89,7 +89,7 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   batch `fix-fights` 05: 18 s of exchanges, the walk to Maureen 1 s, no jump. What still spoils
   05 is the police: the fight rings them after 11 s and a panda runs Ladjo down on The Green
   (`fix-fights/05-crossing-over` 1:02), P1/P2.)
-- [ ] **P64 Up past 05:00 on a job, he never nods off and the calendar stays on Monday all the
+- [x] **P64 Up past 05:00 on a job, he never nods off and the calendar stays on Monday all the
   next day.** Batch `gpu-2026-11-27` (2026-11-27, main `0cf9068`, the clock running: `--clock`),
   `continuous` 37:32-69:00 (vt 2252-4139, days-1): Monday evening after 04 he took the hay job
   off Maureen's board at 00:00 (the board offers it at midnight), was flogged at about 01:00,
@@ -104,3 +104,12 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   Repro: `scenarios/days-clock.hw` with a job taken at 04:30 (`job start hay` near the board).
   Fixed when: up through 05:00 on a job, he nods off (or the day turns) when the job ends, and
   `story_day` is `tue` by the next morning.
+  **Done, 2026-11-28.** The day used to turn only under the doze's or the bed's dip, and the
+  doze needed him free at five. Now the calendar turns at 05:00 whatever he is doing
+  (`Director::calendar`, every frame, scene or no scene: the rule is in `docs/story/days.md`):
+  the new day's errands are offered at once, a job in hand is left alone, he nods off when he is
+  next free if that is before seven (after seven he has been up all night), bed between five
+  and seven is the rest of that night, and a scene the calendar brings (05, 06) waits for a job
+  in hand. Tests `story::director::days::tests` (on a job, on foot, in a motor, wanted, down, in
+  the middle of a line, Thursday's night on a job); scenario `days-job-night` (the repro: a hay
+  job at 04:30, `story_day` `tue` at five with the job still on).

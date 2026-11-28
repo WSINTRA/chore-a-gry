@@ -188,7 +188,12 @@ pub(super) fn edge(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z
             let d = [-l[1], l[0]];
             g.lifted(y + 0.16, |g| {
                 g.model0_part(PropModel::Armco, "body", p[0], p[1], yaw_along(d));
-                g.c.obbs.push(Obb { cx: p[0], cz: p[1], ax: d[0], az: d[1], hx: ARMCO_LEN * 0.5, hz: 0.2, h: 0.8, los: false });
+                // (solid, but not over a bridge's span: a box has a top and no bottom, and the
+                // beam up on the deck stopped a car dead on Langrigg Road underneath; a vehicle
+                // up there is kept in by the parapets and meets nothing else, `ground::deck_keep`)
+                if !gr.on_span(e, m) && !gr.under_deck(e, m, p) {
+                    g.c.obbs.push(Obb { cx: p[0], cz: p[1], ax: d[0], az: d[1], hx: ARMCO_LEN * 0.5, hz: 0.2, h: 0.8, los: false });
+                }
             });
         }
     }

@@ -1,5 +1,5 @@
 //! The textures the game generates in code (`map/src/tex.rs`, `tex::generate`), baked into
-//! block-compressed KTX2 files (harness/tasks/performance.md, PF16), so that the WebGPU client
+//! block-compressed KTX2 files (harness/tasks/performance/, PF16), so that the WebGPU client
 //! downloads them instead of making them on its main thread at start-up (3.8 s) and keeps them at
 //! a byte a texel on the GPU instead of four. `tex.rs` stays the source: this runs its generators.
 //!

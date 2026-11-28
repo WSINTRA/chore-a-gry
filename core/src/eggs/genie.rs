@@ -6,7 +6,10 @@
 //!
 //! As the Genie he goes where he went and does what he did on foot (his fists, F at doors and
 //! boards and people), but he gets into nothing and up on nothing: there is nothing of him to sit
-//! down with (`refuses`). It ends the moment he is flogged or nicked (`Player::dead`), or a cut
+//! down with (`refuses`). Should he come to be steering something all the same (the farms'
+//! tractor and quad have prompts of their own that `refuses` does not know, and a job can seat
+//! him), the police are after him at once with everything they have and stay so while he steers
+//! it (`at_the_wheel`, `TOP_HEAT`). It ends the moment he is flogged or nicked (`Player::dead`), or a cut
 //! scene or a conversation of the story takes him (`StoryHold::shield`): he is Ladjo again. It
 //! is not saved: a game loaded is Ladjo's.
 use crate::look::CastId;
@@ -19,6 +22,16 @@ const REACH: f32 = 1.7;
 /// The bag is back once he is Ladjo again and this far from it (never put back in his sight).
 const BACK: f32 = 30.0;
 pub(crate) const PROMPT: &str = "Take the bag";
+/// The heat the Genie has while he steers anything: the most there is (`Sim::crime`'s scale,
+/// 0 to 5).
+pub(crate) const TOP_HEAT: u8 = 5;
+
+/// He is steering a vehicle himself: in the seat of anything with the wheel, the bars or the
+/// reins his, not up beside a trap's own driver (`ride.rs`) nor driven by one of the story's
+/// people (`driven.rs`), and not yet while he is still getting in.
+fn at_the_wheel(sim: &Sim) -> bool {
+    sim.driven.is_none() && sim.driving_car().is_some()
+}
 
 /// The corner of the square the bag is in.
 fn corner() -> Option<(f32, f32)> {
@@ -128,6 +141,20 @@ impl Genie {
         if self.on && (sim.player.dead || sim.story.shield || sim.player.look != Some(CastId::Genie)) {
             self.end(sim);
         }
+        // nothing treads: he floats, so the steps the walk under him made this frame are not
+        // heard (the frame's sounds are played after this, `App::frame`)
+        if self.on {
+            sim.fx.retain(|f| !matches!(f, Fx::Sound { name: "step", .. }));
+        }
+        // the Genie at the wheel: the most heat there is, at once, and never lost while he
+        // steers (raised the ordinary way, `Sim::crime`: not where the story or the dev menu
+        // has stood the police down)
+        if self.on && at_the_wheel(sim) {
+            if sim.heat.level < TOP_HEAT {
+                sim.crime(0.0, TOP_HEAT);
+            }
+            sim.heat.unseen = 0.0;
+        }
         if self.gone && !self.on && self.bag().is_none_or(|(x, z)| (x - sim.player.x).hypot(z - sim.player.z) > BACK) {
             self.gone = false;
         }
@@ -192,6 +219,154 @@ mod tests {
             g.tick(&mut s);
             assert!(g.bag_there());
         }
+    }
+
+    /// Three seconds' walk and three at a run over The Green, as the Genie or as Ladjo: the
+    /// steps the simulation made, the steps left to be heard once the egg has had the frame,
+    /// and every other sound left.
+    fn walked(genie: bool) -> (usize, usize, Vec<&'static str>) {
+        let mut s = Sim::new(5);
+        let mut g = Genie::default();
+        s.cars.clear();
+        s.humans.clear();
+        s.spawn_t = 1.0e9;
+        s.dispatch_t = 1.0e9;
+        let open = crate::roads::named::find("The Green").expect("no Green");
+        s.stand(open.cx, open.cz, 0.0);
+        if genie {
+            g.begin(&mut s);
+        }
+        s.fx.clear();
+        let step = |f: &Fx| matches!(f, Fx::Sound { name: "step", .. });
+        let (mut made, mut heard, mut others) = (0, 0, vec![]);
+        for k in 0..360 {
+            s.step(&crate::sim::Input { fwd: 1.0, sprint: k >= 180, ..Default::default() }, 1.0 / 60.0);
+            s.humans.clear();
+            made += s.fx.iter().filter(|f| step(f)).count();
+            g.tick(&mut s);
+            heard += s.fx.iter().filter(|f| step(f)).count();
+            others.extend(s.fx.drain(..).filter_map(|f| match f {
+                Fx::Sound { name, .. } if name != "step" => Some(name),
+                _ => None,
+            }));
+        }
+        assert_eq!(g.on, genie);
+        (made, heard, others)
+    }
+
+    /// The Genie floats: none of the steps the walk under him makes is heard, walking or at a
+    /// run. Ladjo's are all heard, as many as were made, and no other sound of either is taken.
+    #[test]
+    fn nothing_treads_under_the_genie_and_ladjos_steps_are_all_heard() {
+        let (made, heard, ladjo) = walked(false);
+        assert!(made >= 6, "Ladjo made {made} steps in six seconds");
+        assert_eq!(heard, made, "Ladjo's steps");
+        let (made_g, heard_g, genie) = walked(true);
+        assert_eq!(made_g, made, "the walk under the Genie is Ladjo's own");
+        assert_eq!(heard_g, 0, "the Genie's steps are heard");
+        assert_eq!(genie, ladjo, "another sound was taken with the steps");
+    }
+
+    /// A quiet world, him the Genie (or not) in the driving seat of a fresh vehicle of `kind`.
+    fn seated(kind: crate::sim::CarKind, genie: bool) -> (Sim, Genie) {
+        let mut s = Sim::new(5);
+        let mut g = Genie::default();
+        s.cars.clear();
+        s.humans.clear();
+        s.spawn_t = 1.0e9;
+        s.dispatch_t = 1.0e9;
+        if genie {
+            g.begin(&mut s);
+        }
+        let id = s.spawn_car(kind, s.player.x, s.player.z, 0.0, 0xffffff);
+        let i = s.car_index(id).unwrap();
+        s.seat_player(i);
+        (s, g)
+    }
+
+    /// The Genie in the driving seat of a car or a van, on the bike, with a trap's reins, on
+    /// the tractor or the quad: the most heat there is the same frame, and it is not lost while
+    /// he steers, however long nobody sees him. Out of the seat nothing holds it up.
+    #[test]
+    fn the_genie_at_the_wheel_has_the_most_heat_there_is() {
+        use crate::sim::CarKind;
+        for kind in [CarKind::Hatch, CarKind::Van, CarKind::Moto, CarKind::Trap, CarKind::Tractor, CarKind::Quad] {
+            let (mut s, mut g) = seated(kind, true);
+            assert_eq!(s.heat.level, 0, "{kind:?}: heat before the frame's tick");
+            g.tick(&mut s);
+            assert!(g.on, "{kind:?}");
+            assert_eq!(s.heat.level, TOP_HEAT, "{kind:?}: at once");
+            assert!(s.fx.iter().any(|f| matches!(f, Fx::Toast(t) if t.starts_with("HEAT x5"))), "{kind:?}: no toast");
+            // unseen for half a minute: it would have been lost by then (`Sim::step`, 22 s)
+            s.dev.god = true;
+            for k in 0..1800 {
+                s.step(&crate::sim::Input::default(), 1.0 / 60.0);
+                s.humans.clear();
+                g.tick(&mut s);
+                assert!(g.on && s.player.car.is_some(), "{kind:?}: out of the seat at frame {k}");
+                assert_eq!(s.heat.level, TOP_HEAT, "{kind:?}: frame {k}");
+            }
+            // let go by something else: back at the top the next frame
+            s.heat = Default::default();
+            g.tick(&mut s);
+            assert_eq!(s.heat.level, TOP_HEAT, "{kind:?}: after being let go");
+            // out of the seat the rule no longer holds it up
+            s.player.car = None;
+            s.heat = Default::default();
+            g.tick(&mut s);
+            assert_eq!(s.heat.level, 0, "{kind:?}: on foot");
+        }
+    }
+
+    /// Ladjo himself in the same seats: no heat for it. Nor the Genie on foot, nor where the
+    /// police are stood down.
+    #[test]
+    fn ladjo_at_the_wheel_and_the_genie_on_foot_have_no_heat_for_it() {
+        use crate::sim::CarKind;
+        for kind in [CarKind::Hatch, CarKind::Moto, CarKind::Trap] {
+            let (mut s, mut g) = seated(kind, false);
+            for _ in 0..120 {
+                s.step(&crate::sim::Input::default(), 1.0 / 60.0);
+                s.humans.clear();
+                g.tick(&mut s);
+            }
+            assert!(!g.on && s.heat.level == 0, "{kind:?}: heat {} for Ladjo", s.heat.level);
+        }
+        let mut s = Sim::new(5);
+        let mut g = Genie::default();
+        g.begin(&mut s);
+        g.tick(&mut s);
+        assert!(g.on && s.heat.level == 0, "the Genie on foot");
+        let (mut s, mut g) = seated(CarKind::Hatch, true);
+        s.dev.no_heat = true;
+        g.tick(&mut s);
+        assert_eq!(s.heat.level, 0, "the dev menu's no-police switch");
+    }
+
+    /// Up beside a trap's own driver (a ride, `ride.rs`) the Genie is a passenger: no heat for
+    /// it. With the reins his own it is.
+    #[test]
+    fn the_genie_riding_as_a_passenger_has_no_heat_for_it() {
+        use crate::sim::{CarKind, Driver};
+        let mut s = Sim::new(5);
+        let mut g = Genie::default();
+        s.cars.clear();
+        s.humans.clear();
+        s.spawn_t = 1.0e9;
+        s.dispatch_t = 1.0e9;
+        g.begin(&mut s);
+        let id = s.spawn_car(CarKind::Trap, s.player.x, s.player.z, 0.0, 0);
+        let i = s.car_index(id).unwrap();
+        s.cars[i].driver = Driver::Ai;
+        s.ride_on(i);
+        assert!(s.riding() && s.player.car == Some(id));
+        for _ in 0..60 {
+            g.tick(&mut s);
+        }
+        assert!(g.on && s.heat.level == 0, "up beside the driver: heat {}", s.heat.level);
+        s.ride.on = None;
+        g.tick(&mut s);
+        assert_eq!(s.heat.level, TOP_HEAT, "the reins his own");
     }
 
     /// The Genie gets into nothing; Ladjo does. A cut scene or a conversation ends it.

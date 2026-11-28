@@ -21,6 +21,30 @@ body.handheld #fsplay { width:38px; height:38px; top:-9px; }
 #fsnote { position:fixed; z-index:31; top:max(64px, calc(env(safe-area-inset-top) + 60px)); right:max(12px, calc(env(safe-area-inset-right) + 8px)); max-width:min(340px, calc(100vw - 24px)); box-sizing:border-box; padding:10px 14px; background:rgb(14,10,16); color:#f4ead2; border-left:3px solid #f3c13a; font:15px/1.4 "Avenir Next Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif; box-shadow:0 8px 28px rgba(0,0,0,.6); opacity:0; pointer-events:none; transition:opacity .3s; }
 #fsnote.on { opacity:1; pointer-events:auto; }
 
+/* ---------------------------------------------------------------- "Tap for full screen"
+   A phone or tablet not yet full screen (mobile.js `ask`): large, one tap, and a "not now". In
+   play in the middle of the screen, above the crosshair, until it is tapped or dismissed (the
+   HUD's panels keep clear of it: main.js layoutHud; in a letterboxed cut scene at the very top,
+   clear of its title and its line); on the title screen and the pause menu by
+   the corner button (at the bottom on a narrow screen, where the menu is centred). */
+#fsask { position:fixed; z-index:12; display:none; align-items:stretch; left:50%; top:30%; transform:translateX(-50%); max-width:calc(100vw - 24px); box-sizing:border-box; overflow:hidden; background:rgb(14,10,16); color:#f4ead2; border:2px solid #f3c13a; border-radius:14px; box-shadow:0 8px 28px rgba(0,0,0,.6); font:16px/1.25 "Avenir Next Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif; text-shadow:none; }
+#fsask.on { display:flex; }
+#fsask.bad { border-color:#ff8a70; }
+#fsask button { margin:0; border:0; background:none; color:inherit; font:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+#fsask button:active { background:rgba(243,193,58,.18); }
+#fsask .go { display:flex; align-items:center; gap:12px; min-height:60px; padding:8px 14px 8px 16px; text-align:left; }
+#fsask .go svg { flex:none; width:30px; height:30px; fill:none; stroke:#f3c13a; stroke-width:2.4; stroke-linecap:square; }
+#fsask .go b { display:block; font-size:21px; font-weight:800; letter-spacing:.02em; color:#f3c13a; white-space:nowrap; }
+#fsask .go small { display:block; font-size:14px; max-width:300px; overflow-wrap:anywhere; }
+#fsask .go small[hidden] { display:none; }
+#fsask .no { flex:none; width:52px; font-size:28px; line-height:1; border-left:1px solid rgba(244,234,210,.3); opacity:.85; }
+#fsask.menu { left:auto; transform:none; top:max(12px, calc(env(safe-area-inset-top) + 8px)); right:calc(max(12px, calc(env(safe-area-inset-right) + 8px)) + 54px); }
+#fsask.menu .go { min-height:52px; }
+#fsask.cut { top:max(4px, env(safe-area-inset-top)); }
+#fsask.cut .go { min-height:56px; }
+#fsask.cut:not(.bad) .go small { display:none; }
+@media (max-width:820px) { #fsask.menu { top:auto; right:auto; left:50%; transform:translateX(-50%); bottom:max(12px, calc(env(safe-area-inset-bottom) + 8px)); } }
+
 /* ---------------------------------------------------------------- turn your phone sideways
    Over the game in play on a phone or tablet held upright; the game is held until it is turned. */
 #rotate { position:fixed; inset:0; z-index:25; display:none; align-items:center; justify-content:center; text-align:center; box-sizing:border-box; padding:24px max(20px, env(safe-area-inset-left)) 24px max(20px, env(safe-area-inset-right)); color:#f4ead2;

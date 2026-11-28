@@ -201,3 +201,104 @@ pub(super) fn inside_at(g: u8, t: f32) -> bool {
         _ => false,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const STEP: f32 = 1.0 / 120.0;
+
+    /// The moments of an action, from a second before it to a second after.
+    fn moments(len: f32) -> impl Iterator<Item = f32> {
+        (0..=((len + 2.0) / STEP) as usize).map(|i| -1.0 + i as f32 * STEP)
+    }
+
+    /// The doors swing within their hinges: shut before and after `bed` and `rise`, never past
+    /// wide open nor in through the doorway, wide open in between, and without a jump.
+    #[test]
+    fn the_doors_swing_between_shut_and_wide_open() {
+        for (g, len) in [(BED, BED_LEN), (RISE, RISE_LEN)] {
+            let (mut widest, mut last) = (0.0f32, door_at(g, -1.0));
+            assert_eq!(last, 0.0, "shut before {g}");
+            for t in moments(len) {
+                let a = door_at(g, t);
+                assert!(a.is_finite() && (0.0..=OPEN).contains(&a), "gesture {g} at {t}: the doors at {a}");
+                assert!((a - last).abs() < 0.08, "gesture {g} at {t}: the doors jump from {last} to {a}");
+                widest = widest.max(a);
+                last = a;
+            }
+            assert_eq!(widest, OPEN, "gesture {g} never has them wide open");
+            assert_eq!(door_at(g, len), 0.0, "shut after {g}");
+        }
+        // (no other gesture moves them)
+        assert_eq!(door_at(EXAMINE, 1.5), 0.0);
+    }
+
+    /// He is behind the doors once: from the end of `bed`, and until he is in the doorway in
+    /// `rise`; and he is through the doorway whenever he is not drawn.
+    #[test]
+    fn he_is_inside_once_and_through_the_doorway_then() {
+        let changes = |g: u8, len: f32| moments(len).zip(moments(len).skip(1)).filter(|(a, b)| inside_at(g, *a) != inside_at(g, *b)).count();
+        assert!(!inside_at(BED, 0.0) && inside_at(BED, BED_LEN) && changes(BED, BED_LEN) == 1);
+        assert!(inside_at(RISE, 0.0) && !inside_at(RISE, RISE_LEN) && changes(RISE, RISE_LEN) == 1);
+        assert!(!inside_at(EXAMINE, 1.0));
+        for t in moments(BED_LEN).filter(|t| inside_at(BED, *t)) {
+            assert!(bed_way(t).0 < crate::varder::FRONT, "bed at {t}: hidden at x {}", bed_way(t).0);
+        }
+        for t in moments(RISE_LEN).filter(|t| inside_at(RISE, *t)) {
+            assert!(rise(t).fwd + FOOT_DOWN < crate::varder::FRONT, "rise at {t}: hidden at x {}", rise(t).fwd + FOOT_DOWN);
+        }
+    }
+
+    /// What every moment of a body must be: numbers, the legs within what a hip and a knee do,
+    /// the hands (when they are wanted) within reach of where he is.
+    fn sane(b: &Body, what: &str) {
+        assert!(b.rise.is_finite() && b.fwd.is_finite() && b.lean.is_finite() && b.shrug.is_finite(), "{what}");
+        assert!((-1e-4..=FLOOR + 1e-4).contains(&b.rise), "{what}: raised {}", b.rise);
+        assert!(b.lean.abs() < 0.5 && b.head.0.abs() < 0.6 && b.head.1.abs() < 0.6 && b.head.2.abs() < 0.3, "{what}: lean {} head {:?}", b.lean, b.head);
+        let (legs, k) = b.legs.expect("the legs are the action's");
+        assert!((0.0..=1.0).contains(&k), "{what}");
+        for (thigh, knee) in legs {
+            assert!((-0.6..=1.5).contains(&thigh) && (0.0..=2.1).contains(&knee), "{what}: a leg at ({thigh}, {knee})");
+        }
+        let (hands, w) = b.hands.expect("the hands are the action's");
+        for (h, w) in hands.iter().zip(w) {
+            assert!(h.x.is_finite() && h.y.is_finite() && h.z.is_finite() && (0.0..=1.0).contains(&w), "{what}");
+            if w > 0.5 {
+                assert!(h.x.abs() < 0.8 && (0.4..2.3).contains(&h.y) && h.z.abs() < 0.9, "{what}: a hand wanted at {h:?}");
+            }
+        }
+    }
+
+    /// `bed`: from the foot of the steps he only goes up and on, to the floor inside; every
+    /// moment of it is a body that can be posed.
+    #[test]
+    fn going_to_bed_he_goes_up_the_steps_and_in() {
+        let (mut up, mut on) = (0.0f32, 0.0f32);
+        for t in moments(BED_LEN) {
+            let b = bed(t);
+            sane(&b, &format!("bed at {t}"));
+            assert!(b.rise >= up - 1e-4 && b.fwd >= on - 1e-4, "bed at {t}: back down or back out ({} {})", b.rise, b.fwd);
+            (up, on) = (b.rise, b.fwd);
+        }
+        assert_eq!((bed(0.0).rise, bed(0.0).fwd), (0.0, 0.0), "he begins at the foot of the steps");
+        assert!((up - FLOOR).abs() < 1e-4, "he ends on the floor: {up}");
+        assert!(FOOT_UP - on < crate::varder::FRONT - 0.5, "he ends well inside: x {}", FOOT_UP - on);
+    }
+
+    /// `rise`: from the floor inside he only comes out and down, to the ground a pace beyond
+    /// the steps; every moment of it is a body that can be posed, the stretch included.
+    #[test]
+    fn getting_up_he_comes_out_and_down_the_steps() {
+        let (mut up, mut on) = (FLOOR, f32::MIN);
+        for t in moments(RISE_LEN) {
+            let b = rise(t);
+            sane(&b, &format!("rise at {t}"));
+            assert!(b.rise <= up + 1e-4 && b.fwd >= on - 1e-4, "rise at {t}: back up or back in ({} {})", b.rise, b.fwd);
+            (up, on) = (b.rise, b.fwd);
+        }
+        assert_eq!(rise(0.0).rise, FLOOR, "he begins on the floor inside");
+        let end = rise(RISE_LEN);
+        assert!(end.rise.abs() < 1e-4 && end.fwd.abs() < 1e-4, "he ends on the ground where he stands: {} {}", end.rise, end.fwd);
+    }
+}

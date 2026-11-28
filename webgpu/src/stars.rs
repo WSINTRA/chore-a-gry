@@ -99,8 +99,9 @@ pub fn setup(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut mater
 }
 
 pub fn update(feed: Res<Feed>, tune: Res<Tune>, mut sky: Query<(&NightSky, &mut Transform, &mut Visibility, &MeshMaterial3d<StandardMaterial>)>, mut materials: ResMut<Assets<StandardMaterial>>, mut last: Local<f32>) {
-    // they come out once the sky has gone dark, and fade behind the mist and the rain
-    let k = ((feed.dark - 0.55) / 0.4).clamp(0.0, 1.0) * tune.stars * (1.0 - tune.rain.min(1.0) * 0.9);
+    // they come out as the twilight goes from the sky (the sun 4 to 9 degrees down), and fade
+    // behind the mist and the rain
+    let k = (1.0 - crate::sky::smooth(crate::sky::sun_elevation(feed.hour), -9.0, -4.0)) * tune.stars * (1.0 - tune.rain.min(1.0) * 0.9);
     let changed = (k - *last).abs() > 0.005;
     if changed {
         *last = k;

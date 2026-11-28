@@ -352,7 +352,29 @@ tools fail loudly instead of drifting.
 Style as M1-M20. **QW** = quick win (S, low risk, no behaviour change). **∥** = can run in
 parallel with the other ∥ tasks of its batch (separate files).
 
-- [ ] **M21 Golden files that merge.** *QW* ∥
+- [x] **M21 Golden files that merge.** *QW* ∥ Done 2026-11-28. Before → after:
+  - a told file is its dump and nothing else: no hash line. The dump was not the whole of
+    what the hash pinned (it did not say which frames a field is told in, so a toast shown
+    twice read as once), so a field that is not told every frame now begins with the frames it
+    is told in (`@0-639/3`, `@0,40,200`); every frame's fields and values read back from the
+    file (`told::parse`; a long value still as 32 bits of its hash), and the test compares that;
+  - catch-alls 2 → 0: a shell snapshot field in no group, or a page call with no channel, fails
+    the test, which names it (`told::SHELL`, `told::call_channel`);
+  - channels 38 → 43: `shell_counts` (`nodes`, `cells`, `props`, `humans`, `cars`),
+    `shell_clock`, `shell_ride`, `shell_animq` (`aq`, where the animation work will add) out
+    of `shell_town` (30 fields → 8); `page_map` (the nine fields of `places`) out of `page`;
+    the bikes' engine call (`motos`) to `feature_scramblers` as `motos_engine`;
+  - the pinned content is the same: all 500 field lines of the old files are in the new ones
+    to the byte (135 with the `@frames` entry before them, 31 in another file), and nothing
+    else is (a script over both sets; the old files held their hashes on the same run);
+  - two of the conflicting merges replayed, their three commits each re-blessed in the new
+    format (old format → new): `996929c` (main into the running clock) `page` and `shell_town`
+    in conflict → none; `5fb5977` (bike mounts) `shell_town` in conflict on the hash and
+    `nodes` → `shell_counts` in conflict on `nodes` alone. Both branches of `5fb5977` moved the
+    count of scene nodes, which no format can merge: it is now by itself, in a file to take
+    either side of and re-bless (question 2 below, whether to pin the counts at all, is what
+    would end it).
+  The entry as it was written:
   - Problem: told files conflict on their hash line and in catch-all channels; `nodes` makes
     `shell_town` move with every visual change (risk 2).
   - Evidence: 8 of 14 real conflicts; 11 of 13 `shell_town` re-blesses moved `nodes`;
@@ -432,7 +454,27 @@ parallel with the other ∥ tasks of its batch (separate files).
     `world` → `town`; tile, told and texture goldens are unchanged; `pier`, `spire`, `newbuild`
     and `districts` scenarios pass; CLAUDE.md's place rule is true again.
   - Size M. Risk medium (feet heights everywhere: the goldens are the check).
-- [ ] **M24 One story-state rule set; tests for the new untested story code.** *QW* ∥
+- [x] **M24 One story-state rule set; tests for the new untested story code.** *QW* ∥ Done
+  2026-11-28.
+  - `State::apply(&Effect, pages) -> bool` (`story/director.rs`) is the one set of rules on the
+    story's state: every effect named, no `_` arm. `Director::apply` calls it and then does
+    what is outside the state (`apply_outside`, also without a `_` arm); the dev jump's
+    `effects` calls it and keeps only his money, his name and the scene's `goto` (27 lines →
+    10; its copy of the flag, word, standing, item, unlock and Gazette rules is gone, with
+    `jump::hear`).
+  - A new `Effect` variant fails to compile in two places, not one: the state's rules and the
+    director's world side (it has to be said in both what it does). The jump then follows the
+    state's rules by itself.
+  - Tests 0 → 11 in the three files that had none (`tests.py`: none of them listed as untested;
+    code in modules without tests 12,146 → 11,512 lines, 17% → 16%): `act.rs` 4 (each action
+    of a stage walked up to, done and ended; what each leaves and when; skipped the same; `bed`
+    and `rise`), `gesture/varder.rs` 4 (the doors between shut and wide open without a jump; he
+    is hidden once, and only when through the doorway; up and in, out and down, every moment
+    a body that can be posed), `render/vardergfx.rs` 3 (the leaves within their hinges whatever
+    is asked, mirrored; the lamp up and out; hidden, the marker, built and taken away), and one
+    of the rules themselves in the director's tests.
+  - No golden moved; the jump's tests pass.
+  The entry as it was written:
   - Problem: `jump.rs:194-226` re-implements `Director::apply` for the story state, with
     wildcards (risk 5); `act.rs` (326 lines), `gesture/varder.rs` and `render/vardergfx.rs` have
     no tests.
@@ -471,7 +513,18 @@ parallel with the other ∥ tasks of its batch (separate files).
   - Size (a) S, (b) L. Risk (a) low, (b) medium-high. **(b) needs the author's decision.**
   - Done when: (a) the cycle is no larger than 23 with `dev` out, and the check is in
     `run_all.sh`; (b) `story` is out of the large cycle.
-- [ ] **M27 Plan files out of the merge path.** *QW* ∥
+- [x] **M27 Plan files out of the merge path.** *QW* ∥ Done 2026-11-28 (last of the batch,
+  being a move). `harness/tasks/performance.md` (885 lines) → `performance/`: a README (the
+  decisions, the index, the lanes, the first batch, the questions), `report.md` and five files
+  of tasks, the largest 233 lines; `building-site.md` (539) → `building-site/`: a README,
+  `research.md` and a file per lane, the largest 81 lines of tasks. Every line went to one
+  file unchanged and the ids are the same (PF1–PF19, NB1–NB13: the splitting script checks
+  both); four pointers that said "above" or "below" across a split now name the file. The rule
+  "append a new task as a new file" is in `harness/tasks/README.md`. References to the two
+  files point at the folders (`docs.py`: 97.4% → 97.5% resolving, none of them to a task
+  file), except in three files other agents were in that day, left alone: `webgpu/src/sky.rs`,
+  `map/src/town/places/newbuild.rs`, `map/data/network.txt` (a comment each).
+  The entry as it was written:
   - Problem: `harness/tasks/performance.md` (885 lines, 18 branches, 2 conflicts) and
     `building-site.md` (539).
   - Change: folders `harness/tasks/performance/` and `harness/tasks/building-site/`, one file per
@@ -487,7 +540,30 @@ parallel with the other ∥ tasks of its batch (separate files).
   - Done when: `complexity.py` shows no function over 150 lines outside `tex` painters and
     building geometry; told, tile and texture goldens unchanged (moves only).
   - Size M. Risk low.
-- [ ] **M29 Tools that fail when they go stale.** *QW* ∥
+- [x] **M29 Tools that fail when they go stale.** *QW* ∥ Done 2026-11-28. Each check below
+  was run against a deliberately broken anchor (10 of them, by a script) and stopped, saying
+  what moved and where to fix the check; unbroken, all run.
+  - `score.py` stops if a line it looks for is gone (the two contract lists, the bridge test,
+    `js::fixed_step()`, the harness's `call('after'`, the module `gfx`), instead of scoring "no".
+  - `layers.py` exits non-zero on a module in no layer, and `run_all.sh` runs it. It found four
+    at once that had been skipped without a word: `coats` and `signfont` (leaves), `eggs` and
+    `farmyard` (features). Placed, **the upward edges read 22, not 19**: `eggs` → `feature`,
+    `eggs` → `render` and `farmyard` → `feature` had not been counted.
+  - `contracts.py` stops on a `snapshot()` or a `...x.state()` it cannot follow to its fields.
+  - "Hub files per feature" (a fixed list of eight old features, stuck at 7.2) is deleted.
+    The measure is now **hub files per merge** over the last 30 merges into main, from git:
+    `tools/metrics/hubs.py` (which `contracts.py` calls; it stops if a hub file is gone). It
+    reproduces this review's table: 2.1 over the 31 merges `f3c13cd..0cf9068`; 2.5 over the
+    last 30 today. **This moves the score by a change of measure, not of code:** the
+    sub-score goes 2.5 → 9.2, dimension 4 6.9 → 8.2, the overall 6.62 → 6.82 at the same
+    commit. Compare scores across this line with that 0.2 in mind.
+  - `tools/metrics/conflicts.py` is the merge replay (`git merge-tree`): it gives this review's
+    14 of 46 and the same files.
+  - `score.md` (so `run_all.sh` and `REPORT.md`) ends with a "Beyond the floor" line: each
+    sub-score at 0 with its number and where its scale ends. Today: mutual pairs 42 (0 from
+    25); `Sim` methods 365 (from 250); outside writes to `Sim` 905 (from 800); functions over
+    100 lines 60 (from 60).
+  The entry as it was written:
   - Problem: three checks drifted silently this time (see "The tools").
   - Change:
     - `score.py` raises if an anchor string it relies on is missing;
@@ -499,7 +575,15 @@ parallel with the other ∥ tasks of its batch (separate files).
       so a worsening at 0 still shows.
   - Done when: each check fails on a deliberately broken anchor.
   - Size S. Risk none.
-- [ ] **M30 Sorted registries again.** *QW* ∥
+- [x] **M30 Sorted registries again.** *QW* ∥ Done 2026-11-28. `render::POSING` one line of 12
+  lists → a line a list, each under its file's name with what it must come after beside it, and
+  `render::tests::posing_runs_in_the_order_registered` pins the names in order;
+  `feature::PROMPTS` one line → a line a list; the `mod` lines of `core/src/lib.rs` (21 out of
+  place) and `render.rs` (all 20) in alphabetical order, each file saying so (a new one goes in
+  its place, not at the end). Told, tile and texture goldens unchanged. Not touched: `STEPS` and
+  `feature::all` (already a line an entry, with the rule), `places/kind.rs` and the director's
+  and the sim's `mod` lists (other agents' files today; the same rule fits them).
+  The entry as it was written:
   - Problem: `render::POSING` is one line (`render.rs:190`), `feature::PROMPTS` one line
     (`feature.rs:158`); `mod` lists are appended (risk 7).
   - Change: one entry per line. `mod` declarations sorted where order does not matter (it does

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Hitches on a fast drive: every displayed frame of a fixed route driven at a set speed, its
 // time, what the GPU was asked for in it (pipelines, buffers, uploads) and, with --profile, what
-// the main thread did in the slow ones (harness/tasks/performance.md, "Stutter at speed").
+// the main thread did in the slow ones (harness/tasks/performance/, "Stutter at speed").
 //
 //   node gpu/drive.mjs [--route garth|centre|south|west|moto[,..]] [--kmh 120] [--laps 1] [--secs 300]
 //                      [--fixed] [--capped] [--profile] [--pkg <dir>] [--size 1280x720|window]
@@ -204,8 +204,8 @@ function report(result) {
 }
 
 
-// Against the author's decisions (performance.md: a steady frame rate on the Air, no hitch over
-// 50 ms): a line for the eye, and a row for the tables in performance.md
+// Against the author's decisions (performance/: a steady frame rate on the Air, no hitch over
+// 50 ms): a line for the eye, and a row for the tables in performance/
 function verdict(result) {
   const s = result.summary
   const ok = s.over['50ms'] === 0

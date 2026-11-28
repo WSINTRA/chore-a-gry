@@ -8,12 +8,16 @@ component edge that points from a lower layer to a higher one (the items: REPORT
 
 The layers are a proposal (docs/MAINTENANCE_REVIEW.md), lowest first: a module may use its own
 layer and those below. Since M19 the modules in map/src are the crate chore_map, which cannot use
-chore_core: the compiler holds that line; the script prints the edges across it (none)."""
+chore_core: the compiler holds that line; the script prints the edges across it (none).
+
+Exits non-zero, naming it, if a module is in no layer: a new one is placed in LAYERS here."""
 import json
 import os
+import sys
 
 LAYERS = [
-    ("0 leaf", {"math", "grid", "sun", "json", "js", "(root)", "(map)"}),
+    # (coats, signfont: placed 2026-11-28, M29; they use nothing)
+    ("0 leaf", {"math", "grid", "sun", "json", "js", "(root)", "(map)", "coats", "signfont"}),
     ("1 data and geometry", {"plan", "terrain", "roads", "world", "tex", "meshgen", "models", "gfx", "weather", "face", "look"}),
     ("2 town builders", {"town", "docks"}),
     # added 2026-11-28 (M23): what stands on the map, over the builders and under the simulation
@@ -21,7 +25,9 @@ LAYERS = [
     ("3 simulation", {"sim", "animals", "bus", "crowd", "driven", "fight", "boxing", "gang", "prejudice",
                       "stealth", "strays", "garden", "busker", "radio", "jobs", "ragdoll", "gesture", "fx", "record",
                       # added 2026-11-28 (modules since M19): features and their data
-                      "clocks", "signals", "scramblers", "ride", "dev", "act", "daytime", "varder"}),
+                      "clocks", "signals", "scramblers", "ride", "dev", "act", "daytime", "varder",
+                      # placed 2026-11-28 (M29: they had been skipped without a word)
+                      "eggs", "farmyard"}),
     ("4 story", {"story"}),
     ("5 shell registry", {"feature"}),
     ("6 posing", {"render", "beasts"}),
@@ -51,9 +57,9 @@ def main():
         print(f"| {a} ({LAYERS[la][0]}) | {b} ({LAYERS[LEVEL[b]][0]}) |")
     across = sorted((a, b) for a, deps in edges.items() if a in MAP_CRATE for b in deps if b not in MAP_CRATE)
     print(f"\nchore_map -> chore_core edges: {len(across)} {across if across else ''}")
-    unknown = sorted(set(edges) - set(LEVEL))
+    unknown = sorted((set(edges) | {b for deps in edges.values() for b in deps}) - set(LEVEL))
     if unknown:
-        print(f"\nnot placed in a layer: {unknown}")
+        sys.exit(f"\nlayers.py: not placed in a layer: {unknown}. Their edges were not counted: give each a layer in LAYERS (tools/metrics/layers.py).")
 
 
 if __name__ == "__main__":

@@ -163,8 +163,16 @@ pub(crate) const STEPS: &[&[(crate::sim::Phase, crate::sim::Step)]] = &[
 ];
 
 /// The features' prompts for the use key (`Sim::prompt`), each file's own list: the first that
-/// has one wins, over the vehicle's.
-pub(crate) const PROMPTS: &[&[crate::sim::Prompt]] = &[crate::fight::PROMPTS, crate::prejudice::PROMPTS, crate::stealth::PROMPTS];
+/// has one wins, over the vehicle's. A new list goes at the end, unless its prompt must win
+/// over another's (say so beside it).
+pub(crate) const PROMPTS: &[&[crate::sim::Prompt]] = &[
+    // a fight to be had, before a door he could go in at
+    crate::fight::PROMPTS,
+    // a shop door
+    crate::prejudice::PROMPTS,
+    // the warehouse's doors and things
+    crate::stealth::PROMPTS,
+];
 
 /// The features the shell holds.
 pub(crate) type Features = Vec<Box<dyn Feature>>;

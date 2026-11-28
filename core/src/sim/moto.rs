@@ -28,6 +28,12 @@ pub const WHEELIE_MAX: f32 = 0.55;
 const WHEELIE_SELF: f32 = 0.13;
 /// Leaning on its side stand, radians to its left.
 pub const STAND_LEAN: f32 = 0.2;
+/// Down on its side, radians over (about 83 degrees: on its bars and a peg).
+pub const DOWN_LEAN: f32 = 1.45;
+/// A bike that burns out: its small tank goes up, not a car's (the blast's radius in metres and
+/// what it does at its middle, against a car's 9 and 140; and what it does to whoever is on it,
+/// a car's 250).
+pub(crate) const BLAST: (f32, f32, f32) = (3.5, 45.0, 60.0);
 /// A knock harder than this (m/s into a wall or another vehicle) throws the rider off.
 pub const THROW: f32 = 7.0;
 /// The tightest it turns on the bars at walking pace (metres of radius), and the most it asks of
@@ -88,7 +94,7 @@ pub(crate) fn ride(c: &mut Car, th: f32, mut vf: f32, mut vl: f32, sand: bool, d
         c.yaw_rate *= k;
         c.h += c.yaw_rate * dt;
         c.pitch = (c.pitch - dt * 3.0).max(0.0);
-        c.lean += (if c.lean < 0.0 { -1.0 } else { 1.0 } * 1.45 - c.lean) * (dt * 6.0).min(1.0);
+        c.lean += (if c.lean < 0.0 { -1.0 } else { 1.0 } * DOWN_LEAN - c.lean) * (dt * 6.0).min(1.0);
         c.lean_v = 0.0;
         return (vf, vl);
     }
@@ -379,5 +385,125 @@ mod tests {
         assert!(soft_ground(-1000.0, 205.0), "Hare Ings");
         assert!(soft_ground(-40.0, -45.0), "The Green");
         assert!(!soft_ground(-75.6, 30.0), "Garth Road");
+    }
+
+    const ROAD: (f32, f32) = (-75.6, 30.0);
+    const GRASS: (f32, f32) = (-40.0, -45.0);
+
+    /// A vehicle of a kind flat out for 25 s at a point, held there (only its speed is wanted),
+    /// the player's or driven by the traffic's AI (`chase`: one of the police after him): its
+    /// speed, m/s.
+    fn flat_out_at(kind: CarKind, at: (f32, f32), driver: Driver, chase: bool) -> f32 {
+        let mut s = Sim::new(5);
+        s.spawn_t = 1.0e9;
+        s.dispatch_t = 1.0e9;
+        s.stand(at.0, at.1, 0.0);
+        s.cars.clear();
+        s.humans.clear();
+        let id = s.spawn_car(kind, at.0, at.1, 0.0, 0);
+        let i = s.car_index(id).unwrap();
+        let c = &mut s.cars[i];
+        (c.driver, c.hb, c.pristine) = (driver, false, false);
+        if driver == Driver::Ai {
+            c.ai = Some(Ai { chase, ..Default::default() });
+        }
+        for _ in 0..1500 {
+            let c = &mut s.cars[i];
+            (c.throttle, c.steer) = (1.0, 0.0);
+            s.car_physics(i, DT);
+            let c = &mut s.cars[i];
+            (c.x, c.z, c.h) = (at.0, at.1, 0.0);
+        }
+        s.cars[i].speed()
+    }
+
+    /// A bike that burns out goes up as its small tank would, not as a car does: stood 5 m off
+    /// he is hurt by a car's blast and not touched by a bike's; on it when it goes he is hurt
+    /// and put off it, where a car's kills him. It is a wreck either way.
+    #[test]
+    fn a_bike_burning_out_is_a_small_blast() {
+        // (what it costs him stood 5 m off, the blast's size as drawn, and what is left of him
+        // if he was on it)
+        let burn_out = |kind: CarKind| {
+            let mut s = Sim::new(5);
+            s.spawn_t = 1.0e9;
+            s.dispatch_t = 1.0e9;
+            s.stand(GRASS.0, GRASS.1, 0.0);
+            s.cars.clear();
+            s.humans.clear();
+            let id = s.spawn_car(kind, GRASS.0 + 5.0, GRASS.1, 0.0, 0);
+            let hp = s.player.hp;
+            s.fx.clear();
+            s.explode_car(s.car_index(id).unwrap());
+            let size = s.fx.iter().find_map(|f| if let Fx::Explosion { size, .. } = f { Some(*size) } else { None }).expect("no blast");
+            assert!(s.cars[s.car_index(id).unwrap()].wreck, "{kind:?}: not a wreck");
+            let off = hp - s.player.hp;
+            let mut s = Sim::new(5);
+            s.spawn_t = 1.0e9;
+            s.dispatch_t = 1.0e9;
+            s.stand(GRASS.0, GRASS.1, 0.0);
+            s.cars.clear();
+            s.humans.clear();
+            let id = s.spawn_car(kind, GRASS.0, GRASS.1, 0.0, 0);
+            let i = s.car_index(id).unwrap();
+            s.seat_player(i);
+            s.explode_car(i);
+            assert!(s.player.car.is_none(), "{kind:?}: still on it");
+            (off, size, s.player.hp)
+        };
+        let (car, bike) = (burn_out(CarKind::Hatch), burn_out(CarKind::Moto));
+        eprintln!("burning out: a car (hurt at 5 m, size, his hp if on it) {car:?}, a bike {bike:?}");
+        assert!(car.0 > 10.0 && car.2 <= 0.0, "a car's blast: {car:?}");
+        assert!(bike.0 == 0.0 && bike.1 < car.1 * 0.5, "a bike's blast: {bike:?}");
+        assert!(bike.2 > 0.0 && bike.2 < 60.0, "on the bike when it went: {} hp left", bike.2);
+    }
+
+    /// The police after him bog down in the grass exactly as the same car does with him in
+    /// it; on the road, and when they are not after him (the traffic keeps to the road and is
+    /// not asked what it is on), they go as they did.
+    #[test]
+    fn the_police_after_him_bog_down_in_the_grass_as_he_does() {
+        for kind in [CarKind::Police, CarKind::Swat] {
+            let road = flat_out_at(kind, ROAD, Driver::Ai, true);
+            let grass = flat_out_at(kind, GRASS, Driver::Ai, true);
+            let his = flat_out_at(kind, GRASS, Driver::Player, false);
+            assert!((grass - his).abs() < 0.05, "{kind:?} on grass: {grass:.2} m/s after him, {his:.2} with him in it");
+            assert!(grass < road * 0.6 && grass > road * 0.3, "{kind:?}: {grass:.2} m/s on grass, {road:.2} on the road");
+            let patrol = flat_out_at(kind, GRASS, Driver::Ai, false);
+            assert!((patrol - road).abs() < 0.05, "{kind:?} not after him: {patrol:.2} m/s on grass, {road:.2} on the road");
+        }
+        let (road, grass) = (flat_out_at(CarKind::Hatch, ROAD, Driver::Ai, false), flat_out_at(CarKind::Hatch, GRASS, Driver::Ai, false));
+        assert!((road - grass).abs() < 0.05, "the traffic: {grass:.2} m/s on grass, {road:.2} on the road");
+    }
+
+    /// What he drives goes as fast as it did, on the road and on grass (m/s flat out, measured
+    /// by `soft_ground_numbers` before the police were made to bog down): a car still keeps a
+    /// little over half its pace on grass, a 4x4 and the farm's vehicles more, the bike nearly
+    /// all of it. To re-bless after a change meant to alter them: `soft_ground_numbers`.
+    #[test]
+    fn what_he_drives_is_as_fast_as_it_was_on_the_road_and_on_grass() {
+        const WAS: [(f32, f32); 11] = [(31.06, 16.24), (44.93, 24.62), (25.96, 12.76), (41.15, 22.35), (29.92, 16.41), (25.92, 13.92), (32.92, 17.40), (28.89, 23.03), (30.51, 28.01), (21.51, 20.41), (10.48, 10.48)];
+        for (kind, was) in DRIVEN.into_iter().zip(WAS) {
+            let now = (flat_out_at(kind, ROAD, Driver::Player, false), flat_out_at(kind, GRASS, Driver::Player, false));
+            assert!((now.0 - was.0).abs() < 0.01 && (now.1 - was.1).abs() < 0.01, "{kind:?}: {now:?} m/s on the road and on grass, was {was:?}");
+        }
+    }
+
+    const DRIVEN: [CarKind; 11] = [CarKind::Sedan, CarKind::Sports, CarKind::Van, CarKind::Police, CarKind::Hatch, CarKind::Mini, CarKind::Jeep, CarKind::Pickup, CarKind::Moto, CarKind::Quad, CarKind::Tractor];
+
+    /// The steady speeds measured (harness/tasks/vehicles.md): each kind flat out on the road
+    /// and on grass with the player driving, and a police car and a traffic car on grass driven
+    /// by the AI. `cargo test -p chore_core --release soft_ground_numbers -- --ignored
+    /// --nocapture` prints them.
+    #[test]
+    #[ignore]
+    fn soft_ground_numbers() {
+        for kind in DRIVEN {
+            println!("{kind:?} (player): road {:.2} m/s, grass {:.2} m/s", flat_out_at(kind, ROAD, Driver::Player, false), flat_out_at(kind, GRASS, Driver::Player, false));
+        }
+        println!("Police (AI, after him): road {:.2} m/s, grass {:.2} m/s", flat_out_at(CarKind::Police, ROAD, Driver::Ai, true), flat_out_at(CarKind::Police, GRASS, Driver::Ai, true));
+        println!("Swat (AI, after him): grass {:.2} m/s", flat_out_at(CarKind::Swat, GRASS, Driver::Ai, true));
+        println!("Police (AI, not after him): grass {:.2} m/s", flat_out_at(CarKind::Police, GRASS, Driver::Ai, false));
+        println!("Hatch (AI): grass {:.2} m/s", flat_out_at(CarKind::Hatch, GRASS, Driver::Ai, false));
     }
 }

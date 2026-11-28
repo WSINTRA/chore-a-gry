@@ -166,7 +166,56 @@ pub(crate) fn clear_view(sim: &Sim, eye: [f32; 3], at: [f32; 3], people: &[u32],
     true
 }
 
+/// Seconds the picture takes to go back from an action's camera to play's own.
+const RETURN: f32 = 0.6;
+
+/// The picture on its way back to play's camera: from where the story's camera had it (eye,
+/// what it looked at, field of view), `t` seconds ago. It begins when the story lets go of the
+/// camera and is over `RETURN` seconds later, or as soon as the story takes the camera again.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Back {
+    from: ([f32; 3], [f32; 3], f32),
+    t: f32,
+}
+
 impl Director {
+    /// The story hands the picture back to play's camera. Play's camera is put to its own
+    /// framing where he now is, at once (`Sim::camera_hand_back`: he may have been turned,
+    /// walked or put somewhere while the story had the picture, and play's camera left looking
+    /// into a wall). `eased`: the picture goes over to it from the story's camera in `RETURN`
+    /// seconds (an action's camera is play's own drawn in: no cut); otherwise at once (a cut
+    /// scene ends on a cut).
+    pub(super) fn hand_back(&mut self, sim: &mut Sim, eased: bool) {
+        sim.camera_hand_back();
+        self.back = match (eased, self.camera) {
+            (true, Some(from)) => Some(Back { from, t: 0.0 }),
+            _ => None,
+        };
+    }
+
+    /// Each frame, before the stages: the camera a hand-back had last frame is not the story's.
+    pub(super) fn back_begin(&mut self) {
+        if self.back.is_some() {
+            self.camera = None;
+        }
+    }
+
+    /// Each frame, after the stages: the picture on its way back to play's camera (`Back`).
+    pub(super) fn back_tick(&mut self, sim: &Sim, dt: f32) {
+        let Some(mut b) = self.back.take() else { return };
+        b.t += dt;
+        // (over; or the story has the camera or the controls again: a cut scene, a
+        // conversation, an action)
+        if b.t >= RETURN || self.camera.is_some() || self.control {
+            return;
+        }
+        let k = ease(b.t / RETURN);
+        let mix = |p: [f32; 3], q: crate::math::V3| [p[0] + (q.x - p[0]) * k, p[1] + (q.y - p[1]) * k, p[2] + (q.z - p[2]) * k];
+        let fov = GAME_FOV * crate::sim::moves::fov_scale(&sim.player);
+        self.camera = Some((mix(b.from.0, sim.cam.pos), mix(b.from.1, sim.cam.target), b.from.2 + (fov - b.from.2) * k));
+        self.back = Some(b);
+    }
+
     /// Where a subject is: (x, z, heading, height of its middle above the ground).
     pub(super) fn subject(&self, sim: &Sim, id: &str) -> Option<(f32, f32, f32, f32)> {
         if id == self.me() {

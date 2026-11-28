@@ -98,10 +98,15 @@ fn step(mode: &str, rng: &mut crate::math::Rng) -> f32 {
 /// Plays a script at `at` ("x z": `OPEN`) with the blending on or off, and gives every frame
 /// of it.
 fn play(mode: &str, blend: bool, at: &str, script: &[Seg], people: bool) -> Vec<Frame> {
+    play_as(mode, blend, at, script, people, &[])
+}
+
+/// `play`, with harness commands given first (`eggs genie on`: the script played as the Genie).
+fn play_as(mode: &str, blend: bool, at: &str, script: &[Seg], people: bool, first: &[&str]) -> Vec<Frame> {
     let mut a = App::new();
     a.fixed_step = mode == "fixed";
     let mut rng = crate::math::Rng(0x51f1_5eed);
-    for c in ["dev noheat 1", "dev god 1", "time 11", if blend { "blend 1" } else { "blend 0" }] {
+    for c in ["dev noheat 1", "dev god 1", "time 11", if blend { "blend 1" } else { "blend 0" }].iter().chain(first) {
         a.command(c);
     }
     let (mut out, mut t, mut last_dt) = (vec![], 0.0f32, FIXED_DT);
@@ -270,6 +275,27 @@ fn the_walk_and_the_run_swing_as_far_as_they_did() {
     }
 }
 
+/// EGGS: the Genie's arms hang where a walker's swing (`render/eggs.rs`, `arms`): walking and
+/// at a run his upper arms and forearms move only a few degrees (their drift), where Ladjo's
+/// swing to his stride. The walk under him is Ladjo's own: he is where Ladjo would be, every
+/// frame, and his legs swing as Ladjo's do.
+#[test]
+fn the_genies_arms_hang_where_ladjos_swing() {
+    let ladjo = play("fixed", true, OPEN, PLAIN, false);
+    let genie = play_as("fixed", true, OPEN, PLAIN, false, &["eggs genie on"]);
+    assert_eq!(ladjo.len(), genie.len());
+    for (l, g) in ladjo.iter().zip(&genie) {
+        assert!((l.at - g.at).norm() < 1e-6 && (l.phase - g.phase).abs() < 1e-6, "{} frame {}: the Genie is not where Ladjo would be", l.seg, l.k);
+    }
+    for (name, least) in [("walk", 20.0), ("run", 60.0)] {
+        let (l, g) = (gait(&ladjo, name), gait(&genie, name));
+        eprintln!("{name}: Ladjo {l:?}, the Genie {g:?}");
+        assert!(l[2] > least, "{name}: Ladjo's upper arm swings {:.1} degrees", l[2]);
+        assert!(g[2] < 8.0 && g[3] < 8.0, "{name}: the Genie's upper arm swings {:.1} degrees and his forearm {:.1}", g[2], g[3]);
+        assert!((g[0] - l[0]).abs() < 0.01 && (g[1] - l[1]).abs() < 0.01, "{name}: the legs under him: {g:?}, Ladjo's {l:?}");
+    }
+}
+
 /// Every frame of a longer script (standing, walking, running, circles, sharp turns, to the side,
 /// a jump from a run, crouching and crouch-walking), to compare two builds with: the player's
 /// joints, his root as drawn and where the simulation has him, his feet and head, the camera;
@@ -339,5 +365,59 @@ fn feel_record() {
         std::fs::write(format!("{out}/{mode}.csv"), rows).unwrap();
         std::fs::write(format!("{out}/{mode}-npc.csv"), npc).unwrap();
         eprintln!("{mode}: {} frames written to {out}", frames.len());
+    }
+}
+
+/// The follow camera, every frame, of walking, running, turning, jumping and stopping on the open
+/// sands and in a street, and of a hatchback and a trap driven off, round both ways, braked and
+/// left standing: to compare two builds with (the steady-state camera must not move when the
+/// camera's code is changed for something else: P68). `CAM_OUT=<folder> cargo test -p chore_core
+/// --release --lib camera_record -- --ignored` writes `foot-<where>-<mode>.csv` and
+/// `drive-<kind>-<where>-<mode>.csv` there: the eye, what it looks at, the field of view, and
+/// (driving) the camera's own yaw, pitch, distance and lift.
+#[test]
+#[ignore]
+fn camera_record() {
+    const JUMP: &[Seg] = &[Seg { name: "run-jump", secs: 3.0, keys: RUN, mouse: 0.0, taps: &[(js::K_SPACE, 1.2)], reset: true }, seg("land-stop", 1.0, 0, 0.0, false)];
+    const DRIVE: &[(&str, f32, u32)] = &[("off", 6.0, W), ("right", 3.0, W | js::K_D), ("left", 3.0, W | js::K_A), ("on", 4.0, W), ("brake", 2.5, js::K_S), ("stood", 2.0, 0)];
+    const WHERE: [(&str, &str); 2] = [("sands", OPEN), ("town", "-40 -30")];
+    let out = std::env::var("CAM_OUT").unwrap_or("/tmp/cam".into());
+    std::fs::create_dir_all(&out).unwrap();
+    let head = "seg,k,dt,px,py,pz,ex,ey,ez,tx,ty,tz,fov,yaw,pitch,dist,lift\n";
+    for mode in ["fixed", "real", "slow"] {
+        for (name, at) in WHERE {
+            let mut rows = head.to_string();
+            for f in play(mode, true, at, PLAIN, false).into_iter().chain(play(mode, true, at, JUMP, false)) {
+                writeln!(rows, "{},{},{:.5},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.5},,,,", f.seg, f.k, f.dt, f.at.x, f.at.y, f.at.z, f.cam.pos.x, f.cam.pos.y, f.cam.pos.z, f.cam.target.x, f.cam.target.y, f.cam.target.z, f.cam.fov).unwrap();
+            }
+            std::fs::write(format!("{out}/foot-{name}-{mode}.csv"), rows).unwrap();
+            for kind in ["hatch", "trap"] {
+                let mut a = App::new();
+                a.fixed_step = mode == "fixed";
+                let mut rng = crate::math::Rng(0x51f1_5eed);
+                for c in ["dev noheat 1", "dev god 1", "time 11", &format!("tp {at} 0"), "look 0 0.28", &format!("spawn {kind}"), "mount"] {
+                    a.command(c);
+                }
+                for _ in 0..60 {
+                    a.frame(step(mode, &mut rng));
+                }
+                let mut rows = head.to_string();
+                for (seg, secs, keys) in DRIVE {
+                    let (mut st, mut k) = (0.0f32, 0);
+                    while st < *secs {
+                        a.keys = *keys;
+                        let dt = step(mode, &mut rng);
+                        a.frame(dt);
+                        st += dt;
+                        let (p, c) = (&a.sim.player, &a.sim.cam);
+                        writeln!(rows, "{seg},{k},{dt:.5},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.5},{:.5},{:.5},{:.4},{:.4}", p.x, p.y, p.z, c.pos.x, c.pos.y, c.pos.z, c.target.x, c.target.y, c.target.z, c.fov, c.yaw, c.pitch, c.dist, c.lift).unwrap();
+                        k += 1;
+                    }
+                }
+                assert!(a.sim.player.car.is_some(), "{kind} at {name}: he is not driving");
+                std::fs::write(format!("{out}/drive-{kind}-{name}-{mode}.csv"), rows).unwrap();
+            }
+        }
+        eprintln!("{mode}: written to {out}");
     }
 }

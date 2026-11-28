@@ -1,4 +1,4 @@
-// The graphics preset, for weaker machines (harness/tasks/performance.md, PF11): low, medium or
+// The graphics preset, for weaker machines (harness/tasks/performance/, PF11): low, medium or
 // high. What each one changes is the client's (webgpu/src/quality.rs). The game starts on `high`
 // (on `low` on a phone: mobile.js, the one exception) unless the player has chosen otherwise
 // before (kept in the browser) or the page's address says `?quality=low|medium|high` (for that
