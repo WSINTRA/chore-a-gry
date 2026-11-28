@@ -52,22 +52,42 @@ pub fn ground_y(x: f32, z: f32) -> f32 {
 }
 
 /// Height of what a vehicle runs on: the deck of the bridge it is on when it is on the upper
-/// level (`upper`, see `level`), else the floor (`floor_y`: the ground, or the pier's deck).
+/// level (`upper`, see `level`); else, on a road, the carriageway as it is drawn there
+/// (`town::wheel_top`: the tile lays it a skin over the ground, and where roads meet on a slope
+/// the ground is let down as much as 0.6 m under it, `ground::Ground::sink`, so a vehicle stood
+/// on the ground was sunk into the tarmac); else, and wherever the ground stands over the road,
+/// the floor (`floor_y`: the ground, or the pier's deck).
 pub fn road_y(x: f32, z: f32, upper: bool) -> f32 {
     if upper {
         if let Some(y) = crate::roads::ground::deck_y(x, z) {
-            return y;
+            return y + crate::town::ROAD_SKIN;
         }
     }
-    floor_y(x, z)
+    wheels_y(x, z)
+}
+
+/// `road_y` on the lower level. Kept for the last few thousand points asked: the map does not
+/// change, and a vehicle left at the kerb or stood in the traffic asks for the same points every
+/// frame, and one that moves for the same one several times in a frame.
+fn wheels_y(x: f32, z: f32) -> f32 {
+    const SLOTS: usize = 4096;
+    thread_local! {
+        static KEPT: std::cell::RefCell<Vec<(u32, u32, f32)>> = std::cell::RefCell::new(vec![(u32::MAX, u32::MAX, 0.0); SLOTS]);
+    }
+    let key = (x.to_bits(), z.to_bits());
+    let slot = ((key.0.wrapping_mul(0x9e37_79b1) ^ key.1.wrapping_mul(0x85eb_ca6b)).wrapping_mul(0xc2b2_ae35) >> 20) as usize % SLOTS;
+    if let Some(y) = KEPT.with(|k| Some(k.borrow()[slot]).filter(|k| (k.0, k.1) == key).map(|k| k.2)) {
+        return y;
+    }
+    let floor = floor_y(x, z);
+    let y = crate::town::wheel_top(x, z).map_or(floor, |top| top.max(floor));
+    KEPT.with(|k| k.borrow_mut()[slot] = (key.0, key.1, y));
+    y
 }
 
 /// The same surface's normal (for tilting vehicles).
 pub fn road_normal(x: f32, z: f32, upper: bool) -> Vector3<f32> {
-    if !upper {
-        return normal_of(floor_y, x, z);
-    }
-    normal_of(|x, z| road_y(x, z, true), x, z)
+    normal_of(|x, z| road_y(x, z, upper), x, z)
 }
 
 /// What stands at ground level at a point stands on, in the simulation: the ground, or on the

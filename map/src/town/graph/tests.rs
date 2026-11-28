@@ -1489,7 +1489,10 @@ fn no_field_hedge_on_the_railway_or_in_a_farmstead() {
 /// pavements, estates' kerbed verges, the corners' paving, turning heads, road ends,
 /// footpaths), the height people are put at (`world::surface_y`) is the top drawn there to a
 /// centimetre, wherever what is drawn has no step within 15 cm (by a kerb or at a seam either
-/// height will do) and is no bridge's deck over the ground.
+/// height will do) and is no bridge's deck over the ground. And at the points on tarmac or
+/// cobbles with nothing laid over them, the height a vehicle is put at (`world::road_y`) is the
+/// same top, but where two roads are laid one over the other far apart (`WHEELS_OFF`; the
+/// roads are driven along in `wheels::wheels_stand_on_the_roads_as_they_are_drawn`).
 #[test]
 fn feet_stand_on_the_roads_as_they_are_drawn() {
     use crate::grid::{cell_of, road_x, road_z, CELL};
@@ -1533,6 +1536,8 @@ fn feet_stand_on_the_roads_as_they_are_drawn() {
     let mut kinds: BTreeMap<&str, (usize, usize, f32, [f32; 2])> = BTreeMap::new();
     let mut tiles = 0;
     let mut misses = vec![];
+    // wheels: (points, within a centimetre, where two roads lie far apart, the worst and where)
+    let mut wheels = (0usize, 0usize, 0usize, 0.0f32, [0.0f32; 2]);
     for cj in c0.1..=c1.1 {
         built.retain(|k, _| k.1 >= cj - 1);
         for ci in c0.0..=c1.0 {
@@ -1611,6 +1616,18 @@ fn feet_stand_on_the_roads_as_they_are_drawn() {
                         (T_TARMAC, _) => "junction",
                         _ => "worn path, alley",
                     };
+                    // (a vehicle, on the carriageway where it is what shows)
+                    if [T_TARMAC, T_COBBLE].contains(t) && (q.y - drawn).abs() < 0.005 {
+                        let off = crate::world::road_y(x, z, false) - drawn;
+                        wheels.0 += 1;
+                        if off.abs() < 0.01 {
+                            wheels.1 += 1;
+                        } else if super::wheels_off(x, z).abs() > super::WHEELS_OFF - 0.01 {
+                            wheels.2 += 1;
+                        } else if off.abs() > wheels.3.abs() {
+                            (wheels.3, wheels.4) = (off, [x, z]);
+                        }
+                    }
                     let off = surface_y(x, z) - drawn;
                     let k = kinds.entry(kind).or_insert((0, 0, 0.0, [0.0; 2]));
                     k.0 += 1;
@@ -1637,6 +1654,9 @@ fn feet_stand_on_the_roads_as_they_are_drawn() {
     assert!((all - good) * 10_000 < all, "{} of {all} points stood off what is drawn: {:?}", all - good, &misses[..misses.len().min(20)]);
     let far: Vec<_> = misses.iter().filter(|m| m.1.abs() > 0.02).collect();
     assert!(far.is_empty(), "stood more than 2 cm off what is drawn: {:?}", &far[..far.len().min(20)]);
+    println!("wheels: {} of {} points of carriageway within a centimetre, {} where two roads lie far apart; the worst other stood {:+.3} off it at {:.2}, {:.2}", wheels.1, wheels.0, wheels.2, wheels.3, wheels.4[0], wheels.4[1]);
+    assert!(wheels.0 > 100_000 && (wheels.0 - wheels.1 - wheels.2) * 10_000 < wheels.0 && wheels.2 * 500 < wheels.0, "wheels: {wheels:?}");
+    assert!(wheels.3.abs() < 0.02, "a vehicle stood {:+.3} off the carriageway drawn at {:.2}, {:.2}", wheels.3, wheels.4[0], wheels.4[1]);
     // and no junction lays anything further from its middle than `road_top` looks for it
     let r = super::JUNCTION_REACH;
     let out: Vec<u32> = (0..n.nodes.len() as u32)

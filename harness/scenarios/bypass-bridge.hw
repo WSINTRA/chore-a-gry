@@ -1,4 +1,4 @@
-# The bypass over Langrigg Road: the grade-separated junction from the air (the bypass on its embankment and bridge, the slip roads, a roundabout either side), Langrigg Road going under it, then driven: along the bypass over the bridge, and down Langrigg Road under it
+# The bypass over Langrigg Road: the grade-separated junction from the air (the bypass on its embankment and bridge, the slip roads, a roundabout either side), Langrigg Road going under it, then driven: along the bypass over the bridge, and down Langrigg Road under it; and over the skew bridge on the Skelby and Moors Line at High Rigg, along the barrier to the far corner of its deck
 time 13
 tp -905 548 0
 wait 3
@@ -44,5 +44,22 @@ until z > 540 15
 state under-the-deck
 expect car_upper == false
 shot under-the-deck
+# the bypass over the Skelby and Moors Line at High Rigg, which it crosses skew: down the outside
+# of the southbound carriageway by the kerb, over the corner of the deck where a car went down
+# into the cutting (the rails are at 24 m), and northbound across it against the barrier
+cartp -1282.5 299.5 3.807
+orbit 200 12 4 1.5
+wait 2
+hold w 2.5
+state over-the-line
+expect car_upper == true
+expect car_y > 28
+shot over-the-line
+hold w 2
+expect car_y > 26
+cartp lane -1355 209 0.82
+hold w 4.5
+state over-the-line-north
+expect car_y > 28
 orbit off
 expect fps > 20

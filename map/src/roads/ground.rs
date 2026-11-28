@@ -89,6 +89,32 @@ pub struct Deck {
     pub(crate) viaduct: bool,
 }
 
+impl Deck {
+    /// How far along its road, beyond the span, a vehicle is still held to the deck's height and
+    /// between its parapets: the last of the embankment either end.
+    const RUN_ON: f32 = 8.0;
+
+    /// Where on the deck's road a point within `width` of its centre line is, if the deck (or
+    /// the last `RUN_ON` metres of embankment either end) is under it. A bridge's span is the
+    /// way kept clear below it (`clear` either side of the road or railway underneath, along
+    /// `under_dir`), which a skew crossing cuts across the deck's road at a slant: so the span is
+    /// measured square to the way below, not along the deck's road, or the far corners of a
+    /// wide deck over a skew railway (the bypass over the Skelby and Moors Line) are left out of
+    /// it, and a car in the outside of the carriageway there is on the ground under them: in
+    /// the cutting.
+    pub(crate) fn carries(&self, net: &Net, p: P, width: f32) -> Option<Hit> {
+        let h = net.nearest_where(p[0], p[1], width, |k, _| k == self.e)?;
+        let along = (h.s - self.s).abs();
+        if self.viaduct {
+            return (along < self.half + Self::RUN_ON).then_some(h);
+        }
+        // (`half` is `clear` over the sine of the angle they cross at: the run-on, square to
+        // the way below)
+        let across = dot(sub(p, self.at), left(self.under_dir)).abs();
+        (along < self.half + 40.0 && across < self.clear * (1.0 + Self::RUN_ON / self.half)).then_some(h)
+    }
+}
+
 /// Headroom from the road (or rails) underneath to the deck's surface.
 pub(crate) const DECK_CLEAR: f32 = 6.6;
 /// Depth of the deck from its surface to its soffit.
@@ -864,10 +890,8 @@ impl Ground {
                 continue;
             }
             let c = net.edges[d.e as usize].class;
-            if let Some(h) = net.nearest_where(x, z, c.half() + c.verge() + 1.0, |k, _| k == d.e) {
-                if (h.s - d.s).abs() < d.half + 8.0 {
-                    return Some(self.profile(net, d.e, h.s));
-                }
+            if let Some(h) = d.carries(net, [x, z], c.half() + c.verge() + 1.0) {
+                return Some(self.profile(net, d.e, h.s));
             }
         }
         None
@@ -1444,10 +1468,7 @@ pub fn deck_keep(x: &mut f32, z: &mut f32, r: f32) -> Option<(f32, f32)> {
         }
         let c = n.edges[d.e as usize].class;
         let w = c.half() + c.verge();
-        let Some(h) = n.nearest_where(*x, *z, w + 4.0, |k, _| k == d.e) else { continue };
-        if (h.s - d.s).abs() > d.half + 8.0 {
-            continue;
-        }
+        let Some(h) = d.carries(n, [*x, *z], w + 4.0) else { continue };
         let lim = w - 0.35 - r;
         if h.off.abs() > lim {
             let (_, dir) = n.edges[d.e as usize].at(h.s);
@@ -1579,6 +1600,14 @@ pub fn height(x: f32, z: f32) -> f32 {
         return y;
     }
     land(x, z)
+}
+
+/// The ground at a point as it is graded to the roads (`Ground::graded_as`), before any of it
+/// is let down under them (`Ground::sink`) and not drawn straight between the points of the
+/// lattice: where two roads are laid over one another, the smooth way from the one to the
+/// other (`town::wheel_top`).
+pub fn graded(x: f32, z: f32) -> f32 {
+    ground().graded_as(net(), x, z, [x, z])
 }
 
 /// The deck of a small bridge over a beck under a point, if it is on one (see `Ground::span_y`).

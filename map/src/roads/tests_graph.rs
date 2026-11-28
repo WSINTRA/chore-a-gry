@@ -119,7 +119,8 @@ fn graph_the_bypass_goes_over_langrigg_road_on_a_bridge() {
     // a car on the deck is held to it; one under it stays on the road; the embankment either
     // side leads up to the deck's height
     assert!((crate::world::road_y(d.at[0], d.at[1], true) - deck).abs() < 0.3);
-    assert!((crate::world::road_y(d.at[0], d.at[1], false) - below).abs() < 0.01);
+    // (on the road below as it is drawn: a skin over the ground)
+    assert!((crate::world::road_y(d.at[0], d.at[1], false) - below).abs() < 0.06);
     let (p, _) = n.edges[d.e as usize].at(d.s + d.half + 10.0);
     assert!((crate::world::ground_y(p[0], p[1]) - g.profile(n, d.e, d.s + d.half + 10.0)).abs() < 0.8, "the embankment is not at the road's height");
     assert!(crate::world::level(d.at[0], d.at[1], false, deck - 0.2));

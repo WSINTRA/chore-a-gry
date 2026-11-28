@@ -196,6 +196,17 @@ the greens (`crowd::spots`).
   roads lay (`Ground::sink`, `road_at`, a junction's surface `Fan`). Test
   `the_ground_never_comes_up_through_a_carriageway`; `harness/roads-picture.sh` draws
   junctions as laid, with any ground through them in red (`junction-*.png`, `JUNCTIONS=x,z;..`).
+- **What stands on it**: people on the tops the roads lay (`world::surface_y`, `town::road_top`),
+  vehicles on the carriageway as it is drawn (`world::road_y`, `town::wheel_top`: the same tops
+  with every kerb pressed flat, so a wheel on a pavement is at the road's level as it always
+  was), not on the ground, which lies a skin under the roads and, let down, as much as 0.6 m
+  under them. A vehicle is never more than `WHEELS_OFF` (0.3 m) from where the ground was
+  graded (`ground::graded`): where two roads are laid one over the other far apart (the
+  bypass's slip roads, the lanes beside South Road) that keeps it on a smooth way between
+  them. Tests `feet_stand_on_the_roads_as_they_are_drawn` (both, against the triangles drawn)
+  and `wheels_stand_on_the_roads_as_they_are_drawn` (every road driven along both ways on five
+  lines every half metre, over every level crossing, bridge, viaduct and culvert: no step, no
+  lean, the height drawn; it lists the places where two roads lie far apart).
 - **Tiles** (`town/graph.rs`): 80 m tiles are the unit of streaming, but only as buckets. A
   tile draws the ground in it, the stretches of road and the junctions whose middle is in it
   (carriageway, kerbs, pavements, verges, centre lines, give-way lines, zebras, bus stops,
@@ -252,7 +263,11 @@ along the same line for as long as the embankment stands over the ground in fron
 (`graph::bridges`); the abutments and wing walls are solid. A vehicle carries a
 level (`Car::upper`, `world::level`): on a deck it stays on whichever level it came in on, at
 the deck's height (`world::road_y`) and kept between the parapets (`ground::deck_keep`), and
-vehicles on different levels pass through each other. The bypass goes over Langrigg Road (with
+vehicles on different levels pass through each other. The deck is under a vehicle over the
+whole of the way kept clear below it and 8 m of embankment either end, measured square to
+that way and not along the deck's own road (`Deck::carries`): the bypass crosses the Skelby
+and Moors Line at 36 degrees, and the corners of its deck, left out, dropped a car in the
+outside of either carriageway into the cutting (test `a_bridges_deck_reaches_its_corners`). The bypass goes over Langrigg Road (with
 a roundabout either side and four slip roads) and over the Skelby and Moors Line; the Coast
 Road goes over the Beckfoot Branch. Scenario `bypass-bridge`.
 
