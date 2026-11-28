@@ -39,7 +39,14 @@ Bikes about: `motos` (bikes within 250 m), `moto_parked` (of those, stood uprigh
 `dumps_gone` (bikes left about that have been ridden off: gone for good).
 
 `car_soft`: the vehicle he is driving, any kind, is on soft ground (a car keeps 55% of its top
-speed there, a 4x4 85%, a bike 92%).
+speed there, a 4x4 85%, a bike 92%). The police after him are slowed by it exactly as he would
+be in the same car (a panda 22.4 m/s on grass, 41.2 on the road; `dev copgrass 0` is how it was
+before: not slowed); the traffic, which keeps to the road, is not asked. Measured, every kind he
+drives on the road and on grass: `cargo test -p chore_core --release soft_ground_numbers --
+--ignored --nocapture` (a 4x4 comes out at 53%, not 85%: `harness/tasks/vehicles.md`).
+
+A bike that burns out does not blow up as a car does: its small tank goes up (`moto::BLAST`: a
+blast of 3.5 m, a car's is 9), and whoever is on it is hurt and put off it, not killed.
 
 The lads: `scram_rec` (the rec within 250 m, `""` none), `scram_rec_dist` (metres to the nearest
 rec's middle), `scram_riders` (lads on their bikes), `scram_moving` (of those, going faster than 2

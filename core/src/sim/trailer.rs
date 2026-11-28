@@ -24,6 +24,22 @@ pub const REACH: f32 = 0.75;
 
 pub(crate) const SPEC: Spec = Spec { len: 3.7, w: 1.95, h: 0.6, max: 0.0, acc: 0.0, hp: 200.0, mass: 0.7 };
 
+/// Its weight on the drawbar as a share of the tractor's own, empty and with its bales on: what
+/// the tractor gains or loses of its speed in a step is shared out over both (`farmyard.rs`).
+pub const WEIGHT: (f32, f32) = (0.35, 0.8);
+
+/// Its weight on the drawbar (`WEIGHT`), by its load (`Car::trim`).
+pub fn weight(trim: u8) -> f32 {
+    if trim & LOAD != 0 { WEIGHT.1 } else { WEIGHT.0 }
+}
+
+/// Would its bed, its middle at `at` and heading `h`, be in something solid (a wall, a
+/// building, a gatepost)? Two circles along the bed, a little inside its corners.
+pub fn fouls(world: &crate::world::World, at: (f32, f32), h: f32) -> bool {
+    let r = SPEC.w * 0.5 - 0.15;
+    [SPEC.len * 0.5 - r, -(SPEC.len * 0.5 - r)].into_iter().any(|d| world.blocked(at.0 + d * h.sin(), at.1 + d * h.cos(), r))
+}
+
 /// The ring and the axle, metres ahead of the middle of the bed.
 pub fn ring_axle() -> (f32, f32) {
     match crate::meshgen::car_info(CarKind::Trailer as usize) {

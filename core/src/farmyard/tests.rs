@@ -237,3 +237,141 @@ fn a_tractor_picks_up_a_trailer_tows_it_and_drops_it() {
     s.hurt_car(i, 5000.0, true);
     assert!(s.cars[i].burn < 0.0 && !s.cars[i].wreck, "a trailer set alight");
 }
+
+/// A tractor on The Front heading along its lane with him on it, and no trailer (`None`), an
+/// empty one or one with its bales on hitched in line behind.
+fn on_the_front(load: Option<bool>) -> (Sim, Farmyard, u32, Option<u32>) {
+    let mut s = Sim::new(3);
+    s.spawn_t = 1.0e9;
+    s.dispatch_t = 1.0e9;
+    let n = crate::roads::net();
+    let at = n.nearest_where(166.0, -400.0, 40.0, |k, e| e.class.traffic() && n.name(k) == "The Front").expect("The Front");
+    let (p, hd) = n.lane(at.edge, at.s, true);
+    s.stand(p[0], p[1], hd);
+    s.cars.clear();
+    s.humans.clear();
+    let mut f = Farmyard::default();
+    let spot = |kit: FarmKit, back: f32, load: bool| FarmKitSpot { kit, x: p[0] - hd.sin() * back, z: p[1] - hd.cos() * back, h: hd, color: 1, cab: false, load, stock: false };
+    let t = put(&mut s, &spot(FarmKit::Tractor, 0.0, false));
+    let r = load.map(|l| put(&mut s, &spot(FarmKit::Trailer, trailer::ring_axle().0 - trailer::pin(CarKind::Tractor).unwrap(), l)));
+    let ti = s.car_index(t).unwrap();
+    s.seat_player(ti);
+    if let Some(r) = r {
+        f.hitch(&mut s, t, r, 2.0);
+    }
+    (s, f, t, r)
+}
+
+/// One step with the keys held, the tractor (and what it tows, and him) then put back where
+/// they began, so that a long run needs no long road; returns how far it went and its speed.
+fn step_held(s: &mut Sim, f: &mut Farmyard, t: u32, r: Option<u32>, home: (f32, f32), inp: &Input) -> (f32, f32) {
+    s.step(inp, DT);
+    s.humans.clear();
+    f.tick(s, 2.0);
+    let c = &s.cars[s.car_index(t).unwrap()];
+    let (dx, dz, v) = (c.x - home.0, c.z - home.1, c.speed());
+    for id in [Some(t), r].into_iter().flatten() {
+        let c = s.car_mut(id).unwrap();
+        c.x -= dx;
+        c.z -= dz;
+    }
+    if let Some(w) = f.tow.as_mut() {
+        w.at = (w.at.0 - dx, w.at.1 - dz);
+    }
+    s.player.x -= dx;
+    s.player.z -= dz;
+    (dx.hypot(dz), v)
+}
+
+/// A tractor's pull and stop, alone or with a trailer on: seconds from a stand to 9 m/s, its
+/// speed flat out, and the metres it takes to stop from there off the throttle and on the brake.
+fn tow_numbers(load: Option<bool>) -> [f32; 4] {
+    let go = Input { fwd: 1.0, ..Default::default() };
+    let mut out = [0.0f32; 4];
+    for (k, stop) in [Input::default(), Input { fwd: -1.0, ..Default::default() }].into_iter().enumerate() {
+        let (mut s, mut f, t, r) = on_the_front(load);
+        let c = &s.cars[s.car_index(t).unwrap()];
+        let home = (c.x, c.z);
+        let (mut secs, mut v) = (0.0f32, 0.0f32);
+        while v < 9.0 && secs < 20.0 {
+            v = step_held(&mut s, &mut f, t, r, home, &go).1;
+            secs += DT;
+        }
+        for _ in 0..600 {
+            v = step_held(&mut s, &mut f, t, r, home, &go).1;
+        }
+        assert_eq!(f.tow.is_some(), load.is_some());
+        (out[0], out[1]) = (secs, v);
+        let mut m = 0.0;
+        for _ in 0..1200 {
+            let (d, v) = step_held(&mut s, &mut f, t, r, home, &stop);
+            if v < 0.3 {
+                break;
+            }
+            m += d;
+        }
+        out[2 + k] = m;
+    }
+    out
+}
+
+/// The tractor feels a trailer's weight: it is slower to its pace and longer stopping with one
+/// on, more so with the bales on it; its pace flat out is its own.
+#[test]
+fn a_tractor_feels_the_weight_of_its_trailer() {
+    let (alone, empty, loaded) = (tow_numbers(None), tow_numbers(Some(false)), tow_numbers(Some(true)));
+    assert!((empty[1] - alone[1]).abs() < 0.05 && (loaded[1] - alone[1]).abs() < 0.05, "flat out: {} alone, {} and {} towing", alone[1], empty[1], loaded[1]);
+    for (k, what) in [(0, "seconds to 9 m/s"), (2, "metres to stop off the throttle"), (3, "metres to stop on the brake")] {
+        assert!(empty[k] > alone[k] * 1.15 && loaded[k] > empty[k] * 1.15 && loaded[k] < alone[k] * 2.2, "{what}: {} alone, {} with an empty trailer, {} with a loaded one", alone[k], empty[k], loaded[k]);
+    }
+}
+
+/// A wall stops a towed trailer, and the tractor with it: backed towards a building the
+/// trailer stops against it (not in it), its ring still on the pin and the tractor stood;
+/// driven forward again they are away.
+#[test]
+fn a_wall_stops_a_towed_trailer_and_the_tractor_with_it() {
+    let (mut s, mut f, t, r) = on_the_front(Some(true));
+    let r = r.unwrap();
+    let (x, z, h) = {
+        let c = &s.cars[s.car_index(t).unwrap()];
+        (c.x, c.z, c.h)
+    };
+    // a building 8 m square, its middle 14 m behind the tractor: 2 to 4 m behind the trailer's tail
+    let (bx, bz) = (x - h.sin() * 14.0, z - h.cos() * 14.0);
+    let top = crate::world::ground_y(bx, bz) + 3.0;
+    s.world.cells.get_mut(&crate::grid::cell_of(bx, bz)).expect("no ground there").colliders.push(crate::world::Collider { min_x: bx - 4.0, max_x: bx + 4.0, min_z: bz - 4.0, max_z: bz + 4.0, h: top, los: true });
+    let pose = |s: &Sim, id: u32| {
+        let c = &s.cars[s.car_index(id).unwrap()];
+        ((c.x, c.z), c.h, c.speed())
+    };
+    assert!(!trailer::fouls(&s.world, pose(&s, r).0, pose(&s, r).1), "the trailer starts in the wall");
+    for k in 0..(8.0 / DT) as usize {
+        s.step(&Input { fwd: -1.0, ..Default::default() }, DT);
+        s.humans.clear();
+        f.tick(&mut s, 2.0);
+        let (at, rh, _) = pose(&s, r);
+        assert!(!trailer::fouls(&s.world, at, rh), "the trailer is in the wall after {:.1} s", k as f32 * DT);
+        let (tc, rc) = (&s.cars[s.car_index(t).unwrap()], &s.cars[s.car_index(r).unwrap()]);
+        let (p, g) = (trailer::pin_at(tc).unwrap(), trailer::ring_at(rc));
+        assert!((p.0 - g.0).hypot(p.1 - g.1) < 0.05, "the ring is {:.2} m off the pin", (p.0 - g.0).hypot(p.1 - g.1));
+    }
+    let (at, _, v) = pose(&s, t);
+    let back = (at.0 - x).hypot(at.1 - z);
+    assert!(f.tow.is_some() && v < 0.2, "still going back at {v:.1} m/s");
+    assert!((1.0..5.0).contains(&back), "backed {back:.1} m before the wall stopped the trailer");
+    run(&mut s, &mut f, &Input { fwd: 1.0, ..Default::default() }, 3.0, 2.0);
+    let (now, _, _) = pose(&s, t);
+    assert!((now.0 - at.0).hypot(now.1 - at.1) > 8.0 && f.tow.is_some(), "not away from the wall again");
+}
+
+/// The towing measured (harness/tasks/vehicles.md, harness/docs/farm.md). `cargo test -p
+/// chore_core --release towing_numbers -- --ignored --nocapture` prints them.
+#[test]
+#[ignore]
+fn towing_numbers() {
+    for (name, load) in [("alone", None), ("an empty trailer on", Some(false)), ("a loaded trailer on", Some(true))] {
+        let [secs, top, coast, brake] = tow_numbers(load);
+        println!("the tractor, {name}: 0 to 9 m/s in {secs:.2} s, flat out {top:.2} m/s, stops in {coast:.1} m off the throttle and {brake:.1} m on the brake");
+    }
+}
