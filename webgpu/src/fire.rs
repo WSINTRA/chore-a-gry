@@ -382,7 +382,7 @@ pub fn update(
     let b = wind.extend(tune.smoke_glow);
     let c = Vec4::new(tune.smoke_alpha, tune.heat, tune.ember * flame, feed.dark);
     // A material touched with `get_mut` is made again by Bevy (new uniform buffers and bind
-    // group: performance.md, PF19), so only when a value has moved by over half a per cent (the
+    // group: performance/, PF19), so only when a value has moved by over half a per cent (the
     // flames follow the dusk in steps nobody sees); the time is Bevy's, in the shaders.
     let moved = |m: [Vec4; 3]| m.iter().zip([a, b, c]).any(|(x, y)| (*x - y).abs().max_element() > 0.005 * y.abs().max_element().max(0.01));
     if any || st.shown.0 {

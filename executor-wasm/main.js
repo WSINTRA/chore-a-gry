@@ -1600,7 +1600,7 @@ const clocks = {
 
 // ---------------------------------------------------------------- the frame-time overlay
 // Off by default; `?perf=1` puts it up from the start, the key left of 1 (` or §) puts it up and
-// takes it down, with Shift it starts the counts again (harness/tasks/performance.md, PF5). It
+// takes it down, with Shift it starts the counts again (harness/tasks/performance/, PF5). It
 // shows the frame rate now (the last half second), the mean and the 1% low since the counts
 // started, the worst frame of the last 10 s, the last 300 frame times (lines at 33 and 50 ms),
 // how many frames took over 50 and over 100 ms, and what the last of those was doing where the

@@ -129,7 +129,7 @@
   for (const n of ['createRenderPipeline', 'createRenderPipelineAsync', 'createComputePipeline', 'createComputePipelineAsync']) wrap(D, n, () => tr.c.pipes++)
   wrap(D, 'createShaderModule', () => tr.c.shaders++)
   wrap(D, 'createBindGroup', () => tr.c.groups++)
-  // The buffer census (performance.md PF19): every buffer made and every write, grouped by the
+  // The buffer census (performance/ PF19): every buffer made and every write, grouped by the
   // buffer's label, size and usage, with (`__trace.stacks = true`, a symbols build) the call
   // stack of the first few of each group; `destroy`s counted. __trace.census() reads it.
   const meta = new WeakMap()

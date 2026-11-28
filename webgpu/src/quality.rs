@@ -1,4 +1,4 @@
-//! The quality presets, for weaker machines (harness/tasks/performance.md, PF11). The page
+//! The quality presets, for weaker machines (harness/tasks/performance/, PF11). The page
 //! chooses one (`executor-wasm/quality.js`: the menu's "Graphics" button, `?quality=`, the
 //! browser's saved choice, else `high`) and tells the client through `set_quality`, before the
 //! engine starts and again whenever the player changes it.

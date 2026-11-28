@@ -1,7 +1,7 @@
 //! How Bevy packs meshes into GPU buffers ("slabs": one buffer holds many meshes of the same
 //! vertex size, or their indices). Bevy's defaults grow one slab by 1.5x up to 512 MB, copying the
 //! old buffer into the new each time; the town's tiles filled a 292 MB vertex slab, and the first
-//! far-map rebuild then grew it to 448 MB in one frame (harness/tasks/performance.md, PF3).
+//! far-map rebuild then grew it to 448 MB in one frame (harness/tasks/performance/, PF3).
 //!
 //! Here a slab starts at 8 MB, grows once to its cap of 32 MB (one 8 MB copy), and is never
 //! bigger: when it is full a new one is made, so no frame makes more than one 32 MB buffer

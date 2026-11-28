@@ -513,7 +513,18 @@ parallel with the other ∥ tasks of its batch (separate files).
   - Size (a) S, (b) L. Risk (a) low, (b) medium-high. **(b) needs the author's decision.**
   - Done when: (a) the cycle is no larger than 23 with `dev` out, and the check is in
     `run_all.sh`; (b) `story` is out of the large cycle.
-- [ ] **M27 Plan files out of the merge path.** *QW* ∥
+- [x] **M27 Plan files out of the merge path.** *QW* ∥ Done 2026-11-28 (last of the batch,
+  being a move). `harness/tasks/performance.md` (885 lines) → `performance/`: a README (the
+  decisions, the index, the lanes, the first batch, the questions), `report.md` and five files
+  of tasks, the largest 233 lines; `building-site.md` (539) → `building-site/`: a README,
+  `research.md` and a file per lane, the largest 81 lines of tasks. Every line went to one
+  file unchanged and the ids are the same (PF1–PF19, NB1–NB13: the splitting script checks
+  both); four pointers that said "above" or "below" across a split now name the file. The rule
+  "append a new task as a new file" is in `harness/tasks/README.md`. References to the two
+  files point at the folders (`docs.py`: 97.4% → 97.5% resolving, none of them to a task
+  file), except in three files other agents were in that day, left alone: `webgpu/src/sky.rs`,
+  `map/src/town/places/newbuild.rs`, `map/data/network.txt` (a comment each).
+  The entry as it was written:
   - Problem: `harness/tasks/performance.md` (885 lines, 18 branches, 2 conflicts) and
     `building-site.md` (539).
   - Change: folders `harness/tasks/performance/` and `harness/tasks/building-site/`, one file per

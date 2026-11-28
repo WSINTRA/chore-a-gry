@@ -80,7 +80,7 @@ Judge visual and gameplay changes with the play-test harness, not by reading cod
 
 `harness/README.md` documents the scenario steps, game commands, snapshot fields and where things
 live (the commands and fields one subsystem to a file in `harness/docs/`). `harness/tasks/` is the
-backlog, one file per area (a folder of sub-area files for the busy ones, `visual/` and `playthrough/`;
+backlog, one file per area (a folder of sub-area files for the busy ones: `visual/`, `playthrough/`, `performance/`, `building-site/`;
 `harness/tasks/README.md` lists them); each task names the scenario and shot that shows the problem
 and how to tell it is fixed. Only one build at a time, and not while a scenario run is being timed.
 
