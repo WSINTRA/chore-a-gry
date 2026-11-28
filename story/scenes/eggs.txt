@@ -1,0 +1,17 @@
+# The man by Hartwell's Yard (core/src/eggs/yardman.rs): an old man stood on the pavement by the
+# scrapyard. When Ladjo walks up to him he turns and says one thing: a line said in passing
+# (subtitles, and the take once it is recorded). He means it; it is said straight.
+# A `barks` scene: never played; one dialogue per speaker, named after them; the game asks for
+# the line by its key (`yardman::LINE`).
+#
+# The line is the author's own, word for word as given (the spelling "Dhali" is the author's: to
+# confirm). Nothing has been added to it: no greeting, and no reply from Ladjo.
+
+scene eggs
+title "The man by the yard"
+act 1
+beat 3
+barks
+
+dialogue yardman
+  say salvador yardman "knew Salvador did the Salvia and Dhali did the Marley, you get me, now we get melting clocks and a corrupt landed gentry" note "said straight, and meant: a man telling him something he has thought about" face neutral

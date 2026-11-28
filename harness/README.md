@@ -309,6 +309,7 @@ step. A new subsystem adds a file there and a line here, rather than editing the
 | [moves.md](docs/moves.md) | `goto wall`, `goto open`, `rush` | `move`, `stamina`, jumps, rolls |
 | [moto.md](docs/moto.md) | `moto` (the scramblers: a rec, a left bike, ride, aim, knock off, throw) | `moto_*` (the bike he is on, bikes about), `car_soft`, `scram_*` (the lads), `dumps_gone` |
 | [dev.md](docs/dev.md) | `dev` (invulnerable, no police, save now); the dev menu (`?dev=1`, F9) and `story jump`, `story tp`, `story list` | `dev_god dev_noheat`, the page's `dev_*` |
+| [eggs.md](docs/eggs.md) | `eggs` (the mushroom and the clock trees, the bag of dust and the Genie, the man by the yard) | the `eggs_*` fields |
 | [pad.md](docs/pad.md) | none: the runners' step `pad` drives a stand-in controller (the layout, dead zones, prompts, rumble, checking a real pad) | the page's `pad_*`, `menu_open`, `more_open` |
 | [patrol.md](docs/patrol.md) | none: `node patrol.mjs` sweeps the map for visual bugs (every place, junction, bridge, district edge; shots, sheets, manifest, findings report, repro scenarios) | none |
 | [playthrough.md](docs/playthrough.md) | none: `node playthrough.mjs` plays every story scene through at real speed (walked, driven, ridden; one by one or `--continuous`), films it as MP4, logs the game, checks the log for bugs and writes a report with videos, timelines and findings | none |

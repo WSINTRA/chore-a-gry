@@ -38,10 +38,15 @@ pub(super) fn col(g: &mut Geo, hex: u32) -> &mut Geo {
     g
 }
 
+/// The greens of the woods' stand-ins (`blob`): the pines', then the broadleaves'. (The clock
+/// trees' far form knows them by these: `core/src/render/eggs.rs`.)
+pub const BLOB_PINE: [u32; 3] = [0x24402a, 0x1f3826, 0x2a4630];
+pub const BLOB_LEAF: [u32; 4] = [0x35542b, 0x2f4a26, 0x3d5c2e, 0x2a4322];
+
 /// A tree as a blob on the ground: broadleaf (a flattened ball) or, `pine`, a cone.
 pub(super) fn blob(g: &mut Geo, x: f32, z: f32, h: f32, pine: bool, shade: u32) {
     let y = ground_y(x, z);
-    let hex = if pine { [0x24402a, 0x1f3826, 0x2a4630][shade as usize % 3] } else { [0x35542b, 0x2f4a26, 0x3d5c2e, 0x2a4322][shade as usize % 4] };
+    let hex = if pine { BLOB_PINE[shade as usize % 3] } else { BLOB_LEAF[shade as usize % 4] };
     if pine {
         col(g, hex).prism(&tr(x, y + h * 0.18, z), h * 0.26, 0.05, h * 0.82, 6, false);
     } else {

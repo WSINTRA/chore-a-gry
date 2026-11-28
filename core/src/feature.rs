@@ -104,6 +104,15 @@ pub(crate) trait Feature {
 
     /// Every frame, last: what it tells the page.
     fn frame(&mut self, _cx: &mut Cx) {}
+
+    /// Every frame, the keys as the simulation is about to be given them (after the story has
+    /// had its own): a feature whose state is its own, not `Sim`'s, takes a press here and
+    /// clears it so that it goes no further (`eggs.rs`).
+    fn input(&mut self, _cx: &mut Cx, _inp: &mut crate::sim::Input) {}
+
+    /// Every frame, before the scene is posed: what a feature whose state is its own hands the
+    /// renderer (and hears back from it).
+    fn pose(&mut self, _render: &mut crate::render::Render) {}
 }
 
 /// The page's panels being written, by name (`fight`, `job` ...: `hw.panel`); several features may
@@ -185,6 +194,8 @@ pub(crate) fn all() -> Features {
         Box::new(crate::clocks::Clocks),
         Box::new(crate::signals::Lights),
         Box::new(crate::scramblers::Scramblers),
+        // three more secrets (`eggs.rs`): their state is the feature's own
+        Box::new(crate::eggs::Eggs::default()),
         // the dev menu's switches (`?dev=1`, executor-wasm/dev.js): last, so that its
         // invulnerability tops him up after everything else this frame
         Box::new(crate::dev::Dev),
