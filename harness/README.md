@@ -59,7 +59,7 @@ smoke; Abraham's hat; the shops' backs and
 fronts; a knockdown; puddles; a moor track).
 
 The WebGPU client has three quality presets, `low`, `medium` and `high` (`webgpu/src/quality.rs`
-says what each changes; `tasks/performance.md`, PF11): the player's choice on the menu's
+says what each changes; `tasks/performance/`, PF11): the player's choice on the menu's
 "Graphics" button (kept in the browser, `executor-wasm/quality.js`), or `?quality=` in the page's
 address, else `high` (`low` on a phone); `--quality low|medium` runs a scenario with it, and the snapshot's
 `quality`, `quality_boot` and `quality_reload` say what is in use. Medium drops SSAO and contact
@@ -91,7 +91,7 @@ turn; `node gpu/report.mjs --import out/gpu/data` builds `out/gpu/report.html` f
 
 `node gpu/drive.mjs [--route garth|centre|south|west|moto[,..]] [--kmh 120] [--laps 2] [--profile]`
 `[--pkg <dir>] [--fixed] [--quality low] [--overlay] [--base <url>]` finds the hitches of a fast
-drive (`tasks/performance.md`): every presented frame of a fixed route driven on rails at a set
+drive (`tasks/performance/`): every presented frame of a fixed route driven on rails at a set
 speed (`cartp lane` before each frame; `moto` rides the scrambler down Garth Road with the throttle
 held, steered from the page with A and D), with the pipelines, buffers and uploads asked of the GPU
 in it; the 1% lows, frames over 33/50/100 ms, and with `--profile` (a build with symbols, as for
@@ -105,6 +105,22 @@ made and the writes grouped by the buffer's label, size and usage (rates a secon
 fifteen printed, sixty in the JSON's `census`), and how many were `destroy`ed; with `--stacks` (on
 a build with symbols, `--pkg`) the JSON keeps the call stacks of the first two of each group,
 which name the Bevy system or material that made them.
+
+`node gpu/clockcost.mjs [--hour 21] [--secs 180] [--speed 1] [--stopped] [--place "the green"]`
+finds what the running time of day costs (`tasks/playthrough/popping.md`, P82): he stands in one
+place in free play with the clock running, and every presented frame is recorded with what was
+written to the GPU in it (the frames over 50 ms, the single writes of a megabyte or more by the
+texture's or buffer's label, the writes by label). `node gpu/clockcost.mjs --day --check` is the
+regression check: a whole day and night at sixty times the speed, and it fails if anything is
+written a megabyte or more at a time again and again. Results in `out/gpu/clock/`.
+
+`node gpu/daylight.mjs [--check] [--view p74|green|lane] [--span evening|morning]` measures how
+light the picture is through dusk and dawn (`tasks/playthrough/light.md`, P74): from fixed
+cameras, with everything standing still, a shot every quarter of an hour from 19:00 to 24:00 and
+from 03:00 to 07:00 and the mean brightness of each (whole, sky, ground). `--check` fails if the
+picture ever gets lighter as the evening goes on or darker as the morning comes (a dip and rise),
+or if 21:00 has no more light than the night. Shots, numbers and a contact sheet in
+`out/gpu/daylight/<tag>/`.
 
 The frame-time overlay: `?perf=1` in the page's address, or the key left of 1 (` or §; with
 Shift, the counts start again), in play or under the harness (`hwTest.perf(true)`; it is never up
@@ -128,7 +144,7 @@ once if it is not there: 150 MB), on high with the overlay up; it drives Garth R
 town centre at 120 km/h, there and back, about four minutes. Leave the machine alone meanwhile.
 For each route it prints the summary (frames, p50/p99/worst ms, the 1% low, frames over 33, 50
 and 100 ms), the target line (no frame over 50 ms: met or missed, and how), the overlay's causes
-of the frames over 50 ms, and a row for `tasks/performance.md`; the results are in
+of the frames over 50 ms, and a row for `tasks/performance/`; the results are in
 `harness/out/gpu/drive/garth-120-air.json` and `centre-120-air.json` (every frame) and the `.svg`
 pictures beside them. `--route moto` (or `garth,centre,moto`) adds the scrambler, `--quality low`
 the low setting (tags `-low-air`), `--size 1280x720 --dpr 2` a set window.
@@ -147,7 +163,7 @@ the High Street, a crescent, a close, a roundabout, the docks, the bypass), `new
 (the grade-separated junction from the air, driven over and under), `bus` (the 12 Circular
 doing two stops), `boards` (every work board), `estate` (a dense council estate, for the look
 and the frame rate), `signs` (a name plate, a fingerpost, a town sign, a bus stop close up), `backyards` (shop yards and coal houses on Coble Row, sculleries and yard doors along a back alley, nobody inside a wall). `parked`: the cars at the kerb (`core/src/sim/parking.rs`) on terraced streets, Garth Road, an estate and the centre, day and night, a burnt-out wreck, and one got into and driven off.
-`front`: Skelby Pier and the Millennium Spire on the Front (the deck walked, ridden and driven onto and stood on, from the sands and the promenade; the spire's stair climbed, its look-out, its silhouette from along the coast and over the town). `boundaries`: walking and driving across the tiles' edges (Seam Row, Garth Road, the High Street), nothing coming or going near the camera in view (`pops`, `core/src/sim/pops.rs`); `green-horses`: the horses on The Green stay while he stands and walks 40 to 80 m from them (`horses_near`).
+`front`: Skelby Pier and the Vertical Pier on the Front (the deck walked, ridden and driven onto and stood on, from the sands and the promenade; the Vertical Pier's stair climbed, its look-out, its silhouette from along the coast and over the town). `boundaries`: walking and driving across the tiles' edges (Seam Row, Garth Road, the High Street), nothing coming or going near the camera in view (`pops`, `core/src/sim/pops.rs`); `green-horses`: the horses on The Green stay while he stands and walks 40 to 80 m from them (`horses_near`).
 Fighting and the town's answer to him: `boxing` (the moves in slow motion, a hit taken, a
 knockdown and getting up, three men taking turns, onlookers, the police), `fair-fight` (the ring
 behind a pub and on the Fair Field, the bill, the count, the purse), `fight-feel` (the HUD's one
@@ -438,7 +454,7 @@ tethered at the Fair Field (-290, 432) and nine more in a line behind them, so t
 | Staithe Fisheries (chippy) | -39, -504 | | Howe Top (trig point) | -1560, -1240 |
 | Coronation Amusements | 130, -500 | | Blea Rigg Mine (engine house) | -1640, 840 |
 | Skelby Pier | 196..318, -520 | | Langrigg School and field | -938, -145 and -1004, -132 |
-| The Millennium Spire (its look-out: `tp 183 -443.8 0 30`) | 183, -440 | | | |
+| The Vertical Pier (its look-out: `tp 183 -443.8 0 30`) | 183, -440 | | | |
 | Whinney Garth Shops | -125, 41 | | The Heights (tower blocks) | -980, -680 |
 | Pigeon Bank Allotments | -110, 343 | | Howe Bank Estate and Parade | -763, -1267 |
 | Howe Hill Cemetery | -424, 370 | | Fair Field (horse fair) | -290, 432 |

@@ -5,7 +5,7 @@ hours), `core/src/site/loot.rs` (the things to nick: picked up, carried, stowed,
 (`town::site_spots`: where the map stands them, the watchman's round, the floodlights, the
 ground the lads ride), `core/src/scramblers.rs` (the lads on the stripped ground when the works
 are shut: `moto.md`). The place itself is the map's (`map/src/town/newbuild.rs`,
-`harness/tasks/building-site.md`); its dumpers are `plant.md`. Part of the harness's reference:
+`harness/tasks/building-site/`); its dumpers are `plant.md`. Part of the harness's reference:
 `harness/README.md`. Scenarios `newbuild-guard`, `newbuild-nick`.
 
 ## Commands

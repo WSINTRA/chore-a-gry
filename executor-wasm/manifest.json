@@ -1,0 +1,16 @@
+{
+  "name": "Chore-A-Gry",
+  "short_name": "Chore-A-Gry",
+  "description": "Skelby, the late nineties. Sent down for stealing a horse. It was his own.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#0e0a10",
+  "theme_color": "#0e0a10",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

@@ -1,4 +1,4 @@
-# The Front: Skelby Pier (map/src/town/places/pier.rs) from the promenade, on its deck (the ramp, the landing's tea room, the neck, the head's pavilion and anglers), from the sands (its legs and underside), walked, ridden and driven onto and off it at the shore end, everyone standing on the deck (y, car_y 3.2); and the Millennium Spire (places/spire.rs) from the promenade, the sands, across town and from its look-out, climbed from the foot of its stair (y on the treads, 20.1 at the top)
+# The Front: Skelby Pier (map/src/town/places/pier.rs) from the promenade, on its deck (the ramp, the landing's tea room, the neck, the head's pavilion and anglers), from the sands (its legs and underside), walked, ridden and driven onto and off it at the shore end, everyone standing on the deck (y, car_y 3.2); and the Vertical Pier (places/spire.rs) from the promenade, the sands, across town and from its look-out, climbed from the foot of its stair (y on the treads, 20.1 at the top)
 hud off
 time 11
 # --- the pier from the promenade, its gateway and the ramp up
@@ -92,15 +92,15 @@ expect car_y > 3.15
 expect car_tilt < 2
 tap f
 wait 2
-# --- the Millennium Spire from the promenade and the sands
+# --- the Vertical Pier from the promenade and the sands
 tp 172 -468 0.3
 wait 3
 photo 172 1.7 -470 183 11 -440
 wait 1.5
-shot spire-from-the-promenade
+shot vertical-pier-from-the-promenade
 photo 214 1.6 -420 183 12 -440
 wait 1.5
-shot spire-from-the-sands
+shot vertical-pier-from-the-sands
 photo off
 # --- climbed: from the promenade onto the foot of its stair, then up it
 # (W with the camera turned as he goes: he follows the stair round)
@@ -109,42 +109,42 @@ wait 1.5
 key w down
 mouse 2900 0 26
 key w up
-state spire-climb
+state vertical-pier-climb
 expect y > 5
 expect move == ground
-shot spire-on-the-stair
+shot vertical-pier-on-the-stair
 # --- on the look-out: the town and the sea from the top
 tp 183 -443.8 0 30
 wait 2
-state spire-top
+state vertical-pier-top
 expect y > 19.9
 expect y < 20.2
 wait 2
 expect y > 19.9
 photo 185.5 22.4 -437.5 183 21 -444
 wait 1
-shot spire-look-out
+shot vertical-pier-look-out
 photo 184 21.9 -444.5 60 4 -470
 wait 1
-shot spire-view-of-the-town
+shot vertical-pier-view-of-the-town
 photo 182 21.9 -444.5 260 2 -520
 wait 1
-shot spire-view-of-the-pier
+shot vertical-pier-view-of-the-pier
 photo off
 # --- across town: its silhouette along the coast from the Coble Landing, over the roofs from Whinney Lane and Staithe Bank
 tp 112 -870 0
 wait 3
 photo 112 5 -872 183 14 -440
 wait 2
-shot spire-from-the-coble-landing
+shot vertical-pier-from-the-coble-landing
 tp 60 -255 3.14
 wait 3
 photo 60 5 -258 183 14 -440
 wait 2
-shot spire-from-whinney-lane
+shot vertical-pier-from-whinney-lane
 tp -250 -640 1.571
 wait 3
 photo -250 6 -642 183 14 -440
 wait 2
-shot spire-from-staithe-bank
+shot vertical-pier-from-staithe-bank
 photo off

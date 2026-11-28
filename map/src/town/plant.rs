@@ -1,4 +1,4 @@
-//! The building site's plant (`harness/tasks/building-site.md`, NB7): the 360 tracked excavator
+//! The building site's plant (`harness/tasks/building-site/`, NB7): the 360 tracked excavator
 //! stood on the ground as scenery, its arm posed. The model is Blender-built
 //! (`PropModel::Excavator`, `assets/plant.py kind=excavator`): its parts hang one on another by
 //! their pivots (the undercarriage `body`; the `house` and its `glass`, slewing about the

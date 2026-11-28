@@ -7,7 +7,7 @@ Garbo gives him "till the fair" (03); the player lives the days between, one at 
 till the fair"): Monday is the day of the offer and of the old man (03, 04), the fair is on
 Friday. The next day comes when he sleeps: F at the foot of the varder's steps (the chores'
 `bed` mark), he goes up and in (below), a dip to black, seven in the morning and he comes out.
-Turning in early just moves on. Each
+Turning in early just moves on. Still up, it comes at five in the morning all the same (below). Each
 day offers, in any order or not at all, the `errand` scenes `story/scenes/days-*.txt`: the
 morning's chores at the hearth (`days-chores`: fire, water, hay for the cob, as in 02; a point
 of standing and "kushti"), a day's graft from the boards (the game's own jobs, no scene), and the
@@ -18,11 +18,34 @@ The hour also runs on by itself (`core/src/daytime.rs`: 2 real minutes to the ga
 `CLOCK_MINUTES` in `executor-wasm/config.js`), so the day moves on without him: at 17:00 the
 evening comes (`evening.<day>`, as going to bed brings it: 05 follows Wednesday's on its own); the
 HUD's watch under the day ("17:40") has a line under it in the evening (Abraham expecting him at
-the allotments, or time to turn in) and from 02:00 ("Get some sleep at the varder"). Still up at
-05:00 (`DOZE` in `days.rs`), he nods off where he is, as long as he is not on a job, wanted or
-down: a dip to black and he wakes at the varder at seven the next morning, nothing lost; the
-narrator's line `days-night` `dozed` is said in passing once the picture is back (a `barks`
-scene: rewrite it there). The clock stands still for the story: through a cut scene, a
+the allotments, or time to turn in) and from 02:00 ("Get some sleep at the varder").
+
+**The day turns at 05:00, whatever he is doing** (`DOZE` in `days.rs`, `Director::calendar`,
+which runs every frame, scene or no scene). The rule, so that a day's errands can never be lost
+and a job is never cut short:
+
+- When the clock comes to 05:00 it is the next day at once: `today.<day>` moves on (or
+  `days.out` after Thursday), the day that is over gets its `evening.<day>` if it never had
+  it, the errands are offered again, the regulars greet him again. Nothing else is touched:
+  where he is, the hour, a job in hand, a scene being played.
+- If he is on his own time at that moment (no scene, no job, not wanted, not down; on foot or
+  in a vehicle) he also nods off where he is: a dip to black and he wakes on his feet at the
+  varder at seven, the narrator's line `days-night` `dozed` said in passing once the picture is
+  back (a `barks` scene: rewrite it there).
+- If he is not, nothing is done to him. He nods off the same way as soon as he is free, if that
+  is before seven; after seven he has simply been up all night and the new day carries on from
+  where he stands. Going to bed himself between five and seven is the rest of that night (he
+  gets up at seven the same day), not another day on.
+- A scene the calendar has made ready (05 on Wednesday's evening, 06 when the days run out, a
+  telling after a lesson) begins once a job in hand is done or given up, never across it.
+- Only the clock's own running turns the day: an hour set by a scene, a dip or the harness's
+  `time` is not the night passing, and the night he sleeps through at the varder turns the day
+  itself, as before. A conversation, a cut scene or an `act` holds the clock, so five cannot
+  come in the middle of one; it comes, and the day turns, as soon as it lets go.
+
+(Before, the day turned only under the doze's or the bed's dip, and the doze passed him by if
+he was on a job at five: the calendar stayed on Monday all the next day and Tuesday's errands
+were never offered: P64.) The clock stands still for the story: through a cut scene, a
 conversation, an `act`, a dip, and the whole of a scene with a `time` (it is played at its hour,
 however long its stages take); a scene with no `time` (the chores) lets the day run on.
 
@@ -59,7 +82,8 @@ day.
 Harness commands (`story ...`): `days <mon|tue|wed|thu>` (the calendar on that morning, 01 to
 04 done), `errand <id>` and `sleep` (as F at their places does, where he stands), `want
 <errand|bed|board>` (where `goto` goes with no scene on). Scenario `days` plays the week by
-going to bed; `days-clock` lets the clock run it (`clock 60`) through to the fair. Under the
+going to bed; `days-clock` lets the clock run it (`clock 60`) through to the fair;
+`days-job-night` has him on a job at five in the morning (the day turns, the job goes on). Under the
 harness the clock starts stopped (`clock run` starts it: harness/docs/game.md).
 
 Snapshot fields: `story_day story_daytext story_offer story_offers story_want story_want_x

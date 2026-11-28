@@ -13,7 +13,7 @@
 //! - the Genie's funnel: two ribbons of smoke wound round the one his figure has, turning against
 //!   each other and wobbling, wisps of smoke going up it, and him lifted off the ground and
 //!   leaning the way he goes (a pose of its own over the figure's, after it: nothing of the walk
-//!   is changed).
+//!   is changed), and his arms, which hang and drift where a walker's would swing (`arms`).
 use crate::footing::{self, Asker, Hint};
 use super::*;
 use crate::eggs::{Drawn, Show};
@@ -41,6 +41,9 @@ const SOOT: u32 = 0x34312d;
 const SULPHUR: u32 = 0x7d7350;
 /// How high the Genie rides over the ground, and how far he bobs.
 const HOVER: (f32, f32) = (0.14, 0.05);
+/// The Genie's arms as he floats, radians: out from his trunk, the elbow's bend, how far each
+/// drifts, and how far they trail behind him at a run.
+const ARMS: (f32, f32, f32, f32) = (0.11, 0.2, 0.035, 0.12);
 
 #[derive(Default)]
 pub(crate) struct EggsGfx {
@@ -54,6 +57,8 @@ pub(crate) struct EggsGfx {
     bag: Option<(H, (f32, f32))>,
     /// The funnel's two ribbons.
     tail: Option<[H; 2]>,
+    /// How far the Genie's arms are his own (hanging) and not the figure's, 0..1, eased.
+    arms: f32,
 }
 
 /// The eggs' posing (`render::POSING`): after the player's and the effects' (the funnel is hung
@@ -65,7 +70,7 @@ pub(crate) const POSES: &[(Pass, Pose)] = &[(Pass::Player, |r, cx| {
     eggs.trees(cx.scene, cells, cx.sim, show.soft);
     eggs.mushrooms(cx.scene, mats, cx.sim, &show);
     eggs.the_bag(cx.scene, mats, cx.sim, show.bag);
-    eggs.funnel(cx.scene, mats, cx.sim, player.root, *time, show.genie);
+    eggs.funnel(cx.scene, mats, cx.sim, player, *time, show.genie, (cx.load.carrying, cx.dt));
 })];
 
 impl Render {
@@ -280,7 +285,8 @@ impl EggsGfx {
     }
 
     /// The Genie's funnel under him, and him riding on it.
-    fn funnel(&mut self, scene: &mut Scene, mats: &Mats, sim: &Sim, root: H, t: f32, genie: bool) {
+    fn funnel(&mut self, scene: &mut Scene, mats: &Mats, sim: &Sim, figure: &HumanGfx, t: f32, genie: bool, (carrying, dt): (bool, f32)) {
+        let root = figure.root;
         let p = &sim.player;
         let on = genie && p.look == Some(CastId::Genie) && p.car.is_none() && p.rag.is_none() && !p.dead;
         if !on {
@@ -289,8 +295,10 @@ impl EggsGfx {
                     scene.remove(h);
                 }
             }
+            self.arms = 0.0;
             return;
         }
+        self.arms(scene, sim, figure, t, carrying, dt);
         // his own pose, over the figure's: lifted, bobbing, leaning into the way he goes
         let lean = 0.16 * (p.speed / 4.2).min(1.6);
         let (pos, rot) = {
@@ -329,6 +337,36 @@ impl EggsGfx {
                 glow: [0.0; 4],
             });
         }
+    }
+}
+
+impl EggsGfx {
+    /// The Genie's arms, over the figure's: where a walker's would swing to his stride (stood,
+    /// walking, running) they hang a little out from his trunk, drift, and trail as he goes.
+    /// Whatever else has his hands keeps them (his fists up, a gun aimed, a gesture, a bale, a
+    /// climb up onto something, a jump, a roll, the water): eased between the two.
+    fn arms(&mut self, scene: &mut Scene, sim: &Sim, g: &HumanGfx, t: f32, carrying: bool, dt: f32) {
+        use crate::sim::moves::Move;
+        let p = &sim.player;
+        let boxing = sim.boxing.fists && crate::boxing::pose(&sim.boxing.me, t).is_some();
+        let free = p.aim_t <= 0.0 && !boxing && p.perf.gesture == 0 && p.perf.pose == 0 && p.board.is_none() && !carrying && !p.moves.swim && matches!(p.moves.state, Move::Ground | Move::Land);
+        self.arms += (if free { 1.0 } else { 0.0 } - self.arms) * (dt * 9.0).min(1.0);
+        if self.arms < 1e-3 {
+            return;
+        }
+        let (out, bend, drift, trail) = ARMS;
+        let back = trail * (p.speed / 6.0).min(1.0);
+        for k in 0..2 {
+            let sx = if k == 0 { 1.0 } else { -1.0 };
+            let ph = k as f32 * 2.1;
+            let ua = rot_z(sx * (out + drift * (t * 0.7 + ph).sin())) * rot_x(back + drift * (t * 0.9 + 1.3 * ph).sin());
+            let fa = rot_x(-(bend + drift * (t * 1.1 + ph).cos()));
+            for (h, q) in [(g.arm[k], ua), (g.fore[k], fa)] {
+                let n = scene.node(h);
+                n.rot = blend(n.rot, q, self.arms);
+            }
+        }
+        pose_helpers(scene, g);
     }
 }
 

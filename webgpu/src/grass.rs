@@ -10,7 +10,7 @@
 //! metres gives them the colour of the ground they grow on, so that blades too thin for a pixel
 //! do not flicker against it.
 //!
-//! At every quality preset (the author's choice: `low` keeps them, harness/tasks/performance.md).
+//! At every quality preset (the author's choice: `low` keeps them, harness/tasks/performance/).
 //! Tufts cast no shadows and are not in the core's scene at all.
 use crate::mats;
 use crate::surfaces::{Foliage, Leaf, Surfaces, GRASS_FADE};

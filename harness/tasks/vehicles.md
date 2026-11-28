@@ -46,11 +46,35 @@
   (cars now bog down off the road), leaning into turns, wheelies (Shift), thrown off by a hard
   knock; lads doing laps on Carr Lane, Langrigg and Howe Bank Recs by day, heckling, coming for
   him when knocked off. Scenarios `scramblers`, `moto-ride`.
-  Still wrong: no open-face helmets (left off: lads on a rec in the late nineties mostly rode
-  without; the caps stay on); a rider stopped keeps both feet on the pegs (no foot down); the bike has no suspension travel
-  and its pegs and bars sink a little into the ground when it lies down; a car on soft ground is
-  slowed by `moto::soft_car` only when the player drives it (the police in a chase across a rec
-  are not); a rider's bike that burns blows up as a car does.
+  Rough edges put right (2026-11-28):
+  - [x] the police after him across a rec were not slowed by the grass: they now bog down in it
+    exactly as the same car does with him in it (`sim/cars.rs`, `Car::soft`). A panda flat out on
+    grass 41.2 m/s before, 22.4 now (its road pace 41.2 either way); a carrier 34.9, now 19.2. The
+    traffic and the police not after him are not asked what they are on, as before. `dev
+    copgrass 0` is the old way, to compare in play. Tests
+    `the_police_after_him_bog_down_in_the_grass_as_he_does`, and
+    `what_he_drives_is_as_fast_as_it_was_on_the_road_and_on_grass` pins what he drives himself
+    (every kind, road and grass: the same to the centimetre a second before and after; the
+    bike's `handling_numbers` likewise).
+  - [x] a bike that burns out blew up as a car does: its small tank goes up instead
+    (`moto::BLAST`: 3.5 m and 45 at its middle against a car's 9 m and 140; on it when it goes he
+    is hurt 60 and put off it, where a car's kills). Test `a_bike_burning_out_is_a_small_blast`.
+  - [x] a rider stopped kept both feet on the pegs: he puts his left foot down stopped and the
+    inside one turning tight at walking pace (`render/motos.rs`, `dab`): it was so already, the
+    note was stale.
+  - [x] its pegs and bars in the ground when it lies down: measured from the model, the lift it
+    had (0.26 m) left 2 mm of it under flat ground on either side; the lift is now worked out
+    from the model for each side (`render/motos.rs` `down_lift`: 0.262 m) and the test
+    `a_bike_down_on_its_side_rests_on_the_ground` holds its lowest point on the ground. If it
+    still looks sunk in play it is on a slope or broken ground (the bike lies on the plane under
+    its middle), not looked into.
+  Still wrong: no open-face helmets (left off on purpose: lads on a rec in the late nineties
+  mostly rode without; the caps stay on); the bike has no suspension travel when ridden (only as
+  he lands on it getting on): a change to how riding looks, left for a pass the author can
+  judge in play; a 4x4 on grass keeps 53% of its road pace (17.4 of 32.9 m/s), not the 85% that
+  `moto::soft_car` and `harness/docs/moto.md` say: the drag in the grass (`SOFT_DRAG`) holds it
+  under its ceiling, as it does every car (measured by `soft_ground_numbers`; left as it is,
+  cars slowing on grass being the author's to keep).
 - [x] **FV1 The farms' vehicles are vehicles.** The tractor, trailer, quad and pickup drawn in
   every farmyard as scenery (boxes with colliders, `town/farm.rs`) are real vehicles with models
   of their own (`car_tractor`, `car_quad`, `car_pickup`, `car_trailer`; `CarKind::Tractor`,
@@ -58,9 +82,25 @@
   (`farmyard.rs`), the same each visit and gone once taken; F gets him up on the tractor and
   astride the quad; the tractor tows the trailer. `harness/docs/farm.md`, scenario
   `farm-vehicles`.
+  Rough edges put right (2026-11-28):
+  - [x] a towed trailer was not stopped by a wall: when its bed would go into something solid
+    (and was clear of it) it stops where it was and the tractor with it, put back where the last
+    step left it, with a knock; backed off or driven away it is free again, and the handbrake
+    still drops it (`farmyard.rs` `towing`, `trailer::fouls`). Test
+    `a_wall_stops_a_towed_trailer_and_the_tractor_with_it`.
+  - [x] the tractor did not feel the trailer's weight: what it gains or loses of its speed in a
+    step is shared with the trailer (`trailer::WEIGHT`: 0.35 of the tractor's own empty, 0.8
+    with its bales on). 0 to 9 m/s in 2.03 s alone, 2.75 s with an empty trailer, 3.67 s with a
+    loaded one (2.03 s all three before); stopping off the throttle 6.2, 8.4 and 11.1 m (6.2
+    before), on the brake 5.5, 7.4 and 9.9 m (5.5 before); flat out 10.48 m/s whatever it tows,
+    as before. `farm weight 0` is the old way (weightless, through walls), to compare in play.
+    Tests `a_tractor_feels_the_weight_of_its_trailer`; `towing_numbers` prints them.
   Still wrong: nobody is at the farm (the farmer who "sees" a theft by day is not there to be
-  seen, and the collie is still a drawn dog); he climbs onto the tractor and the quad with the
-  trap's climb (no leg swung over the quad's seat); the quad does not tip and neither it nor the
-  pickup tows; a towed trailer is not stopped by a wall (it slides round it) and the tractor does
-  not feel its weight; the trailer's bales cannot be taken off; the police and the traffic never
-  drive any of the four.
+  seen, and the collie is still a drawn dog): new people, for the author to cast; he climbs onto
+  the tractor and the quad with the trap's climb (no leg swung over the quad's seat): an
+  animation of its own, to be judged in play; the quad does not tip (on purpose, `sim/quad.rs`:
+  a ragdoll for a turn of the bars on the machine meant for crossing fields) and neither it nor
+  the pickup tows (neither model has a hitch); a trailer stopped by a wall stops the tractor
+  dead rather than jack-knifing or shoving it, and other vehicles and people still do not stop
+  it; the trailer's bales cannot be taken off; the police and the traffic never drive any of the
+  four.

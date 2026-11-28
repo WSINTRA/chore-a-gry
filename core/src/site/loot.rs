@@ -1,4 +1,4 @@
-//! Things to nick off the building site (`harness/tasks/building-site.md` NB10; the sign on the
+//! Things to nick off the building site (`harness/tasks/building-site/` NB10; the sign on the
 //! gate says no materials of value are left on this site overnight). Copper hot-water cylinders
 //! and a drum of cable stand in front of the houses being roofed (`town::site_spots::loot`),
 //! real things: props of the simulation (`PropKind::Cylinder`, `PropKind::CableDrum`) that a

@@ -1,5 +1,5 @@
 //! A volume builder's estate going up on a `newbuild` area (`map/MAP.md`; Duck Pond Meadow,
-//! Harker Properties', on Whinney Ings: `harness/tasks/building-site.md`).
+//! Harker Properties', on Whinney Ings: `harness/tasks/building-site/`).
 //!
 //! The site is planned once from the network (`site`): the gate is where its `unadopted` roads
 //! leave the council's, and the plots are laid along both sides of those roads, a house on each

@@ -1,6 +1,31 @@
 //! The junctions: each node's surface, kerbs, islands and turning heads, and its signals.
 use super::*;
 
+/// Whether the corner of a junction between a road of class `ca` and the next round, of class
+/// `cb`, is paved a kerb up (in town, or on a town's kind of road); otherwise it is the roads'
+/// grass verges, 3 cm up.
+pub(super) fn corner_paved(town: bool, ca: Class, cb: Class) -> bool {
+    let (wa, wb) = (ca.verge() + ca.pavement(), cb.verge() + cb.pavement());
+    !((wa <= 0.0 && wb <= 0.0) || !(town || matches!(ca, Class::Estate | Class::Street | Class::Terrace | Class::Main)))
+}
+
+/// How high over the carriageway a dual carriageway's reservation is carried on through a
+/// junction where slip roads leave or join it (`reservation`), as along the road itself.
+pub(super) const RESERVATION: f32 = 0.16;
+
+/// The two roads of a junction (as it lists them) that are the dual carriageway running
+/// through it, if that is what it is: two ends of a dual carriageway nearly opposite each
+/// other, and every other road one way (a slip road). Its reservation runs on through.
+pub(super) fn reservation(n: &Net, ni: u32) -> Option<(usize, usize)> {
+    let nd = &n.nodes[ni as usize];
+    let leaves = |k: usize| {
+        let (e, at_b) = nd.out[k];
+        roads::build::leaving(&n.edges[e as usize], at_b)
+    };
+    let duals: Vec<usize> = (0..nd.out.len()).filter(|&k| n.edges[nd.out[k].0 as usize].class == Class::Dual).collect();
+    (duals.len() == 2 && dot(leaves(duals[0]), leaves(duals[1])) < -0.9 && nd.out.iter().enumerate().all(|(k, &(e, _))| duals.contains(&k) || n.edges[e as usize].oneway)).then(|| (duals[0], duals[1]))
+}
+
 /// The surface of a junction: the carriageway between the ends of the roads that meet there and
 /// the pavement round its corners; a roundabout's ring and island; a cul-de-sac's turning head.
 pub(super) fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
@@ -187,18 +212,19 @@ pub(super) fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
                 // (never under the ground, which is graded to the roads either side and on a
                 // slope may stand a little over a line between them; the ends stay exactly at
                 // the roads' own heights)
+                let along = ground::kerb_ys(&kerb, ya, yb);
                 let kerb: Vec<(P, f32)> = kerb
                     .into_iter()
                     .enumerate()
                     .map(|(i, q)| {
-                        let y = ya + (yb - ya) * smooth01(i as f32 / m as f32);
+                        let y = along[i];
                         (q, if i == 0 || i == m { y } else { y.max(ground_y(q[0], q[1])) })
                     })
                     .collect();
                 rim.push((add(pa, mul(la, ca.half())), ya));
                 rim.extend(kerb.iter().copied());
                 let (wa, wb) = (ca.verge() + ca.pavement(), cb.verge() + cb.pavement());
-                let paved = !((wa <= 0.0 && wb <= 0.0) || !(town || matches!(ca, Class::Estate | Class::Street | Class::Terrace | Class::Main)));
+                let paved = corner_paved(town, ca, cb);
                 // (out in the country a corner is the roads' grass verges, as wide as theirs)
                 let (wa, wb) = if paved { (wa.max(1.6), wb.max(1.6)) } else { (ca.verge(), cb.verge()) };
                 let (ba, bb) = (add(pa, mul(la, -(ca.half() + wa))), add(pb, mul(lb, cb.half() + wb)));
@@ -214,6 +240,21 @@ pub(super) fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
                     if curved.is_some() { back_round(qa, da, qb, db) } else { straight(qa, qb) }
                 });
                 corners.push((kerb, back, paved, verge));
+            }
+            // (a corner's paving or verge is laid from its kerb to the back of it a pair of
+            // points at a time, and where roads leave at a narrow angle and are cut back a long
+            // way the back's line, made apart from the kerb's, can cross it into the junction:
+            // any point of it inside the junction's own outline is drawn in to the kerb, or
+            // the corner lay over the carriageway there)
+            let outline: Vec<P> = rim.iter().map(|r| r.0).collect();
+            for (kerb, back, _, verge) in corners.iter_mut() {
+                for line in std::iter::once(back).chain(verge.iter_mut()) {
+                    for (i, q) in line.iter_mut().enumerate().take(kerb.len()) {
+                        if dist(*q, kerb[i].0) > 0.05 && roads::poly_contains(&outline, *q) {
+                            *q = kerb[i].0;
+                        }
+                    }
+                }
             }
             // the fan from the middle to the rim in rings, each point no lower than the ground
             // (as the kerb's), so that the ground does not come up through it between them
@@ -293,9 +334,7 @@ pub(super) fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
             // where slip roads leave or join a dual carriageway, its central reservation, its
             // kerbs and the lines along it run on through (V6: the reservation stopped either
             // side and the junction was a shapeless unmarked apron)
-            let duals: Vec<usize> = (0..arms.len()).filter(|&k| arms[k].2 == Class::Dual).collect();
-            if duals.len() == 2 && dot(arms[duals[0]].1, arms[duals[1]].1) < -0.9 && nd.out.iter().enumerate().all(|(k, &(e, _))| duals.contains(&k) || n.edges[e as usize].oneway) {
-                let (k0, k1) = (duals[0], duals[1]);
+            if let Some((k0, k1)) = reservation(n, ni) {
                 let (p0, p1) = (arms[k0].0, arms[k1].0);
                 let dir = unit(sub(p1, p0));
                 let (med, half) = (Class::Dual.median(), Class::Dual.half());
@@ -311,9 +350,9 @@ pub(super) fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
                     .collect();
                 for w in secs.windows(2) {
                     let (a, b) = (&w[0], &w[1]);
-                    g.ribbon(T_GRASS, a, b, -med, med, 0.16);
+                    g.ribbon(T_GRASS, a, b, -med, med, RESERVATION);
                     for sg in [-1.0f32, 1.0] {
-                        g.kerb(a, b, sg * med, 0.16);
+                        g.kerb(a, b, sg * med, RESERVATION);
                         let o = sg * (med + 0.35);
                         g.stripe(WHITE, a, b, o - 0.07, o + 0.07);
                         if ((a.s + b.s) * 0.5).rem_euclid(12.0) < 4.0 {

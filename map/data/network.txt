@@ -88,7 +88,7 @@ road street "Gas Lane" : -410,-720 -418,-800 -420,-872
 road street "Bank Top" : -320,-552 -326,-400 -330,-240
 road street "Whinney Avenue" : -400,-248 -404,-100 -398,30 -385,140 -370,235
 road estate "The Green" : -80,-92 -20,-94 12,-80 17,-45 12,-10 -20,0 -80,0
-# Duck Pond Meadow (harness/tasks/building-site.md): Harker Properties' estate going up on Whinney
+# Duck Pond Meadow (harness/tasks/building-site/): Harker Properties' estate going up on Whinney
 # Ings, its roads still unadopted, in by a bell-mouth off Garth Road; Meadow Way to a temporary
 # turning head short of Phase 2, Lapwing Close off it towards the gill. Nothing joins the Coast Road
 road estate "Meadow Way" unadopted : -121,249.5 -90,251 -55,250 -20,247 15,244 40,245
@@ -228,7 +228,7 @@ place pub "The Ship Launch" -150,-610
 place green "Bank Top Gardens" -278,-645
 place amusements "Coronation Amusements" 130,-500
 place pier "Skelby Pier" 230,-520
-place spire "The Millennium Spire" 183,-440
+place spire "The Vertical Pier" 183,-440
 place camp "The Green" -40,-40
 place green "Back Green" -34,-156
 place shops "Whinney Garth Shops" -125,40

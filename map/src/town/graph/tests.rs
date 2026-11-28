@@ -410,45 +410,45 @@ const TILES: &[(&str, f32, f32)] = &[
 /// which layers changed and why in the commit message, not here.
 const GOLDEN: &[(&str, &str, u64)] = &[
     ("start", "ground",
-        0xc64f51f50b3f31cd),
+        0x8d34085c634a4011),
     ("start", "carriageway",
-        0x330d7959467764f0),
+        0xc110bb5467000ffc),
     ("start", "pavements",
-        0x75c2b1176561831b),
+        0x5014c213aa3efce2),
     ("start", "furniture",
-        0x91f4ccc54ab2468e),
+        0x5771f454b32da6b0),
     ("start", "plots",
-        0xc8dbc6a098838355),
+        0xa663a4001faccecd),
     ("start", "far",
-        0xa3f99aad639f962b),
+        0x88b5b35a1d57fab3),
     ("the green", "ground",
-        0x1320cf3376d4becc),
+        0x291203e87ad64eaf),
     ("the green", "carriageway",
-        0x46da9a60930dd214),
+        0xbfa4ab651cf16f3b),
     ("the green", "pavements",
-        0xd46aa9ad66eba727),
+        0x78f79778c5d48b25),
     ("the green", "furniture",
-        0xc358985f0f77eedb),
+        0x45842a5b21e6aec0),
     ("the green", "areas",
-        0x8545e8f8e40ee569),
+        0xffac592c505d7fa7),
     ("the green", "site camp",
-        0x9f4ab90b99550cfd),
+        0x6b922c83d953ad1d),
     ("the green", "far",
         0x7ad83b1494af0d34),
     ("high street", "ground",
-        0x68769fe2eea9bd42),
+        0x8105f28aab7b91ad),
     ("high street", "carriageway",
-        0x6795fbf6c859a2fb),
+        0xa2d295fe484dbb28),
     ("high street", "pavements",
-        0xdffe2d26a7f8826e),
+        0xffd6aa32bb0f913a),
     ("high street", "furniture",
-        0xb055c60a72bae7ba),
+        0x1791197647e4c804),
     ("high street", "site pub",
-        0xb6bb962d6595307c),
+        0x9e3f13ae519c31ee),
     ("high street", "far",
         0x01ae456d858948e9),
     ("staithe bank terraces", "ground",
-        0x9729cd73092e1e9a),
+        0xbcc09fe1ad85dafb),
     ("staithe bank terraces", "carriageway",
         0x7a761fe258fa538e),
     ("staithe bank terraces", "pavements",
@@ -456,11 +456,11 @@ const GOLDEN: &[(&str, &str, u64)] = &[
     ("staithe bank terraces", "furniture",
         0xeeb43383c2d4aa14),
     ("staithe bank terraces", "plots",
-        0x0c142ef1646434e7),
+        0xe17165c8acbb4b60),
     ("staithe bank terraces", "site pub",
         0x17e4abf499444e27),
     ("staithe bank terraces", "far",
-        0x5819195340976159),
+        0x5a5c4abc3eee7491),
     ("the heights", "ground",
         0x1e741da870ac9547),
     ("the heights", "carriageway",
@@ -488,7 +488,7 @@ const GOLDEN: &[(&str, &str, u64)] = &[
     ("bypass bridge", "pavements",
         0xe2347a11791e3311),
     ("bypass bridge", "furniture",
-        0xe9e184c6de950376),
+        0x4ea28667964515a4),
     ("bypass bridge", "structures",
         0xc3c6508a2e832262),
     ("bypass bridge", "country",
@@ -510,7 +510,7 @@ const GOLDEN: &[(&str, &str, u64)] = &[
     ("howe top", "far",
         0x5441a958f1a17445),
     ("blea rigg mine", "ground",
-        0x40694a7bac4d2fba),
+        0x0534458670e7f932),
     ("blea rigg mine", "carriageway",
         0xdca7ca5d39243938),
     ("blea rigg mine", "pavements",
@@ -538,9 +538,9 @@ const GOLDEN: &[(&str, &str, u64)] = &[
     ("raven gill lane deer track", "far",
         0x221cd9238e233c9e),
     ("the quarry crag", "ground",
-        0x89ee91897ee45d31),
+        0xb25425ff8de5cf35),
     ("the quarry crag", "country",
-        0xd1f68b949a7df9b4),
+        0x5d0b1885a855286e),
     ("the quarry crag", "far",
         0x253520ae0aefd0c2),
     ("the quarry crag east", "ground",
@@ -552,15 +552,15 @@ const GOLDEN: &[(&str, &str, u64)] = &[
     ("the quarry crag east", "far",
         0x8651435c970d5878),
     ("the quarry summit", "ground",
-        0xa7743865a2b73523),
+        0x317d68ee9d617c57),
     ("the quarry summit", "carriageway",
-        0x907d1f6a2cd70db4),
+        0x3cb22f339ee56d5a),
     ("the quarry summit", "pavements",
-        0x2cd04aca4bc0158d),
+        0x97177e3b7f4ae9a9),
     ("the quarry summit", "country",
-        0x23264ae0151ed841),
+        0xf1a84d22d228968d),
     ("the quarry summit", "site trig",
-        0x3937da05e3f928f4),
+        0x04e5f10ea27dc5a9),
     ("the quarry summit", "far",
         0x5441a958f1a17445),
     ("the quarry scree", "ground",
@@ -1492,8 +1492,7 @@ fn no_field_hedge_on_the_railway_or_in_a_farmstead() {
 /// centimetre, wherever what is drawn has no step within 15 cm (by a kerb or at a seam either
 /// height will do) and is no bridge's deck over the ground. And at the points on tarmac or
 /// cobbles with nothing laid over them, the height a vehicle is put at (`footing`'s `Asker::Wheel`) is the
-/// same top, but where two roads are laid one over the other far apart (`WHEELS_OFF`; the
-/// roads are driven along in `wheels::wheels_stand_on_the_roads_as_they_are_drawn`).
+/// same top (the roads are driven along in `wheels::wheels_stand_on_the_roads_as_they_are_drawn`).
 #[test]
 fn feet_stand_on_the_roads_as_they_are_drawn() {
     use crate::grid::{cell_of, road_x, road_z, CELL};
@@ -1537,8 +1536,8 @@ fn feet_stand_on_the_roads_as_they_are_drawn() {
     let mut kinds: BTreeMap<&str, (usize, usize, f32, [f32; 2])> = BTreeMap::new();
     let mut tiles = 0;
     let mut misses = vec![];
-    // wheels: (points, within a centimetre, where two roads lie far apart, the worst and where)
-    let mut wheels = (0usize, 0usize, 0usize, 0.0f32, [0.0f32; 2]);
+    // wheels: (points, within a centimetre, the worst and where)
+    let mut wheels = (0usize, 0usize, 0.0f32, [0.0f32; 2]);
     for cj in c0.1..=c1.1 {
         built.retain(|k, _| k.1 >= cj - 1);
         for ci in c0.0..=c1.0 {
@@ -1623,10 +1622,8 @@ fn feet_stand_on_the_roads_as_they_are_drawn() {
                         wheels.0 += 1;
                         if off.abs() < 0.01 {
                             wheels.1 += 1;
-                        } else if super::wheels_off(x, z).abs() > super::WHEELS_OFF - 0.01 {
-                            wheels.2 += 1;
-                        } else if off.abs() > wheels.3.abs() {
-                            (wheels.3, wheels.4) = (off, [x, z]);
+                        } else if off.abs() > wheels.2.abs() {
+                            (wheels.2, wheels.3) = (off, [x, z]);
                         }
                     }
                     let off = footing::at(x, z, Asker::Feet, Hint::NONE).y - drawn;
@@ -1655,9 +1652,9 @@ fn feet_stand_on_the_roads_as_they_are_drawn() {
     assert!((all - good) * 10_000 < all, "{} of {all} points stood off what is drawn: {:?}", all - good, &misses[..misses.len().min(20)]);
     let far: Vec<_> = misses.iter().filter(|m| m.1.abs() > 0.02).collect();
     assert!(far.is_empty(), "stood more than 2 cm off what is drawn: {:?}", &far[..far.len().min(20)]);
-    println!("wheels: {} of {} points of carriageway within a centimetre, {} where two roads lie far apart; the worst other stood {:+.3} off it at {:.2}, {:.2}", wheels.1, wheels.0, wheels.2, wheels.3, wheels.4[0], wheels.4[1]);
-    assert!(wheels.0 > 100_000 && (wheels.0 - wheels.1 - wheels.2) * 10_000 < wheels.0 && wheels.2 * 500 < wheels.0, "wheels: {wheels:?}");
-    assert!(wheels.3.abs() < 0.02, "a vehicle stood {:+.3} off the carriageway drawn at {:.2}, {:.2}", wheels.3, wheels.4[0], wheels.4[1]);
+    println!("wheels: {} of {} points of carriageway within a centimetre; the worst other stood {:+.3} off it at {:.2}, {:.2}", wheels.1, wheels.0, wheels.2, wheels.3[0], wheels.3[1]);
+    assert!(wheels.0 > 100_000 && (wheels.0 - wheels.1) * 10_000 < wheels.0, "wheels: {wheels:?}");
+    assert!(wheels.2.abs() < 0.02, "a vehicle stood {:+.3} off the carriageway drawn at {:.2}, {:.2}", wheels.2, wheels.3[0], wheels.3[1]);
     // and no junction lays anything further from its middle than `road_top` looks for it
     let r = super::JUNCTION_REACH;
     let out: Vec<u32> = (0..n.nodes.len() as u32)

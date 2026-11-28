@@ -1,4 +1,4 @@
-# The building site's dumper is a vehicle (core/src/plant.rs, core/src/sim/dumper.rs, harness/docs/plant.md; harness/tasks/building-site.md NB8). Inside Duck Pond Meadow's gate one is put down on Meadow Way and looked at from four sides; another is parked along the road, F gets him up on it, and he drives it east along Meadow Way at its 15 mph to the turning head, tips the skip there with T, brings it down, turns it round on its back wheels and comes back; down off it again.
+# The building site's dumper is a vehicle (core/src/plant.rs, core/src/sim/dumper.rs, harness/docs/plant.md; harness/tasks/building-site/ NB8). Inside Duck Pond Meadow's gate one is put down on Meadow Way and looked at from four sides; another is parked along the road, F gets him up on it, and he drives it east along Meadow Way at its 15 mph to the turning head, tips the skip there with T, brings it down, turns it round on its back wheels and comes back; down off it again.
 hud on
 time 13
 place duck pond

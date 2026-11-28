@@ -141,7 +141,7 @@ finds a key by its first mention, and the part list comes first.
 
 ## The building site's plant (`assets/plant.py`)
 
-Two machines of no real make for Duck Pond Meadow (`harness/tasks/building-site.md`, NB7), on the
+Two machines of no real make for Duck Pond Meadow (`harness/tasks/building-site/`, NB7), on the
 same kit (`carkit.CarKit.finish`) and the farm's pieces (`farm_parts.py`). No maker's name, badge,
 decal or livery, and nobody's colours: each is one faded colour all over, baked in (no `_paint`
 part, nothing tinted), site-worn and muddy. Bake each with `harness/remote.sh blender run

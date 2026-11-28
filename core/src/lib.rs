@@ -3,44 +3,47 @@
 //! the map crate `chore_map` (the plan, roads, world and town generators, procedural textures and
 //! meshes as plain data, and the description of what must be drawn, `gfx::Scene`).
 //! No engine types: vectors are `nalgebra`.
+//!
+//! The modules are in alphabetical order (the order of `mod` lines means nothing): a new one
+//! goes in its place in the alphabet, not at the end.
 pub mod act;
 pub mod animals;
 pub mod app;
 mod beasts;
 pub mod boxing;
 pub mod bus;
+/// The busker's tune, heard near him in the market place.
+mod busker;
+mod clocks;
 pub mod crowd;
 /// The time of day moving on by itself (`App::day`).
 pub mod daytime;
 mod dev;
 pub mod driven;
-mod feature;
+mod eggs;
 pub mod face;
 mod farmyard;
+mod feature;
 pub mod fight;
+pub mod fx;
 pub mod gang;
 /// A pub's beer garden and the match on its outdoor screen.
 mod garden;
 pub mod gesture;
-pub mod fx;
 pub mod jobs;
 pub mod js;
 mod json;
 mod plant;
 pub mod prejudice;
 mod radio;
-/// The busker's tune, heard near him in the market place.
-mod busker;
-mod clocks;
-mod eggs;
 pub mod ragdoll;
 pub mod record;
 pub mod render;
 pub mod ride;
 /// The scramblers: motocross bikes left about, and the lads riding them on the estates' recs.
 pub mod scramblers;
-pub mod sim;
 pub mod signals;
+pub mod sim;
 /// The building site's people and its hours: workmen, the sales negotiator, the night watchman.
 mod site;
 pub mod stealth;

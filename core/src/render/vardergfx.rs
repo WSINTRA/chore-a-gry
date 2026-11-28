@@ -196,3 +196,125 @@ impl VarderGfx {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::varder::{FOOT_DOWN, OPEN};
+
+    const DT: f32 = 1.0 / 60.0;
+
+    /// The renderer, the camera a few paces from the foot of the varder's steps.
+    fn at_the_varder() -> (Sim, Scene, Render, Home) {
+        let home = crate::varder::home().expect("The Green has his varder");
+        let mut sim = Sim::new(20282);
+        let (x, z) = home.plan(FOOT_DOWN + 5.0, 0.0);
+        sim.cam.pos = v3(x, home.gy + 1.7, z);
+        sim.cam.target = home.at(0.0, 0.0, 1.5);
+        let mut scene = Scene::new();
+        let r = Render::new(&mut scene);
+        (sim, scene, r, home)
+    }
+
+    /// The lamp's light spilling out this frame: (power, height over the ground, the length of
+    /// its direction) of each.
+    fn spills(scene: &Scene, home: &Home) -> Vec<(f32, f32, f32)> {
+        let lamp = |l: &&Light| matches!(l.kind, LightKind::Spill) && l.color == LIT && (l.pos.x - home.ox).hypot(l.pos.z - home.oz) < 4.0;
+        scene.lights.iter().filter(lamp).map(|l| (l.power, l.pos.y - home.gy, l.dir.norm())).collect()
+    }
+
+    /// The leaves turn about their hinges by what the story says, never past wide open nor
+    /// inwards whatever it says, the one the mirror of the other.
+    #[test]
+    fn the_doors_turn_within_their_hinges() {
+        let (mut sim, mut scene, mut r, home) = at_the_varder();
+        // (shut, they meet in the middle of the doorway)
+        assert!(LEAF_W <= HINGE_Y && HINGE_Y - LEAF_W < 0.03);
+        for door in [0.0, 0.4, 1.0, OPEN, -1.0, 9.0, 0.0] {
+            r.varder_show.door = door;
+            r.sync(&mut scene, &mut sim, DT);
+            let b = r.varder.built.as_ref().expect("built near the camera");
+            let at = |h: H| {
+                let n = scene.get(h).expect("a leaf");
+                (n.pos, n.rot)
+            };
+            let ((lp, lr), (rp, rr)) = (at(b.leaves[0]), at(b.leaves[1]));
+            let want = door.clamp(0.0, OPEN);
+            assert!((lr.angle() - want).abs() < 1e-4 && (rr.angle() - want).abs() < 1e-4, "asked {door}: the leaves at {} and {}", lr.angle(), rr.angle());
+            assert!((lr * rr).angle() < 1e-4, "asked {door}: the leaves do not mirror each other");
+            assert!(lr.axis().is_none_or(|a| a.y.abs() > 0.999), "asked {door}: the hinge is not upright");
+            // hung either side of the middle, at one height
+            assert!((lp.x - rp.x).abs() < 1e-4 && (lp.y - rp.y).abs() < 1e-4 && ((lp.z + rp.z) * 0.5 - home.oz).abs() < 1e-4);
+            assert!(((lp.z - rp.z).abs() - 2.0 * HINGE_Y).abs() < 1e-4);
+        }
+    }
+
+    /// The lamp comes up over a moment and goes out over one: its glass glows and its light
+    /// spills from the back window, and from the doors while they are to, only while it is lit.
+    #[test]
+    fn the_lamp_comes_up_and_goes_out() {
+        let (mut sim, mut scene, mut r, home) = at_the_varder();
+        r.sync(&mut scene, &mut sim, DT);
+        let glows = r.varder.built.as_ref().unwrap().glows;
+        let lit = |scene: &Scene| glows.map(|g| scene.get(g).unwrap().visible);
+        assert_eq!((r.varder.lamp, lit(&scene), spills(&scene, &home).len()), (0.0, [false; 3], 0), "dark until it is lit");
+        r.varder_show.lamp = true;
+        let mut last = 0.0;
+        for _ in 0..60 {
+            r.sync(&mut scene, &mut sim, DT);
+            let k = r.varder.lamp;
+            assert!((0.0..=1.0).contains(&k) && k >= last && k - last <= LAMP_RATE * DT + 1e-5, "the lamp from {last} to {k}");
+            assert_eq!(lit(&scene), [k > 0.5; 3]);
+            for (power, up, dir) in spills(&scene, &home) {
+                assert!(power.is_finite() && power > 0.0 && power <= 0.55 && up > 1.5 && (dir - 1.0).abs() < 1e-4, "a spill of {power} at {up} m, its direction {dir} long");
+            }
+            last = k;
+        }
+        assert!((last - 1.0).abs() < 1e-5 && spills(&scene, &home).len() == 2, "lit: out of the back window and the doors' glass");
+        // (the doors open: nothing from behind their glass)
+        r.varder_show.door = OPEN;
+        r.sync(&mut scene, &mut sim, DT);
+        assert_eq!(spills(&scene, &home).len(), 1);
+        r.varder_show.lamp = false;
+        for _ in 0..60 {
+            r.sync(&mut scene, &mut sim, DT);
+            assert!(r.varder.lamp <= last);
+            last = r.varder.lamp;
+        }
+        assert_eq!((last, lit(&scene), spills(&scene, &home).len()), (0.0, [false; 3], 0), "out");
+    }
+
+    /// Inside he is not drawn, and is again when he comes out; the marker stands over the foot
+    /// of the steps when the story wants it; far from the camera none of it is kept.
+    #[test]
+    fn he_is_hidden_inside_the_marker_shows_and_far_off_it_is_gone() {
+        let (mut sim, mut scene, mut r, home) = at_the_varder();
+        let root = r.player.root;
+        for hidden in [true, true, false, true, false] {
+            r.varder_show.hidden = hidden;
+            r.sync(&mut scene, &mut sim, DT);
+            assert_eq!(scene.get(root).unwrap().visible, !hidden);
+        }
+        let b = r.varder.built.as_ref().unwrap();
+        let (marker, leaves, frame) = (b.marker, b.leaves, b.frame);
+        assert!(!scene.get(marker).unwrap().visible, "no marker unasked");
+        let (x, z) = home.plan(FOOT_DOWN, 0.0);
+        r.varder_show.marker = Some((x, z));
+        for _ in 0..90 {
+            r.sync(&mut scene, &mut sim, DT);
+            let m = scene.get(marker).unwrap();
+            let over = m.pos.y - footing::at(x, z, Asker::Feet, Hint::NONE).y;
+            assert!(m.visible && (m.pos.x, m.pos.z) == (x, z) && (1.44 - 1e-4..=1.56 + 1e-4).contains(&over), "the marker {over} m over the foot of the steps");
+        }
+        r.varder_show.marker = None;
+        r.sync(&mut scene, &mut sim, DT);
+        assert!(!scene.get(marker).unwrap().visible);
+        // far off: taken away, and built again when he is back
+        sim.cam.pos.x += NEAR.1 + 50.0;
+        r.sync(&mut scene, &mut sim, DT);
+        assert!(r.varder.built.is_none() && [frame, leaves[0], leaves[1], marker].iter().all(|h| scene.get(*h).is_none()));
+        sim.cam.pos.x -= NEAR.1 + 50.0;
+        r.sync(&mut scene, &mut sim, DT);
+        assert!(r.varder.built.is_some());
+    }
+}

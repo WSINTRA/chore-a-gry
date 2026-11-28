@@ -4,6 +4,7 @@ use crate::sun::sun_at;
 use super::*;
 
 mod feel;
+mod handback;
 mod mirror;
 mod tiles;
 mod told;
@@ -323,11 +324,11 @@ fn sorted_fields(line: &str) -> String {
 
 /// Everything the game tells the page and the harness (the snapshot without `fps`, the HUD,
 /// the panels, the radio, sounds, toasts, saves, the story's page), over a run that wakes
-/// every feature, hashed by channel (`told.rs`: a feature's snapshot fields, a group of the
-/// shell's, the HUD, a panel, audio, the story's page ...), one file each in
-/// `core/src/app/golden/`; App::new's calls count as the first frame's. A channel that differs
-/// names its first differing frame and field. To re-bless: run it with `TOLD_BLESS=1`, which
-/// rewrites the files, check only the channels meant to change did, and say why in the commit.
+/// every feature, by channel (`told.rs`: a feature's snapshot fields, a group of the shell's,
+/// the HUD, a panel, audio, the story's page ...), one file each in `core/src/app/golden/`, a
+/// line a field; App::new's calls count as the first frame's. A channel that differs names its
+/// first differing frame and field. To re-bless: run it with `TOLD_BLESS=1`, which rewrites the
+/// files, check only the fields meant to change did, and say why in the commit.
 #[test]
 fn what_the_page_is_told_is_as_it_was() {
     js::record(true);
@@ -382,36 +383,7 @@ fn what_the_page_is_told_is_as_it_was() {
     for want in ["panel radioList ", "panel radio {\"motor\":0,\"near\":0.", "panel job {", "panel fight {", "panel story {", "keyTable "] {
         assert!(lines.iter().any(|l| l.starts_with(want)), "nothing told as `{want}`");
     }
-    let tracks = told::tracks(&frames);
-    let bless = std::env::var("TOLD_BLESS").is_ok();
-    let mut wrong = vec![];
-    for (ch, t) in &tracks {
-        let path = format!("{}/{ch}.told", told::DIR);
-        let hash = format!("0x{:016x}", t.hash(FRAMES));
-        let was = std::fs::read_to_string(&path).unwrap_or_default();
-        let (head, old_dump) = was.split_once('\n').unwrap_or((&was, ""));
-        if head == hash {
-            continue;
-        }
-        if bless {
-            std::fs::create_dir_all(told::DIR).unwrap();
-            std::fs::write(&path, format!("{hash}\n{}", t.dump())).unwrap();
-            println!("told: re-blessed {ch}");
-        } else if was.is_empty() {
-            wrong.push(format!("{ch}: new, no golden/{ch}.told"));
-        } else {
-            wrong.push(format!("{ch}: {}", told::first_difference(old_dump, t, FRAMES)));
-        }
-    }
-    let on_disk = std::fs::read_dir(told::DIR).map_or(vec![], |d| d.filter_map(|e| e.ok()?.file_name().to_str()?.strip_suffix(".told").map(String::from)).collect::<Vec<_>>());
-    for ch in on_disk.iter().filter(|c| !tracks.contains_key(c.as_str())) {
-        if bless {
-            std::fs::remove_file(format!("{}/{ch}.told", told::DIR)).unwrap();
-            println!("told: removed {ch}");
-        } else {
-            wrong.push(format!("{ch}: told nothing this run"));
-        }
-    }
+    let wrong = told::against_goldens(&frames);
     assert!(wrong.is_empty(), "the page and the harness are told something else (TOLD_BLESS=1 re-blesses):\n  {}", wrong.join("\n  "));
 }
 

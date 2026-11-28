@@ -11,8 +11,13 @@ use crate::roads::signals::crossings;
 const TOL: f32 = 0.05;
 /// The most a vehicle's height may change in half a metre along a road, over what the road
 /// itself climbs in it. More is a step: a fall off the deck of a bridge into what it crosses,
-/// or through a road into the ground let down under it.
-const STEP_MAX: f32 = 0.15;
+/// through a road into the ground let down under it, or a lip where one road's surface ends
+/// over another's. (It was 0.15, with lips of up to 0.43 let by.)
+const STEP_MAX: f32 = 0.1;
+/// The most it may step where it goes off the edge of what the roads lay onto the ground
+/// beside (a sliver by the kerb at a roundabout's mouth, between the ring and the square end
+/// of a road's strip): the ground lies this far under the roads at the most there.
+const EDGE_MAX: f32 = 0.16;
 
 /// One thing a road is carried over or across: how many points of the drive were on it, and
 /// the worst a vehicle stood off what is drawn there.
@@ -62,20 +67,20 @@ fn places(v: &[Odd]) -> Vec<(P, usize, f32)> {
 ///   (`road_top`; on a bridge's span over a road or the railway, where the deck is not what is
 ///   stood on from below, the deck's own strip) to `TOL`, wherever what is drawn has no step
 ///   within 20 cm; under paving laid over the carriageway's edge (a corner's, the next road's)
-///   it is at the carriageway's level, a kerb under the paving;
+///   it is at the carriageway's level, a kerb under the paving, and so through a dual
+///   carriageway's reservation carried across a junction;
 /// - on a bridge's span it is up on the deck, to the corners of a deck that crosses skew;
 /// - its height changes by no more than `STEP_MAX` over what the road climbs from one half
 ///   metre to the next, and it leans no more than what is drawn slopes and a little.
 ///
-/// But for two kinds of place, each counted, listed and kept few. Where two roads are laid one
-/// over the other far apart in height (more than `WHEELS_OFF` from the ground graded between
-/// them: the bypass's slip roads, lanes along South Road a bank above it) a vehicle keeps
-/// within `WHEELS_OFF` of the smooth way between them, and may step by twice that where the
-/// one road's surface ends over the other's. And where the ground itself stands over the
-/// carriageway (at the end of the small bridge on Viaduct Road, where the ground is let down
-/// no further) it stands on the ground. A third is a step that is drawn: a lip in the
-/// carriageway where one road's surface ends over another's as they meet on a slope, which a
-/// vehicle goes up or down as it is drawn (never as much as twice `WHEELS_OFF`).
+/// But for one kind of place, counted, listed and kept few: where the ground itself stands
+/// over the carriageway (at the end of the small bridge on Viaduct Road, where the ground is
+/// let down no further) it stands on the ground, and may step onto it.
+///
+/// Nowhere else is there a step, drawn or not: roads that lie over each other are laid at one
+/// height (`ground::meet`; `roads_that_lie_over_each_other_are_at_one_height`), so no road's
+/// surface ends over another's with a lip. (There were 13 such lips of 0.17 to 0.43 m, and 26
+/// places where a vehicle was carried between two roads laid as much as 1.75 m apart.)
 ///
 /// Every level crossing, bridge over a road or the railway, viaduct and small bridge over a
 /// beck is among the points, each driven over on all five lines.
@@ -93,7 +98,7 @@ fn wheels_stand_on_the_roads_as_they_are_drawn() {
     let mut off_it: Vec<Odd> = vec![];
     let mut steps: Vec<Odd> = vec![];
     let mut lips: Vec<Odd> = vec![];
-    let mut apart: Vec<Odd> = vec![];
+    let mut off_edge: Vec<Odd> = vec![];
     let mut under_ground: Vec<Odd> = vec![];
     let mut leant: Vec<Odd> = vec![];
     let mut down: Vec<(P, u32, f32)> = vec![];
@@ -144,7 +149,9 @@ fn wheels_stand_on_the_roads_as_they_are_drawn() {
                         if ((y - w) - (prof - wp)).abs() > STEP_MAX {
                             let flat = |q: P| laid(n, q[0], q[1], true);
                             let lip = drawn.zip(wd).is_some_and(|(d, wd)| ((d - wd) - (y - w)).abs() < 0.06) || (span.is_none() && flat(q).zip(flat(wq)).is_some_and(|(d, wd)| ((d - wd) - (y - w)).abs() < 0.06));
-                            if lip { &mut lips } else { &mut steps }.push((y - w, q, e, o, fwd));
+                            // (off the edge of what is laid, or back on to it)
+                            let edge = span.is_none() && (drawn.is_none() != wd.is_none());
+                            if edge { &mut off_edge } else if lip { &mut lips } else { &mut steps }.push((y - w, q, e, o, fwd));
                         }
                     }
                     was = Some((y, prof, drawn, q));
@@ -158,10 +165,6 @@ fn wheels_stand_on_the_roads_as_they_are_drawn() {
                         continue;
                     };
                     let off = y - drawn;
-                    if span.is_none() && wheels_off(q[0], q[1]).abs() > WHEELS_OFF {
-                        apart.push((off, q, e, o, fwd));
-                        continue;
-                    }
                     if span.is_none() && footing::at(q[0], q[1], Asker::Body, Hint::NONE).y > drawn + TOL {
                         under_ground.push((off, q, e, o, fwd));
                         continue;
@@ -169,7 +172,7 @@ fn wheels_stand_on_the_roads_as_they_are_drawn() {
                     if off.abs() > TOL {
                         // paving laid over the carriageway here: the vehicle a kerb under it
                         let flat = laid(n, q[0], q[1], true).unwrap_or(drawn);
-                        if span.is_none() && drawn - flat > 0.02 && drawn - flat < crate::world::PAVE_Y + 0.005 && y > flat - 0.005 && off < TOL {
+                        if span.is_none() && drawn - flat > 0.02 && drawn - flat < nodes::RESERVATION + SKIN + 0.005 && y > flat - 0.005 && off < TOL {
                             paved_over += 1;
                             continue;
                         }
@@ -226,11 +229,7 @@ fn wheels_stand_on_the_roads_as_they_are_drawn() {
         assert!(on_crossing[k].points > 50, "the level crossing at {:.0}, {:.0} not driven over", x.at[0], x.at[1]);
     }
     assert!(gr.decks.len() >= 4 && gr.spans.len() >= 10 && crossings().len() >= 3, "{} decks, {} bridges over becks, {} level crossings", gr.decks.len(), gr.spans.len(), crossings().len());
-    let (apart_at, ground_at) = (places(&apart), places(&under_ground));
-    println!("{} points in {} places where two roads are laid one over the other far apart:", apart.len(), apart_at.len());
-    for pl in &apart_at {
-        println!("  {:.0}, {:.0} ({}): {} points, the worst {:+.2} off what is drawn on top", pl.0[0], pl.0[1], name(pl.0), pl.1, pl.2);
-    }
+    let ground_at = places(&under_ground);
     println!("{} points in {} places where the ground stands over the carriageway:", under_ground.len(), ground_at.len());
     for pl in &ground_at {
         println!("  {:.0}, {:.0} ({}): {} points, the ground {:+.2} over it", pl.0[0], pl.0[1], name(pl.0), pl.1, pl.2);
@@ -242,9 +241,8 @@ fn wheels_stand_on_the_roads_as_they_are_drawn() {
     };
     assert!(down.is_empty(), "{} points on a bridge's span where the vehicle is not on its deck: {:?}", down.len(), &down[..down.len().min(10)]);
     assert!(off_it.is_empty(), "{} points stood more than {TOL} m off the carriageway drawn: {:#?}", off_it.len(), show(&off_it));
-    // a step only where one of two roads far apart ends over the other, or the ground stands
-    // over the road, and no more than the two roads may be off the way between them
-    let odd: Vec<P> = apart.iter().chain(&under_ground).map(|o| o.1).collect();
+    // a step only where the ground stands over the road, and no lip drawn anywhere
+    let odd: Vec<P> = under_ground.iter().map(|o| o.1).collect();
     let (by_them, alone): (Vec<Odd>, Vec<Odd>) = steps.iter().partition(|s| odd.iter().any(|q| dist(*q, s.1) < 8.0));
     println!("{} steps in {} of those places, the biggest {:.2} m", by_them.len(), places(&by_them).len(), by_them.iter().map(|s| s.0.abs()).fold(0.0, f32::max));
     for pl in places(&by_them) {
@@ -254,15 +252,19 @@ fn wheels_stand_on_the_roads_as_they_are_drawn() {
     for pl in places(&lips) {
         println!("  {:.0}, {:.0} ({}): {} steps, the biggest {:+.2}", pl.0[0], pl.0[1], name(pl.0), pl.1, pl.2);
     }
+    println!("{} steps in {} places off the edge of what the roads lay, the biggest {:.2} m", off_edge.len(), places(&off_edge).len(), off_edge.iter().map(|s| s.0.abs()).fold(0.0, f32::max));
+    for pl in places(&off_edge) {
+        println!("  {:.0}, {:.0} ({}): {} steps, the biggest {:+.2}", pl.0[0], pl.0[1], name(pl.0), pl.1, pl.2);
+    }
+    assert!(off_edge.iter().all(|s| s.0.abs() < EDGE_MAX) && places(&off_edge).len() <= 6, "{} steps off the edge of what the roads lay: {:#?}", off_edge.len(), show(&off_edge));
     assert!(alone.is_empty(), "{} steps of more than {STEP_MAX} m in half a metre of road: {:#?}", alone.len(), show(&alone));
-    assert!(lips.iter().all(|s| s.0.abs() < 2.0 * WHEELS_OFF) && places(&lips).len() <= 14, "{} lips: {:#?}", lips.len(), show(&lips));
-    let big: Vec<Odd> = by_them.iter().copied().filter(|s| s.0.abs() > 2.0 * WHEELS_OFF + STEP_MAX).collect();
-    assert!(big.is_empty(), "{} steps of more than {} m where two roads lie over each other: {:#?}", big.len(), 2.0 * WHEELS_OFF + STEP_MAX, show(&big));
+    assert!(lips.is_empty(), "{} lips drawn in a carriageway: {:#?}", lips.len(), show(&lips));
+    let big: Vec<Odd> = by_them.iter().copied().filter(|s| s.0.abs() > 0.6 + STEP_MAX).collect();
+    assert!(big.is_empty(), "{} steps of more than {} m where the ground stands over the road: {:#?}", big.len(), 0.6 + STEP_MAX, show(&big));
     // (leant across a lip or a step, as far as the vehicle is long, is leant as drawn)
-    let leant: Vec<Odd> = leant.into_iter().filter(|l| !odd.iter().any(|q| dist(*q, l.1) < 8.0) && !lips.iter().chain(&steps).any(|s| dist(s.1, l.1) < 4.0)).collect();
+    let leant: Vec<Odd> = leant.into_iter().filter(|l| !odd.iter().any(|q| dist(*q, l.1) < 8.0) && !lips.iter().chain(&steps).chain(&off_edge).any(|s| dist(s.1, l.1) < 4.0)).collect();
     assert!(leant.is_empty(), "{} points where a vehicle leans more than what is drawn slopes: {:#?}", leant.len(), show(&leant));
     // (the odd places are few, and no more than they were when this was written)
-    assert!(apart.len() < 5_300 && apart_at.len() <= 28, "{} points in {} places where two roads lie far apart", apart.len(), apart_at.len());
     assert!(under_ground.len() < 200 && ground_at.len() <= 3, "{} points in {} places under the ground", under_ground.len(), ground_at.len());
     assert!(points > 4_000_000 && bare * 1000 < points && uneven * 1000 < points && paved_over * 500 < points, "{points} points, {bare} with no road laid, {uneven} by a kerb or a seam, {paved_over} under paving");
 }
@@ -311,4 +313,189 @@ fn a_bridges_deck_reaches_its_corners() {
         seen += 1;
     }
     assert!(seen >= 3, "{seen} bridges");
+}
+
+/// Every pair of roads whose carriageways lie over each other, and how far apart in height
+/// they are laid there (`Ground::profile`): (points more than 5 cm apart, the worst, where, how
+/// far along each). Along the strips of each road, a point every metre on its middle and by
+/// each kerb, against every other road whose strips' carriageway the point is on. Not where
+/// either is on a bridge over the other.
+fn overlaps(n: &Net, gr: &ground::Ground) -> Vec<((u32, u32), (usize, f32, P, f32, f32))> {
+    let mut pairs: std::collections::BTreeMap<(u32, u32), (usize, f32, P, f32, f32)> = Default::default();
+    // the junction a point of an edge is in, short of its strip
+    let zone = |ed: &roads::Edge, s: f32| if s < ed.ta { Some(ed.a) } else if s > ed.len - ed.tb { Some(ed.b) } else { None };
+    for (e, ed) in n.edges.iter().enumerate() {
+        let e = e as u32;
+        if ed.class == Class::Path {
+            continue;
+        }
+        let mut s = 0.0;
+        while s <= ed.len {
+            let (p, d) = ed.at(s);
+            for o in [-(ed.class.half() - 0.2), 0.0, ed.class.half() - 0.2] {
+                let q = add(p, mul(left(d), o));
+                if gr.on_span(e, s) || gr.under_deck(e, s, q) {
+                    continue;
+                }
+                let y = gr.profile(n, e, s);
+                let mut near: Vec<(u32, f32, f32)> = vec![];
+                n.segs_near(q[0], q[1], 16.0, |f, k| {
+                    if f == e {
+                        return;
+                    }
+                    let fd = &n.edges[f as usize];
+                    let (dd, t) = crate::roads::seg_dist(q, fd.pts[k as usize], fd.pts[k as usize + 1]);
+                    let sf = fd.cum[k as usize] + (fd.cum[k as usize + 1] - fd.cum[k as usize]) * t;
+                    let past = (k == 0 && t <= 0.0) || (k as usize + 2 == fd.pts.len() && t >= 1.0);
+                    if past || fd.class == Class::Path || dd >= fd.class.half() {
+                        return;
+                    }
+                    match near.iter_mut().find(|v| v.0 == f) {
+                        Some(v) if dd < v.1 => *v = (f, dd, sf),
+                        Some(_) => {}
+                        None => near.push((f, dd, sf)),
+                    }
+                });
+                for (f, _, sf) in near {
+                    let fd = &n.edges[f as usize];
+                    if gr.on_span(f, sf) || gr.under_deck(f, sf, q) {
+                        continue;
+                    }
+                    // (not inside a junction: the surface there is the junction's own, from
+                    // its middle to each road's end, and neither road's line; the roads are
+                    // driven through it in `wheels_stand_on_the_roads_as_they_are_drawn`)
+                    if zone(ed, s).is_some() || zone(fd, sf).is_some() {
+                        continue;
+                    }
+                    let diff = y - gr.profile(n, f, sf);
+                    let v = pairs.entry((e.min(f), e.max(f))).or_insert((0, 0.0, q, s, sf));
+                    if diff.abs() > 0.05 {
+                        v.0 += 1;
+                    }
+                    if diff.abs() > v.1.abs() {
+                        *v = (v.0, if e < f { diff } else { -diff }, q, if e < f { s } else { sf }, if e < f { sf } else { s });
+                    }
+                }
+            }
+            s += 1.0;
+        }
+    }
+    let mut v: Vec<_> = pairs.into_iter().collect();
+    v.sort_by(|a, b| b.1 .1.abs().total_cmp(&a.1 .1.abs()));
+    v
+}
+
+/// How far apart in height two roads may be laid where their carriageways lie over each other.
+/// Each is level across, so two that cross at an angle on a slope cannot agree to the
+/// millimetre over the whole of what they share.
+const MEET: f32 = 0.1;
+
+/// Roads that join are laid at one height: wherever the carriageways of two roads lie over each
+/// other (`overlaps`: two that leave a junction at a narrow angle, one that runs along beside
+/// another) the two are within `MEET` of each other. (They were as much as 1.5 m apart, at 12 pairs of roads by their
+/// strips alone: the track drawn along South Road a bank above it, the bypass's slip roads.)
+/// And round every corner of every junction the kerb from the one road's end to the next's is
+/// no wall: it climbs no more than 1 in 3.
+#[test]
+fn roads_that_lie_over_each_other_are_at_one_height() {
+    let n = roads::net();
+    let gr = ground::ground();
+    let all = overlaps(n, gr);
+    let show = |v: &((u32, u32), (usize, f32, P, f32, f32))| {
+        let ((e, f), (k, diff, q, s, sf)) = *v;
+        let (a, b) = (&n.edges[e as usize], &n.edges[f as usize]);
+        format!("{diff:+.2} at {:.0}, {:.0} ({k} points over 5 cm): {} ({:?}, {s:.0} m along its {:.0}) and {} ({:?}, {sf:.0} m along its {:.0})", q[0], q[1], n.name(e), a.class, a.len, n.name(f), b.class, b.len)
+    };
+    println!("{} pairs of roads lie over each other; the furthest apart:", all.len());
+    for v in all.iter().take(12) {
+        println!("  {}", show(v));
+    }
+    let apart: Vec<String> = all.iter().filter(|v| v.1 .1.abs() > MEET).map(show).collect();
+    assert!(all.len() > 40, "{} pairs", all.len());
+    assert!(apart.is_empty(), "{} pairs of roads are laid more than {MEET} m apart where one lies over the other: {apart:#?}", apart.len());
+    // the corners: from each road's end to the next's, by the length of the kerb between
+    let mut steep: Vec<(f32, String)> = vec![];
+    let mut corners = 0;
+    for (ni, nd) in n.nodes.iter().enumerate() {
+        let rim = n.junction_rim(ni as u32);
+        const PER: usize = 1 + roads::KERB_ARC + 3;
+        if nd.r > 0.0 || rim.is_empty() || rim.len() != nd.out.len() * PER {
+            continue;
+        }
+        let ends: Vec<f32> = nd.out.iter().map(|&(e, at_b)| { let ed = &n.edges[e as usize]; gr.profile(n, e, if at_b { ed.len - ed.tb } else { ed.ta }) }).collect();
+        for k in 0..ends.len() {
+            let kerb = &rim[k * PER + 1..(k + 1) * PER];
+            let len = roads::cumlen(kerb).last().copied().unwrap_or(0.0);
+            let rise = (ends[(k + 1) % ends.len()] - ends[k]).abs();
+            corners += 1;
+            // (a kerb of no length: the two ends are one point, or the roads run on into each other)
+            if len > 0.5 && rise / len > 1.0 / 3.0 {
+                steep.push((rise / len, format!("{rise:.2} m in {len:.1} m of kerb at {:.0}, {:.0} between {} and {}", nd.x, nd.z, n.name(nd.out[k].0), n.name(nd.out[(k + 1) % ends.len()].0))));
+            }
+        }
+    }
+    steep.sort_by(|a, b| b.0.total_cmp(&a.0));
+    println!("{corners} corners, {} of them steeper than 1 in 3: {:#?}", steep.len(), steep.iter().take(20).map(|s| &s.1).collect::<Vec<_>>());
+    assert!(corners > 1_000 && steep.is_empty(), "{corners} corners, {} with a kerb steeper than 1 in 3", steep.len());
+}
+
+/// Prints everything the roads lay over each of the points in `AT` (`x,z;x,z`) and 0.5 m either
+/// side of it east and south: each junction's triangles there and each road's strip.
+#[test]
+#[ignore]
+fn laid_at() {
+    let n = roads::net();
+    let gr = ground::ground();
+    for p in std::env::var("AT").unwrap_or_default().split(';').filter(|s| !s.is_empty()) {
+        let v: Vec<f32> = p.split(',').filter_map(|v| v.trim().parse().ok()).collect();
+        let [x0, z0] = v[..] else { continue };
+        for (dx, dz) in [(0.0, 0.0), (-0.5, 0.0), (0.5, 0.0), (0.0, -0.5), (0.0, 0.5)] {
+            let (x, z) = (x0 + dx, z0 + dz);
+            println!("== {x:.1},{z:.1}: wheels {:?}, feet {:?}, ground {:.2}", laid(n, x, z, true), laid(n, x, z, false), ground_y(x, z));
+            for ni in n.nodes_in(x - JUNCTION_REACH, z - JUNCTION_REACH, x + JUNCTION_REACH, z + JUNCTION_REACH) {
+                let t = junction_tops(ni);
+                for (k, [a, b, c]) in t.tris.iter().enumerate() {
+                    let det = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z);
+                    let s = ((x - a.x) * (c.z - a.z) - (c.x - a.x) * (z - a.z)) / det;
+                    let u = ((b.x - a.x) * (z - a.z) - (x - a.x) * (b.z - a.z)) / det;
+                    if s >= -1e-4 && u >= -1e-4 && s + u <= 1.0 + 1e-4 {
+                        println!("    node {ni}: {:.2} (kerb {:?}) in ({:.1},{:.1},{:.2}) ({:.1},{:.1},{:.2}) ({:.1},{:.1},{:.2})", a.y + (b.y - a.y) * s + (c.y - a.y) * u, t.kerb[k], a.x, a.z, a.y, b.x, b.z, b.y, c.x, c.z, c.y);
+                    }
+                }
+            }
+            n.segs_near(x, z, 22.0, |e, k| {
+                let ed = &n.edges[e as usize];
+                let (d, t) = crate::roads::seg_dist([x, z], ed.pts[k as usize], ed.pts[k as usize + 1]);
+                if d < ed.class.corridor() + 1.0 {
+                    let s = ed.cum[k as usize] + (ed.cum[k as usize + 1] - ed.cum[k as usize]) * t;
+                    println!("    e{e} {} ({:?}): {d:.1} off at s {s:.1} (t {t:.2}), strip {:?}, profile {:.2}", n.name(e), ed.class, strip(n, e), gr.profile(n, e, s));
+                }
+            });
+        }
+    }
+}
+
+/// Prints the junctions near the points in `AT` (`x,z;x,z`): their roads, trims and heights.
+#[test]
+#[ignore]
+fn junctions_near() {
+    let n = roads::net();
+    let gr = ground::ground();
+    for p in std::env::var("AT").unwrap_or_default().split(';').filter(|s| !s.is_empty()) {
+        let v: Vec<f32> = p.split(',').filter_map(|v| v.trim().parse().ok()).collect();
+        let [x, z] = v[..] else { continue };
+        println!("== {x:.0},{z:.0}: laid {:?}, ground {:.2}", laid(n, x, z, true), ground_y(x, z));
+        for ni in n.nodes_in(x - 45.0, z - 45.0, x + 45.0, z + 45.0) {
+            let nd = &n.nodes[ni as usize];
+            println!("  node {ni} {:?} r {:.1} at {:.1},{:.1}: y {:.2}, mid {:.2}", nd.kind, nd.r, nd.x, nd.z, gr.node_y[ni as usize], gr.node_mid[ni as usize]);
+            for &(e, at_b) in &nd.out {
+                let ed = &n.edges[e as usize];
+                let (t, m) = if at_b { (ed.tb, ed.mb) } else { (ed.ta, ed.ma) };
+                let at = |s: f32| if at_b { ed.len - s } else { s };
+                let d = ed.at(at(t + 1.0)).1;
+                let d = if at_b { mul(d, -1.0) } else { d };
+                println!("    e{e} {} ({:?}{}{}) len {:.0}, trim {t:.1} mouth {m:.1}, leaves {:.0} deg; y at 0 {:.2}, trim {:.2}, +10 {:.2}, +20 {:.2}, +40 {:.2}, +80 {:.2}", n.name(e), ed.class, if ed.gen { " gen" } else { "" }, if ed.oneway { " oneway" } else { "" }, ed.len, d[1].atan2(d[0]).to_degrees(), gr.profile(n, e, at(0.0)), gr.profile(n, e, at(t)), gr.profile(n, e, at(t + 10.0)), gr.profile(n, e, at(t + 20.0)), gr.profile(n, e, at(t + 40.0)), gr.profile(n, e, at(t + 80.0)));
+            }
+        }
+    }
 }

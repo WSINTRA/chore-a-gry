@@ -1,5 +1,5 @@
 //! The building site's people and its hours (Duck Pond Meadow on Whinney Ings:
-//! `harness/tasks/building-site.md` NB9; the place itself is the map's, `town/newbuild.rs`).
+//! `harness/tasks/building-site/` NB9; the place itself is the map's, `town/newbuild.rs`).
 //!
 //! - **The works** are open from eight to five. Then a dozen workmen at most are about: one in
 //!   front of each house going up, four round the compound (`town::site_spots::workmen`). They

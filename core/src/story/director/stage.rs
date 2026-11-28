@@ -63,6 +63,9 @@ impl Director {
         sim.jobs.cob_away = self.st.flags.contains("cob.gone");
         sim.jobs.mare_away = self.st.flags.contains("mare.gone");
         self.unseen(sim);
+        // (the calendar turns at five whatever the story is doing: `days.rs`)
+        self.calendar(sim);
+        self.back_begin();
         self.dip_tick(sim, dt);
         if self.run.is_none() {
             if self.autostart {
@@ -86,6 +89,7 @@ impl Director {
                 l.t -= dt;
                 l.t > 0.0
             });
+            self.back_tick(sim, dt);
             self.score_clock(dt);
             // the fires he has lit, kept going (`act.rs`)
             self.kept_fires(sim, dt);
@@ -136,6 +140,7 @@ impl Director {
         }
         self.perform(sim);
         self.note_mouth(sim);
+        self.back_tick(sim, dt);
         self.labels.retain_mut(|l| {
             l.t -= dt;
             l.t > 0.0

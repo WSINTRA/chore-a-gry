@@ -47,6 +47,8 @@ pub(crate) use rngs::Rngs;
 pub(crate) mod pops;
 #[cfg(test)]
 mod traffic_tests;
+#[cfg(test)]
+mod lip_tests;
 
 // ---------------------------------------------------------------------------------------------
 // Data

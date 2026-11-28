@@ -14,7 +14,13 @@ simulation's, and none of it is saved (only "found once", in `fd=`). Scenario `e
 - **The bag of dust** (`eggs/genie.rs`): in the south-east corner of the Market Place, at the foot of
   the nearest wall (the brick gable there). F takes it
   and he is the Genie (`person_genie`) until he is flogged or nicked, or a cut scene or a
-  conversation takes him. The Genie gets into and onto no vehicle.
+  conversation takes him. The Genie gets into no car, onto no bike and up on no trap (F there is
+  refused: `Genie::refuses`); the farms' tractor and quad he does get up on, and a job can seat
+  him. Whenever he is steering anything himself, the heat is the most there is (5, `HEAT x5`) at
+  once and is not lost while he steers it (`genie::TOP_HEAT`; raised by `Sim::crime`, so not
+  where a scene or `dev noheat` has stood the police down). Up beside a trap's own driver, or
+  driven by one of the story's people, he is a passenger and it does not apply. Out of the seat
+  the heat is the ordinary heat again and is lost the ordinary way.
 - **The man by the yard** (`eggs/yardman.rs`, `person_yardman`): on the pavement by Hartwell's
   Yard. Walked up to (3.4 m, on foot) he says his line (`story/scenes/eggs.txt`, a `barks`
   scene), once a visit. As every line said in passing, it is said only while no story scene is

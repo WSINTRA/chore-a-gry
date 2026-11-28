@@ -1,4 +1,4 @@
-# The building site's plant (harness/tasks/building-site.md, NB7): a forward-tip site dumper and a
+# The building site's plant (harness/tasks/building-site/, NB7): a forward-tip site dumper and a
 # 360 tracked excavator, of no real make. No maker's name, badge, decal or livery anywhere, and
 # the paint is nobody's: the dumper a faded orange-red all over, the excavator a blue-grey, both
 # site-worn and muddy.

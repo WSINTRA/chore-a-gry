@@ -47,7 +47,7 @@ impl MaterialExtension for Wet {
 
 /// Set once and when the settings change: the wind's time is Bevy's own (`globals.time` in the
 /// shaders), since a material changed every frame is made again by Bevy every frame, with new
-/// uniform buffers and a new bind group (performance.md, PF19: six buffers a frame for the three
+/// uniform buffers and a new bind group (performance/, PF19: six buffers a frame for the three
 /// foliage materials).
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default, PartialEq)]
 pub struct Leaf {

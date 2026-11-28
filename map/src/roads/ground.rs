@@ -15,6 +15,8 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
+mod meet;
+
 /// Spacing of the height lattice.
 pub const STEP: f32 = 4.0;
 /// The squares of the lattice across the harbour's edge are drawn in this many by this many
@@ -33,9 +35,9 @@ pub struct Ground {
     pub(crate) ys: Vec<Vec<f32>>,
     /// Height of each junction.
     pub(crate) node_y: Vec<f32>,
-    /// Height of the middle of each junction's surface as it is drawn: a plain junction's is the
-    /// mean of its roads' heights where their strips begin (`town::graph::node_surface`), any
-    /// other's is `node_y`.
+    /// Height of the middle of each junction's surface as it is drawn (`meet::mid_y`): a plain
+    /// junction's is the mean of its most important roads' heights where their strips begin
+    /// (`town::graph::node_surface`), any other's is `node_y`.
     pub(crate) node_mid: Vec<f32>,
     /// Where a road is carried over another road or the railway.
     pub(crate) decks: Vec<Deck>,
@@ -504,6 +506,8 @@ impl Ground {
                 }
             }
         }
+        // roads that lie over each other, at one height (`meet`)
+        meet::settle(net, &mut ys, &node_y, &decks);
         // the stopping places: level at the mean of the land inside them
         let mut pitches = vec![];
         for (i, a) in net.layout.areas.iter().enumerate().filter(|a| a.1.kind == "pitch") {
@@ -537,20 +541,8 @@ impl Ground {
                 (i, [b0, b1, b2, b3])
             })
             .collect();
-        let node_mid = node_y.clone();
+        let node_mid = (0..net.nodes.len() as u32).map(|ni| meet::mid_y(net, &ys, &node_y, ni)).collect();
         let mut g = Ground { ys, node_y, node_mid, decks, wgrid, wlevel: vec![], wcut: vec![], wspeed: vec![], wturb: vec![], walong: vec![], pitches, vbox, spans: vec![], sgrid: HashMap::new(), fans: vec![], bridged: vec![] };
-        g.node_mid = net
-            .nodes
-            .iter()
-            .enumerate()
-            .map(|(ni, n)| {
-                let ends: Vec<f32> = n.out.iter().filter(|&&(e, _)| { let ed = &net.edges[e as usize]; ed.ta < ed.len - ed.tb }).map(|&(e, at_b)| {
-                    let ed = &net.edges[e as usize];
-                    g.strip_y(net, e, if at_b { ed.len - ed.tb } else { ed.ta })
-                }).collect();
-                if n.r > 0.0 || n.out.len() < 3 || ends.is_empty() { g.node_y[ni] } else { ends.iter().sum::<f32>() / ends.len() as f32 }
-            })
-            .collect();
         g.fans = (0..net.nodes.len() as u32).map(|ni| g.junction_fan(net, ni)).collect();
         (g.wlevel, g.wcut) = all_beck_levels(net, &g);
         (g.wspeed, g.wturb, g.walong) = beck_flows(net, &g);
@@ -630,13 +622,12 @@ impl Ground {
                 self.profile(net, e, if at_b { ed.len - ed.tb } else { ed.ta })
             })
             .collect();
-        let ys = (0..rim.len())
-            .map(|i| {
-                let (k, j) = (i / PER, i % PER);
-                let (ya, yb) = (ends[k], ends[(k + 1) % ends.len()]);
-                if j == 0 { ya } else { ya + (yb - ya) * smooth01((j - 1) as f32 / (PER - 2) as f32) }
-            })
-            .collect();
+        let mut ys = Vec::with_capacity(rim.len());
+        for k in 0..ends.len() {
+            let (ya, yb) = (ends[k], ends[(k + 1) % ends.len()]);
+            ys.push(ya);
+            ys.extend(kerb_ys(&rim[k * PER + 1..(k + 1) * PER], ya, yb));
+        }
         // each corner out past its kerb: how far its paving or verge goes, and the line it is
         // laid a skin over there (`node_surface`: paved a kerb up in town and on the bigger
         // roads, else grass 3 cm up)
@@ -1192,6 +1183,18 @@ impl Ground {
     }
 }
 
+/// The heights of the points of the kerb round a corner of a plain junction, from the one
+/// road's end at `ya` to the next's at `yb`: by how far along the kerb each is. (By their
+/// number, where a road too short to be cut back by the kerb's radius left the curve's points
+/// all in a heap at its end, the kerb climbed from the one height to the other in under a
+/// metre: a lip across the corner of Tide Row and Bank Top.)
+pub(crate) fn kerb_ys(kerb: &[P], ya: f32, yb: f32) -> Vec<f32> {
+    let cum = cumlen(kerb);
+    let len = cum.last().copied().unwrap_or(0.0).max(1e-4);
+    let m = kerb.len() - 1;
+    (0..=m).map(|i| if i == 0 { ya } else if i == m { yb } else { ya + (yb - ya) * smooth01(cum[i] / len) }).collect()
+}
+
 /// A plain junction's carriageway as it is drawn (`Ground::junction_fan`).
 pub(crate) struct Fan {
     c: P,
@@ -1358,8 +1361,15 @@ fn beck_spans(net: &Net, g: &Ground) -> Vec<BeckSpan> {
 /// begins at a roundabout or a turning head (`ta`, `len - tb`), which are level; at the middle of
 /// any other junction; and where those overlap (the road is all junction), at its two ends.
 fn ends(net: &Net, e: &Edge) -> (f32, f32) {
-    let level = |n: u32| net.nodes[n as usize].r > 0.0;
-    let (ta, tb) = (if level(e.a) { e.ta.max(0.0) } else { 0.0 }, e.len - if level(e.b) { e.tb.max(0.0) } else { 0.0 });
+    // (a roundabout: to its ring, where the road is cut back to; a turning head, which the
+    // road is not cut back from: to where the road's own strips stop, `head_cut`. Taken level
+    // only to the head's middle, a street that climbed into its head met it a step up, as
+    // much as 0.14 m across the whole road: Howe Drive, Linnet Close, Danby Close)
+    let level = |n: u32, t: f32| {
+        let nd = &net.nodes[n as usize];
+        if nd.kind == NodeKind::Head { head_cut(nd.r, e.class).min(e.len * 0.45) } else if nd.r > 0.0 { t.max(0.0) } else { 0.0 }
+    };
+    let (ta, tb) = (level(e.a, e.ta), e.len - level(e.b, e.tb));
     if tb - ta < 0.05 { (0.0, e.len) } else { (ta, tb) }
 }
 
@@ -1600,14 +1610,6 @@ pub(crate) fn height(x: f32, z: f32) -> f32 {
         return y;
     }
     land(x, z)
-}
-
-/// The ground at a point as it is graded to the roads (`Ground::graded_as`), before any of it
-/// is let down under them (`Ground::sink`) and not drawn straight between the points of the
-/// lattice: where two roads are laid over one another, the smooth way from the one to the
-/// other (`town::graph::wheel_top`).
-pub(crate) fn graded(x: f32, z: f32) -> f32 {
-    ground().graded_as(net(), x, z, [x, z])
 }
 
 /// The deck of a small bridge over a beck under a point, if it is on one (see `Ground::span_y`).

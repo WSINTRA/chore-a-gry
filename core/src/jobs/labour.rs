@@ -1,4 +1,4 @@
-//! A day's labouring on the building site (`JobKind::Labour`; `harness/tasks/building-site.md`
+//! A day's labouring on the building site (`JobKind::Labour`; `harness/tasks/building-site/`
 //! NB11): taken from the board at the site office (`site_board`), on one of the site's dumpers.
 //! Blocks are loaded on the site's road by the compound and run to three of the plots where
 //! the blockwork is going up, in any order, against the clock. The load is the skip's: a knock

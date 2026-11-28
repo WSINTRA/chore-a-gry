@@ -6,6 +6,7 @@
 3. window.hw bridge: js.rs extern fns vs keys defined on window.hw in executor-wasm/main.js.
 4. Key bits: js.rs K_* vs main.js hwTest.bits / key map.
 5. HUD string: '|' fields written by App::hud vs f[N] indexes read by main.js.
+6. Hub files per merge: how many of the shared hub files each of the last merges touched.
 
 Output: out/contracts.json, out/contracts.md
 """
@@ -13,10 +14,14 @@ import glob
 import json
 import os
 import re
+import sys
 
 from common import OUT, REPO, core_files, md_table, read
 from cohesion import functions
 from rustlex import match_brace, strip
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'metrics'))
+import hubs  # noqa: E402
 
 
 def command_arms():
@@ -117,28 +122,40 @@ def readme_fields():
 
 def page_snapshot_keys():
     """The snapshot keys the page adds to the core's (`hw.snapshot` in main.js): those of every
-    `<object>.state()` it spreads in, and its own `key: value` pairs there."""
+    `<object>.state()` it spreads in, and its own `key: value` pairs there. Stops the run on a
+    `snapshot()` or a `...x.state()` it cannot follow to its fields: left alone, the fields would
+    be reported as asserted but never produced (as 23 were before M21)."""
+    def stale(what):
+        raise SystemExit(f'contracts.py: {what}: the page moved and this check is stale; fix `page_snapshot_keys` in tools/maint/contracts.py')
+
     js = read('executor-wasm/main.js')
     m = re.search(r'^\s*snapshot\(\)\s*\{([^\n]*)', js, re.M)
-    line = m.group(1) if m else ''
+    if not m:
+        stale('no `snapshot() {` in executor-wasm/main.js')
+    line = m.group(1)
     keys = set(re.findall(r'\b([a-z]\w*): ', line))
-    for obj in re.findall(r'\.\.\.(\w+)\.state\(\)', line):
+    spread = re.findall(r'\.\.\.(\w+)\.state\(\)', line)
+    if len(spread) != line.count('.state()'):
+        stale(f'a `.state()` in main.js\'s snapshot() that is not `...name.state()`: {line.strip()[:120]}')
+    for obj in spread:
         # an object of main.js's own, or (since the page split into modules) one imported from
         # its own file: `import { gp } from './gamepad.js'` or `import * as dev from './dev.js'`
-        src = js
+        src, where = js, 'executor-wasm/main.js'
         imp = re.search(r'^import (?:\{[^}]*\b' + obj + r'\b[^}]*\}|\* as ' + obj + r') from \'\./([\w.]+)\'', js, re.M)
         if imp:
-            src = read('executor-wasm/' + imp.group(1))
+            where = 'executor-wasm/' + imp.group(1)
+            src = read(where)
         if imp and imp.group(0).startswith('import *'):
             body = src  # the module's exported state()
         else:
             o = re.search(r'^(?:export )?(?:const|let|var) ' + obj + r' = \{', src, re.M)
             if not o:
-                continue
+                stale(f'snapshot() spreads `...{obj}.state()`, and no object `{obj}` is defined in {where}')
             body = src[o.end() - 1:match_brace(src, o.end() - 1) + 1]
         st = re.search(r'^\s*(?:export function )?state\(\)\s*\{', body, re.M)
-        if st:
-            keys |= set(re.findall(r'\b([a-z]\w*): ', body[st.end() - 1:match_brace(body, st.end() - 1) + 1]))
+        if not st:
+            stale(f'snapshot() spreads `...{obj}.state()`, and no `state()` of `{obj}` is found in {where}')
+        keys |= set(re.findall(r'\b([a-z]\w*): ', body[st.end() - 1:match_brace(body, st.end() - 1) + 1]))
     return keys
 
 
@@ -238,6 +255,14 @@ def main():
            'unused_arms': sorted(arms - set(ops)), 'snapshot_keys': len(keys), 'asserted': len(used), 'asserted_missing': sorted(used - produced),
            'never_asserted': len(produced - used), 'undocumented_fields': sorted(produced - docf), 'bridge_missing': sorted(rb - jb), 'bridge_extra': sorted(jb - rb),
            'hud_fields': hud_n if hud_keyed else hud_n + 1, 'hud_idx': hud_idx, 'hud_keyed': hud_keyed}
+    # the shared hub files a merge has to touch: per merge, from git (tools/metrics/hubs.py)
+    rows = hubs.per_merge(REPO)
+    mean = sum(len(r[2]) for r in rows) / len(rows)
+    md += ['### Hub files per merge: the shared files a change has to be wired into', '',
+           md_table([(f'{m} {subj[:70]}', len(hs), told, ', '.join(os.path.basename(h) for h in hs)) for m, subj, hs, told in sorted(rows, key=lambda r: (-len(r[2]), -r[3]))],
+                    ['merge', f'hub files touched (of {len(hubs.HUBS)})', 'told channels', 'which']), '',
+           f'Mean: {mean:.1f} hub files per merge, over the last {len(rows)} merges into main.', '']
+    res['hubs_mean'], res['hubs_merges'] = mean, len(rows)
     json.dump(res, open(f'{OUT}/contracts.json', 'w'), indent=1)
     open(f'{OUT}/contracts.md', 'w').write('\n'.join(md) + '\n')
     print('\n'.join(md))
@@ -245,52 +270,3 @@ def main():
 
 if __name__ == '__main__':
     main()
-
-
-# ---------------------------------------------------------------- registration points
-HUBS = ['core/src/sim.rs', 'core/src/app.rs', 'core/src/render.rs', 'core/src/js.rs', 'core/src/lib.rs', 'core/src/story/director.rs',
-        'executor-wasm/main.js', 'harness/hw.mjs', 'harness/README.md']
-FEATURES = {'gang': r'\bgang', 'prejudice': r'\bprej', 'boxing': r'\bbox(ing)?\b|\bfists?\b|\bbout', 'moves': r'\bmoves?\b|stamina|\broll', 'fx': r'\bfx\b|ignite', 'story': r'\bstory\b', 'jobs': r'\bjobs?\b', 'radio': r'\bradio'}
-
-
-def code_only(h):
-    """A hub's text without comments (and, for Rust, without its tests): what wires a feature in."""
-    t = read(h)
-    if h.endswith('.rs'):
-        from rustlex import test_spans
-        s = strip(t)
-        lines = s.split('\n')
-        for a, b in test_spans(s):
-            for i in range(a - 1, b):
-                lines[i] = ''
-        return '\n'.join(lines)
-    if h.endswith('.js') or h.endswith('.mjs'):
-        return re.sub(r'//[^\n]*', '', t)
-    return t
-
-
-def registration(text=read):
-    rows = []
-    for f, pat in FEATURES.items():
-        hits = [h for h in HUBS if re.search(pat, text(h), re.I)]
-        rows.append((f, len(hits), ', '.join(os.path.basename(h) for h in hits)))
-    return rows
-
-
-if __name__ == '__main__':
-    rows = registration()
-    md = ['', '### Registration points: shared hub files a gameplay feature has to be wired into', '',
-          md_table(rows, ['feature', f'hub files touched (of {len(HUBS)})', 'which']), '',
-          f'Mean: {sum(r[1] for r in rows) / len(rows):.1f} hub files per feature.']
-    code = registration(code_only)
-    md += ['', 'Counting code only (no comments; for Rust no tests):', '',
-           md_table(code, ['feature', f'hub files touched (of {len(HUBS)})', 'which']), '',
-           f'Mean, code only: {sum(r[1] for r in code) / len(code):.1f} hub files per feature.']
-    open(f'{OUT}/contracts.md', 'a').write('\n'.join(md) + '\n')
-    d = json.load(open(f'{OUT}/contracts.json'))
-    d['registration'] = rows
-    d['registration_mean'] = sum(r[1] for r in rows) / len(rows)
-    d['registration_code'] = code
-    d['registration_code_mean'] = sum(r[1] for r in code) / len(code)
-    json.dump(d, open(f'{OUT}/contracts.json', 'w'), indent=1)
-    print('\n'.join(md))

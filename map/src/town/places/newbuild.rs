@@ -1,5 +1,5 @@
 //! A volume builder's estate going up on its `newbuild` area (Duck Pond Meadow, Harker
-//! Properties', on Whinney Ings: `harness/tasks/building-site.md`). A name on its area, as the
+//! Properties', on Whinney Ings: `harness/tasks/building-site/`). A name on its area, as the
 //! fair and the atching-place are: the place stands at the gate, the area is the site, and its
 //! estate roads are `unadopted` roads of the network.
 //!
