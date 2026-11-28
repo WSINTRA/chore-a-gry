@@ -9,6 +9,8 @@ pub mod app;
 mod beasts;
 pub mod boxing;
 pub mod bus;
+/// Switches to compare a change to how something moves with how it moved before (`rule`).
+mod compare;
 pub mod crowd;
 /// The time of day moving on by itself (`App::day`).
 pub mod daytime;

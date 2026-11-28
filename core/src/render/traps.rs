@@ -174,7 +174,7 @@ impl Render {
         let pts = if c.unhitched {
             g.horse_points.clone()
         } else {
-            let anim = HorseAnim { x: hx, z: hz, heading: horse_h, speed: c.fwd().abs(), stride: c.stride, t: time, harness: true, turn: c.yaw_rate, feed: false };
+            let anim = HorseAnim { x: hx, z: hz, heading: horse_h, speed: c.fwd().abs(), stride: c.stride, stride_m: crate::sim::horse_stride(c.fwd()), t: time, harness: true, turn: c.yaw_rate, feed: false };
             animate_horse(scene, &mut g.horse, &anim, dt)
         };
         g.horse_points = pts.clone();
@@ -249,7 +249,7 @@ impl Render {
             }
             let g = self.horses.get_mut(&h.id).unwrap();
             scene.node(g.rig.root).set_visibility(true);
-            let anim = HorseAnim { x: h.x, z: h.z, heading: h.h, speed: h.speed, stride: h.stride, t: self.time, harness: false, turn: 0.0, feed: h.feed.is_some() && h.speed < 0.15 };
+            let anim = HorseAnim { x: h.x, z: h.z, heading: h.h, speed: h.speed, stride: h.stride, stride_m: crate::sim::horse_stride(h.speed), t: self.time, harness: false, turn: 0.0, feed: h.feed.is_some() && h.speed < 0.15 };
             animate_horse(scene, g, &anim, dt);
         }
         let gone: Vec<u32> = self.horses.keys().filter(|k| !seen.contains(k)).copied().collect();

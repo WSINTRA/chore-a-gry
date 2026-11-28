@@ -107,7 +107,7 @@ pub const SNAPSHOT_KEYS: &[&str] = &[
     // App::blend_snapshot: the snap measure of the posing (`render/blend.rs`, harness/docs/blend.md)
     // App::animq_snapshot: the movement-quality probe (`render/animq.rs`, harness/docs/animq.md)
     "aq",
-    "snap_max", "snap_joint", "snap_over", "snap_frames", "snap_now", "snap_npc", "snap_npc_joint", "snap_npc_over", "blends", "blend_cause", "blend_held", "blend_on", "drawn_off", "drawn_turn", "screen_edge",
+    "snap_max", "snap_joint", "snap_over", "snap_frames", "snap_now", "snap_npc", "snap_npc_joint", "snap_npc_over", "blends", "blend_cause", "blend_held", "blend_on", "drawn_off", "drawn_turn", "screen_edge", "rules_off",
     // Sim::animals_snapshot
     "bus_dist", "bus_wait", "bus_stop", "on_trap", "gait", "wind", "bolting", "car_broken", "boarding", "traps", "trap_dist", "horses", "horses_loose", "horse_dist", "horses_near", "trap_pops", "course", "course_runs", "course_gap", "hare_out", "dog_kmh", "riding", "ride_ai", "ride_m", "ride_hold", "ride_last", "ride_bark", "rides", "sheep", "sheep_dist", "sheep_walking", "sheep_alert", "sheep_off",
 ];
@@ -160,8 +160,8 @@ impl App {
     fn blend_snapshot(&self) -> String {
         let (p, n) = (&self.render.snap, &self.render.snap_npc);
         format!(
-            ",\"snap_max\":{:.1},\"snap_joint\":\"{}\",\"snap_over\":{},\"snap_frames\":{},\"snap_now\":{:.1},\"snap_npc\":{:.1},\"snap_npc_joint\":\"{}\",\"snap_npc_over\":{},\"blends\":{},\"blend_cause\":\"{}\",\"blend_held\":{},\"blend_on\":{},\"drawn_off\":{:.3},\"drawn_turn\":{:.1},\"screen_edge\":{:.2}",
-            p.worst, p.joint, p.over, p.frames, p.now, n.worst, n.joint, n.over, self.render.player_blends().0, self.render.player_blends().1, self.render.player_blends().2, render::blend::on(), self.render.drift.off, self.render.drift.turn, self.render.drift.edge
+            ",\"snap_max\":{:.1},\"snap_joint\":\"{}\",\"snap_over\":{},\"snap_frames\":{},\"snap_now\":{:.1},\"snap_npc\":{:.1},\"snap_npc_joint\":\"{}\",\"snap_npc_over\":{},\"blends\":{},\"blend_cause\":\"{}\",\"blend_held\":{},\"blend_on\":{},\"drawn_off\":{:.3},\"drawn_turn\":{:.1},\"screen_edge\":{:.2},\"rules_off\":\"{}\"",
+            p.worst, p.joint, p.over, p.frames, p.now, n.worst, n.joint, n.over, self.render.player_blends().0, self.render.player_blends().1, self.render.player_blends().2, render::blend::on(), self.render.drift.off, self.render.drift.turn, self.render.drift.edge, crate::compare::off_names()
         )
     }
 

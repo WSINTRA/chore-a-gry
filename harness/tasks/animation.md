@@ -111,6 +111,17 @@ One pipeline, each stage in one obvious place under `core/src/render/pose/`:
   treatment as the feet (AN7) on `beasts::animate_horse`, which already knows each hoof's
   point. Files: `beasts.rs`. Measure: `hoof_slide_cm_per_step` at most 3, `hoof_sink_cm` at
   most 1.5. Size 4. Independent of the rest.
+  Done (`core/src/beasts/hooves.rs`, behind `rule plant`: `?plant=0` swings the legs as before).
+  A hoof that comes down is a point in the world until it lifts: the leg is turned to it from a
+  pivot that gives a little, on the ground that is drawn there (`Asker::Feet`: the pavement, not
+  the land under it, which is where the 5 cm of sink was); the stance is cut to what the leg can
+  reach of the stride (the swing takes the rest); a hoof leaves the ground straight up and comes
+  straight down onto its spot; out of reach after a change of pace it takes a step; a horse that
+  stops stands on the hooves that were down. `trap-traffic` at a trot: `hoof_slide_cm_per_step`
+  17 to 22 (three runs) to 0.3 to 0.9, `hoof_sink_cm` 4.9 to 6.5 to 0; `ride-along`, with its
+  stops and starts, 19 to 24 to 1.8. Loose horses are posed by the same code. What to look at
+  in play: the trot's stance is shorter than it was (a third of the stride, not 0.44: the legs
+  are no longer than they are) and a stopped horse is not stood square.
 
 ## The locomotion model (in order: each builds on the one before)
 

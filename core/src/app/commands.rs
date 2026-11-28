@@ -157,6 +157,7 @@ pub(crate) const COMMANDS: &[&str] = &[
     "place",
     "placecam",
     "ride",
+    "rule",
     "seed",
     "sheep",
     "show",
@@ -209,6 +210,13 @@ impl App {
             "animq" => crate::render::animq::set(g(0, 0.0) > 0.5),
             // `blend 0|1`: the pose blending off or on (harness/docs/blend.md; the page's `?blend=0`)
             "blend" => render::blend::set_on(g(0, 1.0) > 0.5),
+            // `rule <name> 0|1`: a change to how something moves off (as it moved before) or on
+            // (harness/docs/blend.md; the page's `?<name>=0`)
+            "rule" => {
+                if !crate::compare::set_named(word, g(0, 1.0) > 0.5) {
+                    js::error(&format!("rule: no rule \"{word}\""));
+                }
+            }
             // `snap reset`: the snap measure starts again (harness/docs/blend.md)
             "snap" => {
                 self.render.snap.reset();

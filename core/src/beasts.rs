@@ -12,6 +12,8 @@ use nalgebra::{Matrix4, UnitQuaternion};
 use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};
 
+pub(crate) mod hooves;
+
 pub(crate) type RigSurf = Vec<(String, Mesh, V3)>;
 
 pub(crate) fn rig_surf(models: &[Model]) -> RigSurf {
@@ -116,6 +118,8 @@ pub(crate) struct HorseGfx {
     sp: f32,
     gait: f32,
     pub(crate) scale: f32,
+    /// the hooves that are down, where they came down (`hooves.rs`)
+    hooves: hooves::Hooves,
 }
 
 /// What a horse is doing this frame.
@@ -126,6 +130,9 @@ pub(crate) struct HorseAnim {
     /// ground speed, m/s, and the stride count (`sim::horse_stride`)
     pub(crate) speed: f32,
     pub(crate) stride: f32,
+    /// how far it goes in a stride at this speed, metres (`sim::horse_stride`: what `stride`
+    /// is counted by)
+    pub(crate) stride_m: f32,
     pub(crate) t: f32,
     /// in the shafts: head carried up, never grazing
     pub(crate) harness: bool,
@@ -181,7 +188,7 @@ pub(crate) fn build_horse(scene: &mut Scene, coat: u8, marks: crate::coats::Mark
         let h = mesh_node(scene, s.clone(), true);
         scene.link(h, *body);
     }
-    HorseGfx { rig, seed: seed.rem_euclid(26.0), sp: 0.0, gait: 1.0, scale }
+    HorseGfx { rig, seed: seed.rem_euclid(26.0), sp: 0.0, gait: 1.0, scale, hooves: Default::default() }
 }
 
 const NECK_P: (f32, f32) = (0.70, 1.30);
@@ -231,71 +238,73 @@ pub(crate) fn animate_horse(scene: &mut Scene, g: &mut HorseGfx, a: &HorseAnim, 
     // ---- going: touchdown times of the near hind, near fore, off hind, off fore within a stride
     let td = [0.0, mix(0.25, 0.5, 0.22), mix(0.5, 0.5, 0.22), mix(0.75, 1.0, 0.45)];
     let duty = mix(0.62, 0.44, 0.34);
-    let amp = mix(0.36, 0.48, 0.58) * mv;
     let flex = mix(0.6, 1.05, 1.2) * mv;
     let knee_up = mix(0.06, 0.3, 0.24) * mv;
-    let slide = mix(0.06, 0.09, 0.10) * mv;
-    let legs = [("hl", false), ("fl", true), ("hr", false), ("fr", true)];
-    let mut low = f32::MAX;
-    let mut pose = [(0.0f32, 0.0f32, 0.0f32); 4];
-    for (i, (_, fore)) in legs.iter().enumerate() {
-        let f = (ph - td[i]).rem_euclid(1.0);
-        let (mut th, mut fl, sx);
-        if f < duty {
-            // on the ground: the hoof stays put and the body passes over it
-            let u = f / duty;
-            th = amp * (1.0 - 2.0 * u);
-            fl = if *fore { 0.0 } else { -0.05 * mv * (u * PI).sin() };
-            sx = slide * (1.0 - 2.0 * u);
-        } else {
-            // in the air: folds up as it leaves the ground and reaches forward to land
-            let s = (f - duty) / (1.0 - duty);
-            let e = s * s * (3.0 - 2.0 * s);
-            th = -amp + 2.0 * amp * e;
-            fl = -flex * (s.powf(0.72) * PI).sin();
-            if *fore {
-                th += knee_up * (s * PI).sin();
-            } else {
-                th += 0.12 * mv * (s * PI).sin();
-                fl *= 0.8;
-            }
-            sx = -slide + 2.0 * slide * e;
+    // standing habits: a foreleg stepped forward, a hind leg rested
+    let habit: [(f32, f32); 4] = std::array::from_fn(|i| match i {
+        1 | 3 => {
+            let k = if (i == 1) == (step_i == 0) { step } else { 0.0 } * still;
+            (0.32 * k, -0.75 * k)
         }
-        // standing habits
-        match i {
-            1 | 3 => {
-                let k = if (i == 1) == (step_i == 0) { step } else { 0.0 } * still;
-                th += 0.32 * k;
-                fl -= 0.75 * k;
-            }
-            2 => {
-                th += 0.16 * rest * still * graze;
-                fl -= 0.42 * rest * still * graze;
-            }
-            _ => {}
-        }
-        pose[i] = (th, fl, sx);
-        let y = if *fore { foot_y(0.90, (0.0, -0.40), (0.035, -0.50), th, fl) } else { foot_y(0.88, (-0.12, -0.33), (0.085, -0.55), th, fl) };
-        low = low.min(y);
-    }
-    // the body rides on the lowest hoof (not all the way: a little give in the pasterns), and
-    // lifts through the moment of suspension at the canter
+        2 => (0.16 * rest * still * graze, -0.42 * rest * still * graze),
+        _ => (0.0, 0.0),
+    });
+    // (lifted through the moment of suspension at the canter)
     let air = (((ph - 0.80) / 0.2).clamp(0.0, 1.0) * PI).sin();
-    let dy = -low.min(0.05) * 0.7 + wc * mv * 0.05 * air;
+    let lift = wc * mv * 0.05 * air;
     let rock = wc * mv * 0.055 * (TAU * (ph - 0.12)).sin();
-    let breath = 1.0 + 0.01 * (t * 1.7).sin() * still;
     let body_q = rot_z(rock) * rot_x(-0.03 * rest * still * graze);
+    let s = g.scale;
+    let (base, root_q) = stance(a.x, a.z, a.heading, HORSE_FORE * s, HORSE_HIND * s);
+    let (pose, dy) = if crate::compare::on(crate::compare::Rule::Plant) {
+        // hooves planted (`hooves.rs`): a hoof down stays where it came down
+        let stride = hooves::Stride { ph, td, duty, mv, flex, knee_up, reach: mix(0.36, 0.30, 0.30), slide: mix(0.12, 0.11, 0.12), len: a.stride_m / s, body: body_q, lift, habit, dt };
+        hooves::plant(&mut g.hooves, &stride, (base, root_q, s))
+    } else {
+        // as before there was any planting: the legs swung by the stride alone
+        let amp = mix(0.36, 0.48, 0.58) * mv;
+        let slide = mix(0.06, 0.09, 0.10) * mv;
+        let mut low = f32::MAX;
+        let pose: [hooves::LegPose; 4] = std::array::from_fn(|i| {
+            let leg = &hooves::LEGS[i];
+            let f = (ph - td[i]).rem_euclid(1.0);
+            let (mut th, mut fl, sx);
+            if f < duty {
+                // on the ground: the hoof stays put and the body passes over it
+                let u = f / duty;
+                th = amp * (1.0 - 2.0 * u);
+                fl = if leg.fore { 0.0 } else { -0.05 * mv * (u * PI).sin() };
+                sx = slide * (1.0 - 2.0 * u);
+            } else {
+                // in the air: folds up as it leaves the ground and reaches forward to land
+                let s = (f - duty) / (1.0 - duty);
+                let e = s * s * (3.0 - 2.0 * s);
+                th = -amp + 2.0 * amp * e;
+                fl = -flex * (s.powf(0.72) * PI).sin();
+                if leg.fore {
+                    th += knee_up * (s * PI).sin();
+                } else {
+                    th += 0.12 * mv * (s * PI).sin();
+                    fl *= 0.8;
+                }
+                sx = -slide + 2.0 * slide * e;
+            }
+            let p = hooves::LegPose::of(leg, th + habit[i].0, fl + habit[i].1, (sx, 0.0), 0.0);
+            low = low.min(p.sole.y);
+            p
+        });
+        // the body rides on the lowest hoof (not all the way: a little give in the pasterns)
+        (pose, -low.min(0.05) * 0.7 + lift)
+    };
+    let breath = 1.0 + 0.01 * (t * 1.7).sin() * still;
     if let Some(h) = g.rig.parts.get("body") {
         scene.node(*h).set_position(v3(0.0, dy, 0.0)).set_rotation(body_q).set_scale(v3(1.0, breath, breath));
     }
-    for (i, (name, fore)) in legs.iter().enumerate() {
-        let (th, fl, sx) = pose[i];
-        let (px, py, pz) = if *fore { (0.56, 0.90, 0.18) } else { (-0.64, 0.88, 0.20) };
-        let side = if name.ends_with('l') { -1.0 } else { 1.0 };
-        if let Some(h) = g.rig.parts.get(&format!("{name}_u")) {
-            scene.node(*h).set_position(v3(px + sx, py, side * pz)).set_rotation(rot_z(th));
+    for (leg, p) in hooves::LEGS.iter().zip(&pose) {
+        if let Some(h) = g.rig.parts.get(&format!("{}_u", leg.name)) {
+            scene.node(*h).set_position(p.at).set_rotation(p.turn);
         }
-        g.rig.turn(scene, &format!("{name}_l"), rot_z(fl));
+        g.rig.turn(scene, &format!("{}_l", leg.name), rot_z(p.bend));
     }
 
     // ---- neck and head: nods at the walk (twice a stride), steady at the trot, rocks at the canter
@@ -319,26 +328,14 @@ pub(crate) fn animate_horse(scene: &mut Scene, g: &mut HorseGfx, a: &HorseAnim, 
     let tail_go = rot_x(mix(0.10, 0.16, 0.12) * (2.0 * TAU * ph).sin()) * rot_z(-mix(0.06, 0.3, 0.55) + 0.06 * (TAU * ph).sin());
     g.rig.turn(scene, "tail", blend(tail_idle, tail_go, mv));
 
-    let s = g.scale;
-    let (base, root_q) = stance(a.x, a.z, a.heading, HORSE_FORE * s, HORSE_HIND * s);
     set(scene, g.rig.root, base, root_q);
     // where the bit rings and the pad terrets are, for the reins
     let world = |p: V3| base + root_q * ((v3(0.0, dy, 0.0) + body_q * p) * s);
     let neck_p = v3(NECK_P.0, NECK_P.1, 0.0);
     let to_poll = v3(POLL_P.0 - NECK_P.0, POLL_P.1 - NECK_P.1, 0.0);
     let bit = |sz: f32| world(neck_p + qn * (to_poll + qh * v3(0.38, -0.27, sz * 0.085)));
-    // and the hooves (`foot_y`, worked forward as well as up)
-    let hooves = std::array::from_fn(|i| {
-        let (name, fore) = legs[i];
-        let (th, fl, sx) = pose[i];
-        let (px, py, pz) = if fore { (0.56, 0.90, 0.18) } else { (-0.64, 0.88, 0.20) };
-        let (knee, foot) = if fore { ((0.0, -0.40), (0.035, -0.50)) } else { ((-0.12, -0.33), (0.085, -0.55)) };
-        let (s1, c1) = th.sin_cos();
-        let (s2, c2) = (th + fl).sin_cos();
-        let x = px + sx + knee.0 * c1 - knee.1 * s1 + foot.0 * c2 - foot.1 * s2;
-        let side = if name.ends_with('l') { -1.0 } else { 1.0 };
-        world(v3(x, foot_y(py, knee, foot, th, fl), side * pz))
-    });
+    // and the soles of the hooves
+    let hooves = pose.map(|p| world(p.sole));
     HorsePoints { bit: [bit(-1.0), bit(1.0)], terret: [world(v3(0.30, 1.63, -0.13)), world(v3(0.30, 1.63, 0.13))], hooves }
 }
 
@@ -888,8 +885,13 @@ mod tests {
                 let what = format!("speed {speed} harness {harness}");
                 for f in 0..(30.0 / DT) as usize {
                     let t = f as f32 * DT;
-                    stride += speed * DT / (1.7 + 0.3 * speed);
-                    let a = HorseAnim { x, z, heading: 0.7, speed, stride, t, harness, turn: 0.3 * (t * 0.5).sin(), feed: false };
+                    let len = 1.7 + 0.3 * speed;
+                    stride += speed * DT / len;
+                    // (going along as fast as its legs: back and forth over 60 m of the same ground)
+                    let d = (speed * t).rem_euclid(120.0);
+                    let (d, heading) = if d < 60.0 { (d, 0.7f32) } else { (120.0 - d, 0.7 + PI) };
+                    let (x, z) = (x + 0.7f32.sin() * d, z + 0.7f32.cos() * d);
+                    let a = HorseAnim { x, z, heading, speed, stride, stride_m: len, t, harness, turn: 0.3 * (t * 0.5).sin(), feed: false };
                     let pts = animate_horse(&mut scene, &mut g, &a, DT);
                     all_finite(&scene, &what);
                     for leg in ["fl", "fr", "hl", "hr"] {
@@ -902,17 +904,141 @@ mod tests {
                         let (_, ang) = hinge(&mut scene, &g.rig, part);
                         assert!(ang < 2.0, "{what} t {t}: {part} turned {ang}");
                     }
-                    let above: Vec<f32> = pts.hooves.iter().map(|h| h.y - ground_y(h.x, h.z)).collect();
+                    // (over what is drawn there: a pavement is a hand above the land)
+                    let above: Vec<f32> = pts.hooves.iter().map(|h| h.y - footing::at(h.x, h.z, Asker::Feet, Hint::NONE).y).collect();
                     assert!(pts.hooves.iter().chain(&pts.bit).chain(&pts.terret).all(|p| p.iter().all(|c| c.is_finite())), "{what}");
                     let low = above.iter().cloned().fold(f32::MAX, f32::min);
                     assert!(low > -0.06, "{what} t {t}: a hoof {low} m into the ground");
                     // (the canter has a moment of suspension, all four off the ground)
                     if t > 2.0 && speed > 0.0 {
-                        assert!(low < if speed > 6.3 { 0.12 } else { 0.06 },"{what} t {t}: no hoof on the ground (lowest {low} m up)");
+                        assert!(low < if speed > 6.3 { 0.15 } else { 0.06 },"{what} t {t}: no hoof on the ground (lowest {low} m up)");
                     }
                 }
             }
         }
+    }
+
+    /// A cob going straight over flat ground at a walk, a trot and a canter, by `plant`: how far
+    /// the worst hoof slides while it is down (metres a stance), how far the worst goes under the
+    /// ground, the highest the lowest hoof gets, and how far the body rises and falls.
+    fn going(speed: f32, plant: bool, dt: f32) -> (f32, f32, f32, f32) {
+        // (down: within this of the ground, metres)
+        const DOWN: f32 = 0.03;
+        let surf = rig_surf(crate::meshgen::horse_models());
+        let mut scene = Scene::new();
+        let mut g = build_horse(&mut scene, 0, crate::coats::Marks::NONE, &surf, 1.0, 5.0, None);
+        crate::compare::set(crate::compare::Rule::Plant, plant);
+        // (the sands below the Front: flat, as `app/tests/feel.rs` has them)
+        let (x0, z0, heading) = (205.0f32, -230.0f32, 0.0f32);
+        let len = crate::sim::horse_stride(speed);
+        let (mut stride, mut t, mut d) = (0.0f32, 0.0f32, 0.0f32);
+        let (mut slide, mut sink, mut up) = (0.0f32, 0.0f32, 0.0f32);
+        let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+        let mut down: [Option<(V3, f32)>; 4] = [None; 4];
+        let mut k = 0;
+        while t < 12.0 {
+            // (frames of uneven length, if asked: the pose is of the stride, not of the clock)
+            let step = if dt > 0.0 { dt } else { (1.0 / 60.0) * (0.7 + 0.9 * (crate::math::hash(k, 3, 0x51f1) as f32 / u32::MAX as f32)) };
+            k += 1;
+            t += step;
+            d += speed * step;
+            stride += speed * step / len;
+            let a = HorseAnim { x: x0 + heading.sin() * d, z: z0 + heading.cos() * d, heading, speed, stride, stride_m: len, t, harness: true, turn: 0.0, feed: false };
+            let pts = animate_horse(&mut scene, &mut g, &a, step);
+            let body = scene.node(g.rig.parts["body"]).pos.y;
+            if t < 3.0 {
+                continue;
+            }
+            (lo, hi) = (lo.min(body), hi.max(body));
+            let above: Vec<f32> = pts.hooves.iter().map(|h| h.y - footing::at(h.x, h.z, Asker::Feet, Hint::NONE).y).collect();
+            sink = sink.max(-above.iter().cloned().fold(f32::MAX, f32::min));
+            up = up.max(above.iter().cloned().fold(f32::MAX, f32::min));
+            for i in 0..4 {
+                // (down, as the movement-quality harness has it: near the ground and not swinging
+                // through, going forward faster than the horse does; its slide is added up while
+                // it is)
+                let still = down[i].map_or(true, |(was, _)| (pts.hooves[i].x - was.x).hypot(pts.hooves[i].z - was.z) < 1.15 * speed * step + 0.0015);
+                match (above[i] < DOWN && still, down[i]) {
+                    (true, Some((was, far))) => {
+                        let far = far + (pts.hooves[i].x - was.x).hypot(pts.hooves[i].z - was.z);
+                        slide = slide.max(far);
+                        down[i] = Some((pts.hooves[i], far));
+                    }
+                    (true, None) => down[i] = Some((pts.hooves[i], 0.0)),
+                    // (a frame in the air or on its way: the next one down begins a stance)
+                    (false, Some(_)) => down[i] = None,
+                    (false, None) => {}
+                }
+            }
+        }
+        crate::compare::set(crate::compare::Rule::Plant, true);
+        (slide, sink, up, hi - lo)
+    }
+
+    /// AN16: at a steady walk, trot and canter a hoof that is down stays where it came down (it
+    /// slid a fifth of a metre a step, swung by the stride alone: the second half of this test
+    /// holds that the switch gives that back), no hoof goes under the ground, there is a hoof
+    /// on the ground at the walk and the trot, and the body rises and falls no more than a hand;
+    /// with frames of even and of uneven length.
+    #[test]
+    fn a_hoof_that_is_down_stays_where_it_came_down() {
+        for dt in [1.0 / 60.0, 1.0 / 30.0, 0.0] {
+            for speed in [1.5f32, 3.0, 4.5, 5.6, 8.0] {
+                let (slide, sink, up, bob) = going(speed, true, dt);
+                assert!(slide < 0.03, "speed {speed} dt {dt}: a hoof slid {:.1} cm while down", slide * 100.0);
+                assert!(sink < 0.01, "speed {speed} dt {dt}: a hoof {:.1} cm under the ground", sink * 100.0);
+                assert!(up < if speed > 6.3 { 0.2 } else { 0.08 }, "speed {speed} dt {dt}: no hoof nearer the ground than {:.1} cm", up * 100.0);
+                assert!(bob < 0.09, "speed {speed} dt {dt}: the body rises and falls {:.1} cm", bob * 100.0);
+            }
+        }
+        let (slide, ..) = going(4.5, false, 1.0 / 60.0);
+        assert!(slide > 0.04, "with the planting off the trot slides as it did: {:.1} cm", slide * 100.0);
+    }
+
+    /// With the planting on, a horse that turns as it goes, speeds up through the paces and
+    /// stops keeps every joint finite and within what the leg can do, and its hooves out of
+    /// the ground; a hoof on the ground never jumps (out of reach it takes a step, lifted); and
+    /// stopped, its hooves do not move at all.
+    #[test]
+    fn planted_hooves_hold_through_a_turn_a_change_of_pace_and_a_stop() {
+        let surf = rig_surf(crate::meshgen::horse_models());
+        let mut scene = Scene::new();
+        let mut g = build_horse(&mut scene, 0, crate::coats::Marks::NONE, &surf, 1.0, 5.0, None);
+        let (mut x, mut z, mut heading, mut stride, mut worst) = (205.0f32, -230.0f32, 0.0f32, 0.0f32, 0.0f32);
+        let mut was: Option<[V3; 4]> = None;
+        for f in 0..(40.0 / DT) as usize {
+            let t = f as f32 * DT;
+            // up to a canter and down to a stand, twice, turning one way and then the other;
+            // then pulled up from a canter in three and a half seconds
+            let speed = (4.5 - 4.5 * (t * 0.31).cos()).max(0.0) * (1.0 - smooth(t, 31.0, 34.5));
+            // (it turns as it goes, not on the spot)
+            let turn = 0.5 * (t * 0.4).sin() * speed.min(1.0);
+            heading += turn * DT;
+            x += heading.sin() * speed * DT;
+            z += heading.cos() * speed * DT;
+            let len = crate::sim::horse_stride(speed);
+            stride += speed * DT / len;
+            let a = HorseAnim { x, z, heading, speed, stride, stride_m: len, t, harness: true, turn, feed: false };
+            let pts = animate_horse(&mut scene, &mut g, &a, DT);
+            all_finite(&scene, "planted");
+            for leg in ["fl", "fr", "hl", "hr"] {
+                let (th, _) = hinge(&mut scene, &g.rig, &format!("{leg}_u"));
+                let (fl, _) = hinge(&mut scene, &g.rig, &format!("{leg}_l"));
+                assert!(th.abs() < 1.0 && (-1.6..=1e-3).contains(&fl), "t {t}: {leg} swings {th}, bends {fl}");
+            }
+            worst = worst.max(pts.hooves.iter().map(|h| footing::at(h.x, h.z, Asker::Feet, Hint::NONE).y - h.y).fold(f32::MIN, f32::max));
+            if let Some(w) = was {
+                for i in 0..4 {
+                    let on = |p: V3| p.y - footing::at(p.x, p.z, Asker::Feet, Hint::NONE).y < 0.01;
+                    let went = (pts.hooves[i] - w[i]).norm();
+                    assert!(!(on(w[i]) && on(pts.hooves[i])) || went < 0.12, "t {t}: hoof {i} went {:.0} cm along the ground in a frame", went * 100.0);
+                    // (stood a second and more)
+                    assert!(t < 36.5 || went < 1e-4, "t {t}: stopped, hoof {i} moved {:.1} cm", went * 100.0);
+                }
+            }
+            was = Some(pts.hooves);
+        }
+        assert!(worst < 0.015, "a hoof {:.1} cm under the ground", worst * 100.0);
     }
 
     /// A ewe near by at every pace, grazing, looking up and watching somebody, and far off as one

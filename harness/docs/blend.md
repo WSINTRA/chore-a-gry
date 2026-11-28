@@ -30,6 +30,11 @@ blend is over (`people::feet_up`).
 `blend 0`) turns all of it off, to compare in play: every pose is then drawn as it is posed, as
 before there was any blending.
 
+Changes to how something moves that are not blends have a switch each, by name
+(`core/src/compare.rs`): `?plant=0` in the page's address, the dev menu's switch of that name or
+the command `rule plant 0` turns that one off, and it moves as it did before the change; the
+snapshot's `rules_off` lists the ones off.
+
 To compare two builds frame by frame (the player's joints, his root as drawn and as simulated,
 his feet and head, the camera, and the people near him, over standing, walking, running,
 circles, sharp turns, steps to the side, a jump, crouching), at the fixed step and with ragged
@@ -50,6 +55,7 @@ ragdoll's pose.
 | --- | --- |
 | `snap reset` | start the snap measure again (the `snap_*` fields, and `drawn_off`, `drawn_turn`, `screen_edge`) |
 | `blend 0\|1` | the pose blending off (every pose drawn as it is posed) or on again |
+| `rule <name> 0\|1` | a change to how something moves off (it moves as it did before the change) or on again: `plant` (a hoof that is down stays where it came down, `core/src/beasts/hooves.rs`) |
 
 ## Snapshot fields
 
@@ -61,7 +67,8 @@ thigh_l shin_l upper_l fore_l ... head`), `snap_over` (frames with a turn over 2
 blends the player's figure has started since the game began) and `blend_cause` (the joint that
 started the last: a joint's name, or `root_at` for where the root is), `blend_held` (joint-frames
 of the player's held to 22 degrees in a frame while a blend was under way), `blend_on` (false
-after `blend 0`); `drawn_off` (the furthest the player on foot has been drawn from where the
+after `blend 0`), `rules_off` (the names of the rules turned off by `rule`, with a space between:
+"" when none is); `drawn_off` (the furthest the player on foot has been drawn from where the
 simulation has him since `snap reset`, metres over the ground: 0 but for the hips going back
 in a crouch and a roll's turn), `drawn_turn` (the most his drawn heading has been off the
 simulation's, degrees), `screen_edge` (the furthest his head has been from the middle of the
