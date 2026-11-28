@@ -341,3 +341,57 @@ fn feel_record() {
         eprintln!("{mode}: {} frames written to {out}", frames.len());
     }
 }
+
+/// The follow camera, every frame, of walking, running, turning, jumping and stopping on the open
+/// sands and in a street, and of a hatchback and a trap driven off, round both ways, braked and
+/// left standing: to compare two builds with (the steady-state camera must not move when the
+/// camera's code is changed for something else: P68). `CAM_OUT=<folder> cargo test -p chore_core
+/// --release --lib camera_record -- --ignored` writes `foot-<where>-<mode>.csv` and
+/// `drive-<kind>-<where>-<mode>.csv` there: the eye, what it looks at, the field of view, and
+/// (driving) the camera's own yaw, pitch, distance and lift.
+#[test]
+#[ignore]
+fn camera_record() {
+    const JUMP: &[Seg] = &[Seg { name: "run-jump", secs: 3.0, keys: RUN, mouse: 0.0, taps: &[(js::K_SPACE, 1.2)], reset: true }, seg("land-stop", 1.0, 0, 0.0, false)];
+    const DRIVE: &[(&str, f32, u32)] = &[("off", 6.0, W), ("right", 3.0, W | js::K_D), ("left", 3.0, W | js::K_A), ("on", 4.0, W), ("brake", 2.5, js::K_S), ("stood", 2.0, 0)];
+    const WHERE: [(&str, &str); 2] = [("sands", OPEN), ("town", "-40 -30")];
+    let out = std::env::var("CAM_OUT").unwrap_or("/tmp/cam".into());
+    std::fs::create_dir_all(&out).unwrap();
+    let head = "seg,k,dt,px,py,pz,ex,ey,ez,tx,ty,tz,fov,yaw,pitch,dist,lift\n";
+    for mode in ["fixed", "real", "slow"] {
+        for (name, at) in WHERE {
+            let mut rows = head.to_string();
+            for f in play(mode, true, at, PLAIN, false).into_iter().chain(play(mode, true, at, JUMP, false)) {
+                writeln!(rows, "{},{},{:.5},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.5},,,,", f.seg, f.k, f.dt, f.at.x, f.at.y, f.at.z, f.cam.pos.x, f.cam.pos.y, f.cam.pos.z, f.cam.target.x, f.cam.target.y, f.cam.target.z, f.cam.fov).unwrap();
+            }
+            std::fs::write(format!("{out}/foot-{name}-{mode}.csv"), rows).unwrap();
+            for kind in ["hatch", "trap"] {
+                let mut a = App::new();
+                a.fixed_step = mode == "fixed";
+                let mut rng = crate::math::Rng(0x51f1_5eed);
+                for c in ["dev noheat 1", "dev god 1", "time 11", &format!("tp {at} 0"), "look 0 0.28", &format!("spawn {kind}"), "mount"] {
+                    a.command(c);
+                }
+                for _ in 0..60 {
+                    a.frame(step(mode, &mut rng));
+                }
+                let mut rows = head.to_string();
+                for (seg, secs, keys) in DRIVE {
+                    let (mut st, mut k) = (0.0f32, 0);
+                    while st < *secs {
+                        a.keys = *keys;
+                        let dt = step(mode, &mut rng);
+                        a.frame(dt);
+                        st += dt;
+                        let (p, c) = (&a.sim.player, &a.sim.cam);
+                        writeln!(rows, "{seg},{k},{dt:.5},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.5},{:.5},{:.5},{:.4},{:.4}", p.x, p.y, p.z, c.pos.x, c.pos.y, c.pos.z, c.target.x, c.target.y, c.target.z, c.fov, c.yaw, c.pitch, c.dist, c.lift).unwrap();
+                        k += 1;
+                    }
+                }
+                assert!(a.sim.player.car.is_some(), "{kind} at {name}: he is not driving");
+                std::fs::write(format!("{out}/drive-{kind}-{name}-{mode}.csv"), rows).unwrap();
+            }
+        }
+        eprintln!("{mode}: written to {out}");
+    }
+}

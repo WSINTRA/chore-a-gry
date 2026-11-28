@@ -112,7 +112,47 @@ impl Sim {
         cam.pos = pos;
         cam.target = target;
     }
+
+    /// The picture is handed back to the follow camera (a story action or a cut scene had it,
+    /// and he may have been turned or put somewhere meanwhile): it is at once where it would
+    /// settle, carrying nothing over of how far out or how high it last followed him, and if
+    /// that is not its own framing (`HAND_BACK_ROOM` clear behind him, no looking down from
+    /// higher for want of room) it is turned the least, either way round him, that gives it; if
+    /// nowhere does, to where it has most room. Judged by `update_camera` itself, so what counts
+    /// as room here is what the camera will have. In a vehicle it is left as it is.
+    pub(crate) fn camera_hand_back(&mut self) {
+        if self.player.car.is_some() {
+            return;
+        }
+        let yaw0 = self.cam.yaw;
+        // (the camera settled at a yaw: whether that is its own framing, and its room)
+        let settle = |s: &mut Sim, yaw: f32| -> (bool, f32) {
+            s.cam.yaw = wrap_angle(yaw);
+            s.cam.dist = 0.0;
+            s.cam.lift = 0.0;
+            s.update_camera(&Input::default(), 0.0);
+            (s.cam.lift == 0.0 && s.cam.dist >= HAND_BACK_ROOM, if s.cam.lift == 0.0 { s.cam.dist } else { 0.0 })
+        };
+        if settle(self, yaw0).0 {
+            return;
+        }
+        let mut best = (yaw0, -1.0f32);
+        for k in (1..=12).flat_map(|k| [k as f32, -(k as f32)]) {
+            let yaw = yaw0 + k * PI / 12.0;
+            let (ok, room) = settle(self, yaw);
+            if ok {
+                return;
+            }
+            if room > best.1 {
+                best = (yaw, room);
+            }
+        }
+        settle(self, best.0);
+    }
 }
+
+/// The room behind him, metres, with which the follow camera takes the picture back where it is.
+const HAND_BACK_ROOM: f32 = 3.0;
 
 /// How far a ray from `from` along `d` goes, up to `max`, before it comes within the lens's
 /// reach of the ground (`world::ground_y`, the ground that is drawn).
@@ -172,5 +212,62 @@ mod tests {
             }
         }
         assert_eq!(checked, 4 * 3 * 360);
+    }
+
+    /// Handed the picture back, the follow camera is at its own framing at once. In the open it
+    /// stays on the side of him it was, at its full distance, whatever distance and lift it
+    /// was left with. With his back to a shop's wall and the camera turned into the wall
+    /// (where, left to itself, it sits against his shoulder or looks down on him from
+    /// overhead) it is turned to where it has room: three metres or more behind him, not lifted,
+    /// in nothing solid. In a vehicle it is left alone.
+    #[test]
+    fn handed_the_picture_back_the_follow_camera_has_room() {
+        let mut s = Sim::new(5);
+        let dt = 1.0 / 60.0;
+        // in the open, on the sands
+        s.stand(205.0, -230.0, 0.0);
+        s.world.ensure(205.0, -230.0, 10_000);
+        for yaw in [0.0f32, 1.3, -2.4] {
+            (s.cam.yaw, s.cam.dist, s.cam.lift) = (yaw, 0.7, 1.2);
+            s.camera_hand_back();
+            assert!((s.cam.yaw - yaw).abs() < 1e-6 && (s.cam.dist - 5.2).abs() < 1e-3 && s.cam.lift == 0.0, "in the open at yaw {yaw}: yaw {:.2} dist {:.2} lift {:.2}", s.cam.yaw, s.cam.dist, s.cam.lift);
+            let was = (s.cam.pos, s.cam.target);
+            s.update_camera(&Input::default(), dt);
+            assert!((s.cam.pos - was.0).norm() < 1e-4 && (s.cam.target - was.1).norm() < 1e-4, "the camera moved on after the hand-back");
+        }
+        // a step from a shop's wall near the Post Office, the camera turned every way
+        s.stand(-496.0, -573.0, 0.0);
+        s.world.ensure(-496.0, -573.0, 10_000);
+        let wall = s.world.cells.values().flat_map(|c| c.obbs.iter()).filter(|o| o.hx > 4.0 && o.hz > 3.0 && o.h - ground_y(o.cx, o.cz) > 6.0).min_by(|a, b| (a.cx + 496.0).hypot(a.cz + 573.0).total_cmp(&(b.cx + 496.0).hypot(b.cz + 573.0))).map(|o| (o.cx + o.az * (o.hz + 0.45), o.cz - o.ax * (o.hz + 0.45))).unwrap();
+        s.stand(wall.0, wall.1, 0.0);
+        s.world.ensure(wall.0, wall.1, 10_000);
+        let (mut cramped, mut turned) = (0, 0);
+        for k in 0..24 {
+            let yaw = wrap_angle(k as f32 * PI / 12.0);
+            // (left to itself at this yaw)
+            (s.cam.yaw, s.cam.dist, s.cam.lift) = (yaw, 0.0, 0.0);
+            s.update_camera(&Input::default(), 0.0);
+            if s.cam.lift > 0.0 || s.cam.dist < HAND_BACK_ROOM {
+                cramped += 1;
+            }
+            (s.cam.yaw, s.cam.dist, s.cam.lift) = (yaw, 0.7, 1.2);
+            s.camera_hand_back();
+            assert!(s.cam.lift == 0.0 && s.cam.dist >= HAND_BACK_ROOM, "by the wall from yaw {k}: dist {:.2} lift {:.2}", s.cam.dist, s.cam.lift);
+            assert!(!s.world.solid_at(s.cam.pos, 0.12), "by the wall from yaw {k}: the camera is inside something");
+            if wrap_angle(s.cam.yaw - yaw).abs() > 1e-3 {
+                turned += 1;
+            }
+            s.update_camera(&Input::default(), dt);
+            assert!(s.cam.lift == 0.0 && s.cam.dist >= HAND_BACK_ROOM, "by the wall from yaw {k}: it did not stay there");
+        }
+        assert!(cramped >= 4 && turned == cramped, "{cramped} yaws cramped by the wall, {turned} turned");
+        // in a motor: left as it is
+        let (x, z) = (205.0, -230.0);
+        s.stand(x, z, 0.0);
+        s.spawn_car(CarKind::Hatch, x + 3.0, z, 0.0, 0);
+        s.mount_nearest();
+        (s.cam.yaw, s.cam.dist, s.cam.lift) = (1.0, 2.0, 0.3);
+        s.camera_hand_back();
+        assert_eq!((s.cam.yaw, s.cam.dist, s.cam.lift), (1.0, 2.0, 0.3));
     }
 }
