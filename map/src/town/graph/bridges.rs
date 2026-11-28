@@ -13,6 +13,7 @@ pub(super) fn bridges(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f3
         if d.viaduct || !inside(x0, z0, d.at) {
             continue;
         }
+        let bmax = d.clear + PARAPET_PAST;
         let ed = &n.edges[d.e as usize];
         let c = ed.class;
         let w = c.half() + c.verge();
@@ -33,7 +34,6 @@ pub(super) fn bridges(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f3
         };
         let lift = g.lift;
         let v = |p: P, y: f32| v3(p[0], y - lift, p[1]);
-        let bmax = d.clear + 1.0;
         let steps = ((2.0 * bmax / t0.abs()) / 3.0).ceil().max(2.0) as usize;
         let bs: Vec<f32> = (0..=steps).map(|k| -bmax + 2.0 * bmax * k as f32 / steps as f32).collect();
         for p in bs.windows(2) {
@@ -47,13 +47,17 @@ pub(super) fn bridges(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f3
             for side in [-1.0f32, 1.0] {
                 // the fascia, and the parapet on it
                 let ((pa, ya), (pb, yb)) = (pt(b0, side * w), pt(b1, side * w));
-                g.upright(T_PANEL, pa, pb, (ya - dd, yb - dd), (ya + 1.1, yb + 1.1));
-                let ((qa, _), (qb, _)) = (pt(b0, side * (w - 0.3)), pt(b1, side * (w - 0.3)));
-                g.upright(T_PANEL, qa, qb, (ya, yb), (ya + 1.1, yb + 1.1));
-                let top = [v(pa, ya + 1.1), v(pb, yb + 1.1), v(qb, yb + 1.1), v(qa, ya + 1.1)];
+                g.upright(T_PANEL, pa, pb, (ya - dd, yb - dd), (ya + PARAPET_H, yb + PARAPET_H));
+                let ((qa, _), (qb, _)) = (pt(b0, side * (w - PARAPET_W)), pt(b1, side * (w - PARAPET_W)));
+                g.upright(T_PANEL, qa, qb, (ya, yb), (ya + PARAPET_H, yb + PARAPET_H));
+                let top = [v(pa, ya + PARAPET_H), v(pb, yb + PARAPET_H), v(qb, yb + PARAPET_H), v(qa, ya + PARAPET_H)];
                 g.p.tex(T_CONCRETE).quad2(top, top.map(|c| (c.x / tu, c.z / tv)));
             }
         }
+        // nobody on foot on the deck walks through its parapets (`parapet_keep`; a vehicle up
+        // there is kept between them by `ground::deck_keep`)
+        let reach = [(-bmax, -w), (-bmax, w), (bmax, -w), (bmax, w)].iter().map(|(b, o)| dist(pt(*b, *o).0, d.at)).fold(0.0, f32::max) + 1.0;
+        g.c.keeps.push(Keep { x: d.at[0], z: d.at[1], r: reach, keep: parapet_keep });
         for end in [-1.0f32, 1.0] {
             let bk = end * d.clear;
             let ((a, ya), (b, yb)) = (pt(bk, -(w + 1.5)), pt(bk, w + 1.5));
@@ -92,6 +96,49 @@ pub(super) fn bridges(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f3
             }
         }
     }
+}
+
+/// A bridge's parapets: how high they stand over its deck, how thick they are (in from the
+/// deck's edge), and how far past the way kept clear below (`Deck::clear`) they run on at
+/// either end.
+const PARAPET_H: f32 = 1.1;
+const PARAPET_W: f32 = 0.3;
+const PARAPET_PAST: f32 = 1.0;
+
+/// Keeps whoever is on foot up on a bridge's deck (`feet`: as high as he can step, his feet
+/// and a step) out of its parapets, as they are drawn (`bridges`): pushed back to the side he
+/// is on, and told which way. They are no boxes of the tile's, since whoever is on the road or
+/// the line below walks under them: so neither is he kept who is under the deck, nor one who
+/// has jumped as high as their tops, nor what does not climb (minus infinity: a townsperson,
+/// who is never up on a deck).
+pub(in crate::town) fn parapet_keep(x: &mut f32, z: &mut f32, r: f32, feet: f32) -> Option<(f32, f32)> {
+    let (gr, n) = (ground::ground(), roads::net());
+    for d in gr.decks.iter().filter(|d| !d.viaduct) {
+        if dist(d.at, [*x, *z]) > d.half + 40.0 {
+            continue;
+        }
+        let ed = &n.edges[d.e as usize];
+        let w = ed.class.half() + ed.class.verge();
+        // (the parapets run from one side of the way below to the other, square to it)
+        if dot(sub([*x, *z], d.at), left(d.under_dir)).abs() > d.clear + PARAPET_PAST {
+            continue;
+        }
+        let Some(h) = n.nearest_where(*x, *z, w + 2.0 + r, |k, _| k == d.e) else { continue };
+        let deck = gr.profile(n, d.e, h.s);
+        if !(feet > deck - 1.0 && feet < deck + PARAPET_H) {
+            continue;
+        }
+        let (off, (inner, outer)) = (h.off.abs(), (w - PARAPET_W - r, w + r));
+        if off > inner && off < outer {
+            let to = if off < w - PARAPET_W * 0.5 { inner } else { outer };
+            let out = mul(left(ed.at(h.s).1), h.off.signum());
+            *x += out[0] * (to - off);
+            *z += out[1] * (to - off);
+            let s = if to == inner { -1.0 } else { 1.0 };
+            return Some((out[0] * s, out[1] * s));
+        }
+    }
+    None
 }
 
 /// The small bridges over the becks whose crossing is in the tile (`ground::BeckSpan`): under
@@ -160,6 +207,120 @@ pub(super) fn beck_bridges(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z
                 let q = [at(m, side * c, 0.0), at(m, side * out, 0.0), at(m, side * out, ph), at(m, side * c, ph)];
                 g.p.tex(T_STONE).quad2(q, [(0.0, 0.0), (0.1, 0.0), (0.1, 0.3), (0.0, 0.3)]);
                 g.p.tex(T_STONE).quad2([q[1], q[0], q[3], q[2]], [(0.1, 0.0), (0.0, 0.0), (0.0, 0.3), (0.1, 0.3)]);
+            }
+        }
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::footing::{self, Asker, Hint};
+    use crate::world::World;
+
+    /// Nobody on foot walks through a parapet. On every deck there is (a bridge over a road or
+    /// the railway, a viaduct, a small bridge over a beck), every 2 m along each parapet, from
+    /// a metre short of it he walks square at it for 20 m and is stopped by it, still on the
+    /// deck. (On a bridge over a road or the railway the parapets were drawn and solid only to
+    /// vehicles: he walked off the deck through them and dropped to the road or the line below.
+    /// And the parapet of a small bridge by a tile's edge was no tile's to keep: he walked off
+    /// that side into the beck.) And who is under a bridge walks under its parapets.
+    #[test]
+    fn nobody_walks_through_a_parapet() {
+        let (gr, n) = (ground::ground(), roads::net());
+        // (edge, metres along it, how far from the centre line the parapet's inner face stands on that side, what it is)
+        let mut walks: Vec<(u32, f32, f32, String)> = vec![];
+        for d in &gr.decks {
+            let ed = &n.edges[d.e as usize];
+            let c = ed.class;
+            let what = format!("{} at {:.0}, {:.0}", if d.viaduct { "the viaduct" } else { "the bridge" }, d.at[0], d.at[1]);
+            if d.viaduct {
+                // (not the last 3 m at either end, where he may walk round the end of it)
+                let mut s = d.s - d.half + 3.0;
+                while s < d.s + d.half - 3.0 {
+                    walks.extend([-1.0f32, 1.0].map(|side| (d.e, s, side * c.corridor(), what.clone())));
+                    s += 2.0;
+                }
+                continue;
+            }
+            // (a bridge's parapets stand over the way kept clear below, square to it however
+            // skew the crossing: the place on each `b` metres across that way)
+            let (nu, half) = (left(d.under_dir), c.half() + c.verge() - PARAPET_W);
+            let t0 = dot(ed.at(d.s).1, nu);
+            for side in [-1.0f32, 1.0] {
+                let mut b = -d.clear + 0.5;
+                while b < d.clear - 0.5 {
+                    let mut s = d.s + b / t0;
+                    for _ in 0..6 {
+                        let (p, dir) = ed.at(s);
+                        s += (b - dot(sub(add(p, mul(left(dir), side * half)), d.at), nu)) / t0;
+                    }
+                    walks.push((d.e, s, side * half, what.clone()));
+                    b += 2.0;
+                }
+            }
+        }
+        for b in &gr.spans {
+            let mut s = b.s0 + 0.3;
+            while s < b.s1 - 0.3 {
+                walks.extend([-1.0f32, 1.0].map(|side| (b.e, s, side * n.edges[b.e as usize].class.corridor(), format!("the beck bridge at {:.0}, {:.0}", b.at[0], b.at[1]))));
+                s += 1.0;
+            }
+        }
+        assert!(gr.decks.iter().filter(|d| !d.viaduct).count() >= 3 && gr.decks.iter().any(|d| d.viaduct) && gr.spans.len() >= 10 && walks.len() > 500);
+        let mut tiles = World::default();
+        const R: f32 = 0.3;
+        let mut wrong = vec![];
+        // (he, who climbs, by the height of his feet; and a townsperson, who does not, wherever
+        // the deck is the ground to her: a viaduct, a small bridge)
+        for ((e, s, face, what), climbs) in walks.iter().flat_map(|w| [(w, true), (w, false)]) {
+            if !climbs && gr.decks.iter().any(|d| d.e == *e && !d.viaduct && (s - d.s).abs() < d.half + 40.0) {
+                continue;
+            }
+            let ed = &n.edges[*e as usize];
+            let (p, dir) = ed.at(*s);
+            let (a, b) = (cell_of(p[0] - 45.0, p[1] - 45.0), cell_of(p[0] + 45.0, p[1] + 45.0));
+            for cj in a.1..=b.1 {
+                for ci in a.0..=b.0 {
+                    ground::cache(ci, cj);
+                    tiles.cells.entry((ci, cj)).or_insert_with(|| crate::town::gen_cell(ci, cj).0);
+                }
+            }
+            let stood = |x: f32, z: f32, reach: f32| footing::at(x, z, Asker::Climber(&tiles), Hint::reach(reach)).y;
+            let (out, from) = (mul(left(dir), face.signum()), face.abs() - 1.0);
+            let (mut x, mut z) = (p[0] + out[0] * from, p[1] + out[1] * from);
+            let deck = stood(x, z, gr.profile(n, *e, *s) + 0.5);
+            assert!((deck - gr.profile(n, *e, *s)).abs() < 0.25, "{what}, {s:.0} m along: not on its deck a metre from the parapet ({deck:.2}, the road at {:.2})", gr.profile(n, *e, *s));
+            let mut y = deck;
+            for _ in 0..400 {
+                x += out[0] * 0.05;
+                z += out[1] * 0.05;
+                tiles.collide_circle_at(&mut x, &mut z, R, if climbs { y + 0.25 } else { f32::NEG_INFINITY });
+                y = stood(x, z, y + 0.25);
+            }
+            // (how far from the road's middle he is now: he may have slid along the parapet)
+            let off = n.nearest_where(x, z, 60.0, |k, _| k == *e).map_or(f32::MAX, |h| h.off.abs());
+            // (stopped at the parapet's face, to a hand's breadth)
+            if y < deck - 0.5 || off > face.abs() - R + 0.15 {
+                wrong.push(format!("{what}, {s:.0} m along {}: {} walking {} he got {off:.2} m from the middle (the parapet's face is at {:.2}), {:.2} m under the deck", n.name(*e), if climbs { "he," } else { "a townsperson," }, if *face < 0.0 { "right" } else { "left" }, face.abs(), deck - y));
+            }
+        }
+        assert!(wrong.is_empty(), "of {} walks at a parapet, he walked through it in {}:\n  {}", walks.len(), wrong.len(), wrong[..wrong.len().min(40)].join("\n  "));
+        // under a bridge, along the road or the line below, nothing of its parapets is in the way
+        for d in gr.decks.iter().filter(|d| !d.viaduct) {
+            let (a, b) = (cell_of(d.at[0] - 45.0, d.at[1] - 45.0), cell_of(d.at[0] + 45.0, d.at[1] + 45.0));
+            for cj in a.1..=b.1 {
+                for ci in a.0..=b.0 {
+                    tiles.cells.entry((ci, cj)).or_insert_with(|| crate::town::gen_cell(ci, cj).0);
+                }
+            }
+            let mut k = -30.0f32;
+            while k <= 30.0 {
+                let (x, z) = (d.at[0] + d.under_dir[0] * k, d.at[1] + d.under_dir[1] * k);
+                let low = footing::at(x, z, Asker::Walker, Hint::NONE).y;
+                assert!(parapet_keep(&mut x.clone(), &mut z.clone(), R, low + 0.25).is_none() && parapet_keep(&mut x.clone(), &mut z.clone(), R, f32::NEG_INFINITY).is_none(), "under the bridge at {:.0}, {:.0} its parapet is in the way, {k:.0} m along the way below", d.at[0], d.at[1]);
+                k += 0.5;
             }
         }
     }

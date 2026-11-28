@@ -564,8 +564,10 @@ impl World {
                 continue;
             }
             // a box whose top is under the ground he stands on (the filled bays at a viaduct's
-            // ends, under its deck) is no wall to him up there: it threw him off over the parapet
-            if o.h <= feet && o.h < ground_y(*x, *z) - 0.1 {
+            // ends and its piers, under its deck) is no wall to him up there: it threw him off
+            // over the parapet. Nor to whoever does not climb, who stands on the ground where
+            // she is: a townsperson on the viaduct's pavement was thrown off it the same way
+            if (o.h <= feet || feet == f32::NEG_INFINITY) && o.h < ground_y(*x, *z) - 0.1 {
                 continue;
             }
             let (mut lx, mut lz) = o.local(*x, *z);

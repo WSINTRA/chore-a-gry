@@ -314,7 +314,11 @@ along the same line for as long as the embankment stands over the ground in fron
 (`graph::bridges`); the abutments and wing walls are solid. A vehicle carries a
 level (`Car::upper`, `footing::Level`): on a deck it stays on whichever level it came in on, at
 the deck's height (`footing`'s `DECKS`) and kept between the parapets (`ground::deck_keep`), and
-vehicles on different levels pass through each other. The deck is under a vehicle over the
+vehicles on different levels pass through each other. Whoever is on foot up on the deck is kept
+out of its parapets too, as they are drawn (`graph::bridges::parapet_keep`, a `world::Keep` of
+the deck's tile: no boxes, since whoever is on the road or the line below walks under them; he
+ran through them and dropped to the road). A jump that clears their height clears them, as it
+does a wall's. The deck is under a vehicle over the
 whole of the way kept clear below it and 8 m of embankment either end, measured square to
 that way and not along the deck's own road (`Deck::carries`): the bypass crosses the Skelby
 and Moors Line at 36 degrees, and the corners of its deck, left out, dropped a car in the
@@ -329,6 +333,14 @@ road (Skel Beck under the Coast Road into the harbour); the road's deck is groun
 it (`ground::span_y`), with a stone slab under it, a parapet with a coping each side outside the
 pavements (solid) and an abutment into the bank at each end.
 
+A solid box belongs to the tile its middle is in (`graph::keep_own`), and a bridge is built by
+the tile its crossing is in: so each tile also works out the bridges, small bridges and viaducts
+of the eight tiles round it and keeps what of their parapets, abutments and wing walls stands in
+it (they were nobody's: the parapet of a small bridge by a tile's edge was solid on one side of
+the road only, at five of the becks' bridges, and he walked off the other into the beck). Test
+`graph::bridges::tests::nobody_walks_through_a_parapet`: every 2 m along every parapet of every
+bridge, viaduct and small bridge, walked at square for 20 m.
+
 A `viaduct` line makes the stretch of road between its two ends a long deck (`Deck::viaduct`):
 level from the land at one end to the land at the other, the road eased onto it over 50 m
 either side, and the ground under it left as it lies. Its deck is ground to everyone on it:
@@ -338,7 +350,9 @@ and a car on it is on the upper level (`car_upper`); the terrain is drawn from t
 (`ground::land`). The tile builds it on brick arches about 17 m apart (`graph::viaducts`):
 piers on footings in the land, the arches' undersides, spandrel walls up to a parapet each
 side with a stone coping and a string course, sodium lamps on its pavements, and the piers and
-parapets solid; where the land comes up under a span it is filled. Nothing generated meets its
+parapets solid (each bay's parapet in four lengths end to end along the road's edge: one box to
+a bay left a gap at the pier on the outside of a bend, 0.8 m wide where Viaduct Road turns, and
+he walked through the parapet there); where the land comes up under a span it is filled. Nothing generated meets its
 road on the span or passes under it. Skelby Viaduct (`viaduct -1320,-735 -1340,-1030`) carries
 Viaduct Road on the trackbed of the closed line north of Skelby Station over Skel Beck at about
 13 m, from Moor Road (where the level crossing was) to the hillside, where it turns west along

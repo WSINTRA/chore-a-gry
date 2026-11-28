@@ -90,11 +90,18 @@ pub(super) fn viaducts(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f
                 let o = side * (outer + 0.1);
                 let q = [at(&sa, o, sa.y - 1.5), at(&sb, o, sb.y - 1.5), at(&sb, o, sb.y - 1.2), at(&sa, o, sa.y - 1.2)];
                 g.p.col(0x8a8578).quad2(q, [(0.0, 0.0); 4]);
-                // the parapet is solid
-                let m = sec((sa.s + sb.s) * 0.5);
-                let dir = [-m.l[1], m.l[0]];
-                let cpt = add(m.p, mul(m.l, side * (inner + ground::PARAPET * 0.5)));
-                g.c.obbs.push(Obb { cx: cpt[0], cz: cpt[1], ax: dir[0], az: dir[1], hx: (sb.s - sa.s) * 0.5 + 0.05, hz: ground::PARAPET * 0.5 + 0.05, h: m.y + ground::PARAPET_H + 0.12, los: false });
+                // the parapet is solid: in four lengths end to end along the road's edge, so
+                // that it follows a bend and meets the next bay's at the pier between them (one
+                // box laid along the road at the bay's middle left a gap 0.8 m wide at the pier
+                // on the outside of a bend, and he walked through the parapet there and off the
+                // viaduct)
+                let o = side * (inner + ground::PARAPET * 0.5);
+                let ends: Vec<(P, f32)> = (0..=4).map(|k| sec(sa.s + (sb.s - sa.s) * k as f32 / 4.0)).map(|m| (add(m.p, mul(m.l, o)), m.y)).collect();
+                for w in ends.windows(2) {
+                    let ((pa, ya), (pb, yb)) = (w[0], w[1]);
+                    let (cpt, dir) = (lerp(pa, pb, 0.5), unit(sub(pb, pa)));
+                    g.c.obbs.push(Obb { cx: cpt[0], cz: cpt[1], ax: dir[0], az: dir[1], hx: dist(pa, pb) * 0.5 + 0.05, hz: ground::PARAPET * 0.5 + 0.05, h: (ya + yb) * 0.5 + ground::PARAPET_H + 0.12, los: false });
+                }
             }
             if rise < 1.0 {
                 // filled: nobody goes under it

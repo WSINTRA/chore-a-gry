@@ -1472,6 +1472,44 @@ mod tests {
         assert!(s.player.moves.stamina > 0.95, "breath back to {}", s.player.moves.stamina);
     }
 
+    /// On the bypass's bridge over Langrigg Road he runs at each parapet and is stopped by it,
+    /// still up on the deck: he ran through it, drawn but solid only to vehicles, and dropped
+    /// 6.6 m to the road. (A jump that clears its height clears it, as it does a wall's.)
+    #[test]
+    fn the_parapet_of_a_bridge_stops_him() {
+        use crate::footing::Level;
+        let (x, z) = (-905.0, 545.0);
+        let up = |x: f32, z: f32| footing::at(x, z, Asker::Wheel, Hint::on(Level::Upper));
+        let deck = up(x, z);
+        let under = footing::at(x, z, Asker::Walker, Hint::NONE).y;
+        assert!(deck.level == Level::Upper && deck.y - under > 5.0, "no bridge at ({x}, {z})");
+        // along the deck: the way the bypass runs, the dual carriageway of the two roads there
+        let n = crate::roads::net();
+        let bypass = n.nearest_where(x, z, 30.0, |_, e| e.class.median() > 0.0).expect("the bypass");
+        let (class, dir) = (n.edges[bypass.edge as usize].class, n.edges[bypass.edge as usize].at(bypass.s).1);
+        // (its parapets' inner faces stand this far from its middle)
+        let face = class.half() + class.verge() - 0.3;
+        let h = dir[0].atan2(dir[1]);
+        for side in [-1.0f32, 1.0] {
+            // (from the outside lane of each carriageway: the reservation's barrier is between them)
+            let across = h + side * PI / 2.0;
+            let (x0, z0) = (x + across.sin() * 8.0, z + across.cos() * 8.0);
+            let mut s = alone(x0, z0);
+            s.player.y = up(x0, z0).y;
+            (s.player.heading, s.cam.yaw) = (across, across);
+            let mut far = 0.0f32;
+            for _ in 0..(4.0 * 120.0) as usize {
+                s.humans.clear();
+                s.cars.clear();
+                s.step(&Input { fwd: 1.0, sprint: true, ..Default::default() }, 1.0 / 120.0);
+                let p = &s.player;
+                far = far.max(n.nearest_where(p.x, p.z, 60.0, |k, _| k == bypass.edge).map_or(f32::MAX, |hit| hit.off.abs()));
+                assert!(p.y > deck.y - 0.3, "running at the parapet he went off the deck: {:.1} m from its middle, {:.2} m under it", (p.x - x).hypot(p.z - z), deck.y - p.y);
+            }
+            assert!(far > face - 1.0 && far < face - RADIUS + 0.15, "he got {far:.2} m from the middle of the deck (the parapet's face is at {face:.2})");
+        }
+    }
+
     /// On the pier everyone is where he is drawn, on its deck: the player walks onto it from the
     /// promenade and up its ramp, and a townsperson stood at its head is on the planks (she was
     /// simulated on the sands 3.2 m under them and only drawn up there: whatever went by her

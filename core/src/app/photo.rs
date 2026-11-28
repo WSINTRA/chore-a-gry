@@ -43,8 +43,9 @@ impl App {
             Photo::Orbit(ang, dist, h, th) => {
                 // angle 0 looks at the player's face; 90 at their left side; 180 from behind
                 let p = &self.sim.player;
-                // (on a bridge's deck in a vehicle: the deck, not the ground under it)
-                let y = if p.car.is_some() { p.y } else { footing::at(p.x, p.z, Asker::Feet, Hint::at(p.y)).y };
+                // (on a bridge's deck, in a vehicle or on foot: the deck, not the ground under it;
+                // on foot where he is drawn, `render/people.rs`)
+                let y = if p.car.is_some() { p.y } else { p.y.max(footing::at(p.x, p.z, Asker::Feet, Hint::at(p.y)).y) };
                 let (base, a) = (Vector3::new(p.x, y, p.z), p.heading + ang);
                 self.sim.cam.target = base + Vector3::new(0.0, th, 0.0);
                 self.sim.cam.pos = base + Vector3::new(a.sin() * dist, h, a.cos() * dist);

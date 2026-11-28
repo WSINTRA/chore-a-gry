@@ -720,6 +720,12 @@ fn meant(c: usize, now: &[f32], base: &[f32]) -> bool {
             return now[c] == base[told("body")];
         }
     }
+    // the climber stands on the tops of solid boxes, and those of the bridges moved: a
+    // viaduct's parapets are in shorter lengths that follow its bends, and each tile keeps
+    // what of its neighbours' bridges stands in it (a parapet, an abutment, a wing wall)
+    if TOLD[c].starts_with("climber") {
+        return by_a_bridges_solids(x, z);
+    }
     // a tyre left at the kerb and a wheel driven are one: where the two were told different
     // heights (a kerb the one stood on and the other pressed flat, mostly), the one wheel there
     // is now is told its own (`parted` counts how it lies to what the parked tyre was told)
@@ -727,6 +733,26 @@ fn meant(c: usize, now: &[f32], base: &[f32]) -> bool {
         return base[c] != base[told("wheel")];
     }
     false
+}
+
+/// Within a foot's reach of where the solid boxes of a bridge stand: a viaduct's or a small
+/// bridge's parapets, the abutments and wing walls of a bridge over a road or the railway.
+fn by_a_bridges_solids(x: f32, z: f32) -> bool {
+    use crate::roads::{dot, left, sub};
+    let (gr, n) = (ground::ground(), crate::roads::net());
+    let off = |e: u32, max: f32| n.nearest_where(x, z, max, |k, _| k == e);
+    gr.decks.iter().any(|d| {
+        let c = n.edges[d.e as usize].class;
+        if d.viaduct {
+            return off(d.e, 14.0).is_some_and(|h| (h.s - d.s).abs() < d.half + 3.0 && h.off.abs() > c.corridor() - 1.0 && h.off.abs() < ground::viaduct_half(c) + 1.0);
+        }
+        // (along the line its abutments and wing walls stand on, either side of the way below)
+        let p = sub([x, z], d.at);
+        (dot(p, left(d.under_dir)).abs() - d.clear - 0.5).abs() < 2.0 && dot(p, d.under_dir).abs() < c.half() + c.verge() + 45.0
+    }) || gr.spans.iter().any(|b| {
+        let c = n.edges[b.e as usize].class;
+        off(b.e, 16.0).is_some_and(|h| h.s > b.s0 - 2.0 && h.s < b.s1 + 2.0 && h.off.abs() > c.corridor() - 1.0 && h.off.abs() < ground::beck_span_half(c) + 1.0)
+    })
 }
 
 /// Where a parked tyre and a driven wheel were told different heights: how the one wheel's

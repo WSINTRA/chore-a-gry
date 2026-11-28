@@ -178,6 +178,18 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
             scratch.p = Parts::default();
         }
     }
+    // (and the bridges and viaducts of the tiles round this one: a parapet, an abutment or a
+    // wing wall whose middle is over the edge, in this tile, is this tile's to keep. It was
+    // nobody's: the parapet of a small bridge by a tile's edge was solid on one side of the
+    // road only, and he walked off the other into the beck)
+    layers::reach(&scratch, Layer::Structures);
+    for (dx, dz) in [(-1.0f32, -1.0f32), (0.0, -1.0), (1.0, -1.0), (-1.0, 0.0), (1.0, 0.0), (-1.0, 1.0), (0.0, 1.0), (1.0, 1.0)] {
+        let (nx, nz) = (x0 + dx * CELL, z0 + dz * CELL);
+        bridges(&mut scratch, n, gr, nx, nz);
+        beck_bridges(&mut scratch, n, gr, nx, nz);
+        viaducts(&mut scratch, n, gr, nx, nz);
+        scratch.p = Parts::default();
+    }
     layers::raw(true, &scratch.c);
     keep_own(&mut scratch.c, x0, z0);
     g.c.colliders.append(&mut scratch.c.colliders);
