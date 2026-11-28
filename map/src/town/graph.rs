@@ -55,6 +55,8 @@ pub(super) use shore::*;
 
 /// Height of a carriageway's skin above the graded ground under it, and of paint above that.
 const SKIN: f32 = 0.04;
+/// The same, for what stands a vehicle on a bridge's deck (`world::road_y`).
+pub const ROAD_SKIN: f32 = SKIN;
 const PAINT: f32 = 0.075;
 const WHITE: u32 = 0xdcdcd4;
 const YELLOW: u32 = 0xd8b83a;
@@ -195,6 +197,45 @@ pub fn drawn_road_y(x: f32, z: f32) -> f32 {
     road_top(x, z).1.unwrap_or_else(|| ground_y(x, z))
 }
 
+/// What a vehicle stands on where the roads lay something (`world::road_y`): the carriageway
+/// as the tile draws it (`road_top`'s own strips and junctions), and across a pavement, a
+/// kerbed verge or a central reservation the level of the carriageway beside it (a vehicle has
+/// never climbed a kerb: its wheels go on at the road's level, into the paving). The ground is
+/// laid under all of these, and where roads meet on a slope as much as `ground::SINK_MAX`
+/// under them (`Ground::sink`), so a vehicle stood on the ground there sinks into the road.
+/// `None` where they lay nothing a wheel is held up by: off the roads, on a footpath, a
+/// roundabout's island, under a bridge's span.
+///
+/// Never more than `WHEELS_OFF` from where the ground was graded to the roads there
+/// (`ground::graded`: smooth from any road to the next, the nearer counting for nearly all of
+/// it), a skin over it. Where two roads are laid one over the other at heights far apart (a slip
+/// road leaving the bypass as it climbs to its bridge, a lane along a main road a bank above
+/// it) what is drawn is a step a metre or two high across the carriageway, which a vehicle
+/// crossing from the one road to the other cannot be stood on: there it keeps within
+/// `WHEELS_OFF` of the smooth way between them.
+pub fn wheel_top(x: f32, z: f32) -> Option<f32> {
+    let hi = laid(roads::net(), x, z, true)?;
+    // (a viaduct's deck or a small bridge's over a beck has no ground graded to it)
+    if ground::span_y(x, z).is_some() || ground::viaduct_y(x, z).is_some() {
+        return Some(hi);
+    }
+    let line = ground::graded(x, z) + SKIN;
+    Some(line + (hi - line).clamp(-WHEELS_OFF, WHEELS_OFF))
+}
+
+/// How far from the ground as graded (`wheel_top`) the roads may lay what a vehicle stands on.
+pub(crate) const WHEELS_OFF: f32 = 0.3;
+
+/// How far from the ground as graded the highest of what the roads lay at a point is, for a
+/// wheel (`wheel_top`); 0 where nothing is laid.
+#[cfg(test)]
+pub(crate) fn wheels_off(x: f32, z: f32) -> f32 {
+    if ground::span_y(x, z).is_some() || ground::viaduct_y(x, z).is_some() {
+        return 0.0;
+    }
+    laid(roads::net(), x, z, true).map_or(0.0, |hi| hi - ground::graded(x, z) - SKIN)
+}
+
 /// The top of what the road builders lay at a point, the height a foot or a wheel stands at on
 /// it (`world::surface_y`), and the band of the road it is in (`Net::surface`). Along a road's
 /// own strips it is the strip `edge_surface` lays there between the same two cross-sections
@@ -207,9 +248,14 @@ pub fn drawn_road_y(x: f32, z: f32) -> f32 {
 /// stands on the ground under it).
 pub fn road_top(x: f32, z: f32) -> (Surface, Option<f32>) {
     let n = roads::net();
+    (n.surface(x, z).0, laid(n, x, z, false))
+}
+
+/// `road_top`'s height, the highest of what is laid at the point: for feet the tops as they
+/// are laid, for `wheels` with every kerb pressed flat (`wheel_top`).
+fn laid(n: &Net, x: f32, z: f32, wheels: bool) -> Option<f32> {
     let gr = ground::ground();
-    let (s, _) = n.surface(x, z);
-    let mut top = junction_top(n, x, z);
+    let mut top = junction_top(n, x, z, wheels);
     // every road whose strips the point may be on, not only the nearest (where two meet, one's
     // pavement may run on over the edge of the other's carriageway): each one's nearest point
     // to it, how far off and to which side, how far along, and whether it is past an end
@@ -239,24 +285,28 @@ pub fn road_top(x: f32, z: f32) -> (Surface, Option<f32>) {
         }
         let along = along.clamp(lo, hi);
         let y = if ed.class == Class::Path {
+            if wheels {
+                continue;
+            }
             path_top(n, gr, e, along, x, z)
         } else {
             // on the very strip `edge_surface` lays between the two sections either side (or
             // the stretch before or after, by a bend)
             let band = ed.class.band(d);
             let (o0, o1) = band_span(ed.class, band, side);
-            let up = |a: &Sec, b: &Sec| band_top(ed.class, band, edge_paved(n, ed.class, lerp(a.p, b.p, 0.5)));
+            let up = |a: &Sec, b: &Sec| band_top(ed.class, band, edge_paved(n, ed.class, lerp(a.p, b.p, 0.5))).map(|up| if wheels { up.min(SKIN) } else { up });
             on_stretches(n, gr, e, along, |a, b| ribbon_y(a, b, o0, o1, up(a, b)?, x, z)).or_else(|| {
                 let (a, b) = stretch(n, gr, e, along);
                 Some(gr.profile(n, e, along) + up(&a, &b)?).filter(|_| inside)
             })
         };
         // (a bridge's deck is stood on only where nobody could be under it: a culvert's, not
-        // a span over a road or the railway, under which they are on the ground)
-        let Some(y) = y.filter(|y| !gr.on_span(e, along) || *y - ground_y(x, z) < DECK_UNDER) else { continue };
+        // a span over a road or the railway, under which they are on the ground: all of it,
+        // out to the corners of a deck that crosses skew, `Ground::under_deck`)
+        let Some(y) = y.filter(|y| !(gr.on_span(e, along) || gr.under_deck(e, along, [x, z])) || *y - ground_y(x, z) < DECK_UNDER) else { continue };
         top = Some(top.map_or(y, |t| t.max(y)));
     }
-    (s, top)
+    top
 }
 
 /// How high a bridge's deck may stand over the ground under it and still be what people at
@@ -272,6 +322,10 @@ pub(crate) const JUNCTION_REACH: f32 = 48.0;
 pub(crate) struct JunctionTops {
     pub(crate) bb: [f32; 4],
     pub(crate) tris: Vec<[V3; 3]>,
+    /// How far each of them stands over the carriageway beside it, for a wheel (`wheel_top`):
+    /// nothing for tarmac and cobbles, a kerb for a corner's paving or grass; `None` for what
+    /// holds no wheel up (a roundabout's island: a vehicle goes through it at the road's level).
+    pub(crate) kerb: Vec<Option<f32>>,
 }
 
 /// The textures of what is walked on at a junction.
@@ -297,7 +351,15 @@ pub(crate) fn junction_tops(ni: u32) -> std::sync::Arc<JunctionTops> {
     });
     let mut bb = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
     let mut tris = vec![];
-    for (_, geo) in p.tex.iter().filter(|(t, _)| WALKED.contains(t)) {
+    let mut kerb = vec![];
+    for (tex, geo) in p.tex.iter().filter(|(t, _)| WALKED.contains(t)) {
+        let k = if [T_TARMAC, T_COBBLE, T_SCAR].contains(tex) {
+            Some(0.0)
+        } else if *tex == T_GRASS && nd.kind == NodeKind::Roundabout {
+            None
+        } else {
+            Some(PAVE_Y)
+        };
         for tri in &geo.t {
             let v = tri.0.map(|k| geo.v[k as usize].position);
             // (upward, as seen from above: not a kerb's face)
@@ -308,15 +370,17 @@ pub(crate) fn junction_tops(ni: u32) -> std::sync::Arc<JunctionTops> {
                 bb = [bb[0].min(q.x), bb[1].min(q.z), bb[2].max(q.x), bb[3].max(q.z)];
             }
             tris.push(v);
+            kerb.push(k);
         }
     }
-    let t = Arc::new(JunctionTops { bb, tris });
+    let t = Arc::new(JunctionTops { bb, tris, kerb });
     tops.lock().unwrap().insert(ni, t.clone());
     t
 }
 
-/// The top of what the junctions near a point lay there (`junction_tops`), if any lays anything.
-fn junction_top(n: &Net, x: f32, z: f32) -> Option<f32> {
+/// The top of what the junctions near a point lay there (`junction_tops`), if any lays anything;
+/// for `wheels`, with the kerbs pressed flat (`JunctionTops::kerb`).
+fn junction_top(n: &Net, x: f32, z: f32, wheels: bool) -> Option<f32> {
     let r = JUNCTION_REACH;
     let mut best: Option<f32> = None;
     for ni in n.nodes_in(x - r, z - r, x + r, z + r) {
@@ -324,12 +388,14 @@ fn junction_top(n: &Net, x: f32, z: f32) -> Option<f32> {
         if x < t.bb[0] || z < t.bb[1] || x > t.bb[2] || z > t.bb[3] {
             continue;
         }
-        for [a, b, c] in &t.tris {
+        for (k, [a, b, c]) in t.tris.iter().enumerate() {
+            let kerb = if wheels { t.kerb[k] } else { Some(0.0) };
+            let Some(kerb) = kerb else { continue };
             let det = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z);
             let s = ((x - a.x) * (c.z - a.z) - (c.x - a.x) * (z - a.z)) / det;
             let u = ((b.x - a.x) * (z - a.z) - (x - a.x) * (b.z - a.z)) / det;
             if s >= -1e-4 && u >= -1e-4 && s + u <= 1.0 + 1e-4 {
-                let y = a.y + (b.y - a.y) * s + (c.y - a.y) * u;
+                let y = a.y + (b.y - a.y) * s + (c.y - a.y) * u - kerb;
                 best = Some(best.map_or(y, |b| b.max(y)));
             }
         }
@@ -403,6 +469,8 @@ pub fn map_json() -> String {
 pub(crate) mod tests;
 #[cfg(test)]
 mod invariants;
+#[cfg(test)]
+mod wheels;
 
 /// The level crossings: panels, barriers, lights, signs (`signals.rs` says where and when).
 mod lxing;
