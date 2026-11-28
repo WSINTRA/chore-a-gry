@@ -55,7 +55,9 @@ def main():
     per_kloc = ts['total'] / (ts['code_loc'] / 1000)
     checks = sum(s['asserts'] for s in ts['scenarios'].values())
     # the harness runs the game on a fixed step and counts the game's clock (AGILE.md epic 1)
-    deterministic = int('fixed_step: js::fixed_step()' in app_rs and "call('after'" in read('harness/hw.mjs'))
+    # (the check follows the code: `js::fixed_step()` is read into a local since the running clock,
+    # and the harness's `after` call moved to harness/lib/snap.mjs in M2)
+    deterministic = int('js::fixed_step()' in app_rs and "call('after'" in read('harness/hw.mjs') + read('harness/lib/snap.mjs'))
     crate_loc = {}
     for f, v in cx['files'].items():
         if is_core(f):

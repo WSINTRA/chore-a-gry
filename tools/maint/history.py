@@ -32,6 +32,8 @@ def area(f):
     if f.startswith(('core/map/', 'map/data/')):
         return 'map-data'
     for p, a in (('game/', 'baked-assets'), ('webgpu/', 'webgpu'), ('executor-wasm/main.js', 'page'), ('executor-wasm/index.html', 'page'), ('executor-wasm/styles', 'page'),
+                 # the page's own modules since it was split (gamepad.js, beta.js, dev.js, quality.js ...)
+                 ('executor-wasm/', 'page'),
                  ('harness/scenarios/', 'scenarios'), ('harness/TASKS.md', 'tasks'), ('harness/tasks/', 'tasks'), ('harness/README.md', 'docs'), ('harness/', 'harness-code'), ('assets/', 'blender'),
                  ('story/', 'story'), ('docs/', 'docs'), ('CLAUDE.md', 'docs'), ('core/MAP.md', 'docs'), ('map/MAP.md', 'docs'), ('README.md', 'docs'), ('tools/', 'tools'), ('executor', 'executor')):
         if f.startswith(p):
