@@ -14,7 +14,10 @@ arrives, instead of the stage just being ticked off:
 the last step to where the thing is done from (slowing into it), turns square to it, and does it:
 a gesture of the whole body, knees and all (`core/src/gesture.rs`), his head on what his hands are
 doing rather than where the camera looks. The camera draws in a little from where play had it and
-turns onto the thing (`act.rs` `act_camera`); it goes back to play's own as he gets up. Space skips
+turns onto the thing (`act.rs` `act_camera`), from the side of him play's camera was on; where
+there is no room for a camera on that side (the wagon itself, at its door) it goes the least
+way round him to where there is (`act_bearing`). When the action is over the picture is handed
+back to play's camera (below). Space skips
 it (the hint says so): whatever it leaves is left, and he is put where it would have left him. The
 stage's `then` follows. `story skip` on the stage leaves what its action leaves too. Snapshot
 `story_mode` is `act` while it plays.
@@ -36,6 +39,35 @@ measurements in `core/src/varder.rs`, taken from assets/vardo.py), so they are f
 varder's steps only; wherever they are played the varder's doors swing with them and he is not
 drawn while he is inside (`gesture::varder_door`, `gesture::in_varder`, `render/vardergfx.rs`).
 The days' bed plays them without a scene (`story/director/bed.rs`, [days.md](days.md)).
+
+## Handing the picture back
+
+When an action or a cut scene is over, play's follow camera has the picture again
+(`Director::hand_back` in `story/director/camera.rs`, `Sim::camera_hand_back` in
+`sim/camera.rs`). He may have been walked, turned or put somewhere while the story had it, so
+the follow camera is first put to its own framing where he now stands, at once: it carries
+nothing over of how close in or how high it last followed him, and if on the side of him it is
+on it would not have three metres clear behind him, or would have to look down on him from
+higher for want of room, it is turned the least, either way round him, to where it has (judged
+by the follow camera's own rules, so what counts as room is what it will get). Then:
+
+- after an action the picture is eased from the action's camera to the follow camera over 0.6 s
+  (`RETURN`): one move with a start and an end, on the side of him the action's camera was;
+  it stops at once if the story takes the camera again (the next stage is a cut scene or a
+  conversation);
+- after a cut scene it is a cut, as it always was.
+
+Nothing of this touches the follow camera while he walks, runs or drives: it is the same
+camera, started from the right place. The tests:
+`sim::camera::tests::handed_the_picture_back_the_follow_camera_has_room`, `app::tests::handback`
+(02 walked: a second after every action the follow camera is at its own framing, and no jump on
+the way), `story::director::tests::after_a_cut_the_games_camera_has_room_behind_him` (08's phone
+box); `app::tests::feel::camera_record` writes the follow camera of walking, running and
+driving frame by frame, to compare two builds with.
+
+A tethered horse that is away (his cob while it is chored) takes its box in the town with it
+(`animals.rs` `tether_boxes`): the follow camera, and his feet, were kept out of a cob that was
+not there, at the cut tether in 02.
 
 ## The varder's doors
 

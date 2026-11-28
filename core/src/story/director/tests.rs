@@ -1015,6 +1015,53 @@ fn the_camera_sees_past_nothing_in_the_way() {
     assert!(clear_view(&sim, eye, face, &[id], &[]));
 }
 
+/// P68: when a cut scene is over the game's camera has the picture back at its own framing, at
+/// once: at the phone box in 08 (where it came back a step from his head looking down on the
+/// road, and then with the box's frame across a third of the picture), after each of the two
+/// cuts there it has three metres or more of room behind him, is not lifted over him and is in
+/// nothing solid, whichever way it was turned when the cut began.
+#[test]
+fn after_a_cut_the_games_camera_has_room_behind_him() {
+    for turn in 0..8 {
+        let mut sim = Sim::new(20266);
+        let mut d = Director::default();
+        assert!(d.start(&mut sim, "08-the-ordeal", true), "{:?}", d.errors);
+        for _ in 0..40 {
+            if field(&d, "story_stage_id") == "phone" {
+                break;
+            }
+            d.skip(&mut sim);
+            d.update(&mut sim, DT);
+        }
+        assert_eq!(field(&d, "story_stage_id"), "phone", "{}", d.snapshot());
+        d.goto(&mut sim);
+        sim.cam.yaw = crate::math::wrap_angle(turn as f32 * PI / 4.0);
+        let mut seen = vec![];
+        for _ in 0..(180.0 / DT) as usize {
+            let before = field(&d, "story_mode");
+            sim.step(&Input::default(), DT);
+            d.update(&mut sim, DT);
+            let stage = field(&d, "story_stage_id");
+            if before == "cut" && field(&d, "story_mode") != "cut" {
+                // (the frame after: the camera as the simulation has it, following him)
+                sim.step(&Input::default(), DT);
+                let c = &sim.cam;
+                assert!(c.lift == 0.0 && c.dist >= 3.0, "turned {turn}, after the cut before {stage}: the camera {:.2} m behind him, lifted {:.2}", c.dist, c.lift);
+                assert!(!sim.world.solid_at(c.pos, 0.12), "turned {turn}, after the cut before {stage}: the camera is inside something");
+                seen.push(stage.clone());
+            }
+            if stage == "after" || d.scene_id().is_none() {
+                break;
+            }
+            if field(&d, "story_mode") == "narrate" {
+                d.skip(&mut sim);
+            }
+        }
+        assert_eq!(seen, ["found", "after"], "turned {turn}: {}", d.snapshot());
+        assert!(d.errors.is_empty(), "{:?}", d.errors);
+    }
+}
+
 /// A scene's props stay while it runs (P17, P21): 07's bale at the camp, put out at The Green
 /// when the scene begins, is still there when he is far off across town; its patrin and camp
 /// fire are out; and 04's brazier and water butt are on their marks.
@@ -1543,6 +1590,10 @@ fn heads_in_picture(id: &str, seed: u32) -> (usize, Vec<String>) {
         }
         sim.step(&Input::default(), DT);
         d.update(&mut sim, DT);
+        // (the picture on its way back to play's camera after an action is not a story shot)
+        if d.back.is_some() {
+            continue;
+        }
         let (Some(cam), Some(run)) = (d.camera, d.run.as_ref()) else { continue };
         let speaker = d.speaking().map(|(l, _)| l.speaker.clone()).filter(|s| s != "narrator");
         // (a close shot at the height the framing gives it looks at the face, near level: not

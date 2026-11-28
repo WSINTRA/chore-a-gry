@@ -35,7 +35,17 @@ pub(super) struct ActRun {
     /// from.
     cam0: Option<([f32; 3], [f32; 3])>,
     cam_k: f32,
+    /// The side of him the action's camera is on (a unit bearing from where he stands to do
+    /// it): play's own if there is room for a camera there, else the nearest that has.
+    bear: (f32, f32),
+    /// The picture has been handed back to play's camera (once: `act_finish` may be asked twice).
+    handed: bool,
 }
+
+/// How far from him the action's camera stands, metres, and the least it makes do with before
+/// it looks for another side of him.
+const ACT_CAM: f32 = 2.9;
+const ACT_CAM_LEAST: f32 = 2.2;
 
 /// How fast he walks the last step, m/s.
 const STEP_V: f32 = 1.2;
@@ -88,6 +98,7 @@ impl Director {
         let (f, left) = ((heading.sin(), heading.cos()), (heading.cos(), -heading.sin()));
         let stand = (at.0 - f.0 * oz - left.0 * ox, at.1 - f.1 * oz - left.1 * ox);
         let cam0 = Some(([sim.cam.pos.x, sim.cam.pos.y, sim.cam.pos.z], [sim.cam.target.x, sim.cam.target.y, sim.cam.target.z]));
+        let bear = act_bearing(sim, g, stand, (sim.cam.pos.x - stand.0, sim.cam.pos.z - stand.1));
         // (not walking off anywhere now)
         if sim.player.car.is_none() {
             sim.player.moves.vx = 0.0;
@@ -102,7 +113,7 @@ impl Director {
         } else {
             -1.0
         };
-        Some(Phase::Act(Box::new(ActRun { g, mark: mark.clone(), at, stand, heading, t, walked: 0.0, pos: None, v: sim.player.speed.min(4.5), left: false, cam0, cam_k: 0.0 })))
+        Some(Phase::Act(Box::new(ActRun { g, mark: mark.clone(), at, stand, heading, t, walked: 0.0, pos: None, v: sim.player.speed.min(4.5), left: false, cam0, cam_k: 0.0, bear, handed: false })))
     }
 
     /// One frame of an action: the last step, the turn, the gesture, what it leaves; skipped,
@@ -284,6 +295,14 @@ impl Director {
             run.ladjo.gesture_t = 10.0;
         }
         sim.player.perf.gesture = 0;
+        // the picture goes back to play's camera, on the side of him the action's was, eased
+        // (`camera.rs` `hand_back`)
+        if !std::mem::replace(&mut a.handed, true) {
+            if sim.player.car.is_none() {
+                sim.cam.yaw = (-a.bear.0).atan2(-a.bear.1);
+            }
+            self.hand_back(sim, true);
+        }
     }
 
     /// A stage with an action passed over (`story skip`): what it leaves is left all the same.
@@ -295,8 +314,10 @@ impl Director {
     }
 
     /// The camera while he does it: play's own, drawn in a little closer and lower and turned
-    /// onto the thing he is at, eased into from where it was (and out of it again by play's own
-    /// camera as it follows him).
+    /// onto the thing he is at, eased into from where it was; from the side of him play's was
+    /// on, or where there is no room for it there (the wagon's own side, at its door: it stood
+    /// in his head) from the nearest side that has (`act_bearing`). When the action is over the
+    /// picture is eased back to play's own (`act_finish`).
     fn act_camera(&mut self, sim: &Sim, a: &mut ActRun, dt: f32) {
         let Some((eye0, at0)) = a.cam0 else { return };
         a.cam_k = (a.cam_k + dt / 1.1).min(1.0);
@@ -307,16 +328,11 @@ impl Director {
         let (lx, lz) = (sx * 0.55 + a.at.0 * 0.45, sz * 0.55 + a.at.1 * 0.45);
         let look_h = if matches!(a.g, PEER | BED | RISE) { 1.6 } else { 0.85 };
         let target = crate::math::v3(lx, gy + look_h, lz);
-        // from play's bearing, nearer: about 3 m off him, a little over his head (not through
-        // the wagon or a wall: tried from where he stands, outside the thing)
-        let (bx, bz) = (eye0[0] - sx, eye0[2] - sz);
-        let bl = bx.hypot(bz).max(0.01);
-        let (ux, uz) = (bx / bl, bz / bl);
-        let dist = 2.9;
-        let h = if matches!(a.g, PEER | BED | RISE) { 1.9 } else { 1.75 };
-        let from = crate::math::v3(sx, gy + h, sz);
-        let dir = crate::math::v3(ux, 0.0, uz);
-        let reach = sim.world.ray_boxes(from, dir, dist + 0.3).map_or(dist, |hit| (hit - 0.3).clamp(0.9, dist));
+        // from its side of him, nearer than play's: about 3 m off him, a little over his head
+        // (not through the wagon or a wall: tried from where he stands, outside the thing)
+        let (ux, uz) = a.bear;
+        let h = act_cam_height(a.g);
+        let reach = act_reach(sim, (sx, sz), h, (ux, uz));
         let ex = sx + ux * reach;
         let ez = sz + uz * reach;
         let eye = crate::math::v3(ex, (ground_y(ex, ez) + h).max(gy + h), ez);
@@ -379,6 +395,38 @@ impl Director {
             }
         }
     }
+}
+
+/// How high over the ground where he stands an action's camera is.
+fn act_cam_height(g: u8) -> f32 {
+    if matches!(g, PEER | BED | RISE) { 1.9 } else { 1.75 }
+}
+
+/// How far out from where he stands an action's camera can be on a side of him (a unit
+/// bearing): `ACT_CAM`, or as far as there is before anything built.
+fn act_reach(sim: &Sim, stand: (f32, f32), h: f32, u: (f32, f32)) -> f32 {
+    let from = crate::math::v3(stand.0, ground_y(stand.0, stand.1) + h, stand.1);
+    sim.world.ray_boxes(from, crate::math::v3(u.0, 0.0, u.1), ACT_CAM + 0.3).map_or(ACT_CAM, |hit| (hit - 0.3).clamp(0.9, ACT_CAM))
+}
+
+/// The side of him an action's camera is on: `play` (where play's camera is from where he
+/// will stand) if it can stand `ACT_CAM_LEAST` off him there, else the least turn round him,
+/// either way, to where it can; with nowhere to, where it has most room.
+fn act_bearing(sim: &Sim, g: u8, stand: (f32, f32), play: (f32, f32)) -> (f32, f32) {
+    let b0 = if play.0.hypot(play.1) > 0.01 { play.0.atan2(play.1) } else { 0.0 };
+    let h = act_cam_height(g);
+    let mut best = (b0, -1.0f32);
+    for k in std::iter::once(0.0f32).chain((1..=12).flat_map(|k| [k as f32, -(k as f32)])) {
+        let b = b0 + k * PI / 12.0;
+        let room = act_reach(sim, stand, h, (b.sin(), b.cos()));
+        if room >= ACT_CAM_LEAST {
+            return (b.sin(), b.cos());
+        }
+        if room > best.1 {
+            best = (b, room);
+        }
+    }
+    (best.0.sin(), best.0.cos())
 }
 
 /// The flag that keeps the fire `kindle` lit at a scene's mark alight.

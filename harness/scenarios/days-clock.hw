@@ -9,7 +9,8 @@ clock 60
 until story_flags ~ evening.mon 30
 shot 01-monday-evening
 until story_day == tue 40
-# (out of the varder and down its steps first: director/bed.rs)
+# (the day turns at five, as he nods off; then the dip, and out of the varder and down its steps: director/bed.rs)
+until story_bed == wake 10
 until story_control == false 10
 wait 0.5
 expect hour < 8

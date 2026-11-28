@@ -258,6 +258,8 @@ pub struct Director {
     pub(crate) book: bool,
     /// The camera this frame: position, target, vertical field of view (radians).
     pub(crate) camera: Option<([f32; 3], [f32; 3], f32)>,
+    /// The picture on its way back to play's camera after an action (`camera.rs` `hand_back`).
+    back: Option<camera::Back>,
     /// Movement and weapons are taken away (a cut scene or a conversation).
     pub(crate) control: bool,
     /// Begin the first scene of a fresh game on its own.
@@ -341,7 +343,7 @@ const VEIL: f32 = 1.2;
 
 impl Default for Director {
     fn default() -> Self {
-        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice: (String::new(), -1.0), acted: false, settle: true, leftovers: vec![], in_cut: false, veil: 0.0, hour: -1.0, dip: None, clock: 0.0, fade_shown: 0.0, score: None, mouth_px: 0.0, days: Days::default(), lit: vec![], bed: bed::Bed::default() }
+        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice: (String::new(), -1.0), acted: false, settle: true, leftovers: vec![], in_cut: false, veil: 0.0, hour: -1.0, dip: None, clock: 0.0, fade_shown: 0.0, score: None, mouth_px: 0.0, days: Days::default(), lit: vec![], bed: bed::Bed::default(), back: None }
     }
 }
 
@@ -576,6 +578,7 @@ impl Director {
     /// job is dropped, the camera comes back.
     pub fn stop(&mut self, sim: &mut Sim) {
         self.dip = None;
+        self.back = None;
         self.end_run(sim, false);
         // (PLAY-AS HOOK: and the player is Ladjo again, where he was)
         sim.play_as(None);
