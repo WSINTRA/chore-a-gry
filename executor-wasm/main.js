@@ -13,6 +13,8 @@ import * as quality from './quality.js'
 import * as dev from './dev.js'
 // how fast the day goes by (core/src/daytime.rs)
 import { CLOCK_MINUTES } from './config.js'
+// phones and tablets (landscape only, the render scale), and full screen on every platform
+import * as mobile from './mobile.js'
 
 const $ = (id) => document.getElementById(id)
 const params = new URLSearchParams(location.search)
@@ -374,13 +376,17 @@ addEventListener('mousedown', (e) => { if (input.locked && e.button === 0) input
 addEventListener('mouseup', (e) => { if (e.button === 0) input.keys &= ~BITS.fire; if (e.button === 2) input.keys &= ~BITS.alt }, true)
 addEventListener('wheel', (e) => { if (input.locked) input.wheel += Math.sign(e.deltaY) }, { capture: true, passive: true })
 addEventListener('contextmenu', (e) => e.preventDefault())
+// the pause menu, as letting the pointer go (Esc) brings it up
+function showPause() {
+  input.keys = 0
+  $('menu').classList.add('pause'); $('menu').style.display = 'flex'
+  $('go').textContent = 'CLICK TO RESUME'
+}
 document.addEventListener('pointerlockchange', () => {
   input.locked = !!document.pointerLockElement
-  if (!input.locked && input.started) {
-    input.keys = 0
-    $('menu').classList.add('pause'); $('menu').style.display = 'flex'
-    $('go').textContent = 'CLICK TO RESUME'
-  } else if (input.locked) {
+  // (not when going full screen or back by its key dropped the lock: mobile.js asks for it again)
+  if (!input.locked && input.started && !mobile.keepPlaying()) showPause()
+  else if (input.locked) {
     $('menu').style.display = 'none'
   }
 })
@@ -663,7 +669,7 @@ window.hwTest = {
   perfLog() { return perf.log.map((h) => ({ ms: Math.round(h.ms * 10) / 10, at: Math.round(h.at), why: h.why })) },
   // its counts while it is up (null when down): for the debug info (beta.js)
   perfStats() { return perf.stats() },
-  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), ...media.state(), ...busker.state(), ...garden.state(), ...clocks.state(), ...gp.state(), ...quality.state(), ...dev.state(), hud_overlap: hudOverlap() } : null },
+  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), ...media.state(), ...busker.state(), ...garden.state(), ...clocks.state(), ...gp.state(), ...quality.state(), ...dev.state(), ...mobile.state(), hud_overlap: hudOverlap() } : null },
   // the HUD's layout: `fill` shows every panel at once with long text, `off` lets the game draw it again
   layout(what) {
     lay.fill = ['play', 'talk', 'cut'].includes(what) ? what : false
@@ -701,7 +707,8 @@ window.hw = {
   axis: (i) => gp.axis(i),
   // (under the harness the game starts once it is ready, so that every run starts alike; a game
   // started or resumed from the pad runs without the pointer locked)
-  active: () => input.locked || gp.playing() || (TEST ? !!window.__hwReady : !!AUTO),
+  // (held while a phone in play is upright: the turn-sideways screen, mobile.js)
+  active: () => !mobile.holding() && (input.locked || gp.playing() || (TEST ? !!window.__hwReady : !!AUTO)),
   fixedStep: () => TEST && !REAL_STEP,
   clock: (t) => { gameClock = t },
   commands: (json) => { COMMANDS = JSON.parse(json) },
@@ -991,7 +998,8 @@ function layoutHud() {
   const boxes = (ids) => ids.map($).filter(visible).map(rectOf)
   // top left: the job panel, and the stage objective under it, short of the money top right
   const tr = boxes(['tr'])[0]
-  const leftW = Math.min(430, 0.44 * W, (tr ? tr.l : W) - 22 - G - 36)
+  // (the job panel's left edge: 22 px, or more beside a notch, mobile.css)
+  const leftW = Math.min(430, 0.44 * W, (tr ? tr.l : W) - (parseFloat(getComputedStyle(el.job).left) || 22) - G - 36)
   el.job.style.width = Math.round(leftW) + 'px'
   st.obj.style.maxWidth = Math.round(leftW + 8) + 'px'
   const job = boxes(['job'])[0]
@@ -1706,6 +1714,7 @@ function autoMouse() { return AUTO === 'rampage' ? 1.2 : 0 }
 
 // ---------------------------------------------------------------- the controller (gamepad.js)
 gp.attach({ BITS, TEST, fixed: () => TEST && !REAL_STEP, started: () => input.started, sfxInit: () => sfx.init(), audio: () => sfx.ctx, hwTest: window.hwTest })
+mobile.attach({ started: () => input.started, menuOpen: () => $('menu').style.display !== 'none', pause: showPause, clock: () => gameClock })
 
 // ---------------------------------------------------------------- boot
 // The game is the Bevy/WebGPU build in ./pkg-webgpu (the WebGL client is retired; ?client= is
@@ -1758,7 +1767,8 @@ async function start() {
     // a new game: one line of the keys once he is in play (beta.js)
     beta.freshGame()
   }
-  if (!AUTO && !gp.byPad()) document.body.requestPointerLock()
+  // (a phone or tablet has no pointer to lock: PLAY tapped plays as from the pad, mobile.js)
+  if (!AUTO && !gp.byPad()) { if (mobile.handheld) gp.play(); else document.body.requestPointerLock() }
 }
 $('menu').addEventListener('click', () => start().catch(() => { /* cannot run: beta.js's page says why */ }))
 // The title screen: a click anywhere on it plays (PLAY is the button the keyboard reaches first),
@@ -1775,6 +1785,8 @@ $('reset').addEventListener('click', (e) => {
 })
 // the day's clock at the rate config.js sets (the harness's starts stopped at the core's rate)
 if (!TEST) test.cmds.push('clock rate ' + CLOCK_MINUTES)
+// ?blend=0 turns the pose blending off (core/src/render/blend.rs), to compare in play
+if (params.get('blend') === '0') test.cmds.push('blend 0')
 // ?story=<scene id> starts that scene once the game is running (for writers)
 if (params.get('story') && params.get('story') !== '0') test.cmds.push('story start ' + params.get('story'))
 if (AUTO) moduleGame.then(() => { input.started = true; $('menu').style.display = 'none'; return moduleGame }).then((main) => main()).catch(() => { /* told above */ })

@@ -2,10 +2,18 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover: the page goes under a phone's notch and round its corners; the HUD keeps
+         clear of them by the safe-area insets (mobile.css) -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- (iOS has no full screen for a page: added to the home screen, it opens on the whole screen) -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#0e0a10" />
     <title>Chore-A-Gry</title>
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="beta.css" />
+    <link rel="stylesheet" href="mobile.css" />
     <script type="module" defer src="main.js"></script>
   </head>
   <body>

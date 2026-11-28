@@ -61,7 +61,7 @@ fronts; a knockdown; puddles; a moor track).
 The WebGPU client has three quality presets, `low`, `medium` and `high` (`webgpu/src/quality.rs`
 says what each changes; `tasks/performance.md`, PF11): the player's choice on the menu's
 "Graphics" button (kept in the browser, `executor-wasm/quality.js`), or `?quality=` in the page's
-address, else `high`; `--quality low|medium` runs a scenario with it, and the snapshot's
+address, else `high` (`low` on a phone); `--quality low|medium` runs a scenario with it, and the snapshot's
 `quality`, `quality_boot` and `quality_reload` say what is in use. Medium drops SSAO and contact
 shadows, shortens the sun's shadows (3 cascades, 140 m) and the far map (1.6 km) and lights fewer
 lamps (51 of 86); low also draws at 0.75 of the pixels each way, has 2 cascades to 80 m, a 1.3 km
@@ -78,6 +78,8 @@ The page's address also takes `?dpr=<ratio>` and `?mpix=<millions>` (the WebGPU 
 resolution: by default a Retina window is drawn at its CSS size, `webgpu/src/screen.rs`) and
 `?tex=png|bc|astc` (which copies of the shipped textures it downloads: by default the
 block-compressed KTX2 files `tools/maps` makes, BC where the GPU takes it, else ASTC, else PNG).
+A phone or tablet is drawn at up to 1.3 device pixels to a CSS pixel and a phone starts on `low`
+(`?mobile=phone|tablet|desktop` says what the device is; [docs/mobile.md](docs/mobile.md)).
 
 `node gpu/gpuprobe.mjs [--toggles] [--profile] [--size WxH] [--repeat N] [--dpr 2] [--url <page>]`
 `[--toggle-list a,b] [--query k=v] [--pre <commands>]` measures what a frame of
@@ -311,6 +313,7 @@ step. A new subsystem adds a file there and a line here, rather than editing the
 | [dev.md](docs/dev.md) | `dev` (invulnerable, no police, save now); the dev menu (`?dev=1`, F9) and `story jump`, `story tp`, `story list` | `dev_god dev_noheat`, the page's `dev_*` |
 | [eggs.md](docs/eggs.md) | `eggs` (the mushroom and the clock trees, the bag of dust and the Genie, the man by the yard) | the `eggs_*` fields |
 | [pad.md](docs/pad.md) | none: the runners' step `pad` drives a stand-in controller (the layout, dead zones, prompts, rumble, checking a real pad) | the page's `pad_*`, `menu_open`, `more_open` |
+| [mobile.md](docs/mobile.md) | none: phones and tablets (landscape only, the render scale, a phone's preset, safe areas) and full screen; `#@ device <name>` emulates one in a scenario, `node phones.mjs` shoots them all | the page's `mobile_*`, `rotate_*`, `fs_*`, `render_*` |
 | [patrol.md](docs/patrol.md) | none: `node patrol.mjs` sweeps the map for visual bugs (every place, junction, bridge, district edge; shots, sheets, manifest, findings report, repro scenarios) | none |
 | [playthrough.md](docs/playthrough.md) | none: `node playthrough.mjs` plays every story scene through at real speed (walked, driven, ridden; one by one or `--continuous`), films it as MP4, logs the game, checks the log for bugs and writes a report with videos, timelines and findings | none |
 

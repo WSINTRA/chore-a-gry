@@ -73,7 +73,9 @@ wait 1.2
 state walk-run-stop
 expect snap_max < 25
 
-# --- turning on the spot: a step left, right and back
+# --- turning on the spot: a step left, right and back (the turn is the simulation's own, and he
+# is drawn facing as it has him: he comes about at 12 a second, 36 degrees in the first frame of
+# an about-face; docs/blend.md)
 snap reset
 tap a
 wait 0.6
@@ -82,10 +84,12 @@ wait 0.6
 hold s 0.25
 wait 1.0
 state turn
-expect snap_max < 25
+expect snap_max < 40
+expect drawn_turn < 1
 
 # --- jump from a stand and from a run, and land
 tp -40 -30 0
+look 0 0.28
 wait 1.0
 snap reset
 tap space

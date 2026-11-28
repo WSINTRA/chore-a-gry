@@ -3,9 +3,32 @@
 `core/src/render/blend.rs`: how one pose becomes the next without jumping (easing, tweens,
 springs, masks of joints, crossfades, and inertialization: whatever jumps in one frame after
 all the posing goes on from where it was and the difference dies away over 0.12 to 0.42 s), and
-the measure of what is left. As a last guard, a joint not moving fast on purpose turns at most
-22 degrees in a frame; what is left over is made up over the next frames. Part of the harness's reference: `harness/README.md`. Scenario
-`transitions`.
+the measure of what is left. While a blend is under way a joint not moving fast on purpose turns
+at most 22 degrees in a frame. Part of the harness's reference: `harness/README.md`. Scenarios
+`transitions` and `feel`.
+
+A blend is an event with a start and an end: crouching and standing, sitting and getting up, a
+gun drawn and put away (tweens), and whatever jumps getting into and out of a car or a trap, on
+and off a bike, up from a knock-down, into and out of a fight, a gesture, a jump or a roll
+(inertialization). Plain standing, walking and running are never blended: the gait is drawn as it
+is posed, however fast it moves a joint; on foot he is drawn where the simulation has him and
+facing as it does (his travel is not something to blend: the root's place is blended only as
+far as the pose moves it, his hips going down to sit); and outside a blend's time nothing is
+changed at all. The tests in `core/src/app/tests/feel.rs` hold that, at the harness's fixed step
+and with frames as ragged as a browser's (which is where blending his travel left him metres
+behind the camera's aim), with the walk's and the run's swing pinned to what they were before
+there was any blending; scenario `feel` checks it in the browser, stepping by the wall clock
+(`#@ query step=real`).
+
+`?blend=0` in the page's address (or the dev menu's "Pose blending" switch, or the command
+`blend 0`) turns all of it off, to compare in play: every pose is then drawn as it is posed, as
+before there was any blending.
+
+To compare two builds frame by frame (the player's joints, his root as drawn and as simulated,
+his feet and head, the camera, and the people near him, over standing, walking, running,
+circles, sharp turns, steps to the side, a jump, crouching), at the fixed step and with ragged
+frames: `FEEL_OUT=<folder> [FEEL_BLEND=0] cargo test -p chore_core --release --lib feel_record
+-- --ignored` writes `fixed.csv`, `real.csv` and `slow.csv` there.
 
 The measure: each major joint of a figure (the root, pelvis, back, thighs, shins, upper arms,
 forearms, head; not the feet, toes, collarbones or hands) compared with the frame before, as the
@@ -19,7 +42,8 @@ ragdoll's pose.
 
 | Command | Meaning |
 | --- | --- |
-| `snap reset` | start the snap measure again (the `snap_*` fields) |
+| `snap reset` | start the snap measure again (the `snap_*` fields, and `drawn_off`, `drawn_turn`, `screen_edge`) |
+| `blend 0\|1` | the pose blending off (every pose drawn as it is posed) or on again |
 
 ## Snapshot fields
 
@@ -30,5 +54,9 @@ thigh_l shin_l upper_l fore_l ... head`), `snap_over` (frames with a turn over 2
 `snap_npc_over` (the same over everyone on foot within 30 m of the camera); `blends` (inertial
 blends the player's figure has started since the game began) and `blend_cause` (the joint that
 started the last: a joint's name, or `root_at` for where the root is), `blend_held` (joint-frames
-of the player's held to 22 degrees in a frame: a joint asked to turn quicker than that, not on
-purpose, is made to catch up over the next frames).
+of the player's held to 22 degrees in a frame while a blend was under way), `blend_on` (false
+after `blend 0`); `drawn_off` (the furthest the player on foot has been drawn from where the
+simulation has him since `snap reset`, metres over the ground: 0 but for the hips going back
+in a crouch and a roll's turn), `drawn_turn` (the most his drawn heading has been off the
+simulation's, degrees), `screen_edge` (the furthest his head has been from the middle of the
+screen, as a share of the way to its edge across or up: 1 at the edge, 9 behind the camera).

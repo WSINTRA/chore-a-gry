@@ -128,6 +128,7 @@ pub(crate) const COMMANDS: &[&str] = &[
     // (sorted: the order means nothing, every use looks a command up by name)
     "act",
     "aerial",
+    "blend",
     "bolt",
     "burn",
     "cap",
@@ -202,10 +203,13 @@ impl App {
             "speed" => self.time_scale = g(0, 1.0).clamp(0.0, 8.0),
             // `perf 1|0`: the page's frame-time overlay is up or not (`app/perf.rs`)
             "perf" => perf::set(g(0, 0.0) > 0.5),
+            // `blend 0|1`: the pose blending off or on (harness/docs/blend.md; the page's `?blend=0`)
+            "blend" => render::blend::set_on(g(0, 1.0) > 0.5),
             // `snap reset`: the snap measure starts again (harness/docs/blend.md)
             "snap" => {
                 self.render.snap.reset();
                 self.render.snap_npc.reset();
+                self.render.drift.reset();
             }
             // `seed <n>`: every random choice from here on (traffic, dispatch, people, crowds,
             // fights, the gang, the animals, the effects) comes from this seed. The game opens on

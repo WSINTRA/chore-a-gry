@@ -154,7 +154,7 @@ function draw() {
   o += '<div class="dbody"><div class="dtools"><div class="dsec"><h3>This scene</h3><p>'
   o += btn('restart', 'Restart scene', `data-do="restart"${cur ? '' : ' disabled'}`) + btn('restage', 'Restart stage', `data-do="restage"${cur ? '' : ' disabled'}`) + btn('skip', 'Skip stage', `data-do="skip"${cur ? '' : ' disabled'}`)
   o += '</p><h3>Switches</h3><p>'
-  o += btn('god', 'Invulnerable: ' + (s.dev_god ? 'on' : 'off'), 'data-do="god"', s.dev_god ? 'on' : '') + btn('noheat', 'No police: ' + (s.dev_noheat ? 'on' : 'off'), 'data-do="noheat"', s.dev_noheat ? 'on' : '') + btn('perf', 'Frame times: ' + (ctx.perfOn() ? 'on' : 'off'), 'data-do="perf"', ctx.perfOn() ? 'on' : '')
+  o += btn('god', 'Invulnerable: ' + (s.dev_god ? 'on' : 'off'), 'data-do="god"', s.dev_god ? 'on' : '') + btn('noheat', 'No police: ' + (s.dev_noheat ? 'on' : 'off'), 'data-do="noheat"', s.dev_noheat ? 'on' : '') + btn('blend', 'Pose blending: ' + (s.blend_on !== false ? 'on' : 'off'), 'data-do="blend"', s.blend_on !== false ? 'on' : '') + btn('perf', 'Frame times: ' + (ctx.perfOn() ? 'on' : 'off'), 'data-do="perf"', ctx.perfOn() ? 'on' : '')
   o += '</p><h3>Money</h3><p>' + [100, 1000, 10000].map((n) => btn('cash+' + n, '+' + money(n), `data-cash="${n}"`)).join('') + btn('cash0', 'None', 'data-cash="0"') + '</p>'
   o += '<h3>Time of day</h3><p>' + [5, 7, 9, 12, 15, 17.5, 19.5, 21, 23, 2].map((h) => btn('time' + h, hh(h), `data-time="${h}"`)).join('') + '</p>'
   // the day's clock (core/src/daytime.rs): how fast it runs, or stopped
@@ -226,6 +226,7 @@ async function act(e) {
     case 'skip': ctx.cmd('story skip'); ctx.cmd('story list'); later(); break
     case 'god': ctx.cmd('dev god ' + (s.dev_god ? 0 : 1)); later(); break
     case 'noheat': ctx.cmd('dev noheat ' + (s.dev_noheat ? 0 : 1)); later(); break
+    case 'blend': ctx.cmd('blend ' + (s.blend_on !== false ? 0 : 1)); later(); break
     case 'perf': ctx.perf(!ctx.perfOn()); draw(); break
     case 'slotsave': {
       const name = ($('devslot').value || '').trim() || `${s.story_scene || 'free play'}${s.story_stage_id ? ' ' + s.story_stage_id : ''}`

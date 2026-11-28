@@ -37,10 +37,18 @@ fn search() -> String {
     web_sys::window().and_then(|w| w.location().search().ok()).unwrap_or_default()
 }
 
-/// The cap on the ratio the page starts with: `?dpr=`, else `RATIO` (the `low` preset draws at
-/// three quarters of it, `quality.rs`).
+/// The cap on the ratio the page starts with: `?dpr=`, else the page's own for a phone or tablet
+/// (`window.__cagAutoRatio`, set by `executor-wasm/mobile.js` before the game is loaded: a small
+/// screen held close is drawn at a little more than its CSS size, still well under its own
+/// ratio), else `RATIO` (the `low` preset draws at three quarters of it, `quality.rs`).
 pub fn page_ratio() -> f32 {
-    param(&search(), "dpr").unwrap_or(RATIO)
+    param(&search(), "dpr").or_else(auto_ratio).unwrap_or(RATIO)
+}
+
+fn auto_ratio() -> Option<f32> {
+    let w = web_sys::window()?;
+    let v = js_sys::Reflect::get(&w, &JsValue::from_str("__cagAutoRatio")).ok()?.as_f64()?;
+    (v.is_finite() && v > 0.0).then_some(v as f32)
 }
 
 /// Caps the page's device pixel ratio. Call before the engine makes its window.
