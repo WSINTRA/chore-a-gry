@@ -71,7 +71,8 @@ mod was {
         }
         let gy = ground_y(x, z);
         match town::road_top(x, z) {
-            (Surface::Off, top) => (gy + site_rise(x, z)).max(top.unwrap_or(f32::MIN)),
+            // (off every site, the slab of a house going up on the building site)
+            (Surface::Off, top) => (if site_rise(x, z) > 0.0 { gy + site_rise(x, z) } else { gy.max(town::site_floor(x, z).unwrap_or(f32::MIN)) }).max(top.unwrap_or(f32::MIN)),
             (_, Some(top)) => top,
             (_, None) => gy,
         }
@@ -90,7 +91,7 @@ mod was {
                 best = (t, 1);
             }
         }
-        if let Some(t) = town::spire_level(x, z, reach) {
+        for t in [town::spire_level(x, z, reach), town::site_level(x, z, reach)].into_iter().flatten() {
             if t > best.0 {
                 best = (t, 1);
             }
@@ -164,7 +165,8 @@ fn check(t: &mut Tally, w: Option<&World>, x: f32, z: f32, k: usize) {
     t.worst[2].see(at(x, z, Asker::Body, Hint::NONE).y, floor, x, z);
     // (set down from a height: on the turn of the stair under it, `tp` with a height)
     for reach in [floor + 0.25, floor + 9.0, floor + 40.0] {
-        t.worst[2].see(at(x, z, Asker::Body, Hint::reach(reach)).y, town::spire_level(x, z, reach).map_or(floor, |l| floor.max(l)), x, z);
+        let level = [town::spire_level(x, z, reach), town::site_level(x, z, reach)].into_iter().flatten().fold(floor, f32::max);
+        t.worst[2].see(at(x, z, Asker::Body, Hint::reach(reach)).y, level, x, z);
     }
     // (asked twice: the second answer is the kept one)
     let feet = at(x, z, Asker::Feet, Hint::NONE);

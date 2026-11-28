@@ -39,8 +39,9 @@ pub(super) fn binder_tile() -> TexOut {
     out(&im, 5.0, true, 0.95)
 }
 
-/// The ground of the site with its topsoil stripped: brown-grey clay, cloddy, with the ruts of
-/// the plant across it and water standing in the deepest of them.
+/// The ground of the site with its topsoil stripped: brown-grey clay, cloddy, greyer where it
+/// has dried, with water standing in its hollows. (No wheel ruts are drawn in it: a pair of them
+/// in a repeat of 10 m showed as a lattice of wavy lines across the whole site from above.)
 pub(super) fn subsoil_tile() -> TexOut {
     const N: usize = 512;
     let mut rough = vec![0u8; N * N];
@@ -49,37 +50,26 @@ pub(super) fn subsoil_tile() -> TexOut {
         let clod = fbm(u, v, 14, 3, 822);
         let big = fbm(u, v, 3, 3, 823);
         let grey = fbm(u, v, 5, 2, 824);
-        let mut c = mix3(hx(0x6d5b47), hx(0x8b7960), 0.25 + 0.75 * big);
-        c = mix3(c, hx(0x7d7a72), ((grey - 0.5) * 3.0).clamp(0.0, 0.6));
-        c = mul(c, 0.8 + 0.3 * clod + 0.08 * g);
+        let mut c = mix3(hx(0x6d5b47), hx(0x8b7960), 0.3 + 0.5 * big);
+        c = mix3(c, hx(0x7d7a72), ((grey - 0.5) * 3.0).clamp(0.0, 0.5));
+        c = mul(c, 0.84 + 0.24 * clod + 0.08 * g);
         let mut h = 0.42 + 0.3 * clod;
-        // a pair of wheel ruts wandering across the tile each way (each a whole wave, so that
-        // they join across its edges), shallow: a repeat is 10 m, and anything bold in it would
-        // show as a lattice across the site from above
-        for (k, (along, across)) in [(u, v), (v, u)].into_iter().enumerate() {
-            let line = [0.31f32, 0.66][k] + 0.05 * (along * TAU + [0.3f32, 1.9][k]).sin();
-            for side in [-0.036f32, 0.036] {
-                let d = ((across - line - side + 0.5).rem_euclid(1.0) - 0.5).abs();
-                if d < 0.016 {
-                    let deep = 1.0 - d / 0.016;
-                    // the tyre's tread pressed into it
-                    let tread = ((along * 110.0 + (across - line) * 40.0).fract() - 0.5).abs() * 2.0;
-                    c = mul(c, 1.0 - 0.16 * deep);
-                    h -= 0.16 * deep + 0.04 * tread * deep;
-                    // water in the rut where the ground is low
-                    let wet = fbm(u, v, 4, 2, 825 + k as u32);
-                    if wet > 0.6 && deep > 0.35 {
-                        c = mix3(c, hx(0x595249), 0.6);
-                        h = 0.2;
-                        rough[(y as usize).min(N - 1) * N + (x as usize).min(N - 1)] = 40;
-                    }
-                }
-            }
+        // the tread of whatever drove over it last, here and there
+        let tread = fbm(u, v, 6, 2, 826);
+        if tread > 0.66 {
+            h -= 0.05 * (((u + v) * 90.0).fract() - 0.5).abs();
+        }
+        // water standing in the hollows
+        let wet = fbm(u, v, 7, 2, 825);
+        if wet > 0.7 {
+            c = mix3(c, hx(0x5d564c), ((wet - 0.7) * 8.0).min(0.6));
+            h = 0.3;
+            rough[(y as usize).min(N - 1) * N + (x as usize).min(N - 1)] = 60;
         }
         // a stone here and there
-        if h2((x / 3.0) as i32, (y / 3.0) as i32, 827) > 0.985 {
-            c = mul(hx(0x9a958a), 0.8 + 0.3 * g);
-            h += 0.2;
+        if h2((x / 3.0) as i32, (y / 3.0) as i32, 827) > 0.996 {
+            c = mul(hx(0x8f8a80), 0.8 + 0.3 * g);
+            h += 0.15;
         }
         (c, h)
     });

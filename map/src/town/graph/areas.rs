@@ -83,6 +83,8 @@ pub(super) fn areas(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
                 }
             }),
             "carpark" => super::stadium::car_park(g, n, &a.poly, x0, z0),
+            // a building site: its houses at every stage (`town/newbuild.rs`)
+            "newbuild" => crate::town::newbuild::tile(g, ai, x0, z0),
             "docks" => scatter(x0, z0, 22.0, salt, |p, h| {
                 // (none round Mallone's warehouse, which has its own: `town/docks.rs`)
                 let near_shed = crate::docks::local(p[0], p[1]).is_some_and(|(lx, lz)| lx.abs() < 70.0 && lz.abs() < 50.0);

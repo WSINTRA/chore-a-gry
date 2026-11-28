@@ -17,6 +17,7 @@
 //! | `SEAFRONT` | the Front's promenade, sands and pier as they are drawn | feet (kept) |
 //! | `ROADS` | what the road builders lay: ribbons, junction fans, kerbs, pavements, verges, culverts' decks | feet (kept), wheels (kept), a parked tyre |
 //! | `SITES` | a named place's paving and its raised surfaces (a concourse, a bowling green) | feet |
+//! | `WORKS` | what a building site lays (`town/newbuild.rs`): the slab of a house going up; a scaffold's boarded lifts and the ladders up to them | feet (kept); the climber, a body set down from a height |
 //! | `PIER` | the pier's deck, closed all round | bodies, wheels, the climber |
 //! | `LAND` | the ground as graded (with a viaduct's or a beck bridge's deck, which nothing is under) | everyone |
 //!
@@ -231,9 +232,9 @@ fn stack(who: Asker, hint: Hint) -> &'static [Provider] {
         Asker::Walker if hint.level == Level::Upper => &[DECKS, LAND],
         Asker::Walker | Asker::Camera => &[LAND],
         Asker::Body if hint.y == f32::NEG_INFINITY => &[PIER, LAND],
-        Asker::Body => &[STAIRS, PIER, LAND],
+        Asker::Body => &[STAIRS, WORKS, PIER, LAND],
         Asker::Feet => &[FEET_KEPT],
-        Asker::Climber(_) => &[TOPS, STAIRS, DECKS, PIER, LAND],
+        Asker::Climber(_) => &[TOPS, STAIRS, WORKS, DECKS, PIER, LAND],
         Asker::Wheel => &[DECKS, WHEELS_KEPT],
         Asker::Parked => &[ROADS, LAND],
     }
@@ -397,6 +398,18 @@ const STAIRS: Provider = Provider {
     },
 };
 
+/// What a building site lays to be stood on (`town/newbuild.rs`): for whoever is drawn there the
+/// slab of a house going up; for the climber, or a body set down from a height, the highest of a
+/// scaffold's boarded lifts and the ladders up to them that he can reach (`Hint::reach`).
+const WORKS: Provider = Provider {
+    name: "works",
+    lay: |a| match a.who {
+        Asker::Feet => town::site_floor(a.x, a.z).map(|y| Lay::Over(stood(y, Kind::Raised))),
+        Asker::Climber(_) | Asker::Body if a.hint.y != f32::NEG_INFINITY => town::site_level(a.x, a.z, a.hint.y).map(|y| Lay::Over(up(y, Kind::Stair))),
+        _ => None,
+    },
+};
+
 /// Half the width of what the climber needs under him to stand on a solid top.
 pub const FOOT: f32 = 0.28;
 
@@ -430,7 +443,7 @@ const FEET_KEPT: Provider = Provider {
         thread_local! {
             static KEPT: Kept = Kept::new();
         }
-        Some(Lay::On(KEPT.with(|k| k.answer(a, &[SEAFRONT, ROADS, SITES, LAND]))))
+        Some(Lay::On(KEPT.with(|k| k.answer(a, &[SEAFRONT, ROADS, SITES, WORKS, LAND]))))
     },
 };
 

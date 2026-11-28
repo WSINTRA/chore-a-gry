@@ -358,8 +358,15 @@ NB12 and NB13 come last. Sizes are an agent's working hours.
   Fixed when `every_texture_slot` is re-blessed with only the new lines, and the textures read
   right in `newbuild-plots` and `newbuild-gate` once NB4 and NB5 use them.
 
-- [ ] **NB4 The houses at every stage (about 8 h; split into a and b for two agents).**
-  Procedural, in `map/src/town/newbuild.rs` (the kind's file calls it, as `farm` and `camp` do).
+- [x] **NB4 The houses at every stage (about 8 h; split into a and b for two agents).**
+  Done 11-28, in `map/src/town/newbuild.rs` (the plan of the site, built tile by tile from
+  `graph::areas`, not from the kind's builder: no tile builds more than what stands in it) and
+  `town/newbuild/house.rs`. Fifteen plots: two show homes on the road front south of the gate,
+  eight down the south side of Meadow Way from lived in to footings, one glazed and one pegged
+  on its north side, three on Lapwing Close (blockwork and a slab). A close's plots are laid
+  before the road it leaves, so the corner plots face the close. A house going up is hollow
+  and walked into; its scaffold is climbed by its ladders, and its slab and lifts are
+  `footing`'s provider `WORKS`. Procedural, as planned:
   - **a. The shells.**
     - A 90s private house builder for the four types (a semi pair, the 3-bed and 4-bed
       detached, the integral garage).

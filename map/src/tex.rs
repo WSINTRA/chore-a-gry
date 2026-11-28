@@ -31,6 +31,11 @@ pub(crate) type C3 = [f32; 3];
 pub fn hx(hex: u32) -> C3 {
     [((hex >> 16) & 255) as f32 / 255.0, ((hex >> 8) & 255) as f32 / 255.0, (hex & 255) as f32 / 255.0]
 }
+/// A colour darkened (or lightened) by `k`, as 0xRRGGBB.
+pub(crate) fn shade(hex: u32, k: f32) -> u32 {
+    let c = mul(hx(hex), k);
+    ((c[0].clamp(0.0, 1.0) * 255.0) as u32) << 16 | ((c[1].clamp(0.0, 1.0) * 255.0) as u32) << 8 | (c[2].clamp(0.0, 1.0) * 255.0) as u32
+}
 pub(crate) fn mul(a: C3, k: f32) -> C3 {
     [a[0] * k, a[1] * k, a[2] * k]
 }
@@ -2510,7 +2515,7 @@ mod tests {
         ("softtrees", 0xb8a4b34e4170c610),
         ("soil", 0xb3932a6c6e0a7db6),
         ("stone", 0xb7f96c2a551c56ca),
-        ("subsoil", 0x5a6ec12d8c8fbaa2),
+        ("subsoil", 0x748a19d3b51f7529),
         ("tarmac", 0xfcb55505d9d49d6e),
         ("topsoil", 0x3ade658f7f9231c9),
         ("tower", 0xed558d873acd0c0d),
