@@ -86,3 +86,28 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   `hud-layout`, `smoke`, `story-10-the-warehouse`; `harness/title.mjs` (through tools/serve,
   compressed) at 1280x720, 1920x1080 and 390x844. Seen, not done: "F Exit vehicle" shows over
   narration in a motor (`01-tipoff-narration-in-a-motor`).
+- [ ] **P77 The HUD's watch and day line cannot be read by day.** Scenario `clock` (2026-11-27,
+  main `0cf9068`, `out/webgpu/clock`): 01 (07:00), 02 (12:40), 03 (17:28), 04 (20:25): the watch
+  ("12:40"), the day ("Monday, four days till the fair") and the line under it ("Time to turn in
+  at the wagon") are thin pale italics over a pale sky, near invisible at 07:00 and 12:40; at night
+  (05, 06) they read well. The watch is new and the clock runs in play, so a tester looks for it.
+  Likely `executor-wasm/styles.css` (the day line and the watch: a shadow or plate like the
+  money's). Fixed when: the watch and day line read in the clock scenario's 01 and 02.
+- [ ] **P78 The HUD over the menu and the story: the objective through the pause menu, prompts
+  over narration, the board flashing in a fade.** Scenario `gamepad` 07-pause-pad (2026-11-27):
+  the objective panel ("HAY FOR THE COB / Drive out to the gate of Carr House Farm") shows
+  through the pause menu behind its hook line and masthead (the same in 08 and 09). Batch
+  `gpu-2026-11-27`: "F Enter vehicle" over the narration in `04-the-old-man` 0:04
+  (`frames/t00004.jpg`), `09-the-exchange` 0:00-0:18 and `09-the-horsebox` 0:00-0:16, and "F Exit
+  vehicle" in `05-crossing-over` 2:32-2:46 (`frames/t00154.jpg`) (P53's "seen, not done");
+  `01-out` 6:36 (`frames/t00396.jpg`) the wagon's job list (Hay for the cob, Scrap round ...)
+  flashes up for a second in the scene's end fade. Likely `executor-wasm/main.js` (the pause menu
+  hides the HUD's panels; prompts hidden while the story is `staged`; no board panel under a
+  fade). Fixed when: none of these frames shows them.
+- [ ] **P79 A job marker the size of the cob, close to the camera.** Batch `gpu-2026-11-27`,
+  `days-chores` 0:16-0:17 (`frames/t00016.jpg`): for "Hay and water for the cob" a flat yellow
+  diamond as big as the horse hangs over its head for about a second as he walks up, beside the
+  stage's ring and beam. P20 (done) kept markers out of cuts and within 3.5 m of the camera; this
+  one is in play, a little further. Likely the marker's scale near the camera (the page's marker
+  drawing, or `jobs_json` `mk`). Fixed when: no marker grows beyond its usual size as he comes
+  up to it.

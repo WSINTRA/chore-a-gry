@@ -31,3 +31,24 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   scenario (the tool now goes on with a job while its end is waited for), and 12-the-papers'
   `gz6` and `gzend` waits time out because the tool does not play the scenario's `record demo
   chaotic` (the player's own record decides the sixth page): neither is a game bug.
+- Fixed in the tool (batch `gpu-2026-11-27`, 2026-11-27): `--clock` (the time of day runs as in
+  play; it starts stopped under the harness) and `--perf` (the frame-time overlay counts, hidden,
+  its hitches logged as `hitch` events and its stats in `meta.json`); the stages with an `act`
+  (02's door, tether, fire, hay, feed) no longer wait 40 s for an `act` that was over before the
+  journey ended; the scenarios that are not scenes (`story-actions.hw`) are not played as scenes;
+  the days' night blocks take the day's change as their goal, not the new `story_control ==
+  false` (getting up), which held at once and skipped Monday's night in `continuous` (P64 still
+  stands: the tool then took the hay job at midnight, as a player may). Still the tool's: its
+  `way` requests freeze the game for 1.3-1.7 s (`07-the-approach` 9:51, `10-the-warehouse` 0:33:
+  `hitch` "the game's frame"); if the game's own walkers use the same search far off, it would
+  stutter in play too. The `popin` check's car pops in `06-market-day` 0:34 and
+  `11-the-road-back` 0:42 show nothing in the frames. The 06 one comes at the same spot in every
+  run (a car "in 2-3 m" at (-85, 47) on Garth Road as Sophi's van passes with him in it:
+  `continuous` 80:03, `gpu-2026-11-27-days/continuous` 27:21), so it is likely Sophi's van or a
+  parked car changing under the camera, unseen.
+- In batch `gpu-2026-11-27-days` (04 to 06 again with the days, after the tool's fixes: every
+  night, errand and evening reached its goal at the first try but the hay job) the hay block
+  failed on the tool: its driver set the motor on fire on Ings Lane (flogged), and on the retry
+  `story want board` sent it to the nearest board, on Garth Road (-90, 13), not Maureen's at the
+  wagon, where F took the chippy run; the diagnosis "at the board and `at_board` is false"
+  (marked the game's) is that job being on, not a game bug.

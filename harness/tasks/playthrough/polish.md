@@ -23,6 +23,10 @@ Paths under `harness/out/` (`webgpu/story-*`, `cutscenes/`, `playthrough/polish/
   the scene (the Gazette board is 01's and 03's). A short cut at the `tether` stage (a `gesture`
   of a hand to the paint, a close on the stake) is scene writing, not staging. Fixed when: the
   lines sheet of 02 shows the hand on the paint and the empty tether close.
+  Partly there (batch `gpu-2026-11-27`, 2026-11-27, the story actions): `02-the-green` 0:08-0:11
+  the `door` act puts his hand flat on the varder's paint (`frames/t00011.jpg`). Still missing:
+  the `tether` act (0:58-1:03, `frames/t00060.jpg`, `t00062.jpg`) kneels him on bare grass in the
+  follow shot, with no stake or cut rope in sight and no close on it; no newspaper.
 - [ ] **P55 The offer (03): Garbo stands by the trap, not leaning on it.** STORY.md section 8: "Garbo
   leans on the trap; cob shifts; Ladjo never looks at him". Since P15 he stands a step clear of it
   (`off_vehicles`), there is no lean pose (`gesture::POSES` `lean` has none of its own), and the
@@ -33,3 +37,6 @@ Paths under `harness/out/` (`webgpu/story-*`, `cutscenes/`, `playthrough/polish/
   small (`webgpu/story-07-the-approach` 01; `cutscenes/07-the-approach`). The talk camera's
   shoulder places are for two people standing; a sat listener needs the camera lower and nearer
   his side. Likely `talk_camera` (`core/src/story/director/camera.rs`).
+  Seen again in batch `gpu-2026-11-27`: `07-the-approach` 0:15-1:08, in Abraham's shots only the
+  back of his cap shows at the bottom of the frame behind the wagon wheel. P55 too: `03-graft`
+  6:33 and 7:03, Garbo stands by the trap.

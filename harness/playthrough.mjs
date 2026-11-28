@@ -15,7 +15,9 @@
 //          (wall-clock limit per scene, 45; continuous 300), --no-travel (jump with `story goto`
 //          as the scenarios do, for comparison), --keep-frames (leave the captured frames),
 //          --size 1280x720, --stop-on-fail (continuous: stop at a scene that did not finish
-//          instead of carrying on into the next)
+//          instead of carrying on into the next), --clock (the time of day runs as in play; it
+//          starts stopped under the harness), --perf (the frame-time overlay counts, hidden, its
+//          hitches logged as `hitch` events and its stats in meta.json)
 // The days before the fair (between 04 and 05, 05 and 06) are played a block at a time with a
 // goal each, tried again and diagnosed (the game's fault or the tool's) when it is not met, and
 // given up with a fallback after three tries (`playDays` in playthrough/play.mjs).
@@ -67,6 +69,8 @@ const EVERY = Number(flag('every', '3'))
 const keepFrames = has('keep-frames')
 const noTravel = has('no-travel')
 const stopOnFail = has('stop-on-fail')
+const clockRun = has('clock')
+const perfOn = has('perf')
 const analyseBatch = flag('analyse', null) || flag('analyze', null)
 const reportBatch = flag('report', null)
 const sheetsBatch = flag('sheets', null)
@@ -81,7 +85,7 @@ const browser = () => launch({ autoplay: true })
 async function finish(browser, base, bdir, d, label, shot, extra) {
   const dir = path.join(bdir, d)
   const enc = encode(dir, shot, { width: W, height: H })
-  const meta = { label, client: 'webgpu', size: `${W}x${H}`, made: new Date().toISOString(), seconds: Math.round(enc.total * 10) / 10, realSeconds: shot.realSeconds, loadSeconds: shot.loadSeconds, frames: enc.frames, audio: enc.audioNote, warnings: shot.warnings, chapters: shot.chapters, finished: shot.chapters.length > 0 && shot.chapters.every((c) => c.finished), travel: !noTravel, every: EVERY, toolFallbacks: shot.toolFallbacks, toolFallbackKinds: shot.toolFallbackKinds, daysRetries: shot.daysRetries, searchesStood: shot.searchesStood, ...extra }
+  const meta = { label, client: 'webgpu', size: `${W}x${H}`, made: new Date().toISOString(), seconds: Math.round(enc.total * 10) / 10, realSeconds: shot.realSeconds, loadSeconds: shot.loadSeconds, frames: enc.frames, audio: enc.audioNote, warnings: shot.warnings, chapters: shot.chapters, finished: shot.chapters.length > 0 && shot.chapters.every((c) => c.finished), travel: !noTravel, every: EVERY, toolFallbacks: shot.toolFallbacks, toolFallbackKinds: shot.toolFallbackKinds, daysRetries: shot.daysRetries, searchesStood: shot.searchesStood, clockRun, perf: shot.perf, ...extra }
   meta.mb = Math.round((fs.statSync(path.join(dir, 'video.mp4')).size / 1048576) * 10) / 10
   meta.mbSmall = fs.existsSync(path.join(dir, 'video-small.mp4')) ? Math.round((fs.statSync(path.join(dir, 'video-small.mp4')).size / 1048576) * 10) / 10 : 0
   fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify(meta, null, 1))
@@ -135,7 +139,7 @@ if (analyseBatch || reportBatch || sheetsBatch) {
   const jobs = continuous ? [{ d: 'continuous', scenes: todo }] : todo.map((s) => ({ d: s.id, scenes: [s] }))
   for (const j of jobs) {
     try {
-      const shot = await play(b, base, j.scenes, path.join(bdir, j.d), j.d, { width: W, height: H, every: EVERY, maxMin: MAX_MIN, noTravel, continuous, stopOnFail })
+      const shot = await play(b, base, j.scenes, path.join(bdir, j.d), j.d, { width: W, height: H, every: EVERY, maxMin: MAX_MIN, noTravel, continuous, stopOnFail, clockRun, perfOn })
       await finish(b, base, bdir, j.d, j.d, shot, { continuous, scenes: j.scenes.map((s) => s.id), title: j.scenes.length === 1 ? j.scenes[0].title : `${j.scenes[0].id} onwards` })
     } catch (e) {
       failed++

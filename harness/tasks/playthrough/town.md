@@ -47,6 +47,14 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   45, 49, 50, 52, 53, 59) or its stuck ratio (33); none overlaps by more than 0.031 m. (Seeds
   32, 40 and 49 also put a pram in a house wall on the High Street (-742, -612), where a parked
   van leaves 0.86 m; fixed by `Sim::out_of_walls`.) The kerb ratio is the open fault.
+  Seen again in batch `gpu-2026-11-27` (2026-11-27, main `0cf9068`): `01-out` 2:10
+  (`frames/t00130.jpg`) and along Seam Row 4:08-4:50; `04-the-old-man` 0:04, a red car on the
+  allotment grass by the gate, behind Ladjo in all his close-ups (and in `days-tue`, `days-wed`,
+  `days-thu` 0:00, `frames/t00001.jpg`); `09-the-exchange` 4:44 and 5:04, vans half on the
+  Forge Row pavement (`frames/t00284.jpg`, `t00304.jpg`), 0:02 a red car on a front lawn
+  (`ev/e000114.jpg`); `06-the-horse-fair` 4:12 a red van on the pavement by Whinney Garth
+  shops (`frames/t00252.jpg`); `07-the-approach` 5:08 a car on the pavement in Unity Terrace
+  (`frames/t00308.jpg`).
 - [x] **P28 A fingerpost stands in the middle of a junction; Sophi's van drives through it.**
   `gpu-1/06-market-day` 1:36 (`frames/t00096.jpg`). Likely `map/src/town/signs.rs`. Fixed when:
   every fingerpost stands on a pavement or verge.
@@ -116,3 +124,26 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   went through the wheel or the shafts. Now one on the right side steps out to the door's line
   and goes along it, or round the near corner from off an end; `sim::tests::he_walks_round_to_the_trap_step_not_through_the_wheel_or_the_shafts`
   tries 144 starts round a trap; scenario `mount-trap`.)
+- [ ] **P71 A trap through a hedge and through a car; a scrambler parked inside the cob.** Batch
+  `gpu-2026-11-27`: `06-the-horse-fair` 2:12-2:14 (`frames/t00132.jpg`, `t00134.jpg`, video
+  133.2-134.6 s) on the drive home the horse and trap go through a hedge in Fair Field;
+  `03-graft` 6:06-6:08 (`frames/t00366.jpg`, `t00368.jpg`) a passing trap's horse drives through a
+  red car on Garth Road; `02-the-green` 6:38 (`frames/t00398.jpg`) at the Beck Drive garages a
+  red scrambler stands inside the found cob, the horse's legs through the bike. Likely the traps'
+  steering and collisions with hedges and parked cars, and the parked motos' spots not kept off a
+  scene's vehicle mark (`core/src/scramblers.rs`, `story/scenes/02-the-green.txt`). Fixed when:
+  none of these in a re-run; a hedge stops a trap.
+- [ ] **P72 The Millennium Spire is not on the far map.** Scenario `front` shot 15
+  `spire-from-the-coble-landing` (run 2026-11-27 on main `0cf9068`, and the same in the author's
+  own run in slot `front`): from (112, 5, -872) looking at the spire (183, 14, -440), 437 m off,
+  the pier stands on the horizon at the left but there is no spire at the middle of the frame,
+  where a 30 m tower would stand well over the roofs. Its far stand-in (`spire::far`) is not
+  drawn, or not where the spire is. Shots 16 and 17 (`spire-from-whinney-lane`,
+  `spire-from-staithe-bank`) look into a terrace's roof and a pub's front at 5-6 m height, so they
+  show nothing of it either (the scenario's cameras: put them higher or further back). Fixed when:
+  shot 15 shows the spire over the roofs, and 16 and 17 see it.
+- [ ] **P73 Mirror slabs of water stand out of the slope by Raven Howe Road.** Batch
+  `gpu-2026-11-27`, `07-the-approach` 9:02-9:12 (`frames/t00542.jpg`, `t00546.jpg`, `t00548.jpg`):
+  on the moor road's right bank a flat sky-reflecting water surface at one height cuts through the
+  sloping ground in jagged slabs. Likely a pond or puddle level laid over a slope
+  (`map/data/` water, `ground.wesl` puddles). Fixed when: no reflecting slab shows on the slope.

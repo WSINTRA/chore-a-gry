@@ -71,3 +71,20 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   goes on 74 m the way he was going. Proof: `fix-cont/01-out` 6:20 the walk stops on the pavement
   with the constable ahead (`frames/t00378.jpg`), 6:22 the search with The Green behind them
   (`ev/e003852.jpg`), 7:02 on to the wagon (`frames/t00422.jpg`); `story_done` at 7:08.
+- [ ] **P69 Placeholder props at the camp: a plain white chair, red and blue cubes.** Batch
+  `gpu-2026-11-27`: `07-the-approach` 16:02-16:24 (`ev/e009626.jpg`) a flat white untextured
+  chair stands by the fire; `09-the-horsebox` 14:10-14:26 (`ev/e008505.jpg`, `ev/e008653.jpg`) a
+  stack of plain red and blue cubes beside Abraham, one filling the right edge of his close-up at
+  14:25; the same cubes in the dev menu's jump to 12 (`out/webgpu/devmenu` 09-12-start). Likely a
+  camp's props without their meshes (the camp place, `map/src/town/places/camp.rs`, or a scene's
+  `prop` lines). Fixed when: they are modelled things (a stool, crates) or gone.
+- [ ] **P70 The picture says otherwise than the line.** Batch `gpu-2026-11-27`, low:
+  `03-graft` 3:26 (`ev/e002067.jpg`) a cheerful "KUSHTI +£52" toast under the narration that
+  "they paid him short"; `05-crossing-over` 0:25 and 1:01-1:23 Maureen's "I've got him! He's with
+  my mare" with only her mare in shot, never the cob; 0:07 (`frames/t00007.jpg`) the "Get to the
+  wagon" marker 15 m out in the field from the wagon and the burning trap; 2:32-2:46
+  (`frames/t00158.jpg`) Mallone's lads followed him "and then they didn't", but their white van
+  sits nose to tail with his car at the gate through the line; `10-the-warehouse` 0:00-0:22
+  (`sheets/lines-001.jpg`) "Ladjo sat in the dark among Mallone's product" over him standing in a
+  lit store room. Fixed when: each picture agrees with its line (no pay toast under a staged
+  line, the cob by the mare, the van gone, him sat in the dark).

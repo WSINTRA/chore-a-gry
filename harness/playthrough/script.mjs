@@ -6,7 +6,8 @@ import { HARNESS, ROOT } from '../lib/serve.mjs'
 
 // ------------------------------------------------------------------ story files
 export function sceneIds() {
-  return fs.readdirSync(path.join(HARNESS, 'scenarios')).filter((f) => /^story-.*\.hw$/.test(f)).map((f) => f.slice(6, -3)).sort()
+  // (a scene's own scenario: `story-actions.hw` and the like film a scene's parts, not a scene)
+  return fs.readdirSync(path.join(HARNESS, 'scenarios')).filter((f) => /^story-.*\.hw$/.test(f)).map((f) => f.slice(6, -3)).filter((id) => fs.existsSync(path.join(ROOT, 'story', 'scenes', `${id}.txt`))).sort()
 }
 export function sceneInfo(id) {
   const f = path.join(ROOT, 'story', 'scenes', `${id}.txt`)
@@ -54,7 +55,9 @@ export function daysBlocks(n) {
   }
   for (const b of blocks) {
     b.text = b.text.join('\n')
-    const untils = [...b.text.matchAll(/^\s*until\s+(\S+)\s+(\S+)\s+(\S+)/gm)]
+    // (not a wait for control to come or go: the night's getting up, `story_control == false`
+    // after `story_day == tue`, holds at once at the block's start, and the night was skipped)
+    const untils = [...b.text.matchAll(/^\s*until\s+(\S+)\s+(\S+)\s+(\S+)/gm)].filter((m) => m[1] !== 'story_control')
     const last = untils[untils.length - 1]
     b.goal = last ? [last[1], last[2], last[3]] : null
     // what kind of block: a night (the day after, or the next scene, after F at the bed), the
@@ -72,7 +75,7 @@ export function manifest() { try { return JSON.parse(fs.readFileSync(path.join(R
 // what kind of stage it is in.
 export function playSteps(text, scene, opts) {
   const steps = []
-  let verb = '', afterSeek = false, dropTapF = false
+  let verb = '', afterSeek = false, dropTapF = false, afterGoto = false
   const lines = text.split('\n')
   for (let i = 0; i < lines.length; i++) {
     const full = lines[i]
@@ -101,6 +104,10 @@ export function playSteps(text, scene, opts) {
       if (op === 'expect' || op === 'state') { steps.push({ op: 'check', args, raw: l, kind: op }); continue }
       if (opts.followOn && op === 'story' && args[0] === 'reset') continue
       if (opts.followOn && op === 'story' && args[0] === 'start') { steps.push({ op: 'await-scene', args: [args[1]], raw: l }); continue }
+      // (a journey waits until its stage is done, so a stage's `act` played on arrival is over by
+      // then: the scenario's wait for it would only run out, 40 s idle in the next stage)
+      if (afterGoto && op === 'until' && args[0] === 'story_mode' && args[1] === '==' && args[2] === 'act') { afterGoto = false; continue }
+      afterGoto = false
       if (op === 'until') {
         const t = Number(args[3] ?? 15)
         const long = args[0] === 'story_mode' && args[1] === '!=' && args[2] === 'cut'
@@ -109,7 +116,7 @@ export function playSteps(text, scene, opts) {
         continue
       }
       if (op === 'tap' && /^[1-4]$/.test(args[0])) steps.push({ op: 'wait', args: ['3.0'], raw: 'wait 3.0 (the choice on screen)' })
-      if (!opts.noTravel && op === 'story' && args[0] === 'goto') { steps.push({ op: verb === 'passenger' ? 'ridealong' : 'travel', args: ['story', verb], raw: l }); continue }
+      if (!opts.noTravel && op === 'story' && args[0] === 'goto') { steps.push({ op: verb === 'passenger' ? 'ridealong' : 'travel', args: ['story', verb], raw: l }); afterGoto = true; continue }
       // getting on the scene's vehicle: walk to it and get up, as a player would (the scenario sits him on it wherever he is)
       if (!opts.noTravel && op === 'story' && args[0] === 'mount') { steps.push({ op: 'mountwalk', args: [args[1]], raw: l }); continue }
       if (!opts.noTravel && op === 'job' && args[0] === 'goto') { steps.push({ op: 'travel', args: ['job', verb], raw: l }); continue }
