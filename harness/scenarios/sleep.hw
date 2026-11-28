@@ -1,0 +1,122 @@
+# Going to bed in the varder and getting up (core/src/story/director/bed.rs, docs/story/days.md): Monday evening, the lamp lit in the varder's windows and the small marker at the foot of its steps; walked up to it, F; up the steps, the doors drawn open, in, the doors shut, the lamp lit and put out, the dip; Tuesday at seven he comes out and down and stretches, the doors shut behind him, and play is his. Then Space skips both; a jump to the days as the dev menu does it; and Wednesday turned in early, with 05 following on from the night.
+story reset
+story days mon
+time 19
+hud on
+wait 2
+expect story_day == mon
+# across the green from the steps, facing them, and walked up to them
+tp -48.6 -55.4 -1.5708
+orbit 150 7 2.2 1.2
+wait 1
+expect story_lamp == true
+expect story_bed_marker == true
+expect story_door == 0
+shot 01-evening-lamp-and-marker
+orbit off
+# (the follow camera behind him: W walks him west, to the varder)
+tp -48.6 -55.4 1.5708
+wait 0.3
+key w down
+until story_offer == bed 8
+key w up
+wait 0.4
+expect story_bed_marker == false
+expect prompt ~ Turn in
+shot 02-turn-in-prompt
+# F: to the foot of the steps, up and in; the camera draws back onto the varder
+tap f
+until story_bed == up 2
+expect story_control == true
+speed 0.35
+burst 03-up 14 0.25
+speed 1
+until story_door > 1.6 3
+until story_inside == true 4
+expect story_bed == night
+expect story_door < 0.2
+until story_lamp == true 2
+shot 04-night-lamp
+until story_lamp == false 3
+shot 05-lamp-out
+# the night, and the morning: out of the varder
+until story_day == tue 8
+expect hour >= 7
+expect hour < 7.2
+until story_bed == wake 2
+wait 0.6
+speed 0.4
+burst 06-wake 16 0.25
+speed 1
+until story_control == false 8
+wait 0.3
+expect story_bed != wake
+expect story_day == tue
+expect story_door == 0
+expect story_inside == false
+expect story_lamp == false
+expect hour < 7.6
+expect story_offer == bed
+shot 07-morning-play
+# the controls his again: he walks off
+key w down
+wait 1
+key w up
+expect z < -56.5
+# --- Tuesday night from across the green: the lamp in the doors' glass, its light on the grass, the marker over the foot of the steps
+time 22
+tp -44 -60 -1.22
+orbit 180 5 2.2 1.5
+wait 1.5
+expect story_lamp == true
+expect story_bed_marker == true
+shot 08-night-lamp-and-marker
+orbit off
+# --- Space skips: to the dip at once, and in the morning to play at once
+story want bed
+story goto
+until story_offer == bed 10
+tap f
+until story_bed == up 2
+wait 0.8
+tap space
+until story_day == wed 4
+until story_bed == wake 2
+wait 1.4
+tap space
+wait 0.2
+expect story_bed != wake
+expect story_door == 0
+expect story_inside == false
+expect story_control == false
+# --- as the dev menu's jump to the days does it: the morning's chores on Monday, left, and to bed early
+story jump days-chores
+until story_scene == days-chores 10
+story stop
+wait 0.5
+story want bed
+story goto
+until story_offer == bed 10
+expect prompt ~ early
+tap f
+until story_bed == night 8
+until story_bed == wake 6
+until story_control == false 8
+expect story_errors == 0
+# --- Wednesday, turned in early: up into the varder, and 05 follows on from the night at black
+story days wed
+time 15
+wait 1
+story want bed
+story goto
+until story_offer == bed 10
+tap f
+until story_bed == night 8
+shot 09-wednesday-in
+until story_scene == 05-crossing-over 6
+expect story_bed != night
+expect story_inside == false
+expect story_day == wed
+wait 2
+shot 10-05-after-the-night
+expect story_errors == 0

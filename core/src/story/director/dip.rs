@@ -103,6 +103,8 @@ impl Director {
         }
         self.clear_left(sim);
         if d.sleep {
+            // (going to bed is over: he is at the foot of the varder's steps, `bed.rs`)
+            self.bed_end(sim);
             self.night(sim);
             self.settle = true;
             return;

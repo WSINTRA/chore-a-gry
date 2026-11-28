@@ -14,8 +14,8 @@ use std::f32::consts::PI;
 
 /// The gestures of the story syntax, by index (`Human::gesture`). The first nine are held as
 /// long as they are set; of the rest `nod shake shrug tab cap` play once and let go, and so do
-/// the actions (`examine peer kindle lift setdown`: the whole body, `action`).
-pub const GESTURES: [&str; 27] = ["none", "pockets", "fold", "point", "mug", "reach", "wave", "explain", "search", "nod", "shake", "shrug", "horse", "gate", "tab", "cap", "reins", "phone", "strum", "pint", "cheer", "groan", "examine", "peer", "kindle", "lift", "setdown"];
+/// the actions (`examine peer kindle lift setdown bed rise`: the whole body, `action`).
+pub const GESTURES: [&str; 29] = ["none", "pockets", "fold", "point", "mug", "reach", "wave", "explain", "search", "nod", "shake", "shrug", "horse", "gate", "tab", "cap", "reins", "phone", "strum", "pint", "cheer", "groan", "examine", "peer", "kindle", "lift", "setdown", "bed", "rise"];
 /// The actions (a stage's `act`, docs/story/actions.md): the whole body, knees and all, at
 /// something on the ground or in front of him. `examine`: down on one knee by it, the thing on
 /// the ground taken up in his right hand (`Body::hold`), turned over, a look off, and up again.
@@ -30,6 +30,13 @@ pub const KINDLE: u8 = 24;
 pub const LIFT: u8 = 25;
 /// The bale he carries put down at his feet, and up again.
 pub const SETDOWN: u8 = 26;
+/// Up the varder's steps from their foot, the doors drawn open from the top tread, over the sill
+/// and in; the doors close behind him (`gesture/varder.rs`, `crate::varder`).
+pub const BED: u8 = 27;
+/// Out of the varder in the morning: the doors open, over the sill, the doors pushed to behind
+/// him, down the steps, and a stretch at their foot.
+pub const RISE: u8 = 28;
+mod varder;
 const EXAMINE_LEN: f32 = 4.8;
 const PEER_LEN: f32 = 3.8;
 const KINDLE_LEN: f32 = 7.4;
@@ -42,7 +49,17 @@ pub const LIFT_GRAB: f32 = 0.95;
 pub const SETDOWN_LET: f32 = 1.05;
 /// Whether a gesture is one of the actions (whole body; the head is its own, not the camera's).
 pub fn action(g: u8) -> bool {
-    (EXAMINE..=SETDOWN).contains(&g)
+    (EXAMINE..=RISE).contains(&g)
+}
+/// How far open the varder's doors are (radians, `crate::varder::OPEN` wide open) `t` seconds
+/// into `bed` or `rise`, which swing them; `None` for any other gesture.
+pub fn varder_door(g: u8, t: f32) -> Option<f32> {
+    matches!(g, BED | RISE).then(|| varder::door_at(g, t))
+}
+/// Whether he is inside the varder behind its doors (and is not drawn) `t` seconds into `bed` or
+/// `rise`.
+pub fn in_varder(g: u8, t: f32) -> bool {
+    varder::inside_at(g, t)
 }
 /// How far ahead of his feet, metres, an action wants the thing it is done at (`examine` the
 /// rope's end, `kindle` the middle of the fire, `lift` / `setdown` the middle of the bale, `peer`
@@ -605,6 +622,8 @@ pub fn body(gesture: u8, t: f32, clock: f32, sat: bool) -> Body {
         KINDLE => b = kindle(t),
         LIFT => b = lift(t),
         SETDOWN => b = setdown(t),
+        BED => b = varder::bed(t),
+        RISE => b = varder::rise(t),
         // tipping the cap: fingers to the peak, a small nod
         15 => {
             let k = pulse(t, 1.5, 0.35);
@@ -692,6 +711,8 @@ pub fn once(gesture: u8) -> Option<f32> {
         KINDLE => Some(KINDLE_LEN),
         LIFT => Some(LIFT_LEN),
         SETDOWN => Some(SETDOWN_LEN),
+        BED => Some(varder::BED_LEN),
+        RISE => Some(varder::RISE_LEN),
         _ => None,
     }
 }

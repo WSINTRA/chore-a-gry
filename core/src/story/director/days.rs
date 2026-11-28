@@ -68,8 +68,7 @@ const DOZED: (&str, &str) = ("narrator", "dozed");
 /// How near, in metres, he stands to an errand's start, or to the bed, for F to begin it.
 const REACH: f32 = 2.4;
 
-/// Where he sleeps: a mark of the chores' scene (the back of the varder, clear of the wagon's
-/// board at its door).
+/// Where he sleeps: a mark of the chores' scene (the foot of the varder's steps: `bed.rs`).
 const BED: (&str, &str) = ("days-chores", "bed");
 
 /// He can nod off where he is: on his own time, not on a job, not with the police after him, not
@@ -267,7 +266,8 @@ impl Director {
         if self.days.up_late && (DOZE..WAKE).contains(&self.hour) && can_doze(sim) {
             self.days.up_late = false;
             self.days.dozed = true;
-            self.sleep();
+            // (where he is: no going up into the varder; he wakes there, `night`)
+            self.dip_to(None, true);
             return;
         }
         // F where he stands: an errand's start, or the bed
@@ -313,10 +313,11 @@ impl Director {
         }
     }
 
-    /// He goes to bed: a dip to black, and the night passes under it (`night`).
+    /// He goes to bed: up into the varder (`bed.rs`), then a dip to black, and the night passes
+    /// under it (`night`).
     pub(crate) fn sleep(&mut self) {
-        if self.days_on() && self.dip.is_none() && self.run.is_none() {
-            self.dip_to(None, true);
+        if self.days_on() && self.dip.is_none() && self.run.is_none() && !self.in_bed() {
+            self.turn_in();
         }
     }
 
@@ -348,11 +349,8 @@ impl Director {
         self.days.up_late = false;
         self.out.push(Out::Hour(WAKE));
         self.hour = WAKE;
-        if let Some((x, z, _)) = self.bed() {
-            // out of the varder, facing the green
-            let h = sim.player.heading;
-            teleport(sim, x, z, h);
-        }
+        // out of the varder and down its steps, facing the green (`bed.rs`)
+        self.wake_at_varder(sim);
         sim.jobs.dirty = true;
         if let Some(s) = self.next_scene() {
             let id = s.id.clone();
@@ -552,13 +550,13 @@ mod tests {
             assert!(d.errand_start(i).is_some(), "errand {} starts off the map", s.scenes[i].id);
         }
         assert!(d.bed().is_some(), "no bed");
-        // to bed: a dip, but only while the days run
+        // to bed (up into the varder, then a dip), but only while the days run
         let mut idle = with(&[]);
         idle.sleep();
-        assert!(idle.dip.is_none());
+        assert!(idle.dip.is_none() && !idle.in_bed());
         let mut tired = with(&[ON, "today.mon"]);
         tired.sleep();
-        assert!(tired.dip.is_some());
+        assert!(tired.in_bed());
     }
 
     const DT: f32 = 1.0 / 30.0;
@@ -628,6 +626,8 @@ mod tests {
         assert!((d.hour - WAKE).abs() < 0.05, "woke at {}", d.hour);
         let bed = d.bed().unwrap();
         assert!((sim.player.x - bed.0).hypot(sim.player.z - bed.1) < 1.0, "not at the varder");
+        // (out of the varder and down its steps first: `bed.rs`)
+        clocked_until(&mut d, &mut sim, fast, 8.0, "up and out", |d| !d.in_bed());
         clocked(&mut d, &mut sim, fast, 0.2);
         assert_eq!(field(&d, "story_bark"), DOZED.1, "no narration on waking: {}", d.snapshot());
         // Wednesday's evening by the clock brings 05, at its hour, which holds while it plays

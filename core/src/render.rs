@@ -50,6 +50,8 @@ mod clocks;
 mod signals;
 /// SCRAMBLERS: the bikes and the lads riding them (`scramblers.rs`).
 mod motos;
+/// His varder's doors and lamp, him inside it, the marker at its steps (`crate::varder`).
+mod vardergfx;
 
 use crate::math::{rot_x, rot_y, rot_z, smooth};
 use crate::math::wrap_angle_euclid;
@@ -183,7 +185,7 @@ pub(crate) type Pose = fn(&mut Render, &mut Posing<'_>);
 /// reorder; a new feature's posing adds its file's list at the end (here, not in `feature.rs`,
 /// as its state is a field of `Render` anyway; this keeps the renderer out of the features'
 /// dependency cycle).
-const POSING: &[&[(Pass, Pose)]] = &[POSES, doors::POSES, stealthgfx::POSES, strays::POSES, far::POSES, fightgfx::POSES, telly::POSES, clocks::POSES, signals::POSES, motos::POSES];
+const POSING: &[&[(Pass, Pose)]] = &[POSES, doors::POSES, stealthgfx::POSES, strays::POSES, far::POSES, fightgfx::POSES, telly::POSES, clocks::POSES, signals::POSES, motos::POSES, vardergfx::POSES];
 
 /// The renderer's own posing.
 pub(crate) const POSES: &[(Pass, Pose)] = &[
@@ -284,6 +286,10 @@ pub struct Render {
     strays: strays::StraysGfx,
     /// SCRAMBLERS: the bikes and their riders (`render/motos.rs`).
     motos: motos::Motos,
+    /// His varder's doors and lamp (`render/vardergfx.rs`), and what the story says of them
+    /// this frame (set by the app before `sync`).
+    varder: vardergfx::VarderGfx,
+    pub(crate) varder_show: crate::varder::Show,
     humans: HashMap<u32, HumanGfx>,
     player: HumanGfx,
     /// PLAY-AS HOOK: whom `player` is drawn as (`Player::look`), and the others built so far,
@@ -520,6 +526,8 @@ impl Render {
             stealth: Default::default(),
             strays: Default::default(),
             motos: Default::default(),
+            varder: Default::default(),
+            varder_show: Default::default(),
             humans: HashMap::new(),
             cam: V3::zeros(),
             player,

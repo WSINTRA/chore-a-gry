@@ -9,7 +9,9 @@ clock 60
 until story_flags ~ evening.mon 30
 shot 01-monday-evening
 until story_day == tue 40
-wait 2.5
+# (out of the varder and down its steps first: director/bed.rs)
+until story_control == false 10
+wait 0.5
 expect hour < 8
 expect story_bark == dozed
 shot 02-tuesday-morning

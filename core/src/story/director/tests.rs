@@ -1434,14 +1434,15 @@ fn the_days_before_the_fair_pass_by_sleeping_and_hold_the_scenes_to_their_days()
     assert_eq!(d.st.standing.get("estate").copied().unwrap_or(0), standing + 1);
     live(&mut d, &mut sim, 0.2);
     assert!(!field(&d, "story_offers").contains("days-chores"));
-    // the bed: F at the back of the varder; the night passes under a dip, and it is Tuesday
-    // morning at the varder, the chores offered again and Tuesday's evening with Abraham
+    // the bed: F at the foot of the varder's steps; up and in, the night passes under a dip, and
+    // it is Tuesday morning, out at the varder, the chores offered again and Tuesday's evening
+    // with Abraham
     d.set_want(&sim, "bed");
     d.goto(&mut sim);
     live(&mut d, &mut sim, 0.2);
     assert_eq!(field(&d, "story_offer"), "bed");
     d.sleep();
-    live(&mut d, &mut sim, 3.5);
+    live(&mut d, &mut sim, 12.5);
     assert_eq!(d.day_text().as_deref(), Some("Tuesday, three days till the fair"));
     assert!((d.hour - 7.0).abs() < 1e-3, "woke at {}", d.hour);
     assert!(d.st.flags.contains("evening.mon"));
@@ -1466,11 +1467,12 @@ fn the_days_before_the_fair_pass_by_sleeping_and_hold_the_scenes_to_their_days()
     live(&mut d, &mut sim, 0.2);
     assert!(!field(&d, "story_offers").contains("days-chores"), "chores offered in the evening");
     d.sleep();
-    live(&mut d, &mut sim, 3.5);
+    live(&mut d, &mut sim, 12.5);
     assert_eq!(field(&d, "story_day"), "wed");
-    // Wednesday: turning in early brings the evening, and with it 05, under the same dip
+    // Wednesday: turning in early brings the evening, and with it 05, under the same dip (up
+    // into the varder first)
     d.sleep();
-    live(&mut d, &mut sim, 3.5);
+    live(&mut d, &mut sim, 10.0);
     assert_eq!(d.scene_id(), Some("05-crossing-over"), "{}", d.snapshot());
     assert_eq!(field(&d, "story_day"), "wed");
     // (reached by playing, the trap is as unhitched as on a jump, once it is out)
@@ -1479,11 +1481,11 @@ fn the_days_before_the_fair_pass_by_sleeping_and_hold_the_scenes_to_their_days()
     live(&mut d, &mut sim, 0.5);
     assert_eq!(d.scene_id(), None, "something followed 05 before the fair");
     d.sleep();
-    live(&mut d, &mut sim, 3.5);
+    live(&mut d, &mut sim, 12.5);
     assert_eq!(d.day_text().as_deref(), Some("Thursday, the fair's tomorrow"));
     // Thursday night: the days run out, and the fair's day begins with 06
     d.sleep();
-    live(&mut d, &mut sim, 3.5);
+    live(&mut d, &mut sim, 8.5);
     assert_eq!(d.scene_id(), Some("06-market-day"), "{}", d.snapshot());
     assert_eq!(d.day_text().as_deref(), Some("Friday, the day of the fair"));
     assert!(d.errors.is_empty(), "{:?}", d.errors);

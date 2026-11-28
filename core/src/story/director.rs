@@ -28,6 +28,8 @@ mod days;
 use days::*;
 mod act;
 use act::*;
+// going to bed in the varder and getting up, as seen
+mod bed;
 // the developer's jumps to a scene or a stage (the page's dev menu)
 mod jump;
 pub(crate) use days::calendar_flags;
@@ -242,6 +244,8 @@ pub struct Director {
     /// The fires `act kindle` lit, kept going (`act.rs`): their flag, where, and when lit (the
     /// least f32 for one found alight).
     lit: Vec<(String, f32, f32, f32)>,
+    /// Going to bed in the varder and getting up, its doors and its lamp (`bed.rs`).
+    bed: bed::Bed,
 }
 
 /// The score is for staged moments (docs/STORY.md section 7): a cue a scene starts plays over its
@@ -269,7 +273,7 @@ const VEIL: f32 = 1.2;
 
 impl Default for Director {
     fn default() -> Self {
-        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice: (String::new(), -1.0), acted: false, settle: true, leftovers: vec![], in_cut: false, veil: 0.0, hour: -1.0, dip: None, clock: 0.0, fade_shown: 0.0, score: None, mouth_px: 0.0, days: Days::default(), lit: vec![] }
+        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice: (String::new(), -1.0), acted: false, settle: true, leftovers: vec![], in_cut: false, veil: 0.0, hour: -1.0, dip: None, clock: 0.0, fade_shown: 0.0, score: None, mouth_px: 0.0, days: Days::default(), lit: vec![], bed: bed::Bed::default() }
     }
 }
 
@@ -525,6 +529,8 @@ impl Director {
                 sim.job_cancel();
             }
         }
+        // (and going to bed or getting up stops, or a scene's `act bed` let go of: he is drawn)
+        self.bed_clear(sim);
         self.camera = None;
         self.control = false;
         self.labels.clear();
@@ -1203,7 +1209,7 @@ impl Director {
         let join = |v: Vec<&String>| v.into_iter().cloned().collect::<Vec<_>>().join(",");
         let known: Vec<&String> = self.st.words.iter().filter(|w| *w.1 >= KNOWN).map(|w| w.0).collect();
         let esc = |s: &str| s.replace('\\', "").replace('"', "'");
-        let days = self.days_snapshot();
+        let days = self.days_snapshot() + &self.bed_snapshot();
         format!(
             ",\"story_scene\":\"{}\",\"story_stage\":{},\"story_stage_id\":\"{}\",\"story_n\":{},\"story_mode\":\"{}\",\"story_cut\":\"{}\",\"story_shot\":{},\"story_line\":\"{}\",\"story_text\":\"{}\",\"story_flags\":\"{}\",\"story_known\":\"{}\",\"story_words\":{},\"story_done\":\"{}\",\"story_control\":{},\"story_errors\":{},\"story_mouth_px\":{:.1}{}",
             scene,
@@ -1307,6 +1313,7 @@ impl Director {
             o.push_str(match self.run.as_ref().map(|r| &r.phase) {
                 Some(Phase::Cut(_) | Phase::Act(_)) => "SPACE SKIPS",
                 Some(Phase::Talk(t)) if t.choosing.is_some() => "1-4 TO ANSWER",
+                None if self.in_bed() => "SPACE SKIPS",
                 _ => "F: ON",
             });
             o.push('"');

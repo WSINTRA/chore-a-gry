@@ -2,8 +2,8 @@
 # chores at the varder, the camp put right as in 02 (the fire, water, hay for the cob). An errand:
 # offered each morning of the week (before five in the afternoon), begun with F by the hearth,
 # never forced. Its reward is small: a little standing on the estate, and "kushti".
-# Its `bed` mark is where he sleeps (F at the back of the varder, clear of the wagon's board at
-# its door): the calendar's own.
+# Its `bed` mark is where he sleeps (F at the foot of the varder's steps, at its front: he goes up
+# them and in at its doors, director/bed.rs): the calendar's own.
 #
 # DRAFT: every line here is a first draft for the author to revise.
 
@@ -26,7 +26,7 @@ mark fireside green centre -12.4 -14.8
 mark butt     green centre -18.5 -19.6
 mark hay      green centre -22.6 -12.4
 mark tether   green centre -11.2  -9.4
-mark bed      green centre -21.6 -16.0
+mark bed      green centre -15.3 -16.0
 
 prop haybale bale at hay
 prop butt butt at butt

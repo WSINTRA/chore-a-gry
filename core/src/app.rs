@@ -545,6 +545,7 @@ impl App {
         // (what this frame shows is what "in sight" means until the next: `Sim::in_sight`)
         self.sim.view = Some((self.sim.cam.pos, self.sim.cam.target, self.sim.cam.fov));
         self.render.story_unarmed = self.story.control;
+        self.render.varder_show = self.story.varder_shown();
         self.render.hour = self.hour;
         self.sim.hour = self.hour;
         if let Some(p) = &mut probe {

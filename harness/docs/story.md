@@ -10,7 +10,7 @@ The story director (`core/src/story/director.rs`, `docs/STORY_PIPELINE.md`) and 
 | `story start\|reset\|stop\|skip\|seek <s>\|play\|next\|choose <n>\|goto\|mount <vehicle>\|flag <f> [0]\|learn <word>\|book on\|off` | the story director (`docs/STORY_PIPELINE.md`, "Harness"): jump to a scene, skip a stage, hold a cut scene at a time, answer, go where the stage wants |
 | `story days <day>` | the week before the fair (`core/src/story/director/days.rs`): the calendar on `mon tue wed thu`, that morning, at the varder, with 01 to 04 done as if played |
 | `story errand <id>` | begin one of the days' errands where he stands (as F at its start does; the evening with Abraham under a dip to its hour) |
-| `story sleep` | turn in for the night where he stands (as F at the back of the varder does): a dip, the next morning |
+| `story sleep` | turn in for the night (as F at the foot of the varder's steps does): he walks to the foot of the steps (put there if he is further than 6 m or in a vehicle), goes up and in, the night's beat, a dip, and the next morning he comes out (`core/src/story/director/bed.rs`) |
 | `story jump <scene> [<stage>\|- [keep]]` | the dev menu's jump (`core/src/story/director/jump.rs`, `executor-wasm/dev.js`): the story as a playthrough leaves it when the scene begins (the scenes it needs replayed in story order along the scenario's way, the first answer to every question: flags, words, standing, items, money; the calendar of the days as far as its `needs` say), the scene from its start mark at its hour, and with a stage, the stages before it played out at once (conversations to their end, cut scenes skipped, Ladjo put where each leaves him; on the trap for a `ride`, in a hatch for a `drive` or `chase`). `keep`: the story as it stands is kept (a dev save loaded back mid-scene) |
 | `story tp <mark>` | Ladjo on one of the marks of the scene under way |
 | `story list` | the scenes for the dev menu, as its `dev` panel (`hw.panel`): each scene's act, beat, title, draft, kind (`story errand barks`), needs and whether they are met, done, stages, marks and places; the scene and stage under way and where its marks are |
@@ -21,7 +21,8 @@ The story director (`core/src/story/director.rs`, `docs/STORY_PIPELINE.md`) and 
 The story (`core/src/story/director.rs`): `story_scene story_stage story_stage_id story_n story_mode
 story_cut story_shot story_line story_text story_flags story_known story_words story_done
 story_control story_errors story_mouth_px story_me story_day story_daytext story_offer story_offers
-story_want story_want_x story_want_z story_bark` (see `docs/STORY_PIPELINE.md`; the days' in
+story_want story_want_x story_want_z story_bark story_bed story_door story_inside story_lamp
+story_bed_marker` (see `docs/STORY_PIPELINE.md`; the days' in
 `docs/story/days.md`). `story_mouth_px`
 is how tall the speaker's full speech opening (2.8 cm) is on a 720-line picture through the
 story's camera (cut shot or conversation) this frame, in pixels, worked out from the camera's
@@ -31,7 +32,11 @@ member a scene has him play (`play`). The week before the fair (`director/days.r
 outside them), `story_daytext` (the HUD's line, "Tuesday, three days till the fair"),
 `story_offer` (what F does where he stands: an errand's id or `bed`), `story_offers` (the errands
 offered now), `story_want story_want_x story_want_z` (`story want`), `story_bark` (the key of a
-regular's greeting being said at a board). Scenarios `story-<scene>` are made by
+regular's greeting being said at a board). His varder (`director/bed.rs`, `core/src/varder.rs`):
+`story_bed` (`up` going to bed, `night` shut in for the night's beat and the dip, `wake` coming
+out in the morning, `""` neither), `story_door` (how far open its doors are, radians: 0 shut,
+1.75 wide open), `story_inside` (he is in it behind its doors and not drawn), `story_lamp` (its
+lamp is lit), `story_bed_marker` (the small marker at the foot of its steps is up). Scenarios `story-<scene>` are made by
 the story pipeline (`node harness/story.mjs`); edit the scene file, not the scenario.
 
 Faces (`core/src/face.rs`, read only): `mouth` is how far Ladjo's jaw is turned open this frame,

@@ -41,6 +41,8 @@ pub mod signals;
 pub mod stealth;
 pub mod story;
 pub mod strays;
+/// His varder on The Green: its steps, doors and windows (going to bed, getting up).
+pub mod varder;
 pub mod weather;
 
 /// The map crate's modules, at the paths they had before the split (`crate::town::...` here,
