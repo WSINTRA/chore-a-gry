@@ -141,6 +141,11 @@ impl Genie {
         if self.on && (sim.player.dead || sim.story.shield || sim.player.look != Some(CastId::Genie)) {
             self.end(sim);
         }
+        // nothing treads: he floats, so the steps the walk under him made this frame are not
+        // heard (the frame's sounds are played after this, `App::frame`)
+        if self.on {
+            sim.fx.retain(|f| !matches!(f, Fx::Sound { name: "step", .. }));
+        }
         // the Genie at the wheel: the most heat there is, at once, and never lost while he
         // steers (raised the ordinary way, `Sim::crime`: not where the story or the dev menu
         // has stood the police down)
@@ -214,6 +219,52 @@ mod tests {
             g.tick(&mut s);
             assert!(g.bag_there());
         }
+    }
+
+    /// Three seconds' walk and three at a run over The Green, as the Genie or as Ladjo: the
+    /// steps the simulation made, the steps left to be heard once the egg has had the frame,
+    /// and every other sound left.
+    fn walked(genie: bool) -> (usize, usize, Vec<&'static str>) {
+        let mut s = Sim::new(5);
+        let mut g = Genie::default();
+        s.cars.clear();
+        s.humans.clear();
+        s.spawn_t = 1.0e9;
+        s.dispatch_t = 1.0e9;
+        let open = crate::roads::named::find("The Green").expect("no Green");
+        s.stand(open.cx, open.cz, 0.0);
+        if genie {
+            g.begin(&mut s);
+        }
+        s.fx.clear();
+        let step = |f: &Fx| matches!(f, Fx::Sound { name: "step", .. });
+        let (mut made, mut heard, mut others) = (0, 0, vec![]);
+        for k in 0..360 {
+            s.step(&crate::sim::Input { fwd: 1.0, sprint: k >= 180, ..Default::default() }, 1.0 / 60.0);
+            s.humans.clear();
+            made += s.fx.iter().filter(|f| step(f)).count();
+            g.tick(&mut s);
+            heard += s.fx.iter().filter(|f| step(f)).count();
+            others.extend(s.fx.drain(..).filter_map(|f| match f {
+                Fx::Sound { name, .. } if name != "step" => Some(name),
+                _ => None,
+            }));
+        }
+        assert_eq!(g.on, genie);
+        (made, heard, others)
+    }
+
+    /// The Genie floats: none of the steps the walk under him makes is heard, walking or at a
+    /// run. Ladjo's are all heard, as many as were made, and no other sound of either is taken.
+    #[test]
+    fn nothing_treads_under_the_genie_and_ladjos_steps_are_all_heard() {
+        let (made, heard, ladjo) = walked(false);
+        assert!(made >= 6, "Ladjo made {made} steps in six seconds");
+        assert_eq!(heard, made, "Ladjo's steps");
+        let (made_g, heard_g, genie) = walked(true);
+        assert_eq!(made_g, made, "the walk under the Genie is Ladjo's own");
+        assert_eq!(heard_g, 0, "the Genie's steps are heard");
+        assert_eq!(genie, ladjo, "another sound was taken with the steps");
     }
 
     /// A quiet world, him the Genie (or not) in the driving seat of a fresh vehicle of `kind`.
