@@ -51,7 +51,7 @@ const CODE = {
   camera: 'core/src/sim/camera.rs, core/src/story/director.rs (the cut-scene camera)',
   popin: 'core/src/story/director/sight.rs, core/src/crowd.rs, core/src/animals.rs',
   walls: 'core/src/crowd.rs place_spots, world::inside_solid',
-  geometry: 'core/src/sim/moves.rs footing, footing's TOPS',
+  geometry: "core/src/sim/moves.rs footing, footing's TOPS",
   car: 'core/src/sim/cars.rs, footing::Footing::normal',
   joblost: 'core/src/jobs.rs (fail and retry), core/src/story/director.rs',
   objective: 'core/src/story/director.rs (the stage target), core/src/jobs.rs Sim::job_story',
