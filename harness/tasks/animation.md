@@ -101,7 +101,24 @@ One pipeline, each stage in one obvious place under `core/src/render/pose/`:
   is a hand off the ground for a moment as it tips up. The suite plays the knock-down first on
   its page now: it was played after the sparring, with its men still after him, and the tail
   and limits measured were the fight he got up into (`tail_s` 1.4 in one run, 0.1 in the next).
-- [ ] **AN5 The probe sees hands and what they hold.** The harness cannot yet say whether a
+- [x] **AN5 The probe sees hands and what they hold.** Done; nothing is posed differently (the
+  feel record is byte for byte the build's before, 37 movements frame for frame, the told
+  goldens untouched). Posing keeps where it meant each hand to be and how strongly
+  (`HumanGfx::hands_at`, from `pose_limbs`), and where the reins it holds are drawn
+  (`sync_reins`); the probe gives them with each figure (`goal_l goal_r goal_w held_l held_r
+  held`) and, as `a`, the feet of loose horses, coursing dogs, strays and guard dogs, read off
+  their rigs as drawn (`Rig::soles`: nothing kept). The harness has `hand_off_cm` and
+  `prop_gap_cm` as Pose validity checks (at most 2 cm; for drivers too) and the animals' feet
+  by the horse's measure, for the record. What they say on this build: a hand is on its goal
+  to under a centimetre wherever it is at rest on one (the gun 0.8, a driver's reins 0, the
+  bars riding 3.9), and far off it where posing means a hand somewhere the arm has not got to
+  or cannot reach: 47 cm as he sits down on the trap (and the reins, drawn from where his
+  hands are meant, hang 47 cm from them meanwhile), 56 getting into a car, 19 to 90 in the bike
+  mounts (AN17), 25 and 33 in `examine` and `kindle`, 23 in a punch. Those are the checks'
+  findings, not fixed here. Of the things held only the reins say where they are drawn (the
+  bale hangs from the hands and the gun is in one: no gap to measure; a handle, the bars and a
+  wheel are what the goal is worked out from).
+  The harness cannot yet say whether a
   hand is on the bars, the reins, the door handle or the bale: the targets are inside
   `pose_limbs`. Posing keeps the hand targets it used this frame beside the figure (an additive
   field, read by the probe; no posing changes), the probe gives them and the things held, and

@@ -211,6 +211,10 @@ impl Render {
             hands = Some(hand_world(&gait, &h.0));
         }
         self.sync_reins(scene, c.id, hands, &pts);
+        // (for the probe: the reins are drawn from where the driver's hands were meant to be)
+        if let (Some(d), Some(h)) = (self.traps.get_mut(&c.id).and_then(|g| g.driver.as_mut()), hands) {
+            d.hands_at.held = h.map(Some);
+        }
         (hip, self.traps[&c.id].cart_h, rider)
     }
 

@@ -184,6 +184,13 @@ export function analyse(m, rec, base = null) {
     checks.push(check('pose', 'intersect_max_cm', v.intersect_max_cm, N.POSE.intersect_max_cm, { note: v.intersect_what }))
     checks.push(check('pose', 'intersect_frames_pct', v.intersect_frames_pct, N.POSE.intersect_frames_pct, { note: v.intersect_what }))
     checks.push(check('pose', 'head_yaw_max_deg', v.head_yaw_max_deg, N.POSE.head_yaw_max_deg))
+    // his hands: on what posing meant them for, and on what they hold (where the probe says)
+    const hs = live.filter(([a, b]) => b - a > 1).map(([a, b]) => M.hands(D, a, b))
+    const worstOf = (k) => { const x = hs.map((h) => h[k]).filter((x) => x !== null); return x.length ? Math.max(...x) : null }
+    const hand = { hand_off_cm: worstOf('hand_off_cm'), prop_gap_cm: worstOf('prop_gap_cm'), hands_meant_pct: worstOf('hands_meant_pct'), hands_holding_pct: worstOf('hands_holding_pct') }
+    Object.assign(v, hand)
+    if (hand.hand_off_cm !== null) checks.push(check('pose', 'hand_off_cm', hand.hand_off_cm, N.POSE.hand_off_cm))
+    if (hand.prop_gap_cm !== null) checks.push(check('pose', 'prop_gap_cm', hand.prop_gap_cm, N.POSE.prop_gap_cm))
   }
 
   // ---- the follow camera
@@ -227,8 +234,10 @@ export function analyse(m, rec, base = null) {
       o.drivers = []
       for (const t of M.driverTracks(rec.frames)) {
         if (t.frames.length < 60) continue
-        const d = M.derive(t), v = M.validity(d), dyn = M.dynamics(d)
-        o.drivers.push({ id: t.id, limit_worst_deg: v.limit_worst_deg, limit_worst_joint: v.limit_worst_joint, intersect_max_cm: v.intersect_max_cm, intersect_what: v.intersect_what, snaps: dyn.snaps })
+        const d = M.derive(t), v = M.validity(d), dyn = M.dynamics(d), hand = M.hands(d)
+        o.drivers.push({ id: t.id, limit_worst_deg: v.limit_worst_deg, limit_worst_joint: v.limit_worst_joint, intersect_max_cm: v.intersect_max_cm, intersect_what: v.intersect_what, snaps: dyn.snaps, hand_off_cm: hand.hand_off_cm, prop_gap_cm: hand.prop_gap_cm })
+        if (hand.hand_off_cm !== null) checks.push(check('others', `driver ${t.id} hand_off_cm`, hand.hand_off_cm, N.POSE.hand_off_cm))
+        if (hand.prop_gap_cm !== null) checks.push(check('others', `driver ${t.id} prop_gap_cm`, hand.prop_gap_cm, N.POSE.prop_gap_cm))
         checks.push(check('others', `driver ${t.id} limit_worst_deg`, v.limit_worst_deg, N.POSE.limit_worst_deg, { note: v.limit_worst_joint }))
         checks.push(check('others', `driver ${t.id} intersect_max_cm`, v.intersect_max_cm, N.POSE.intersect_max_cm, { note: v.intersect_what }))
         checks.push(check('others', `driver ${t.id} snaps`, dyn.snaps, N.SNAP.snaps))
@@ -244,6 +253,9 @@ export function analyse(m, rec, base = null) {
         checks.push(check('others', `horse ${t.id} hoof_sink_cm`, h.hoof_sink_cm, N.HORSE.hoof_sink_cm))
       }
     }
+    // (loose horses and dogs near him: their feet by the same measure, for the record)
+    const animals = M.animalTracks(rec.frames).filter((t) => t.frames.length >= 60)
+    if (animals.length) o.animals = animals.map((t) => ({ kind: t.kind, id: t.id, ...M.hooves(t) }))
   }
 
   // what the game's own counters said, where the build has them

@@ -106,9 +106,24 @@ pub(super) struct HumanGfx {
     /// Coming up onto his feet out of a ragdoll or a roll: until the blend out of it is over his
     /// soles are kept out of the ground (`feet_up`, `settle_figure`).
     pub(super) keep_up: bool,
+    /// Where posing meant his hands to be this frame, and where what they hold is drawn: for
+    /// the movement-quality probe (`animq.rs`) to hold the hands to. Nothing is posed from it.
+    pub(super) hands_at: HandsAt,
     /// How far his head and shoulders are turned ahead of his hips into a turn, radians, and how
     /// fast that is changing (`Gait::turning`): 0 whenever he is not turning.
     pub(super) lead: (f32, f32),
+}
+
+/// What posing meant of a figure's hands this frame (left, right), kept for the probe.
+#[derive(Clone, Copy, Default)]
+pub(super) struct HandsAt {
+    /// Where the hand (the end of the forearm's reach) was meant to be, in the figure's own
+    /// space, and how strongly, 0..1 (0: left to the gait): reins, a wheel, the bars, a door's
+    /// handle, a gesture's or an action's hands, the gun at the aim.
+    pub(super) goal: [(V3, f32); 2],
+    /// Where the thing in the hand is drawn, in the world, when something else draws it there
+    /// (the reins, from where the hands were meant to be: `Render::sync_reins`).
+    pub(super) held: [Option<V3>; 2],
 }
 
 /// The hands of a fighter's guard as drawn: where (left, right, in his own space) and how much,
@@ -415,7 +430,7 @@ pub(super) fn build_human(scene: &mut Scene, hs: &HumanSurf, scale: f32) -> Huma
     });
     // (the tab is Ladjo's, as the telephone receiver is: whoever has that has this)
     let tab = if hs.guns.iter().any(|(w, _)| *w == crate::models::RECEIVER) { tab_gfx(scene, head, hand, fingers[0].as_ref().and_then(|f| f.hand)) } else { None };
-    HumanGfx { root, body, leg, shin, arm, fore, gun, guns, head, hand, skin, scale, speed: 0.0, aim: 0.0, look: (0.0, 0.0), face, fingers, trunk, hunch: 1.0, carry: None, nod: (99.0, 0.0), act: -1.0, was: (0, 0.0), tab, joints: vec![], inertia: Default::default(), meter: Default::default(), crouch: Default::default(), seated: Default::default(), seat_was: 0, interrupt: false, draw: None, plain: None, guard: None, keep_up: false, lead: (0.0, 0.0) }.with_joints()
+    HumanGfx { root, body, leg, shin, arm, fore, gun, guns, head, hand, skin, scale, speed: 0.0, aim: 0.0, look: (0.0, 0.0), face, fingers, trunk, hunch: 1.0, carry: None, nod: (99.0, 0.0), act: -1.0, was: (0, 0.0), tab, joints: vec![], inertia: Default::default(), meter: Default::default(), crouch: Default::default(), seated: Default::default(), seat_was: 0, interrupt: false, draw: None, plain: None, guard: None, keep_up: false, hands_at: HandsAt::default(), lead: (0.0, 0.0) }.with_joints()
 }
 
 impl HumanGfx {
@@ -1139,7 +1154,8 @@ pub(super) fn pose_figure(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32
     let dr = g.draw.get_or_insert(blend::Tween::at(if armed { 1.0 } else { 0.0 }));
     dr.go(if armed { 1.0 } else { 0.0 }, 0.42, 1.0, blend::Ease::InOut, dt);
     let (shown, to_hip) = (dr.value() > 0.5, if dr.busy() { (dr.progress() * PI).sin() * 0.9 } else { 0.0 });
-    let wrist_q = pose_limbs(scene, g, p, &m, &torso, &act, (legs, feet, splay), act_hands_y, to_hip);
+    let (wrist_q, goal) = pose_limbs(scene, g, p, &m, &torso, &act, (legs, feet, splay), act_hands_y, to_hip);
+    g.hands_at = HandsAt { goal, held: [None; 2] };
     for (i, (w, h)) in g.guns.iter().enumerate() {
         let want = if *w == crate::models::RECEIVER { phone } else { armed && shown && i == p.weapon };
         if scene.get(*h).is_some_and(|n| n.visible != want) {
@@ -1296,9 +1312,10 @@ fn pose_trunk(scene: &mut Scene, g: &HumanGfx, m: &Motion) -> Torso {
 
 /// The legs and arms set on the skeleton: the legs from their angles (`leg_angles`), the arms
 /// swinging against them, on the gun when he aims and to a gesture's or a hold's hand targets.
-/// Returns the turn each wrist has from the arm (the gun squared to the line of fire).
+/// Returns the turn each wrist has from the arm (the gun squared to the line of fire), and
+/// where each hand was meant to be and how strongly (`HandsAt::goal`).
 #[allow(clippy::type_complexity)]
-fn pose_limbs(scene: &mut Scene, g: &HumanGfx, p: &Gait, m: &Motion, torso: &Torso, act: &crate::gesture::Body, (legs, feet, splay): ([(f32, f32); 2], [(f32, f32); 2], [f32; 2]), ground_y: f32, to_hip: f32) -> [UnitQuaternion<f32>; 2] {
+fn pose_limbs(scene: &mut Scene, g: &HumanGfx, p: &Gait, m: &Motion, torso: &Torso, act: &crate::gesture::Body, (legs, feet, splay): ([(f32, f32); 2], [(f32, f32); 2], [f32; 2]), ground_y: f32, to_hip: f32) -> ([UnitQuaternion<f32>; 2], [(V3, f32); 2]) {
     let id = UnitQuaternion::identity();
     let Motion { walk, run, amp, ph, aim, twist, v2, stride, still, breath, .. } = *m;
     let Torso { body_f, chest_f, chest_at, qb, .. } = *torso;
@@ -1326,6 +1343,7 @@ fn pose_limbs(scene: &mut Scene, g: &HumanGfx, p: &Gait, m: &Motion, torso: &Tor
     let fore_hand = weapon_fore_hand(held);
 
     let mut wrist_q = [id; 2];
+    let mut goal = [(V3::zeros(), 0.0f32); 2];
     for kx in 0..2 {
         let sx = if kx == 0 { 1.0 } else { -1.0 };
         let (th, kn) = legs[kx];
@@ -1376,6 +1394,7 @@ fn pose_limbs(scene: &mut Scene, g: &HumanGfx, p: &Gait, m: &Motion, torso: &Tor
             };
             let pole = v3(sx * 0.55, -1.0, -0.1);
             let (qu, qf) = reach(sh, target, ELBOW, HAND, pole, up);
+            goal[kx] = (target, aim);
             (blend(ua_w, qu, aim), blend(fa_w, qu.inverse() * qf, aim))
         } else {
             (ua_w, fa_w)
@@ -1386,6 +1405,7 @@ fn pose_limbs(scene: &mut Scene, g: &HumanGfx, p: &Gait, m: &Motion, torso: &Tor
                 let (qu, qf) = reach(sh, targets[kx], ELBOW, HAND, pole, v3(0.0, 0.3, 1.0));
                 ua = blend(ua, qu, w[kx]);
                 fa = blend(fa, qu.inverse() * qf, w[kx]);
+                goal[kx] = (targets[kx], w[kx]);
             }
         }
         scene.node(g.arm[kx]).set_position(sh).set_rotation(if p.dead { id } else { ua });
@@ -1397,8 +1417,11 @@ fn pose_limbs(scene: &mut Scene, g: &HumanGfx, p: &Gait, m: &Motion, torso: &Tor
             scene.node(g.gun).set_rotation(gq);
         }
         wrist_q[kx] = gq;
+        if p.dead {
+            goal[kx].1 = 0.0;
+        }
     }
-    wrist_q
+    (wrist_q, goal)
 }
 
 /// The head: turns and tips to where he is looking, within what a neck allows; a look far over
@@ -2015,6 +2038,8 @@ impl Render {
             if let Some(g) = self.traps.get(&id) {
                 let pts = g.horse_points.clone();
                 self.sync_reins(scene, id, Some(hands), &pts);
+                // (for the probe: the reins are drawn from where his hands were meant to be)
+                self.player.hands_at.held = hands.map(Some);
             }
         }
     }

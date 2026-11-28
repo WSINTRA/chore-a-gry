@@ -44,7 +44,7 @@ export async function install(page) {
         if (!r.layout) r.layout = a.layout
         const keep = {}
         for (const k of KEEP) if (snap[k] !== undefined) keep[k] = snap[k]
-        r.frames.push({ i: r.i, keys: a.keys, dt: a.dt, cam: a.cam, p: a.p, n: a.n, d: a.d, h: a.h, s: keep })
+        r.frames.push({ i: r.i, keys: a.keys, dt: a.dt, cam: a.cam, p: a.p, n: a.n, d: a.d, h: a.h, a: a.a, s: keep })
       }
       // the script's steps for this frame
       for (;;) {
@@ -78,6 +78,6 @@ export async function install(page) {
 // marks (name to frame) and the waits that timed out.
 export async function record(page, steps) {
   const r = await page.evaluate((steps) => window.__aq.start(steps), steps)
-  const frames = r.frames.map((f) => ({ i: f.i, keys: f.keys, s: f.s, aq: { dt: f.dt, layout: r.layout, cam: f.cam, p: f.p, n: f.n, d: f.d, h: f.h } }))
+  const frames = r.frames.map((f) => ({ i: f.i, keys: f.keys, s: f.s, aq: { dt: f.dt, layout: r.layout, cam: f.cam, p: f.p, n: f.n, d: f.d, h: f.h, a: f.a } }))
   return { frames, marks: r.marks, timeouts: r.timeouts, length: r.length }
 }

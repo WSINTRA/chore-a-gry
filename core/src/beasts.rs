@@ -27,6 +27,28 @@ pub(crate) struct Rig {
 }
 
 impl Rig {
+    /// A point of a part (in the part's own space) as it is drawn, in the world: through the
+    /// parts it hangs from and the root. `None` for a part the model has not.
+    pub(crate) fn point(&self, scene: &Scene, part: &str, local: V3) -> Option<V3> {
+        let mut p = local;
+        let mut name = Some(part);
+        while let Some(n) = name {
+            let node = scene.get(*self.parts.get(n)?)?;
+            p = node.pos + node.rot * node.scale.component_mul(&p);
+            name = quadruped_parent(n);
+        }
+        let r = scene.get(self.root)?;
+        Some(r.pos + r.rot * r.scale.component_mul(&p))
+    }
+
+    /// The soles of a quadruped's four feet as drawn, in the world (near hind, near fore, off
+    /// hind, off fore): `fore` and `hind` are the sole in the lower piece of a fore and of a
+    /// hind leg (x ahead, y up).
+    pub(crate) fn soles(&self, scene: &Scene, fore: (f32, f32), hind: (f32, f32)) -> Option<[V3; 4]> {
+        let at = |part: &str, s: (f32, f32)| self.point(scene, part, v3(s.0, s.1, 0.0));
+        Some([at("hl_l", hind)?, at("fl_l", fore)?, at("hr_l", hind)?, at("fr_l", fore)?])
+    }
+
     pub fn turn(&self, scene: &mut Scene, name: &str, q: UnitQuaternion<f32>) {
         if let Some(h) = self.parts.get(name) {
             scene.node(*h).set_rotation(q);
@@ -617,6 +639,10 @@ pub(crate) fn animate_dog(scene: &mut Scene, rig: &Rig, x: f32, z: f32, heading:
     let tail = rot_y((0.5 * strain + 0.35 * cast) * wag + 0.08 * gal * ph.sin()) * rot_z(-0.75 * gal - 0.25 * trot + 0.15 * still);
     rig.turn(scene, "tail", tail);
 }
+
+/// The sole in the lower piece of a dog's fore and hind leg, and of a cob's (`Rig::soles`).
+pub(crate) const DOG_SOLES: ((f32, f32), (f32, f32)) = ((0.045, -0.262), (0.075, -0.24));
+pub(crate) const HORSE_SOLES: ((f32, f32), (f32, f32)) = ((0.035, -0.50), (0.085, -0.55));
 
 /// A bounding run: the long hind legs drive and tuck, the body rocks, ears laid back.
 pub(crate) fn animate_hare(scene: &mut Scene, rig: &Rig, x: f32, z: f32, heading: f32, speed: f32, stride: f32, scale: f32) {

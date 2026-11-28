@@ -259,6 +259,44 @@ test('the feel record by regime: drawn against simulated, and off the screen', (
   assert.equal(r.worst_seg, 'sprint'); near(r.off_screen_pct, 33.3, 0.1, 'behind the camera is off the screen'); near(r.heading_off_max_deg, 0, 1e-6)
 })
 
+test('hands: on what posing meant them for, and on what they hold', () => {
+  // the probe's numbers for a figure with its hands given: the left hand's goal 3 cm from its
+  // wrist and meant altogether, the right's 20 cm off but only half meant; the left holds a
+  // thing drawn 4 cm from the wrist
+  const hand = (off, w, held) => (i) => {
+    const nums = figure({})
+    const put = (name, v) => { const f = LAYOUT.find((f) => f.name === name); v.forEach((x, k) => { nums[f.at + k] = x }) }
+    const get = (name) => { const f = LAYOUT.find((f) => f.name === name); return nums.slice(f.at, f.at + f.n) }
+    put('goal_l', V.add(get('wrist_l'), [off, 0, 0])); put('goal_r', V.add(get('wrist_r'), [0.2, 0, 0])); put('goal_w', [w, 0.5])
+    if (held !== null) { put('held_l', V.add(get('wrist_l'), [0, held, 0])); put('held', [1, 0]) }
+    return { i, keys: 0, s: {}, aq: { dt: 1 / 60, layout: LAYOUT_TEXT, cam: [0, 2, -5, 0, 1, 0, 1.0], p: [0, 0, 0, 0, 0, 0, 0, ...nums], n: [], d: [], h: [], a: [] } }
+  }
+  const D = (f) => M.derive(M.playerTrack([...Array(30).keys()].map(f)))
+  const h = M.hands(D(hand(0.03, 1, 0.04)))
+  near(h.hand_off_cm, 3, 0.01, 'the left hand off its goal'); near(h.prop_gap_cm, 4, 0.01, 'the left hand off what it holds')
+  near(h.hands_meant_pct, 50, 0.01); near(h.hands_holding_pct, 50, 0.01)
+  // a goal half meant is not held to; nothing held, no gap
+  const none = M.hands(D(hand(0.03, 0.5, null)))
+  assert.equal(none.hand_off_cm, null); assert.equal(none.prop_gap_cm, null); near(none.hands_meant_pct, 0, 0.01)
+  // a record of a build before the probe gave hands: nothing
+  const old = M.parseLayout(LAYOUT_TEXT.replace(/ goal_l.*$/, ''))
+  const F = M.decodeFigure(old, figure({}).slice(0, M.layoutLen(old)))
+  assert.equal(F.hands, null)
+  // and the checks: in a movement's pose validity, against the bands
+  const r = analyse({ id: 'x', title: 'x', batch: 'hands' }, { frames: [...Array(60).keys()].map(hand(0.03, 1, 0.04)), marks: { begin: 0, end: 59 }, timeouts: [] })
+  const c = (id) => r.checks.find((c) => c.cat === 'pose' && c.id === id)
+  near(c('hand_off_cm').value, 3, 0.01); assert.ok(c('hand_off_cm').score < 100 && c('hand_off_cm').score > 80)
+  near(c('prop_gap_cm').value, 4, 0.01); assert.equal(N.score(1.5, N.POSE.prop_gap_cm), 100); assert.equal(N.score(12, N.POSE.hand_off_cm), 0)
+})
+
+test('loose horses and dogs: their feet by the horse\'s measure', () => {
+  const fr = [...Array(120).keys()].map((i) => ({ i, aq: { dt: 1 / 60, a: [[3, 9, 0, i / 60, ...[0, 1, 2, 3].flatMap((k) => { const down = ((i + k * 15) % 60) < 40; return [k, down ? -0.02 : 0.1, i / 60 * 0.5, 0] })]] } }))
+  const [t] = M.animalTracks(fr)
+  assert.equal(t.kind, 'stray'); assert.equal(t.id, 9); assert.equal(t.frames.length, 120); near(t.frames[60].speed, 1, 1e-6)
+  const h = M.hooves(t)
+  near(h.hoof_sink_cm, 2, 0.01); assert.ok(h.hoof_slide_cm_per_step > 20, `slid ${h.hoof_slide_cm_per_step}`)
+})
+
 test('a horse in the shafts: hooves that slide and sink', () => {
   const fr = [...Array(120).keys()].map((i) => ({ i, aq: { dt: 1 / 60, h: [[7, 0, i / 60, 1, ...[0, 1, 2, 3].flatMap((k) => { const down = ((i + k * 15) % 60) < 40; return [k, down ? -0.02 : 0.1, i / 60 * 0.5, 0] })]] } }))
   const h = M.hooves(M.horseTracks(fr)[0])

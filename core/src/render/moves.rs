@@ -229,6 +229,10 @@ pub(crate) fn pose(scene: &mut Scene, g: &mut HumanGfx, st: &mut MovesGfx, p: &P
         let cur = scene.get(h).map_or(UnitQuaternion::identity(), |n| n.rot);
         scene.node(h).set_rotation(cur * rot_x(s.nod * w));
     }
+    // (for the probe: his arms are this move's now, by that much, not on what they were meant for)
+    for k in 0..2 {
+        g.hands_at.goal[k].1 *= 1.0 - w;
+    }
 
     // the root: on his feet, carried at the hips in the air, or turned round the middle of the ball
     let (cur_p, cur_q) = scene.get(g.root).map_or((v3(x, y, z), rot_y(heading)), |n| (n.pos, n.rot));

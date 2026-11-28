@@ -1,7 +1,8 @@
 //! The movement-quality probe (`node harness/anim-quality.mjs`, harness/docs/animq.md): while it
 //! is on (`animq 1|0`) the snapshot's `aq` field carries, for every frame, the figures as they
 //! were drawn (the player, the people near him, drivers on a box or in a seat, horses in the
-//! shafts) and what the simulation said of them, for the harness to measure. Only read: it is
+//! shafts, loose horses and dogs) and what the simulation said of them, with where posing meant
+//! each figure's hands to be and where what they hold is drawn, for the harness to measure. Only read: it is
 //! given the scene after all the posing and changes nothing. Off (the default) `aq` is 0.
 //!
 //! A figure is given as its root in the world and its joints in the root's own space (small
@@ -32,12 +33,15 @@ const MOST: usize = 4;
 /// `i j k w`, size), then in the root's space the turns of the pelvis, the top of the back and
 /// the head, and the points (x y z each): the middle of the hips, the top of the back, the neck,
 /// and for the left side then the right the shoulder, elbow, wrist, hip, knee, ankle, heel, ball
-/// of the foot and tip of the toe; last the height of the walkable surface under each heel and
-/// ball (left heel, left ball, right heel, right ball) and whether the figure is shown.
+/// of the foot and tip of the toe; then the height of the walkable surface under each heel and
+/// ball (left heel, left ball, right heel, right ball) and whether the figure is shown; last
+/// the hands (`people::HandsAt`): where posing meant the left and the right to be (what `wrist`
+/// is meant to reach, in the root's space) and how strongly each (0: left to the gait, 1: there),
+/// and where the thing each holds is drawn (in the root's space) and whether it holds one.
 pub(crate) const LAYOUT: &str = "root:3 root_q:4 scale:1 pelvis_q:4 chest_q:4 head_q:4 pelvis:3 chest:3 neck:3 \
 shoulder_l:3 elbow_l:3 wrist_l:3 hip_l:3 knee_l:3 ankle_l:3 heel_l:3 ball_l:3 toe_l:3 \
 shoulder_r:3 elbow_r:3 wrist_r:3 hip_r:3 knee_r:3 ankle_r:3 heel_r:3 ball_r:3 toe_r:3 \
-ground:4 shown:1";
+ground:4 shown:1 goal_l:3 goal_r:3 goal_w:2 held_l:3 held_r:3 held:2";
 
 fn put(o: &mut String, v: &[f32]) {
     for x in v {
@@ -92,6 +96,32 @@ fn figure(scene: &Scene, g: &HumanGfx, o: &mut String) {
         put(o, &[footing::at(w.x, w.z, Asker::Feet, Hint::NONE).y]);
     }
     put(o, &[if root.visible { 1.0 } else { 0.0 }]);
+    let h = &g.hands_at;
+    for (p, _) in h.goal {
+        put(o, &[p.x, p.y, p.z]);
+    }
+    put(o, &[h.goal[0].1, h.goal[1].1]);
+    for w in h.held {
+        // (in the root's space, as the wrist is)
+        let p = w.map_or(V3::zeros(), |w| (root.rot.inverse() * (w - root.pos)).component_div(&root.scale));
+        put(o, &[p.x, p.y, p.z]);
+    }
+    put(o, &[h.held[0].is_some() as u8 as f32, h.held[1].is_some() as u8 as f32]);
+}
+
+/// One animal's numbers: its kind (1 a loose horse, 2 a coursing dog, 3 a stray, 4 a guard
+/// dog), its id, where its root is drawn (x, z), then each foot's sole x y z and the ground
+/// drawn under it (near hind, near fore, off hind, off fore).
+fn animal(scene: &Scene, o: &mut String, kind: u8, id: u32, rig: &crate::beasts::Rig, soles: ((f32, f32), (f32, f32)), near: &dyn Fn(f32, f32) -> bool) {
+    let Some(root) = scene.get(rig.root).filter(|n| n.visible && near(n.pos.x, n.pos.z)) else { return };
+    let Some(feet) = rig.soles(scene, soles.0, soles.1) else { return };
+    let _ = write!(o, "[{kind},{id},");
+    put(o, &[root.pos.x, root.pos.z]);
+    for f in feet {
+        put(o, &[f.x, f.y, f.z, footing::at(f.x, f.z, Asker::Feet, Hint::NONE).y]);
+    }
+    o.pop();
+    o.push_str("],");
 }
 
 impl Render {
@@ -99,8 +129,9 @@ impl Render {
     /// (`p`: what the simulation says, x y z heading speed phase and his speed upward, then his
     /// figure), the people within `NEAR` of him (`n`: each an id, x y z heading speed phase and
     /// 1 dead, 2 a ragdoll, 4 aiming, then the figure), whoever drives a trap or a motor near
-    /// him (`d`: the vehicle's id, x, z, speed, then the figure) and the horses in the shafts
-    /// (`h`: the trap's id, x, z, speed, each hoof's sole x y z and the ground under it).
+    /// him (`d`: the vehicle's id, x, z, speed, then the figure), the horses in the shafts
+    /// (`h`: the trap's id, x, z, speed, each hoof's sole x y z and the ground under it) and
+    /// the loose horses and the dogs near him (`a`: `animal`).
     pub(crate) fn animq(&self, scene: &Scene, sim: &Sim) -> String {
         let mut o = String::with_capacity(4096);
         let c = &sim.cam;
@@ -158,6 +189,27 @@ impl Render {
         if o.ends_with(',') {
             o.pop();
         }
+        o.push_str("],\"a\":[");
+        use crate::beasts::{DOG_SOLES, HORSE_SOLES};
+        let mut horses: Vec<&u32> = self.horses.keys().collect();
+        horses.sort_unstable();
+        for id in horses {
+            animal(scene, &mut o, 1, *id, &self.horses[id].rig, HORSE_SOLES, &close);
+        }
+        let mut courses: Vec<&u32> = self.courses.keys().collect();
+        courses.sort_unstable();
+        for id in courses {
+            animal(scene, &mut o, 2, *id, &self.courses[id].dog, DOG_SOLES, &close);
+        }
+        for (id, rig) in self.strays.rigs() {
+            animal(scene, &mut o, 3, id, rig, DOG_SOLES, &close);
+        }
+        for (k, rig) in self.stealth.dogs().iter().enumerate() {
+            animal(scene, &mut o, 4, k as u32, rig, DOG_SOLES, &close);
+        }
+        if o.ends_with(',') {
+            o.pop();
+        }
         o.push_str("]}");
         o
     }
@@ -207,5 +259,84 @@ mod tests {
             assert!((sole - ground).abs() < 0.04, "{name} is {} m off the ground stood still", sole - ground);
         }
         assert_eq!(v[find["shown"]], 1.0);
+        // (stood with nothing in his hands: no goal for either, nothing held)
+        assert_eq!(&v[find["goal_w"]..][..2], &[0.0, 0.0]);
+        assert_eq!(&v[find["held"]..][..2], &[0.0, 0.0]);
+    }
+
+    /// One figure's numbers by name, from the probe's text for it (after `skip` numbers of
+    /// what the simulation says).
+    fn named(text: &str, skip: usize) -> std::collections::HashMap<&'static str, Vec<f32>> {
+        let v: Vec<f32> = text.split(',').map(|x| x.parse().unwrap()).collect();
+        assert_eq!(v.len(), skip + layout_len(), "a figure's numbers are not the layout's");
+        let mut at = skip;
+        let mut out = std::collections::HashMap::new();
+        for f in LAYOUT.split_whitespace() {
+            let (name, n) = f.split_once(':').unwrap();
+            let n = n.parse::<usize>().unwrap();
+            out.insert(name, v[at..at + n].to_vec());
+            at += n;
+        }
+        out
+    }
+
+    /// AN5: the probe gives where posing meant a figure's hands to be and where what they hold
+    /// is drawn. Up on the box of a trap he has both hands meant for the reins, altogether, and
+    /// his wrists there to within 3 cm; the reins are drawn from those points, so what he holds
+    /// is where his hands are meant. The horse in the shafts and a loose horse have their four
+    /// hooves given, on the ground that is drawn under them. (The probe is not turned on: it is
+    /// one switch for the page, and other tests are told what the page is.)
+    #[test]
+    fn the_probe_gives_the_hands_goals_what_they_hold_and_the_animals_feet() {
+        let mut a = crate::app::App::new();
+        for c in ["dev noheat 1", "dev god 1", "time 11", "tp -40 -30 0", "spawn trap"] {
+            a.command(c);
+        }
+        for _ in 0..30 {
+            a.frame(1.0 / 60.0);
+        }
+        // up onto its box (as the movement suite's `trap` does), and sat a second
+        a.command("tp -40 -26.5 0");
+        a.pressed |= crate::js::K_USE;
+        let mut sat = 0;
+        for _ in 0..900 {
+            a.frame(1.0 / 60.0);
+            sat = if a.sim.player.car.is_some() { sat + 1 } else { 0 };
+            if sat > 90 {
+                break;
+            }
+        }
+        assert!(sat > 90, "he got up onto the trap");
+        let json = a.render.animq(&a.scene, &a.sim);
+        let p = json.split("\"p\":[").nth(1).unwrap().split(']').next().unwrap();
+        let f = named(p, 7);
+        assert_eq!(f["goal_w"], vec![1.0, 1.0], "both hands meant for the reins");
+        assert_eq!(f["held"], vec![1.0, 1.0], "and holding them");
+        for s in ["l", "r"] {
+            let (wrist, goal, held) = (&f[format!("wrist_{s}").as_str()], &f[format!("goal_{s}").as_str()], &f[format!("held_{s}").as_str()]);
+            let gap = |p: &[f32], q: &[f32]| ((p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2) + (p[2] - q[2]).powi(2)).sqrt();
+            assert!(gap(wrist, goal) < 0.03, "the {s} wrist is {:.1} cm from where it was meant", gap(wrist, goal) * 100.0);
+            assert!(gap(goal, held) < 0.005, "the {s} rein is drawn {:.1} cm from where the hand was meant", gap(goal, held) * 100.0);
+        }
+        let hooves = json.split("\"h\":[[").nth(1).unwrap().split(']').next().unwrap();
+        let h: Vec<f32> = hooves.split(',').map(|x| x.parse().unwrap()).collect();
+        assert_eq!(h.len(), 4 + 16);
+        for k in 0..4 {
+            assert!((h[4 + k * 4 + 1] - h[4 + k * 4 + 3]).abs() < 0.02, "a hoof of the horse in the shafts is {} m off the ground", h[4 + k * 4 + 1] - h[4 + k * 4 + 3]);
+        }
+        // a loose horse, where the map has one
+        a.command("goto loose");
+        for _ in 0..60 {
+            a.frame(1.0 / 60.0);
+        }
+        let json = a.render.animq(&a.scene, &a.sim);
+        let animals = json.split("\"a\":[").nth(1).unwrap().trim_end_matches("]}");
+        let first: Vec<f32> = animals.trim_start_matches('[').split(']').next().unwrap().split(',').map(|x| x.parse().unwrap()).collect();
+        assert_eq!(first.len(), 4 + 16, "a loose horse near him: {animals}");
+        assert_eq!(first[0], 1.0);
+        for k in 0..4 {
+            let up = first[4 + k * 4 + 1] - first[4 + k * 4 + 3];
+            assert!((-0.02..0.25).contains(&up), "a hoof of a loose horse is {up} m off the ground");
+        }
     }
 }
