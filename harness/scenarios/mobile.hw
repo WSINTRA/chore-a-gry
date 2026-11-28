@@ -1,0 +1,54 @@
+# A phone (executor-wasm/mobile.js, harness/docs/mobile.md): an emulated Pixel 7 held sideways at its full-screen size, 915x412 CSS px at 2.625 device pixels each: on the low preset at about 1 device pixel to a CSS pixel (the phone render scale), the HUD with every panel up (a narration over play, a conversation's choices, a cut) with no box on another and the full-screen button clear of them, a work board's list, full screen on and off by Alt+Enter, and upright in play the turn-sideways screen, the game held until it is turned back
+#@ device Pixel 7 landscape
+size 915 412
+time 12
+hud on
+wait 1
+expect mobile_kind == phone
+expect quality == low
+expect render_auto == 1.3
+expect render_scale >= 0.9
+expect render_scale <= 1.35
+expect fs_mode == api
+shot play
+layout play
+wait 0.5
+shot layout-play
+expect hud_overlap == none
+expect fs_overlap == none
+layout talk
+wait 0.5
+shot layout-talk
+expect hud_overlap == none
+expect fs_overlap == none
+layout cut
+wait 0.5
+expect hud_overlap == none
+layout off
+wait 0.3
+job board camp
+wait 2
+expect at_board == true
+expect hud_overlap == none
+expect fs_overlap == none
+shot board
+tp -72.7 16 0
+wait 1
+# full screen: the whole page, by the keyboard's Alt+Enter, and back
+expect fs_on == false
+page key Alt+Enter
+wait 0.5
+expect fs_on == true
+shot fullscreen
+page key Alt+Enter
+wait 0.5
+expect fs_on == false
+# held upright in play: the turn-sideways screen, the game's clock held (a shot reads no clock)
+size 412 915
+shot rotate
+size 915 412
+wait 0.5
+expect rotate_up == false
+expect rotate_seen == 1
+expect rotate_gain < 0.05
+expect hud_overlap == none

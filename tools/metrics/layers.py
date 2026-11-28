@@ -14,10 +14,12 @@ import os
 
 LAYERS = [
     ("0 leaf", {"math", "grid", "sun", "json", "js", "(root)", "(map)"}),
-    ("1 data and geometry", {"plan", "terrain", "roads", "world", "tex", "meshgen", "models", "gfx", "weather", "face"}),
+    ("1 data and geometry", {"plan", "terrain", "roads", "world", "tex", "meshgen", "models", "gfx", "weather", "face", "look"}),
     ("2 town builders", {"town", "docks"}),
     ("3 simulation", {"sim", "animals", "bus", "crowd", "driven", "fight", "boxing", "gang", "prejudice",
-                      "stealth", "strays", "garden", "busker", "radio", "jobs", "ragdoll", "gesture", "fx", "record"}),
+                      "stealth", "strays", "garden", "busker", "radio", "jobs", "ragdoll", "gesture", "fx", "record",
+                      # added 2026-11-28 (modules since M19): features and their data
+                      "clocks", "signals", "scramblers", "ride", "dev", "act", "daytime", "varder"}),
     ("4 story", {"story"}),
     ("5 shell registry", {"feature"}),
     ("6 posing", {"render", "beasts"}),

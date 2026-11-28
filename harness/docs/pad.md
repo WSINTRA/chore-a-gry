@@ -53,7 +53,9 @@ the rows (the focused one is ringed and shows A in place of its number) and A ta
 number key would; on the yard's page B goes back to the work. While a list is up A and B and the
 d-pad do nothing else. The title screen and the pause menu: the d-pad (or the stick) goes up and
 down PLAY / RESUME, the look speed (left and right change it), invert, rumble, More controls,
-and the beta's Copy debug info, Credits and Export save (`executor-wasm/beta.js`; not Send
+the beta's Copy debug info, Credits and Export save, and last the full-screen button in the
+corner (`executor-wasm/beta.js`, `mobile.js`: A on it is refused by the browser, which takes only
+a tap, a click or a key, and the page says so; not Send
 feedback, a new window, nor Import save and the reset, which ask by `confirm()`, which a pad
 cannot answer); A chooses, B shuts More controls (or the credits, or the debug info's box: up
 and down scroll them) or resumes, Menu resumes. The controls listed, the keyboard's and the pad's,

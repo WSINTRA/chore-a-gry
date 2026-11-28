@@ -12,6 +12,8 @@
 //
 // Options for run/do: --size 1280x720  --name <out folder>  --headed  --browser firefox|webkit
 // --query <params> (more of the page's address, for `do`; a scenario says it with `#@ query`)
+// --device <Playwright device name> (a phone or tablet emulated: its screen, pixel ratio, touch and
+// user agent; a scenario says it with `#@ device Pixel 7`; `size` steps still resize the window)
 // (the game is the WebGPU client; runs write to out/webgpu/<scenario>/. `--client webgpu` is still
 // taken, for old command lines; the WebGL client is retired)
 // The server, the browser, the steps and the snapshot are lib/serve.mjs, browser.mjs, steps.mjs
@@ -99,13 +101,22 @@ function stampVersion() {
 
 // ------------------------------------------------------------------ runner
 // `query`: more of the page's address (a scenario's `#@ query dev=1` line, or --query)
-async function runScenario(browser, base, name, steps, size, query = '') {
+// `device`: a Playwright device to emulate (a scenario's `#@ device Pixel 7` line, or --device)
+async function runScenario(browser, base, name, steps, size, query = '', device = '') {
   const rel = browserName === 'chromium' ? `webgpu/${name}` : `webgpu-${browserName}/${name}`
   const dir = path.join(OUT, rel)
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
-  const page = await browser.newPage({ viewport: size })
-  const report = { scenario: name, client: 'webgpu', browser: browserName, started: new Date().toISOString(), size, shots: [], states: [], checks: [], console: [], failed: false }
+  let context = null
+  if (device) {
+    const { devices } = await import('playwright')
+    const d = devices[device]
+    if (!d) throw new Error(`no Playwright device "${device}"`)
+    const { defaultBrowserType, ...opts } = d
+    context = await browser.newContext(opts)
+  }
+  const page = context ? await context.newPage() : await browser.newPage({ viewport: size })
+  const report = { scenario: name, client: 'webgpu', browser: browserName, started: new Date().toISOString(), size: context ? page.viewportSize() : size, device: device || undefined, shots: [], states: [], checks: [], console: [], failed: false }
   onErrors(page, (t) => report.console.push(t.slice(0, 400)), (e) => report.console.push('PAGEERROR ' + e.slice(0, 600)))
 
   report.loadSeconds = await openGame(page, base, { query: [quality ? 'quality=' + quality : '', query].filter(Boolean).join('&'), timeout: 120000 })
@@ -207,6 +218,7 @@ async function runScenario(browser, base, name, steps, size, query = '') {
   if (fps.length) report.fps = { mean: Math.round(fps.reduce((a, b) => a + b, 0) / fps.length), min: Math.min(...fps) }
   fs.writeFileSync(path.join(dir, 'report.json'), JSON.stringify(report, null, 2))
   await page.close()
+  if (context) await context.close()
   console.log(`${report.failed ? 'FAILED' : 'ok'}  ${name} [webgpu${browserName === 'chromium' ? '' : ' ' + browserName}${report.fps ? ` ${report.fps.mean} fps mean, ${report.fps.min} min` : ''}]: ${report.shots.length} shots, ${report.checks.filter((c) => c.ok).length}/${report.checks.length} checks, ${report.console.length} errors -> ${dir}`)
   for (const c of report.console) console.log('  ! ' + c)
   return report
@@ -225,6 +237,8 @@ const browserName = flag('browser', process.env.HW_BROWSER || 'chromium')
 const headed = has('headed')
 const [w, h] = flag('size', '1280x720').split('x').map(Number)
 const outName = flag('name', null)
+// --device <Playwright device name>: a phone or tablet emulated (else a scenario's `#@ device`)
+const device = flag('device', '')
 const [command, ...rest] = argv
 const server = (port) => serve({ port, web: WEB, mounts: { '/__out/': OUT } })
 
@@ -243,7 +257,9 @@ if (command === 'build') {
 } else if (command === 'run' || command === 'do') {
   // (a scenario's `#@ query <params>` line opens the page with them)
   const queryOf = (text) => text.split('\n').map((l) => /^#@ query (.+)$/.exec(l.trim())).filter(Boolean).map((m) => m[1].trim()).join('&')
-  const jobs = command === 'do' ? [{ name: outName || 'adhoc', steps: parseSteps(rest.join(' ')), query: flag('query', '') }] : rest.map((s) => { const text = fs.readFileSync(findScenario(s), 'utf8'); return { name: path.basename(s).replace(/\.hw$/, ''), steps: parseSteps(text), query: queryOf(text) } })
+  // (and its `#@ device <name>` line, a phone or tablet to emulate)
+  const deviceOf = (text) => ((/^#@ device (.+)$/m.exec(text) || [])[1] || '').trim()
+  const jobs = command === 'do' ? [{ name: outName || 'adhoc', steps: parseSteps(rest.join(' ')), query: flag('query', ''), device }] : rest.map((s) => { const text = fs.readFileSync(findScenario(s), 'utf8'); return { name: path.basename(s).replace(/\.hw$/, ''), steps: parseSteps(text), query: queryOf(text), device: device || deviceOf(text) } })
   if (!jobs.length) { console.error('nothing to run'); process.exit(2) }
   needBuild(WEB)
   const { server: srv, base } = await server()
@@ -251,7 +267,7 @@ if (command === 'build') {
   let failed = false
   for (const j of jobs) {
     console.log(`== ${j.name}`)
-    const r = await runScenario(browser, base, j.name, j.steps, { width: w, height: h }, j.query)
+    const r = await runScenario(browser, base, j.name, j.steps, { width: w, height: h }, j.query, j.device)
     failed ||= r.failed
   }
   await browser.close()

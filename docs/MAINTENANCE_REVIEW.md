@@ -1,3 +1,551 @@
+# Maintenance review, 2026-11-28
+
+Main at `0cf9068` (the varder sleeping merge). Baseline: `f3c13cd`, M19, where the 6.7 was
+measured (2026-11-27 02:38). In the 17 hours between them, 46 merges and 44 other commits landed:
+PF1-PF19 (far chunks, tile streaming, slabs, clusters, baked textures, quality presets), the
+running clock, sleeping at the varder, story actions, the blend facility, bike mounts, ride-along,
+the scramblers, the dev menu, the gamepad and beta page, the pier and spire, Duck Pond Meadow, the
+Jet Street ground sink and the junction work. Most of it was written by agents working in parallel.
+
+Analysis only: no game code changed. Three measuring tools were stale and got small fixes (see
+"The tools"). Every number below comes from a script named beside it. The baseline was measured
+again with the fixed tools, in a scratch worktree of `f3c13cd`, so each "before → now" pair
+compares like with like.
+
+## In plain English (for the author)
+
+1. The score holds at **6.7 out of 10**. It was 5.9 two days ago and 6.7 after the M tasks. The
+   exact figures are 6.73 at M19 and 6.67 now, a slight slip. The code grew 12% in 17 hours and
+   the score held. The parallel work mostly followed the rules M1-M20 set up.
+2. It held partly because the score cannot fall any further in four places. Those four parts
+   are already at zero, and they got worse:
+   - the simulation's central object (`Sim`), now 62 fields and 365 methods;
+   - other files writing into `Sim`, up from 755 places to 883;
+   - pairs of modules that depend on each other, up from 34 to 41;
+   - functions over 100 lines, up from 54 to 60.
+
+   The headline number hides that.
+3. **The knot is growing by one module for each new feature.** The simulation, the features and
+   the story form one tangle: none of them can change or be tested alone. It was 21 modules and
+   is now 24. The new members are the scramblers, the ride-along and the dev menu. Each new
+   feature keeps its state inside `Sim` and works by editing `Sim`, so each one joins the
+   tangle. The clock, the varder and the story actions kept their state outside `Sim`, and
+   they stayed out of the tangle. That proves it can be done. The redesign recommended before
+   (option A, "cues from the director") needs your decision. Until then, the cheap rule is to
+   keep new features out of `Sim`.
+4. **Most merge clashes are now in the golden files.** 14 of the 46 merges really conflicted
+   (replayed with git to check). 8 of those 14 were in the golden "told" files. The cause is
+   mechanical:
+   - each golden file begins with a hash line, so any two branches that re-bless the same file
+     always collide on line 1;
+   - two channels are "everything else" buckets: `shell_town` and `page`;
+   - 11 of the 13 re-blesses of `shell_town` came from one number, the count of scene objects
+     (`nodes`), which changes whenever anything visible is added.
+
+   About a day's work fixes most of this (M21).
+5. **The map's layering slipped.** M12 had made the base map layer (`world`) independent of the
+   town builders. The pier and the spire, and the "feet on roads as drawn" work, made it reach
+   back up. A new 4-module tangle (`world`, `roads`, `town`, `docks`) is the result. There are
+   now seven different "how high is the ground here" functions. A single "footing" module would
+   fix both problems (M23).
+6. **The web page's JavaScript doubled, to 3,260 lines, and none of it has tests.** `main.js`
+   is a merge hotspot again: one line lists everything the harness snapshot gathers, and the
+   input sources are added up by hand in six lines. The mobile-layout agent working now will
+   edit those same lines. M22 turns both into one-entry-per-line lists.
+7. **The story is now interpreted in two places.** The dev menu's "jump to scene" replays
+   story effects with its own copy of the rules, which quietly ignores any effect it does not
+   know. Make the two share one function (M24, small).
+8. **The tests are still the safety net.** New modules mostly came with tests (blend 9, moto 8,
+   ride 7, scramblers 6). Three new files have none: `story/director/act.rs`,
+   `gesture/varder.rs` and `render/vardergfx.rs`. The core tests take longer: 144 s for
+   `cargo test --workspace` on a loaded Studio, against 116 s at M19.
+9. **The abandoned start bike left nothing behind.** Its revert undid every line, but it shows
+   that 13 scenarios assume he starts next to a car.
+10. The cheapest first batch can run in parallel, about two days in all:
+    - M21, the goldens;
+    - M22, the page lists;
+    - M24, one story-effects function;
+    - M27, the busy task files;
+    - M29, tools that complain when they go stale.
+
+## Executive summary
+
+**Overall: 6.7 / 10 (6.67), against 6.7 (6.73) at M19 and 5.9 on 2026-11-26** (`score.py`, same
+formulas; the 5.9 would read about 6.0 with the fixed determinism check). Without the tool fixes
+today's run read 6.4: that 0.3 drop was the tools going stale, not the code getting worse.
+
+| Dimension (weight) | M19 `f3c13cd` | now `0cf9068` | what moved |
+|---|---|---|---|
+| 1 Module dependencies (15) | 4.9 | 5.0 | largest cycle 21/47 → 24/53 (ratio flat, more modules); mutual pairs 34 → 41 (sub-score already 0) |
+| 2 Cohesion (12) | 4.8 | 4.7 | `Sim` methods 332 → 365 (sub-score 0); largest file 1,901 → 1,998 code lines (`tex.rs`) |
+| 3 API surface (15) | 7.2 | 7.0 | outside writes to `Sim` 755 → 883 from 53 → 63 files (0.6 → 0) |
+| 4 Change coupling (15) | 6.9 | 6.9 | hub files per feature 7.2 (fixed list of old features: stale, see below) |
+| 5 Client contract (10) | 9.2 | 9.1 | client imports 37 → 41 core items |
+| 6 Complexity (8) | 5.2 | 5.0 | fns >100 lines 54 → 60 (sub-score 1.1 → 0); >50 decision points 20 → 22 |
+| 7 Tests (12) | 7.7 | 7.7 | tests 432 → 497; untested code 18% → 18%; harness checks 1,380 → 1,761 |
+| 8 Duplication (5) | 8.8 | 8.9 | exact clones 2.1% → 2.0% |
+| 9 Docs and hygiene (5) | 9.0 | 9.1 | doc references resolving 97.5% → 97.3% |
+| 10 Build factors (3) | 5.2 | 4.5 | `chore_core` 32,309 → 37,271 code lines |
+
+**Trend: 4.4 (first report) → 6.3 (after the epics) → 5.9 (2026-11-26) → 6.7 (M1-M20) → 6.7
+(now).** The structural gains from M1-M20 held: features registered, steps and poses declared,
+place kinds in their own files, textures by name, the map in its own crate. The new work used
+those mechanisms (`feature::all`, `STEPS`, `POSES`, `places::KINDS`, `textures!`). What it did not
+have was a mechanism for feature state outside `Sim`, a golden channel for new shell fields, a
+home for raised surfaces, or a page-side registry. Each gap became a growing number or a merge
+clash.
+
+| Area | Grade | Trend since M19 | Key numbers (M19 → now) |
+|---|---|---|---|
+| Size and complexity | C+ | ↓ | core+map `.rs` 93,566 → 104,797 lines (+12%); fns >100 lines 54 → 60, >150 15 → 19, >200 3 → 3 (the longest 279 → 289) |
+| Layering and dependencies | C | ↓ | largest cycle 21 → 24; new 4-cycle `docks/roads/town/world`; mutual pairs 34 → 41; upward edges 16 → 19 (`layers.py`, fixed list) |
+| Module depth (`Sim`) | D+ | ↓ | fields 56 → 62, methods 332 → 365 in 29 files; outside writes 755 → 883; the story's writes into `Sim` 129 → 165 |
+| Merge friction | C | ↔ | 14 of 46 merges conflicted; 8 of them in told goldens; `main.js` 3; `performance.md` 2 |
+| Goldens | C+ | ↓ | told files touched by 17 of 44 commits; 22 of 44 commit messages mention a re-bless; `shell_town` in 13 |
+| Unit tests | B | ↑ | 476 pass + 21 ignored (414 at M19); new modules mostly tested; 3 new files untested (632 code lines) |
+| Page JS | D+ | ↓ | 1,538 → 3,260 lines (+112%) in 8 files; 0 tests; `main.js` 1,524 → 1,780 |
+| Docs | B+ | ↔ | references 97.3%; new harness docs (`blend`, `dev`, `moto`, `pad`) indexed; CLAUDE.md and the page README list 3 of 9 page files |
+| Build and test time | C | ↓ | test build 38 → 45 s; test run 116 → 144 s; incremental after `town.rs` 31 → 41 s (load 7-15) |
+
+## Top risks, ranked by cost to future work
+
+| # | Risk | Evidence | Cost if left |
+|---|---|---|---|
+| 1 | **The sim/feature/story knot grows with every feature.** A feature's state is a `Sim` field and its behaviour is `impl Sim`, so it depends on `sim` and `sim` on it. | Cycle 21 → 24: `scramblers`, `ride` and `dev` joined (`modgraph.py`); new mutual pairs `sim`↔`scramblers`, `sim`↔`ride`, `sim`↔`dev`, `feature`↔`scramblers`, `feature`↔`dev`. New `Sim` fields: `dev` (`sim.rs:111`), `tiles_each_step` (`:119`), `dispatch_t` (`:150`), `ride` (`:186`), `scram` (`:192`), `bark_ask` (`:195`). `Sim` methods +33 (ride 13, scramblers 14, mount 3). `RIDE HOOK` comments in 8 files besides `ride.rs` (`sim.rs`, `sim/people.rs` ×4, `sim/cars.rs`, `gang.rs`, `jobs/run.rs` ×4, `render/cars.rs`, `render/people.rs`, `render/traps.rs` ×4); `MOTO`/`SCRAMBLERS HOOK` in `sim/people.rs` ×7. The counter-example: `daytime.rs`, `act.rs` and `varder.rs` keep their state outside `Sim` and are not in the cycle. | Linear growth: each feature adds one module to the cycle and about 8 hook sites. It blocks `chore_sim`/`chore_story` (M19's remainder), and every "is he driving?" question needs another special case. |
+| 2 | **Golden files built to conflict.** Each `.told` file starts with its hash, and the hash changes on every re-bless. Shell fields without a group fall into `shell_town`, and page calls into `page`. `nodes` (the count of scene nodes) moves with any visual addition. | Replayed merges (`git merge-tree`): `shell_town.told` conflicted in 5 merges, `page.told` 3, `feature_carry`/`feature_strays` 1 each. The hunk is line 1 (the hash) plus `nodes` (e.g. `5fb5977`). 11 of the 13 commits re-blessing `shell_town` changed `nodes`; the rest were new unassigned fields (`clock_*`, `ride_*`, `lamps_on`, `day_hint`). `page.told` moved for map data sent once (`lm`, `areas`, `names`, `net`), `motos` and `save`. Map changes (Duck Pond Meadow, kerb corners) re-blessed 4-6 channels each (`hubs.py` below). Default channel: `core/src/app/tests/told.rs:11`, `:95`. | Every pair of parallel branches that both add something visible clashes, however unrelated. The by-hand resolution step is where re-blessing becomes reflexive. |
+| 3 | **Raised surfaces reopened the map's layering.** | `world::level_under` calls `crate::town::spire_level` (`map/src/world.rs:91-93`, from `0381f98`); `world::surface_y` calls `crate::town::road_top` (`world.rs:198`, from `cb06f5f`, P63); `roads/ground.rs:623,806,809` reads `world::PAVE_Y` (from `dda931b`, the ground sink). The result is a new 4-cycle `docks/roads/town/world` and new mutual pairs `town`↔`world`, `roads`↔`world`. `world.rs` now holds the pier's geometry (`PIER_*`, `pier_deck`, `pier_half`, `world.rs:137-180`), which `town/places/pier.rs` "builds to these numbers". There are seven height queries (`terrain`, `ground_y` with 363 callers, `road_y`, `floor_y`, `surface_y` with 41, `level_under`, `pier_deck`). `roads/ground.rs` grew 1,519 → 1,989 lines (+31%), with `sink` 98 lines. | M12's `world` → `town` cut is undone, and M10's "a kind is one file" is broken for anything you can stand on. The next pier-like place (a bandstand, a fire escape, a jetty) means editing `world.rs`, picking among seven height functions, and widening the cycle again. |
+| 4 | **The page grew without structure or tests.** | Page JS 1,538 → 3,260 lines (`growth.py`): `gamepad.js` 479, `beta.js` 454, `dev.js` 373, `quality.js` 79, `controls.js` 55, `config.js` 22, `main.js` 1,780. `main.js:666`: one line spreads 8 `state()`s (it conflicted in 2 replayed merges, with the appended imports at `main.js:10`). `main.js:695-704`: keyboard, auto, test and pad input summed by hand in six lines, which the mobile agent's touch input will also edit. HTML escaping is written 4 times (`dev.js:26`, `beta.js:14`, `gamepad.js:349`, `main.js:406`). Capture-phase `keydown` handlers in 5 files (`beta.js:383` stops Escape). `quality.js:18` (`plainWater`) duplicates what `webgpu/src/quality.rs` decides. 0 JS tests; `contracts.py` did not even see the new modules' snapshot fields (fixed today). | `main.js` stays a top-3 hotspot (47 commits, 6 both-side merges). Key-order bugs between the menus will only be found by playing. |
+| 5 | **The story's rules interpreted twice.** | `story/director/jump.rs:194-226` (`effects`) re-implements `Director::apply` (`director.rs:623`) for the story state, with `_ => {}` at `:224`; `jump.rs` has 5 more wildcard arms (`:148`, `:161`, `:340`, `:376`, `:415`). | A new state-changing effect works in play but is silently skipped by `story jump`. Dev jumps then start scenes in states a player never sees, and that kind of bug costs a whole playthrough to find. |
+| 6 | **Long functions creep back towards the limits.** | `complexity.py`: `node_surface` 279 → 289 (`town/graph/nodes.rs:6`), `edge_surface` 242 → 251 (`edges.rs:304`), `update_animals` 178 → 199 (`animals.rs:413`), `sync_player` 94 → 146 (`render/people.rs:1756`), `load_step` 129 → 167 (`webgpu/src/lib.rs:185`); new: `scramblers::ride_tick` 159 (`scramblers.rs:484`), `render::blend::settle` 116, `render/people.rs::pose_figure` 113. Lines over 300 characters: `scramblers.rs:787` (523), `:820` (367), `main.js:1302` (515). | The same shape as before M16: agents append another arm to the function nearest the change. |
+| 7 | **Append-at-the-end lists came back.** | `render::POSING` is one line of 11 lists (`render.rs:190`), and `feature::PROMPTS` is one line (`feature.rs:158`). `mod` declarations appended at the end conflicted (`render.rs`, merge `275a418`: `vardergfx` against `blend`); so did `places/kind.rs` (`2ecf425`) and the page's imports. | Every two features that pose something collide, as `feature::all` did before M3. |
+| 8 | **Hot plan files.** | `harness/tasks/performance.md` is 885 lines, changed by 18 branches, with 2 real conflicts; `building-site.md` is 539. `harness/README.md` had both sides changed in 7 merges (no real conflict this time). | A repeat of `visual.md` before M18. |
+| 9 | **Test time.** | `cargo test --workspace --release`: 144 s (core 106.7 s, map 35 s), against 116 s at M19; clean test build 45 s (38). A one-line change in `town.rs` takes 41 s to rebuild (31). Load 7.5-15 from the playthrough batch, so ±30%. The core binary's 107 s is probably set by a few end-to-end tests (`jump`'s "every scene and stage" test replays the story). | Every agent pays it on every change, and it grows with each scene. |
+| 10 | **Two texture paths and three clocks.** | Baked KTX2 and runtime `tex::generate` both live (`webgpu/src/lib.rs:93-101,157`; `mats.rs:747`; `?tex=png`). "Clock" now means 3 things: the harness's `clock` field (`App::clock`, seconds of frames), the day's `DayClock`/`clock_*` (`daytime.rs`), and the soft clocks feature (`clocks.rs`, `clocks_*`), plus `CLOCK_MINUTES` (`config.js`). | Baked and generated can drift with only a freshness check between them. Readers and agents mistake one clock for another; `until clock` steps are easy to misread. |
+
+## Size and growth (`tools/metrics/growth.py f3c13cd HEAD`)
+
+| module | lines at M19 | now | change |
+|---|---|---|---|
+| core+map src/render | 5,735 | 8,469 | **+48%** (`blend.rs` 892, `motos.rs` 517, `far.rs` +589/-, `vardergfx.rs` 197, `people.rs` +546) |
+| core+map src/(top-level files) | 23,784 | 26,549 | +12% (`scramblers.rs` 859, `ride.rs` 511, `varder.rs` 138, `daytime.rs` 134, `dev.rs` 83, `act.rs` 79) |
+| core+map src/town | 21,493 | 23,393 | +9% (`places/pier.rs` +533, `places/spire.rs` 361) |
+| core+map src/story | 10,691 | 12,508 | +17% (`director/jump.rs` 565, `bed.rs` 485, `act.rs` 403) |
+| core+map src/sim | 10,557 | 11,624 | +10% (`sim/moto.rs` 371, `moto/mount.rs` 433) |
+| core+map src/roads | 8,007 | 8,521 | +6% (`ground.rs` +494) |
+| executor-wasm (JS) | 1,538 | 3,260 | **+112%** |
+| harness/tasks | 4,099 | 5,939 | +45% |
+| webgpu/src | 5,933 | 6,400 | +8% |
+| **core+map `.rs` total** | **93,566** | **104,797** | **+12%** |
+
+`complexity.py`: 3,038 → 3,377 functions; median 9 and p90 47 lines, unchanged; p99 128 → 131;
+max 279 → 289. Files over 1,000 code lines 11 → 12 (`roads/ground.rs` joined at 1,400). The
+biggest by code lines: `tex.rs` 1,998, `fight.rs` 1,901, `town.rs` 1,544, `render/people.rs`
+1,472, `roads/ground.rs` 1,400, `town/farm.rs` 1,383.
+
+Literal density (literals in function bodies per code line) is highest in the new geometry:
+`town/places/pier.rs` 429 literals in 349 lines with 5 named consts; `gesture/varder.rs` 168 in
+154; `render/motos.rs` 183 in 377. `spire.rs` (22 consts) and `blend.rs` (16 consts, 24 literals)
+are the good examples. Overall 21:1 → 18:1 literals per named const.
+
+## Dependencies (`modgraph.py`, `tools/metrics/layers.py`)
+
+Cycles of top-level modules (M19 → now): `[gfx look meshgen models tex]` 5 → 5; **`[docks roads
+town world]` new**; the large cycle 21 → 24 (+`dev`, `ride`, `scramblers`); `[beasts render]` 2 →
+2. Upward edges against the layer plan: 16 → 19 (`world` → `town`, `dev` → `feature`, `scramblers`
+→ `feature` new). `chore_map` → `chore_core`: 0 (the compiler holds that line). All the new
+slippage is inside one crate.
+
+What stayed out of the knot, and how:
+
+- `daytime.rs`: the day's clock is an `App` field (`app.rs:411`), read by the sim.
+- `act.rs`: data, read by the director.
+- `varder.rs`: a place's geometry and a `Home` record.
+- `render/blend.rs`: posing only, no `Sim` field.
+
+What joined it:
+
+- `scramblers`, `ride` and `dev`: a `Sim` field, `impl Sim` methods, and (for scramblers and
+  dev) `impl Feature`.
+
+So the knot's growth is a convention, not a necessity. The `Sim`'s outside writes by new files:
+`scramblers.rs` 41, `ride.rs` 30, `story/director/act.rs` 15 (`cohesion.md`).
+
+## Coupling and merge friction
+
+**Real conflicts**, found by replaying every merge since M19 with `git merge-tree --write-tree`
+(a scratch script, not committed): 14 of 46 merges conflicted.
+
+| file | real conflicts | both sides changed (`merges.py`) | the conflicting lines |
+|---|---|---|---|
+| `core/src/app/golden/shell_town.told` | 5 | 4 | line 1 (the hash), `nodes` |
+| `core/src/app/golden/page.told` | 3 | 3 | the hash, `lm`/`motos` |
+| `executor-wasm/main.js` | 3 | 6 | the imports (appended), `snapshot()` (`:666`), the perf hooks |
+| `harness/tasks/performance.md` | 2 | 4 | PF entries appended |
+| `feature_carry.told`, `feature_strays.told` | 1 each | | the hash |
+| `render.rs`, `places/kind.rs`, `story/director.rs`, `story/cast.txt`, `index.html`, `styles.css`, `browsers.mjs`, `tools/serve/serve.mjs` | 1 each | | appended `mod`s, table rows, imports |
+
+**Hub files per feature merge** (scratch `hubs.py`; the 9 hubs `contracts.py` uses):
+
+| merge | hubs (of 9) | told channels re-blessed |
+|---|---|---|
+| scramblers | 7 | 5 |
+| dev menu | 6 | 1 |
+| scene 02 actions | 5 | 1 |
+| PF5 perf overlay | 5 | 0 |
+| running clock | 4 | 3 |
+| varder sleeping | 4 | 2 |
+| ride-along | 4 | 1 |
+| gamepad | 4 | 0 |
+| PF11 quality | 4 | 0 |
+| pier and spire | 2 | 1 |
+| Duck Pond Meadow (map) | 0 | **6** |
+| kerb corners (map) | 0 | 4 |
+
+The mean over all 31 merges is 2.1. Gameplay features still touch 4-7 hubs: `sim.rs`, `app.rs`,
+`lib.rs`, `director.rs`, `main.js`, the README. `contracts.py`'s 7.2 is computed over the 8 old
+features only, so it no longer moves (see "The tools").
+
+## The golden tests
+
+| golden | commits touching it since M19 (of 44) | what it caught | notes |
+|---|---|---|---|
+| told, by channel (36 files, 184 KB) | 17 | no commit message names a catch | `shell_town` 13, `page` 5, `feature_scramblers` 5, `hud` 4, `feature_strays` 4, `feature_carry` 3, 9 others once |
+| tile layers | 5 | | |
+| textures | 1 | | the baked path (PF16) is pinned by the freshness test instead |
+
+**Does the per-channel split still contain changes?** For features with their own channel, yes:
+the blend facility re-blessed only `shell_blend`, the dev menu only `feature_dev`, and the varder
+`feature_story` plus `shell_town`. Two leaks remain:
+
+1. **Catch-all channels.** `shell_town` takes every shell field without a group
+   (`told.rs:95`), so the day clock's 5 `clock_*` fields (with `lamps_on`, `day_hint`) and the ride's 7 landed there. It also holds `nodes`,
+   `props`, `humans` and `cars` counts that any visual or map change moves.
+2. **The hash line.** The dump below it already determines the hash. Keeping both means two
+   branches that change different fields of one channel still conflict, on line 1.
+
+Map changes ripple through 4-6 channels (strays, scramblers, carry, animals, audio, page), because
+behaviour depends on where things stand. That is expected, and per-subsystem RNG (M7) cannot stop
+it. Such re-blesses should name "map moved" in one line.
+
+Re-bless frequency: 22 of 44 commit messages mention a re-bless (13 of 144 in the previous
+window). The goldens have become a cost on every other commit, and no commit records them
+catching anything.
+
+## Tests and tooling
+
+- **Unit tests.** `tests.py`: 432 → 497 `#[test]`; on the Studio, 476 pass (333 core + 143 map)
+  and 21 are ignored. The share of code in untested modules is 18% → 18% (12,023 of 68,305
+  lines). New modules with tests:
+  - `render::blend` 9;
+  - `sim::moto` 8;
+  - `ride` 7 (all end-to-end);
+  - `scramblers` 6;
+  - `jump` 3;
+  - `bed` 3;
+  - `pier` 1;
+  - `spire` 1;
+  - `daytime` 2.
+
+  New and untested: `story::director::act` (326 code lines), `gesture::varder` (154),
+  `render::vardergfx` (152).
+- **Harness.** 165 → 179 scenarios; 1,380 → 1,761 checks.
+- **Client and tools.** `webgpu/` and `tools/maps` still have no tests (`tools/maps` grew a
+  baker for the generated textures, `gen.rs` +124).
+- **Global state.** 59 statics, `OnceLock`s or atomics. New: `webgpu/src/quality.rs:27` (`WANT`)
+  and `world::pier_z`'s `OnceLock`.
+
+**Times** (Mac Studio, slot `maint`, `CAG_SLOT=maint harness/remote.sh sh ...`). The load was
+7.5-9 at the start and 12-15 at the end, with the playthrough's `--perf` batch running. M19's
+numbers were taken at load 7-8.
+
+| measure | M19 | now |
+|---|---|---|
+| clean test build (release) | 38 s | 45 s |
+| `cargo test --workspace --release` (binaries one after the other) | 116 s | 144 s (core 106.7 s, map 35.0 s) |
+| test build after a line in `sim.rs` | 13 s | 17 s |
+| test build after a line in `town.rs` | 31 s | 41 s |
+| client builds, wasm size | 170 s clean, 68 s after a `sim.rs` line, 31.5 MB | **not measured**: a clean client build would have overlapped the playthrough's `--perf` timings; re-run `studio_times.sh` when the Studio is idle (M31) |
+
+## Duplication and dead code
+
+- **The start bike** (`2487a09`, merged `e5d7b76`, reverted `df829a8`). The revert is exact: the
+  same 25 files, +62/-149 against +149/-62, and nothing named for it remains (`grep` for
+  start-bike words finds nothing). What it showed: 13 scenarios and `jobs.rs` assume the start
+  car (`smoke`, `driving`, `enter-car`, `job-*`, `radio`, `t-junction` ...). A
+  `spawn start-ride` step those scenarios share would make the next trial a one-line change.
+- **Superseded paths.**
+  - Two texture paths, baked and generated (risk 10).
+  - The far map's old square is kept only until the new chunks are whole: deliberate and
+    tested (`render/far.rs`).
+  - No WebGL residue came back.
+  - One `#[allow(dead_code)]` (`render.rs`), as before.
+- **Copies.** Rust clones are at 2.0% exact and 3.6% renamed. Note `story/director/tests.rs`
+  (17% renamed clones) and `world.rs` (37 lines, the pier's shape checks). The page's helpers are
+  copied (risk 4). `jump.rs` duplicates the director's effect rules (risk 5).
+- **`pub` named nowhere outside its file:** 122 → 137 (`pubcheck.py`). The new ones are
+  `varder.rs`'s 11 geometry consts, `scramblers.rs` (6) and `world.rs`'s pier consts.
+- **`HOOK` comments:** 167 → 179 (`docs.py`); by grep, `render/people.rs` 31, `sim/people.rs` 28,
+  `sim.rs` 26.
+
+## Data versus code
+
+The new content follows the existing split. Scenes, actions (`story/scenes/*`, `act` lines) and
+the gold (`story/cast.txt`) are data. Geometry is code: pier, spire, varder, bike. Placement
+comes from `network.txt`: the pier is found by the kind `pier` (`world.rs:162`), and Duck Pond
+Meadow's roads are `unadopted` lines.
+
+Two places to move toward data:
+
+1. The pier's dimensions live as `world.rs` consts that `pier.rs` must match by hand. They
+   should be one record both read (M23).
+2. The quality presets are described in prose twice (`quality.rs:1-18`, `quality.js:1-8`) and
+   decided in Rust, apart from `plainWater`. A preset table that the client exports
+   (`quality_levels()`) would leave the page nothing to repeat.
+
+## Docs drift
+
+- **CLAUDE.md**:
+  - It names the page as `index.html`, `main.js`, `styles.css` (`CLAUDE.md:54`). There are now
+    9 page files: `gamepad.js`, `beta.js`, `dev.js`, `quality.js`, `controls.js`, `config.js`,
+    `beta.css`. `executor-wasm/README.md:3` says the same and mentions only `dev.js`.
+  - "A new kind of place is a new file ... one line in `places::KINDS` and one in
+    `roads::sites::SITES`" is no longer true for a place you stand on (pier, spire: `world.rs`).
+  - Nothing says where a new feature's state should live (risk 1).
+- **map/MAP.md** covers the pier, spire, `floor_y`, `level_under`, newbuild and unadopted roads.
+  It does not mention `town::road_top` behind `surface_y`, or that `world` now reads `town`.
+  CLAUDE.md's layering statement (the map "below the simulation ... the compiler holds the line")
+  covers only the line between the crates, not the layers inside `chore_map`.
+- **Harness docs:**
+  - `harness/docs/{blend,dev,moto,pad}.md` exist and are indexed;
+  - the README's command and field tables are current (`contracts.py`: 0 undocumented
+    commands or fields).
+- **docs/story/**: `actions.md` is new and linked from `STORY_PIPELINE.md`. Its one stale path,
+  `story/director/bed.rs`, is the known relative-path style (it means `core/src/...`).
+
+## The tools (what was changed and how it shifts the comparison)
+
+Three checks had gone stale. Without fixing them, the run read 6.4.
+
+1. **`score.py`, deterministic stepping.** It looked for `fixed_step: js::fixed_step()` in
+   `app.rs` and for `call('after'` in `hw.mjs`. The first is now a local
+   (`let fixed_step = js::fixed_step();`, `app.rs:410`) and the second moved to
+   `harness/lib/snap.mjs` in M2. So the check had read "no" since M2, and **the 6.7 at M19 was
+   itself low by about 0.08**. The fix looks for `js::fixed_step()` and reads both files. Fixed
+   tools at M19: 6.73. (On 2026-11-26 the same fix would have given about 6.0 instead of 5.9.)
+2. **`contracts.py`, the page's snapshot fields.** It read `state()` only from objects defined
+   in `main.js`. It now follows `import { x } from './f.js'` and `import * as x` to the module's
+   `state()`. Before the fix it reported 23 "asserted but never produced" fields (`dev_*`,
+   `pad_*`, `quality`, `menu_open`, `more_open`) that the page does produce: worth -0.19 overall.
+3. **`history.py`, the page area.** It counted only `main.js`, `index.html` and `styles.css` as
+   page files. It now counts all of `executor-wasm/` (no change to today's 19%).
+4. **`tools/metrics/layers.py`**: placed the 9 modules added since M19 (`look` in layer 1; `act`,
+   `clocks`, `daytime`, `dev`, `ride`, `scramblers`, `signals`, `varder` in layer 3), which were
+   silently skipped.
+
+Not changed, but stale: `contracts.py`'s "hub files per feature" uses a fixed list of 8 features
+from the epics (gang, prejudice, boxing, moves, fx, story, jobs, radio). It cannot see a new
+feature's footprint. The table above (from `hubs.py`) is the replacement measure. M29 makes the
+tools fail loudly instead of drifting.
+
+## Prioritised tasks (M21 onwards)
+
+Style as M1-M20. **QW** = quick win (S, low risk, no behaviour change). **∥** = can run in
+parallel with the other ∥ tasks of its batch (separate files).
+
+- [ ] **M21 Golden files that merge.** *QW* ∥
+  - Problem: told files conflict on their hash line and in catch-all channels; `nodes` makes
+    `shell_town` move with every visual change (risk 2).
+  - Evidence: 8 of 14 real conflicts; 11 of 13 `shell_town` re-blesses moved `nodes`;
+    `told.rs:11,95`.
+  - Change:
+    - Drop the hash line: the dump is the golden, compared field by field. Keep a hash only if
+      the dump is truncated.
+    - Make an unassigned shell field a test failure that names the field and asks for a group,
+      instead of filing it under `shell_town`.
+    - Add groups `shell_clock` (`clock_*`, `lamps_on`, `day_hint`, `hour`) and `shell_ride`
+      (`ride_*`, `riding`, `rides`).
+    - Move `nodes`, `cells`, `props`, `humans` and `cars` to `shell_counts`.
+    - Split `page` into `page_map` (`lm`, `areas`, `names`, `net`, `districts`, `roads`, `rail`,
+      `water`, `coast`) and `page`.
+    - Move `motos` to `feature_scramblers`.
+  - Files: `core/src/app/tests/told.rs`, `core/src/app/golden/*`.
+  - Done when: the content of every field's history is unchanged at introduction (one
+    format-only re-bless); replaying 2 of today's conflicting merges with the new format (e.g.
+    `5fb5977`'s parents, re-blessed on each side) merges cleanly; the new test fails on a
+    deliberately unassigned field.
+  - Size S. Risk low.
+- [ ] **M22 Page registries and a shared helper module.** *QW* ∥ (after the mobile agent lands)
+  - Problem: `main.js:666` spreads every `state()` on one line; `main.js:695-704` sums the input
+    sources by hand; helpers are copied 4 times; key handlers sit in 5 files (risk 4).
+  - Change:
+    - `const STATES = [radio, media, busker, garden, clocks, gp, quality, dev]`, one per line,
+      and `snapshot()` folds them;
+    - `const INPUTS = [input, auto, test, gp]` (touch joins as one line), each with
+      `keys/pressed/mdx/mdy/wheel`;
+    - `executor-wasm/util.js` (`$`, `esc`, `shown`);
+    - imports sorted;
+    - one comment in `main.js` listing the order of capture-phase key handlers.
+    - Update CLAUDE.md:54 and the page README with the page's files.
+  - Files: `executor-wasm/*.js`, CLAUDE.md, `executor-wasm/README.md`.
+  - Done when: `contracts.py` shows the same page fields; `js::tests` bridge test passes;
+    `smoke`, the pad scenarios and `beta` scenarios pass; a new state provider or input source
+    is a one-line change.
+  - Size S. Risk low.
+- [ ] **M23 One footing module for raised surfaces.**
+  - Problem: `world` → `town` is back, and there is a 4-cycle. There are seven height queries,
+    and the pier's numbers live in `world.rs` (risk 3).
+  - Change:
+    - A `footing` module below `town` (in `roads` or beside `terrain`), holding the raised
+      surfaces as data: decks (pier), stairs and levels (spire), site rises.
+    - Each place kind's file registers its footing record (the `PlaceKind` table or
+      `roads::sites::SITES` gets a `footing` entry); the builder and `world` read the same
+      record.
+    - `road_top`'s band heights handed to `World` the way the tile source is (`World::new`),
+      not called up.
+    - `world` keeps `ground_y` (terrain plus roads), `floor_y` and `surface_y` (feet). The
+      others go or become private.
+    - `PAVE_Y` moves below `roads`.
+  - Files: `map/src/world.rs`, `map/src/roads/{ground,sites}.rs`, `map/src/town/places/{pier,spire}.rs`,
+    `map/src/town.rs`, MAP.md.
+  - Done when: `modgraph.py` shows no `docks/roads/town/world` cycle, and `layers.py` no
+    `world` → `town`; tile, told and texture goldens are unchanged; `pier`, `spire`, `newbuild`
+    and `districts` scenarios pass; CLAUDE.md's place rule is true again.
+  - Size M. Risk medium (feet heights everywhere: the goldens are the check).
+- [ ] **M24 One story-state rule set; tests for the new untested story code.** *QW* ∥
+  - Problem: `jump.rs:194-226` re-implements `Director::apply` for the story state, with
+    wildcards (risk 5); `act.rs` (326 lines), `gesture/varder.rs` and `render/vardergfx.rs` have
+    no tests.
+  - Change:
+    - `State::apply(&Effect) -> bool` (true if the effect also acts on the world), called by
+      both. An exhaustive `match` with no `_` arm, so a new `Effect` fails to compile until both
+      sides decide.
+    - Tests: each `act` verb on a minimal stage; the varder's doors and lamp pose sane (finite,
+      within hinge limits).
+  - Files: `core/src/story/director{,/jump,/act}.rs`, `core/src/story/data.rs`,
+    `core/src/gesture/varder.rs`, `core/src/render/vardergfx.rs`.
+  - Done when: the jump tests pass; adding a dummy `Effect` variant fails to compile in one
+    place, not zero; `tests.py` lists none of the three as untested.
+  - Size S. Risk low.
+- [ ] **M25 What he is on: one `Mount` for car, trap, ride-along and bike.**
+  - Problem: "is he driving / is he on something / can he be boxed in" is answered by hook
+    sites: 20 `RIDE HOOK`s in 8 files outside `ride.rs`, 14 `MOTO`/`SCRAMBLERS HOOK`s in 4 (risk 1).
+  - Change: `Player::mount() -> Mount { Foot, Driving(car), Riding(trap, driver), Astride(bike),
+    Mounting(..) }` in `sim/people.rs`, with predicates (`drives()`, `steers()`, `seated()`) that
+    gang, jobs, police, render and the story ask. The `RIDE`/`MOTO HOOK` special cases fold into
+    the predicates.
+  - Files: `core/src/sim/people.rs`, `ride.rs`, `sim/moto{,/mount}.rs`, `gang.rs`, `jobs/run.rs`,
+    `render/{cars,people,traps}.rs`, `sim.rs`.
+  - Done when: those 34 hook comments fall to 10 or fewer; told goldens are unchanged; `ride`, `moto`, `mount`, `job-*` and `gang` scenarios pass.
+  - Size M. Risk medium. Do before the next vehicle-like feature.
+- [ ] **M26 Feature state outside `Sim`, then the knot (author's decision).**
+  - Problem: the cycle grows by one module per feature (risk 1).
+  - Change:
+    - (a) Now: a CLAUDE.md rule plus a `modgraph` check that fails when the largest cycle
+      grows. New feature state lives in its own struct held by the feature (`Box<dyn Feature>`
+      or an `App`/`Features` field, as `daytime` does), reading `Sim` through `Cx`. Move `dev`
+      (`DevHold`) out first as the pilot, since it is small.
+    - (b) Then option A ("cues from the director"): the director emits cues that features and
+      the sim consume, instead of writing `Sim` (165 writes from `story/`). This lets
+      `chore_story` and `chore_sim` split (M19's remainder).
+  - Size (a) S, (b) L. Risk (a) low, (b) medium-high. **(b) needs the author's decision.**
+  - Done when: (a) the cycle is no larger than 23 with `dev` out, and the check is in
+    `run_all.sh`; (b) `story` is out of the large cycle.
+- [ ] **M27 Plan files out of the merge path.** *QW* ∥
+  - Problem: `harness/tasks/performance.md` (885 lines, 18 branches, 2 conflicts) and
+    `building-site.md` (539).
+  - Change: folders `harness/tasks/performance/` and `harness/tasks/building-site/`, one file per
+    PF / NB group, each with a README index (as M18 did for `visual/`). Add the rule "append a new
+    task as a new file" to `harness/tasks/README.md`.
+  - Done when: `docs.py` resolves every reference; ids unchanged.
+  - Size S. Risk none.
+- [ ] **M28 Break the near-limit functions.** ∥ (by file)
+  - Problem: risk 6.
+  - Change: `node_surface` and `edge_surface` (left over from M16) by junction and edge kind;
+    `station` by part; `update_animals` by animal; `fighter_update`, `scramblers::ride_tick` and
+    `sync_player` by phase; `webgpu::load_step` by stage. Wrap the 300+ character lines.
+  - Done when: `complexity.py` shows no function over 150 lines outside `tex` painters and
+    building geometry; told, tile and texture goldens unchanged (moves only).
+  - Size M. Risk low.
+- [ ] **M29 Tools that fail when they go stale.** *QW* ∥
+  - Problem: three checks drifted silently this time (see "The tools").
+  - Change:
+    - `score.py` raises if an anchor string it relies on is missing;
+    - `layers.py` exits non-zero on an unplaced module;
+    - `contracts.py` errors on a `...x.state()` it cannot resolve;
+    - `contracts.py`'s "hub files per feature" measured per merge, as `hubs.py` does;
+    - `hubs.py` and the `merge-tree` conflict replay committed to `tools/metrics/`;
+    - `run_all.sh` prints the four saturated sub-scores' raw numbers in a "beyond the floor" line,
+      so a worsening at 0 still shows.
+  - Done when: each check fails on a deliberately broken anchor.
+  - Size S. Risk none.
+- [ ] **M30 Sorted registries again.** *QW* ∥
+  - Problem: `render::POSING` is one line (`render.rs:190`), `feature::PROMPTS` one line
+    (`feature.rs:158`); `mod` lists are appended (risk 7).
+  - Change: one entry per line. `mod` declarations sorted where order does not matter (it does
+    not, for `mod`). `POSING`/`STEPS` keep their order but say why each new entry goes where it
+    does.
+  - Done when: told unchanged; a test asserts `POSING`'s order against a named list, as
+    `feature::all`'s does.
+  - Size S. Risk very low.
+- [ ] **M31 Re-measure build times and wasm size on an idle Studio.** *QW*
+  - `CAG_SLOT=maint harness/remote.sh sh 'bash tools/metrics/studio_times.sh'` when no batch runs.
+  - Find the slowest core tests: run the test binary with `--test-threads 1 --list`, then time
+    them singly, or use `-Z unstable-options --report-time` on nightly. Mark the minute-long
+    end-to-end ones for `hw.mjs test`'s parallel run, or share a built world.
+  - Done when: a table here and an AGILE.md row; core test run under 80 s again, or the reason
+    written down.
+  - Size S. Risk none.
+- [ ] **M32 One texture path; one meaning of "clock".**
+  - Problem: risk 10.
+  - Change:
+    - Either drop runtime generation in the client (baked only; `?tex=png` reads the PNGs `tools/maps`
+      writes) or add a test that a baked texture decodes to the generated one within a tolerance.
+    - Rename the harness's `clock` field to `game_t` (or document the three clocks in
+      `harness/docs/game.md` if the rename is too wide: 1,761 checks, many `until clock`).
+  - Size S-M. Risk low. **Whether to keep runtime generation is the author's call.**
+
+**Recommended first batch** (all ∥, separate files, about two days):
+
+- M21 (told goldens), M24 (story effects and tests), M27 (plan files), M29 (tools) and M30
+  (registries);
+- M22 as soon as the mobile layout lands.
+
+**Then:** M25 and M23 (one at a time: both touch feet and heights), M28 alongside. M26(a) now as a
+rule, M26(b) when decided. M31 whenever the Studio is idle.
+
+**For the author to decide:**
+
+1. **The sim/feature/story knot (M26b):** option A, cues from the director, as recommended
+   before. Until it is decided, the knot grows by about one module per feature. M26(a) is the
+   holding rule.
+2. **Should the goldens pin counts of scene nodes at all?** M21 isolates them. Dropping them
+   leaves the `gfx` contract tests and the playthrough to judge scene growth.
+3. **Keep runtime texture generation beside the baked KTX2 (M32)?**
+4. **A rule for parallel-agent days:** new feature state outside `Sim`; one task file per task;
+   golden channels named in the same commit as the field. This could go in CLAUDE.md.
+
+## How the numbers were made
+
+- `sh tools/maint/run_all.sh` on `0cf9068`, and on `f3c13cd` in a scratch worktree
+  (`REPO=<worktree> sh run_all.sh` with a copy of the fixed tools), so both scores use the same
+  tools.
+- `python3 -B tools/metrics/growth.py f3c13cd HEAD`, `merges.py f3c13cd HEAD` and `layers.py`
+  (fixed list, run on both commits' `modgraph.json`).
+- Real conflicts: a scratch script running `git merge-tree --write-tree --name-only` on both
+  parents of every merge in `f3c13cd..HEAD`, then `git show <tree>:<file>` for the hunks.
+  Hub files and told channels per merge: a scratch script diffing each first-parent merge
+  against its first parent. Both are proposed for `tools/metrics/` in M29.
+- Golden churn: `git log --no-merges f3c13cd..HEAD -- core/src/app/golden` (17), `-p` on
+  `shell_town.told` for the fields per commit, `-G'0x[0-9a-f]{8,16}'` on the tile and texture
+  tests (5, 1), `-i -E --grep='re-?bless'` (22 of 44).
+- Times: `CAG_SLOT=maint harness/remote.sh sh '...'`, the core part of `studio_times.sh`
+  (clean test build, run, one line in `sim.rs`, one in `town.rs`). The Studio's `uptime` was
+  7.46 at the start, 8.50 after the build and 14.93 after the test run, with the playthrough
+  batch (`playthrough.mjs --batch gpu-2026-11-27 --clock --perf`) running. Treat the times as
+  ±30%.
+
+---
+
 # Maintenance review, 2026-11-26
 
 Main at `175c09a`. Baseline: `2cd20de`, the last maintainability commit (AGILE.md's last score
