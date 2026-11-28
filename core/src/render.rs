@@ -48,6 +48,8 @@ mod telly;
 mod clocks;
 /// The traffic signals' and the level crossings' lamps, and the crossings' booms.
 mod signals;
+/// FARM: the farm vehicles' own parts, and whoever is on the tractor or the quad (`farmyard.rs`).
+mod farmgfx;
 /// SCRAMBLERS: the bikes and the lads riding them (`scramblers.rs`).
 mod motos;
 /// His varder's doors and lamp, him inside it, the marker at its steps (`crate::varder`).

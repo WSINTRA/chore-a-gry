@@ -1404,8 +1404,12 @@ pub const T_HARE: usize = id("hare");
 pub const T_HORSE: usize = id("horse");
 pub const T_HOUND: usize = id("hound");
 pub const T_MOTO: usize = id("car_moto");
+pub const T_PICKUP: usize = id("car_pickup");
 pub const T_PLAYER: usize = id("player");
+pub const T_QUAD: usize = id("car_quad");
 pub const T_SHEEP: usize = id("sheep");
+pub const T_TRACTOR: usize = id("car_tractor");
+pub const T_TRAILER: usize = id("car_trailer");
 pub const T_TREES: usize = id("trees");
 pub const T_VARDO: usize = id("vardo");
 

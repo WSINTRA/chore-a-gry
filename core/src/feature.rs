@@ -196,6 +196,8 @@ pub(crate) fn all() -> Features {
         Box::new(crate::scramblers::Scramblers),
         // three more secrets (`eggs.rs`): their state is the feature's own
         Box::new(crate::eggs::Eggs::default()),
+        // the farms' vehicles (`farmyard.rs`): their state is the feature's own
+        Box::new(crate::farmyard::Farmyard::default()),
         // the dev menu's switches (`?dev=1`, executor-wasm/dev.js): last, so that its
         // invulnerability tops him up after everything else this frame
         Box::new(crate::dev::Dev),

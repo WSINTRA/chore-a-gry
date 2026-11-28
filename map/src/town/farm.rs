@@ -17,8 +17,10 @@
 //!   farm's grain store; then the Dutch barn of hay under its curved roof; and at the back a
 //!   slurry tank or feed silos, or neither;
 //! - the yard concrete, mud and puddles; the gate at its mouth, a field gate in its side wall;
-//!   the tractor, a trailer, the quad, the pickup, a stack of wrapped bales, the muck heap, old
-//!   machinery rusting in the nettles, the collie by the house gate;
+//!   a stack of wrapped bales, the muck heap, old machinery rusting in the nettles, the collie
+//!   by the house gate; and where its vehicles stand (`kit`: the tractor, a trailer, the quad,
+//!   the pickup, a sheep farm's stock trailer by its pens), which the simulation puts there as
+//!   real vehicles (`chore_core`'s `farmyard.rs`): nothing that looks like one is drawn here;
 //! - at the lane end, the farm's name on a board, and on some a second: eggs, logs, hay.
 //!
 //! Everything outside the yard is put down only where it is clear of every road and of water
@@ -247,6 +249,62 @@ fn blocks(n: &Net, pl: &Place, p: &Plan) -> Vec<Block> {
     v
 }
 
+/// A vehicle of a farm's kit (`kit`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum Kit {
+    Tractor,
+    Trailer,
+    Quad,
+    Pickup,
+}
+
+/// Where one of a farm's vehicles stands, as the farm's name has it: the same each visit.
+#[derive(Clone, Copy, Debug)]
+pub struct KitSpot {
+    pub kit: Kit,
+    pub x: f32,
+    pub z: f32,
+    /// The way it faces (a trailer: its drawbar), as a vehicle's heading: (sin, cos) is (x, z).
+    pub h: f32,
+    /// Its paint.
+    pub color: u32,
+    /// The tractor has a cab, not a roll bar.
+    pub cab: bool,
+    /// The trailer has bales on it.
+    pub load: bool,
+    /// The trailer is a stock trailer: a slatted box on it.
+    pub stock: bool,
+}
+
+/// The stock trailer's aluminium, and the farm trailers' paints.
+const STOCK_PAINT: u32 = 0xb8bcbe;
+const TRAILERS: [u32; 4] = [0xa8281e, 0x2f5a2e, 0x2a4a8a, 0x7a6a3a];
+
+/// A farm's vehicles and where each stands in its yard: an old tractor (with a cab on one farm
+/// in three), a trailer (bales on it but on the sheep farms), the quad and the pickup, in the
+/// farm's colours; a sheep farm with its pens standing has its stock trailer beside them.
+pub fn kit(n: &Net, pl: &Place) -> Vec<KitSpot> {
+    let (p, built) = fit(n, pl);
+    let y = Yard::new(pl, &p);
+    let spot = |kit: Kit, x: f32, z: f32, dx: f32, dz: f32, color: u32| {
+        let (at, d) = (y.at(x, z), y.dir(dx, dz));
+        KitSpot { kit, x: at[0], z: at[1], h: d[0].atan2(d[1]), color, cab: false, load: false, stock: false }
+    };
+    let mut out = vec![
+        KitSpot { cab: p.h % 3 == 0, ..spot(Kit::Tractor, -9.5, 16.5, 0.35, -1.0, p.tractor) },
+        KitSpot { load: p.kind != Kind::Sheep, ..spot(Kit::Trailer, 5.0, 14.0, 0.15, -1.0, TRAILERS[(p.h >> 7) as usize % TRAILERS.len()]) },
+        spot(Kit::Quad, -17.5, 3.5, 1.0, -0.4, p.quad),
+        spot(Kit::Pickup, 13.0, 3.0, -0.3, -1.0, p.pickup),
+    ];
+    if let Some(b) = built.iter().find(|b| b.bit == Bit::Side).filter(|_| p.kind == Kind::Sheep) {
+        // along the front of the pens, its drawbar towards the frame's -x
+        let (at, a, c) = (b.f.p(-0.4, -6.8), b.f.p(0.0, 0.0), b.f.p(-1.0, 0.0));
+        let d = [c.0 - a.0, c.1 - a.1];
+        out.push(KitSpot { kit: Kit::Trailer, x: at.0, z: at.1, h: d[0].atan2(d[1]), color: STOCK_PAINT, cab: false, load: false, stock: true });
+    }
+    out
+}
+
 /// A farm's plan and the buildings that stand: on the side of the yard its name chose for the
 /// house, or the other if there is no room for the house there.
 fn fit(n: &Net, pl: &Place) -> (Plan, Vec<Block>) {
@@ -423,11 +481,8 @@ pub(super) fn farm(g: &mut Gen, n: &Net, k: usize) {
         }
     }
     // the kit
+    // (the tractor, the trailer, the quad and the pickup are vehicles, not drawn here: `kit`)
     let put = |x: f32, z: f32, dx: f32, dz: f32| y.frame(x, z, dx, dz);
-    tractor(g, &put(-9.5, 16.5, 0.35, -1.0), p.tractor, p.h % 3 == 0);
-    trailer(g, &put(5.0, 14.0, 0.15, -1.0), &p);
-    quad_bike(g, &put(-17.5, 3.5, 1.0, -0.4), p.quad);
-    pickup(g, &put(13.0, 3.0, -0.3, -1.0), p.pickup);
     bale_stack(g, &put(18.0, 19.5, 1.0, 0.0), PropModel::RoundBale, 2 + (p.h >> 11) as usize % 2);
     muck_heap(g, &y, -19.0, 20.5);
     // old machinery in the nettles, in the back corner behind the house
@@ -856,8 +911,8 @@ fn hay(g: &mut Gen, c: V3, ax: V3, wrapped: bool) {
     }
 }
 
-/// A stone cart shed: a range under slate or pantiles with arched openings to the yard, an old
-/// trailer and a log pile in its bays.
+/// A stone cart shed: a range under slate or pantiles with arched openings to the yard, a log
+/// pile and hay in its bays.
 fn cart_shed(g: &mut Gen, b: &F, p: &Plan) {
     let (x0, z0, x1, z1) = (-9.5, -3.6, 9.5, 3.6);
     let (eaves, rise) = (4.4, 2.6);
@@ -1171,8 +1226,8 @@ fn parlour(g: &mut Gen, b: &F) {
     });
 }
 
-/// A sheep farm's pens: galvanised hurdles in three pens and a race, a stack of spare hurdles,
-/// and the stock trailer beside them.
+/// A sheep farm's pens: galvanised hurdles in three pens and a race, a stack of spare hurdles
+/// (the stock trailer beside them is a vehicle: `kit`).
 fn pens(g: &mut Gen, b: &F) {
     let (base, _) = g.floor(b, -5.0, -3.6, 5.0, 3.6);
     g.lifted(base, |g| {
@@ -1198,27 +1253,6 @@ fn pens(g: &mut Gen, b: &F) {
                 beam(g.p.near(0x9da3a3), b.v(-5.3 - yv * lean, yv, z - 0.9), b.v(-5.3 - yv * lean, yv, z + 0.9), 0.04);
             }
         }
-        // the stock trailer: an aluminium box on two axles, its ramp up, the drawbar
-        let tf = F::facing(b.p(0.0, -6.8).0, b.p(0.0, -6.8).1, {
-            let (a, c) = (b.p(0.0, 0.0), b.p(1.0, 0.0));
-            [c.0 - a.0, c.1 - a.1]
-        });
-        g.cbox(&tf, 0xb8bcbe, -1.0, -2.0, 1.0, 2.0, 0.45, 2.3);
-        for k in 0..12 {
-            let yv = 0.6 + k as f32 * 0.14;
-            for s in [-1.0f32, 1.0] {
-                g.nbox(&tf, 0xa0a4a6, s * 1.0 - 0.02, -2.0, s * 1.0 + 0.02, 2.0, yv, yv + 0.03);
-            }
-        }
-        g.cbox(&tf, 0xa8acae, -1.0, -2.05, 1.0, -1.95, 0.45, 2.3);
-        for z in [-0.45f32, 0.45] {
-            for s in [-1.0f32, 1.0] {
-                let a = tf.v(s * 0.95, 0.34, z);
-                rod(g.p.col(0x1c1c1c), a, a + (tf.v(s * 1.25, 0.34, z) - tf.v(s * 0.95, 0.34, z)), 0.34, 10, true);
-            }
-        }
-        g.cbox(&tf, 0x3a3a3a, -0.08, 2.0, 0.08, 3.4, 0.4, 0.5);
-        g.coll(&tf, -1.0, -2.0, 1.0, 3.4, 2.3, true);
     });
 }
 
@@ -1268,160 +1302,6 @@ fn grain_store(g: &mut Gen, b: &F, p: &Plan) {
 // ---------------------------------------------------------------------------------------------
 // The kit
 // ---------------------------------------------------------------------------------------------
-
-/// A wheel: tyre and hub, its axle across the frame's x at (x, y, z), `w` wide.
-fn wheel(g: &mut Gen, f: &F, x: f32, z: f32, y: f32, r: f32, w: f32, hub: u32) {
-    let a = f.v(x - w / 2.0, y, z);
-    let c = f.v(x + w / 2.0, y, z);
-    let d = c - a;
-    rod(g.p.col(0x1c1c1c), a, c, r, 12, true);
-    rod(g.p.col(hub), a - d * 0.02, c + d * 0.02, r * 0.55, 10, true);
-}
-
-/// An old two-wheel-drive tractor of the sixties or seventies, no maker's name: big rear wheels,
-/// a long bonnet, mudguards, the seat and wheel in the open, or a square safety cab.
-fn tractor(g: &mut Gen, f: &F, paint: u32, cab: bool) {
-    let (cx, cz) = f.p(0.0, 0.0);
-    on_ground(g, cx, cz, |g| {
-        // local: x across, z along (front at -z)
-        let grey = 0x55585a;
-        // the bonnet and engine, the radiator grille at the front
-        g.cbox(f, paint, -0.38, -2.2, 0.38, -0.2, 0.75, 1.45);
-        g.cbox(f, grey, -0.32, -2.0, 0.32, -0.3, 0.45, 0.8);
-        g.cbox(f, 0x2a2a2a, -0.33, -2.23, 0.33, -2.19, 0.85, 1.4);
-        // the gearbox and back axle housing
-        g.cbox(f, grey, -0.42, -0.3, 0.42, 0.65, 0.5, 1.15);
-        g.cbox(f, grey, -0.85, 0.15, 0.85, 0.45, 0.62, 0.86);
-        // mudguards over the back wheels
-        for s in [-1.0f32, 1.0] {
-            g.cbox(f, paint, s * 0.62 - 0.22, -0.55, s * 0.62 + 0.22, 1.0, 1.42, 1.48);
-            g.cbox(f, paint, s * 0.62 - 0.22, 0.95, s * 0.62 + 0.22, 1.0, 0.95, 1.45);
-        }
-        // the back wheels, the front
-        for s in [-1.0f32, 1.0] {
-            wheel(g, f, s * 0.75, 0.3, 0.72, 0.72, 0.38, paint);
-            wheel(g, f, s * 0.66, -1.75, 0.42, 0.42, 0.2, paint);
-        }
-        g.cbox(f, grey, -0.68, -1.82, 0.68, -1.68, 0.36, 0.48);
-        // the exhaust stack, the seat, the wheel
-        let ex = f.v(0.22, 1.4, -1.6);
-        rod(g.p.near(0x1e1e1e), ex, ex + v3(0.0, 0.75, 0.0), 0.04, 6, true);
-        g.cbox(f, 0x1e1e1e, -0.24, 0.35, 0.24, 0.75, 1.35, 1.42);
-        g.cbox(f, 0x1e1e1e, -0.22, 0.7, 0.22, 0.78, 1.42, 1.75);
-        let sw = f.v(0.0, 1.75, -0.15);
-        rod(g.p.near(0x1e1e1e), f.v(0.0, 1.35, -0.3), sw, 0.025, 4, false);
-        g.p.near(0x1e1e1e).prism(&tr(sw.x, sw.y, sw.z), 0.2, 0.2, 0.03, 10, true);
-        if cab {
-            // a square safety cab: a frame of posts, its glass, a white roof
-            for (x, z) in [(-0.8f32, -0.25f32), (0.8, -0.25), (-0.8, 1.05), (0.8, 1.05)] {
-                g.cbox(f, 0x2a2a2a, x - 0.04, z - 0.04, x + 0.04, z + 0.04, 1.0, 2.55);
-            }
-            g.cbox(f, 0xe8e6de, -0.88, -0.35, 0.88, 1.15, 2.55, 2.65);
-            let gl = |g: &mut Gen, m: Matrix4<f32>, s: V3| g.p.gloss(GLASS).cuboid_m(&m, s, (1.0, 1.0, 1.0));
-            gl(g, f.mat(0.0, 2.0, -0.25), v3(1.55, 1.0, 0.02));
-            gl(g, f.mat(0.0, 2.0, 1.05), v3(1.55, 1.0, 0.02));
-        }
-        g.coll(f, -1.0, -2.25, 1.0, 1.1, if cab { 2.65 } else { 1.8 }, false);
-    });
-}
-
-/// A farm trailer: a flat bed with low sides on one axle, the drawbar on its jack; on some a few
-/// bales, on some an old pallet.
-fn trailer(g: &mut Gen, f: &F, p: &Plan) {
-    let (cx, cz) = f.p(0.0, 0.0);
-    let paint = [0xa8281e, 0x2f5a2e, 0x2a4a8a, 0x7a6a3a][(p.h >> 7) as usize % 4];
-    on_ground(g, cx, cz, |g| {
-        g.cbox(f, 0x7a6a50, -1.1, -2.4, 1.1, 2.4, 0.95, 1.05);
-        for s in [-1.0f32, 1.0] {
-            g.cbox(f, paint, s * 1.1 - 0.04, -2.4, s * 1.1 + 0.04, 2.4, 1.05, 1.55);
-        }
-        g.cbox(f, paint, -1.1, -2.44, 1.1, -2.36, 1.05, 1.55);
-        g.cbox(f, paint, -1.1, 2.36, 1.1, 2.44, 1.05, 1.55);
-        g.cbox(f, 0x2a2a2a, -0.9, -2.3, 0.9, 2.3, 0.75, 0.95);
-        for s in [-1.0f32, 1.0] {
-            wheel(g, f, s * 1.05, 0.4, 0.5, 0.5, 0.3, 0x9a2a20);
-        }
-        // the drawbar to the front, down on its jack
-        let (a, c) = (f.v(-0.6, 0.8, -2.3), f.v(0.0, 0.45, -3.6));
-        beam(g.p.col(0x2a2a2a), a, c, 0.1);
-        let (a, c) = (f.v(0.6, 0.8, -2.3), f.v(0.0, 0.45, -3.6));
-        beam(g.p.col(0x2a2a2a), a, c, 0.1);
-        let j = f.v(0.0, 0.0, -3.4);
-        rod(g.p.near(0x2a2a2a), j, j + v3(0.0, 0.5, 0.0), 0.05, 5, true);
-        g.coll(f, -1.15, -3.6, 1.15, 2.45, 1.55, false);
-        if p.kind != Kind::Sheep {
-            for k in 0..2 {
-                let (wx, wz) = f.p(0.0, -1.2 + k as f32 * 2.4);
-                bale_at(g, PropModel::RoundBaleHay, wx, wz, 1.05, f.yaw());
-            }
-        }
-    });
-}
-
-/// A quad bike: four fat tyres, a seat, racks fore and aft, the bars.
-fn quad_bike(g: &mut Gen, f: &F, paint: u32) {
-    let (cx, cz) = f.p(0.0, 0.0);
-    on_ground(g, cx, cz, |g| {
-        for (x, z) in [(-0.45f32, -0.6f32), (0.45, -0.6), (-0.45, 0.6), (0.45, 0.6)] {
-            wheel(g, f, x, z, 0.3, 0.3, 0.24, 0x8a8a8a);
-        }
-        g.cbox(f, paint, -0.38, -0.95, 0.38, 0.95, 0.45, 0.75);
-        g.cbox(f, 0x1a1a1a, -0.18, -0.05, 0.18, 0.6, 0.75, 0.9);
-        g.cbox(f, paint, -0.5, -0.95, 0.5, -0.55, 0.75, 0.8);
-        for z in [-0.95f32, 0.7] {
-            for k in 0..3 {
-                let x = -0.4 + k as f32 * 0.4;
-                g.nbox(f, 0x2a2a2a, x - 0.015, z, x + 0.015, z + 0.3, 0.85, 0.88);
-            }
-            g.nbox(f, 0x2a2a2a, -0.42, z, 0.42, z + 0.3, 0.82, 0.85);
-        }
-        let s = f.v(0.0, 0.8, -0.4);
-        rod(g.p.col(0x2a2a2a), s, f.v(0.0, 1.05, -0.5), 0.04, 5, false);
-        beam(g.p.col(0x2a2a2a), f.v(-0.4, 1.05, -0.5), f.v(0.4, 1.05, -0.5), 0.045);
-        g.cbox(f, paint, -0.2, -0.62, 0.2, -0.45, 0.8, 0.98);
-        g.coll(f, -0.6, -1.0, 0.6, 1.0, 1.05, false);
-    });
-}
-
-/// A Land Rover-style pickup, no badges: a square body, flat-topped wings, a short cab with its
-/// white roof, a dropside back, the spare on the bonnet.
-fn pickup(g: &mut Gen, f: &F, paint: u32) {
-    let (cx, cz) = f.p(0.0, 0.0);
-    on_ground(g, cx, cz, |g| {
-        // front at -z: the bonnet and wings, the grille
-        g.cbox(f, 0x1e1e1e, -0.85, -2.25, 0.85, 2.1, 0.38, 0.55);
-        g.cbox(f, paint, -0.88, -2.2, 0.88, -0.65, 0.55, 1.1);
-        g.cbox(f, paint, -0.62, -2.15, 0.62, -0.65, 1.1, 1.22);
-        g.cbox(f, 0x1e1e1e, -0.6, -2.24, 0.6, -2.19, 0.6, 1.1);
-        for s in [-1.0f32, 1.0] {
-            g.p.glow(0xe8e2c8).prism(&(f.mat(s * 0.68, 0.92, -2.21) * UnitQuaternion::from_axis_angle(&Vector3::x_axis(), -PI / 2.0).to_homogeneous()), 0.1, 0.1, 0.03, 8, true);
-        }
-        // the spare on the bonnet
-        let sp = f.v(0.0, 1.22, -1.4);
-        g.p.col(0x1c1c1c).prism(&tr(sp.x, sp.y, sp.z), 0.36, 0.36, 0.2, 10, true);
-        // the cab: body, glass, white roof
-        g.cbox(f, paint, -0.88, -0.65, 0.88, 0.55, 0.55, 1.3);
-        g.cbox(f, paint, -0.86, -0.55, 0.86, 0.55, 1.3, 1.95);
-        g.cbox(f, 0xe6e4dc, -0.89, -0.62, 0.89, 0.6, 1.95, 2.02);
-        let glass = |g: &mut Gen, m: Matrix4<f32>, s: V3| g.p.gloss(GLASS).cuboid_m(&m, s, (1.0, 1.0, 1.0));
-        glass(g, f.mat(0.0, 1.63, -0.57), v3(1.5, 0.55, 0.02));
-        glass(g, f.mat(0.0, 1.63, 0.57), v3(1.2, 0.45, 0.02));
-        for s in [-1.0f32, 1.0] {
-            glass(g, f.mat(s * 0.875, 1.63, 0.0), v3(0.02, 0.5, 0.9));
-        }
-        // the back: a dropside tub
-        g.cbox(f, paint, -0.88, 0.55, 0.88, 2.15, 0.55, 0.75);
-        for s in [-1.0f32, 1.0] {
-            g.cbox(f, paint, s * 0.86 - 0.03, 0.55, s * 0.86 + 0.03, 2.15, 0.75, 1.3);
-        }
-        g.cbox(f, paint, -0.88, 2.1, 0.88, 2.16, 0.75, 1.3);
-        // wheels
-        for (x, z) in [(-0.78f32, -1.45f32), (0.78, -1.45), (-0.78, 1.35), (0.78, 1.35)] {
-            wheel(g, f, x, z, 0.4, 0.4, 0.26, 0x9a9e9c);
-        }
-        g.coll(f, -0.9, -2.25, 0.9, 2.16, 2.0, false);
-    });
-}
 
 /// Round bales stacked lying, in a pyramid: `n` along the bottom (along the frame's z).
 fn bale_stack(g: &mut Gen, f: &F, m: PropModel, n: usize) {
@@ -1711,27 +1591,27 @@ mod tests {
     /// test -p chore_map --release golden_farm -- --nocapture` prints the table).
     const GOLDEN: &[(&str, &str, u64)] = &[
     ("howe farm", "ground",
-        0x95653ef27937f1f3),
+        0xa3e358af15069cad),
     ("howe farm", "carriageway",
         0xa3b9c8f8ff0a1e34),
     ("howe farm", "country",
         0x284ea9f2692b8c41),
     ("howe farm", "site farm",
-        0x893a64c252c335a3),
+        0x2ebd146df4a5f1f3),
     ("howe farm", "far",
         0x9f6d56d61e1effcd),
     ("gill head farm", "ground",
-        0xd87242d0962daec4),
+        0x1bad669be9f9cb66),
     ("gill head farm", "carriageway",
         0x06431a1655183cca),
     ("gill head farm", "country",
         0xbceaa9a2102947d9),
     ("gill head farm", "site farm",
-        0x1a5ed5ce6b34ffd7),
+        0x14b41eb281982607),
     ("gill head farm", "far",
         0x161948e0f2a11b0c),
     ("cold keld farm", "ground",
-        0x0f5f3a85b7a15cfe),
+        0xd68c09ffb7d95090),
     ("cold keld farm", "carriageway",
         0x0d4a487b9e0dee0c),
     ("cold keld farm", "pavements",
@@ -1741,17 +1621,17 @@ mod tests {
     ("cold keld farm", "country",
         0xcb3954a19bf90521),
     ("cold keld farm", "site farm",
-        0x62c3343893df0e1a),
+        0xfe5a07a155e425fe),
     ("cold keld farm", "far",
         0x80dada3b6c6c7143),
     ("ings farm", "ground",
-        0x402754f5ca3af40e),
+        0x82c8659e9fc62b94),
     ("ings farm", "carriageway",
         0x7c984030974cadaf),
     ("ings farm", "country",
         0xbcf0645c28308179),
     ("ings farm", "site farm",
-        0xa1cd448282dd42b8),
+        0xadd97165586896af),
     ("ings farm", "far",
         0xd9c0c7d1dade5a17),
     ];

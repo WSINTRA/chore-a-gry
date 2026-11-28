@@ -77,6 +77,68 @@ run assets/moto.py`, or `quick=1`; views `side off near rear front steer top eng
   `pegs` (the tops of the foot pegs, left first), `exhaust`; no lamps.
 - In the game it is `CarKind::Moto` (after the bus, so nothing renumbers), `tex::T_MOTO`.
 
+## The farm's vehicles (`assets/tractor.py`, `quad.py`, `trailer.py`, `cars.py kind=pickup`)
+
+Four vehicles that stand in the farms' yards (`core/src/farmyard.rs`, `harness/docs/farm.md`),
+on the same kit and files (`carkit.CarKit.finish`), none with a maker's name, badge or anybody's
+grille. The tractor, quad and trailer are built from plain pieces (`assets/farm_parts.py`: the
+lugged tyre on a dished wheel, the tapered pipe, a plate, an arc); the pickup is a ninth
+specification of `cars.py`. Bake each with `harness/remote.sh blender run assets/<script>.py`
+(`quick=1` for unbaked previews in seconds; about a minute each, the pickup five), then
+`tools/maps`. In the game they are `CarKind::Tractor`, `Quad`, `Pickup`, `Trailer`, after the
+scrambler (so nothing renumbers), `tex::T_TRACTOR`, `T_QUAD`, `T_PICKUP`, `T_TRAILER`.
+
+A part whose name starts `opt_` is one the game fits or leaves off a particular vehicle
+(`Car::trim`, `core/src/render/farmgfx.rs` `part_shown`); any part the car renderer does not know
+by name (`steer`, `handlebar`, the `opt_` ones) is drawn where its pivot puts it and posed by
+`farmgfx.rs`. Do not name a part after a key of the `.json` (`bars`, `pegs`, `hitch`): the game
+finds a key by its first mention, and the part list comes first.
+
+- **`car_tractor`**, an old two-wheel-drive tractor of the sixties or seventies: lugged back
+  wheels (radius 0.66, twenty chevron bars a side) under flat-topped mudguards, ribbed front
+  wheels (0.36) on a beam axle, a long arched bonnet over a cast engine, a plain mesh radiator
+  panel in a painted surround, a lamp on a stalk each side, the pan seat and a big wheel in the
+  open, footplates, pedals and levers, an exhaust stack with its rain cap (2.17 m up) and an air
+  cleaner, the drawbar and its pin, the three-point linkage (lower links, lift arms and rods, top
+  link) and the PTO stub. 9526 triangles, a 1024 atlas; 3.24 m long, 1.82 wide, axles at x 1.15
+  and -0.80, half tracks 0.62 and 0.74.
+  - Parts: `body`, `body_paint` (bonnet, nose surround, side panels, cowl, mudguards: worn paint,
+    tinted the farm's colour, `town/farm.rs` `TRACTORS`), `wheel_fl` `wheel_fr` (steered)
+    `wheel_rl` `wheel_rr` (the game rolls each by its own radius: its hub's height), `steer` (the
+    steering wheel, turned about the column: `steer_axis` points down it), and one of `opt_rops`
+    (a roll bar behind the seat) or `opt_cab` (a square safety frame with a white roof, no glass:
+    one farm in three).
+  - `marks`: `driver_seat` (the hip point), `bars` (where the hands go on the wheel's rim, left
+    first), `pegs` (the footplates under the feet), `hitch` (the drawbar's pin), `exhaust` (the
+    top of the stack), `headlamps`, `taillamps`. `wheel_radius` is the front wheels',
+    `wheel_radius_rear` the back.
+- **`car_quad`**, a late-90s utility quad: four fat low-pressure tyres (radius 0.29, chunky
+  chevron knobs) on small steel wheels, wishbones and shocks, an air-cooled single with its belt
+  cover and a silencer down the right, a long straddle seat (0.80 m), footwells with pegs, wide
+  mudguards, a front cowl with two lamps, a tank cover, tubular racks fore and aft, a hoop
+  bumper, a tow ball; a season's mud up its plastics and on its tyres (`dirt=0.85`). 7996
+  triangles, a 1024 atlas; 2.06 m long, 1.06 wide, axles at x +-0.60.
+  - Parts: `body`, `body_paint` (the plastics, tinted: `QUADS`), the four wheels, and `handlebar`
+    (stem, bars, grips, levers, the pod), turned about the stem (`steer_axis`).
+  - `marks`: `driver_seat`, `bars` (the grips), `pegs` (the foot rests), `hitch` (the tow ball),
+    `exhaust`, `headlamps`, `taillamps`.
+- **`car_trailer`**, a single-axle tipping trailer: a plank deck (0.95 m up, 3.6 by 1.9) on a
+  steel chassis, low drop sides and a taller headboard in worn paint, an A-frame drawbar to a ring
+  3.05 m ahead of the middle of the bed, the tipping ram, lugged wheels (0.42) under the bed on an
+  axle 0.30 m behind its middle. 3662 triangles with every optional part, a 1024 atlas.
+  - Parts: `body`, `body_paint` (the sides, tinted), `wheel_rl` `wheel_rr`, `opt_jack` (the
+    drawbar's leg: down while it stands unhitched), `opt_load` (two round bales lying across the
+    deck: every farm's but the sheep farms'), `opt_stock` (a slatted aluminium stock box with a
+    roof and a ramp door, stood on the deck: the sheep farms' second trailer).
+  - `marks`: `hitch` (the ring), `taillamps`, and a `driver_seat` nobody uses (the notes want
+    one). `axle_rear` is the axle. The game tows it about the ring on that axle
+    (`core/src/sim/trailer.rs`).
+- **`car_pickup`**, a small late-90s single-cab pickup (`carspec.py` `pickup`, the extras
+  `x_pickup`): a square two-seat cab with doors that open like any car's, a flat deck behind it
+  with a ribbed load floor, drop sides and a tailboard (painted), a ladder frame behind the cab
+  and a dark back window; steel wheels on tall tyres (0.34). 16036 triangles; parts, pivots,
+  marks and paint exactly as the eight cars' (it is in the table below).
+
 ## File format
 
 `HWM2`, exactly as written by `hwm.Kit.finish()` and read by `map/src/meshgen.rs` `parse_hwm`: u32 mesh
@@ -170,7 +232,7 @@ console, gear lever, handbrake, parcel shelf, door cards, headlining, carpet.
 
     node harness/blender.mjs serve 9878                                           # if no bridge is up
     node harness/blender.mjs run assets/cars.py --port 9878 kind=hatch            # bake one (4-10 min)
-    for k in hatch mini sedan sports jeep van police swat; do node harness/blender.mjs run assets/cars.py --port 9878 kind=$k views=front,rear; done
+    for k in hatch mini sedan sports jeep van police swat pickup; do node harness/blender.mjs run assets/cars.py --port 9878 kind=$k views=front,rear; done
     node harness/blender.mjs run assets/cars.py --port 9878 kind=hatch quick=1 views=front,open   # unbaked look, ~20 s
 
 Run the kinds one per command: all eight in one call outlasts `blender.mjs`'s ten-minute socket
@@ -179,10 +241,10 @@ timeout. Arguments: `kind=`, `quick=1` (no bake; previews are `assets/out/car_<k
 `cam=x,y,z,tx,ty,tz,lens[,open]` (one custom view, Blender coordinates), `dump=1` (list objects),
 `debug=1`.
 
-- `assets/carspec.py` - the eight specifications: profiles, door and window positions, lamps,
+- `assets/carspec.py` - the eight specifications and the farm pickup's: profiles, door and window positions, lamps,
   wheels, registration. Change a car here.
 - `assets/cars.py` - the builder: shell, doors, cabin, wheels, nose and tail, details, and the
-  per-vehicle extras (`x_cop`, `x_sports`, `x_jeep`, `x_van`, `x_rack`, `x_swat`).
+  per-vehicle extras (`x_cop`, `x_sports`, `x_jeep`, `x_van`, `x_rack`, `x_swat`, `x_pickup`).
 - `assets/carkit.py` - the kit (`CarKit`, a subclass of `hwm.Kit`): the body surface, regions
   triangulated with a constrained Delaunay triangulation, boundary strips, the bake (colour,
   occlusion with the wheels moved clear, see-through pass, position-mapped decals), posed previews.
@@ -215,6 +277,7 @@ the mirrors stick out about 0.13 more each side. Heights are `shape()`'s roof he
 | `van` | 19370 | 4.82 x 2.04 x 1.96 | 0.33 | 0.865 | 1.500, -1.450 | 1.080, 0.60, 0.968 | K731 WAJ |
 | `police` | 20658 | 4.22 x 1.77 x 1.39 | 0.30 | 0.741 | 1.260, -1.241 | 0.888, 0.60, 0.838 | R552 GNL |
 | `swat` | 20580 | 5.22 x 2.15 x 1.96 | 0.36 | 0.909 | 1.625, -1.571 | 1.170, 0.60, 1.021 | N193 UBB |
+| `pickup` | 16036 | 4.42 x 1.73 x 1.65 | 0.34 | 0.720 | 1.300, -1.250 | 0.860, 0.60, 0.808 | R318 DVN |
 
 Triangles per part, and lamp positions (file coordinates):
 
@@ -236,3 +299,5 @@ Triangles per part, and lamp positions (file coordinates):
 - `swat`: body 15488, door_fl 1430, door_fr 1430, light_l 188, light_r 188, wheel_fl 464, wheel_fr 464, wheel_rl 464, wheel_rr 464
   - light bar lenses: `light_l` at [1.0292, 2.0109, -0.381], `light_r` at [1.0292, 2.0109, 0.381]
   - headlamps [[2.49, 0.785, -0.652], [2.49, 0.785, 0.652]], tail lamps [[-2.557, 0.8, -0.885], [-2.557, 0.8, 0.885]]
+- `pickup`: body 7284, body_paint 3570, door_fl 1419, door_fl_paint 244, door_fr 1419, door_fr_paint 244, wheel_fl 464, wheel_fr 464, wheel_rl 464, wheel_rr 464
+  - headlamps [[2.083, 0.81, -0.58], [2.083, 0.81, 0.58]], tail lamps [[-2.2, 0.79, -0.71], [-2.2, 0.79, 0.71]]
