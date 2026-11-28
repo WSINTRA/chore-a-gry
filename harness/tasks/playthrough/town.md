@@ -133,15 +133,16 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   steering and collisions with hedges and parked cars, and the parked motos' spots not kept off a
   scene's vehicle mark (`core/src/scramblers.rs`, `story/scenes/02-the-green.txt`). Fixed when:
   none of these in a re-run; a hedge stops a trap.
-- [ ] **P72 The Millennium Spire is not on the far map.** Scenario `front` shot 15
-  `spire-from-the-coble-landing` (run 2026-11-27 on main `0cf9068`, and the same in the author's
-  own run in slot `front`): from (112, 5, -872) looking at the spire (183, 14, -440), 437 m off,
-  the pier stands on the horizon at the left but there is no spire at the middle of the frame,
-  where a 30 m tower would stand well over the roofs. Its far stand-in (`spire::far`) is not
-  drawn, or not where the spire is. Shots 16 and 17 (`spire-from-whinney-lane`,
-  `spire-from-staithe-bank`) look into a terrace's roof and a pub's front at 5-6 m height, so they
-  show nothing of it either (the scenario's cameras: put them higher or further back). Fixed when:
-  shot 15 shows the spire over the roofs, and 16 and 17 see it.
+- [ ] **P72 The Vertical Pier is not on the far map.** Scenario `front` shot 15
+  `vertical-pier-from-the-coble-landing` (run 2026-11-27 on main `0cf9068`, and the same in the
+  author's own run in slot `front`; the shots were then named `spire-*`, the tower's first
+  name): from (112, 5, -872) looking at the tower (183, 14, -440), 437 m off, Skelby Pier stands
+  on the horizon at the left but there is no tower at the middle of the frame, where a 30 m
+  tower would stand well over the roofs. Its far stand-in (`spire::far`) is not drawn, or not
+  where the tower is. Shots 16 and 17 (`vertical-pier-from-whinney-lane`,
+  `vertical-pier-from-staithe-bank`) look into a terrace's roof and a pub's front at 5-6 m
+  height, so they show nothing of it either (the scenario's cameras: put them higher or further
+  back). Fixed when: shot 15 shows the tower over the roofs, and 16 and 17 see it.
 - [ ] **P73 Mirror slabs of water stand out of the slope by Raven Howe Road.** Batch
   `gpu-2026-11-27`, `07-the-approach` 9:02-9:12 (`frames/t00542.jpg`, `t00546.jpg`, `t00548.jpg`):
   on the moor road's right bank a flat sky-reflecting water surface at one height cuts through the
