@@ -123,11 +123,20 @@ def page_snapshot_keys():
     line = m.group(1) if m else ''
     keys = set(re.findall(r'\b([a-z]\w*): ', line))
     for obj in re.findall(r'\.\.\.(\w+)\.state\(\)', line):
-        o = re.search(r'^(?:const|let|var) ' + obj + r' = \{', js, re.M)
-        if not o:
-            continue
-        body = js[o.end() - 1:match_brace(js, o.end() - 1) + 1]
-        st = re.search(r'^\s*state\(\)\s*\{', body, re.M)
+        # an object of main.js's own, or (since the page split into modules) one imported from
+        # its own file: `import { gp } from './gamepad.js'` or `import * as dev from './dev.js'`
+        src = js
+        imp = re.search(r'^import (?:\{[^}]*\b' + obj + r'\b[^}]*\}|\* as ' + obj + r') from \'\./([\w.]+)\'', js, re.M)
+        if imp:
+            src = read('executor-wasm/' + imp.group(1))
+        if imp and imp.group(0).startswith('import *'):
+            body = src  # the module's exported state()
+        else:
+            o = re.search(r'^(?:export )?(?:const|let|var) ' + obj + r' = \{', src, re.M)
+            if not o:
+                continue
+            body = src[o.end() - 1:match_brace(src, o.end() - 1) + 1]
+        st = re.search(r'^\s*(?:export function )?state\(\)\s*\{', body, re.M)
         if st:
             keys |= set(re.findall(r'\b([a-z]\w*): ', body[st.end() - 1:match_brace(body, st.end() - 1) + 1]))
     return keys
