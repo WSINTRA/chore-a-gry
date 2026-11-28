@@ -8,7 +8,7 @@
 //! site's safety signs say what such signs say. The lettering is the sign font's (`signfont`).
 use super::*;
 use crate::signfont::{self, Face};
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::PI;
 
 /// Bright orange-red multi brick with clean pale joints: a late-90s facing brick, just laid.
 pub(crate) const BRICK_NEW: BrickPal = BrickPal { a: 0xb4573a, b: 0xc8683f, dark: 0x8a4230, light: 0xd98c58, mortar: 0xb9b2a2 };
@@ -61,8 +61,8 @@ pub(super) fn subsoil_tile() -> TexOut {
         }
         // water standing in the hollows
         let wet = fbm(u, v, 7, 2, 825);
-        if wet > 0.7 {
-            c = mix3(c, hx(0x5d564c), ((wet - 0.7) * 8.0).min(0.6));
+        if wet > 0.76 {
+            c = mix3(c, hx(0x5d564c), ((wet - 0.76) * 8.0).min(0.4));
             h = 0.3;
             rough[(y as usize).min(N - 1) * N + (x as usize).min(N - 1)] = 60;
         }

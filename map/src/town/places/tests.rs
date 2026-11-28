@@ -52,6 +52,8 @@ const GOLDEN: &[(&str, &str, u64)] = &[
         0x864074ef796e7098),
     ("pigeon bank allotments", "pavements",
         0xb4a3fba7c6393f89),
+    ("pigeon bank allotments", "areas",
+        0x4f8c5479cb5caf29),
     ("pigeon bank allotments", "country",
         0x2df9aca5f70f25d7),
     ("pigeon bank allotments", "site allotments",

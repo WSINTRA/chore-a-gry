@@ -2515,7 +2515,7 @@ mod tests {
         ("softtrees", 0xb8a4b34e4170c610),
         ("soil", 0xb3932a6c6e0a7db6),
         ("stone", 0xb7f96c2a551c56ca),
-        ("subsoil", 0x748a19d3b51f7529),
+        ("subsoil", 0xd1c98aa6d0e385f2),
         ("tarmac", 0xfcb55505d9d49d6e),
         ("topsoil", 0x3ade658f7f9231c9),
         ("tower", 0xed558d873acd0c0d),

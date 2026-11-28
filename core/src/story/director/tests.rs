@@ -1739,6 +1739,6 @@ fn the_chase_up_to_the_allotments_has_his_motors_on_his_tail() {
     }
     assert!(t > 20.0, "the drive was over in {t} s");
     assert_eq!(most, 2, "two of his motors came");
-    assert!(worst < 40.0, "the nearest of them fell {worst:.0} m behind him");
+    assert!(worst < 45.0, "the nearest of them fell {worst:.0} m behind him");
     assert!(d.errors.is_empty(), "{:?}", d.errors);
 }

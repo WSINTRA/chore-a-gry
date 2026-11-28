@@ -17,6 +17,7 @@ use crate::roads::{self, add, dist, dot, left, mul, poly_contains, poly_dist, se
 use std::sync::OnceLock;
 
 mod house;
+mod yard;
 
 /// How far a house stands back from the back of its road's pavement.
 pub(super) const SETBACK: f32 = 5.5;
@@ -182,6 +183,9 @@ pub(super) struct Site {
     /// Where its road comes through its boundary, and the way in.
     pub(super) gate: P,
     pub(super) into: P,
+    /// Where the gate stands across that road: inside the boundary, clear of the mouth of the
+    /// junction with the council's road, where the carriageway has come down to its own width.
+    pub(super) gate_at: P,
     /// Its boundary along the council's road either side of the gate, each from the gate
     /// outwards: the side the sales front and the show homes are on (the left, looking out),
     /// and the side the compound is on.
@@ -297,6 +301,8 @@ fn plan(n: &Net) -> Option<Site> {
     }
     let (gate, gd) = ged.at(if from_a { gs } else { ged.len - gs });
     let into = if from_a { gd } else { mul(gd, -1.0) };
+    let clear = gs.max(if from_a { ged.ta } else { ged.tb } + 2.0);
+    let gate_at = ged.at(if from_a { clear } else { ged.len - clear }).0;
     // the boundary along the council's road, either way from the corner nearest the gate
     let m = a.poly.len();
     let street = |p: P| n.nearest_where(p[0], p[1], 26.0, |_, e| !e.unadopted && e.class.traffic()).is_some_and(|h| h.d < n.edges[h.edge as usize].class.corridor() + 3.0);
@@ -322,7 +328,7 @@ fn plan(n: &Net) -> Option<Site> {
     let out_left = left(mul(into, -1.0));
     let fwd_left = dot(sub(fwd[1], fwd[0]), out_left) > 0.0;
     let (front_show, front_yard) = if fwd_left { (fwd, back) } else { (back, fwd) };
-    let mut s = Site { area, gate, into, front_show, front_yard, plots: vec![], bb: a.bb };
+    let mut s = Site { area, gate, into, gate_at, front_show, front_yard, plots: vec![], bb: a.bb };
     // the show homes, facing the council's road over their lawns
     for (at, kind) in SHOW_HOMES {
         let (p, d) = along_line(&s.front_show, at);
@@ -433,6 +439,7 @@ pub(super) fn tile(g: &mut Gen, ai: usize, x0: f32, z0: f32) {
     for p in &s.plots {
         stood(g, x0, z0, p.centre(), 22.0, |g| house::build(g, p));
     }
+    yard::build(g, roads::net(), s, x0, z0);
 }
 
 /// The plots whose house or scaffold a point may be on, each with the point in its frame.

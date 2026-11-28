@@ -387,7 +387,19 @@ NB12 and NB13 come last. Sizes are an agent's working hours.
   Fixed when `newbuild-plots` shows the sequence along the road, from footings to done, with no
   two neighbours alike, and `newbuild-show-homes` reads as a show home from the road.
 
-- [ ] **NB5 The site furniture (about 5 h).** Procedural, in the same file:
+- [x] **NB5 The site furniture (about 5 h).** Done 11-28, in `town/newbuild/yard.rs`. As built:
+  the hoarding runs north of the gate along the compound and at the south-west corner; along
+  the sales cabin and the show homes' lawns the road front is a low white rail, so they are
+  seen from Garth Road. The gate stands 2 m inside the mouth of the junction, its leaves open
+  (they are scenery: closing them at night is not built, see NB9). The old field gateway is
+  12 m short of the north corner, the council's sign beside it in front of the hoarding. The
+  compound is north of the gate: plant pen with the bowser, welfare cabins two high (the stair
+  up their end is climbed), site office, two portaloos, the store, three bays, pipes, kerbs
+  and truss packs. The heaps are three `rise` lines on the second phase, so they are walked
+  and ridden over; houses are set out in pegs round them and the board faces the Coast Road.
+  Not built: mud on Garth Road, a skip (open question 4), cones. The chase of scene 05 runs
+  past the hoarding: its unit test's bound on how far the nearest motor falls behind went
+  from 40 m to 45 m (it measured 42). Procedural, as planned:
   - the printed hoarding along Garth Road, 2.4 m, on posts, with its panels;
   - Heras round the rest of the boundary, each panel in its feet;
   - the vehicle and pedestrian gates (open by day, chained at night);

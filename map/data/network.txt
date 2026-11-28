@@ -183,6 +183,10 @@ area pitch "Quarry Car Park" : -2068,-322 -2034,-318 -2036,-299 -2066,-304
 # place): along the back of Garth Road's pavement, 10 m and more off the Coast Road and Whinney
 # Gill's bank, clear of Pigeon Bank Allotments and Nab Rise (last of the areas: an area's number
 # keys its scatter, so one put in among them moves the trees of every park after it)
+# (the topsoil stripped off its second phase, in heaps on it: the ground is `topsoil` on them)
+rise 3.0 9 : 48,196
+rise 2.6 8 : 30,293
+rise 1.8 5 : 46,302 53,296
 area newbuild "Whinney Ings" : -81,183 -40,175 0,179 40,175 70,169 66,240 61,300 58,316 -48,325 -84,335
   -141,310 -143.5,309 -137.7,295 -129.6,280 -120.5,265 -111,249.6 -101.7,234 -93.1,218 -85.9,200.6
 
