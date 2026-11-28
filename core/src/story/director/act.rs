@@ -5,7 +5,7 @@
 //! down) is done at its moment, or at once when it is skipped. And the fires lit so kept going
 //! from then on, over the scene's end and a reload (`kept_fires`).
 use super::*;
-use crate::gesture::{action_reach, EXAMINE, KINDLE, KINDLE_CATCH, LIFT, LIFT_GRAB, PEER, SETDOWN, SETDOWN_LET};
+use crate::gesture::{action_reach, BED, EXAMINE, KINDLE, KINDLE_CATCH, LIFT, LIFT_GRAB, PEER, RISE, SETDOWN, SETDOWN_LET};
 use crate::math::V3;
 use crate::world::PropKind;
 
@@ -73,12 +73,15 @@ impl Director {
                 ((tx, tz), u)
             }
         };
-        let heading = (-u.0).atan2(-u.1);
+        // (`rise`: he comes out of the doorway at the mark, facing away from it)
+        let heading = if g == RISE { u.0.atan2(u.1) } else { (-u.0).atan2(-u.1) };
         // the thing is this far ahead of his feet, and (`examine`'s rope end, in his right hand)
-        // a little to his right
+        // a little to his right; the varder's doorway from the foot of its steps (`crate::varder`)
         let (ox, oz) = match g {
             EXAMINE => (-0.12, action_reach(g)),
             PEER => (0.0, 1.40),
+            BED => (0.0, crate::varder::FOOT_UP - crate::varder::FRONT),
+            RISE => (0.0, crate::varder::FRONT - crate::varder::FOOT_DOWN),
             _ => (0.0, action_reach(g)),
         };
         let (f, left) = ((heading.sin(), heading.cos()), (heading.cos(), -heading.sin()));
@@ -89,7 +92,16 @@ impl Director {
             sim.player.moves.vx = 0.0;
             sim.player.moves.vz = 0.0;
         }
-        Some(Phase::Act(Box::new(ActRun { g, mark: mark.clone(), at, stand, heading, t: -1.0, walked: 0.0, pos: None, v: sim.player.speed.min(4.5), left: false, cam0, cam_k: 0.0 })))
+        // (`rise`: he is in the varder, at the foot of its steps as far as the town knows, and
+        // comes out: no walk up to it)
+        let t = if g == RISE {
+            teleport(sim, stand.0, stand.1, heading);
+            self.bed.inside = false;
+            0.0
+        } else {
+            -1.0
+        };
+        Some(Phase::Act(Box::new(ActRun { g, mark: mark.clone(), at, stand, heading, t, walked: 0.0, pos: None, v: sim.player.speed.min(4.5), left: false, cam0, cam_k: 0.0 })))
     }
 
     /// One frame of an action: the last step, the turn, the gesture, what it leaves; skipped,
@@ -262,6 +274,10 @@ impl Director {
         if a.t < 0.0 && sim.player.car.is_none() {
             teleport(sim, a.stand.0, a.stand.1, a.heading);
         }
+        // (`bed` leaves him in the varder, not drawn, until `rise`, the scene's end or a dip)
+        if a.g == BED {
+            self.bed.inside = true;
+        }
         self.act_gesture(None, 0.0);
         if let Some(run) = self.run.as_mut() {
             run.ladjo.gesture_t = 10.0;
@@ -288,7 +304,7 @@ impl Director {
         let gy = ground_y(sx, sz);
         // what it looks at: between him and the thing, low (for `peer`, up at the door)
         let (lx, lz) = (sx * 0.55 + a.at.0 * 0.45, sz * 0.55 + a.at.1 * 0.45);
-        let look_h = if a.g == PEER { 1.6 } else { 0.85 };
+        let look_h = if matches!(a.g, PEER | BED | RISE) { 1.6 } else { 0.85 };
         let target = crate::math::v3(lx, gy + look_h, lz);
         // from play's bearing, nearer: about 3 m off him, a little over his head (not through
         // the wagon or a wall: tried from where he stands, outside the thing)
@@ -296,7 +312,7 @@ impl Director {
         let bl = bx.hypot(bz).max(0.01);
         let (ux, uz) = (bx / bl, bz / bl);
         let dist = 2.9;
-        let h = if a.g == PEER { 1.9 } else { 1.75 };
+        let h = if matches!(a.g, PEER | BED | RISE) { 1.9 } else { 1.75 };
         let from = crate::math::v3(sx, gy + h, sz);
         let dir = crate::math::v3(ux, 0.0, uz);
         let reach = sim.world.ray_boxes(from, dir, dist + 0.3).map_or(dist, |hit| (hit - 0.3).clamp(0.9, dist));

@@ -89,9 +89,15 @@ impl Director {
             self.score_clock(dt);
             // the fires he has lit, kept going (`act.rs`)
             self.kept_fires(sim, dt);
-            // the week before the fair: the calendar, what is offered, the regulars (`days.rs`)
-            self.days_tick(sim, dt);
+            // the week before the fair: the calendar, what is offered, the regulars (`days.rs`);
+            // while he goes to bed or gets up, that instead (`bed.rs`)
+            if self.in_bed() {
+                self.bed_tick(sim, dt);
+            } else {
+                self.days_tick(sim, dt);
+            }
             self.hold(sim);
+            self.keep_varder_show(sim);
             return;
         }
         let mut guard = 0;
@@ -138,6 +144,7 @@ impl Director {
         self.pick = None;
         self.score_clock(dt);
         self.hold(sim);
+        self.keep_varder_show(sim);
     }
 
     /// What the scene asks of the town's answer to him (`StoryHold`): while a scene runs the

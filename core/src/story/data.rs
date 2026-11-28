@@ -334,7 +334,7 @@ pub struct StageDef {
 
 /// The actions a stage that ends at a place can have him do there (`act`): each is a gesture of
 /// the same name (`gesture::EXAMINE` ...).
-pub const ACTIONS: [&str; 5] = ["examine", "peer", "kindle", "lift", "setdown"];
+pub const ACTIONS: [&str; 7] = ["examine", "peer", "kindle", "lift", "setdown", "bed", "rise"];
 
 #[derive(Clone, Debug)]
 pub struct Line {

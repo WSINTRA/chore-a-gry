@@ -1,13 +1,18 @@
-0xa4544a3224f86886
+0xb4837584aadf5294
 story_bark	0:""
+story_bed	0:""
+story_bed_marker	0:false
 story_control	0:false	532:true	580:false
 story_cut	0:""	531:"release"	580:""
 story_day	0:""
 story_daytext	0:""
 story_done	0:""
+story_door	0:0.00
 story_errors	0:0
 story_flags	0:""	531:"cob.gone"
+story_inside	0:false
 story_known	0:""
+story_lamp	0:false
 story_line	0:""
 story_me	0:"ladjo"
 story_mode	0:"none"	530:"play"	531:"cut"	580:"play"	581:"job"

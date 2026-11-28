@@ -1,4 +1,4 @@
-# "Till the fair": the week between Garbo's offer (03) and the horse fair (06), lived a day at a time (core/src/story/director/days.rs). The calendar on the HUD; Monday's evening turned in at the back of the varder; Tuesday's morning chores at the hearth (fire, water, hay for the cob), a day's graft from Maureen's board at the wagon (the hay job), the evening with Abraham (diklo) under a dip to its hour; Wednesday's evening (churi), after which Mallone stops waiting: 05 on its day; Thursday's evening (kushti bak); the days run out and 06 begins.
+# "Till the fair": the week between Garbo's offer (03) and the horse fair (06), lived a day at a time (core/src/story/director/days.rs). The calendar on the HUD; Monday's evening turned in at the varder (up its steps and in, out again in the morning: scenario `sleep`); Tuesday's morning chores at the hearth (fire, water, hay for the cob), a day's graft from Maureen's board at the wagon (the hay job), the evening with Abraham (diklo) under a dip to its hour; Wednesday's evening (churi), after which Mallone stops waiting: 05 on its day; Thursday's evening (kushti bak); the days run out and 06 begins.
 # `node playthrough.mjs --continuous` plays the parts marked `#@ part 1` (after 04) and `#@ part 2` (after 05) as chapters of their own, between the scenes; lines under `#@ standalone` are this scenario's own setting up and short cuts.
 #@ standalone
 story reset
@@ -9,7 +9,7 @@ expect story_day == mon
 expect story_daytext == Monday, four days till the fair
 shot 01-monday-evening
 #@ part 1
-# --- Monday evening: to bed at the back of the varder
+# --- Monday evening: to bed at the foot of the varder's steps
 # stage bed (go 0)
 story want bed
 story goto
@@ -17,7 +17,9 @@ until story_offer == bed 20
 shot 02-turn-in
 tap f
 until story_day == tue 20
-wait 3
+# (out of the varder and down its steps: director/bed.rs)
+until story_control == false 10
+wait 0.5
 expect story_daytext == Tuesday, three days till the fair
 shot 03-tuesday-morning
 # --- Tuesday: the morning's chores at the hearth
@@ -116,7 +118,9 @@ story goto
 until story_offer == bed 20
 tap f
 until story_day == wed 20
-wait 3
+# (out of the varder and down its steps: director/bed.rs)
+until story_control == false 10
+wait 0.5
 expect story_daytext == Wednesday, two days till the fair
 shot 10-wednesday-morning
 # --- Wednesday's evening with Abraham (no chores, no graft: nothing is forced); after it, 05
@@ -178,7 +182,9 @@ story goto
 until story_offer == bed 30
 tap f
 until story_day == thu 20
-wait 3
+# (out of the varder and down its steps: director/bed.rs)
+until story_control == false 10
+wait 0.5
 expect story_daytext == Thursday, the fair's tomorrow
 shot 13-thursday-morning
 # --- Thursday's evening with Abraham: kushti bak, to a man who is going

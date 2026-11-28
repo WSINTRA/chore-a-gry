@@ -89,7 +89,7 @@ pub fn command(d: &mut Director, sim: &mut Sim, args: &[&str]) -> bool {
 pub(crate) struct Scenes;
 
 /// The snapshot fields of `Director::snapshot` (harness/docs/story.md).
-const SNAPSHOT_KEYS: &[&str] = &["story_scene", "story_stage", "story_stage_id", "story_n", "story_mode", "story_cut", "story_shot", "story_line", "story_text", "story_flags", "story_known", "story_words", "story_done", "story_control", "story_errors", "story_mouth_px", "story_me", "story_day", "story_daytext", "story_offer", "story_offers", "story_want", "story_want_x", "story_want_z", "story_bark"];
+const SNAPSHOT_KEYS: &[&str] = &["story_scene", "story_stage", "story_stage_id", "story_n", "story_mode", "story_cut", "story_shot", "story_line", "story_text", "story_flags", "story_known", "story_words", "story_done", "story_control", "story_errors", "story_mouth_px", "story_me", "story_day", "story_daytext", "story_offer", "story_offers", "story_want", "story_want_x", "story_want_z", "story_bark", "story_bed", "story_door", "story_inside", "story_lamp", "story_bed_marker"];
 
 /// What the features see of the story (`feature::Cx::story`).
 impl crate::feature::StoryView for Director {
