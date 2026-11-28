@@ -245,6 +245,17 @@ pub fn sun_elevation(hour: f32) -> f32 {
     chore_core::sun::sun_at(hour)[1].clamp(-1.0, 1.0).asin().to_degrees()
 }
 
+/// The exposure (EV100) of the dead of night: the eye wide open.
+const EV_NIGHT: f32 = 4.6;
+
+/// The exposure (EV100) for a height of the sun, degrees: it follows the light the way an eye
+/// does, wide open at night, stopped down at noon. Through sunset it opens a little later than
+/// the light falls (from 6 degrees up to 7 down), so that the picture never brightens as the sun
+/// goes, and it is fully open by 7.5 degrees down, where the twilight has all but gone.
+pub fn exposure(el: f32) -> f32 {
+    EV_NIGHT + 1.2 * smooth(el, -7.5, -3.5) + 5.3 * smooth(el, -7.0, 6.0) + 1.5 * smooth(el, 4.0, 35.0)
+}
+
 /// How dark it is at an hour: 0 by day, 1 at night, in between through dusk and dawn.
 pub fn dark_at(hour: f32) -> f32 {
     1.0 - smooth(sun_elevation(hour), -5.0, 9.0)
@@ -368,25 +379,30 @@ pub fn apply(
 
     let s = chore_core::sun::sun_at(hour);
     let el = sun_elevation(hour);
-    // once the sun is under the horizon nothing on the ground should catch it, and the afterglow goes
-    let up = smooth(el, -7.0, -0.5);
+    // The light from day to night must only ever fall (P74: dusk used to be darker than the night
+    // after it; `harness/gpu/daylight.mjs --check` holds it). Three things make it so:
+    // - the sun goes on lighting the air from under the horizon, as it does, and the atmosphere
+    //   makes the twilight of it; it is only faded out between 6 and 14 degrees down, where that
+    //   has gone by itself (it used to be cut between the horizon and 7 degrees down, which took
+    //   the dusk out of the sky while the eye was still half shut);
+    // - the eye (`exposure`) opens no faster than that light falls;
+    // - the night's own light, the moon and the flat fill, is given as it looks after exposure,
+    //   so that it comes up to its full night level while there is still twilight over it and
+    //   then stays there (the moon used to be 40 lux whatever the exposure: at dusk, with the eye
+    //   a stop or two short of open, it gave a third of the light it gives at night).
+    let up = smooth(el, -14.0, -6.0);
+    let ev_out = exposure(el) + tune.ev;
     for mut m in moon.iter_mut() {
-        m.illuminance = tune.moon * (1.0 - smooth(el, -4.0, 3.0));
+        m.illuminance = tune.moon * (1.0 - smooth(el, -6.0, 0.0)) * 2f32.powf(ev_out - EV_NIGHT - tune.ev);
     }
     for (e, mut t, mut light) in sun.iter_mut() {
         *t = Transform::default().looking_to(-Vec3::new(s[0], s[1], s[2]), Vec3::Y);
-        light.illuminance = lux::RAW_SUNLIGHT * up * up;
+        light.illuminance = lux::RAW_SUNLIGHT * up;
         light.shadow_maps_enabled = el > -1.0;
         if tune_changed && !fresh {
             commands.entity(e).insert(cascades(tune));
         }
     }
-    // exposure follows the light the way an eye does: wide open at night, stopped down at noon
-    // (chosen by eye through dusk with the lamps on: twilight is held open longer than the light
-    // falls, so the sky keeps its colour over streets that are already lamp-lit; but once the
-    // sky's own light has gone, by 10 degrees down, the eye is fully open: the deep dusk between
-    // used to be darker than the night after it)
-    let ev_out = 4.6 + 1.2 * smooth(el, -10.0, -5.0) + 5.3 * smooth(el, -6.0, 6.0) + 1.5 * smooth(el, 4.0, 35.0) + tune.ev;
     let ev = ev_out - tune.indoor_ev * indoor * smooth(el, -6.0, 6.0);
     let dark = dark_at(hour);
     for (e, mut x, mut bloom, mut env) in cam.iter_mut() {
