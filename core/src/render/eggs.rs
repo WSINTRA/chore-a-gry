@@ -260,10 +260,10 @@ impl EggsGfx {
     }
 
     /// The bag of dust where it lies, while it is there and he is near.
-    fn the_bag(&mut self, scene: &mut Scene, mats: &Mats, sim: &Sim, there: bool) {
-        let Some((x, z)) = crate::eggs::genie::bag() else { return };
+    fn the_bag(&mut self, scene: &mut Scene, mats: &Mats, sim: &Sim, bag: Option<(f32, f32)>) {
+        let (x, z) = bag.unwrap_or((0.0, 0.0));
         let near = (x - sim.player.x).hypot(z - sim.player.z) < NEAR;
-        match (self.bag, there && near) {
+        match (self.bag, bag.is_some() && near) {
             (None, true) => {
                 let h = parts_node(scene, mats, bag_parts(), true);
                 set(scene, h, v3(x, surface_y(x, z), z), rot_y(0.7));

@@ -30,8 +30,8 @@ pub struct Show {
     pub soft: bool,
     /// The mushrooms picked (`mushroom::key`): not drawn.
     pub picked: Vec<(i32, i32)>,
-    /// The bag of dust lies where it is left.
-    pub bag: bool,
+    /// The bag of dust, where it lies (none: taken).
+    pub bag: Option<(f32, f32)>,
     /// He is the Genie: the funnel under him turns.
     pub genie: bool,
 }
@@ -61,7 +61,7 @@ pub(crate) struct Eggs {
 
 impl Eggs {
     fn show(&self) -> Show {
-        Show { soft: self.mushroom.soft(), picked: self.mushroom.picked.clone(), bag: self.genie.bag_there(), genie: self.genie.on }
+        Show { soft: self.mushroom.soft(), picked: self.mushroom.picked.clone(), bag: self.genie.bag().filter(|_| self.genie.bag_there()), genie: self.genie.on }
     }
 }
 
@@ -88,7 +88,7 @@ impl Feature for Eggs {
                 }
             }
             Some("soft") => self.mushroom.left = n(1, mushroom::LASTS_HOURS).max(0.0),
-            Some("bag") => genie::stand_by(cx.sim, n(1, 1.0)),
+            Some("bag") => self.genie.stand_by(cx.sim, n(1, 1.0)),
             Some("genie") => match args.get(1).copied() {
                 Some("off") => self.genie.end(cx.sim),
                 _ => self.genie.begin(cx.sim),
@@ -115,7 +115,7 @@ impl Feature for Eggs {
 
     fn snapshot(&self, sim: &Sim, _story: &dyn StoryView) -> String {
         let (px, pz) = (sim.player.x, sim.player.z);
-        let bag_d = genie::bag().map_or(-1.0, |(x, z)| (x - px).hypot(z - pz));
+        let bag_d = self.genie.bag().map_or(-1.0, |(x, z)| (x - px).hypot(z - pz));
         let yard_d = yardman::spot().map_or(-1.0, |(x, z, _)| (x - px).hypot(z - pz));
         format!(
             ",\"eggs_soft\":{:.2},\"eggs_trees\":{},\"eggs_far\":{},\"eggs_mush_d\":{:.1},\"eggs_picked\":{},\"eggs_genie\":{},\"eggs_bag\":{},\"eggs_bag_d\":{bag_d:.1},\"eggs_yard_d\":{yard_d:.1},\"eggs_yard_said\":{}",

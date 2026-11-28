@@ -11,7 +11,8 @@ simulation's, and none of it is saved (only "found once", in `fd=`). Scenario `e
   for `mushroom::LASTS_HOURS` (3) hours of the game's clock, however the clock gets there (a
   night's sleep ends it). The cells' trees change three cells a frame, nearest first; the far
   map's woods one chunk a frame.
-- **The bag of dust** (`eggs/genie.rs`): at the south-east corner of the Market Place. F takes it
+- **The bag of dust** (`eggs/genie.rs`): in the south-east corner of the Market Place, at the foot of
+  the nearest wall (the brick gable there). F takes it
   and he is the Genie (`person_genie`) until he is flogged or nicked, or a cut scene or a
   conversation takes him. The Genie gets into and onto no vehicle.
 - **The man by the yard** (`eggs/yardman.rs`, `person_yardman`): on the pavement by Hartwell's

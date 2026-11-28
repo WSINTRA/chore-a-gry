@@ -20,51 +20,10 @@ const REACH: f32 = 1.7;
 const BACK: f32 = 30.0;
 pub(crate) const PROMPT: &str = "Take the bag";
 
-/// Where the bag was found to lie, against the nearest wall (`settle`).
-static BAG: std::sync::OnceLock<(f32, f32)> = std::sync::OnceLock::new();
-
-/// Where the bag of dust lies: at the foot of the wall nearest its corner of the square once the
-/// town there has been built (`settle`), till then at the corner itself.
-pub(crate) fn bag() -> Option<(f32, f32)> {
-    if let Some(at) = BAG.get() {
-        return Some(*at);
-    }
+/// The corner of the square the bag is in.
+fn corner() -> Option<(f32, f32)> {
     let m = crate::roads::net().layout.place("Market Place")?;
     Some((m.x + BAG_AT.0, m.z + BAG_AT.1))
-}
-
-/// Tucks the bag in against the nearest wall to its corner of the square, once, when the town
-/// there is built: the same place every game, as the town is.
-fn settle(sim: &Sim) {
-    let Some((x, z)) = bag() else { return };
-    if BAG.get().is_some() || !sim.world.cells.contains_key(&crate::grid::cell_of(x, z)) {
-        return;
-    }
-    let mut best: Option<(f32, f32, f32)> = None;
-    for k in 0..32 {
-        let a = k as f32 / 32.0 * std::f32::consts::TAU;
-        let mut d = 0.5;
-        while d < 16.0 && !sim.world.inside_solid(x + a.sin() * d, z + a.cos() * d, 0.0) {
-            d += 0.2;
-        }
-        // (a wall, with room to stand in front of it)
-        if d < 16.0 && d > 1.5 && best.is_none_or(|b| d < b.2) {
-            best = Some((x + a.sin() * (d - 0.45), z + a.cos() * (d - 0.45), d));
-        }
-    }
-    let _ = BAG.set(best.map_or((x, z), |b| (b.0, b.1)));
-}
-
-/// Stands him `d` metres from the bag where it lies, facing it, clear of the wall it is against
-/// (the harness's `eggs bag`).
-pub(crate) fn stand_by(sim: &mut Sim, d: f32) {
-    let Some((x, z)) = bag() else { return };
-    sim.stand(x, z, 0.0);
-    settle(sim);
-    let (x, z) = bag().unwrap_or((x, z));
-    let a = (0..16).map(|k| k as f32 * 0.3927).find(|a| !sim.world.inside_solid(x + a.sin() * d, z + a.cos() * d, 0.3)).unwrap_or(0.0);
-    let (px, pz) = (x + a.sin() * d, z + a.cos() * d);
-    sim.stand(px, pz, (x - px).atan2(z - pz));
 }
 
 #[derive(Default)]
@@ -73,9 +32,51 @@ pub(crate) struct Genie {
     pub(crate) on: bool,
     /// The bag has been taken and is not back yet.
     gone: bool,
+    /// Where the bag was found to lie, against the nearest wall (`settle`).
+    at: Option<(f32, f32)>,
 }
 
 impl Genie {
+    /// Where the bag of dust lies: at the foot of the wall nearest its corner of the square once
+    /// the town there has been built (`settle`), till then at the corner itself.
+    pub(crate) fn bag(&self) -> Option<(f32, f32)> {
+        self.at.or_else(corner)
+    }
+
+    /// Tucks the bag in against the nearest wall to its corner of the square, once, when the
+    /// town there is built: the same place every game, as the town is.
+    fn settle(&mut self, sim: &Sim) {
+        let Some((x, z)) = corner() else { return };
+        if self.at.is_some() || !sim.world.cells.contains_key(&crate::grid::cell_of(x, z)) {
+            return;
+        }
+        let mut best: Option<(f32, f32, f32)> = None;
+        for k in 0..32 {
+            let a = k as f32 / 32.0 * std::f32::consts::TAU;
+            let mut d = 0.5;
+            while d < 16.0 && !sim.world.inside_solid(x + a.sin() * d, z + a.cos() * d, 0.0) {
+                d += 0.2;
+            }
+            // (a wall, with room to stand in front of it)
+            if d < 16.0 && d > 1.5 && best.is_none_or(|b| d < b.2) {
+                best = Some((x + a.sin() * (d - 0.45), z + a.cos() * (d - 0.45), d));
+            }
+        }
+        self.at = Some(best.map_or((x, z), |b| (b.0, b.1)));
+    }
+
+    /// Stands him `d` metres from the bag where it lies, facing it, clear of the wall it is
+    /// against (the harness's `eggs bag`).
+    pub(crate) fn stand_by(&mut self, sim: &mut Sim, d: f32) {
+        let Some((x, z)) = self.bag() else { return };
+        sim.stand(x, z, 0.0);
+        self.settle(sim);
+        let (x, z) = self.bag().unwrap_or((x, z));
+        let a = (0..16).map(|k| k as f32 * 0.3927).find(|a| !sim.world.inside_solid(x + a.sin() * d, z + a.cos() * d, 0.3)).unwrap_or(0.0);
+        let (px, pz) = (x + a.sin() * d, z + a.cos() * d);
+        sim.stand(px, pz, (x - px).atan2(z - pz));
+    }
+
     /// The bag lies where it is left.
     pub(crate) fn bag_there(&self) -> bool {
         !self.gone && !self.on
@@ -83,7 +84,7 @@ impl Genie {
 
     /// The bag within reach, and he Ladjo.
     pub(crate) fn offered(&self, sim: &Sim) -> bool {
-        self.bag_there() && sim.player.look.is_none() && bag().is_some_and(|(x, z)| (x - sim.player.x).hypot(z - sim.player.z) < REACH)
+        self.bag_there() && sim.player.look.is_none() && self.bag().is_some_and(|(x, z)| (x - sim.player.x).hypot(z - sim.player.z) < REACH)
     }
 
     /// He takes the bag (or the harness says so): the Genie, in a puff of smoke.
@@ -123,11 +124,11 @@ impl Genie {
     /// Every frame: flogged, nicked, or taken by the story, and it is over; the bag back when
     /// he has gone.
     pub(crate) fn tick(&mut self, sim: &mut Sim) {
-        settle(sim);
+        self.settle(sim);
         if self.on && (sim.player.dead || sim.story.shield || sim.player.look != Some(CastId::Genie)) {
             self.end(sim);
         }
-        if self.gone && !self.on && bag().is_none_or(|(x, z)| (x - sim.player.x).hypot(z - sim.player.z) > BACK) {
+        if self.gone && !self.on && self.bag().is_none_or(|(x, z)| (x - sim.player.x).hypot(z - sim.player.z) > BACK) {
             self.gone = false;
         }
     }
@@ -145,16 +146,17 @@ fn puff(sim: &mut Sim) {
 mod tests {
     use super::*;
 
-    fn at_bag(s: &mut Sim) {
-        stand_by(s, 1.0);
+    fn at_bag(g: &mut Genie, s: &mut Sim) {
+        g.stand_by(s, 1.0);
     }
 
     /// The bag is by the Market Place, tucked away from its middle, where he can stand.
     #[test]
     fn the_bag_is_tucked_away_by_the_market_place() {
         let mut s = Sim::new(5);
-        at_bag(&mut s);
-        let (x, z) = bag().unwrap();
+        let mut g = Genie::default();
+        at_bag(&mut g, &mut s);
+        let (x, z) = g.bag().unwrap();
         let m = crate::roads::net().layout.place("Market Place").unwrap();
         let d = (x - m.x).hypot(z - m.z);
         assert!(d > 25.0 && d < 60.0, "{d:.0} m from the middle");
@@ -173,7 +175,7 @@ mod tests {
             let mut g = Genie::default();
             s.stand(0.0, 0.0, 0.0);
             assert!(!g.offered(&s));
-            at_bag(&mut s);
+            at_bag(&mut g, &mut s);
             assert!(g.offered(&s) && g.bag_there());
             g.begin(&mut s);
             assert!(g.on && s.player.look == Some(CastId::Genie) && !g.bag_there() && !g.offered(&s));
@@ -199,7 +201,7 @@ mod tests {
         let mut g = Genie::default();
         s.prompt = "Enter vehicle";
         assert!(!g.refuses(&mut s));
-        at_bag(&mut s);
+        at_bag(&mut g, &mut s);
         g.begin(&mut s);
         for p in ["Enter vehicle", "Get on the trap", "Get on the bike", "Get up beside her"] {
             s.prompt = p;

@@ -2484,6 +2484,7 @@ mod tests {
         ("scar", 0xc8ce93ba0f9df782),
         ("seats", 0x2df83cfdd1c87eee),
         ("slate", 0xaf1626ece18420e3),
+        ("softtrees", 0xb8a4b34e4170c610),
         ("soil", 0xb3932a6c6e0a7db6),
         ("stone", 0xb7f96c2a551c56ca),
         ("tarmac", 0xfcb55505d9d49d6e),
