@@ -164,3 +164,60 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   markers and the pickups are not drawn and `jobs_json` sends no `mk` (the page draws no marker);
   a job marker within 3.5 m of the camera is not drawn. Proof: no marker in the cut frames of
   `fix-stage` (the pickup token in 06 at 1:37 is hidden by the last fix, story-06 on WebGPU).
+- [ ] **P65 The speaker off screen, cut off or shot from behind in talks and cuts.** Batch
+  `gpu-2026-11-27` (2026-11-27, main `0cf9068`); the worst first:
+  `09-the-exchange` 7:55-8:03 (shot exchange#11, `ev/e004755.jpg`): both of Sophi's lines ("dadus
+  says kushti bak", "That lad's dropped his keys") over an empty wall, a bollard and the quay,
+  only a sliver of a shoulder at the right edge; 8:04 (exchange#12, `ev/e004845.jpg`) Garbo's
+  "Out you go, pet" with only a hand at the left edge. `03-graft` 6:27-6:32 (`sheets/lines-001.jpg`)
+  Garbo's first two lines over a profile of Ladjo at the newspaper board; 6:37-6:56
+  (`frames/t00412.jpg`) Garbo from behind and the side; 7:06-7:14 Ladjo's answers from low behind
+  him. `06-the-horse-fair` 0:25-0:28 (`ev/e000260.jpg`) Abraham's "We'll settle it the old way"
+  from behind him, the dealer facing us. `06-market-day` 4:12 (`ev/e002521.jpg`) Sophi in profile
+  facing away for "Well? Did he pay you?", 4:14 (`ev/e002548.jpg`) Ladjo's reverse from high
+  above, paving behind. `12-home` 0:17 (`ev/e000179.jpg`) Sophi's "I know. Don't." with only her
+  head at the bottom edge under the subtitle. `11-the-viaduct` 2:05 (`frames/t00126.jpg`, and
+  `12-home` 0:00) Sophi's "You look terrible." over an empty dark moor. `02-the-green` 7:49
+  (`frames/t00470.jpg`) the back talk opens on Maureen side-on at the knees, looking out of frame.
+  `01-out` 5:54-6:15 (`frames/t00372.jpg`) the constable's close-ups cut off his helmet. P18 and
+  P19 (done) are back in these. Likely `talk_camera` and the cut shots' subject checks
+  (`core/src/story/director/camera.rs`, `sight.rs`). Fixed when: on the lines sheets of these runs
+  every speaker is in frame, at least three-quarter on, clear of the subtitle.
+- [ ] **P66 People inside each other or in the wrong place across cuts.** Batch `gpu-2026-11-27`:
+  `09-the-exchange` 7:51 (exchange#10, "Got him. Come here, you.", `ev/e004717.jpg`) the lad
+  stands inside Ladjo, his chest through Ladjo's raised hands; `06-the-horse-fair` 0:18 and 0:34
+  (`ev/e000190.jpg`, `ev/e000345.jpg`) Ladjo's close-up mark is in the horse line, a horse's
+  body and tail against his back and through his arm; `04-the-old-man` 1:32 (`frames/t00092.jpg`)
+  he stands right against the seated Abraham, his back over most of the frame; `days-wed`
+  0:19-0:21 (`frames/t00020.jpg`) the wide from behind Abraham has Ladjo 4-5 m off by the gate,
+  the closes either side have him beside Abraham; `11-the-road-back` 3:49 (`ev/e002297.jpg`)
+  Maureen's "Get in. Get in" against the wall between two front doors, not in her doorway. Fixed
+  when: nobody overlaps anybody (or a horse) in these shots, and places hold across a cut.
+- [ ] **P67 07's war cut: the fire as tall as he is, Abraham stood in it, sat and stood by turns.**
+  Batch `gpu-2026-11-27`, `07-the-approach` 13:52-16:46: in Ladjo's close shots the flames are as
+  tall as he is and cut through his arm, and a loose flame floats behind his head
+  (`ev/e008891.jpg`, `ev/e008825.jpg`); Abraham's shots (war#5, #10, #17: 14:42, 15:38, 16:44)
+  put the flames and the pot crane in front of him, as if he stood in the fire; in the wides he
+  sits on a bale ("Sit down.", `ev/e009626.jpg`) but in war#8 and #15 (15:08, 16:34) he stands;
+  in the wide (16:02-16:24) Ladjo sits on thin air in front of the log bench (P17, done, back).
+  The flames are small in the wide. Likely the fire's flame billboards (their size by distance
+  to the camera), the cut's camera marks in `story/scenes/07-the-approach.txt`, and the sit pose's
+  seat (`render/people.rs`). Fixed when: the flames are the wide's size in every shot, none
+  floats loose, Abraham is not filmed through the fire and sits in every shot, Ladjo on the bench.
+- [ ] **P68 The follow camera left pitched straight down, or jammed against him, after an act
+  and against walls.** Batch `gpu-2026-11-27`: `02-the-green` 0:08-0:11 the `door` act's camera
+  is inside his head (half his face cut away, `frames/t00009.jpg`); after it, 0:14-0:56, the
+  follow camera stays jammed against his shoulder (`frames/t00030.jpg`), and after the `tether`
+  act, 1:04-1:48, it looks straight down on him from overhead for 44 s (`frames/t00080.jpg`;
+  again a moment at 4:30). (The tool stood idle there, 40 s a stage, as no player would: fixed in
+  the tool, see tool-limits; but the camera should not be left like that.) `09-the-exchange`
+  6:56 (`frames/t00416.jpg`) through the open bay the camera snaps to an overhead view against
+  the wall; `08-the-ordeal` 6:53-7:00 (`ev/e004138.jpg`) during the "found" narration the camera
+  is on his head looking down at the double yellow lines, no phone box and no Abraham, and
+  7:36-7:57 (`ev/e004567.jpg`) the box's red frame fills a third of the screen; `04-the-old-man`
+  1:43 (`ev/e001033.jpg`) the road cut's first shot is inside a bean row; `06-market-day`
+  3:42-3:54 (`frames/t00222.jpg`, `t00234.jpg`) the stall's awning fills half the screen and hides
+  him. Likely the act's camera hand-back and the follow camera's pull-in
+  (`core/src/story/director/camera.rs`, the follow camera's collision in `core/src/app.rs`).
+  Fixed when: after an act the follow camera is back at its height and pitch, and none of these
+  frames shows a wall, leaf, awning or the road filling the shot.

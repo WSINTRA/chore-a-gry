@@ -5,7 +5,10 @@ speed (walked, driven, ridden over the road network; fights, choices and cut sce
 filmed and logged, the log checked and the frames looked at. Batch `gpu-1` (WebGPU, every scene
 one by one, and `continuous`: 01 straight on into the next scenes; `continuous-try1` is an
 earlier continuous run that stopped in 04) and `gl-1` (WebGL: 01, 02, 08), on main as of
-2026-11-24 (before the parked-cars and road fixes). Paths are under
+2026-11-24 (before the parked-cars and road fixes). P64 and on are from batch `gpu-2026-11-27`
+(main `0cf9068`, every scene and `continuous` 01 to 12 with the days, `--clock --perf`: the time
+of day running as in play and the frame-time overlay's hitches logged) and
+`gpu-2026-11-27-days` (04 to 06 with the days again, after the tool's fixes). Paths are under
 `harness/out/playthrough/<batch>/<run>/` (not in the repository; re-run to get them):
 `video-small.mp4` at the time given (m:ss), `frames/tNNNNN.jpg` (that second), `ev/eNNNNNN.jpg`
 (a line or cut shot, tenths of a second). `report.html` in the batch has every finding with a

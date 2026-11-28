@@ -108,6 +108,12 @@ what a browser gives the game and what the game uses of it: `node harness/browse
   P27 (cars parked on pavements in `01-out`), P59 (passers-by appearing 55 m away), P37 (small
   model faults: Abraham's bowler), P53-P56 (staging of the first scenes); and the stutter at
   speed (PF1-PF4) on the first drive. None stops play.
+  Added from batch `gpu-2026-11-27` (2026-11-27), in the first half hour: P82 (an 83 ms hitch
+  every 2-3 s in free play while the clock runs), P77 (the HUD's watch
+  unreadable by day), P68 (the camera left overhead or against his shoulder after 02's acts),
+  P65 (speakers off screen or from behind in 01, 02, 03), P71 (a trap through a car in 03, a
+  scrambler inside the cob in 02), P74 (dusk darker than the night, which the running clock now
+  shows); later, P64 (working through 05:00 on a job loses a day of the calendar).
 
 ## Browsers
 

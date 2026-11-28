@@ -89,3 +89,18 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   batch `fix-fights` 05: 18 s of exchanges, the walk to Maureen 1 s, no jump. What still spoils
   05 is the police: the fight rings them after 11 s and a panda runs Ladjo down on The Green
   (`fix-fights/05-crossing-over` 1:02), P1/P2.)
+- [ ] **P64 Up past 05:00 on a job, he never nods off and the calendar stays on Monday all the
+  next day.** Batch `gpu-2026-11-27` (2026-11-27, main `0cf9068`, the clock running: `--clock`),
+  `continuous` 37:32-69:00 (vt 2252-4139, days-1): Monday evening after 04 he took the hay job
+  off Maureen's board at 00:00 (the board offers it at midnight), was flogged at about 01:00,
+  took it again at 04:50 and was on it at 05:00, so `DOZE` passed him by (as `days.rs` says: not
+  on a job). The job was done at 09:00 and the day never turned: `story_day` stayed `mon` from
+  09:00 to 14:00 (log at vt 3345-3903), the HUD still "Monday, four days till the fair",
+  Tuesday's evening with Abraham (`days-tue`) not offered, and the chores not offered either. Only
+  going to bed at 14:00 brought Tuesday (07:00), so Tuesday was lost. A tester who works through
+  the night meets a calendar that no longer matches the daylight. Likely
+  `core/src/story/director/days.rs` (`DOZE`: nod off once the job is done or failed, while it is
+  still the small hours or the morning; or turn the calendar at 05:00 whatever he is doing).
+  Repro: `scenarios/days-clock.hw` with a job taken at 04:30 (`job start hay` near the board).
+  Fixed when: up through 05:00 on a job, he nods off (or the day turns) when the job ends, and
+  `story_day` is `tue` by the next morning.

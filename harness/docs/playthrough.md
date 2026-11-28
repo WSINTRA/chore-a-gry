@@ -14,6 +14,10 @@ tasks in `harness/tasks/playthrough/` (a file per section).
     node playthrough.mjs --analyse gpu-1                     # re-run the checks on the logs, rebuild the report
     node playthrough.mjs --report gpu-1                      # rebuild report.html (after editing visual.json)
     node playthrough.mjs --sheets gpu-1                      # redo frames and contact sheets from the videos
+    node playthrough.mjs --batch gpu-1 --clock --perf        # the time of day running as in play (under the
+                                                             # harness it starts stopped); the frame-time overlay
+                                                             # counting, hidden: its hitches are `hitch` events in
+                                                             # log.jsonl (ms, why), its stats `perf` in meta.json
 
 On the build machine (build first; the whole batch on WebGPU takes about two hours, the
 continuous run about as long again):

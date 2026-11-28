@@ -14,7 +14,7 @@ import { daysBlocks, playSteps } from './script.mjs'
 // `o`: { width, height, every (log every N frames), maxMin (wall-clock limit), noTravel,
 // continuous, stopOnFail }
 export async function play(browser, base, todo, dir, label, o) {
-  const { width: W, height: H, every: EVERY, maxMin: MAX_MIN, noTravel, continuous, stopOnFail } = o
+  const { width: W, height: H, every: EVERY, maxMin: MAX_MIN, noTravel, continuous, stopOnFail, clockRun, perfOn } = o
   fs.rmSync(dir, { recursive: true, force: true })
   const work = path.join(dir, '.work')
   fs.mkdirSync(work, { recursive: true })
@@ -36,6 +36,11 @@ export async function play(browser, base, todo, dir, label, o) {
   const commands = await theGame.commands()
   const ev = (type, data) => page.evaluate(([t, d]) => window.__pt.evf(t, d), [type, data])
   await wait(0.6)
+  // --clock: the time of day runs as in play (under the harness it starts stopped); --perf: the
+  // frame-time overlay counts (hidden from the film), its hitches logged as `hitch` events
+  if (clockRun) await call('cmd', 'clock run')
+  if (perfOn) { await page.addStyleTag({ content: '#perf{display:none!important}' }); await page.evaluate(() => window.hwTest.perf(true)) }
+  let perfAt = 0
 
   // the road graph, from the page's map data
   let graph = null
@@ -48,6 +53,10 @@ export async function play(browser, base, todo, dir, label, o) {
     const d = await page.evaluate(() => { const P = window.__pt; const o = { log: P.log, ev: P.ev, clk: P.clk, clock: P.clock }; P.log = []; P.ev = []; P.clk = []; return o })
     lastClock = d.clock
     for (const e of nodeEv.splice(0)) d.ev.push([lastClock, e[0], e[1]])
+    if (perfOn) {
+      const pl = await page.evaluate(() => window.hwTest.perfLog()).catch(() => [])
+      for (const h of pl) if (h.at > perfAt) { perfAt = h.at; d.ev.push([lastClock, 'hitch', h]) }
+    }
     const lines = []
     for (const r of d.log) { if (clock0 !== null && r.c >= clock0) lines.push(JSON.stringify({ k: 's', vt: +(r.c - clock0).toFixed(3), ...r })) }
     for (const e of d.ev) { if (clock0 !== null && e[0] >= clock0 - 0.5) lines.push(JSON.stringify({ k: 'e', vt: +(Math.max(0, e[0] - clock0)).toFixed(3), c: e[0], type: e[1], data: e[2] })) }
@@ -706,6 +715,7 @@ export async function play(browser, base, todo, dir, label, o) {
     if (stopped || (continuous && !chapter.finished && stopOnFail)) break
   }
   const searchesStood = await page.evaluate(() => window.__pt.searchesStood || 0).catch(() => 0)
+  const perf = perfOn ? await page.evaluate(() => window.hwTest.perfStats()).catch(() => null) : null
   await wait(1.0).catch(() => {})
   const endClock = await call('clock').catch(() => lastClock)
   await film.stop()
@@ -713,5 +723,5 @@ export async function play(browser, base, todo, dir, label, o) {
   await page.close()
   await film.done()
   fs.closeSync(logFile)
-  return { frames: film.frames, clk, clock0, endClock, warnings, chapters, loadSeconds, realSeconds: Math.round((Date.now() - t0) / 1000), toolFallbacks, toolFallbackKinds, daysRetries, searchesStood }
+  return { frames: film.frames, clk, clock0, endClock, warnings, chapters, loadSeconds, realSeconds: Math.round((Date.now() - t0) / 1000), toolFallbacks, toolFallbackKinds, daysRetries, searchesStood, perf }
 }

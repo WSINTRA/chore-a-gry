@@ -148,3 +148,12 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   from (-1006, -337) heading west, the hatch passes x -1029 at 85 km/h and -1048 at 108 km/h
   with `car_hp` 85 throughout (3 knocked off further on at 108 km/h, past -1060); `way -1004
   -336 -1040 -350 1.2` is the straight line `-1004.0,-336.0;-1040.0,-350.0`.
+- [ ] **P80 11 opens with him 3 m under the road at Beckfoot Bridge: the narration over black.**
+  Batch `gpu-2026-11-27`, `11-the-road-back` 0:00-0:17 (`ev/e000007.jpg`): "Mallone rang the
+  police himself ..." and "So now it was the lot of them ..." play over a near-black frame, a
+  blurred moon and shapes, with the HUD and crosshair up; the log has him at y -1.24 at Beckfoot
+  Bridge, and the car he gets into at 0:19 at y 1.8. Likely the scene's start mark under the
+  bridge deck (`story/scenes/11-the-road-back.txt` `start`, or the floor under a bridge,
+  `world::floor_y`). Fixed when: the opening narration shows him, the bridge and the van, with
+  his y on the road. (Only when 11 is started on its own, as the dev menu's jump does: in
+  `continuous` 2:21:09 he follows on from 10 sat in the van on the road, `frames/t08470.jpg`.)

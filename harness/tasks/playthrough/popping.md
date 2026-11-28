@@ -111,3 +111,26 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   Done for the people at places: when the part of the day turns, a new one whose spot the camera
   can see within 100 m waits until it cannot, or for a new picture (`crowd_manage`, test
   `the_part_of_the_day_changes_who_is_about`).
+- [ ] **P81 Freezes of 0.6 to 2 s where a cut jumps across town; 0.13 s on 01's bus cut.** Batch
+  `gpu-2026-11-27`, run with `--perf` (the frame-time overlay's hitches in `log.jsonl` as `hitch`
+  events): where a story cut or stage jumps him far (a fade or letterbox) all 81 tiles are built
+  in one frame: `01-out` 1:06 1.1 s (far map + 81 tiles 663 ms + 206 MB uploaded),
+  `07-the-approach` 17:02 1.35 s, `09-the-exchange` 8:27 2.0 s, `09-the-horsebox` 14:41 1.3 s,
+  `10-the-warehouse` 1:52 0.7 s, `11-the-viaduct` 2:06 0.9 s, `06-market-day` 4:29 1.0 s. Most are
+  under the fade, but the fade lifts with the picture frozen. `01-out` 0:57 the bus cut's hard cut
+  190 m along builds 27 tiles in one frame (133 ms). In play nothing over 100 ms is the game's
+  (the PF work holds while driving and walking). Likely the tile streamer after a teleport
+  (build the ring round the new spot over the fade's frames, and hold the fade until it is
+  built). Fixed when: no `hitch` over 100 ms at these times in a re-run with `--perf`.
+- [ ] **P82 With the clock running, a 16-17 MB GPU upload every few seconds: an 83 ms hitch each
+  time in free play.** Batch `gpu-2026-11-27-days` (2026-11-27, main `0cf9068`, `--clock --perf`),
+  `continuous` (04 to 06 with the days): 488 `hitch` events "GPU upload 16 MB" (or 17 MB), 83-117
+  ms each, from 1:46 to 26:22, 480 of them with no scene on (the days, the clock running: on the
+  Green, Garth Road, the allotments, on foot and driving; `log.jsonl` `type: hitch`), one every
+  2-3 s; `meta.json` `perf`: 517 frames over 50 ms, 1% low 15 fps. The scene-by-scene batch
+  `gpu-2026-11-27` (every scene has a `time`, so the clock is held) has one or two such hitches a
+  run. So something the time of day drives is uploaded again as the minutes pass (the lit
+  windows, the sky or its light maps, the lamps). Likely `webgpu/src/sky.rs` or the lit windows'
+  texture in `webgpu/src/mats.rs` rebuilt on every change of the hour's minutes. Repro: free play
+  with `clock run` and the perf overlay up (`?perf=1`): its hitch list. Fixed when: a run of the
+  days with `--clock --perf` has no "GPU upload" hitch while nothing is loading.
