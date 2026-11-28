@@ -521,7 +521,15 @@ parallel with the other ∥ tasks of its batch (separate files).
       so a worsening at 0 still shows.
   - Done when: each check fails on a deliberately broken anchor.
   - Size S. Risk none.
-- [ ] **M30 Sorted registries again.** *QW* ∥
+- [x] **M30 Sorted registries again.** *QW* ∥ Done 2026-11-28. `render::POSING` one line of 12
+  lists → a line a list, each under its file's name with what it must come after beside it, and
+  `render::tests::posing_runs_in_the_order_registered` pins the names in order;
+  `feature::PROMPTS` one line → a line a list; the `mod` lines of `core/src/lib.rs` (21 out of
+  place) and `render.rs` (all 20) in alphabetical order, each file saying so (a new one goes in
+  its place, not at the end). Told, tile and texture goldens unchanged. Not touched: `STEPS` and
+  `feature::all` (already a line an entry, with the rule), `places/kind.rs` and the director's
+  and the sim's `mod` lists (other agents' files today; the same rule fits them).
+  The entry as it was written:
   - Problem: `render::POSING` is one line (`render.rs:190`), `feature::PROMPTS` one line
     (`feature.rs:158`); `mod` lists are appended (risk 7).
   - Change: one entry per line. `mod` declarations sorted where order does not matter (it does
