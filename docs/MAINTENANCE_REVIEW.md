@@ -352,7 +352,29 @@ tools fail loudly instead of drifting.
 Style as M1-M20. **QW** = quick win (S, low risk, no behaviour change). **∥** = can run in
 parallel with the other ∥ tasks of its batch (separate files).
 
-- [ ] **M21 Golden files that merge.** *QW* ∥
+- [x] **M21 Golden files that merge.** *QW* ∥ Done 2026-11-28. Before → after:
+  - a told file is its dump and nothing else: no hash line. The dump was not the whole of
+    what the hash pinned (it did not say which frames a field is told in, so a toast shown
+    twice read as once), so a field that is not told every frame now begins with the frames it
+    is told in (`@0-639/3`, `@0,40,200`); every frame's fields and values read back from the
+    file (`told::parse`; a long value still as 32 bits of its hash), and the test compares that;
+  - catch-alls 2 → 0: a shell snapshot field in no group, or a page call with no channel, fails
+    the test, which names it (`told::SHELL`, `told::call_channel`);
+  - channels 38 → 43: `shell_counts` (`nodes`, `cells`, `props`, `humans`, `cars`),
+    `shell_clock`, `shell_ride`, `shell_animq` (`aq`, where the animation work will add) out
+    of `shell_town` (30 fields → 8); `page_map` (the nine fields of `places`) out of `page`;
+    the bikes' engine call (`motos`) to `feature_scramblers` as `motos_engine`;
+  - the pinned content is the same: all 500 field lines of the old files are in the new ones
+    to the byte (135 with the `@frames` entry before them, 31 in another file), and nothing
+    else is (a script over both sets; the old files held their hashes on the same run);
+  - two of the conflicting merges replayed, their three commits each re-blessed in the new
+    format (old format → new): `996929c` (main into the running clock) `page` and `shell_town`
+    in conflict → none; `5fb5977` (bike mounts) `shell_town` in conflict on the hash and
+    `nodes` → `shell_counts` in conflict on `nodes` alone. Both branches of `5fb5977` moved the
+    count of scene nodes, which no format can merge: it is now by itself, in a file to take
+    either side of and re-bless (question 2 below, whether to pin the counts at all, is what
+    would end it).
+  The entry as it was written:
   - Problem: told files conflict on their hash line and in catch-all channels; `nodes` makes
     `shell_town` move with every visual change (risk 2).
   - Evidence: 8 of 14 real conflicts; 11 of 13 `shell_town` re-blesses moved `nodes`;
