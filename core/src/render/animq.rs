@@ -1,0 +1,213 @@
+//! The movement-quality probe (`node harness/anim-quality.mjs`, harness/docs/animq.md): while it
+//! is on (`animq 1|0`) the snapshot's `aq` field carries, for every frame, the figures as they
+//! were drawn (the player, the people near him, drivers on a box or in a seat, horses in the
+//! shafts) and what the simulation said of them, for the harness to measure. Only read: it is
+//! given the scene after all the posing and changes nothing. Off (the default) `aq` is 0.
+//!
+//! A figure is given as its root in the world and its joints in the root's own space (small
+//! numbers, so that nothing is lost to the size of the map), which the harness puts together.
+//! `LAYOUT` names the numbers; the harness reads them by name (`aq.layout` comes with every frame's
+//! first, see `App::animq_snapshot`), so adding one here does not break an older reading.
+use super::*;
+use std::fmt::Write;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// The probe is on (`animq 1|0`). One switch, as there is one page (as `app::perf`).
+static ON: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn set(on: bool) {
+    ON.store(on, Ordering::Relaxed);
+}
+
+pub(crate) fn on() -> bool {
+    ON.load(Ordering::Relaxed)
+}
+
+/// People further from the player than this are not given, nor more than `MOST` of them.
+const NEAR: f32 = 30.0;
+const MOST: usize = 4;
+
+/// The numbers of a figure, in order: the root in the world (place, turn as a quaternion
+/// `i j k w`, size), then in the root's space the turns of the pelvis, the top of the back and
+/// the head, and the points (x y z each): the middle of the hips, the top of the back, the neck,
+/// and for the left side then the right the shoulder, elbow, wrist, hip, knee, ankle, heel, ball
+/// of the foot and tip of the toe; last the height of the walkable surface under each heel and
+/// ball (left heel, left ball, right heel, right ball) and whether the figure is shown.
+pub(crate) const LAYOUT: &str = "root:3 root_q:4 scale:1 pelvis_q:4 chest_q:4 head_q:4 pelvis:3 chest:3 neck:3 \
+shoulder_l:3 elbow_l:3 wrist_l:3 hip_l:3 knee_l:3 ankle_l:3 heel_l:3 ball_l:3 toe_l:3 \
+shoulder_r:3 elbow_r:3 wrist_r:3 hip_r:3 knee_r:3 ankle_r:3 heel_r:3 ball_r:3 toe_r:3 \
+ground:4 shown:1";
+
+fn put(o: &mut String, v: &[f32]) {
+    for x in v {
+        // (five places: a hundredth of a millimetre, a thousandth of a degree in a turn)
+        let _ = write!(o, "{:.5},", if x.is_finite() { *x } else { 0.0 });
+    }
+}
+
+fn put_q(o: &mut String, q: UnitQuaternion<f32>) {
+    put(o, &[q.i, q.j, q.k, q.w]);
+}
+
+/// One figure's numbers (`LAYOUT`), each followed by a comma.
+fn figure(scene: &Scene, g: &HumanGfx, o: &mut String) {
+    let Some(root) = scene.get(g.root) else { return };
+    put(o, &[root.pos.x, root.pos.y, root.pos.z]);
+    put_q(o, root.rot);
+    put(o, &[root.scale.x]);
+    let at = |h: H, local: V3| {
+        let (p, q) = under_root(scene, h, g.root);
+        p + q * local
+    };
+    let turn = |h: H| under_root(scene, h, g.root).1;
+    let chest = g.trunk.as_ref().map(|t| t.back[3]);
+    put_q(o, turn(g.body));
+    put_q(o, chest.map_or(turn(g.body), turn));
+    put_q(o, g.head.map_or(turn(g.body), turn));
+    let mut pts: Vec<V3> = vec![at(g.body, v3(0.0, HIP_Y, 0.0)), chest.map_or(at(g.body, v3(0.0, SHOULDER_Y, 0.0)), |h| at(h, V3::zeros())), g.head.map_or(at(g.body, v3(NECK.0, NECK.1, NECK.2)), |h| at(h, V3::zeros()))];
+    let mut soles = [V3::zeros(); 4];
+    for k in 0..2 {
+        pts.push(at(g.arm[k], V3::zeros()));
+        pts.push(at(g.fore[k], V3::zeros()));
+        pts.push(at(g.fore[k], v3(0.0, -HAND, 0.0)));
+        pts.push(at(g.leg[k], V3::zeros()));
+        pts.push(at(g.shin[k], V3::zeros()));
+        // the foot: with skeleton v2 its own bones (the sole is at y = 0 of the figure at rest,
+        // the heel 8 cm behind the leg's line and the toe's tip 19 cm ahead of it, as
+        // `leg_angles` has them); without, a rigid foot on the shin
+        let (ankle, heel, ball, toe) = match &g.trunk {
+            Some(t) => {
+                let (af, tf) = (t.at_foot[k], t.at_toe[k]);
+                (at(t.foot[k], V3::zeros()), at(t.foot[k], v3(0.0, -af.y, -0.08 - af.z)), at(t.toe[k], v3(0.0, -tf.y, 0.0)), at(t.toe[k], v3(0.0, -tf.y, 0.19 - tf.z)))
+            }
+            None => (at(g.shin[k], v3(0.0, -FOOT + 0.07, 0.0)), at(g.shin[k], v3(0.0, -FOOT, -0.08)), at(g.shin[k], v3(0.0, -FOOT, 0.12)), at(g.shin[k], v3(0.0, -FOOT, 0.19))),
+        };
+        pts.extend([ankle, heel, ball, toe]);
+        soles[k * 2] = heel;
+        soles[k * 2 + 1] = ball;
+    }
+    for p in &pts {
+        put(o, &[p.x, p.y, p.z]);
+    }
+    for s in soles {
+        let w = root.pos + root.rot * (root.scale.component_mul(&s));
+        put(o, &[surface_y(w.x, w.z)]);
+    }
+    put(o, &[if root.visible { 1.0 } else { 0.0 }]);
+}
+
+impl Render {
+    /// The `aq` field's value for this frame (harness/docs/animq.md): the camera, the player
+    /// (`p`: what the simulation says, x y z heading speed phase and his speed upward, then his
+    /// figure), the people within `NEAR` of him (`n`: each an id, x y z heading speed phase and
+    /// 1 dead, 2 a ragdoll, 4 aiming, then the figure), whoever drives a trap or a motor near
+    /// him (`d`: the vehicle's id, x, z, speed, then the figure) and the horses in the shafts
+    /// (`h`: the trap's id, x, z, speed, each hoof's sole x y z and the ground under it).
+    pub(crate) fn animq(&self, scene: &Scene, sim: &Sim) -> String {
+        let mut o = String::with_capacity(4096);
+        let c = &sim.cam;
+        let p = &sim.player;
+        let _ = write!(o, "{{\"cam\":[");
+        put(&mut o, &[c.pos.x, c.pos.y, c.pos.z, c.target.x, c.target.y, c.target.z, c.fov]);
+        o.pop();
+        let _ = write!(o, "],\"p\":[");
+        put(&mut o, &[p.x, p.y, p.z, p.heading, p.speed, p.phase, p.vy]);
+        figure(scene, &self.player, &mut o);
+        o.pop();
+        o.push_str("],\"n\":[");
+        let mut near: Vec<(f32, &Human)> = sim.humans.iter().filter(|h| self.humans.contains_key(&h.id)).map(|h| ((h.x - p.x).hypot(h.z - p.z), h)).filter(|(d, _)| *d < NEAR).collect();
+        near.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.id.cmp(&b.1.id)));
+        for (_, h) in near.iter().take(MOST) {
+            let _ = write!(o, "[{},", h.id);
+            let flags = h.dead as u8 | (h.rag.is_some() as u8) << 1 | (h.aiming as u8) << 2;
+            put(&mut o, &[h.x, h.y, h.z, h.heading, h.speed, h.phase, flags as f32]);
+            figure(scene, &self.humans[&h.id], &mut o);
+            o.pop();
+            o.push_str("],");
+        }
+        if o.ends_with(',') {
+            o.pop();
+        }
+        o.push_str("],\"d\":[");
+        let close = |x: f32, z: f32| (x - p.x).hypot(z - p.z) < NEAR;
+        let mut ids: Vec<u32> = sim.cars.iter().filter(|c| close(c.x, c.z)).map(|c| c.id).collect();
+        ids.sort_unstable();
+        for id in &ids {
+            let Some(car) = sim.cars.iter().find(|c| c.id == *id) else { continue };
+            let driver = self.traps.get(id).and_then(|t| t.driver.as_ref()).or_else(|| self.cars.get(id).and_then(|c| c.driver.as_ref()));
+            if let Some(g) = driver {
+                let _ = write!(o, "[{id},");
+                put(&mut o, &[car.x, car.z, car.speed()]);
+                figure(scene, g, &mut o);
+                o.pop();
+                o.push_str("],");
+            }
+        }
+        if o.ends_with(',') {
+            o.pop();
+        }
+        o.push_str("],\"h\":[");
+        for id in &ids {
+            let (Some(car), Some(t)) = (sim.cars.iter().find(|c| c.id == *id), self.traps.get(id)) else { continue };
+            let _ = write!(o, "[{id},");
+            put(&mut o, &[car.x, car.z, car.speed()]);
+            for h in &t.horse_points.hooves {
+                put(&mut o, &[h.x, h.y, h.z, surface_y(h.x, h.z)]);
+            }
+            o.pop();
+            o.push_str("],");
+        }
+        if o.ends_with(',') {
+            o.pop();
+        }
+        o.push_str("]}");
+        o
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// How many numbers `LAYOUT` names.
+    fn layout_len() -> usize {
+        LAYOUT.split_whitespace().map(|f| f.split(':').nth(1).unwrap().parse::<usize>().unwrap()).sum()
+    }
+
+    /// The probe gives the player as many numbers as its layout names, his hips over his feet
+    /// and his feet on the ground he stands on, and changes nothing in the scene.
+    #[test]
+    fn the_probe_reads_the_player_as_he_is_drawn_and_changes_nothing() {
+        let mut scene = Scene::default();
+        let mut sim = Sim::new();
+        let mut r = Render::new(&mut scene);
+        for _ in 0..30 {
+            sim.step(&Input::default(), 1.0 / 60.0);
+            r.sync(&mut scene, &mut sim, 1.0 / 60.0);
+        }
+        let before: Vec<(V3, UnitQuaternion<f32>)> = r.player.leg.iter().chain(&r.player.shin).chain(&r.player.arm).map(|h| (scene.get(*h).unwrap().pos, scene.get(*h).unwrap().rot)).collect();
+        let json = r.animq(&scene, &sim);
+        let after: Vec<(V3, UnitQuaternion<f32>)> = r.player.leg.iter().chain(&r.player.shin).chain(&r.player.arm).map(|h| (scene.get(*h).unwrap().pos, scene.get(*h).unwrap().rot)).collect();
+        assert_eq!(before, after);
+        let p = json.split("\"p\":[").nth(1).unwrap().split(']').next().unwrap();
+        let v: Vec<f32> = p.split(',').map(|x| x.parse().unwrap()).collect();
+        assert_eq!(v.len(), 7 + layout_len(), "the player's numbers are not the layout's: {json}");
+        // the names in order, to find a point
+        let mut at = 7;
+        let mut find = std::collections::HashMap::new();
+        for f in LAYOUT.split_whitespace() {
+            let (name, n) = f.split_once(':').unwrap();
+            find.insert(name, at);
+            at += n.parse::<usize>().unwrap();
+        }
+        let (root_y, scale) = (v[find["root"] + 1], v[find["scale"]]);
+        let pelvis = &v[find["pelvis"]..][..3];
+        assert!((pelvis[1] - HIP_Y).abs() < 0.12 && pelvis[0].abs() < 0.08, "the hips are not over the feet: {pelvis:?}");
+        for (k, name) in ["heel_l", "ball_l", "heel_r", "ball_r"].iter().enumerate() {
+            let sole = root_y + scale * v[find[name] + 1];
+            let ground = v[find["ground"] + k];
+            assert!((sole - ground).abs() < 0.04, "{name} is {} m off the ground stood still", sole - ground);
+        }
+        assert_eq!(v[find["shown"]], 1.0);
+    }
+}

@@ -54,6 +54,8 @@ mod motos;
 mod vardergfx;
 /// Pose blending: easing, tweens, springs, masks, crossfades, inertialization, the snap measure.
 pub(crate) mod blend;
+/// The movement-quality probe: reads the figures as drawn (harness/docs/animq.md).
+pub(crate) mod animq;
 
 use crate::math::{rot_x, rot_y, rot_z, smooth};
 use crate::math::wrap_angle_euclid;

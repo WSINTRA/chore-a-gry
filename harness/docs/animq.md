@@ -1,0 +1,97 @@
+# Movement quality
+
+`node harness/anim-quality.mjs` (`harness/animq/`), over the probe `core/src/render/animq.rs`: how
+the characters move, as numbers, on a fixed suite of movements. It reports problems; it is not
+a target. The snap measure (`blend.md`) was one number, and damping everything made it pass
+while the run went soft: so here several measures pull against each other (snappy against
+soft, a smooth turn against a late one, a planted foot against a body that is where the
+simulation has it), each is reported on its own as well as in a summary, and a change is judged
+by the whole table against a baseline, not by one score. Part of the harness's reference:
+`harness/README.md`. Research behind the bands: `docs/animation/research/`; the report:
+`docs/animation/report.html`; the tasks: `harness/tasks/animation.md`.
+
+    cd harness
+    node anim-quality.mjs                       # the whole suite, about 8 minutes -> out/animq/run/
+    node anim-quality.mjs --batch locomotion    # one batch (--list names them); --only run,sprint: some movements
+    node anim-quality.mjs --name fix --against animq/baselines/93a66e1.json
+    node anim-quality.mjs --compare animq/baselines/93a66e1.json out/animq/fix/results.json
+    node anim-quality.mjs --selftest            # the unit tests of the measuring maths (node --test animq)
+    harness/remote.sh animq --batch stance --name try    # on the build machine; out/animq comes back
+
+It needs a build (`node hw.mjs build`). It plays every movement on the real game under
+`?auto=test` (1/60 s a frame whatever the machine's load: the measures are of poses, so a busy
+machine changes nothing), on the low quality setting with the frame rate uncapped. Output:
+`out/animq/<name>/results.json` (every measure and check of every movement, and eight poses of
+each for a diagram), `table.md` (the per-movement table and every check outside its band),
+`compare.md` with `--against`; `--frames` keeps every frame in `frames/<movement>.json`. The
+exit code says only whether the suite ran: nothing here fails a build.
+
+## What is measured
+
+Every check is one measure of one movement against a band (`animq/norms.mjs`): inside the
+band's good range scores 100, outside its bad range 0, in proportion between. Each band says
+where it comes from: **human** (a norm of human movement, `docs/animation/research/human.md`),
+**games** (what shipped games do, `techniques.md`), **baseline** (the reference build's own
+value, a "do no harm" check) or **chosen** (ours, with the reason). A movement's score in a
+category is the mean of its checks there; a headline score is the mean over the movements.
+
+| Category | What | Measures (`measures.<group>` in `results.json`) |
+| --- | --- | --- |
+| Foot contact | a foot that is down stays where it is, on the ground | `slide_cm_per_step`, `slide_pct` (sliding as a share of the ground covered), `slide_total_cm` (stood: all of it), `penetration_cm`, `reach_cm` (how near the lower sole gets to the ground), `float_max_cm`, `stance_s`, `double_support_pct`, `flight_pct` |
+| Gait realism | a steady walk, run or sprint against people at that speed | `cadence_spm`, `step_m`, `duty_pct`, `flight_pct` (none in a walk, some in a run), `arm_swing_deg`, `arm_leg_corr` (-1: each arm against its leg), `elbow_mean_deg`, `knee_swing_max_deg`, `knee_stance_max_deg`, `pelvis_bob_cm`, `pelvis_rotation_deg`, `pelvis_list_deg`, `trunk_lean_deg`, `knee_vel_peak_dps` (too slow is soft, too fast is snappy) |
+| Root and balance | the drawn figure against the simulation, and his weight over his feet | `root_lag_cm`, `root_lag_max_cm`, `heading_lag_deg`, `com_out_cm` (the centre of mass outside the feet, stood), `turn_lean_ratio` (the lean drawn over the lean the turn needs) |
+| Snappiness | too fast | `snaps` (frames with a joint turning 25 degrees or more), `ang_vel_peak_dps` and its joint, `root_turn_peak_dps`, `start_acc_dps2`; also kept: `ang_acc_*`, `jerk_rms_dps3` |
+| Responsiveness | too slow | per transition: `latency_s` (input to the first visible change), `t90_s` (to nine tenths of the way, two-sided: instant is a snap), `tail_s` (the last tenth: a long soft tail is over-damping), and `t90_s vs baseline` |
+| Transition shape | a move, not a lerp | per transition: `start_kick` (1: sets off at full speed), `peak_at` (where its speed peaks: 0.5 a bell, 0 a spring), `shaped` (anticipation, overshoot and settle, or an arc off the straight line), `curve` |
+| Pose validity | a body could do it | `limit_frames_pct`, `limit_worst_deg` and its joint, `intersect_max_cm` (a forearm in the trunk or head, shins or feet through each other), `head_yaw_max_deg`; also `arm_locked_pct` (an arm at full stretch: a hand target out of reach) |
+| Camera framing | the follow camera keeps him in the picture | `off_screen_pct`, `out_of_centre_pct`, `height_min`, `screen_x`, `screen_y`, `cam_dist_m` |
+| Others | the same checks on people near him, drivers, horses in the shafts | per person: the foot and gait checks walking, limits and intersections; `hoof_slide_cm_per_step`, `hoof_sink_cm` |
+
+A foot is down when its sole is within 3 cm of the surface and it is not swinging through
+(travelling, a foot going forward against the hips is in its swing however low it skims).
+Latency counts frames from the one the key is read in: one frame (0.017 s) is the least there
+can be.
+
+Not measured yet: whether a hand is where it was meant to be (the hand targets are inside the
+posing; `arm_locked_pct` only catches a target out of reach), self-intersection with what he
+carries, the eyes, loose horses and the dogs (only a horse in the shafts keeps its hoof points).
+`harness/tasks/animation.md` has tasks for the first two.
+
+## The suite
+
+`animq/suite.mjs`: batches `locomotion` (stand, walk, run, sprint, turns on the spot and at a
+run, jumps), `stance` (crouch, crouch-walk, run from a crouch, rolls, sit), `hands` (draw, aim,
+holster, strafe, a gesture), `story` (the actions `examine peer kindle lift setdown bed rise`),
+`combat` (guard, jab, cross, slip, hit, knock-downs), `vehicles` (car, trap, riding along),
+`bike` (the three mounts, riding), `bed` (bedtime at the varder) and `others` (townspeople, a
+trap going by). Each batch runs on a fresh page. A movement's script is played inside the page on
+exact frames (`animq/page.mjs`). A movement a build does not have is reported as missing, not
+failed.
+
+## Baselines
+
+`animq/baselines/93a66e1.json` is the build before the animation merges of 2026-11-27 (blend
+facility, bedtime), `main.json` the main it was taken beside; `reference.json` is the run new
+runs are compared with by default (`--against`). To take one: `node anim-quality.mjs --name x
+--save animq/baselines/x.json` on that build. A task in `harness/tasks/animation.md` is done
+when its own measure is in its band **and** `--compare` against the reference shows nothing
+else worse ("do no harm").
+
+## Commands
+
+| Command | Meaning |
+| --- | --- |
+| `animq 1\|0` | the movement-quality probe on or off: on, every frame's snapshot carries `aq` |
+
+## Snapshot fields
+
+`aq`: 0 while the probe is off. On, an object: `keys` (the keys held, the game's bits), `dt`
+(the frame's step of game time), `layout` (what the numbers of a figure are, `name:count ...`:
+the root in the world, its turn and size, then in the root's own space the turns of the pelvis,
+chest and head and the points of the body, the ground under the soles), `cam` (the camera's
+place, what it looks at, its field of view), `p` (the player: x y z heading speed phase and
+speed upward as the simulation has them, then his figure), `n` (the people within 30 m, at most
+four: id, x y z heading speed phase, 1 dead + 2 ragdoll + 4 aiming, the figure), `d` (drivers
+near him: the vehicle's id, x, z, speed, the figure), `h` (horses in the shafts: the trap's id,
+x, z, speed, each hoof's sole and the ground under it). Read only: the probe is given the
+scene after all the posing.
