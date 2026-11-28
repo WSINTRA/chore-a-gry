@@ -329,7 +329,7 @@ pub(crate) struct JunctionTops {
 }
 
 /// The textures of what is walked on at a junction.
-const WALKED: [usize; 5] = [T_TARMAC, T_PAVE, T_GRASS, T_SCAR, T_COBBLE];
+const WALKED: [usize; 6] = [T_TARMAC, T_BINDER, T_PAVE, T_GRASS, T_SCAR, T_COBBLE];
 
 /// A junction's `JunctionTops`, built by its own builder the first time it is asked for (in a
 /// builder of its own, apart from any tile) and kept.
@@ -353,7 +353,7 @@ pub(crate) fn junction_tops(ni: u32) -> std::sync::Arc<JunctionTops> {
     let mut tris = vec![];
     let mut kerb = vec![];
     for (tex, geo) in p.tex.iter().filter(|(t, _)| WALKED.contains(t)) {
-        let k = if [T_TARMAC, T_COBBLE, T_SCAR].contains(tex) {
+        let k = if [T_TARMAC, T_BINDER, T_COBBLE, T_SCAR].contains(tex) {
             Some(0.0)
         } else if *tex == T_GRASS && nd.kind == NodeKind::Roundabout {
             None

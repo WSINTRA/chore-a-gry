@@ -47,7 +47,7 @@ const GOLDEN: &[(&str, &str, u64)] = &[
     ("whinney garth shops", "far",
         0x51f9656c2c41bdaa),
     ("pigeon bank allotments", "ground",
-        0x2164f3c8ddd0b4f1),
+        0x53e58fd341888f61),
     ("pigeon bank allotments", "carriageway",
         0x864074ef796e7098),
     ("pigeon bank allotments", "pavements",

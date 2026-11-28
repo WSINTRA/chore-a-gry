@@ -353,7 +353,8 @@ pub(super) fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0
                 let paved = edge_paved(n, c, mid);
                 let top = |s: Surface| band_top(c, s, paved);
                 let (o0, o1) = band_span(c, Surface::Carriageway, 1.0);
-                g.ribbon(T_TARMAC, a, b, o0, o1, top(Surface::Carriageway).unwrap_or(SKIN));
+                // (an unadopted road is still its binder course)
+                g.ribbon(if ed.unadopted { T_BINDER } else { T_TARMAC }, a, b, o0, o1, top(Surface::Carriageway).unwrap_or(SKIN));
                 layers::mark(g, Layer::Pavements);
                 for s in [-1.0f32, 1.0] {
                     let (k0, k2) = (s * half, s * (half + verge + pave));

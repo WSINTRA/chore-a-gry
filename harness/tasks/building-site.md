@@ -331,8 +331,18 @@ NB12 and NB13 come last. Sizes are an agent's working hours.
     inside and nothing on Garth Road;
   - `newbuild-from-garth-road` shows bare ground and no sheep.
 
-- [ ] **NB3 Textures (about 3–4 h; parallel with NB4 once NB2 is in).** In `tex.rs`, each with a
-  golden entry:
+- [x] **NB3 Textures (about 3–4 h; parallel with NB4 once NB2 is in).** Done 11-28, in
+  `map/src/tex/newbuild.rs`: `binder` (laid on the unadopted roads, their junctions and heads, near
+  and far), `subsoil` (the area's ground), `topsoil`, `aircrete`, `brick_new`, `interlock`, `osb`,
+  `board`, `heras` and the atlas `hoarding` (`panel_uv`, `sign_uv`). `block` serves as the dense
+  block. Harker's livery, drafted here: petrol blue and tangerine on cream, the mark a roofline
+  across an H. No slogan is printed (none is written yet: open question 8). The copy is the
+  plan's own: the name, "Duck Pond Meadow, Whinney Ings, Skelby", "2, 3 & 4 Bedroom Homes from
+  £39,950", "Show Home Open", "Part Exchange Available", "Phase 2 Coming Soon", "Now Selling",
+  the site's safety signs and the council's "NO CAMPING · NO HORSES · BY ORDER". The name check:
+  no "Harker Properties" was found trading, but a small West Midlands builder, Harker Homes
+  Limited, exists; the name is kept (the author's choice) and the livery is its own. In
+  `tex.rs`, each with a golden entry:
   - `binder`: open-textured dark base course, no lines;
   - `subsoil`: brown-grey clay with tyre ruts and puddle sheen, for the ground and the tracks;
   - `topsoil`: dark heaps;
@@ -537,3 +547,5 @@ test):
    Is the 360 drivable too?
 6. Is there a gate onto the Coast Road for plant, or is Garth Road the only way in?
 7. Keep a few sheep in a corner of Phase 2 for the joke, or clear them all?
+8. Harker's slogan (none is printed on the hoarding yet), and whether the hoarding carries a
+   "Rural Living" line over the old stopping ground: both are the author's to write.

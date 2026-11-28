@@ -145,12 +145,14 @@ pub fn far_ground_graph(p: &mut Parts, ci: i32, cj: i32, sink: f32) {
             }
         }
     }
-    let (tu, tv) = tile_m(T_TARMAC);
     for e in n.edges_in(x0, z0, x0 + CELL, z0 + CELL) {
         let ed = &n.edges[e as usize];
         if matches!(ed.class, Class::Alley | Class::Path | Class::Track) {
             continue;
         }
+        // (an unadopted road in its binder course, as the tile lays it)
+        let t = if ed.unadopted { T_BINDER } else { T_TARMAC };
+        let (tu, tv) = tile_m(t);
         let half = ed.class.half();
         let m = ed.pts.len();
         let mut k = 0;
@@ -161,7 +163,7 @@ pub fn far_ground_graph(p: &mut Parts, ci: i32, cj: i32, sink: f32) {
                 let l = mul(left(unit(sub(b, a))), half);
                 let (ya, yb) = (gr.ys[e as usize][k] - sink - ground::far_drop(a[0], a[1]) + 0.25, gr.ys[e as usize][k2] - sink - ground::far_drop(b[0], b[1]) + 0.25);
                 let v = [v3(a[0] + l[0], ya, a[1] + l[1]), v3(a[0] - l[0], ya, a[1] - l[1]), v3(b[0] - l[0], yb, b[1] - l[1]), v3(b[0] + l[0], yb, b[1] + l[1])];
-                p.tex(T_TARMAC).quad(v, v.map(|q| (q.x / tu, q.z / tv)));
+                p.tex(t).quad(v, v.map(|q| (q.x / tu, q.z / tv)));
             }
             k = k2;
         }
