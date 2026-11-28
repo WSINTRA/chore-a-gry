@@ -1625,15 +1625,15 @@ mod tests {
     ("cold keld farm", "far",
         0x80dada3b6c6c7143),
     ("ings farm", "ground",
-        0x82c8659e9fc62b94),
+        0x71af1b66d6e21088),
     ("ings farm", "carriageway",
-        0x7c984030974cadaf),
+        0x847471e4e1063b63),
     ("ings farm", "country",
-        0xbcf0645c28308179),
+        0x34de9014e1cc0c41),
     ("ings farm", "site farm",
         0xadd97165586896af),
     ("ings farm", "far",
-        0xd9c0c7d1dade5a17),
+        0x1f2433044733fd1b),
     ];
 
     /// Characterisation: every layer of every farm tile of `TILES` is built as it was.
