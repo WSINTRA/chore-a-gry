@@ -250,7 +250,7 @@ test('a movement analysed end to end, and two runs compared', () => {
 })
 
 test('a horse in the shafts: hooves that slide and sink', () => {
-  const fr = [...Array(120).keys()].map((i) => ({ i, aq: { dt: 1 / 60, h: [[7, 0, i / 60, 1, ...[0, 1, 2, 3].flatMap((k) => { const down = ((i + k * 15) % 60) < 40; return [k, down ? -0.02 : 0.1, i / 60 * (down ? 0.5 : 1), 0] })]] } }))
+  const fr = [...Array(120).keys()].map((i) => ({ i, aq: { dt: 1 / 60, h: [[7, 0, i / 60, 1, ...[0, 1, 2, 3].flatMap((k) => { const down = ((i + k * 15) % 60) < 40; return [k, down ? -0.02 : 0.1, i / 60 * 0.5, 0] })]] } }))
   const h = M.hooves(M.horseTracks(fr)[0])
   near(h.hoof_sink_cm, 2, 0.01); assert.ok(h.hoof_slide_cm_per_step > 20, `slid ${h.hoof_slide_cm_per_step}`)
 })

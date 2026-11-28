@@ -618,7 +618,13 @@ export function hooves(track, a = 0, b = track.frames.length) {
   const fr = track.frames.slice(a, b)
   const slides = [], sink = [], lowest = []
   for (let k = 0; k < 4; k++) {
-    const down = fr.map((f) => f.hooves[k].p[1] - f.hooves[k].ground < CONTACT)
+    // down: on the ground and not swinging through (going forward faster than the horse does)
+    const down = fr.map((f, i) => {
+      if (f.hooves[k].p[1] - f.hooves[k].ground >= CONTACT) return false
+      const a = fr[Math.max(0, i - 1)], b = fr[Math.min(fr.length - 1, i + 1)]
+      const body = Math.hypot(b.x - a.x, b.z - a.z), hoof = hdist(b.hooves[k].p, a.hooves[k].p)
+      return body < 0.005 || hoof < 1.15 * body + 0.003
+    })
     for (const st of stances(down, 0, fr.length)) {
       if (!st.whole) continue
       let d = 0

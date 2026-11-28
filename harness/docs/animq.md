@@ -72,7 +72,8 @@ failed.
 
 `animq/baselines/93a66e1.json` is the build before the animation merges of 2026-11-27 (blend
 facility, bedtime), `main.json` the main it was taken beside; `reference.json` is the run new
-runs are compared with by default (`--against`). To take one: `node anim-quality.mjs --name x
+runs are compared with by default (`--against`): a copy of `93a66e1.json` until the tasks that
+put right what those merges cost (AN1 to AN3) have landed, then the main of the day. To take one: `node anim-quality.mjs --name x
 --save animq/baselines/x.json` on that build. A task in `harness/tasks/animation.md` is done
 when its own measure is in its band **and** `--compare` against the reference shows nothing
 else worse ("do no harm").

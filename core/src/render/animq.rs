@@ -179,7 +179,7 @@ mod tests {
     #[test]
     fn the_probe_reads_the_player_as_he_is_drawn_and_changes_nothing() {
         let mut scene = Scene::default();
-        let mut sim = Sim::new();
+        let mut sim = Sim::new(crate::app::SEED);
         let mut r = Render::new(&mut scene);
         for _ in 0..30 {
             sim.step(&Input::default(), 1.0 / 60.0);

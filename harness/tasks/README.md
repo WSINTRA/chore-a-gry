@@ -33,3 +33,4 @@ ids (V1, P31, ...) never change when a file is split or a task moves.
 | [native.md](native.md) | A stand-alone native build (macOS first) beside the web build: measure first, then the host trait, threads, a shared Rust shell, packaging (research in `docs/NATIVE.md`, tasks N1–N16) |
 | [beta.md](beta.md) | The first public beta: the checklist (B1–B16), browser support, the licence audit, the known issues for testers (`harness/browsers.mjs`) |
 | [building-site.md](building-site.md) | The building site: a fictional volume builder's new estate on Whinney Ings, east of Garth Road (research, plan, tasks NB1–NB13, scenario `newbuild`) |
+| [animation.md](animation.md) | Animation: how the characters move, by measure (`anim-quality.mjs`, `harness/docs/animq.md`): the root and the camera, the gait, feet planted, transitions, actions; tasks AN1–AN18 (report in `docs/animation/report.html`) |

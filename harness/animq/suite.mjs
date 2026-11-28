@@ -68,12 +68,12 @@ export const BATCHES = {
     })),
     {
       id: 'jump', title: 'Jump from a stand, and land',
-      steps: script([['mark', 'jump'], ['tap', 'space'], ['wait', 2.2]]),
+      steps: script([['mark', 'jump'], ...press('space', 0.1), ['wait', 2.2]]),
       transitions: [{ name: 'take-off', at: 'jump', to: 0.5, kind: 'height' }], air: true,
     },
     {
       id: 'run-jump', title: 'Jump at a run, and land',
-      steps: script([['down', 'w'], ['wait', 1.0], ['mark', 'jump'], ['tap', 'space'], ['wait', 1.6], ['mark', 'stop'], ['up', 'w'], ['wait', 1.4]], OPEN),
+      steps: script([['down', 'w'], ['wait', 1.0], ['mark', 'jump'], ...press('space', 0.1), ['wait', 1.6], ['mark', 'stop'], ['up', 'w'], ['wait', 1.4]], OPEN),
       transitions: [{ name: 'take-off', at: 'jump', to: 0.5, kind: 'height' }, { name: 'stop', at: 'stop', to: 1.4, kind: 'speed' }], air: true,
     },
   ],

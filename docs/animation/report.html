@@ -1,0 +1,450 @@
+<title>Ladjo Movement Report</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column of numbered parts, a sticky strip of part links, wide tables and
+   diagrams scrolling inside their own boxes. Two series everywhere: the build before (hollow,
+   slate) and main (solid, pitch green). */
+:root {
+  --bg: #f3f5f2; --panel: #ffffff; --ink: #18211d; --soft: #55625b; --line: #d5dbd6; --wash: #e8ece8;
+  --before: #6b7a8c; --after: #1f7a5a; --good: #1f7a5a; --warn: #a86a00; --bad: #b3372f;
+  --display: "Space Grotesk", "Inter", system-ui, sans-serif; --text: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121815; --panel: #1a221e; --ink: #e6ece8; --soft: #9fb0a7; --line: #2f3b35; --wash: #222c27;
+  --before: #9aa9bb; --after: #55c79c; --good: #55c79c; --warn: #e0a84a; --bad: #f0786e; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #121815; --panel: #1a221e; --ink: #e6ece8; --soft: #9fb0a7; --line: #2f3b35; --wash: #222c27;
+  --before: #9aa9bb; --after: #55c79c; --good: #55c79c; --warn: #e0a84a; --bad: #f0786e; color-scheme: dark }
+body { background: var(--bg); color: var(--ink); font: 400 16px/1.6 var(--text); }
+.wrap { max-width: 60rem; margin: 0 auto; padding-block: 2rem 4rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 2.5rem; }
+h1, h2, h3 { font-family: var(--display); font-weight: 600; text-wrap: balance; line-height: 1.2; margin: 0; }
+h1 { font-size: clamp(1.9rem, 5vw, 2.7rem); letter-spacing: -0.01em; }
+h2 { font-size: 1.5rem; padding-top: 0.5rem; border-top: 2px solid var(--ink); }
+h3 { font-size: 1.1rem; }
+p, ul, ol { margin: 0; max-width: 68ch; }
+section { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.lede { font-size: 1.1rem; color: var(--soft); }
+.kicker { font: 500 0.78rem/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); }
+nav { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); margin-inline: -4px; padding: 0.5rem 4px; display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: 0.85rem; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+nav a { color: var(--soft); text-decoration: none; } nav a:hover, nav a:focus-visible { color: var(--ink); text-decoration: underline; }
+a { color: var(--after); } a:focus-visible { outline: 2px solid var(--after); outline-offset: 2px; }
+code { font: 0.86em var(--mono); background: var(--wash); padding: 0.05em 0.3em; border-radius: 3px; overflow-wrap: anywhere; }
+pre { font: 0.85rem/1.5 var(--mono); background: var(--panel); border: 1px solid var(--line); padding: 0.8rem 1rem; overflow-x: auto; margin: 0; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 500 0.74rem/1.3 var(--mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--soft); background: var(--wash); white-space: nowrap; }
+td.n, th.n { text-align: right; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+.s-good { color: var(--good); font-weight: 600; } .s-warn { color: var(--warn); font-weight: 600; } .s-bad { color: var(--bad); font-weight: 600; }
+.tag { font: 500 0.7rem/1 var(--mono); padding: 0.2em 0.45em; border: 1px solid var(--line); border-radius: 3px; color: var(--soft); white-space: nowrap; }
+.tag.F { border-color: var(--good); color: var(--good); } .tag.I { border-color: var(--warn); color: var(--warn); }
+.find { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; }
+.find > div { background: var(--panel); border: 1px solid var(--line); padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; }
+.find b.big { font: 600 1.7rem/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.find small, figcaption, .note { color: var(--soft); font-size: 0.85rem; }
+figure { margin: 0; display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; }
+svg { display: block; max-width: 100%; height: auto; }
+svg text { font-family: var(--text); fill: var(--ink); } svg .soft { fill: var(--soft); }
+.legend { display: flex; gap: 1.2rem; flex-wrap: wrap; font-size: 0.85rem; color: var(--soft); }
+.dot { display: inline-block; width: 0.7em; height: 0.7em; border-radius: 50%; margin-right: 0.35em; border: 2px solid var(--before); vertical-align: -0.05em; }
+.dot.b { background: var(--after); border-color: var(--after); }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem; }
+.opt { background: var(--panel); border: 1px solid var(--line); padding: 1rem; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+.opt.pick { border: 2px solid var(--after); }
+li { margin-bottom: 0.3rem; }
+.src { font-size: 0.8rem; overflow-wrap: anywhere; }
+</style>
+
+<div class="wrap">
+<header style="display:flex;flex-direction:column;gap:0.8rem">
+  <span class="kicker">Chore-A-Gry · movement quality · measured 27 to 28 November 2026</span>
+  <h1>How Ladjo moves, by measure, and what to build next</h1>
+  <p class="lede">A harness that plays 40 fixed movements and measures them, two baselines (the build before the day's animation merges and main), what people's movement is, how games solved it, how our code differs, and an ordered plan.</p>
+</header>
+<nav aria-label="Parts">
+  <a href="#summary">1 Summary</a><a href="#harness">2 Harness and baselines</a><a href="#human">3 Human norms</a><a href="#games">4 How games solved it</a><a href="#ours">5 Our code today</a><a href="#options">6 Options</a><a href="#plan">7 Recommendation and tasks</a>
+</nav>
+
+<section id="summary">
+  <h2>1. Summary</h2>
+  <p>Our movement is all posed by code: no clips, no motion capture. On 27 November five animation changes landed in one day. One of them put a smoothing filter under every figure to pass a single test (no joint may turn 25 degrees in a frame). The harness built for this report measures nine things that pull against each other, on the build before those merges (<code>93a66e1</code>) and on main.</p>
+  <div class="find" id="headlineTiles"></div>
+  <p><strong>The overall score barely moved, and that is the finding.</strong> The merges traded one fault for others. Snaps went away and transitions gained shape. In exchange the drawn figure no longer stays where the game has him, feet go through the ground on getting up, turns lag, and the sprint lost a seventh of its swing. A single score hides all of that, so every table below is by category.</p>
+  <h3>What you saw, in numbers</h3>
+  <ul>
+    <li><strong>"The camera loses Ladjo when running forward."</strong> Under uneven frame times, which real play always has, main draws him up to <b id="q-hitch">4.9 m</b> behind where the game has him in a sprint and he is off the screen for <b id="q-off">31%</b> of the frames. Before the merges: 0. The camera follows the game's position; the smoothing holds the drawn figure back. The harness's ordinary runs use an even step and missed it; a new movement (<code>sprint-hitch</code>) drops frames on purpose.</li>
+    <li><strong>"He runs like Mr Soft."</strong> In the sprint the knees fold <b id="q-knee">97 against 111</b> degrees, the hips swing 77 against 87, and the fastest the shin turns fell from 1,756 to 1,224 degrees a second. The filter restarts 23 times in a 3.6 s sprint.</li>
+    <li><strong>Other odd movements.</strong> In an about-turn he is drawn facing up to 92 degrees away from the way he is going. Getting up after a knock-down, his feet are 27 cm under the ground for a third of a second.</li>
+  </ul>
+  <h3>What was already wrong before the merges</h3>
+  <ul>
+    <li><strong>Feet slide.</strong> A planted foot slides 35 cm a step at a walk, 80 cm at W's pace, 54 cm in a sprint. Nothing fixes a foot to the ground. The townspeople slide the same.</li>
+    <li><strong>W's pace is a jog drawn as a walk.</strong> 4.2 m/s is twice the speed at which people break into a run, and he is drawn upright, arms straight, with a foot always down.</li>
+    <li><strong>No lean.</strong> A sharp turn at a run needs 36 degrees of lean and gets none; he walks leaning 2 degrees back.</li>
+  </ul>
+  <h3>The four changes that would improve it most</h3>
+  <ol>
+    <li><strong>Draw him where the game has him</strong> (AN1 to AN3): no smoothing of the root, blends only where a pose really switches, turns led by the head. About 8 agent-hours; fixes the camera and the softness.</li>
+    <li><strong>A real locomotion model</strong> (AN6, AN7): stride from distance, a run that is a run, feet planted in the world with the legs solved to them. About 14 hours; takes Foot contact from 68 toward 95.</li>
+    <li><strong>Lean and weight</strong> (AN8, AN9): lean from acceleration and into turns, the pelvis carried by the legs. About 6 hours.</li>
+    <li><strong>One pose type, in layers, with actions as data</strong> (AN10, AN11, AN13): the structure that keeps the first three from tangling again. About 18 hours.</li>
+  </ol>
+</section>
+
+<section id="harness">
+  <h2>2. The harness and the two baselines</h2>
+  <p><code>node harness/anim-quality.mjs</code> (or <code>harness/remote.sh animq</code>) plays 40 scripted movements on the real game, records every frame's skeleton through a read-only probe, and scores each measure against a band. A band says where it comes from: a human norm, what games do, the build before, or a number we chose. The scores report problems. They are not a target: a change is judged by the whole comparison.</p>
+  <figure>
+    <div class="legend"><span><span class="dot"></span>before the merges (<span id="ba"></span>)</span><span><span class="dot b"></span>main (<span id="bb"></span>)</span><span>score 0 to 100, higher is better</span></div>
+    <div class="scroll"><svg id="dumbbell" role="img" aria-label="Headline scores by category for both builds"></svg></div>
+    <figcaption>Headline scores: each category's mean over the movements that have it.</figcaption>
+  </figure>
+  <h3>What regressed and what improved</h3>
+  <div class="two">
+    <div class="scroll"><table id="worse"><thead><tr><th>Worse on main</th><th class="n">Before</th><th class="n">Main</th><th>Wanted</th></tr></thead><tbody></tbody></table></div>
+    <div class="scroll"><table id="better"><thead><tr><th>Better on main</th><th class="n">Before</th><th class="n">Main</th><th>Wanted</th></tr></thead><tbody></tbody></table></div>
+  </div>
+  <figure>
+    <div class="scroll"><svg id="lagchart" role="img" aria-label="How far behind the simulation the figure is drawn"></svg></div>
+    <figcaption>The drawn figure behind the simulation at its worst, centimetres. Before the merges every bar is 0.</figcaption>
+  </figure>
+  <h3>The gaits against people</h3>
+  <p>A steady walk (stick part way), W's pace and a sprint, each measure against what a person does at that speed. Red and amber cells are outside the band on main.</p>
+  <div class="scroll"><table id="gait"><thead><tr><th>Measure</th><th>People</th><th class="n">Walk 1.4 m/s</th><th class="n">W 4.2 m/s</th><th class="n">Sprint 8.6 m/s</th></tr></thead><tbody></tbody></table></div>
+  <h3>Poses, as recorded</h3>
+  <p>Eight poses through each movement, drawn from the probe's data, side on. Slate is the build before, green is main.</p>
+  <div id="strips" style="display:flex;flex-direction:column;gap:1rem"></div>
+  <h3>Every movement</h3>
+  <div class="scroll"><table id="moves"><thead></thead><tbody></tbody></table></div>
+  <p class="note">A dash means the movement has no check in that category. "Missing" means the build does not have the feature (bedtime came with the merges). Baselines: <code>harness/animq/baselines/93a66e1.json</code> and <code>main.json</code>; this page's numbers: <code>docs/animation/data/summary.json</code>, made by <code>docs/animation/make-data.py</code>.</p>
+  <h3>The transitions added that day, one by one</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>Merge</th><th>Transition</th><th>How it is built</th><th>Timing</th><th>What the frames show</th></tr></thead>
+    <tbody>
+      <tr><td>350911c story actions</td><td>examine, peer, kindle, lift, set down</td><td>Tracks of numbers (lean, head, hand targets, leg angles) keyed by time in <code>gesture.rs</code>, eased key to key; hands by two-bone reach; taken up and let go on a spring</td><td>4.8, 3.8, 7.4, 2.1, 2.0 s</td><td>Right: the kneel and the hand to the ground read well, taking up is eased (start kick 0.27). Wrong: feet slide 1.1 m in all as the legs change under him, his weight is 13 cm outside his feet in the bow, letting go was a plain lerp before the merges</td></tr>
+      <tr><td>5fb5977 bike mounts</td><td>front vault, leg over from left and right, stand-down, hop</td><td>Keyed leg and hip tracks by the mount's progress from the simulation (<code>sim/moto/mount.rs</code>), hands blended to the grips</td><td>about 1 s on, 1.5 s off</td><td>Right: the sequence is readable. Wrong: a forearm 6.6 cm into the trunk, the root turning 880 degrees a second in the vault; before the blend merge, 6 snaps each</td></tr>
+      <tr><td>9e75ac6 blend facility</td><td>crouch and stand</td><td>A tween with an ease that overshoots 7% and settles; legs lead, trunk and arms follow by 12% and 22%</td><td>0.36 s down, 0.30 s up</td><td>Right: the best transition in the game (eased, overshoot and settle, 90% in 0.2 s; it was one frame before)</td></tr>
+      <tr><td></td><td>sit, draw, holster</td><td>Tweens, smootherstep</td><td>0.6 s, 0.42 s</td><td>Right: eased, no snaps (the sit had 8)</td></tr>
+      <tr><td></td><td>turn</td><td>The drawn heading follows the game's on a critically damped spring</td><td>90% in 0.35 s (0.17 before)</td><td>Wrong: drawn facing up to 92 degrees off his travel; no head lead, no step</td></tr>
+      <tr><td></td><td>everything, every frame</td><td>Inertialization as a net: any joint 7 degrees off its last motion, or the root 3 cm off, restarts a blend of the whole figure for 0.12 to 0.42 s; no joint may turn 22 degrees a frame</td><td></td><td>Wrong: root lag, soft sprint, feet through the ground on get-up. Right: vehicles and mounts lost their snaps (car 11 to 0)</td></tr>
+      <tr><td>0cf9068 bedtime</td><td>up the steps and in, out and a stretch</td><td>Keyed leg pairs per step and a path along the steps (<code>gesture/varder.rs</code>), the director moving him</td><td>6.7 s to bed, 4.7 s up</td><td>Wrong on main: drawn up to 2.4 m from where the game has him (the same root smoothing), elbow 18 degrees past straight in the stretch</td></tr>
+      <tr><td>576b5dd ride-along</td><td>up beside the driver, down</td><td>The trap's boarding stages (<code>board_pose</code>: foot to the step, rise, turn, sit) with the driver shifted along the seat</td><td>about 2 s</td><td>Right: no snaps on main (6 before the blend merge), poses within limits. The horse's hooves sink 6.5 cm at a trot</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="human">
+  <h2>3. What natural human movement is</h2>
+  <p>The numbers the harness uses as norms. Full tables with every source: <code>docs/animation/research/human.md</code>. V: read from the source; D: derived here; U: commonly cited but not verified.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Quantity</th><th>Norm</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td>Stance share of the stride</td><td>63% at 1.0 m/s, 61% at 1.3, 58.5% at 1.9; a run 31 to 38%; a sprint 21%</td><td class="src">V <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC1866234/">Shemmell 2007</a>, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC9760857/">Patoz 2022</a>, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4133722/">Nagahara 2014</a></td></tr>
+      <tr><td>Walk cadence and step</td><td>101 steps/min and 0.59 m at 1.0 m/s; 118 and 0.67 m at 1.3; 141 and 0.79 m at 1.9. Step length ÷ cadence stays near 0.0063</td><td class="src">V Shemmell 2007; <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5430280/">Murakami &amp; Otaka 2017</a></td></tr>
+      <tr><td>Walk to run</td><td>People change at 2.06 m/s</td><td class="src">V <a href="https://europepmc.org/article/MED/8231761">Hreljac 1993</a></td></tr>
+      <tr><td>Run cadence and stride</td><td>162, 171, 183 steps/min at 2.5, 3.5, 4.5 m/s; stride 1.9, 2.5, 3.0 m; 292 steps/min at 10 m/s</td><td class="src">V <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5426356/">Fukuchi 2017</a>, Nagahara 2014</td></tr>
+      <tr><td>Flight</td><td>None in a walk. In a run 25 to 35% of each step</td><td class="src">V/D Patoz 2022</td></tr>
+      <tr><td>Centre of mass, up and down</td><td>2.7 to 4.8 cm walking (more with speed); 7 to 8 cm running</td><td class="src">V <a href="https://europepmc.org/article/MED/15685471">Orendurff 2004</a>, <a href="https://ojs.ub.uni-konstanz.de/cpa/article/view/1308/1229">Tsai 2004</a></td></tr>
+      <tr><td>Pelvis</td><td>Rotation about 4 to 5 degrees each side, list 3 to 5, tilt 2 to 5 in all</td><td class="src">V <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5545133/">Lewis 2017</a></td></tr>
+      <tr><td>Knee</td><td>Walking: 20 degrees in loading, 60 in swing. Running: 94, 109, 119 at 2.5, 3.5, 4.5 m/s</td><td class="src">V <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC555760/">Brunnekreef 2005</a>, Fukuchi 2017</td></tr>
+      <tr><td>Trunk lean</td><td>6 degrees walking, to 13 in fast running; into a turn atan(v²/gr)</td><td class="src">V <a href="https://europepmc.org/article/MED/6741583">Thorstensson 1984</a>; D</td></tr>
+      <tr><td>Arm swing</td><td>50 to 65 degrees at 1.4 to 1.75 m/s, each arm with the opposite leg; elbows straight walking, bent running</td><td class="src">V <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4549059/">wrist-sensor study</a>, <a href="https://europepmc.org/article/MED/31289110">Yegian 2019</a></td></tr>
+      <tr><td>Joint speeds</td><td>Walking knee about 350 degrees/s; sprint knee about 1,000 to 1,200 (U); a boxer's elbow 1,900; a pitcher's 4,600</td><td class="src">D, U, V <a href="https://europepmc.org/article/MED/4025673">Pappas 1985</a></td></tr>
+      <tr><td>Turning</td><td>The head leads by about 0.2 s and up to 25 degrees; body peaks near 200 degrees/s; 180 on the spot takes 3 to 4 steps and 1.7 to 3 s</td><td class="src">V <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8074235/">Khobkhun 2021</a>, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10955671/">Weston 2024</a></td></tr>
+      <tr><td>Starting and stopping</td><td>0.5 s of weight shift before the first step, steady speed by the end of it; a walk stops within one step; a sprint stops at 4.4 m/s² over 1.5 s</td><td class="src">V <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7862204/">Laudani 2020</a>, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC9474351/">Harper 2022</a></td></tr>
+      <tr><td>Sit, stand, floor, lift</td><td>Sit to stand 1.9 s with 44 degrees of trunk lean; floor to standing 2.6 to 3.7 s; lift from the floor 4.6 to 5.9 s</td><td class="src">V <a href="https://europepmc.org/article/MED/11415728">Kerr 1997</a>, <a href="https://europepmc.org/article/MED/16274916">Tully 2005</a></td></tr>
+      <tr><td>Jump</td><td>0.4 s to load, 0.26 s to push; landing 0.25 s through 77 to 117 degrees of knee</td><td class="src">V <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10464753/">Ferreira 2023</a></td></tr>
+      <tr><td>Balance</td><td>Centre of mass (plus velocity × 0.31 s) inside the feet; margin 1.6 cm at foot placement</td><td class="src">V <a href="https://europepmc.org/article/MED/15519333">Hof 2005</a></td></tr>
+      <tr><td>Smoothness</td><td>A reach has a bell-shaped speed: peak at half time, 1.875 × the mean</td><td class="src">V <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6565116/">Flash &amp; Hogan 1985</a></td></tr>
+      <tr><td>Animation</td><td>A walk "on 12s" (two steps a second); weight down just after contact, up just after passing; anticipation "always in the opposite direction", at least "a drawing or two"; loose parts follow through; natural action moves in arcs</td><td class="src">V <a href="https://archive.org/details/taskav-01">Williams, The Animator's Survival Kit</a>; <a href="https://en.wikipedia.org/wiki/Twelve_basic_principles_of_animation">the twelve principles</a></td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">A person is slower than a game should be. People's timings give the shape of a movement (the head first, a lean, a dip before a jump). The budget for the controls comes from games: first visible change within 3 to 4 frames, 100 ms the ceiling for "immediate", 200 ms sluggish (<a href="https://www.gamedeveloper.com/design/measuring-responsiveness-in-video-games">Mick West 2008</a>).</p>
+</section>
+
+<section id="games">
+  <h2>4. How games solved character movement</h2>
+  <p>Full notes with every source: <code>docs/animation/research/techniques.md</code> and <code>mgs.md</code>. This is research into techniques; nothing of any game's animations, characters or look is to be copied.</p>
+  <h3>Metal Gear Solid</h3>
+  <p>Documented technical material on Konami's gameplay animation is thin: no talk on Fox Engine locomotion, IK or the camera was found. <span class="tag F">F</span> is documented and read; <span class="tag I">I</span> is inference from observing the games.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Topic</th><th>What is known</th><th></th></tr></thead>
+    <tbody>
+      <tr><td>Stances</td><td>MGS2 and 3: stand, crouch, prone with no crouched walk. MGS4 added the crouch-walk. MGSV: one button to "switch between standing, crouching, and crawling", you can move in any stance, a dash on the stick click, a dive that evades (<a href="https://www.konami.com/mg/mgs5/gz/webmanual/ps4/en/p0050.html">Konami's manual</a>)</td><td><span class="tag F">F</span></td></tr>
+      <tr><td></td><td>Sprint stands him up by itself; the dive is the one committed transition; nearly everything else is cancelled by moving</td><td><span class="tag I">I</span></td></tr>
+      <tr><td>Context</td><td>MGSV has one context button and cover with no button: "taking cover is context sensitive with no button press needed" (<a href="https://www.flickeringmyth.com/metal-gear-solid-v-ground-zeroes-review/">review</a>)</td><td><span class="tag F">F</span></td></tr>
+      <tr><td>CQC</td><td>From military adviser Motosada Mori; Konami says it shaped posture and walking as well as the throws (<a href="https://www.konami.com/mg/archive/mgs3/english/system_cqc.html">MGS3 site</a>). Two characters play matched, aligned animations</td><td><span class="tag F">F</span> <span class="tag I">I</span></td></tr>
+      <tr><td>Camera</td><td>Fixed overhead to MGS3; a free 3D camera in Subsistence; over-the-shoulder aim in MGS4; shoulder swap in MGSV. Lower and closer when crouched, wider in a sprint, framed off-centre</td><td><span class="tag F">F</span> <span class="tag I">I</span></td></tr>
+      <tr><td>Response</td><td>MGSV runs at 60 frames a second. He moves within a few frames, turns on the spot quickly and stops with a short settle; weight comes from lean, gear and the camera, not from delay</td><td><span class="tag F">F</span> <span class="tag I">I</span></td></tr>
+      <tr><td>Technology</td><td>MGS1: 3,000 hand-keyed motions "linked together by the program" (<a href="https://www.gameanim.com/2024/06/02/interview-with-metal-gear-solid-1998-motion-director-so-toyota/">interview</a>). MGS4: 21 body bones driven by motion data and 26 more derived at run time; 1,700 motions (<a href="https://game.watch.impress.co.jp/docs/20081203/3dmg4.htm">CEDEC 2008</a>). Fox Engine: "Fox Frames was the main animation tool" (<a href="https://x.com/GameAnim/status/1133833437888958464">J. Cooper, 2019</a>)</td><td><span class="tag F">F</span></td></tr>
+      <tr><td></td><td>A motion-graph state machine with several animations per action "parametrically blended" (the rest of that thread: seen only as an excerpt, unverified). Foot IK on slopes, aim as an upper-body layer: observed, not documented</td><td><span class="tag I">I</span></td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>What to take from it:</strong> few stances, each one you can move in; input first and the pose catching up within frames; one committed move; a small state machine with continuous parameters inside each state; few driven bones with the rest derived; a camera that changes with stance.</p>
+  <h3>Techniques, and whether they fit a game with no clips</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>Technique</th><th>Solves</th><th>Needs</th><th>Fits us?</th></tr></thead>
+    <tbody>
+      <tr><td>State machines and blend trees (<a href="https://gdcvault.com/play/1012300/Animation-and-Player-Control-in">Uncharted, GDC 2010</a>)</td><td>Which clip plays, and moving between clips</td><td>Clips, an authoring tool; transitions multiply</td><td class="s-warn">Partly: the graph, with pose functions for clips</td></tr>
+      <tr><td>Code-driven motion over root motion (<a href="https://theorangeduck.com/page/code-vs-data-driven-displacement">Holden 2021</a>)</td><td>Direct control</td><td>Nothing; costs foot sliding unless feet are planted</td><td class="s-good">Fits: it is what we do</td></tr>
+      <tr><td>Additive and partial-body layers</td><td>Aim, lean, crouch without more clips</td><td>A reference pose, masks</td><td class="s-good">Fits: a delta as a function of a parameter</td></tr>
+      <tr><td>IK: two-bone, foot planting (<a href="https://docs.google.com/presentation/d/1cYDabTQGYe09w3PyUU4XLrDn2fHy9X5eJIFUjVDt89U/htmlpresent">The Last Guardian, CEDEC 2017</a>)</td><td>Feet on the ground, hands on things</td><td>A closed-form solve per limb</td><td class="s-good">Fits: the arms already use it</td></tr>
+      <tr><td>Pose and curve (<a href="https://gdcvault.com/play/1020049/Animation-Bootcamp-An-Indie-Approach">Rosen, GDC 2014</a>)</td><td>A whole moveset from 13 key poses: a stride wheel, lean from acceleration, a bounce, springs between additive poses</td><td>A handful of poses, code</td><td class="s-good">Fits best: one programmer, near-zero clips. "First, do no harm to the gameplay"</td></tr>
+      <tr><td>Active ragdolls, Euphoria</td><td>Physical reactions</td><td>A rigid-body solver, tuning</td><td class="s-bad">No: hard to control and to keep deterministic</td></tr>
+      <tr><td>Blend spaces</td><td>Speed and direction without a clip each</td><td>Many clips, sync markers</td><td class="s-warn">Partly: a pose function of speed, direction and phase is one, with no samples</td></tr>
+      <tr><td>Motion matching (<a href="https://www.gdcvault.com/play/1023280/Motion-Matching-and-The-Road">Clavet, GDC 2016</a>)</td><td>Transitions without a graph</td><td>Hours of mocap, hundreds of megabytes</td><td class="s-bad">No. Its features (future path, feet) are a good list of what a pose must satisfy</td></tr>
+      <tr><td>Inertialization (<a href="https://gdcvault.com/play/1025165/Inertialization-High-Performance-Animation-Transitions">Bollo, GDC 2018</a>)</td><td>A discontinuity at a switch, cheaply: keep the offset and decay it</td><td>A switch to apply it at</td><td class="s-warn">Fits at declared switches only. It removes a jump; it does not make motion. "Short blends work best"</td></tr>
+      <tr><td>Springs by half-life (<a href="https://theorangeduck.com/page/spring-roll-call">Holden 2021</a>)</td><td>Smoothing that is the same at any frame time</td><td>An exact-step formula</td><td class="s-good">Fits: one half-life a channel</td></tr>
+      <tr><td>Learned controllers (PFNN, DeepMimic)</td><td>Motion from data</td><td>Mocap, training</td><td class="s-bad">No. The idea of an explicit phase transfers</td></tr>
+      <tr><td>Stride warping, distance matching (<a href="https://dev.epicgames.com/documentation/en-us/unreal-engine/distance-matching-in-unreal-engine">Unreal</a>)</td><td>Clips that do not match the capsule's speed or stopping distance</td><td>Clips to repair</td><td class="s-good">Fits and gets simpler: speed and distance are inputs to the pose</td></tr>
+      <tr><td>Response budgets (<a href="https://www.gamedeveloper.com/design/measuring-responsiveness-in-video-games">West 2008</a>)</td><td>Lag</td><td>A number to hold: 3 to 4 frames</td><td class="s-good">Fits</td></tr>
+      <tr><td>Camera rules (<a href="https://www.gamedeveloper.com/design/video-50-common-game-camera-mistakes----and-how-to-fix-them">Nesky, GDC 2014</a>; Cinemachine)</td><td>Losing the character</td><td>A dead zone, capped lag, a lead in the direction of travel</td><td class="s-good">Fits</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Timeline</h3>
+  <div class="scroll"><svg id="timeline" role="img" aria-label="Timeline of animation techniques from 1989 to 2026"></svg></div>
+</section>
+
+<section id="ours">
+  <h2>5. How our code differs</h2>
+  <p>What follows is from reading <code>render/people.rs</code>, <code>render/blend.rs</code>, <code>render/moves.rs</code>, <code>gesture.rs</code>, <code>boxing.rs</code>, <code>render/motos.rs</code> and <code>sim/moves.rs</code> on main.</p>
+  <div class="scroll"><svg viewBox="0 0 900 330" width="900" role="img" aria-label="Where a pose comes from today">
+    <g font-size="12">
+      <rect x="10" y="20" width="150" height="62" fill="none" stroke="var(--line)" stroke-width="1.5"/><text x="20" y="40" font-weight="600">Simulation</text><text x="20" y="57" class="soft">place, heading, speed,</text><text x="20" y="72" class="soft">phase = speed × rate</text>
+      <rect x="200" y="10" width="170" height="84" fill="none" stroke="var(--line)" stroke-width="1.5"/><text x="210" y="30" font-weight="600">Gait: 30 fields</text><text x="210" y="47" class="soft">a hook per feature: boxing,</text><text x="210" y="62" class="soft">sneak, floor, splay, legs,</text><text x="210" y="77" class="soft">hands, sit, drive, duck, rise</text>
+      <rect x="410" y="20" width="190" height="62" fill="none" stroke="var(--line)" stroke-width="1.5"/><text x="420" y="40" font-weight="600">pose_figure</text><text x="420" y="57" class="soft">sums of sines and hooks into</text><text x="420" y="72" class="soft">joint angles; 8 springs, 3 tweens</text>
+      <rect x="640" y="20" width="110" height="62" fill="none" stroke="var(--line)" stroke-width="1.5"/><text x="650" y="40" font-weight="600">moves::pose</text><text x="650" y="57" class="soft">a second pose</text><text x="650" y="72" class="soft">mixed over it</text>
+      <rect x="780" y="20" width="110" height="62" fill="none" stroke="var(--bad)" stroke-width="2"/><text x="790" y="40" font-weight="600">Inertia</text><text x="790" y="57" class="soft">a net under</text><text x="790" y="72" class="soft">every joint</text>
+      <g stroke="var(--soft)" stroke-width="1.5" fill="none"><path d="M160 51 H200"/><path d="M370 51 H410"/><path d="M600 51 H640"/><path d="M750 51 H780"/></g>
+      <g fill="var(--soft)"><path d="M200 51 l-7 -4 v8z"/><path d="M410 51 l-7 -4 v8z"/><path d="M640 51 l-7 -4 v8z"/><path d="M780 51 l-7 -4 v8z"/></g>
+      <text x="10" y="130" font-weight="600">Five shapes of pose feed the hooks</text>
+      <g>
+        <rect x="10" y="145" width="160" height="50" fill="var(--wash)" stroke="var(--line)"/><text x="20" y="165">gesture::Body</text><text x="20" y="181" class="soft">tracks of numbers</text>
+        <rect x="190" y="145" width="160" height="50" fill="var(--wash)" stroke="var(--line)"/><text x="200" y="165">boxing::BoxPose</text><text x="200" y="181" class="soft">lean, twist, feet, hands</text>
+        <rect x="370" y="145" width="160" height="50" fill="var(--wash)" stroke="var(--line)"/><text x="380" y="165">moves::Pose</text><text x="380" y="181" class="soft">the only pose value</text>
+        <rect x="550" y="145" width="160" height="50" fill="var(--wash)" stroke="var(--line)"/><text x="560" y="165">motos::mount_gait</text><text x="560" y="181" class="soft">legs set outright</text>
+        <rect x="730" y="145" width="160" height="50" fill="var(--wash)" stroke="var(--line)"/><text x="740" y="165">board_pose, seat_fade</text><text x="740" y="181" class="soft">sit and rise weights</text>
+      </g>
+      <text x="10" y="235" font-weight="600">What is missing against section 4</text>
+      <text x="10" y="255" class="soft">No foot is fixed to the ground. The stride is a sine of time, the same curve forward and back. The body's height is the lower foot's.</text>
+      <text x="10" y="273" class="soft">No lean from acceleration. No transition table: durations live in call sites. No pose value shared by the five sources.</text>
+      <text x="10" y="291" class="soft">Smoothing is global and automatic, so nobody chose it for any one movement and nobody can see it in the action's own file.</text>
+      <text x="10" y="315" class="soft">The same skeleton and pose code drive the player, the townspeople and the fighters: a fix lands on all of them.</text>
+    </g>
+  </svg></div>
+  <div class="scroll"><table>
+    <thead><tr><th>Question</th><th>Today</th><th>The techniques above</th></tr></thead>
+    <tbody>
+      <tr><td>Where does a pose come from?</td><td>Joint angles summed in <code>pose_figure</code> from a phase and about 30 per-feature inputs, then a second pose mixed over it for the moveset</td><td>A pose is a value; sources return one; layers with masks combine them</td></tr>
+      <tr><td>What drives the stride?</td><td>A phase advanced by the simulation, <code>gait_rate(speed)</code> radians a metre; cadence is right (173 steps/min at 4.2 m/s), the legs' reach is not tied to it</td><td>A stride wheel: phase from distance, stride length from speed, feet planted</td></tr>
+      <tr><td>How do poses blend?</td><td>Three ways at once: springs and tweens on single numbers, weights lerping angles, and inertialization of the whole figure after everything</td><td>Springs for what follows; a table for transitions; inertialization only at a declared switch</td></tr>
+      <tr><td>What state is there?</td><td><code>HumanGfx</code>: speed, aim and act springs, crouch, seated and draw tweens, yaw and guard followers, the inertia's channels; plus the simulation's move state, boarding stage, mount progress</td><td>The same, named in one place per layer</td></tr>
+      <tr><td>Where is it tangled?</td><td><code>pose_figure</code> and <code>Gait</code> know every feature by a hook; durations and curves are literals in call sites; the smoothing is nowhere near the movement it changes</td><td>One file an action; data over code for key poses and timings</td></tr>
+      <tr><td>What is good already?</td><td>Everything is deterministic and cheap; arms and hands use an analytic two-bone reach; story actions are already keyed tracks; posing registers by pass without editing <code>Render::sync</code>; the pelvis, back and feet have their own bones</td><td>Keep all of it</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="options">
+  <h2>6. Possibilities and trade-offs</h2>
+  <p>Five candidate architectures for the core animation logic. Gains are against the harness's categories on main. Hours are agent-hours.</p>
+  <div class="two">
+    <div class="opt"><h3>A. A pose graph with authored key poses</h3>
+      <p>Explicit states (stand, crouch, sit, guard, mounted) and a table of transitions with durations and curves; each state a function returning a pose.</p>
+      <ul><li><b>Gain:</b> Transition shape 72 to about 90, Responsiveness held; nothing for feet or gait.</li><li><b>Effort and risk:</b> 12 h, low. Mostly moving what exists.</li><li><b>Determinism:</b> unchanged if curves are kept; told goldens stay.</li><li><b>Maintainability:</b> high. One place for each transition, timings as data, testable without a scene.</li></ul></div>
+    <div class="opt pick"><h3>B. A locomotion model with planted feet</h3>
+      <p>Stride from distance and speed, stance and swing key poses, feet fixed in the world while down, legs by two-bone IK, pelvis from the legs, lean from acceleration.</p>
+      <ul><li><b>Gain:</b> Foot contact 68 to about 95, Gait realism 84 to about 92, Root and balance up (lean). The largest visible gain.</li><li><b>Effort and risk:</b> 20 h, medium: foot planting on slopes, kerbs and turns needs a let-go rule.</li><li><b>Determinism:</b> plant points are state: kept per figure, stepped by the fixed tick; goldens of drawn nodes change once.</li><li><b>WASM:</b> two <code>acos</code> a leg; negligible.</li><li><b>Maintainability:</b> good if it is one module with its own tests (a walker on flat ground slides 0).</li></ul></div>
+    <div class="opt"><h3>C. A pose library as data</h3>
+      <p>Key poses and timelines in files (as the story's scenes are), interpolated by named curves; one player.</p>
+      <ul><li><b>Gain:</b> Transition shape and Pose validity for actions; new actions without code.</li><li><b>Effort and risk:</b> 10 h after A; risk of a format before the needs are known.</li><li><b>Determinism:</b> compiled in, like <code>story/</code>.</li><li><b>Maintainability:</b> high for actions (one file each), poor for the gait (it is a function, not a list).</li></ul></div>
+    <div class="opt"><h3>D. A small physical layer</h3>
+      <p>Springs for the head, arms and trunk to follow; the centre of mass kept over the planted feet; a settle after landings and blows.</p>
+      <ul><li><b>Gain:</b> weight and follow-through (Transition shape, balance checks); small on the scores, large on feel.</li><li><b>Effort and risk:</b> 6 h; risk of softness returning, so each spring has a half-life in the layer's own file and a responsiveness check.</li><li><b>Determinism:</b> exact-step springs.</li><li><b>Maintainability:</b> fine if it is the last named layer, never global.</li></ul></div>
+    <div class="opt"><h3>E. Motion matching</h3>
+      <p>A database of captured motion searched every frame.</p>
+      <ul><li><b>Needs:</b> hours of motion capture, cleanup, tens to hundreds of megabytes, tooling.</li><li><b>Why not:</b> we have no clips and want none; the download would grow more than the whole game; one author cannot curate it. Its vocabulary (the path ahead, the feet) is worth keeping as what the gait must satisfy.</li></ul></div>
+  </div>
+</section>
+
+<section id="plan">
+  <h2>7. Recommendation and tasks</h2>
+  <p><strong>Build B on the structure of A, with C for actions and D as one small named layer.</strong> In order: first stop drawing him anywhere but where the game has him and take the net out from under the gait (three small tasks that answer what you saw). Then give every source of a pose one <code>Pose</code> type and put them in layers, with no change to what is drawn. Then the locomotion model: stride from distance, a run that is a run, feet planted, lean, weight. Then a transition table and actions as files. The harness gates each step: its own measure in band, nothing else worse than the reference.</p>
+  <div class="scroll"><svg viewBox="0 0 900 120" width="900" role="img" aria-label="The proposed pose pipeline">
+    <g font-size="12">
+      <g fill="none" stroke="var(--after)" stroke-width="1.5">
+        <rect x="10" y="30" width="140" height="60"/><rect x="170" y="30" width="150" height="60"/><rect x="340" y="30" width="150" height="60"/><rect x="510" y="30" width="130" height="60"/><rect x="660" y="30" width="110" height="60"/><rect x="790" y="30" width="100" height="60"/>
+      </g>
+      <text x="20" y="52" font-weight="600">Capsule</text><text x="20" y="70" class="soft">the game's place,</text><text x="20" y="84" class="soft">speed, acceleration</text>
+      <text x="180" y="52" font-weight="600">Gait model</text><text x="180" y="70" class="soft">stride wheel, stance</text><text x="180" y="84" class="soft">and swing, lean</text>
+      <text x="350" y="52" font-weight="600">Layers of Pose</text><text x="350" y="70" class="soft">stance, action, mount,</text><text x="350" y="84" class="soft">aim; a transition table</text>
+      <text x="520" y="52" font-weight="600">Followers</text><text x="520" y="70" class="soft">springs: head, arms,</text><text x="520" y="84" class="soft">a settle</text>
+      <text x="670" y="52" font-weight="600">Goals</text><text x="670" y="70" class="soft">feet planted,</text><text x="670" y="84" class="soft">hands on things</text>
+      <text x="800" y="52" font-weight="600">Limits</text><text x="800" y="70" class="soft">joints clamp</text><text x="800" y="84" class="soft">last</text>
+      <g stroke="var(--soft)" stroke-width="1.5"><path d="M150 60 H170"/><path d="M320 60 H340"/><path d="M490 60 H510"/><path d="M640 60 H660"/><path d="M770 60 H790"/></g>
+      <text x="10" y="112" class="soft">Each box is one file under core/src/render/pose/. Inertialization appears only where a layer declares a switch.</text>
+    </g>
+  </svg></div>
+  <div class="scroll"><table>
+    <thead><tr><th>ID</th><th>What</th><th>Shows it is done</th><th class="n">Hours</th><th>After</th></tr></thead>
+    <tbody>
+      <tr><td>AN1</td><td>He is drawn where he is, whatever the frame times</td><td><code>sprint-hitch</code> root lag at most 8 cm (492), off screen 0% (31)</td><td class="n">2</td><td></td></tr>
+      <tr><td>AN2</td><td>No damping under the gait: blends only at declared switches</td><td>Sprint swing within nine tenths of before; no blends in a steady gait; Snappiness of vehicles and stances held</td><td class="n">3</td><td>AN1</td></tr>
+      <tr><td>AN3</td><td>Turning: the head leads, the body is not left behind</td><td>Heading off travel at most 25 degrees (92); 90% in 0.1 to 0.4 s</td><td class="n">3</td><td>AN2</td></tr>
+      <tr><td>AN4</td><td>Getting up through the ground</td><td><code>knockdown</code>, <code>run-roll</code> penetration at most 1 cm (27, 12)</td><td class="n">2</td><td></td></tr>
+      <tr><td>AN5</td><td>The probe sees hands and what they hold; loose animals</td><td>New checks <code>hand_off_cm</code>, <code>prop_gap_cm</code> with unit tests</td><td class="n">4</td><td></td></tr>
+      <tr><td>AN15</td><td>The camera frames him by rule: lead, stance, a cap</td><td>Out of centre at most 3% everywhere; an occlusion measure added</td><td class="n">4</td><td></td></tr>
+      <tr><td>AN16</td><td>Hooves on the ground</td><td>Hoof slide at most 3 cm, sink at most 1.5 cm (6.5)</td><td class="n">4</td><td></td></tr>
+      <tr><td>AN10</td><td>One pose type, in layers, nothing drawn differently</td><td>The comparison shows no check moved; told goldens unchanged</td><td class="n">8</td><td>batch 1</td></tr>
+      <tr><td>AN6</td><td>The stride from distance, and a run that is a run</td><td>Gait realism at least 90 in walk, run, sprint (92, 55, 79)</td><td class="n">6</td><td>AN10</td></tr>
+      <tr><td>AN7</td><td>Feet planted</td><td>Slide at most 2 cm a step and 5% of the ground (35 to 80 cm, 38 to 51%)</td><td class="n">8</td><td>AN6</td></tr>
+      <tr><td>AN8</td><td>Lean from acceleration, and into the turn</td><td>Lean drawn 0.4 to 1.3 of the lean needed (0)</td><td class="n">3</td><td>AN10</td></tr>
+      <tr><td>AN9</td><td>The body's weight in the stride</td><td>Pelvis bob in band: walk 2.5 to 5.5 cm (1.8), sprint 4 to 10 (18)</td><td class="n">3</td><td>AN7</td></tr>
+      <tr><td>AN14</td><td>Arms that belong to the gait</td><td>Arm swing and elbows in band in every gait</td><td class="n">3</td><td>AN6</td></tr>
+      <tr><td>AN11</td><td>A table of transitions</td><td>Every pose transition eased and shaped, none slower than the reference by a fifth</td><td class="n">4</td><td>AN10</td></tr>
+      <tr><td>AN12</td><td>A jump with a crouch and a landing</td><td>A dip of 5 cm or more before take-off within 4 frames of the key</td><td class="n">3</td><td>AN10</td></tr>
+      <tr><td>AN13</td><td>Actions as key poses in files</td><td>Planted feet slide at most 3 cm; weight over the feet</td><td class="n">6</td><td>AN7, AN11</td></tr>
+      <tr><td>AN17</td><td>Getting on the bike</td><td>No forearm in the trunk; hands on the bars within 2 cm</td><td class="n">3</td><td>AN5</td></tr>
+      <tr><td>AN18</td><td>A blow turns the head no further than a neck goes</td><td>Head yaw at most 80 degrees (111)</td><td class="n">2</td><td>AN10</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>First batch, in parallel:</strong> AN1 then AN2 then AN3 (one agent, the same two files); AN4; AN5; AN15; AN16. 22 hours. The whole list is about 71. The full text of every task, with files and bands, is in <code>harness/tasks/animation.md</code>.</p>
+  <h3>Running the harness</h3>
+  <pre>harness/remote.sh animq                      # the whole suite on the build machine, about 7 minutes
+harness/remote.sh animq --batch locomotion   # one batch
+node harness/anim-quality.mjs --compare harness/animq/baselines/93a66e1.json harness/animq/baselines/main.json
+node harness/anim-quality.mjs --selftest     # unit tests of the measuring maths</pre>
+  <p class="note">Limits of this report: the harness cannot yet see whether a hand is on its target (AN5), nor occlusion of the camera (AN15); knee direction is not known from joint positions; the joint limits and several human numbers marked U were not verified against an opened source; the Metal Gear Solid section rests on little documented material.</p>
+</section>
+</div>
+
+<script type="application/json" id="data">{}</script>
+<script>
+(function () {
+  var D = JSON.parse(document.getElementById('data').textContent || '{}');
+  if (!D.headline) return;
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, text) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; return e; }
+  function h(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  function cls(s) { return s === null || s === undefined ? '' : s >= 85 ? 's-good' : s >= 55 ? 's-warn' : 's-bad'; }
+  function num(x) { return x === null || x === undefined ? '–' : String(x); }
+  var A = D.headline[0], B = D.headline[1];
+  document.getElementById('ba').textContent = D.builds[0].hash; document.getElementById('bb').textContent = D.builds[1].hash;
+
+  // summary tiles: overall and the three categories that moved most
+  var tiles = document.getElementById('headlineTiles');
+  var cats = D.categories.slice().sort(function (x, y) { return Math.abs(B[y[0]] - A[y[0]]) - Math.abs(B[x[0]] - A[x[0]]); }).slice(0, 3);
+  [['overall', 'Overall, both builds']].concat(cats).forEach(function (c) {
+    var d = h('div'); d.appendChild(h('span', 'kicker', c[1]));
+    var b = h('b', 'big', A[c[0]] + ' → ' + B[c[0]]); d.appendChild(b);
+    d.appendChild(h('small', '', c[0] === 'overall' ? 'before the merges → main, out of 100' : (B[c[0]] > A[c[0]] ? 'better by ' : 'worse by ') + Math.abs(B[c[0]] - A[c[0]])));
+    tiles.appendChild(d);
+  });
+
+  // dumbbell chart of the headline scores
+  (function () {
+    var rows = D.categories.concat([['overall', 'Overall']]), W = 760, left = 190, right = 40, rh = 30, top = 28, H = top + rows.length * rh + 10;
+    var svg = document.getElementById('dumbbell'); svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('width', W);
+    function x(v) { return left + (W - left - right) * v / 100; }
+    [0, 25, 50, 75, 100].forEach(function (t) { svg.appendChild(el('line', { x1: x(t), x2: x(t), y1: top - 6, y2: H - 8, stroke: 'var(--line)' })); svg.appendChild(el('text', { x: x(t), y: 14, 'text-anchor': 'middle', 'font-size': 11, class: 'soft' }, t)); });
+    rows.forEach(function (r, i) {
+      var y = top + i * rh + rh / 2, a = A[r[0]], b = B[r[0]];
+      svg.appendChild(el('text', { x: left - 12, y: y + 4, 'text-anchor': 'end', 'font-size': 13, 'font-weight': r[0] === 'overall' ? 600 : 400 }, r[1]));
+      svg.appendChild(el('line', { x1: x(a), x2: x(b), y1: y, y2: y, stroke: b >= a ? 'var(--good)' : 'var(--bad)', 'stroke-width': 3 }));
+      svg.appendChild(el('circle', { cx: x(a), cy: y, r: 6, fill: 'var(--panel)', stroke: 'var(--before)', 'stroke-width': 2.5 }));
+      svg.appendChild(el('circle', { cx: x(b), cy: y, r: 6, fill: 'var(--after)' }));
+      var lo = Math.min(a, b), hi = Math.max(a, b);
+      svg.appendChild(el('text', { x: x(lo) - 11, y: y + 4, 'text-anchor': 'end', 'font-size': 12 }, lo === a ? a : b));
+      if (hi !== lo) svg.appendChild(el('text', { x: x(hi) + 11, y: y + 4, 'font-size': 12 }, hi === a ? a : b));
+    });
+  })();
+
+  // the checks that moved
+  function moved(id, list) {
+    var tb = document.querySelector('#' + id + ' tbody');
+    list.slice(0, 12).forEach(function (m) {
+      var tr = h('tr'); var td = h('td'); td.appendChild(h('code', '', m.move)); td.appendChild(document.createTextNode(' ' + m.id.replace(/_/g, ' '))); tr.appendChild(td);
+      tr.appendChild(h('td', 'n ' + cls(m.sa), num(m.a))); tr.appendChild(h('td', 'n ' + cls(m.sb), num(m.b))); tr.appendChild(h('td', '', m.want)); tb.appendChild(tr);
+    });
+  }
+  moved('worse', D.worse); moved('better', D.better);
+
+  // root lag bars
+  (function () {
+    var items = [['sprint-hitch/root_lag_max_cm', 'Sprint, uneven frames'], ['run-hitch/root_lag_max_cm', 'Run, uneven frames'], ['sprint/root_lag_max_cm', 'Sprint, even frames']];
+    var W = 760, left = 190, rh = 34, top = 10, H = top + items.length * rh + 26, max = 500;
+    var svg = document.getElementById('lagchart'); svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('width', W);
+    function x(v) { return left + (W - left - 70) * Math.min(v, max) / max; }
+    [0, 100, 200, 300, 400, 500].forEach(function (t) { svg.appendChild(el('line', { x1: x(t), x2: x(t), y1: top, y2: H - 22, stroke: 'var(--line)' })); svg.appendChild(el('text', { x: x(t), y: H - 6, 'text-anchor': 'middle', 'font-size': 11, class: 'soft' }, t + ' cm')); });
+    items.forEach(function (it, i) {
+      var q = D.quote[it[0]] || [0, 0], y = top + i * rh + 6;
+      svg.appendChild(el('text', { x: left - 12, y: y + 15, 'text-anchor': 'end', 'font-size': 13 }, it[1]));
+      svg.appendChild(el('rect', { x: left, y: y, width: Math.max(1, x(q[1] || 0) - left), height: 20, fill: 'var(--after)' }));
+      svg.appendChild(el('text', { x: x(q[1] || 0) + 8, y: y + 15, 'font-size': 12, 'font-weight': 600 }, Math.round(q[1] || 0) + ' (before: ' + Math.round(q[0] || 0) + ')'));
+    });
+  })();
+
+  // the gaits against people
+  (function () {
+    var tb = document.querySelector('#gait tbody'), ids = [], byId = {};
+    ['walk', 'run', 'sprint'].forEach(function (g) { (D.gait[g] ? D.gait[g].rows : []).forEach(function (r) { if (ids.indexOf(r.id) < 0) ids.push(r.id); (byId[r.id] = byId[r.id] || {})[g] = r; }); });
+    var skip = { penetration_cm: 1, reach_cm: 1, float_max_cm: 1 };
+    ids.filter(function (i) { return !skip[i]; }).forEach(function (id) {
+      var tr = h('tr'), any = byId[id].walk || byId[id].run || byId[id].sprint;
+      tr.appendChild(h('td', '', id.replace(/_/g, ' ')));
+      var want = ['walk', 'run', 'sprint'].map(function (g) { return byId[id][g] ? byId[id][g].want : null; }).filter(Boolean);
+      var same = want.every(function (w) { return w === want[0]; });
+      tr.appendChild(h('td', '', (same ? want[0] : want.join(' / ')) + (any.from !== 'human' ? ' (' + any.from + ')' : '')));
+      ['walk', 'run', 'sprint'].forEach(function (g) { var r = byId[id][g]; tr.appendChild(h('td', 'n ' + (r ? cls(r.sb) : ''), r ? num(r.b) + (r.a !== r.b && r.a !== null ? ' (was ' + r.a + ')' : '') : '–')); });
+      tb.appendChild(tr);
+    });
+  })();
+
+  // pose strips
+  (function () {
+    var box = document.getElementById('strips'), titles = { run: 'W held: 4.2 m/s, drawn as a walk', sprint: 'Sprint: main (green) folds and reaches less than before (slate)', crouch: 'Crouch and stand: a snap before, eased on main', examine: 'Story action: examine' };
+    var bones = [['pelvis', 'chest'], ['chest', 'neck'], ['shoulder_r', 'elbow_r'], ['elbow_r', 'wrist_r'], ['hip_r', 'knee_r'], ['knee_r', 'ankle_r'], ['heel_r', 'toe_r'], ['shoulder_l', 'elbow_l'], ['elbow_l', 'wrist_l'], ['hip_l', 'knee_l'], ['knee_l', 'ankle_l'], ['heel_l', 'toe_l']];
+    Object.keys(titles).forEach(function (id) {
+      var pair = D.strips[id]; if (!pair || !(pair[1] || []).length) return;
+      var n = pair[1].length, cw = 96, W = n * cw + 20, H = 210, fig = h('figure'), wrap = h('div', 'scroll'), svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, width: W, role: 'img', 'aria-label': titles[id] });
+      svg.appendChild(el('line', { x1: 0, x2: W, y1: 190, y2: 190, stroke: 'var(--line)', 'stroke-width': 2 }));
+      [0, 1].forEach(function (which) {
+        (pair[which] || []).forEach(function (p, k) {
+          var ox = 10 + k * cw + cw / 2 - p.pts.pelvis[0], col = which ? 'var(--after)' : 'var(--before)';
+          function X(pt) { return ox + pt[0] * 0.9; } function Y(pt) { return 190 - pt[1] * 0.9; }
+          bones.forEach(function (b, bi) { svg.appendChild(el('line', { x1: X(p.pts[b[0]]), y1: Y(p.pts[b[0]]), x2: X(p.pts[b[1]]), y2: Y(p.pts[b[1]]), stroke: col, 'stroke-width': which ? 2.6 : 1.6, 'stroke-linecap': 'round', opacity: bi >= 7 ? 0.5 : 1 })); });
+          var nk = p.pts.neck, ch = p.pts.chest, dx = nk[0] - ch[0], dy = nk[1] - ch[1], l = Math.hypot(dx, dy) || 1;
+          svg.appendChild(el('circle', { cx: X([nk[0] + dx / l * 11, 0]), cy: Y([0, nk[1] + dy / l * 11]), r: 9, fill: 'none', stroke: col, 'stroke-width': which ? 2.6 : 1.6 }));
+          if (which) svg.appendChild(el('text', { x: 10 + k * cw + cw / 2, y: 206, 'text-anchor': 'middle', 'font-size': 10, class: 'soft' }, p.t.toFixed(2) + ' s'));
+        });
+      });
+      wrap.appendChild(svg); fig.appendChild(wrap); fig.appendChild(h('figcaption', '', titles[id])); box.appendChild(fig);
+    });
+  })();
+
+  // every movement
+  (function () {
+    var t = document.getElementById('moves'), hr = h('tr'); hr.appendChild(h('th', '', 'Movement')); hr.appendChild(h('th', 'n', 'Before')); hr.appendChild(h('th', 'n', 'Main'));
+    D.categories.forEach(function (c) { hr.appendChild(h('th', 'n', c[1].split(' ')[0])); }); t.querySelector('thead').appendChild(hr);
+    D.movements.forEach(function (m) {
+      var tr = h('tr'); tr.appendChild(h('td', '', m.title));
+      tr.appendChild(h('td', 'n ' + cls(m.a && m.a.overall), m.a ? num(m.a.overall) : 'missing'));
+      tr.appendChild(h('td', 'n ' + cls(m.b && m.b.overall), m.b ? num(m.b.overall) : 'missing'));
+      D.categories.forEach(function (c) { var v = m.b ? m.b[c[0]] : null; tr.appendChild(h('td', 'n ' + cls(v), num(v))); });
+      t.querySelector('tbody').appendChild(tr);
+    });
+  })();
+
+  // timeline
+  (function () {
+    var ev = [[1989, 'Prince of Persia: rotoscoping'], [1996, 'Mario 64: movement tuned first'], [1998, 'MGS1: 3,000 keyed motions'], [2001, 'MGS2: optical mocap'], [2005, 'Shadow of the Colossus: procedural layers'], [2008, 'GTA IV: Euphoria · West measures latency'], [2010, 'Uncharted: layered state machines'], [2012, 'Unity Mecanim'], [2014, 'Rosen: 13 poses and curves · Nesky: cameras'], [2015, 'MGSV: 60 fps, parametric blends'], [2016, 'Motion matching · IK Rig'], [2017, 'Inertialization · PFNN'], [2020, 'Learned motion matching'], [2021, 'Holden: half-life springs'], [2023, 'Dead blending'], [2026, 'Inertialization over-smoothing documented']];
+    var W = 900, rh = 22, H = ev.length * rh + 20, svg = document.getElementById('timeline'); svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('width', W);
+    svg.appendChild(el('line', { x1: 70, x2: 70, y1: 8, y2: H - 8, stroke: 'var(--line)', 'stroke-width': 2 }));
+    ev.forEach(function (e, i) { var y = 22 + i * rh; var fits = /Rosen|Holden|West|Nesky/.test(e[1]); svg.appendChild(el('circle', { cx: 70, cy: y - 4, r: 5, fill: fits ? 'var(--after)' : 'var(--panel)', stroke: fits ? 'var(--after)' : 'var(--before)', 'stroke-width': 2 })); svg.appendChild(el('text', { x: 56, y: y, 'text-anchor': 'end', 'font-size': 12, class: 'soft' }, e[0])); svg.appendChild(el('text', { x: 86, y: y, 'font-size': 13 }, e[1])); });
+    svg.appendChild(el('text', { x: 520, y: 20, 'font-size': 12, class: 'soft' }, 'filled: the ideas that fit a game with no clips'));
+  })();
+})();
+</script>
