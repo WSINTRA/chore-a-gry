@@ -80,3 +80,20 @@ leg goes up). It then follows the pin on its own axle (`trailer::follow`), bendi
 to 77 degrees either way; backing it is as awkward as backing a trailer is. Stopped, the handbrake
 (Space) held for a second drops it where it is (its leg goes down); it is not picked up again
 until the tractor has pulled 1.5 m clear. Only the tractor tows.
+
+The tractor feels the trailer: what it gains or loses of its speed in a step is shared with the
+trailer's weight (`trailer::WEIGHT`: 0.35 of the tractor's own empty, 0.8 with its bales on), so
+it is slower to its pace and longer stopping, and flat out it goes as it does alone. A wall
+stops the trailer (`trailer::fouls`: its bed against anything solid standing over 0.3 m), and the
+tractor with it; back off or steer away, or drop it. `farm weight 0` makes it weightless and
+stopped by nothing, as it was before (`farm weight 1` back), to compare the two in play.
+Measured (`cargo test -p chore_core --release towing_numbers -- --ignored --nocapture`):
+
+| | alone | empty trailer | loaded trailer |
+| --- | --- | --- | --- |
+| 0 to 9 m/s | 2.03 s | 2.75 s | 3.67 s |
+| flat out | 10.48 m/s | 10.48 m/s | 10.48 m/s |
+| to a stop off the throttle | 6.2 m | 8.4 m | 11.1 m |
+| to a stop on the brake | 5.5 m | 7.4 m | 9.9 m |
+
+(Before the weight was felt all three columns were the first.)

@@ -98,10 +98,15 @@ fn step(mode: &str, rng: &mut crate::math::Rng) -> f32 {
 /// Plays a script at `at` ("x z": `OPEN`) with the blending on or off, and gives every frame
 /// of it.
 fn play(mode: &str, blend: bool, at: &str, script: &[Seg], people: bool) -> Vec<Frame> {
+    play_as(mode, blend, at, script, people, &[])
+}
+
+/// `play`, with harness commands given first (`eggs genie on`: the script played as the Genie).
+fn play_as(mode: &str, blend: bool, at: &str, script: &[Seg], people: bool, first: &[&str]) -> Vec<Frame> {
     let mut a = App::new();
     a.fixed_step = mode == "fixed";
     let mut rng = crate::math::Rng(0x51f1_5eed);
-    for c in ["dev noheat 1", "dev god 1", "time 11", if blend { "blend 1" } else { "blend 0" }] {
+    for c in ["dev noheat 1", "dev god 1", "time 11", if blend { "blend 1" } else { "blend 0" }].iter().chain(first) {
         a.command(c);
     }
     let (mut out, mut t, mut last_dt) = (vec![], 0.0f32, FIXED_DT);
@@ -267,6 +272,27 @@ fn the_walk_and_the_run_swing_as_far_as_they_did() {
         for k in 0..5 {
             assert!((now[k] - was[k]).abs() < if k == 4 { 0.5 } else { 1.0 }, "{name}: {now:?}, was {was:?} (thigh, shin, upper arm, forearm in degrees; hips in cm)");
         }
+    }
+}
+
+/// EGGS: the Genie's arms hang where a walker's swing (`render/eggs.rs`, `arms`): walking and
+/// at a run his upper arms and forearms move only a few degrees (their drift), where Ladjo's
+/// swing to his stride. The walk under him is Ladjo's own: he is where Ladjo would be, every
+/// frame, and his legs swing as Ladjo's do.
+#[test]
+fn the_genies_arms_hang_where_ladjos_swing() {
+    let ladjo = play("fixed", true, OPEN, PLAIN, false);
+    let genie = play_as("fixed", true, OPEN, PLAIN, false, &["eggs genie on"]);
+    assert_eq!(ladjo.len(), genie.len());
+    for (l, g) in ladjo.iter().zip(&genie) {
+        assert!((l.at - g.at).norm() < 1e-6 && (l.phase - g.phase).abs() < 1e-6, "{} frame {}: the Genie is not where Ladjo would be", l.seg, l.k);
+    }
+    for (name, least) in [("walk", 20.0), ("run", 60.0)] {
+        let (l, g) = (gait(&ladjo, name), gait(&genie, name));
+        eprintln!("{name}: Ladjo {l:?}, the Genie {g:?}");
+        assert!(l[2] > least, "{name}: Ladjo's upper arm swings {:.1} degrees", l[2]);
+        assert!(g[2] < 8.0 && g[3] < 8.0, "{name}: the Genie's upper arm swings {:.1} degrees and his forearm {:.1}", g[2], g[3]);
+        assert!((g[0] - l[0]).abs() < 0.01 && (g[1] - l[1]).abs() < 0.01, "{name}: the legs under him: {g:?}, Ladjo's {l:?}");
     }
 }
 

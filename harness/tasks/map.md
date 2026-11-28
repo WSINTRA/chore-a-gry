@@ -82,7 +82,7 @@ Still wrong, roughly by how much it shows:
   walked. The pier part is done (scenario `front`): the deck is the floor in its footprint
   (`footing`'s `PIER`) for the player, vehicles, bodies and townspeople, closed all round, a ramp
   up from the promenade; a test checks it against the planks drawn. Still: the sands cannot be
-  walked under it (it would need levels one over another, as the Millennium Spire's stair has
+  walked under it (it would need levels one over another, as the Vertical Pier's stair has
   for the player alone, `footing`'s `STAIRS`, and the townspeople have none: the sands under
   the deck would be one more level in `map/src/footing.rs`, and `PIER` a provider that lies
   over them).

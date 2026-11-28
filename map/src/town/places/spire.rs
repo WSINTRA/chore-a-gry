@@ -1,4 +1,4 @@
-//! The Millennium Spire on the Front: the council's landmark for the year 2000, a white tower on
+//! The Vertical Pier on the Front (the place kind and this file keep its first name, `spire`): the council's landmark for the year 2000, a white tower on
 //! the promenade with a stair winding four times round its core to an open look-out at the top,
 //! skirted under its outer edge in perforated steel, teal and gold a turn about, like a
 //! helter-skelter; a café in its foot. (An original stand-in, after the "vertical piers" seaside
@@ -203,7 +203,7 @@ fn spire(g: &mut Gen, cx: f32, cz: f32) {
     let (sx, sz) = at(cx, cz, R_CORE + 0.04, PI);
     g.p.col(0xd8322e).cuboid(v3(sx + 0.04, base + 2.85, sz), v3(0.06, 0.45, 2.6));
     let cafe = F::new(sx + 0.09, sz, 3);
-    g.sign(&cafe, "SPIRE CAFE", 0.0, base + 2.68, 0.0, 0.03, 0xf6f1e2);
+    g.sign(&cafe, "PIER CAFE", 0.0, base + 2.68, 0.0, 0.03, 0xf6f1e2);
     // windows up the core, one each half turn, between the turns of the stair
     for k in 0..TURNS * 2 {
         let a = (k as f32 + 0.5) * PI;
@@ -277,7 +277,7 @@ fn spire(g: &mut Gen, cx: f32, cz: f32) {
     }
     // the council's boards at the stair's foot
     let f = F::new(cx - R_OUT - 2.6, cz + 3.4, 2);
-    g.name_board(&f, "THE MILLENNIUM SPIRE", 0.0, 0.0, 0xf2efe2, 0x2c4a6a);
+    g.name_board(&f, "THE VERTICAL PIER", 0.0, 0.0, 0xf2efe2, 0x2c4a6a);
     let f = F::new(cx - R_OUT - 2.6, cz - 3.6, 2);
     g.name_board(&f, "OPENS NEW YEAR 2000", 0.0, 0.0, 0x2c4a6a, 0xf2d23c);
     // what stops a sight line, and the camera: the core

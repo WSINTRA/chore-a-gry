@@ -6,7 +6,7 @@ The player, the camera, the hour, vehicles and people, fire (`core/src/app/comma
 
 | Command | Meaning |
 | --- | --- |
-| `tp <x> <z> [heading] [y]` | move the player (leaves any car, clears a ragdoll), onto the ground there or the pier's deck; with `y`, onto the highest level built one over another there no higher than `y` (a tread of the Millennium Spire's stair, its look-out) |
+| `tp <x> <z> [heading] [y]` | move the player (leaves any car, clears a ragdoll), onto the ground there or the pier's deck; with `y`, onto the highest level built one over another there no higher than `y` (a tread of the Vertical Pier's stair, its look-out) |
 | `face <heading>` | turn the player. Heading 0 faces +z (south), 1.571 faces +x (east, the sea) |
 | `look <yaw> [pitch]` | aim the normal follow camera |
 | `orbit <deg> <dist> <cam height> <target height>` | camera on a circle round the player: 0 = facing them, 90 = their left side, 180 = behind. `orbit off` to stop |

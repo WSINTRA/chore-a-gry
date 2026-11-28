@@ -12,6 +12,9 @@ pub(crate) struct DevHold {
     pub(crate) god: bool,
     /// No heat is raised, and any there is let go (`Sim::crime`, the step): no police.
     pub(crate) no_heat: bool,
+    /// The police after him cross grass at their road pace, as they did before they were made
+    /// to bog down in it as he does (`sim/cars.rs`): to compare the two in play.
+    pub(crate) cops_fly_grass: bool,
 }
 
 /// The `dev` commands and the `dev_*` snapshot fields (harness/docs/dev.md).
@@ -38,8 +41,11 @@ impl Feature for Dev {
                 }
             }
             "noheat" => s.dev.no_heat = on,
+            // `dev copgrass 0`: the police after him are not slowed by grass (as before); `1`
+            // (the game's way): they bog down in it as he does
+            "copgrass" => s.dev.cops_fly_grass = !on,
             "save" => s.jobs.dirty = true,
-            _ => crate::js::error(&format!("dev: \"{line}\" (dev god|noheat 1|0, dev save)")),
+            _ => crate::js::error(&format!("dev: \"{line}\" (dev god|noheat|copgrass 1|0, dev save)")),
         }
     }
 

@@ -224,7 +224,7 @@ place pub "The Ship Launch" -150,-610
 place green "Bank Top Gardens" -278,-645
 place amusements "Coronation Amusements" 130,-500
 place pier "Skelby Pier" 230,-520
-place spire "The Millennium Spire" 183,-440
+place spire "The Vertical Pier" 183,-440
 place camp "The Green" -40,-40
 place green "Back Green" -34,-156
 place shops "Whinney Garth Shops" -125,40
