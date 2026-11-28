@@ -424,11 +424,9 @@ fn every_asker_stands_where_the_surfaces_put_him_densely() {
 fn every_stack_ends_on_the_land() {
     let w = World::default();
     for who in [Asker::Walker, Asker::Feet, Asker::Climber(&w), Asker::Wheel] {
-        for hint in [Hint::NONE, Hint::on(Level::Upper), Hint::reach(3.0)] {
-            let s = stack(who, hint);
-            assert!(matches!(s.last().map(|p| p.name), Some("land" | "wheels at ground level" | "feet")));
-            assert!(s.iter().all(|p| !p.name.is_empty()));
-        }
+        let s = stack(who);
+        assert!(matches!(s.last().map(|p| p.name), Some("land" | "wheels at ground level" | "feet")));
+        assert!(s.iter().all(|p| !p.name.is_empty()));
     }
 }
 
@@ -558,8 +556,8 @@ fn what_a_footing_costs() {
     rows("wheel's normal, 240 points", &pts[..240], &[("footing", &|x, z| at(x, z, Asker::Wheel, Hint::NONE).normal().y)]);
     rows("climber (no tiles made)", &pts, &[("footing", &|x, z| at(x, z, Asker::Climber(&w), Hint::reach(1e9)).y), ("long way", &|x, z| was::climber(&w, x, z, 1e9).0)]);
     // a frame's worth: 40 vehicles stood and 20 moving (each its height three times and its
-    // normal), 100 people stood and 50 walking drawn (their feet twice), 10 bodies of 8 points,
-    // the player's footing twice
+    // normal, and the kerbs under its four tyres twice), 100 people stood and 50 walking drawn
+    // (their feet twice), 10 bodies of 8 points, the player's footing twice
     let frame = |f: usize, mode: u8| -> f32 {
         let new = mode == 0;
         let mut sum = 0.0;
@@ -573,6 +571,11 @@ fn what_a_footing_costs() {
                 sum += if new { at(x, z, Asker::Wheel, Hint::NONE).y } else { was::road_y(x, z, false, f32::NEG_INFINITY) };
             }
             sum += if new { at(x, z, Asker::Wheel, Hint::NONE).normal().y } else { was::road_normal(x, z, false).y };
+            for _ in 0..2 {
+                for (dx, dz) in [(1.3f32, 0.7f32), (1.3, -0.7), (-1.3, 0.7), (-1.3, -0.7)] {
+                    sum += if new { at(x + dx, z + dz, Asker::Wheel, Hint::NONE).kerb } else { was::kerb(x + dx, z + dz, f32::NEG_INFINITY) };
+                }
+            }
         }
         for h in 0..150 {
             let (mut x, z) = p(100 + h);

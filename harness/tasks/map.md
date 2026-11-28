@@ -82,10 +82,11 @@ Still wrong, roughly by how much it shows:
   walked. The pier part is done (scenario `front`): the deck is the floor in its footprint
   (`footing`'s `PIER`) for the player, vehicles, bodies and townspeople, closed all round, a ramp
   up from the promenade; a test checks it against the planks drawn. Still: the sands cannot be
-  walked under it (it would need levels one over another, as the Millennium Spire's stair has
-  for the player alone, `footing`'s `STAIRS`, and the townspeople have none: the sands under
-  the deck would be one more level in `map/src/footing.rs`, and `PIER` a provider that lies
-  over them).
+  walked under it from the beach. The footing has the level now (whoever is known to be well
+  under the deck stays on the sands and is drawn there: `tp x z h 0.5` sets him down under it,
+  test `people_on_the_pier_are_on_its_deck`); what keeps him out is the railings, solid from
+  the sands up (a `Collider` has a top and no underside: they would be a `world::Keep` that
+  goes by the height of his feet, as a bridge's parapets are, `graph::bridges::parapet_keep`).
 - [ ] **M8 Stand-ins are guesses where the cell is random.** Partly done: park and hedgerow
   trees, the beck's trees and which market stalls are up are now chosen by hash and agree
   (`park_trees`, `hedge_trees`, `beck_trees`, `town::market_stall`), and the stand-ins know

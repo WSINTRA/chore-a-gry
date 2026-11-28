@@ -14,7 +14,7 @@
 //! | provider | what it lays | whose |
 //! | --- | --- | --- |
 //! | `TOPS` | the tops of solid boxes in the tiles made (a wall, a shed, a flat roof, a platform) | the climber |
-//! | `STAIRS` | the levels built one over another (the spire's stair and look-out) | the climber, a body set down from a height |
+//! | `STAIRS` | the levels built one over another (the spire's stair and look-out) | the climber, a walker at a known height (a body set down from one) |
 //! | `DECKS` | a bridge's deck over a road or the railway | a wheel on the upper level, the climber, a walker or feet said to be up on it |
 //! | `PIER` | the pier's deck, but for whoever is known to be under it on the sands | everyone |
 //! | `SEAFRONT` | the Front's promenade and sands as they are drawn | feet (kept) |
@@ -190,7 +190,7 @@ impl Footing<'_> {
 #[inline]
 pub fn at<'w>(x: f32, z: f32, who: Asker<'w>, hint: Hint) -> Footing<'w> {
     let asked = Ask { x, z, who, hint };
-    let s = resolve(stack(who, hint), &asked);
+    let s = resolve(stack(who), &asked);
     Footing { y: s.y + s.kerb, kerb: s.kerb, kind: s.kind, level: s.level, road: s.y, asked }
 }
 
@@ -245,15 +245,14 @@ struct Provider {
     lay: fn(&Ask) -> Option<Lay>,
 }
 
-/// The providers an asker's answer is made from, the topmost first.
+/// The providers an asker's answer is made from, the topmost first. (What the hint says is
+/// each provider's own business: a stair only under one at a known height, a deck only under
+/// one said or found to be up on it, the pier not over one known to be under it.)
 #[inline]
-fn stack(who: Asker, hint: Hint) -> &'static [Provider] {
+fn stack(who: Asker) -> &'static [Provider] {
     match who {
-        Asker::Walker if hint.level == Level::Upper => &[DECKS, PIER, LAND],
-        Asker::Walker if hint.y == f32::NEG_INFINITY => &[PIER, LAND],
-        Asker::Walker => &[STAIRS, PIER, LAND],
-        Asker::Feet if hint.level == Level::Upper => &[DECKS, PIER, FEET_KEPT],
-        Asker::Feet => &[PIER, FEET_KEPT],
+        Asker::Walker => &[STAIRS, DECKS, PIER, LAND],
+        Asker::Feet => &[DECKS, PIER, FEET_KEPT],
         Asker::Climber(_) => &[TOPS, STAIRS, DECKS, PIER, LAND],
         Asker::Wheel => &[DECKS, PIER, WHEELS_KEPT],
     }

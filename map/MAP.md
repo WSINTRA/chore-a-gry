@@ -250,7 +250,10 @@ the greens (`crowd::spots`).
   Tests: `footing::tests::every_asker_stands_where_the_surfaces_put_him` (every asker, sampled
   over every tile the roads reach and closely on the pier, the spire, the bridges and the
   raised sites, against each answer written out the long way; `..._densely` a metre apart,
-  ignored, some minutes; `what_a_footing_costs`, ignored, the cost of a query and of a frame's
+  ignored, some minutes; `the_whole_map_against_another_commit`, ignored: every asker's answers at
+  8.5 million points written out (`FOOTING_DUMP`) or held bit for bit to another commit's
+  (`FOOTING_BASE`) but where `meant` says they were meant to change;
+  `what_a_footing_costs`, ignored, the cost of a query and of a frame's
   worth; `how_the_askers_differ`, ignored, prints where two askers stand at different heights); and the surfaces against what is drawn: `feet_stand_on_the_roads_as_they_are_drawn`
   (feet and wheels, against the triangles drawn), `wheels_stand_on_the_roads_as_they_are_drawn`
   (every road driven along both ways on five lines every half metre, over every level
