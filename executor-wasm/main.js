@@ -1775,6 +1775,8 @@ $('reset').addEventListener('click', (e) => {
 })
 // the day's clock at the rate config.js sets (the harness's starts stopped at the core's rate)
 if (!TEST) test.cmds.push('clock rate ' + CLOCK_MINUTES)
+// ?blend=0 turns the pose blending off (core/src/render/blend.rs), to compare in play
+if (params.get('blend') === '0') test.cmds.push('blend 0')
 // ?story=<scene id> starts that scene once the game is running (for writers)
 if (params.get('story') && params.get('story') !== '0') test.cmds.push('story start ' + params.get('story'))
 if (AUTO) moduleGame.then(() => { input.started = true; $('menu').style.display = 'none'; return moduleGame }).then((main) => main()).catch(() => { /* told above */ })

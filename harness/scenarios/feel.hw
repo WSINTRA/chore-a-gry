@@ -1,0 +1,186 @@
+# How plain movement looks and where the camera has him (render/blend.rs, docs/blend.md), with the game stepping by the wall clock as in play: stood, walking, running, running in a circle, turning sharply, stepping to the side and stopping he is drawn where the simulation has him (within a centimetre) and facing as it does (within a degree), and his head stays in the middle of the screen; then the run from the side and from behind, with the blending on and off, for looking at
+#@ query step=real
+dev noheat 1
+dev god 1
+time 11
+tp 205 -230 0
+look 0 0.28
+wait 1.5
+
+# --- stood, a walk forward and a stop
+snap reset
+wait 1.0
+hold w 4
+wait 1.0
+state walk
+expect drawn_off < 0.01
+expect drawn_turn < 1
+expect screen_edge < 0.3
+
+# --- a run forward and a stop
+tp 205 -230 0
+look 0 0.28
+wait 1.0
+snap reset
+hold w+shift 6
+wait 1.0
+state run
+expect drawn_off < 0.01
+expect drawn_turn < 1
+expect screen_edge < 0.3
+
+# --- running in a circle (the mouse turning the camera, and him after it)
+tp 205 -230 0
+look 0 0.28
+wait 1.0
+snap reset
+key w down
+key shift down
+mouse 50 0
+wait 0.15
+mouse 50 0
+wait 0.15
+mouse 50 0
+wait 0.15
+mouse 50 0
+wait 0.15
+mouse 50 0
+wait 0.15
+mouse 50 0
+wait 0.15
+mouse 50 0
+wait 0.15
+mouse 50 0
+wait 0.15
+mouse 50 0
+wait 0.15
+mouse 50 0
+wait 0.15
+mouse 50 0
+wait 0.15
+mouse 50 0
+wait 0.15
+mouse 50 0
+wait 0.15
+mouse 50 0
+wait 0.15
+mouse 50 0
+wait 0.15
+mouse 50 0
+wait 0.15
+mouse 50 0
+wait 0.15
+mouse 50 0
+wait 0.15
+mouse 50 0
+wait 0.15
+mouse 50 0
+wait 0.15
+key shift up
+key w up
+wait 1.0
+state run-circle
+expect drawn_off < 0.01
+expect drawn_turn < 1
+expect screen_edge < 0.3
+
+# --- running and turning sharply: back the way he came, to his left, on again, and a stop
+tp 205 -230 0
+look 0 0.28
+wait 1.0
+snap reset
+hold w+shift 1.5
+hold s+shift 1.5
+hold a+shift 1.5
+hold w+shift 1.5
+wait 1.0
+state run-turn
+expect drawn_off < 0.01
+expect drawn_turn < 1
+expect screen_edge < 0.3
+
+# --- steps to the side
+snap reset
+hold a 1.5
+hold d 1.5
+wait 1.0
+state side
+expect drawn_off < 0.01
+expect drawn_turn < 1
+expect screen_edge < 0.3
+
+# --- a jump from a run: where he is on the screen
+tp 205 -230 0
+look 0 0.28
+wait 1.0
+snap reset
+key w down
+key shift down
+wait 1.2
+tap space
+wait 1.8
+key shift up
+key w up
+wait 1.0
+state run-jump
+expect screen_edge < 0.45
+
+# --- the run as the follow camera has it, then from the side and from behind in slow motion,
+# with the blending on and then off: they look the same
+tp 205 -230 0
+look 0 0.28
+wait 1.0
+key w down
+key shift down
+wait 1.0
+shot run-follow
+speed 0.25
+orbit 90 4.2 1.0 0.9
+burst run-side 6 0.04
+speed 1
+orbit off
+key shift up
+key w up
+tp 205 -230 0
+look 0 0.28
+wait 1.0
+key w down
+key shift down
+wait 1.0
+speed 0.25
+orbit 180 4.2 1.4 1.0
+burst run-behind 6 0.04
+speed 1
+orbit off
+key shift up
+key w up
+blend 0
+tp 205 -230 0
+look 0 0.28
+wait 1.0
+key w down
+key shift down
+wait 1.0
+shot run-follow-plain
+speed 0.25
+orbit 90 4.2 1.0 0.9
+burst run-side-plain 6 0.04
+speed 1
+orbit off
+key shift up
+key w up
+tp 205 -230 0
+look 0 0.28
+wait 1.0
+key w down
+key shift down
+wait 1.0
+speed 0.25
+orbit 180 4.2 1.4 1.0
+burst run-behind-plain 6 0.04
+speed 1
+orbit off
+key shift up
+key w up
+blend 1
+wait 0.5
