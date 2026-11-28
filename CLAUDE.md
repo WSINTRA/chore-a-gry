@@ -15,7 +15,10 @@ Where things live:
 - The core: everything that is not drawing, with no engine types (vectors are `nalgebra`), in two
   crates of the root workspace.
 - `map/` (`chore_map`): the map, below the simulation and unable to use it (the compiler holds the
-  line): `world.rs`, `town.rs`, `town/graph.rs`, `town/places.rs`; the town is a road network drawn
+  line): `world.rs`, `town.rs`, `town/graph.rs`, `town/places.rs`, `footing.rs` (what anything
+  stands on at a point: ask `footing::at(x, z, who, hint)`, never the ground, the roads or a deck
+  yourself; a new thing to stand on is one more provider there: `map/MAP.md`, "What stands on
+  it"); the town is a road network drawn
   in `map/data/network.txt` and turned into a graph by `roads.rs`, `roads/*.rs`, built tile by tile
   on it by `town/graph.rs`, driven and walked by `core/src/sim/graph.rs`, on the heights and fields
   of the other `map/data/` files read by `plan.rs`; it is judged by the picture

@@ -9,6 +9,7 @@
 //! the turn path to its next edge (clockwise round a roundabout), and gives way at the mouth if
 //! it is on the lesser road or entering a roundabout. People walk the pavements edge by edge
 //! and cross at the junctions.
+use crate::footing::{self, Asker, Hint};
 use super::*;
 use crate::roads::{self, add, dist, left, mul, Class, NodeKind, P};
 use crate::math::{Rng, wrap_angle};
@@ -433,9 +434,9 @@ impl Sim {
         let n = roads::net();
         let (px, pz) = (self.player.x, self.player.z);
         // the sands in front of the promenade keep their strollers
-        if px > 40.0 && self.rngs.peds.chance(0.25) && surface_y(180.0, pz) > 0.05 {
+        if px > 40.0 && self.rngs.peds.chance(0.25) && footing::at(180.0, pz, Asker::Feet, Hint::NONE).y > 0.05 {
             let (x, z) = (self.rngs.peds.range(172.0, 252.0), pz + self.rngs.peds.range(-190.0, 190.0));
-            if surface_y(180.0, z) > 0.05 && (x - px).hypot(z - pz) > if initial { 12.0 } else { 55.0 } {
+            if footing::at(180.0, z, Asker::Feet, Hint::NONE).y > 0.05 && (x - px).hypot(z - pz) > if initial { 12.0 } else { 55.0 } {
                 let i = self.spawn_human(HKind::Ped, x, z);
                 self.humans[i].node = None;
                 self.humans[i].beach = true;

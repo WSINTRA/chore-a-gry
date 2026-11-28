@@ -646,7 +646,7 @@ impl Ground {
                 let (ca, cb) = (net.edges[nd.out[k].0 as usize].class, net.edges[nd.out[(k + 1) % nd.out.len()].0 as usize].class);
                 let (wa, wb) = (ca.verge() + ca.pavement(), cb.verge() + cb.pavement());
                 let paved = (wa > 0.0 || wb > 0.0) && (town || matches!(ca, Class::Estate | Class::Street | Class::Terrace | Class::Main));
-                (wa.max(wb).max(1.6), if paved { crate::world::PAVE_Y } else { -0.01 })
+                (wa.max(wb).max(1.6), if paved { crate::roads::PAVE_Y } else { -0.01 })
             })
             .collect();
         Some(Fan::new([nd.x, nd.z], self.node_mid[ni as usize], rim, ys, PER, corners))
@@ -829,10 +829,10 @@ impl Ground {
                 road = road.max(self.profile(net, e, s));
             } else if d < c.half() + c.verge() {
                 if !matches!(c, Class::Alley | Class::Track | Class::Path) {
-                    road = road.max(self.profile(net, e, s) + if c == Class::Estate { crate::world::PAVE_Y } else { -0.01 });
+                    road = road.max(self.profile(net, e, s) + if c == Class::Estate { crate::roads::PAVE_Y } else { -0.01 });
                 }
             } else if c.pavement() > 0.0 {
-                road = road.max(self.profile(net, e, s) + crate::world::PAVE_Y);
+                road = road.max(self.profile(net, e, s) + crate::roads::PAVE_Y);
             }
         }
         for f in fans.iter().filter(|f| dist(f.c, q) < f.reach) {
@@ -1459,7 +1459,7 @@ fn find_decks(net: &Net, ys: &[Vec<f32>]) -> Vec<Deck> {
 }
 
 /// Keeps a circle on a bridge's deck between its parapets: pushes it back inside and gives the
-/// normal of the parapet it touched (for vehicles on the upper level, `world::level`).
+/// normal of the parapet it touched (for vehicles on the upper level, `footing::Level::Upper`).
 pub fn deck_keep(x: &mut f32, z: &mut f32, r: f32) -> Option<(f32, f32)> {
     let (g, n) = (ground(), net());
     for d in &g.decks {
@@ -1483,7 +1483,7 @@ pub fn deck_keep(x: &mut f32, z: &mut f32, r: f32) -> Option<(f32, f32)> {
 }
 
 /// The deck of a viaduct under a point, if it is on one (see `Ground::viaduct_y`).
-pub fn viaduct_y(x: f32, z: f32) -> Option<f32> {
+pub(crate) fn viaduct_y(x: f32, z: f32) -> Option<f32> {
     let g = ground();
     if g.vbox.is_empty() {
         return None;
@@ -1492,7 +1492,7 @@ pub fn viaduct_y(x: f32, z: f32) -> Option<f32> {
 }
 
 /// The deck under a point, if it is on a bridge: its height (see `Ground::deck_y`).
-pub fn deck_y(x: f32, z: f32) -> Option<f32> {
+pub(crate) fn deck_y(x: f32, z: f32) -> Option<f32> {
     let g = ground();
     if g.decks.is_empty() {
         return None;
@@ -1592,7 +1592,7 @@ pub fn uncache(ci: i32, cj: i32) {
 
 /// Height of the ground at a point: the land, the becks' channels, the beach, and the roads'
 /// graded strips; on a viaduct or a small bridge over a beck, its deck.
-pub fn height(x: f32, z: f32) -> f32 {
+pub(crate) fn height(x: f32, z: f32) -> f32 {
     if let Some(y) = viaduct_y(x, z) {
         return y;
     }
@@ -1605,13 +1605,13 @@ pub fn height(x: f32, z: f32) -> f32 {
 /// The ground at a point as it is graded to the roads (`Ground::graded_as`), before any of it
 /// is let down under them (`Ground::sink`) and not drawn straight between the points of the
 /// lattice: where two roads are laid over one another, the smooth way from the one to the
-/// other (`town::wheel_top`).
-pub fn graded(x: f32, z: f32) -> f32 {
+/// other (`town::graph::wheel_top`).
+pub(crate) fn graded(x: f32, z: f32) -> f32 {
     ground().graded_as(net(), x, z, [x, z])
 }
 
 /// The deck of a small bridge over a beck under a point, if it is on one (see `Ground::span_y`).
-pub fn span_y(x: f32, z: f32) -> Option<f32> {
+pub(crate) fn span_y(x: f32, z: f32) -> Option<f32> {
     let g = ground();
     if g.spans.is_empty() {
         return None;

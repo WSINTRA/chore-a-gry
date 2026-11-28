@@ -2,6 +2,7 @@
 //! shopping trolley in their hands, the busker's guitar (played across him in the market place,
 //! slung on his back when he goes) and his case open on the pavement, and his nod to somebody who
 //! comes close; and the club's scarf on whoever is going to the match at Beck Lane.
+use crate::footing::{self, Asker, Hint};
 use super::*;
 
 /// The townsfolk's things, made once (by part name), and the busker's case on the pavement (by
@@ -46,11 +47,11 @@ const PRAM_WHEELS: [f32; 2] = [PRAM_AT[2] + 0.1, PRAM_AT[2] + 0.85];
 const TROLLEY_WHEELS: f32 = TROLLEY_AT[2] - 0.6;
 
 /// How far what is laid under a point of a figure's space (`x` across, `z` ahead of her feet)
-/// stands above or below what she stands on (`world::surface_y`; a kerb's height or so at most).
+/// stands above or below what she stands on (`footing`'s `Asker::Feet`; a kerb's height or so at most).
 fn under(h: &Human, x: f32, z: f32) -> f32 {
     let (s, c) = h.heading.sin_cos();
-    let feet = h.y.max(crate::world::surface_y(h.x, h.z));
-    (crate::world::surface_y(h.x + x * c + z * s, h.z - x * s + z * c) - feet).clamp(-0.2, 0.2)
+    let feet = h.y.max(footing::at(h.x, h.z, Asker::Feet, Hint::NONE).y);
+    (footing::at(h.x + x * c + z * s, h.z - x * s + z * c, Asker::Feet, Hint::NONE).y - feet).clamp(-0.2, 0.2)
 }
 
 /// How near he must come for the busker to give him a nod, metres, and how long before he nods
@@ -254,7 +255,7 @@ impl Render {
             if !self.folk.cases.contains_key(&h.id) {
                 let node = mesh_node(scene, self.folk_part("case"), true);
                 let (x, z, face) = crate::crowd::busk_case(&st.spot);
-                set(scene, node, v3(x, crate::world::surface_y(x, z), z), rot_y(face));
+                set(scene, node, v3(x, footing::at(x, z, Asker::Feet, Hint::NONE).y, z), rot_y(face));
                 self.folk.cases.insert(h.id, node);
             }
         }

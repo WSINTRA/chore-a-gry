@@ -10,6 +10,7 @@
 //! commentary, faint, and a cheer on a goal) is heard within `RANGE` metres (the page's `garden`
 //! in executor-wasm/main.js, quiet and under dialogue like the busker). The match is on in the
 //! afternoon and the evening, when the garden is busy; in the morning it is shut and empty.
+use crate::footing::{self, Asker, Hint};
 use crate::feature::{Cx, Feature};
 use crate::math::hash;
 use crate::sim::{Look, Sim};
@@ -61,7 +62,7 @@ pub(crate) fn screens() -> &'static Vec<Screen> {
                 let (x, z) = at(p, SCREEN.0, SCREEN.1);
                 // (local -z in the world: the way the site's front looks)
                 let (gx, gz) = at(p, SCREEN.0, SCREEN.1 - 1.0);
-                Screen { x, z, y: crate::world::ground_y(x, z) + SCREEN.2, face: [gx - x, gz - z], pub_name: p.name.clone() }
+                Screen { x, z, y: footing::at(x, z, Asker::Walker, Hint::NONE).y + SCREEN.2, face: [gx - x, gz - z], pub_name: p.name.clone() }
             })
             .collect()
     })

@@ -22,7 +22,7 @@ fn bus_station(g: &mut Gen, c: &F) {
     // follows the ground, which falls a metre along it: its paving 0.2 above the ground, and a
     // kerb round it from the apron up to that (a level slab at the height of its highest corner
     // stood waist-high off the apron at the low end, over people walking at ground level)
-    // (people stand on it at that height: `world::surface_y`, from the same `CONCOURSE`)
+    // (people stand on it at that height: `footing`'s `Asker::Feet`, from the same `CONCOURSE`)
     let ((x0, z0, x1, z1), y) = (CONCOURSE.rect, CONCOURSE.y);
     g.top(c, T_PAVE, x0, z0, x1, z1, y);
     g.gwall(c, T_CONCRETE, (x1, z0), (x0, z0), 0.0, y);

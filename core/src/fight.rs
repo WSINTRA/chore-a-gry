@@ -5,6 +5,7 @@
 //! fights that draw a crowd and then the police, and fair fights for a purse in a ring of
 //! onlookers with a referee's count. `boxing.rs` has the fighter's state, the moves and the
 //! poses. Hooks in `sim.rs` are marked `BOXING HOOK`.
+use crate::footing::{self, Asker, Hint};
 use crate::boxing::{Fighter, Hit, Move, Style, RISE};
 use crate::ragdoll::fall::{self, Fall};
 use crate::crowd::{Act, Spot, Stay};
@@ -1464,7 +1465,7 @@ impl Sim {
             let (sx, sz) = (cx + a.sin() * 15.0, cz + a.cos() * 15.0);
             let i = self.spawn_human(HKind::Ped, sx, sz);
             let h = &mut self.humans[i];
-            h.y = ground_y(sx, sz);
+            h.y = footing::at(sx, sz, Asker::Walker, Hint::NONE).y;
             self.crowd.set_stay(h.id, Some(Stay { cell, idx: u16::MAX, spot: Spot { x, z, face, act: Act::Stand, r: 1.5, when: 15, kit: crate::crowd::Kit::Plain }, to: (x, z), t: 3.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
             self.boxing.watchers.push(Watcher { id: h.id, old: None });
             k += 1;
@@ -1570,7 +1571,7 @@ impl Sim {
         f.name = name;
         let h = &mut self.humans[i];
         h.look = style.spec().look;
-        h.y = ground_y(ox, oz);
+        h.y = footing::at(ox, oz, Asker::Walker, Hint::NONE).y;
         h.heading = (-ux).atan2(-uz);
         self.boxing.set_fighter(h.id, Some(Box::new(f)));
         let opp = h.id;
@@ -1579,7 +1580,7 @@ impl Sim {
         let h = &mut self.humans[j];
         h.look = Look::town(7, 2);
         h.actor = true;
-        h.y = ground_y(rx, rz);
+        h.y = footing::at(rx, rz, Asker::Walker, Hint::NONE).y;
         h.heading = (x - rx).atan2(z - rz);
         let referee = h.id;
         self.watchers_release();
@@ -1609,7 +1610,7 @@ impl Sim {
             let p = &mut self.player;
             p.x = x - vx * 1.4;
             p.z = z - vz * 1.4;
-            p.y = ground_y(p.x, p.z);
+            p.y = footing::at(p.x, p.z, Asker::Walker, Hint::NONE).y;
             p.heading = vx.atan2(vz);
             p.rag = None;
         }
@@ -1636,7 +1637,7 @@ impl Sim {
         h.rag = None;
         h.x = x + ux * 1.4;
         h.z = z + uz * 1.4;
-        h.y = ground_y(h.x, h.z);
+        h.y = footing::at(h.x, h.z, Asker::Walker, Hint::NONE).y;
         h.heading = (-ux).atan2(-uz);
         self.boxing.set_fighter(h.id, Some(Box::new(f)));
     }
@@ -1954,7 +1955,7 @@ impl Sim {
         let i = self.spawn_human(HKind::Ped, x, z);
         let h = &mut self.humans[i];
         h.look = style.spec().look.taller(h.id % 7);
-        h.y = ground_y(x, z);
+        h.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
         h.node = None;
         h.heading = (self.player.x - x).atan2(self.player.z - z);
         self.boxing.set_fighter(h.id, Some(Box::new(Fighter::hostile(style))));
@@ -2039,7 +2040,7 @@ impl Sim {
                 p.board = None;
                 p.x = x;
                 p.z = z + 1.6;
-                p.y = ground_y(p.x, p.z);
+                p.y = footing::at(p.x, p.z, Asker::Walker, Hint::NONE).y;
                 p.heading = PI;
                 self.cam.yaw = PI;
                 if a(0) == "bout" {

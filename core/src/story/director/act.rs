@@ -4,6 +4,7 @@
 //! camera drawing in a little; Space skips it. What it leaves (a fire lit, a bale carried or put
 //! down) is done at its moment, or at once when it is skipped. And the fires lit so kept going
 //! from then on, over the scene's end and a reload (`kept_fires`).
+use crate::footing::{self, Asker, Hint};
 use super::*;
 use crate::gesture::{action_reach, BED, EXAMINE, KINDLE, KINDLE_CATCH, LIFT, LIFT_GRAB, PEER, RISE, SETDOWN, SETDOWN_LET};
 use crate::math::V3;
@@ -161,14 +162,14 @@ impl Director {
                     self.act_gesture(Some(a.g), 0.0);
                 }
             }
-            p.y = ground_y(p.x, p.z);
+            p.y = footing::at(p.x, p.z, Asker::Walker, Hint::NONE).y;
         } else {
             a.t += dt;
             p.speed = 0.0;
             p.heading = a.heading;
             p.x = a.stand.0;
             p.z = a.stand.1;
-            p.y = ground_y(p.x, p.z);
+            p.y = footing::at(p.x, p.z, Asker::Walker, Hint::NONE).y;
             self.act_gesture(Some(a.g), a.t);
             self.act_moments(sim, &mut a, dt);
         }
@@ -254,7 +255,7 @@ impl Director {
                 sim.player.carry = false;
                 let (x, z) = a.at;
                 let id = sim.id();
-                sim.props.push(crate::sim::Prop { id, kind: PropKind::Bale, color: 0, x, y: ground_y(x, z), z, yaw: a.heading, keep: true, ..Default::default() });
+                sim.props.push(crate::sim::Prop { id, kind: PropKind::Bale, color: 0, x, y: footing::at(x, z, Asker::Walker, Hint::NONE).y, z, yaw: a.heading, keep: true, ..Default::default() });
                 if let Some(run) = self.run.as_mut() {
                     run.props.push(id);
                 }

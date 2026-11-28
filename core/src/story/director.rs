@@ -4,6 +4,7 @@
 //! scene's people on their marks and moves them, plays dialogue (subtitles, choices, recorded
 //! takes) and cut-scene timelines (camera shots, moves, poses, gestures, lines, sounds, fades,
 //! titles), and tells the page what to show.
+use crate::footing::{self, Asker, Hint};
 use super::data::*;
 use super::places;
 use crate::jobs::{JobKind, Mode};
@@ -678,7 +679,7 @@ impl Director {
                                         // (the cut frames it: someone knocked down is up off
                                         // the floor, on the mark, for the scene to pose)
                                         h.rag = None;
-                                        h.y = ground_y(x, z);
+                                        h.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
                                         h.vy = 0.0;
                                         h.kx = 0.0;
                                         h.kz = 0.0;
@@ -708,7 +709,7 @@ impl Director {
             Effect::Board(v) => {
                 if let Some(i) = self.vehicle(v).and_then(|vid| sim.car_index(vid)) {
                     let c = &sim.cars[i];
-                    let (id, x, z, h, y) = (c.id, c.x, c.z, c.h, crate::world::road_y(c.x, c.z, c.upper));
+                    let (id, x, z, h, y) = (c.id, c.x, c.z, c.h, c.footing().y);
                     let p = &mut sim.player;
                     p.car = Some(id);
                     p.board = None;
@@ -955,7 +956,7 @@ impl Director {
                     h.look = look;
                     h.actor = true;
                     h.heading = hd;
-                    h.y = ground_y(x, z);
+                    h.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
                     driver.id = h.id;
                     driver.to = (x, z);
                     driver.speed = 0.0;
@@ -1381,7 +1382,7 @@ fn teleport(sim: &mut Sim, x: f32, z: f32, h: f32) {
     p.board = None;
     p.x = x;
     p.z = z;
-    p.y = ground_y(x, z);
+    p.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
     p.heading = h;
     p.speed = 0.0;
     sim.cam.yaw = h + PI;

@@ -49,6 +49,6 @@ pub mod weather;
 
 /// The map crate's modules, at the paths they had before the split (`crate::town::...` here,
 /// `chore_core::tex::...` in the client).
-pub use chore_map::{coats, docks, gfx, grid, look, math, meshgen, models, roads, sun, tex, town, world};
+pub use chore_map::{coats, docks, footing, gfx, grid, look, math, meshgen, models, roads, sun, tex, town, world};
 
 pub use nalgebra;

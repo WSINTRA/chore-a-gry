@@ -4,6 +4,7 @@
 //! and the back window, with its light spilling out after dark; him not drawn while he is inside;
 //! and the small marker at the foot of its steps once the evening has come in the days before
 //! the fair.
+use crate::footing::{self, Asker, Hint};
 use super::*;
 use crate::varder::{Home, Show, FRONT, HINGE_X, HINGE_Y, KNOB, KNOB_Z, LEAF_BOTTOM, LEAF_T, LEAF_TOP, LEAF_W, PANE_AT, PANE_W, PANE_Z, SILL, WINDOW, WINDOW_SIZE};
 
@@ -185,7 +186,7 @@ impl VarderGfx {
         // the marker, bobbing a little over the foot of the steps
         match show.marker {
             Some((x, z)) => {
-                let y = surface_y(x, z) + 1.5 + 0.06 * (time * 2.2).sin();
+                let y = footing::at(x, z, Asker::Feet, Hint::NONE).y + 1.5 + 0.06 * (time * 2.2).sin();
                 scene.node(b.marker).set_position(v3(x, y, z)).set_visibility(true);
                 scene.node(b.beacon).set_rotation(rot_y(time * 0.8));
             }

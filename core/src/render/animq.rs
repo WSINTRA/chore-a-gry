@@ -8,6 +8,7 @@
 //! numbers, so that nothing is lost to the size of the map), which the harness puts together.
 //! `LAYOUT` names the numbers; the harness reads them by name (`aq.layout` comes with every frame's
 //! first, see `App::animq_snapshot`), so adding one here does not break an older reading.
+use crate::footing::{self, Asker, Hint};
 use super::*;
 use std::fmt::Write;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -91,7 +92,7 @@ fn figure(scene: &Scene, g: &HumanGfx, o: &mut String) {
     }
     for s in soles {
         let w = root.pos + root.rot * (root.scale.component_mul(&s));
-        put(o, &[surface_y(w.x, w.z)]);
+        put(o, &[footing::at(w.x, w.z, Asker::Feet, Hint::NONE).y]);
     }
     put(o, &[if root.visible { 1.0 } else { 0.0 }]);
 }
@@ -152,7 +153,7 @@ impl Render {
             let _ = write!(o, "[{id},");
             put(&mut o, &[car.x, car.z, car.speed()]);
             for h in &t.horse_points.hooves {
-                put(&mut o, &[h.x, h.y, h.z, surface_y(h.x, h.z)]);
+                put(&mut o, &[h.x, h.y, h.z, footing::at(h.x, h.z, Asker::Feet, Hint::NONE).y]);
             }
             o.pop();
             o.push_str("],");

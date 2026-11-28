@@ -16,6 +16,8 @@ LAYERS = [
     ("0 leaf", {"math", "grid", "sun", "json", "js", "(root)", "(map)"}),
     ("1 data and geometry", {"plan", "terrain", "roads", "world", "tex", "meshgen", "models", "gfx", "weather", "face", "look"}),
     ("2 town builders", {"town", "docks"}),
+    # added 2026-11-28 (M23): what stands on the map, over the builders and under the simulation
+    ("2b footing", {"footing"}),
     ("3 simulation", {"sim", "animals", "bus", "crowd", "driven", "fight", "boxing", "gang", "prejudice",
                       "stealth", "strays", "garden", "busker", "radio", "jobs", "ragdoll", "gesture", "fx", "record",
                       # added 2026-11-28 (modules since M19): features and their data

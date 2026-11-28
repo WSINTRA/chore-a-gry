@@ -1,5 +1,6 @@
 //! The follow camera: where it sits behind the player, on foot or driving. Moved out of `sim.rs` as
 //! it was (AGILE.md 10.1).
+use crate::footing::{self, Asker, Hint};
 use super::*;
 
 pub struct Cam {
@@ -42,7 +43,7 @@ impl Sim {
             in_car = true;
             let vf = c.fwd();
             want = 8.5 + c.kind.spec().h * 1.5 + c.speed() * 0.07;
-            target = v3(c.x, road_y(c.x, c.z, c.upper) + 1.5 + c.kind.spec().h * 0.5, c.z);
+            target = v3(c.x, c.footing().y + 1.5 + c.kind.spec().h * 0.5, c.z);
             if cam.idle > 1.2 && vf > 3.0 {
                 cam.yaw = lerp_angle(cam.yaw, c.h, 2.6 * dt);
                 cam.pitch += (0.26 - cam.pitch) * (1.5 * dt).min(1.0);
@@ -57,7 +58,7 @@ impl Sim {
         }
         // STEALTH HOOK: under a roof (the warehouse, `docks.rs`) the camera comes in closer and
         // stays under the ceiling
-        let roof = if in_car { None } else { crate::docks::ceiling(target.x, target.z).map(|c| ground_y(target.x, target.z) + c - 0.35) };
+        let roof = if in_car { None } else { crate::docks::ceiling(target.x, target.z).map(|c| footing::at(target.x, target.z, Asker::Camera, Hint::NONE).y + c - 0.35) };
         if roof.is_some() {
             want = want.min(3.6);
         }
@@ -87,7 +88,7 @@ impl Sim {
                 continue;
             }
             let p = target + dir * t;
-            let gy = ground_y(h.x, h.z);
+            let gy = footing::at(h.x, h.z, Asker::Walker, Hint::NONE).y;
             if (p.x - h.x).hypot(p.z - h.z) < 0.35 + CAM_R && p.y < gy + 1.9 + CAM_R {
                 dist = (t - 0.35 - CAM_R).max(CAM_MIN);
             }
@@ -99,7 +100,7 @@ impl Sim {
             }
         }
         let mut pos = target + dir * dist;
-        let floor = ground_y(pos.x, pos.z) + 0.35;
+        let floor = footing::at(pos.x, pos.z, Asker::Camera, Hint::NONE).y + 0.35;
         if pos.y < floor {
             pos.y = floor;
         }
@@ -121,7 +122,7 @@ fn ground_cast(from: V3, d: V3, max: f32) -> f32 {
     let mut t = STEP;
     while t <= max {
         let q = from + d * t;
-        if q.y < ground_y(q.x, q.z) + clear {
+        if q.y < footing::at(q.x, q.z, Asker::Camera, Hint::NONE).y + clear {
             return (t - STEP).max(0.0);
         }
         t += STEP;

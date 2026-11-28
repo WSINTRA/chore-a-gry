@@ -18,6 +18,7 @@
 //!
 //! Costs: a car well alight is about 40 flame sprites, 150-250 puffs and 30 embers near the
 //! camera (fewer, larger puffs beyond `Tune::lod`); the whole list is capped at `Tune::max`.
+use crate::footing::{self, Asker, Hint};
 use crate::gfx::{Light, LightKind, Scene, Sprite, SpriteKind};
 use crate::math::{hash_n, smooth};
 use crate::math::{V3, v3};
@@ -459,7 +460,7 @@ impl Effects {
         let gy = ground_y(p.x, p.z);
         if p.y - gy < 2.5 && self.scars.len() < 24 {
             let rot = self.r() * 6.28;
-            self.scars.push(Scar { p: v3(p.x, crate::world::surface_y(p.x, p.z), p.z), size: 2.2 * s, age: 0.0, rot });
+            self.scars.push(Scar { p: v3(p.x, footing::at(p.x, p.z, Asker::Feet, Hint::NONE).y, p.z), size: 2.2 * s, age: 0.0, rot });
         }
     }
 
@@ -519,7 +520,7 @@ impl Effects {
         if burnt > 0.0 && d < 400.0 {
             let sp = c.kind.spec();
             let size = sp.len * 0.85 * (0.55 + 0.45 * smooth(burnt, 0.0, 15.0));
-            sprites.push(Sprite { kind: SpriteKind::Scorch, pos: v3(c.x, crate::world::surface_y(c.x, c.z) + 0.03, c.z), axis: V3::zeros(), size, rot: c.h + hash_n(c.id) * 0.6, age: 0.0, seed: hash_n(c.id + 7), color: [0.0, 0.0, 0.0, 0.92], glow: [0.0; 4] });
+            sprites.push(Sprite { kind: SpriteKind::Scorch, pos: v3(c.x, footing::at(c.x, c.z, Asker::Feet, Hint::NONE).y + 0.03, c.z), axis: V3::zeros(), size, rot: c.h + hash_n(c.id) * 0.6, age: 0.0, seed: hash_n(c.id + 7), color: [0.0, 0.0, 0.0, 0.92], glow: [0.0; 4] });
         }
         // emission
         for k in n0..self.fires.len() {

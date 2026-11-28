@@ -1,4 +1,5 @@
 //! Engine-independent game simulation: vehicles, people, police response, weapons.
+use crate::footing::{self, Asker, Hint};
 use crate::math::{V3, v3};
 use crate::ragdoll::{CarSnap, Ragdoll};
 use crate::world::*;
@@ -328,7 +329,7 @@ impl Sim {
         for _ in 0..34 {
             s.spawn_ped(true);
         }
-        s.player.y = ground_y(s.player.x, s.player.z);
+        s.player.y = footing::at(s.player.x, s.player.z, Asker::Walker, Hint::NONE).y;
         s.cam.pos.y += s.player.y;
         s.cam.target.y += s.player.y;
         s.district = district_name(cell_of(s.player.x, s.player.z).0, cell_of(s.player.x, s.player.z).1);
@@ -373,7 +374,7 @@ impl Sim {
         self.player.board = None;
         self.player.x = x;
         self.player.z = z;
-        self.player.y = crate::world::floor_y(x, z);
+        self.player.y = footing::at(x, z, Asker::Body, Hint::NONE).y;
         self.player.heading = h;
         self.cam.yaw = h + std::f32::consts::PI;
         self.world.ensure(x, z, 10_000);
@@ -416,7 +417,7 @@ impl Sim {
             };
             for ps in props {
                 let id = self.id();
-                self.props.push(Prop { id, kind: ps.kind, color: ps.color, x: ps.x, y: ground_y(ps.x, ps.z), z: ps.z, yaw: ps.yaw, ..Default::default() });
+                self.props.push(Prop { id, kind: ps.kind, color: ps.color, x: ps.x, y: footing::at(ps.x, ps.z, Asker::Walker, Hint::NONE).y, z: ps.z, yaw: ps.yaw, ..Default::default() });
             }
             for (x, z, h) in parked {
                 if self.cars.iter().any(|c| (c.x - x).abs() < 5.0 && (c.z - z).abs() < 5.0) {
@@ -640,11 +641,11 @@ impl Sim {
             let c = &self.cars[i];
             let vl = (-c.vx * c.h.cos() + c.vz * c.h.sin()).abs();
             let braking = if c.hb && c.speed() > 6.0 { 0.7 } else { 0.0 };
-            self.skid = if c.is_trap() || (c.is_moto() && c.soft) { 0.0 } else { ((vl - 2.5) / 8.0).clamp(0.0, 1.0).max(braking) * if c.x > BEACH0 && !on_pier(c.x, c.z) { 0.3 } else { 1.0 } };
+            self.skid = if c.is_trap() || (c.is_moto() && c.soft) { 0.0 } else { ((vl - 2.5) / 8.0).clamp(0.0, 1.0).max(braking) * if c.x > BEACH0 && footing::at(c.x, c.z, Asker::Body, Hint::NONE).kind != footing::Kind::Pier { 0.3 } else { 1.0 } };
             let p = &mut self.player;
             p.x = c.x;
             p.z = c.z;
-            p.y = road_y(c.x, c.z, c.upper);
+            p.y = c.footing().y;
             p.vx = c.vx;
             p.vz = c.vz;
             p.heading = c.h;
@@ -655,14 +656,14 @@ impl Sim {
     /// The ragdolls, his and theirs, and the townspeople and police.
     fn step_people(&mut self, dt: f32) {
         self.scream_cd -= dt;
-        let snaps: Vec<CarSnap> = self.cars.iter().map(|c| CarSnap { x: c.x, z: c.z, sh: c.h.sin(), ch: c.h.cos(), off: c.off, rad: c.rad, vx: c.vx, vz: c.vz, top: road_y(c.x, c.z, c.upper) + 0.34 + c.kind.spec().h + 0.5 }).collect();
+        let snaps: Vec<CarSnap> = self.cars.iter().map(|c| CarSnap { x: c.x, z: c.z, sh: c.h.sin(), ch: c.h.cos(), off: c.off, rad: c.rad, vx: c.vx, vz: c.vz, top: c.footing().y + 0.34 + c.kind.spec().h + 0.5 }).collect();
         if let Some(mut rd) = self.player.rag.take() {
             rd.step(&self.world, &snaps, dt);
             let hp = rd.hips();
             let p = &mut self.player;
             p.x = hp.x;
             p.z = hp.z;
-            p.y = floor_y(hp.x, hp.z);
+            p.y = footing::at(hp.x, hp.z, Asker::Body, Hint::NONE).y;
             p.vx = 0.0;
             p.vz = 0.0;
             p.kx = 0.0;
@@ -691,7 +692,7 @@ impl Sim {
                 let hp = rd.hips();
                 h.x = hp.x;
                 h.z = hp.z;
-                h.y = floor_y(hp.x, hp.z);
+                h.y = footing::at(hp.x, hp.z, Asker::Body, Hint::NONE).y;
                 h.kx = 0.0;
                 h.kz = 0.0;
                 h.vy = 0.0;

@@ -1,8 +1,9 @@
 //! Verlet ragdoll: eight points (shoulders, hips, hands, feet) joined by distance constraints.
 //! Used when a character is knocked down or killed, so bodies tumble, slide off cars and settle
 //! against walls instead of playing a canned animation.
+use crate::footing::{self, Asker, Hint};
 use crate::math::{V3, v3};
-use crate::world::{floor_y as ground_y, World};
+use crate::world::World;
 use crate::math::Rng;
 
 pub mod fall;
@@ -74,7 +75,7 @@ impl Ragdoll {
         // it on the first step with nothing taken off their speed, which the integration read as
         // 4 m/s upwards, and a man punched down was flung feet first a metre into the air (P37,
         // the dealer at the horse fair). The whole body is raised, so its proportions hold.
-        let lift = p.iter().map(|q| ground_y(q.x, q.z) + POINT_R - q.y).fold(0.0f32, f32::max);
+        let lift = p.iter().map(|q| footing::at(q.x, q.z, Asker::Body, Hint::NONE).y + POINT_R - q.y).fold(0.0f32, f32::max);
         for q in p.iter_mut() {
             q.y += lift;
         }
@@ -132,7 +133,7 @@ impl Ragdoll {
             f.push.0 += x - x0;
             f.push.1 += z - z0;
         }
-        let gy = ground_y(x, z);
+        let gy = footing::at(x, z, Asker::Body, Hint::NONE).y;
         let pts = f.points(&body, gy);
         let hit = cars.iter().any(|c| {
             c.vx.hypot(c.vz) > 1.0
@@ -191,7 +192,7 @@ impl Ragdoll {
                 }
             }
             for i in 0..8 {
-                let gy = ground_y(self.p[i].x, self.p[i].z) + POINT_R;
+                let gy = footing::at(self.p[i].x, self.p[i].z, Asker::Body, Hint::NONE).y + POINT_R;
                 if self.p[i].y < gy {
                     self.p[i].y = gy;
                 }
@@ -199,7 +200,7 @@ impl Ragdoll {
         }
         let mut energy = 0.0;
         for i in 0..8 {
-            let gy = ground_y(self.p[i].x, self.p[i].z) + POINT_R;
+            let gy = footing::at(self.p[i].x, self.p[i].z, Asker::Body, Hint::NONE).y + POINT_R;
             if self.p[i].y <= gy + 0.002 {
                 // ground friction and a little bounce loss
                 self.prev[i].x = self.p[i].x - (self.p[i].x - self.prev[i].x) * 0.82;

@@ -83,7 +83,8 @@ mod works;
 pub use far::{far_cell, far_ground_graph, skyline_cells, FarCell, BLOB_LEAF, BLOB_PINE};
 #[cfg(any(test, feature = "testkit"))]
 pub use far::skyline_of;
-pub use graph::{drawn_road_y, map_json, road_top, verge_horses, wheel_top, ROAD_SKIN};
+pub use graph::{map_json, verge_horses, ROAD_SKIN};
+pub(crate) use graph::{drawn_top, road_top, wheel_top};
 pub use graph::{flocks_near, graze_ok, hard_ground, hedge_view, GRAZE_CLEAR, GRAZE_HARD};
 pub use signs::{fingerpost_arms, fingerpost_at, miles, plates_at, town_signs};
 pub use water::outfall_at;
@@ -94,7 +95,9 @@ pub use furniture::{SIGNAL_LENS, SIGNAL_LENS_OUT};
 pub use crate::roads::sites::STADIUM_HALF;
 /// What each kind of named place is (`places::KINDS`).
 pub(crate) use places::place_kind;
-pub(crate) use places::{spire_keep, spire_level};
+pub(crate) use places::spire_level;
+pub use places::{pier_z, PIER_END, PIER_HEAD, PIER_Y};
+pub(crate) use places::{pier_deck, PIER_LANDING_HALF};
 use places::{At, Bays, SiteKit};
 
 impl F {
@@ -1786,7 +1789,7 @@ pub fn hedge_trees(ci: i32, cj: i32) -> Vec<(usize, f32, f32)> {
 }
 
 fn new_gen(ci: i32, cj: i32, kind: CellKind) -> Gen {
-    Gen { p: Parts::default(), c: Cell { horses: vec![], sheep: vec![], coursing: vec![], props: vec![], colliders: vec![], parked: vec![], pickups: vec![], kind, obbs: vec![], screens: vec![], spill: 0.0 }, rng: Rng(hash(ci, cj, 1)), ci, cj, lift: 0.0, trees: vec![], site: None }
+    Gen { p: Parts::default(), c: Cell { horses: vec![], sheep: vec![], coursing: vec![], props: vec![], colliders: vec![], parked: vec![], pickups: vec![], kind, obbs: vec![], screens: vec![], keeps: vec![], spill: 0.0 }, rng: Rng(hash(ci, cj, 1)), ci, cj, lift: 0.0, trees: vec![], site: None }
 }
 
 pub fn gen_cell(ci: i32, cj: i32) -> (Cell, Parts) {
@@ -1802,7 +1805,7 @@ fn gen_beach(g: &mut Gen, ci: i32, cj: i32, cz: f32) {
     // sea wall railings with gaps for the steps down to the sand
     // (the pier stands where `network.txt` puts "Skelby Pier", on whichever tile of the Front
     // that is; the railing opens for it)
-    let pz = crate::world::pier_z().filter(|z| *z >= z0 && *z < z0 + CELL);
+    let pz = pier_z().filter(|z| *z >= z0 && *z < z0 + CELL);
     let pier = pz.is_some();
     let mut gaps: Vec<(f32, f32)> = vec![(17.0, 23.0), (57.0, 63.0)];
     if let Some(z) = pz {

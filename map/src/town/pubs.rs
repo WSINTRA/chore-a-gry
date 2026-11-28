@@ -366,7 +366,7 @@ pub(super) fn pub_cell(g: &mut Gen, c: &F, name: &str) {
     beer_garden(g, c, has_screen(name));
     // the bowling green and its pavilion: a square of mown turf in a low hedge
     g.top(c, T_GRASS, -30.0, 2.0, 30.0, 30.0, 0.12);
-    // (stood on at its own height: `world::surface_y`, from the same `BOWLING_GREEN`)
+    // (stood on at its own height: `footing`'s `Asker::Feet`, from the same `BOWLING_GREEN`)
     let ((x0, z0, x1, z1), y) = (crate::roads::sites::BOWLING_GREEN.rect, crate::roads::sites::BOWLING_GREEN.y);
     g.top(c, T_FIELD, x0, z0, x1, z1, y);
     g.gbox_lines(c, 0x3b2f22, -25.6, 5.4, 7.6, 27.6, 0.5, 0.15);

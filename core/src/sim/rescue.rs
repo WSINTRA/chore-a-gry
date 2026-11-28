@@ -33,9 +33,9 @@ impl Sim {
                 p.vy = p.vy.max(0.0);
             }
         }
-        // a vehicle stands on the ground or on a bridge's deck (`world::road_y`): only the level
+        // a vehicle stands on the ground or on a bridge's deck (`footing`'s `Asker::Wheel`): only the level
         // can be wrong, up on a deck that is not there
-        for c in self.cars.iter_mut().filter(|c| c.upper && crate::roads::ground::deck_y(c.x, c.z).is_none()) {
+        for c in self.cars.iter_mut().filter(|c| c.upper && footing::at(c.x, c.z, Asker::Wheel, Hint::on(footing::Level::Upper)).level == footing::Level::Ground) {
             found.push((format!("car {} (on a deck that is not there)", c.id), c.x, c.z, 0.0));
             c.upper = false;
         }

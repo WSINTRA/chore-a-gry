@@ -8,6 +8,7 @@
 //!
 //! Work is found at boards: the wagon on the green, and a noticeboard on roughly one block in
 //! eight. Money buys vehicles and upgrades at the wagon; a good name unlocks better work.
+use crate::footing::{self, Asker, Hint};
 use crate::sim::{door_local, gait_rate, seat_local, CarKind, Driver, Fx, Input, Phase, PickKind, Pickup, Prop, Sim, Step};
 use crate::math::lerp_angle;
 use std::f32::consts::PI;
@@ -390,7 +391,7 @@ impl Sim {
             let id = self.id();
             // it faces the pavement, where whoever reads it stands
             let (x, z) = (b.x + b.face.0 * 0.9, b.z + b.face.1 * 0.9);
-            self.props.push(Prop { id, kind: PropKind::Board, color: 0, x, y: ground_y(x, z), z, yaw: (-b.face.0).atan2(-b.face.1), ..Default::default() });
+            self.props.push(Prop { id, kind: PropKind::Board, color: 0, x, y: footing::at(x, z, Asker::Walker, Hint::NONE).y, z, yaw: (-b.face.0).atan2(-b.face.1), ..Default::default() });
         }
     }
 
@@ -742,7 +743,7 @@ impl Sim {
                     self.player.board = None;
                     self.player.x = x;
                     self.player.z = z;
-                    self.player.y = ground_y(x, z);
+                    self.player.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
                 }
             }
             self.world.ensure(x, z, 10_000);
@@ -882,7 +883,7 @@ impl Sim {
                     let f = (self.cam.target - self.cam.pos).normalize();
                     let r = f.cross(&crate::math::v3(0.0, 1.0, 0.0)).normalize();
                     let u = r.cross(&f);
-                    let p = crate::math::v3(mx, surface_y(mx, mz) + 2.2, mz) - self.cam.pos;
+                    let p = crate::math::v3(mx, footing::at(mx, mz, Asker::Feet, Hint::NONE).y + 2.2, mz) - self.cam.pos;
                     let _ = write!(o, ",\"mk\":[{:.2},{:.2},{:.2}],\"dist\":{:.0}", p.dot(&r), p.dot(&u), p.dot(&f), dist);
                 }
             }

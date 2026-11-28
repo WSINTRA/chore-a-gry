@@ -148,8 +148,8 @@ pub(crate) fn car_frame(c: &Car) -> (V3, UnitQuaternion<f32>) {
     if let Some(r) = c.rest {
         return (v3(c.x, r.y, c.z), rot_y(c.h) * rot_z(r.roll) * rot_x(-r.pitch));
     }
-    let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &crate::world::road_normal(c.x, c.z, c.upper)).unwrap_or_else(UnitQuaternion::identity);
-    (v3(c.x, crate::world::road_y(c.x, c.z, c.upper), c.z), tilt * rot_y(c.h) * rot_z(c.roll))
+    let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &c.footing().normal()).unwrap_or_else(UnitQuaternion::identity);
+    (v3(c.x, c.footing().y, c.z), tilt * rot_y(c.h) * rot_z(c.roll))
 }
 
 /// The model's place under `car_frame`: a quarter turn (its +x ahead), and a wreck that has been

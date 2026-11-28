@@ -1,0 +1,472 @@
+//! What stands at a point stands on: the one question the simulation and the posing ask of the
+//! map about heights, and the one place it is answered.
+//!
+//!     let f = footing::at(x, z, Asker::Feet, Hint::NONE);
+//!     (f.y, f.kind, f.level, f.normal())
+//!
+//! Who asks decides which of the map's surfaces count for him and in what order (`stack`): each
+//! surface is a `Provider`, and a new thing to stand on (a bandstand, a jetty, a fire escape) is
+//! one more provider in the stacks of those who may stand on it, not a new function for callers
+//! to choose. The providers, from the top down:
+//!
+//! | provider | what it lays | whose |
+//! | --- | --- | --- |
+//! | `TOPS` | the tops of solid boxes in the tiles made (a wall, a shed, a flat roof, a platform) | the climber |
+//! | `STAIRS` | the levels built one over another (the spire's stair and look-out) | the climber, a body set down from a height |
+//! | `DECKS` | a bridge's deck over a road or the railway | a wheel on the upper level, the climber, a walker said to be up on it |
+//! | `SEAFRONT` | the Front's promenade, sands and pier as they are drawn | feet (kept) |
+//! | `ROADS` | what the road builders lay: ribbons, junction fans, kerbs, pavements, verges, culverts' decks | feet (kept), wheels (kept), a parked tyre |
+//! | `SITES` | a named place's paving and its raised surfaces (a concourse, a bowling green) | feet |
+//! | `PIER` | the pier's deck, closed all round | bodies, wheels, the climber |
+//! | `LAND` | the ground as graded (with a viaduct's or a beck bridge's deck, which nothing is under) | everyone |
+//!
+//! A provider either covers what is under it there (`Lay::On`: nothing lower counts) or lies
+//! over it (`Lay::Over`: stood on where it is the higher). The answer is the highest of what lies
+//! over the first surface that covers.
+//!
+//! This module is above the town's builders, the roads and the world's tiles, and none of them
+//! asks it anything: they hand it what they lay (`town::road_top`, `wheel_top`, `spire_level`,
+//! `pier_deck`, `World::top_under`, `roads::ground`, `roads::sites`).
+use crate::roads::{ground, Surface};
+use crate::town;
+use crate::world::{self, World, BEACH0, PAVE_Y};
+use nalgebra::Vector3;
+
+/// Who is asking.
+#[derive(Clone, Copy)]
+pub enum Asker<'w> {
+    /// A townsperson, an animal or a thing put down, where the simulation has it: on the land
+    /// (or, said to be on the upper level, `Hint::on`, on a bridge's deck: the player beside the
+    /// vehicle he is getting out of up there). Where it is drawn is `Feet`: the two differ by
+    /// what the roads and the sites lay.
+    Walker,
+    /// The camera, kept over the land.
+    Camera,
+    /// The feet of whoever is drawn, and what people push or drop: the top of what is drawn
+    /// there at ground level.
+    Feet,
+    /// A body that lies or lands where it is: a ragdoll, the player set down. The floor: the
+    /// land, or the pier's deck (set down from a height, `Hint::reach`, the turn of a stair under
+    /// it).
+    Body,
+    /// The player on foot, who climbs: the floor, and the highest of what is built over it in
+    /// the tiles of this world that is no higher than he can reach (`Hint::reach`).
+    Climber(&'w World),
+    /// A vehicle's wheel: the carriageway as it is drawn, every kerb pressed flat, or the deck
+    /// of the bridge it is up on (`Hint::on`, `Hint::was`).
+    Wheel,
+    /// The tyre of a car left at the kerb, stood on the road as it is drawn, kerbs and all
+    /// (`sim/parking.rs`).
+    Parked,
+}
+
+/// Which of the levels at a point, where one is built over another.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Level {
+    /// The one surface there is at ground level (a road, a pavement, a site, the pier's deck).
+    Ground,
+    /// Up on something built over it: a bridge's deck, a turn of a stair, a roof.
+    Upper,
+}
+
+/// Where the asker was, for a point where levels stack.
+#[derive(Clone, Copy, Debug)]
+pub struct Hint {
+    /// The level it was on.
+    pub level: Level,
+    /// The height it was at a moment ago (a vehicle: it stays on the upper level it came in at,
+    /// or comes onto a deck no more than 2 m over it), or the highest it can step to (a
+    /// climber: its feet and a step). Minus infinity: not known.
+    pub y: f32,
+}
+
+impl Hint {
+    /// Nothing known: at ground level.
+    pub const NONE: Hint = Hint { level: Level::Ground, y: f32::NEG_INFINITY };
+    /// On this level, as kept from the step before.
+    pub fn on(level: Level) -> Hint {
+        Hint { level, y: f32::NEG_INFINITY }
+    }
+    /// On this level a moment ago, at this height.
+    pub fn was(level: Level, y: f32) -> Hint {
+        Hint { level, y }
+    }
+    /// Able to stand on anything no higher than this.
+    pub fn reach(y: f32) -> Hint {
+        Hint { level: Level::Ground, y }
+    }
+}
+
+impl From<bool> for Level {
+    /// `true`: the upper level (a vehicle's `upper`).
+    fn from(upper: bool) -> Level {
+        if upper { Level::Upper } else { Level::Ground }
+    }
+}
+
+/// What kind of surface it is. (The land is not yet told apart into grass, sand and water but
+/// on the Front's sands: `roads::ground::water_y` and `world::district` say the rest.)
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Kind {
+    /// The land: grass, earth, a beck's bed, a road that lays nothing of its own.
+    Ground,
+    /// The sands of the Front.
+    Sand,
+    /// What the roads lay, for a wheel: at the carriageway's level whichever band it is on.
+    Road,
+    Carriageway,
+    /// A central reservation or a roundabout's island.
+    Median,
+    Verge,
+    Pavement,
+    /// A named place's paved site.
+    Paving,
+    /// A surface a place lays higher than its paving.
+    Raised,
+    Promenade,
+    Pier,
+    /// A bridge's deck over a road or the railway.
+    Deck,
+    Stair,
+    /// The top of something solid.
+    Top,
+}
+
+/// What is stood on at a point.
+#[derive(Clone, Copy)]
+pub struct Footing<'w> {
+    pub y: f32,
+    pub kind: Kind,
+    pub level: Level,
+    asked: Ask<'w>,
+}
+
+impl Footing<'_> {
+    /// The surface's normal there, for tilting what stands on it: sampled 1.5 m either way on
+    /// the same level. Where the two sides disagree by more than a slope can (a step: the
+    /// harbour's edge, a wall's foot), it is the slope of the side that stays near this height,
+    /// so nothing is stood on its nose over a drop it has not gone down.
+    pub fn normal(&self) -> Vector3<f32> {
+        const E: f32 = 1.5;
+        /// More change in slope than this over 1.5 m is a step, not a slope.
+        const STEP: f32 = 0.5;
+        let Ask { x, z, who, hint } = self.asked;
+        let y = |x: f32, z: f32| at(x, z, who, hint).y;
+        let y0 = self.y;
+        let slope = |lo: f32, hi: f32| {
+            let (a, b) = (y0 - lo, hi - y0);
+            if (a - b).abs() > STEP {
+                if a.abs() < b.abs() { a / E } else { b / E }
+            } else {
+                (a + b) / (2.0 * E)
+            }
+        };
+        let dx = slope(y(x - E, z), y(x + E, z));
+        let dz = slope(y(x, z - E), y(x, z + E));
+        Vector3::new(-dx, 1.0, -dz).normalize()
+    }
+}
+
+/// What `who` stands on at a point. `hint`: where it was, for a point where one level is built
+/// over another (`Hint::NONE` where it cannot be).
+#[inline]
+pub fn at<'w>(x: f32, z: f32, who: Asker<'w>, hint: Hint) -> Footing<'w> {
+    let asked = Ask { x, z, who, hint };
+    let s = resolve(stack(who, hint), &asked);
+    Footing { y: s.y, kind: s.kind, level: s.level, asked }
+}
+
+/// How far east one may go on foot or in a vehicle at a point: the end of the pier on it, else
+/// short of the sea (`world::MAX_X` less `margin`).
+pub fn east_limit(x: f32, z: f32, margin: f32) -> f32 {
+    if town::pier_deck(x.min(town::PIER_END - 0.5), z).is_some() { town::PIER_END - 0.5 } else { world::MAX_X - margin }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The providers
+// ---------------------------------------------------------------------------------------------
+
+#[derive(Clone, Copy)]
+struct Ask<'w> {
+    x: f32,
+    z: f32,
+    who: Asker<'w>,
+    hint: Hint,
+}
+
+#[derive(Clone, Copy)]
+struct Stood {
+    y: f32,
+    kind: Kind,
+    level: Level,
+}
+
+fn stood(y: f32, kind: Kind) -> Stood {
+    Stood { y, kind, level: Level::Ground }
+}
+
+fn up(y: f32, kind: Kind) -> Stood {
+    Stood { y, kind, level: Level::Upper }
+}
+
+/// What a provider lays at a point for the asker.
+enum Lay {
+    /// It is the surface there: nothing under it counts.
+    On(Stood),
+    /// It lies over what is under it, and is stood on where it is the higher.
+    Over(Stood),
+}
+
+/// A surface of the map: what it lays at a point for who asks, if anything.
+struct Provider {
+    #[allow(dead_code)]
+    name: &'static str,
+    lay: fn(&Ask) -> Option<Lay>,
+}
+
+/// The providers an asker's answer is made from, the topmost first.
+#[inline]
+fn stack(who: Asker, hint: Hint) -> &'static [Provider] {
+    match who {
+        Asker::Walker if hint.level == Level::Upper => &[DECKS, LAND],
+        Asker::Walker | Asker::Camera => &[LAND],
+        Asker::Body if hint.y == f32::NEG_INFINITY => &[PIER, LAND],
+        Asker::Body => &[STAIRS, PIER, LAND],
+        Asker::Feet => &[FEET_KEPT],
+        Asker::Climber(_) => &[TOPS, STAIRS, DECKS, PIER, LAND],
+        Asker::Wheel => &[DECKS, WHEELS_KEPT],
+        Asker::Parked => &[ROADS, LAND],
+    }
+}
+
+/// The highest of what lies over the first provider that covers the point.
+#[inline]
+fn resolve(stack: &[Provider], ask: &Ask) -> Stood {
+    let mut over: Option<Stood> = None;
+    for p in stack {
+        match (p.lay)(ask) {
+            None => {}
+            Some(Lay::Over(s)) => {
+                if over.map_or(true, |o| s.y > o.y) {
+                    over = Some(s);
+                }
+            }
+            Some(Lay::On(s)) => {
+                return match over {
+                    Some(o) if o.y > s.y => o,
+                    _ => s,
+                }
+            }
+        }
+    }
+    unreachable!("every stack ends on the land")
+}
+
+/// The ground as graded: the land, the becks' channels, the beach, the roads' strips, and on a
+/// viaduct or a small bridge over a beck its deck (`roads::ground::height`).
+const LAND: Provider = Provider { name: "land", lay: |a| Some(Lay::On(stood(ground::height(a.x, a.z), Kind::Ground))) };
+
+/// The pier's deck (`town::places::pier`), closed all round: its railings stand from the sands
+/// up and nothing goes under it, so inside it there is only the deck.
+const PIER: Provider = Provider { name: "pier", lay: |a| town::pier_deck(a.x, a.z).map(|y| Lay::On(stood(y, Kind::Pier))) };
+
+/// The Front as it is drawn for feet (`town::gen_beach`): the promenade level at the paving's
+/// height, then the sands, or the pier's deck over them.
+const SEAFRONT: Provider = Provider {
+    name: "seafront",
+    lay: |a| {
+        let (z0, z1) = world::front_range();
+        if !(a.x >= 168.0 && a.z > z0 && a.z < z1) {
+            return None;
+        }
+        Some(Lay::On(if a.x < BEACH0 {
+            stood(PAVE_Y, Kind::Promenade)
+        } else if let Some(y) = town::pier_deck(a.x, a.z) {
+            stood(y, Kind::Pier)
+        } else {
+            stood(ground::height(a.x, a.z), Kind::Sand)
+        }))
+    },
+};
+
+/// What the road builders lay (`town::graph`): for feet the top the tile draws on a road's own
+/// bands (the land where a road draws nothing of its own, or under a bridge's span), and off
+/// them a junction corner's paving where it runs on over a site's; for a wheel the same tops
+/// with every kerb pressed flat, never under the floor; for a parked tyre the tops as drawn.
+const ROADS: Provider = Provider {
+    name: "roads",
+    lay: |a| match a.who {
+        Asker::Feet => match town::road_top(a.x, a.z) {
+            (Surface::Off, top) => top.map(|y| Lay::Over(stood(y, Kind::Pavement))),
+            (band, Some(y)) => Some(Lay::On(stood(y, band_kind(band)))),
+            (_, None) => Some(Lay::On(stood(ground::height(a.x, a.z), Kind::Ground))),
+        },
+        Asker::Wheel => town::wheel_top(a.x, a.z).map(|y| Lay::Over(stood(y, Kind::Road))),
+        Asker::Parked => town::drawn_top(a.x, a.z).map(|y| Lay::On(stood(y, Kind::Road))),
+        _ => None,
+    },
+};
+
+fn band_kind(band: Surface) -> Kind {
+    match band {
+        Surface::Off => Kind::Ground,
+        Surface::Carriageway => Kind::Carriageway,
+        Surface::Median => Kind::Median,
+        Surface::Verge => Kind::Verge,
+        Surface::Pavement => Kind::Pavement,
+    }
+}
+
+/// The sites of the named places, off the roads: the highest raised level a site's builder lays
+/// there (`roads::sites::Site::raised`: the bus station's concourse, a pub's bowling green),
+/// else its paving (`PAVE_Y`) if it is paved, over the land.
+const SITES: Provider = Provider {
+    name: "sites",
+    lay: |a| {
+        let rise = site_rise(a.x, a.z);
+        (rise > 0.0).then(|| Lay::On(stood(ground::height(a.x, a.z) + rise, if rise > PAVE_Y { Kind::Raised } else { Kind::Paving })))
+    },
+};
+
+/// How far above the land people stand at a point on a named place's site; 0 off every site.
+fn site_rise(x: f32, z: f32) -> f32 {
+    let mut rise = 0.0f32;
+    for p in crate::roads::net().layout.places.iter().filter(|p| p.half > 0.0) {
+        let (dx, dz) = (x - p.x, z - p.z);
+        // in the site's frame (`roads::spots::local`): x along its front, z into it
+        let (lx, lz) = (dz * p.face[0] - dx * p.face[1], -(dx * p.face[0] + dz * p.face[1]));
+        if lx.abs() >= p.half || lz.abs() >= p.half {
+            continue;
+        }
+        let site = crate::roads::sites::site(&p.kind);
+        if !site.unpaved {
+            rise = rise.max(PAVE_Y);
+        }
+        for r in site.raised {
+            let (x0, z0, x1, z1) = r.rect;
+            if lx > x0 && lx < x1 && lz > z0 && lz < z1 {
+                rise = rise.max(r.y);
+            }
+        }
+    }
+    rise
+}
+
+/// How far under a bridge's deck a vehicle may have been and still come onto it: it comes onto
+/// the upper level from the embankment, at the deck's height, and drives under it from the
+/// road below.
+const DECK_STEP: f32 = 2.0;
+
+/// A bridge's deck over a road or the railway (`roads::ground`, `Deck`). A vehicle on a deck
+/// stays on whichever level it came in on, and anywhere else there is only the ground; the
+/// climber stands on a deck he can reach, as he does on a roof (was: on the road under it,
+/// dropped through the deck when he got out of a car up there).
+const DECKS: Provider = Provider {
+    name: "decks",
+    lay: |a| match a.who {
+        Asker::Wheel => {
+            if a.hint.level == Level::Ground && a.hint.y == f32::NEG_INFINITY {
+                return None;
+            }
+            let deck = ground::deck_y(a.x, a.z)?;
+            (a.hint.level == Level::Upper || a.hint.y > deck - DECK_STEP).then(|| Lay::On(up(deck + town::ROAD_SKIN, Kind::Deck)))
+        }
+        // (beside a vehicle up on a deck, getting in or out of it: `Hint::on`)
+        Asker::Walker if a.hint.level == Level::Upper => ground::deck_y(a.x, a.z).filter(|_| ground::viaduct_y(a.x, a.z).is_none()).map(|deck| Lay::On(up(deck + town::ROAD_SKIN, Kind::Deck))),
+        Asker::Climber(_) => {
+            if a.hint.y == f32::NEG_INFINITY {
+                return None;
+            }
+            let y = ground::deck_y(a.x, a.z)? + town::ROAD_SKIN;
+            // (a viaduct's deck is the ground there, `LAND`'s: nothing is under it; so for the
+            // walker above)
+            (y <= a.hint.y && ground::viaduct_y(a.x, a.z).is_none()).then(|| Lay::Over(up(y, Kind::Deck)))
+        }
+        _ => None,
+    },
+};
+
+/// The levels built one over another: the highest turn of the spire's stair, or its look-out,
+/// that the climber can reach, or that a body is set down on from a height (`Hint::reach`: the
+/// harness's `tp` with a height) (`town::places::spire`).
+const STAIRS: Provider = Provider {
+    name: "stairs",
+    lay: |a| match a.who {
+        Asker::Climber(_) | Asker::Body if a.hint.y != f32::NEG_INFINITY => town::spire_level(a.x, a.z, a.hint.y).map(|y| Lay::Over(up(y, Kind::Stair))),
+        _ => None,
+    },
+};
+
+/// Half the width of what the climber needs under him to stand on a solid top.
+pub const FOOT: f32 = 0.28;
+
+/// The tops of the solid boxes in the tiles made that stand above the ground (a wall, a shed, a
+/// flat roof, the station's platform): the highest within a foot's reach that the climber can
+/// step to.
+const TOPS: Provider = Provider {
+    name: "tops",
+    lay: |a| match a.who {
+        Asker::Climber(world) => world.top_under(a.x, a.z, FOOT, a.hint.y).map(|y| Lay::Over(up(y, Kind::Top))),
+        _ => None,
+    },
+};
+
+/// What a wheel stands on at ground level: `ROADS` over the floor (`PIER`, `LAND`), kept.
+const WHEELS_KEPT: Provider = Provider {
+    name: "wheels at ground level",
+    lay: |a| {
+        thread_local! {
+            static KEPT: Kept = Kept::new();
+        }
+        Some(Lay::On(KEPT.with(|k| k.answer(a, &[ROADS, PIER, LAND]))))
+    },
+};
+
+/// What feet stand on: the Front, the roads, the sites and the land, kept (the people stood
+/// about a place are drawn at the same points every frame).
+const FEET_KEPT: Provider = Provider {
+    name: "feet",
+    lay: |a| {
+        thread_local! {
+            static KEPT: Kept = Kept::new();
+        }
+        Some(Lay::On(KEPT.with(|k| k.answer(a, &[SEAFRONT, ROADS, SITES, LAND]))))
+    },
+};
+
+/// The answers of a stack that goes by the point alone, kept for the last few thousand points
+/// asked: the map does not change, and a vehicle left at the kerb or stood in the traffic asks
+/// for the same points every frame, and one that moves for the same one several times in a
+/// frame. Two answers to a slot, the newer first, so that two points that share one do not turn
+/// each other out every frame.
+struct Kept(std::cell::RefCell<Vec<[(u32, u32, f32, Kind); 2]>>);
+
+impl Kept {
+    const SLOTS: usize = 4096;
+
+    fn new() -> Kept {
+        Kept(std::cell::RefCell::new(vec![[(u32::MAX, u32::MAX, 0.0, Kind::Ground); 2]; Self::SLOTS]))
+    }
+
+    #[inline]
+    fn answer(&self, a: &Ask, stack: &[Provider]) -> Stood {
+        let key = (a.x.to_bits(), a.z.to_bits());
+        let slot = ((key.0.wrapping_mul(0x9e37_79b1) ^ key.1.wrapping_mul(0x85eb_ca6b)).wrapping_mul(0xc2b2_ae35) >> 20) as usize % Self::SLOTS;
+        {
+            let kept = self.0.borrow();
+            for k in &kept[slot] {
+                if (k.0, k.1) == key {
+                    return stood(k.2, k.3);
+                }
+            }
+        }
+        let s = resolve(stack, a);
+        let mut kept = self.0.borrow_mut();
+        kept[slot][1] = kept[slot][0];
+        kept[slot][0] = (key.0, key.1, s.y, s.kind);
+        s
+    }
+}
+
+#[cfg(test)]
+mod tests;

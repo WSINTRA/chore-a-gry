@@ -8,6 +8,7 @@
 //! after a moment steers round them on the pavement (never out into the road) or, left with no
 //! way round for long, turns back (`Sim::give_way`). The player walking or running into her stops
 //! her and rocks the pram on its springs (`Give::rock`), and nothing worse.
+use crate::footing::{self, Asker, Hint};
 use super::*;
 
 /// The radius of a body when people are kept apart (two of them 0.68 m between middles).
@@ -638,7 +639,7 @@ impl crate::feature::Feature for Carrying {
         let w = &mut s.humans[i];
         w.look = Look::Folk(k, 3);
         w.heading = (to.0 - from.0).atan2(to.1 - from.1);
-        w.y = ground_y(from.0, from.1);
+        w.y = footing::at(from.0, from.1, Asker::Walker, Hint::NONE).y;
         w.node = None;
         (w.tx, w.tz) = to;
         self.walker = Some((w.id, to));

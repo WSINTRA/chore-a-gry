@@ -1,5 +1,6 @@
 //! Maps simulation state onto the nodes of a `gfx::Scene`, which each client mirrors into its
 //! engine. Everything that moves is posed here, so both clients animate identically.
+use crate::footing::{self, Asker, Hint};
 use crate::beasts::{animate_dog, animate_hare, animate_horse, animate_sheep, build_horse, build_rig, build_sheep, harness_surfs, rig_surf, DogMood, HorseAnim, HorseGfx, HorsePoints, Rig, RigSurf, SheepAnim, SheepGfx, SheepWhole};
 use crate::animals::CoursePhase;
 use crate::gfx::{Light, LightKind, Mat, Mats};
@@ -10,7 +11,7 @@ use crate::models::{weapon_fore_hand, weapon_geo, windbreak_parts, ELBOW, FOOT, 
 use crate::ragdoll::{self, Ragdoll};
 use crate::sim::*;
 use crate::tex::{tile_m, T_WATER};
-use crate::world::{ground_y, surface_y, PropKind};
+use crate::world::{ground_y, PropKind};
 use crate::gfx::{Mesh, Scene};
 use crate::gesture::Perform;
 pub(crate) use crate::gfx::{Surf, Surfs, H};
@@ -630,10 +631,10 @@ impl Render {
             let end = mesh_node(scene, end, true);
             self.ropes.insert(pr.id, (pieces, end));
         }
-        let y0 = surface_y(pr.x, pr.z);
+        let y0 = footing::at(pr.x, pr.z, Asker::Feet, Hint::NONE).y;
         // (his hand, if he is at this rope and has it)
         let hand = self.player_hands.filter(|(h, held)| *held > 0.0 && (h[1].x - pr.x).hypot(h[1].z - pr.z) < crate::act::ROPE_LEN + 0.6);
-        let pts = crate::act::rope_points((pr.x, pr.z), y0, pr.yaw, hand.map(|h| h.0[1]), hand.map_or(0.0, |h| h.1), surface_y);
+        let pts = crate::act::rope_points((pr.x, pr.z), y0, pr.yaw, hand.map(|h| h.0[1]), hand.map_or(0.0, |h| h.1), |x, z| footing::at(x, z, Asker::Feet, Hint::NONE).y);
         let (pieces, end) = &self.ropes[&pr.id];
         for (k, h) in pieces.iter().enumerate() {
             let (a, b) = (pts[k], pts[k + 1]);
@@ -655,7 +656,7 @@ impl Render {
     /// seen down a street.
     fn build_marker(&mut self, scene: &mut Scene, x: f32, z: f32, r: f32) -> (H, H) {
         let root = pivot(scene);
-        let y0 = surface_y(x, z);
+        let y0 = footing::at(x, z, Asker::Feet, Hint::NONE).y;
         scene.node(root).set_position(v3(x, y0, z));
         let beacon = mesh_node(scene, vec![(self.beacon_surf.clone(), Mat::Glow)], false);
         scene.node(beacon).set_position(v3(0.0, 0.03, 0.0));
@@ -667,7 +668,7 @@ impl Render {
             let pt = |k: usize, rr: f32| {
                 let a = k as f32 / n as f32 * 2.0 * PI;
                 let (px, pz) = (a.sin() * rr, a.cos() * rr);
-                v3(px, surface_y(x + px, z + pz) - y0 + 0.07, pz)
+                v3(px, footing::at(x + px, z + pz, Asker::Feet, Hint::NONE).y - y0 + 0.07, pz)
             };
             for k in 0..n {
                 // every third piece is left out: a broken line reads as paint on the road
@@ -814,7 +815,7 @@ impl Render {
             }
             let (r, _) = pr.kind.size();
             let lift = if pr.state == 0 { 0.0 } else { -r * 0.6 + r * 0.6 * pr.tumble.sin().abs() + 0.02 };
-            let y = if pr.state == 0 { surface_y(pr.x, pr.z) } else { pr.y + lift };
+            let y = if pr.state == 0 { footing::at(pr.x, pr.z, Asker::Feet, Hint::NONE).y } else { pr.y + lift };
             set(scene, self.props[&pr.id], v3(pr.x, y, pr.z), rot_y(pr.yaw) * rot_x(pr.tumble));
             if pr.kind == PropKind::Tether {
                 self.sync_rope(scene, pr);
@@ -853,7 +854,7 @@ impl Render {
                 let (root, beacon) = self.markers[&pk.id];
                 let near = (sim.cam.pos.x - pk.x).hypot(sim.cam.pos.z - pk.z) < MARKER_CLEAR;
                 // (a marker over a vehicle moves with it)
-                scene.node(root).set_position(v3(pk.x, surface_y(pk.x, pk.z), pk.z)).set_visibility(!staged && !near);
+                scene.node(root).set_position(v3(pk.x, footing::at(pk.x, pk.z, Asker::Feet, Hint::NONE).y, pk.z)).set_visibility(!staged && !near);
                 let pulse = 1.0 + 0.07 * (self.time * 3.2).sin();
                 scene.node(beacon).set_rotation(rot_y(self.time * 0.6)).set_scale(v3(pulse, 1.0 + 0.5 * (pulse - 1.0), pulse));
                 continue;
@@ -873,7 +874,7 @@ impl Render {
             }
             let bob = (self.time * 2.5 + pk.id as f32).sin() * 0.15;
             // a board's marker floats over its little roof
-            let y = surface_y(pk.x, pk.z) + if pk.tag == 2 { 2.75 } else if pk.kind == PickKind::Cash { 0.5 } else { 1.1 } + bob;
+            let y = footing::at(pk.x, pk.z, Asker::Feet, Hint::NONE).y + if pk.tag == 2 { 2.75 } else if pk.kind == PickKind::Cash { 0.5 } else { 1.1 } + bob;
             set(scene, self.pickups[&pk.id], v3(pk.x, y, pk.z), rot_y(self.time * 2.0 + pk.id as f32));
             // (the pickups' glowing tokens and the boards' markers are the game's, not the scene's)
             scene.node(self.pickups[&pk.id]).set_visibility(!staged);

@@ -405,7 +405,7 @@ builds and bakes; the user's own Blender (9876) only when they should see the re
 
 ## Coordinates
 
-The land has height: use `ground_y(x, z)` in code; `tp` and `photo` already follow the ground.
+The land has height: in code ask `footing::at(x, z, who, hint)` what something stands on there (`map/MAP.md`, "What stands on it"; `world::ground_y` is the bare land, for builders); `tp` and `photo` already follow the ground.
 `cargo test -p chore_core --release map_overview -- --ignored --nocapture` prints every named
 place with its coordinates and where `place` stands you, and the named roads with their ends.
 `map/MAP.md` describes the map files.

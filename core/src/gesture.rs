@@ -4,6 +4,7 @@
 //! of different heights, and the small movement of somebody standing still. `render.rs` asks
 //! here what the body should do (`body`), poses the figure, then calls `pose_hand` for the
 //! fingers. `face.rs` is the face.
+use crate::footing::{self, Asker, Hint};
 use crate::gfx::{Scene, H};
 use crate::meshgen::Bone;
 use crate::math::{V3, v3};
@@ -1009,12 +1010,12 @@ impl Puppets {
             }
             let h = sim.humans.iter().find(|h| h.id == id)?;
             let up = seat(h.pose).map_or(1.62, |s| s.0 + 0.74);
-            Some([h.x, h.y.max(crate::world::surface_y(h.x, h.z)) + up, h.z])
+            Some([h.x, h.y.max(footing::at(h.x, h.z, Asker::Feet, Hint::NONE).y) + up, h.z])
         };
         // the camera first, so that a look at it finds it where it will be drawn from
         for p in &self.list {
             if let Some((a, dist, up)) = p.cam {
-                let (x, y, z) = if p.id == 0 { (sim.player.x, sim.player.y, sim.player.z) } else { sim.humans.iter().find(|h| h.id == p.id).map_or((0.0, 0.0, 0.0), |h| (h.x, h.y.max(crate::world::surface_y(h.x, h.z)), h.z)) };
+                let (x, y, z) = if p.id == 0 { (sim.player.x, sim.player.y, sim.player.z) } else { sim.humans.iter().find(|h| h.id == p.id).map_or((0.0, 0.0, 0.0), |h| (h.x, h.y.max(footing::at(h.x, h.z, Asker::Feet, Hint::NONE).y), h.z)) };
                 let (x, z) = (x + p.cam_at.0, z + p.cam_at.2);
                 sim.cam.target = crate::math::v3(x, y + up, z);
                 sim.cam.pos = crate::math::v3(x + a.sin() * dist, y + up, z + a.cos() * dist);

@@ -28,7 +28,7 @@ pub(crate) struct Site {
     /// It is moved onto the road furniture it stands on (`layout::snap_spots`).
     pub(crate) snap: Snap,
     /// The surfaces its builder lays on its site higher than the site's paving (`Gen::top`
-    /// over `world::PAVE_Y`), which people stand on (`world::surface_y`): the builder lays each
+    /// over `roads::PAVE_Y`), which people stand on (`footing`'s `Asker::Feet`): the builder lays each
     /// from here, so that the ground stood on is the ground drawn.
     pub(crate) raised: &'static [Raised],
 }

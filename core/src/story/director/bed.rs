@@ -9,6 +9,7 @@
 //! Space skips either. And the varder as the town shows it (`varder_show`): the doors, him
 //! inside, the lamp lit in its windows once the evening has come in the days before the fair,
 //! with a small marker at the foot of the steps (`render/varder.rs`).
+use crate::footing::{self, Asker, Hint};
 use super::*;
 use crate::gesture::{BED, RISE};
 use crate::varder::{self, Home};
@@ -200,7 +201,7 @@ impl Director {
             let (sx, sz) = if g == RISE { h.plan(varder::FOOT_DOWN, 0.0) } else { foot };
             p.x = sx;
             p.z = sz;
-            p.y = ground_y(sx, sz);
+            p.y = footing::at(sx, sz, Asker::Walker, Hint::NONE).y;
             p.vy = 0.0;
             p.heading = if g == RISE { Home::OUT } else { Home::UP };
             p.speed = 0.0;
@@ -264,7 +265,7 @@ impl Director {
                 b.t = 0.0;
             }
         }
-        p.y = ground_y(p.x, p.z);
+        p.y = footing::at(p.x, p.z, Asker::Walker, Hint::NONE).y;
         p.vy = 0.0;
     }
 
@@ -274,7 +275,7 @@ impl Director {
         self.bed.run = None;
         if let Some(h) = varder::home() {
             let (x, z) = h.plan(varder::FOOT_DOWN, 0.0);
-            let (p, y) = (&mut sim.player, ground_y(x, z));
+            let (p, y) = (&mut sim.player, footing::at(x, z, Asker::Walker, Hint::NONE).y);
             (p.x, p.z, p.y, p.heading, p.speed) = (x, z, y, Home::OUT, 0.0);
             sim.cam.yaw = PLAY_YAW;
         }

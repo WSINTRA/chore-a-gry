@@ -14,6 +14,7 @@
 //!   each other and wobbling, wisps of smoke going up it, and him lifted off the ground and
 //!   leaning the way he goes (a pose of its own over the figure's, after it: nothing of the walk
 //!   is changed).
+use crate::footing::{self, Asker, Hint};
 use super::*;
 use crate::eggs::{Drawn, Show};
 use crate::tex::{T_DIAL, T_SOFTTREES, T_TREES};
@@ -266,7 +267,7 @@ impl EggsGfx {
         match (self.bag, bag.is_some() && near) {
             (None, true) => {
                 let h = parts_node(scene, mats, bag_parts(), true);
-                set(scene, h, v3(x, surface_y(x, z), z), rot_y(0.7));
+                set(scene, h, v3(x, footing::at(x, z, Asker::Feet, Hint::NONE).y, z), rot_y(0.7));
                 self.bag = Some((h, (x, z)));
             }
             // (gone, or it has been tucked in against its wall since it was drawn)

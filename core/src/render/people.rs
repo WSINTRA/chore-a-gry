@@ -1,6 +1,7 @@
 //! The people's figures: a character built from its parts and skeleton (v2: the back in four
 //! pieces, the collarbones, the feet), and posed walking, running, seated, getting in and out,
 //! boxing, acting a scene, and as a ragdoll. Moved out of `render.rs` as it was (AGILE.md 10.2).
+use crate::footing::{self, Asker, Hint};
 use super::*;
 
 /// Hips this far under the model's hip point: the figures are longer in the body than the cabins
@@ -621,7 +622,7 @@ pub(super) struct Floor {
 pub(super) fn floor_gait(f: &crate::ragdoll::fall::Fall, left: f32, t: f32) -> Gait {
     let body = f.body(left);
     let (x, z) = f.hips_at(&body);
-    let mut g = Gait::on_foot(x, crate::world::surface_y(x, z), z, f.heading, 0.0, 0.0);
+    let mut g = Gait::on_foot(x, footing::at(x, z, Asker::Feet, Hint::NONE).y, z, f.heading, 0.0, 0.0);
     g.t = t;
     let b = crate::boxing::body_pose(&body);
     g.boxing = Some(b);
@@ -1587,7 +1588,7 @@ impl Render {
                     }
                 }
                 None => {
-                    let mut gait = Gait::on_foot(h.x, h.y.max(surface_y(h.x, h.z)), h.z, h.heading, h.phase, h.speed);
+                    let mut gait = Gait::on_foot(h.x, h.y.max(footing::at(h.x, h.z, Asker::Feet, Hint::NONE).y), h.z, h.heading, h.phase, h.speed);
                     gait.aiming = h.aiming;
                     gait.armed = h.armed && h.kind != HKind::Ped;
                     gait.t = self.time + h.id as f32;
@@ -1656,13 +1657,13 @@ impl Render {
                 }
                 let car = r.car.and_then(|id| sim.cars.iter().find(|c| c.id == id));
                 let g = &mut self.rider.as_mut().unwrap().1;
-                let mut gait = Gait::on_foot(r.x, surface_y(r.x, r.z), r.z, r.heading, r.phase, r.speed);
+                let mut gait = Gait::on_foot(r.x, footing::at(r.x, r.z, Asker::Feet, Hint::NONE).y, r.z, r.heading, r.phase, r.speed);
                 gait.t = self.time + 5.0;
                 gait.near = (r.x - cam.x).hypot(r.z - cam.z) < crate::face::NEAR;
                 match (r.state, car) {
                     (RiderState::Seated, Some(c)) if c.kind != CarKind::Trap => {
-                        let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &crate::world::road_normal(c.x, c.z, c.upper)).unwrap_or_else(UnitQuaternion::identity);
-                        let frame = (v3(c.x, crate::world::road_y(c.x, c.z, c.upper), c.z), tilt * rot_y(c.h) * rot_z(c.roll));
+                        let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &c.footing().normal()).unwrap_or_else(UnitQuaternion::identity);
+                        let frame = (v3(c.x, c.footing().y, c.z), tilt * rot_y(c.h) * rot_z(c.roll));
                         gait = seated_gait(passenger_local(c.kind), None, frame, self.time);
                     }
                     (RiderState::Seated, Some(c)) => {
@@ -1843,7 +1844,7 @@ impl Render {
                 None => {
                     // the camera looks down on the player, so the line of fire drops by its pitch
                     let elev = (0.04 - sim.cam.pitch).clamp(-1.0, 0.6);
-                    let mut gait = Gait::on_foot(p.x, p.y.max(surface_y(p.x, p.z)), p.z, p.heading, p.phase, p.speed);
+                    let mut gait = Gait::on_foot(p.x, p.y.max(footing::at(p.x, p.z, Asker::Feet, Hint::NONE).y), p.z, p.heading, p.phase, p.speed);
                     gait.aiming = p.aim_t > 0.0 && board.is_none() && !carrying;
                     gait.elev = elev;
                     // (a man in the middle of a gesture or sat down has put the gun away; BOXING HOOK:

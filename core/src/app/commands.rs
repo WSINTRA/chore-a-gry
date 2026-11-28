@@ -1,6 +1,7 @@
 //! The shell's own harness commands (`App::command`, `COMMANDS`; harness/docs/game.md and the
 //! others): placing the player and the camera, time, vehicles and people, fire. A feature's
 //! commands go to the feature (`feature::Feature::commands`).
+use crate::footing::{self, Asker, Hint};
 use super::*;
 
 /// Where to stand to look at a named place: on the pavement (or verge) of the road in front of
@@ -468,10 +469,7 @@ fn tp(s: &mut Sim, a: &[f32]) {
     s.player.z = a[1];
     // (on what is there to stand on at ground level, the pier's deck; given a height, on the
     // highest level under it there: a tread of the spire's stair, its look-out)
-    s.player.y = world::floor_y(a[0], a[1]);
-    if let Some(y) = a.get(3).and_then(|y| world::level_under(a[0], a[1], *y)) {
-        s.player.y = s.player.y.max(y);
-    }
+    s.player.y = footing::at(a[0], a[1], Asker::Body, a.get(3).map_or(Hint::NONE, |y| Hint::reach(*y))).y;
     s.player.vy = 0.0;
     s.player.car = None;
     s.player.rag = None;
@@ -576,7 +574,7 @@ fn goto_place(s: &mut Sim, word: &str) {
         s.player.board = None;
         s.player.x = x;
         s.player.z = z;
-        s.player.y = world::ground_y(x, z);
+        s.player.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
         s.player.heading = h;
         s.cam.yaw = h;
         s.world.ensure(x, z, 10_000);
@@ -589,7 +587,7 @@ fn goto_place(s: &mut Sim, word: &str) {
                 let h = (c.spot.x - x).atan2(c.spot.z - z);
                 s.player.x = x;
                 s.player.z = z;
-                s.player.y = world::ground_y(x, z);
+                s.player.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
                 s.player.heading = h;
                 s.cam.yaw = h;
             }

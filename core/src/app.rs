@@ -2,6 +2,7 @@
 //! description, the bridge to the page (input, HUD, audio, saved progress) and the play-test
 //! harness's commands and snapshot. A client makes an `App`, calls `frame` once per displayed
 //! frame, then draws `scene` from `camera()`.
+use crate::footing::{self, Asker, Hint};
 use crate::feature::{Cx, Feature, Page};
 use crate::gfx::{Camera, Scene};
 use crate::sim::{self, Driver, Fx, HKind, Input, Sim};
@@ -204,9 +205,9 @@ impl App {
             car.map_or(0.0, |c| c.speed() * MPH),
             car.map_or(0.0, |c| c.hp),
             car.is_some_and(|c| c.upper),
-            car.map_or(0.0, |c| world::road_y(c.x, c.z, c.upper)),
-            car.map_or(0.0, |c| world::road_normal(c.x, c.z, c.upper).y.clamp(-1.0, 1.0).acos().to_degrees()),
-            car.map_or(0.0, |c| crate::roads::ground::water_y(c.x, c.z).map_or(0.0, |w| (w - world::road_y(c.x, c.z, c.upper)).max(0.0))),
+            car.map_or(0.0, |c| c.footing().y),
+            car.map_or(0.0, |c| c.footing().normal().y.clamp(-1.0, 1.0).acos().to_degrees()),
+            car.map_or(0.0, |c| crate::roads::ground::water_y(c.x, c.z).map_or(0.0, |w| (w - c.footing().y).max(0.0))),
             s.heat.level,
             s.cars.len(),
             s.humans.len(),
@@ -395,7 +396,7 @@ impl App {
         if js::dbg(0) > 0.5 {
             sim.player.x = js::dbg(1);
             sim.player.z = js::dbg(2);
-            sim.player.y = world::ground_y(sim.player.x, sim.player.z);
+            sim.player.y = footing::at(sim.player.x, sim.player.z, Asker::Walker, Hint::NONE).y;
             sim.cam.yaw = js::dbg(3);
             sim.player.heading = js::dbg(3) + std::f32::consts::PI;
             // every cell round the new start is made now, as `Sim::new` does for the usual one,

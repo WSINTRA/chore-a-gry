@@ -28,8 +28,7 @@ pub(crate) const LOAD_R: i32 = 4;
 /// The rings of cells round his own that `World::ensure` makes whatever its budget: out to 160 m
 /// and more, further than the camera is ever behind him.
 pub(crate) const NEAR_R: i32 = 2;
-/// Height of the pavement above the carriageway.
-pub const PAVE_Y: f32 = 0.1;
+pub use crate::roads::PAVE_Y;
 
 /// Where a junction is: a crossing of the lattice, or, on the road graph, node `i` of it.
 pub fn node_pos(i: i32, _j: i32) -> (f32, f32) {
@@ -40,214 +39,12 @@ pub fn node_pos(i: i32, _j: i32) -> (f32, f32) {
 pub fn nearest_node(x: f32, z: f32) -> (i32, i32) {
     (crate::roads::net().nearest_junction(x, z) as i32, 0)
 }
-/// Height of the land: the plan inside the heartland, the procedural hills outside it, and a
-/// smooth mix of the two over the `plan::BLEND` metres inside the plan's edge.
-pub fn terrain(x: f32, z: f32) -> f32 {
-    crate::roads::ground::height(x, z)
-}
-
-/// Ground height at a point: terrain inland, the beach falling into the sea to the east.
+/// Height of the land at a point: the ground as it is graded and drawn (the plan's heights, the
+/// becks cut in, the beach falling into the sea, the roads' strips; on a viaduct or a small
+/// bridge over a beck, its deck). What the builders build on. What stands there stands on what
+/// `footing::at` says, which begins from this.
 pub fn ground_y(x: f32, z: f32) -> f32 {
     crate::roads::ground::height(x, z)
-}
-
-/// Height of what a vehicle runs on: the deck of the bridge it is on when it is on the upper
-/// level (`upper`, see `level`); else, on a road, the carriageway as it is drawn there
-/// (`town::wheel_top`: the tile lays it a skin over the ground, and where roads meet on a slope
-/// the ground is let down as much as 0.6 m under it, `ground::Ground::sink`, so a vehicle stood
-/// on the ground was sunk into the tarmac); else, and wherever the ground stands over the road,
-/// the floor (`floor_y`: the ground, or the pier's deck).
-pub fn road_y(x: f32, z: f32, upper: bool) -> f32 {
-    if upper {
-        if let Some(y) = crate::roads::ground::deck_y(x, z) {
-            return y + crate::town::ROAD_SKIN;
-        }
-    }
-    wheels_y(x, z)
-}
-
-/// `road_y` on the lower level. Kept for the last few thousand points asked: the map does not
-/// change, and a vehicle left at the kerb or stood in the traffic asks for the same points every
-/// frame, and one that moves for the same one several times in a frame.
-fn wheels_y(x: f32, z: f32) -> f32 {
-    const SLOTS: usize = 4096;
-    thread_local! {
-        static KEPT: std::cell::RefCell<Vec<(u32, u32, f32)>> = std::cell::RefCell::new(vec![(u32::MAX, u32::MAX, 0.0); SLOTS]);
-    }
-    let key = (x.to_bits(), z.to_bits());
-    let slot = ((key.0.wrapping_mul(0x9e37_79b1) ^ key.1.wrapping_mul(0x85eb_ca6b)).wrapping_mul(0xc2b2_ae35) >> 20) as usize % SLOTS;
-    if let Some(y) = KEPT.with(|k| Some(k.borrow()[slot]).filter(|k| (k.0, k.1) == key).map(|k| k.2)) {
-        return y;
-    }
-    let floor = floor_y(x, z);
-    let y = crate::town::wheel_top(x, z).map_or(floor, |top| top.max(floor));
-    KEPT.with(|k| k.borrow_mut()[slot] = (key.0, key.1, y));
-    y
-}
-
-/// The same surface's normal (for tilting vehicles).
-pub fn road_normal(x: f32, z: f32, upper: bool) -> Vector3<f32> {
-    normal_of(|x, z| road_y(x, z, upper), x, z)
-}
-
-/// What stands at ground level at a point stands on, in the simulation: the ground, or on the
-/// pier the deck, which is closed all round (its railings stand from the sands up, and nothing
-/// goes under it), so that inside it there is only the deck. The player, a vehicle, a ragdoll
-/// and a body stand on it (`road_y`, `sim/moves.rs` `footing`, `ragdoll.rs`); the townspeople
-/// are drawn on it by `surface_y`. (The levels of the spire's stair, one over another, are
-/// `level_under`'s.)
-pub fn floor_y(x: f32, z: f32) -> f32 {
-    pier_deck(x, z).unwrap_or_else(|| ground_y(x, z))
-}
-
-/// On the pier's deck (not the sands or the sea under it: no wading, no soft sand).
-pub fn on_pier(x: f32, z: f32) -> bool {
-    pier_deck(x, z).is_some()
-}
-
-/// The highest of the levels built one over another at a point that is no higher than `reach`:
-/// the treads of the spire's stair and its top (`town::places::spire`), for the player's
-/// footing. None off them.
-pub fn level_under(x: f32, z: f32, reach: f32) -> Option<f32> {
-    crate::town::spire_level(x, z, reach)
-}
-
-/// How far east one may go on foot or in a vehicle at a point: the end of the pier on it, else
-/// short of the sea (`MAX_X` less `margin`).
-pub fn east_limit(x: f32, z: f32, margin: f32) -> f32 {
-    if on_pier(x.min(PIER_END - 0.5), z) { PIER_END - 0.5 } else { MAX_X - margin }
-}
-
-/// The normal a vehicle at a point takes from a surface, sampled 1.5 m either way. Where the
-/// two sides disagree by more than a slope can (a step: the harbour's edge, a wall's foot), the
-/// vehicle stands on the nearer level, so it takes the slope of the side that stays near its
-/// own height and is never stood on its nose over a drop it has not gone down.
-fn normal_of(y: impl Fn(f32, f32) -> f32, x: f32, z: f32) -> Vector3<f32> {
-    const E: f32 = 1.5;
-    /// More change in slope than this over 1.5 m is a step, not a slope.
-    const STEP: f32 = 0.5;
-    let y0 = y(x, z);
-    let slope = |lo: f32, hi: f32| {
-        let (a, b) = (y0 - lo, hi - y0);
-        if (a - b).abs() > STEP {
-            if a.abs() < b.abs() { a / E } else { b / E }
-        } else {
-            (a + b) / (2.0 * E)
-        }
-    };
-    let dx = slope(y(x - E, z), y(x + E, z));
-    let dz = slope(y(x, z - E), y(x, z + E));
-    Vector3::new(-dx, 1.0, -dz).normalize()
-}
-
-/// Which level a vehicle is on where a road crosses another on a bridge: on a deck it stays on
-/// whichever it came in on (it comes onto the upper one from the embankment, at the deck's
-/// height, and drives under it from the road below); anywhere else there is only the ground.
-/// `was_y`: the height it was at a moment ago.
-pub fn level(x: f32, z: f32, upper: bool, was_y: f32) -> bool {
-    match crate::roads::ground::deck_y(x, z) {
-        Some(deck) => upper || was_y > deck - 2.0,
-        None => false,
-    }
-}
-
-/// The deck of the pier at a point, if the plan has a pier there: a ramp up from the promenade,
-/// then level out over the sands and the sea, wider at the landing by the shore and at the head
-/// (`town::places::pier` builds it to these numbers).
-pub fn pier_deck(x: f32, z: f32) -> Option<f32> {
-    if !(BEACH0..=PIER_END).contains(&x) {
-        return None;
-    }
-    let dz = (z - pier_z()?).abs();
-    (dz < pier_half(x)).then(|| pier_y(x))
-}
-
-/// The pier's deck height `x` along it: up the ramp from the promenade, then level.
-pub(crate) fn pier_y(x: f32) -> f32 {
-    PAVE_Y + (PIER_Y - PAVE_Y) * ((x - BEACH0) / PIER_RAMP).clamp(0.0, 1.0)
-}
-
-/// Half the pier's width `x` along it: the neck, the landing by the shore, the head.
-pub(crate) fn pier_half(x: f32) -> f32 {
-    if x >= PIER_HEAD {
-        PIER_HEAD_HALF
-    } else if (PIER_LANDING.0..PIER_LANDING.1).contains(&x) {
-        PIER_LANDING_HALF
-    } else {
-        PIER_HALF
-    }
-}
-/// Where along the Front the pier stands: the z of "Skelby Pier" (a `pier` place in
-/// `network.txt`).
-pub fn pier_z() -> Option<f32> {
-    static Z: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
-    *Z.get_or_init(|| crate::roads::net().layout.places.iter().find(|p| p.kind == "pier").map(|p| p.z))
-}
-/// The seaward end of the pier, 122 m out from the promenade. (Its railings and seats are kept by
-/// the tile of the sands, which `World`'s look-ups reach from the tile beyond it, not two.)
-pub const PIER_END: f32 = 318.0;
-/// Where the deck widens for the pavilion and the anglers.
-pub const PIER_HEAD: f32 = 280.0;
-/// Half the neck's width: a 9 m deck.
-pub(crate) const PIER_HALF: f32 = 4.5;
-/// Half the head's width.
-pub(crate) const PIER_HEAD_HALF: f32 = 10.5;
-/// The landing at the top of the ramp, over the sands, where the deck widens for the tea room.
-pub(crate) const PIER_LANDING: (f32, f32) = (BEACH0 + PIER_RAMP + 2.0, BEACH0 + PIER_RAMP + 22.0);
-pub(crate) const PIER_LANDING_HALF: f32 = 9.0;
-/// The deck's height over the sea's datum (the sands are at 0, the sea at -0.5).
-pub const PIER_Y: f32 = 3.2;
-/// The ramp up from the promenade: 1 in 9.
-pub(crate) const PIER_RAMP: f32 = 28.0;
-
-/// Height of the walkable surface, where feet and what people push stand: on the roads (their
-/// carriageways, pavements, kerbed verges, junctions' corners) the top the tile draws there
-/// (`town::road_top`, which the road builders' own heights make); off them the sites of the named
-/// places (`site_rise`); the promenade and the pier's deck as they were. Under a bridge's span,
-/// or by a road that draws nothing of its own, the ground.
-pub fn surface_y(x: f32, z: f32) -> f32 {
-    use crate::roads::Surface;
-    let (a, b) = front_range();
-    if x >= 168.0 && z > a && z < b {
-        if x >= 196.0 {
-            return pier_deck(x, z).unwrap_or_else(|| ground_y(x, z));
-        }
-        return PAVE_Y;
-    }
-    let gy = ground_y(x, z);
-    match crate::town::road_top(x, z) {
-        // (a site's paving may run on over a corner's)
-        (Surface::Off, top) => (gy + site_rise(x, z)).max(top.unwrap_or(f32::MIN)),
-        (_, Some(top)) => top,
-        (_, None) => gy,
-    }
-}
-
-/// How far above the land people stand at a point off the roads on a named place's site: on
-/// the highest raised level its builder lays there (`roads::sites::Site::raised`: the bus
-/// station's concourse, a pub's bowling green), else on its paving (`PAVE_Y`) if it is paved;
-/// 0 off every site.
-fn site_rise(x: f32, z: f32) -> f32 {
-    let mut rise = 0.0f32;
-    for p in crate::roads::net().layout.places.iter().filter(|p| p.half > 0.0) {
-        let (dx, dz) = (x - p.x, z - p.z);
-        // in the site's frame (`roads::spots::local`): x along its front, z into it
-        let (lx, lz) = (dz * p.face[0] - dx * p.face[1], -(dx * p.face[0] + dz * p.face[1]));
-        if lx.abs() >= p.half || lz.abs() >= p.half {
-            continue;
-        }
-        let site = crate::roads::sites::site(&p.kind);
-        if !site.unpaved {
-            rise = rise.max(PAVE_Y);
-        }
-        for r in site.raised {
-            let (x0, z0, x1, z1) = r.rect;
-            if lx > x0 && lx < x1 && lz > z0 && lz < z1 {
-                rise = rise.max(r.y);
-            }
-        }
-    }
-    rise
 }
 
 /// On the square of a named place's paved site. `town::graph::site_paving` paves all of it, or
@@ -561,6 +358,20 @@ pub struct CourseSpot {
     pub half: f32,
 }
 
+/// Something solid in a tile that is not a box, and keeps what moves about it in its own way: a
+/// stair that is climbed between its core and its balustrade, solid to everything else.
+#[derive(Clone, Copy)]
+pub struct Keep {
+    /// Its middle and how far from it it reaches.
+    pub x: f32,
+    pub z: f32,
+    pub r: f32,
+    /// Keeps a circle of radius `r` whose feet are at `feet` (minus infinity: whatever does not
+    /// climb) where it may be, and says which way it was pushed, as `World::collide_circle_at`
+    /// does.
+    pub keep: fn(x: &mut f32, z: &mut f32, r: f32, feet: f32) -> Option<(f32, f32)>,
+}
+
 pub struct Cell {
     /// Horses standing or loose in this cell.
     pub horses: Vec<HorseSpot>,
@@ -578,6 +389,9 @@ pub struct Cell {
     /// its underside: a fingerpost's arms, up over the heads of whoever walks under them
     /// (`sim/camera.rs`, `World::cast_sphere`).
     pub screens: Vec<(Obb, f32)>,
+    /// The solid things of it that are not boxes: each keeps a circle where it may be about it
+    /// (the spire's stair, `town::places::spire`). `collide_circle_at`, `blocked`.
+    pub keeps: Vec<Keep>,
     /// How far, in metres, its solid things reach beyond its own square: a collider belongs to
     /// the cell its middle is in (`town/graph.rs`, `keep_own`), so a long yard wall or a house
     /// may stand over the edge, and a search from the neighbour must still find it (`near`).
@@ -597,6 +411,9 @@ impl Cell {
         for o in self.obbs.iter().chain(self.screens.iter().map(|s| &s.0)) {
             let r = o.reach();
             s = s.max(over(o.cx - r, o.cz - r, o.cx + r, o.cz + r));
+        }
+        for k in &self.keeps {
+            s = s.max(over(k.x - k.r, k.z - k.r, k.x + k.r, k.z + k.r));
         }
         self.spill = s;
     }
@@ -714,6 +531,13 @@ impl World {
         self.near_cells(x0, z0, x1, z1).flat_map(|c| c.obbs.iter())
     }
 
+    /// The keeps a circle of radius `r` at the point may touch (copied out: a keep moves the
+    /// point).
+    fn near_keeps(&self, x: f32, z: f32, r: f32) -> impl Iterator<Item = Keep> {
+        let v: Vec<Keep> = self.near_cells(x - r, z - r, x + r, z + r).flat_map(|c| c.keeps.iter()).filter(|k| (x - k.x).abs() < k.r + r && (z - k.z).abs() < k.r + r).copied().collect();
+        v.into_iter()
+    }
+
     /// Pushes circle out of static geometry. Returns the last contact normal.
     pub fn collide_circle(&self, x: &mut f32, z: &mut f32, r: f32) -> Option<(f32, f32)> {
         self.collide_circle_at(x, z, r, f32::NEG_INFINITY)
@@ -724,10 +548,12 @@ impl World {
     /// is not above the ground under it always stops him, as before.)
     pub fn collide_circle_at(&self, x: &mut f32, z: &mut f32, r: f32, feet: f32) -> Option<(f32, f32)> {
         let mut hit = self.collide_circle_boxes(x, z, r, feet);
-        // the spire on the Front: solid from the promenade but at the foot of its stair, and on
-        // the stair kept between its core and its balustrade (`town::places::spire`)
-        if let Some(n) = crate::town::spire_keep(x, z, r, feet) {
-            hit = Some(n);
+        // what is solid but no box (the spire on the Front: solid from the promenade but at the
+        // foot of its stair, and on the stair kept between its core and its balustrade)
+        for k in self.near_keeps(*x, *z, r) {
+            if let Some(n) = (k.keep)(x, z, r, feet) {
+                hit = Some(n);
+            }
         }
         let (sx, sz) = (*x, *z);
         for o in self.near_obbs(sx - r, sz - r, sx + r, sz + r) {
@@ -842,9 +668,9 @@ impl World {
         false
     }
 
-    /// MOVES HOOK (`sim/moves.rs`): the highest top of a solid box within `r` of a point that is
-    /// no higher than `reach` and stands above the ground (a wall, a shed, a flat roof), if any.
-    pub fn top_under(&self, x: f32, z: f32, r: f32, reach: f32) -> Option<f32> {
+    /// The highest top of a solid box within `r` of a point that is no higher than `reach` and
+    /// stands above the ground (a wall, a shed, a flat roof), if any: `footing`'s `TOPS`.
+    pub(crate) fn top_under(&self, x: f32, z: f32, r: f32, reach: f32) -> Option<f32> {
         let mut best: Option<f32> = None;
         for c in self.near(x - r, z - r, x + r, z + r) {
             if x > c.min_x - r && x < c.max_x + r && z > c.min_z - r && z < c.max_z + r && c.h <= reach && best.map_or(true, |b| c.h > b) && c.h > ground_y((c.min_x + c.max_x) * 0.5, (c.min_z + c.max_z) * 0.5) + 0.1 {
@@ -904,7 +730,7 @@ impl World {
     /// Would a circle of radius `r` at the point touch a solid box standing on the ground? (A
     /// walker's feeler: `sim/people.rs`, `Sim::steer_clear`.)
     pub fn blocked(&self, x: f32, z: f32, r: f32) -> bool {
-        if crate::town::spire_keep(&mut x.clone(), &mut z.clone(), r, f32::NEG_INFINITY).is_some() {
+        if self.near_keeps(x, z, r).any(|k| (k.keep)(&mut x.clone(), &mut z.clone(), r, f32::NEG_INFINITY).is_some()) {
             return true;
         }
         for c in self.near(x - r, z - r, x + r, z + r) {

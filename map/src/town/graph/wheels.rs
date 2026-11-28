@@ -1,9 +1,9 @@
 //! What vehicles stand on, against what is drawn: the vehicles' counterpart of
-//! `tests::feet_stand_on_the_roads_as_they_are_drawn` (which also holds `world::road_y` to the
+//! `tests::feet_stand_on_the_roads_as_they_are_drawn` (which also holds `footing`'s `Asker::Wheel` to the
 //! tarmac's own triangles, tile by tile). Here every road is driven along.
+use crate::footing::{self, Asker, Hint};
 use super::*;
 use crate::roads::signals::crossings;
-use crate::world::{floor_y, level, road_normal, road_y};
 
 /// How far a vehicle may stand off the carriageway drawn under it: the deck of a bridge is
 /// taken level across at its centre line's height, and a strip's two triangles part from its
@@ -56,9 +56,9 @@ fn places(v: &[Odd]) -> Vec<(P, usize, f32)> {
 /// A vehicle stands on the carriageway as it is drawn, everywhere a road goes. Every road,
 /// alley and track (not the footpaths) is driven from end to end, both ways, every half metre, along its middle and
 /// four more lines out to 0.3 m short of each kerb (either side of a dual carriageway's
-/// reservation), the level carried as a car carries it (`world::level`). At every point:
+/// reservation), the level carried as a car carries it (`footing::Level`). At every point:
 ///
-/// - the height it stands at (`world::road_y`) is the carriageway's as the tile draws it there
+/// - the height it stands at (`footing`'s `Asker::Wheel`) is the carriageway's as the tile draws it there
 ///   (`road_top`; on a bridge's span over a road or the railway, where the deck is not what is
 ///   stood on from below, the deck's own strip) to `TOL`, wherever what is drawn has no step
 ///   within 20 cm; under paving laid over the carriageway's edge (a corner's, the next road's)
@@ -123,8 +123,8 @@ fn wheels_stand_on_the_roads_as_they_are_drawn() {
                     let (p, d) = ed.at(s);
                     let q = add(p, mul(left(d), o));
                     let prof = gr.profile(n, e, s);
-                    upper = level(q[0], q[1], upper, was.map_or(prof, |w| w.0));
-                    let y = road_y(q[0], q[1], upper);
+                    upper = footing::at(q[0], q[1], Asker::Wheel, Hint::was(upper.into(), was.map_or(prof, |w| w.0))).level == footing::Level::Upper;
+                    let y = footing::at(q[0], q[1], Asker::Wheel, Hint::on(upper.into())).y;
                     points += 1;
                     // the span of a bridge over a road or the railway (all of it, to the corners
                     // of one that crosses skew): the vehicle is up on it, on the deck's strip
@@ -162,7 +162,7 @@ fn wheels_stand_on_the_roads_as_they_are_drawn() {
                         apart.push((off, q, e, o, fwd));
                         continue;
                     }
-                    if span.is_none() && floor_y(q[0], q[1]) > drawn + TOL {
+                    if span.is_none() && footing::at(q[0], q[1], Asker::Body, Hint::NONE).y > drawn + TOL {
                         under_ground.push((off, q, e, o, fwd));
                         continue;
                     }
@@ -185,7 +185,7 @@ fn wheels_stand_on_the_roads_as_they_are_drawn() {
                     // (every 2 m: the slope of what is drawn, taken over the same 3 m each way as
                     // the vehicle's, a kerb in it or not; on a deck the road's own)
                     if i % 4 == 0 {
-                        let lean = road_normal(q[0], q[1], upper).y.clamp(-1.0, 1.0).acos().to_degrees();
+                        let lean = footing::at(q[0], q[1], Asker::Wheel, Hint::on(upper.into())).normal().y.clamp(-1.0, 1.0).acos().to_degrees();
                         let top = |dx: f32, dz: f32| road_top(q[0] + dx, q[1] + dz).1;
                         let slope = match (top(1.5, 0.0), top(-1.5, 0.0), top(0.0, 1.5), top(0.0, -1.5)) {
                             (Some(a), Some(b), Some(c), Some(d)) if span.is_none() => Some(nalgebra::Vector3::new((b - a) / 3.0, 1.0, (d - c) / 3.0).normalize().y.acos().to_degrees()),

@@ -15,9 +15,9 @@
 //! it as injustice and not as bad luck; no slur is ever used in those words. The Gazette's
 //! headlines are the town's voice, in the world, not the game's. Hooks are marked
 //! `PREJUDICE HOOK`.
+use crate::footing::{self, Asker, Hint};
 use crate::sim::{Ai, Driver, Fx, HKind, Look, Phase, Prompt, Sim, Step};
 use crate::math::lerp_angle;
-use crate::world::*;
 use std::fmt::Write as _;
 use crate::grid::cell_of;
 
@@ -208,7 +208,7 @@ impl Sim {
         let h = &mut self.humans[i];
         h.actor = true;
         h.look = Look::Bobby(0);
-        h.y = ground_y(x, z);
+        h.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
         let cop = h.id;
         self.prej.search = Some(Search { stage: SearchStage::Approach, t: 0.0, cop, car: held, at: (px, pz) });
         self.fx.push(Fx::Toast("STOP AND SEARCH. STAND FOR IT, OR WALK ON AND SEE".into()));
@@ -363,7 +363,7 @@ impl Sim {
                     h.actor = true;
                     h.look = Look::town(6, k as u32 % 4);
                     h.heading = s.face;
-                    h.y = ground_y(s.x, s.z);
+                    h.y = footing::at(s.x, s.z, Asker::Walker, Hint::NONE).y;
                     self.prej.keeper = h.id;
                 } else {
                     self.prej.shop = None;
@@ -503,7 +503,7 @@ impl Sim {
             p.board = None;
             p.x = x;
             p.z = z;
-            p.y = ground_y(x, z);
+            p.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
             p.heading = h;
             s.cam.yaw = h + std::f32::consts::PI;
             s.world.ensure(x, z, 10_000);
@@ -600,6 +600,7 @@ impl crate::feature::Feature for Prej {
 
 #[cfg(test)]
 mod tests {
+    use crate::world::ground_y;
     use super::*;
     use crate::sim::Input;
 

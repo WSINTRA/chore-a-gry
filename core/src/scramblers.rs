@@ -12,6 +12,7 @@
 //! `moto::THROW` throws whoever is on a bike off it, the player included (into a ragdoll).
 //! They come on only out of sight (or well off) and go when he is far away (`pops`).
 //! Posed by `render/motos.rs`.
+use crate::footing::{self, Asker, Hint};
 use crate::boxing::Style;
 use crate::look::{CastId, Look};
 use crate::math::{hash, wrap_angle};
@@ -270,7 +271,7 @@ impl Sim {
         p.z = z + h.cos() * 0.9;
         self.world.collide_circle(&mut self.player.x, &mut self.player.z, 0.4);
         let p = &mut self.player;
-        p.y = crate::world::ground_y(p.x, p.z);
+        p.y = footing::at(p.x, p.z, Asker::Walker, Hint::NONE).y;
         p.heading = h;
         p.kx = vx * 0.75;
         p.kz = vz * 0.75;
@@ -309,7 +310,7 @@ impl Sim {
         hm.look = look;
         hm.node = None;
         hm.heading = h;
-        hm.y = crate::world::ground_y(sx, sz);
+        hm.y = footing::at(sx, sz, Asker::Walker, Hint::NONE).y;
         let hid = hm.id;
         if thrown {
             hm.kx = vx * 0.8;
