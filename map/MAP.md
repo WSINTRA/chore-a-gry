@@ -250,8 +250,8 @@ the greens (`crowd::spots`).
   | `Climber(&World)` | the player on foot | the tops of solid boxes he can reach (`World::top_under`: a wall, a roof, the station's platform); the Vertical Pier's stair; a bridge's deck; the pier's deck; the land |
   | `Wheel` | a vehicle's wheel, driven or left where it stands | the deck of the bridge it is up on (`Hint::on`, `Hint::was`); the pier's deck; the roads' tops as drawn, kerbs and all (`town::graph::wheel_top`: the carriageway's level, never under the land, and the kerb on it); the land |
 
-  Each surface is a provider (`TOPS`, `STAIRS`, `DECKS`, `PIER`, `SEAFRONT`, `ROADS`, `SITES`,
-  `LAND`), which either covers what is under it (`Lay::On`) or lies over it and is stood on
+  Each surface is a provider (`TOPS`, `STAIRS`, `DECKS`, `PIER`, `UNDER`, `SEAFRONT`, `ROADS`,
+  `SITES`, `LAND`), which either covers what is under it (`Lay::On`) or lies over it and is stood on
   where it is the higher (`Lay::Over`). The pier's deck is everyone's who is inside its railings
   (people are simulated on it, where they are drawn: they were on the sands 3.2 m under it; test
   `people_on_the_pier_are_on_its_deck`), but for whoever is known to have been well under it
@@ -396,7 +396,17 @@ side with a stone coping and a string course, sodium lamps on its pavements, and
 parapets solid (each bay's parapet in four lengths end to end along the road's edge: one box to
 a bay left a gap at the pier on the outside of a bend, 0.8 m wide where Viaduct Road turns, and
 he walked through the parapet there); where the land comes up under a span it is filled. Nothing generated meets its
-road on the span or passes under it. Skelby Viaduct (`viaduct -1320,-735 -1340,-1030`) carries
+road on the span or passes under it. On foot he walks under its open arches all the same: the
+deck is the ground only to whoever is up on it, and whoever is known to be under it (by the
+height of his feet, `Hint::at`, `Hint::reach`) is on the land there (`footing`'s `UNDER`); the
+boxes that stand up on the deck, its parapets and lamps, have a top and no underside, and are
+over the head of whoever is `world::HEADROOM` (2.25 m) and more under the deck
+(`World::collide_circle_at`: they were walls across every arch from the land up); the piers and
+the bays the land fills stop him as they should. Tests
+`graph::bridges::tests::he_walks_under_the_viaducts_arches` (every open bay walked under, every
+filled one and every small bridge over a beck keeps him out), `he_runs_under_the_viaduct`.
+Nobody walks under a small bridge over a beck: its parapets keep him out, as before, and the
+land under it is not the channel's bed carried through (a metre's step at the Coast Road's). Skelby Viaduct (`viaduct -1320,-735 -1340,-1030`) carries
 Viaduct Road on the trackbed of the closed line north of Skelby Station over Skel Beck at about
 13 m, from Moor Road (where the level crossing was) to the hillside, where it turns west along
 the hill to Raven Howe Road; the town lies below it to the east and the moor rises behind it to

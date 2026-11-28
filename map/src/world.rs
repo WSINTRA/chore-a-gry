@@ -190,6 +190,20 @@ pub fn cell_kind(ci: i32, cj: i32) -> CellKind {
     }
 }
 
+/// How far under a viaduct's deck his feet are who walks under it: his height and the depth of
+/// the deck (`World::collide_circle_at`, `overhead`).
+pub const HEADROOM: f32 = 2.25;
+
+/// A box that stands up on a viaduct's deck (its parapets, its lamps) is over the head of
+/// whoever walks under the viaduct, his feet at `feet`, and not in his way: a box has a top and
+/// no underside, and these were walls across the open arches from the land up. (Not for what
+/// does not climb, at minus infinity: she is up on the deck. Nor the boxes under the deck, its
+/// piers and filled bays. Nor a small bridge over a beck, which nobody walks under: the land
+/// under it is not the channel's bed carried through, and its parapets keep him out as before.)
+fn overhead(cx: f32, cz: f32, top: f32, feet: f32) -> bool {
+    feet.is_finite() && crate::roads::ground::viaduct_y(cx, cz).is_some_and(|deck| top > deck && feet + HEADROOM < deck)
+}
+
 #[derive(Clone, Copy)]
 pub struct Collider {
     pub min_x: f32,
@@ -563,6 +577,9 @@ impl World {
             if o.h <= feet && o.h > ground_y(o.cx, o.cz) + 0.1 {
                 continue;
             }
+            if overhead(o.cx, o.cz, o.h, feet) {
+                continue;
+            }
             // a box whose top is under the ground he stands on (the filled bays at a viaduct's
             // ends and its piers, under its deck) is no wall to him up there: it threw him off
             // over the parapet. Nor to whoever does not climb, who stands on the ground where
@@ -589,6 +606,9 @@ impl World {
                 continue;
             }
             if c.h <= feet && c.h > ground_y((c.min_x + c.max_x) * 0.5, (c.min_z + c.max_z) * 0.5) + 0.1 {
+                continue;
+            }
+            if overhead((c.min_x + c.max_x) * 0.5, (c.min_z + c.max_z) * 0.5, c.h, feet) {
                 continue;
             }
             let qx = x.clamp(c.min_x, c.max_x);

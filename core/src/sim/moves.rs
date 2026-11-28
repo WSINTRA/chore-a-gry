@@ -1510,6 +1510,34 @@ mod tests {
         }
     }
 
+    /// Under Skelby Viaduct. From the field east of it he runs west under its arches and out
+    /// into the field beyond, on the land all the way: never lifted to the deck 11 m over him,
+    /// never put back by the rescue, and drawn where he is. (He was stopped at the line of the
+    /// parapet overhead, a box with no underside.) Where a pier is in his way he is stopped by
+    /// the pier.
+    #[test]
+    fn he_runs_under_the_viaduct() {
+        let land = |x: f32, z: f32| crate::roads::ground::land(x, z);
+        let mut through = 0;
+        for z in [-880.0f32, -889.0, -897.0, -905.0] {
+            let mut s = alone(-1300.0, z);
+            (s.player.heading, s.cam.yaw) = (-PI / 2.0, -PI / 2.0);
+            let deck = footing::at(-1320.0, z, Asker::Walker, Hint::NONE).y;
+            assert!(deck - land(-1320.0, z) > 8.0, "no viaduct over ({}, {z})", -1320.0);
+            for _ in 0..(8.0 * 120.0) as usize {
+                s.humans.clear();
+                s.cars.clear();
+                s.step(&Input { fwd: 1.0, sprint: true, ..Default::default() }, 1.0 / 120.0);
+                let p = &s.player;
+                assert!((p.y - land(p.x, p.z)).abs() < 0.6, "at ({:.1}, {:.1}) he is at {:.2}, the land at {:.2} (the deck at {deck:.2})", p.x, p.z, p.y, land(p.x, p.z));
+                assert_eq!(footing::at(p.x, p.z, Asker::Feet, Hint::at(p.y)).y.max(p.y), p.y.max(land(p.x, p.z)), "drawn off the land at ({:.1}, {:.1})", p.x, p.z);
+            }
+            assert_eq!(s.rescues.count, 0, "{}", s.rescues.last);
+            through += usize::from(s.player.x < -1335.0);
+        }
+        assert!(through >= 2, "he got under the viaduct and out the far side on {through} of 4 lines");
+    }
+
     /// On the pier everyone is where he is drawn, on its deck: the player walks onto it from the
     /// promenade and up its ramp, and a townsperson stood at its head is on the planks (she was
     /// simulated on the sands 3.2 m under them and only drawn up there: whatever went by her

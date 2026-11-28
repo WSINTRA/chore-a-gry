@@ -17,6 +17,7 @@
 //! | `STAIRS` | the levels built one over another (the spire's stair and look-out) | the climber, a walker at a known height (a body set down from one) |
 //! | `DECKS` | a bridge's deck over a road or the railway | a wheel on the upper level, the climber, a walker or feet said to be up on it |
 //! | `PIER` | the pier's deck, but for whoever is known to be under it on the sands | everyone |
+//! | `UNDER` | the land under a viaduct | whoever on foot is known to be under its deck |
 //! | `SEAFRONT` | the Front's promenade and sands as they are drawn | feet (kept) |
 //! | `ROADS` | what the road builders lay: ribbons, junction fans, kerbs, pavements, verges, culverts' decks | feet (kept), wheels (kept) |
 //! | `SITES` | a named place's paving and its raised surfaces (a concourse, a bowling green) | feet |
@@ -251,9 +252,9 @@ struct Provider {
 #[inline]
 fn stack(who: Asker) -> &'static [Provider] {
     match who {
-        Asker::Walker => &[STAIRS, DECKS, PIER, LAND],
-        Asker::Feet => &[DECKS, PIER, FEET_KEPT],
-        Asker::Climber(_) => &[TOPS, STAIRS, DECKS, PIER, LAND],
+        Asker::Walker => &[STAIRS, DECKS, PIER, UNDER, LAND],
+        Asker::Feet => &[DECKS, PIER, UNDER, FEET_KEPT],
+        Asker::Climber(_) => &[TOPS, STAIRS, DECKS, PIER, UNDER, LAND],
         Asker::Wheel => &[DECKS, PIER, WHEELS_KEPT],
     }
 }
@@ -300,6 +301,31 @@ const PIER_UNDER: f32 = 1.5;
 const PIER: Provider = Provider {
     name: "pier",
     lay: |a| town::pier_deck(a.x, a.z).filter(|deck| a.hint.y == f32::NEG_INFINITY || a.hint.y >= deck - PIER_UNDER || ground::height(a.x, a.z) >= deck - PIER_UNDER).map(|y| Lay::On(stood(y, Kind::Pier))),
+};
+
+/// How far under a deck that is the ground to whoever is on it someone was (`Hint::y`) to be
+/// under it, on the land.
+const SPAN_UNDER: f32 = 0.5;
+
+/// The land under a viaduct's deck. Up there the deck is the ground (`LAND`: `ground::height`
+/// answers it anywhere on its road, pavements and parapets), and it was the only floor there
+/// was: whoever walked in under an arch was stopped by the parapets overhead (boxes with no
+/// underside), and set down there stood up on the deck. Whoever on foot is known to be under
+/// it (`Hint::at`, `Hint::reach`: a climber's feet and a step, a walker's height, the
+/// camera's) is on the land under it, and stays there as far as the land lies under the deck
+/// (he is let in under it only where there is headroom, `world::HEADROOM`). Not under a small
+/// bridge over a beck, whose parapets keep him out: the land under it is not the channel's bed
+/// carried through.
+const UNDER: Provider = Provider {
+    name: "under a span",
+    lay: |a| {
+        if a.hint.y == f32::NEG_INFINITY || a.hint.level == Level::Upper {
+            return None;
+        }
+        let deck = ground::viaduct_y(a.x, a.z)?;
+        let land = ground::land(a.x, a.z);
+        (a.hint.y < deck - SPAN_UNDER && land < deck - SPAN_UNDER).then(|| Lay::On(stood(land, Kind::Ground)))
+    },
 };
 
 /// The Front as it is drawn for feet (`town::gen_beach`): the promenade level at the paving's

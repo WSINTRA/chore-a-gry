@@ -33,7 +33,14 @@ mod was {
     }
 
     pub fn floor_from(x: f32, z: f32, was_y: f32) -> f32 {
-        pier(x, z, was_y).unwrap_or_else(|| ground_y(x, z))
+        pier(x, z, was_y).or_else(|| under(x, z, was_y)).unwrap_or_else(|| ground_y(x, z))
+    }
+
+    /// The land under a viaduct's deck, for one who was under it.
+    pub fn under(x: f32, z: f32, was_y: f32) -> Option<f32> {
+        let deck = ground::viaduct_y(x, z)?;
+        let land = ground::land(x, z);
+        (was_y != f32::NEG_INFINITY && was_y < deck - 0.5 && land < deck - 0.5).then_some(land)
     }
 
     pub fn road_y(x: f32, z: f32, upper: bool, was_y: f32) -> f32 {
@@ -87,6 +94,9 @@ mod was {
     pub fn surface_y(x: f32, z: f32, was_y: f32) -> f32 {
         if let Some(deck) = pier(x, z, was_y) {
             return deck;
+        }
+        if let Some(land) = under(x, z, was_y) {
+            return land;
         }
         let (a, b) = world::front_range();
         if x >= 168.0 && z > a && z < b {

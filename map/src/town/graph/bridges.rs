@@ -324,4 +324,104 @@ mod tests {
             }
         }
     }
+
+    /// Under the viaduct. Its deck is the ground to whoever is on it, and was the only floor
+    /// there: walking in under an arch at the land's height he was stopped at the line of the
+    /// parapet 6 to 16 m over his head (a box with no underside), and set down under the deck he
+    /// stood up on it. Now, across under every open bay of it, square to the road, he walks
+    /// through from one side to the other on the land, never lifted, and is drawn there; a bay
+    /// the land fills keeps him out, and so does every small bridge over a beck, as before
+    /// (nobody walks under those: he is not let in with his head in the slab). And whoever is
+    /// up on a deck is still on it there.
+    #[test]
+    fn he_walks_under_the_viaducts_arches() {
+        use crate::world::HEADROOM;
+        let (gr, n) = (ground::ground(), roads::net());
+        // (edge, metres along it, half the width of the deck with its parapets, what it is)
+        let mut ways: Vec<(u32, f32, f32, String)> = vec![];
+        for d in gr.decks.iter().filter(|d| d.viaduct) {
+            // (three ways under each bay: a field wall or a trough may stand in one)
+            for w in viaduct_piers(d).windows(2) {
+                for k in [-4.0f32, 0.0, 4.0] {
+                    ways.push((d.e, (w[0] + w[1]) * 0.5 + k, ground::viaduct_half(n.edges[d.e as usize].class), format!("the viaduct's bay at {:.0} m", (w[0] + w[1]) * 0.5)));
+                }
+            }
+        }
+        for b in &gr.spans {
+            ways.push((b.e, (b.s0 + b.s1) * 0.5, ground::beck_span_half(n.edges[b.e as usize].class), format!("the bridge over the beck at {:.0}, {:.0}", b.at[0], b.at[1])));
+        }
+        let mut tiles = World::default();
+        const R: f32 = 0.3;
+        let (mut through, mut kept_out) = (vec![], 0);
+        for (e, s, half, what) in &ways {
+            let ed = &n.edges[*e as usize];
+            let (p, dir) = ed.at(*s);
+            let (a, b) = (cell_of(p[0] - 45.0, p[1] - 45.0), cell_of(p[0] + 45.0, p[1] + 45.0));
+            for cj in a.1..=b.1 {
+                for ci in a.0..=b.0 {
+                    ground::cache(ci, cj);
+                    tiles.cells.entry((ci, cj)).or_insert_with(|| crate::town::gen_cell(ci, cj).0);
+                }
+            }
+            let (out, deck, from) = (left(dir), gr.profile(n, *e, *s), half + 8.0);
+            let at = |o: f32| [p[0] + out[0] * o, p[1] + out[1] * o];
+            // up on the deck, he is on the deck
+            let on = footing::at(p[0], p[1], Asker::Climber(&tiles), Hint::reach(deck + 0.25));
+            assert!((on.y - deck).abs() < 0.2, "{what}: up on it he stands at {:.2}, the deck at {deck:.2}", on.y);
+            // the highest the land lies across under it
+            let top = (0..=40).map(|k| at(-half + 2.0 * half * k as f32 / 40.0)).map(|q| ground::land(q[0], q[1])).fold(f32::MIN, f32::max);
+            let low = (0..=40).map(|k| at(-half + 2.0 * half * k as f32 / 40.0)).map(|q| ground::land(q[0], q[1])).fold(f32::MAX, f32::min);
+            // (a bay of the viaduct that the land comes up under is filled with brick, `viaducts`,
+            // by the lowest the land lies under it: one with 5.5 m and more under the deck all
+            // the way across is an open arch, one with nowhere 4.3 m under it is filled, and
+            // between the two it is not judged which)
+            let viaduct = what.contains("viaduct");
+            let room = viaduct && top < deck - 5.5;
+            let shut = !viaduct || low > deck - 4.3;
+            let [mut x, mut z] = at(from);
+            let mut y = ground::land(x, z);
+            let mut far = from;
+            // (time enough to slide along a field wall on the way and round its end)
+            for _ in 0..3 * ((2.0 * from + 2.0) / 0.05) as usize {
+                if far < -half - 2.0 {
+                    break;
+                }
+                let (wx, wz) = (x, z);
+                x -= out[0] * 0.05;
+                z -= out[1] * 0.05;
+                tiles.collide_circle_at(&mut x, &mut z, R, y + 0.25);
+                let f = footing::at(x, z, Asker::Climber(&tiles), Hint::reach(y + 0.25));
+                // (no step up of more than a step: he does not climb a bank or a wall by walking at it)
+                if f.y > y + 0.25 {
+                    (x, z) = (wx, wz);
+                    continue;
+                }
+                let off = dot(sub([x, z], p), out);
+                if off.abs() < *half {
+                    assert!(!shut, "{what}: he is under it at {off:.1} m from its middle, his feet {:.2} m under a deck the land lies as little as {:.2} m under", deck - f.y, deck - top);
+                    assert!((f.y - ground::land(x, z)).abs() < 1e-3 && f.y < deck - HEADROOM, "{what}: under it at {off:.1} m he stands at {:.2}, the land at {:.2}, the deck at {deck:.2}", f.y, ground::land(x, z));
+                    assert_eq!(footing::at(x, z, Asker::Feet, Hint::at(f.y)).y, f.y, "{what}: drawn elsewhere than he stands under it");
+                    assert_eq!(footing::at(x, z, Asker::Walker, Hint::at(f.y)).y, f.y, "{what}: a walker under it");
+                }
+                y = f.y;
+                far = far.min(off);
+            }
+            if room {
+                // (something of the fields' in his way before he is at it: not judged this way)
+                if far > half + R + 0.1 {
+                    continue;
+                }
+                // (a bank or a hedge may stop him beyond it: through is out from under the far side)
+                assert!(far < -half, "{what}: with {:.1} m under the deck he got no further than {far:.1} m from its middle (its far side at {:.1}): he stands at {y:.2}, the land ahead at {:.2}, by {:?}", deck - top, -half, ground::land(x - out[0] * 0.3, z - out[1] * 0.3), tiles.solids_near(x, z, 0.8));
+                if !through.contains(what) {
+                    through.push(what.clone());
+                }
+            } else if shut {
+                assert!(far > half - R - 0.05, "{what}: with only {:.1} m under the deck he got in under it, to {far:.1} m from its middle", deck - top);
+                kept_out += 1;
+            }
+        }
+        println!("walked under {} of {}: {:?}; kept out of {kept_out}", through.len(), ways.len(), through);
+        assert!(through.len() >= 8 && kept_out >= gr.spans.len() + 2, "walked under {through:?}, kept out of {kept_out}");
+    }
 }
