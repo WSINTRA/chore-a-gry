@@ -1755,6 +1755,28 @@ impl Render {
         let yaw = (-d.z).atan2(d.x);
         let swing = 0.04 * (speed / 1.4).min(1.0) * (self.time * 5.2).sin();
         scene.node(self.bale).set_position(mid - v3(0.0, crate::gesture::BALE_BELOW, 0.0)).set_rotation(rot_y(yaw) * rot_x(swing)).set_scale(v3(1.0, 1.0, 1.0));
+        // (one of the building site's things instead: hugged between his arms, stood on its end)
+        if let Some((kind, h)) = self.swag {
+            let below = if kind == PropKind::Cylinder { 0.5 } else { 0.2 };
+            scene.node(h).set_position(mid - v3(0.0, below, 0.0)).set_rotation(rot_y(yaw) * rot_x(swing * 0.5));
+        }
+    }
+
+    /// What he carries that is not a bale (`Render::carry_kind`): its node made, hung on him,
+    /// and taken away again.
+    fn sync_swag(&mut self, scene: &mut Scene, kind: Option<PropKind>) {
+        if self.swag.map(|s| s.0) == kind {
+            return;
+        }
+        if let Some((_, h)) = self.swag.take() {
+            scene.remove(h);
+        }
+        if let Some(k) = kind {
+            let surf = self.prop_surfs(k, 0);
+            let h = mesh_node(scene, surf, true);
+            scene.link(h, self.player.root);
+            self.swag = Some((k, h));
+        }
     }
 
     /// The player, wherever he is (`seats`: where the cars step found him sitting).
@@ -1766,9 +1788,13 @@ impl Render {
         let mut player_hands: Option<(u32, [V3; 2])> = None;
         let carrying = load.carrying && p.car.is_none() && p.rag.is_none() && board.is_none();
         let mut hands_at = None;
-        if scene.get(self.bale).is_some_and(|n| n.visible != carrying) {
-            scene.node(self.bale).set_visibility(carrying);
+        // (a bale, or one of the building site's things)
+        let swag = self.carry_kind.filter(|_| carrying);
+        let bale = carrying && swag.is_none();
+        if scene.get(self.bale).is_some_and(|n| n.visible != bale) {
+            scene.node(self.bale).set_visibility(bale);
         }
+        self.sync_swag(scene, swag);
         if let Some((hip, h, id)) = seat {
             // driving the trap: sat on the box with the reins, looking where the camera looks
             let mut gait = Gait::on_foot(hip.x, hip.y, hip.z, h, 0.0, 0.0);

@@ -311,6 +311,10 @@ pub struct Render {
     /// is this frame (set by the app before `sync`, `Feature::pose`).
     site: sitegfx::SiteGfx,
     pub(crate) site_dog: Option<crate::site::DogView>,
+    /// What he carries when it is not a bale (one of the building site's things: `site/loot.rs`,
+    /// set by the app before `sync`), and its node in his arms (`render/people.rs`).
+    pub(crate) carry_kind: Option<PropKind>,
+    swag: Option<(PropKind, H)>,
     humans: HashMap<u32, HumanGfx>,
     player: HumanGfx,
     /// PLAY-AS HOOK: whom `player` is drawn as (`Player::look`), and the others built so far,
@@ -573,6 +577,8 @@ impl Render {
             eggs_show: Default::default(),
             site: Default::default(),
             site_dog: None,
+            carry_kind: None,
+            swag: None,
             humans: HashMap::new(),
             cam: V3::zeros(),
             player,
@@ -619,6 +625,8 @@ impl Render {
                 PropKind::Butt => parts_surfaces(mats, crate::models::butt_parts()),
                 PropKind::Patrin => parts_surfaces(mats, crate::models::patrin_parts()),
                 PropKind::Campfire => parts_surfaces(mats, crate::models::campfire_parts()),
+                PropKind::Cylinder => parts_surfaces(mats, crate::models::cylinder_parts()),
+                PropKind::CableDrum => parts_surfaces(mats, crate::models::cable_drum_parts()),
                 // (the stake is the town's, by his cob's spot on The Green: the prop is the rope
                 // knotted to it, `sync_rope`)
                 PropKind::Tether => vec![],

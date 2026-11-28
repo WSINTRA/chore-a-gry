@@ -1,7 +1,7 @@
 //! The building site's people: its hours, where the map stands them, and the watchman.
 use super::*;
 use crate::sim::Input;
-use crate::world::World;
+use crate::world::{PropKind, World};
 
 /// A story that has set these flags.
 struct Told(&'static [&'static str]);
@@ -183,4 +183,102 @@ fn the_watchman_sees_a_man_on_the_site_at_night_and_calls_the_police() {
     site.run(&mut s, &["watch", "6"]);
     run(&mut s, &mut site, 23.0, 6.0);
     assert_eq!((site.watch.as_ref().unwrap().sus, site.calls, s.heat.level), (0.0, 0, 0));
+}
+
+/// The things to nick stand on open ground on the site, cylinders and one drum; every pallet
+/// the map says is too heavy is something solid.
+#[test]
+fn the_loot_stands_clear_and_the_pallets_are_solid() {
+    let plan = Plan::new().unwrap();
+    let (loot, pallets) = (spots::loot(), spots::pallets());
+    assert!(loot.len() >= 3 && loot.iter().filter(|l| l.1).count() == 1, "{} things, {} drums", loot.len(), loot.iter().filter(|l| l.1).count());
+    assert!(pallets.len() >= 8);
+    let mut w = World::default();
+    let (c0, c1) = (cell_of(plan.gate.0 - 60.0, plan.gate.1 - 120.0), cell_of(plan.gate.0 + 240.0, plan.gate.1 + 120.0));
+    for cj in c0.1..=c1.1 {
+        for ci in c0.0..=c1.0 {
+            w.cells.insert((ci, cj), crate::town::gen_cell(ci, cj).0);
+        }
+    }
+    for (s, _) in &loot {
+        assert!(spots::on_site(s.x, s.z));
+        let (mut x, mut z) = (s.x, s.z);
+        w.collide_circle(&mut x, &mut z, 0.34);
+        assert!((x - s.x).hypot(z - s.z) < 0.05, "a thing to nick at {:.1}, {:.1} is in something", s.x, s.z);
+        // (and a man can stand by it: where the harness's `site at loot` puts him)
+        let (mut x, mut z) = (s.x - s.h.sin() * 1.1, s.z - s.h.cos() * 1.1);
+        let at = (x, z);
+        w.collide_circle(&mut x, &mut z, 0.36);
+        assert!((x - at.0).hypot(z - at.1) < 0.05, "nowhere to stand by the thing at {:.1}, {:.1}", s.x, s.z);
+        for h in &plan.hands {
+            assert!((h.spot.x - s.x).hypot(h.spot.z - s.z) > 0.7, "a workman stands on a thing to nick");
+        }
+    }
+    for p in &pallets {
+        assert!(w.inside_solid(p[0], p[1], 0.0), "no pallet at {:.1}, {:.1}", p[0], p[1]);
+    }
+}
+
+/// A cylinder is picked up at night (a prop no longer, in his arms, in the record), and the
+/// watchman near by hears it and comes: the heat is up. Put down it is a prop again, and taking
+/// it up a second time is no second theft. In a motor it is aboard, and pulled up at the scrap
+/// man's gate with no police about it is weighed in for scrap money. A pallet is too heavy.
+#[test]
+fn a_cylinder_is_nicked_carried_stowed_and_weighed_in() {
+    let (spot, _) = spots::loot().into_iter().find(|l| !l.1).unwrap();
+    let mut s = at(spot.x - spot.h.sin() * 1.1, spot.z - spot.h.cos() * 1.1, spot.h);
+    let mut site = Site::default();
+    run(&mut s, &mut site, 23.0, 0.2);
+    let things = |s: &Sim| s.props.iter().filter(|p| matches!(p.kind, PropKind::Cylinder | PropKind::CableDrum)).count();
+    let n = spots::loot().len();
+    assert_eq!(things(&s), n);
+    assert_eq!(s.prompt, "Pick up the cylinder");
+    // (the watchman eight metres off with his back to him, in the dark)
+    site.run(&mut s, &["watch", "8"]);
+    let wid = site.watch.as_ref().unwrap().id;
+    s.humans.iter_mut().find(|h| h.id == wid).unwrap().heading = spot.h;
+    assert!(site.loot.press(&mut s, false));
+    assert!(s.player.carry && site.loot.carried() == Some(PropKind::Cylinder) && things(&s) == n - 1 && s.record.nicked == 1);
+    run(&mut s, &mut site, 23.0, 8.0);
+    assert!(site.calls >= 1 && s.heat.level >= 1, "the watchman did not hear it go: {}", site.fields(&s));
+    assert!(site.fields(&s).contains("\"loot_carried\":\"cylinder\"") && site.fields(&s).contains("\"loot_nicked\":1"));
+    assert_eq!(s.prompt, "Put it down");
+    // put down, and up again
+    assert!(site.loot.press(&mut s, false));
+    assert!(!s.player.carry && site.loot.carried().is_none() && things(&s) == n);
+    run(&mut s, &mut site, 23.0, 0.1);
+    assert!(site.loot.press(&mut s, false));
+    assert!(s.player.carry && s.record.nicked == 1, "taken up again it was nicked again");
+    // into a motor stood beside him
+    let id = s.spawn_car(crate::sim::CarKind::Van, s.player.x + 2.2, s.player.z, 0.0, 0xffffff);
+    run(&mut s, &mut site, 23.0, 0.1);
+    assert_eq!(s.prompt, "Put it in the motor");
+    assert!(site.loot.press(&mut s, false));
+    assert!(!s.player.carry && site.fields(&s).contains("\"loot_aboard\":1"));
+    // to the scrap man's gate in it: nothing while the police are after him, then paid
+    let w = crate::jobs::weigh_in().expect("a scrapyard");
+    s.stand(w.0, w.1, 0.0);
+    let i = s.car_index(id).unwrap();
+    (s.cars[i].x, s.cars[i].z, s.cars[i].vx, s.cars[i].vz) = (w.0, w.1, 0.0, 0.0);
+    s.seat_player(i);
+    s.player.car = Some(id);
+    s.player.speed = 0.0;
+    let cash = s.player.cash;
+    s.heat.level = s.heat.level.max(1);
+    let site_at = |s: &mut Sim, site: &mut Site, secs: f32| {
+        for _ in 0..(secs / DT) as usize {
+            s.time += DT;
+            site.tick(s, &Told(&[]), 23.0);
+        }
+    };
+    site_at(&mut s, &mut site, 3.0);
+    assert_eq!(s.player.cash, cash, "weighed in with the police after him");
+    s.heat.level = 0;
+    site_at(&mut s, &mut site, 3.0);
+    assert!(s.player.cash > cash && s.player.cash < cash + 40, "paid {}", s.player.cash - cash);
+    let f = site.fields(&s);
+    assert!(f.contains("\"loot_weighed\":1") && f.contains("\"loot_aboard\":0"), "{f}");
+    for k in SNAPSHOT_KEYS {
+        assert!(f.contains(&format!("\"{k}\":")), "{k} is not in the snapshot");
+    }
 }

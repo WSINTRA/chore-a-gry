@@ -1,6 +1,7 @@
 //! Where the game's own things stand on the building site (`super`): the workmen and the sales
-//! negotiator, the night watchman's round and the lights he sees by, and the stripped ground
-//! the lads ride on when the site is shut. Plain points of the map worked out from the plan
+//! negotiator, the night watchman's round and the lights he sees by, the stripped ground the
+//! lads ride on when the site is shut, and the things worth nicking and the pallets that are
+//! not. Plain points of the map worked out from the plan
 //! (`site`) and the furniture's frames (`yard`), for the simulation (`chore_core`'s `site.rs`),
 //! which keeps no place of the site itself. Re-exported from `town`.
 use super::*;
@@ -76,8 +77,8 @@ pub fn workmen() -> Vec<SiteSpot> {
     let mut v = vec![];
     for (k, p) in going_up(s).into_iter().take(8).enumerate() {
         let (f, sh) = (p.frame(), p.shape());
-        let c = (sh.x0 + sh.x1) * 0.5;
-        v.push(if k % 2 == 0 { spot(&f, c + 1.0, FRONT, (0.0, 1.0), 0.0) } else { spot(&f, c, FRONT, (1.0, 0.0), 2.5) });
+        // (clear of what stands in front of it to be nicked: `loot`)
+        v.push(if k % 2 == 0 { spot(&f, sh.x0 + 3.6, FRONT, (0.0, 1.0), 0.0) } else { spot(&f, sh.x0 + 3.0, FRONT, (1.0, 0.0), 2.5) });
     }
     let cf = yard::compound_frame(s);
     v.push(spot(&cf, 33.0, 12.7, (0.0, -1.0), 0.0));
@@ -164,4 +165,34 @@ pub fn rec() -> Option<([f32; 2], [f32; 2])> {
     // (its middle that far back from the heaps towards the end of the road)
     let c = add(m, mul(unit(sub(o, m)), LOOP));
     Some((c, [LOOP, LOOP]))
+}
+
+/// The things worth nicking, each where it stands and whether it is the drum of cable (else a
+/// copper hot-water cylinder): a cylinder in front of every house being roofed (its plumbing
+/// going in), out beyond its pallets, and the drum beside the first of them from the gate.
+pub fn loot() -> Vec<(SiteSpot, bool)> {
+    let Some(s) = site() else { return vec![] };
+    let mut v = vec![];
+    for (k, p) in going_up(s).into_iter().filter(|p| p.stage >= Stage::Trusses).enumerate() {
+        let (f, sh) = (p.frame(), p.shape());
+        v.push((spot(&f, sh.x0 + 5.0, -4.3, (0.0, -1.0), 0.0), false));
+        if k == 0 {
+            v.push((spot(&f, sh.x0 + 5.9, -4.25, (0.4, -1.0), 0.0), true));
+        }
+    }
+    v
+}
+
+/// The middles of the pallets of bricks and blocks in front of the houses going up (as
+/// `house`'s `materials` stands them): too heavy to lift.
+pub fn pallets() -> Vec<[f32; 2]> {
+    let Some(s) = site() else { return vec![] };
+    let mut v = vec![];
+    for p in going_up(s) {
+        let (f, sh) = (p.frame(), p.shape());
+        for k in 0..2 + (p.key >> 6) % 2 {
+            v.push(pt(&f, sh.x0 + 0.8 + k as f32 * 1.5, -3.4 - (k % 2) as f32 * 0.3));
+        }
+    }
+    v
 }

@@ -236,6 +236,38 @@ pub fn brazier_parts() -> Parts {
     p
 }
 
+/// Off the building site (`PropKind::Cylinder`): a copper hot-water cylinder, new, stood on its
+/// end: the drum, its domed top with the outlet boss, the bosses for the coil and the immerser
+/// on its side, the maker's paper band round it (blank).
+pub fn cylinder_parts() -> Parts {
+    let mut p = Parts::default();
+    let copper = 0xb8703a;
+    p.col(copper).prism(&tr(0.0, 0.0, 0.0), 0.225, 0.225, 0.78, 18, true);
+    p.col(copper).prism(&tr(0.0, 0.78, 0.0), 0.225, 0.11, 0.1, 18, false);
+    p.col(copper).prism(&tr(0.0, 0.88, 0.0), 0.11, 0.035, 0.04, 12, true);
+    p.col(0xc9a24a).prism(&tr(0.0, 0.92, 0.0), 0.025, 0.025, 0.03, 8, true);
+    // the paper band, and the bosses down one side
+    p.col(0xe6e0cc).prism(&tr(0.0, 0.42, 0.0), 0.228, 0.228, 0.12, 18, false);
+    for y in [0.14f32, 0.3, 0.62] {
+        p.col(0xc9a24a).cuboid(v3(0.0, y, 0.228), v3(0.05, 0.05, 0.03));
+    }
+    p
+}
+
+/// Off the building site (`PropKind::CableDrum`): a drum of twin-and-earth lying on one
+/// flange: two plywood flanges, the grey cable wound between them, the hole through its core.
+pub fn cable_drum_parts() -> Parts {
+    let mut p = Parts::default();
+    let ply = 0xb89a64;
+    p.col(ply).prism(&tr(0.0, 0.0, 0.0), 0.3, 0.3, 0.025, 18, true);
+    p.col(0x8f8f8a).prism(&tr(0.0, 0.025, 0.0), 0.245, 0.245, 0.26, 18, false);
+    p.col(ply).prism(&tr(0.0, 0.285, 0.0), 0.3, 0.3, 0.025, 18, true);
+    p.col(0x2a2622).prism(&tr(0.0, 0.31, 0.0), 0.05, 0.05, 0.004, 10, true);
+    // the cable's end, taped down across the top
+    p.col(0x8f8f8a).cuboid(v3(0.12, 0.315, 0.0), v3(0.2, 0.012, 0.02));
+    p
+}
+
 /// A water butt: a green barrel on two blocks, a lid, a tap near the bottom.
 pub fn butt_parts() -> Parts {
     let mut p = Parts::default();
@@ -360,7 +392,7 @@ mod tests {
     /// poles, its panels in the colour asked for.
     #[test]
     fn the_props_built_in_code_stand_on_the_ground() {
-        for (n, p) in [("brazier", brazier_parts()), ("butt", butt_parts()), ("patrin", patrin_parts()), ("campfire", campfire_parts()), ("windbreak", windbreak_parts(0x2050a0))] {
+        for (n, p) in [("brazier", brazier_parts()), ("butt", butt_parts()), ("patrin", patrin_parts()), ("campfire", campfire_parts()), ("windbreak", windbreak_parts(0x2050a0)), ("cylinder", cylinder_parts()), ("cable drum", cable_drum_parts())] {
             let g = &p.solid;
             assert!(!g.v.is_empty(), "{n} is empty");
             let y = extent(g, 1);

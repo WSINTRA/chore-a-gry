@@ -489,7 +489,16 @@ NB12 and NB13 come last. Sizes are an agent's working hours.
   Fixed when shots at 11, 19 and 23 show the workmen, the empty site and the watchman, and a
   `newbuild-guard` scenario shows him seeing the player and the heat rising.
 
-- [ ] **NB10 Things to nick (about 4 h).**
+- [x] **NB10 Things to nick (about 4 h).** Done 11-28: `core/src/site/loot.rs` (held by the
+  site's feature; `harness/docs/site.md`, scenario `newbuild-nick`). A copper cylinder in front
+  of each house being roofed and one drum of cable, real props (`PropKind::Cylinder`,
+  `CableDrum`, built in code): F picks one up (in his arms, at a walk), F puts it down or into a
+  motor, and at Hartwell's gate (`jobs::weigh_in`, the scrap round's stop) it is weighed in for
+  £12 or £9. Lifted by day a workman sees it and the police are called; at night it clanks and
+  the watchman hears it. The theft is a fact of the run record (`nk`). A pallet says "Too heavy
+  to lift". Left out: diesel from the bowser (the game has no can to carry); any Gazette page
+  or line about the theft (the author's); nothing is drawn on the vehicle it is put in; the
+  excavator is not tried (the dumper is taken as NB8 left it).
   - Copper cylinders and a cable drum by the plots being plumbed. They are carried and weighed
     in at Hartwell's Yard (the scrap job's weigh-in), for less than they are worth.
   - Diesel from the bowser, if a can exists to carry.

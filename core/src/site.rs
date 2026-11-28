@@ -22,6 +22,10 @@
 //!   `farmyard.rs`); he lays no hand on him. The gates stand open (they are the map's scenery):
 //!   the site is shut by the clock only.
 //!
+//! - **Things to nick** (`site/loot.rs`): copper cylinders and a drum of cable in front of the
+//!   houses being roofed, picked up, carried, put in a motor and weighed in at the scrapyard.
+//!   Lifted by day the workmen see it go; by night the watchman hears it clank.
+//!
 //! The state of all this is here and not in `Sim`: the shell holds the feature
 //! (`feature::all`) and steps it after the simulation (`after_story`). Its people have ids of
 //! their own (`ID_BASE` up) and take none of the simulation's dice, so the traffic and the
@@ -35,6 +39,8 @@ use crate::math::{hash, lerp_angle, v3, wrap_angle};
 use crate::sim::{Fx, HKind, Human, Sim};
 use crate::stealth::{self, Aware, NoiseKind, Seen};
 use crate::town::site_spots::{self as spots, SiteSpot};
+
+mod loot;
 
 /// The works' hours, the sales cabin's, and the watchman's (from the evening to the morning).
 const WORKS: (f32, f32) = (8.0, 17.0);
@@ -162,6 +168,10 @@ pub(crate) struct Site {
     light: f32,
     /// The harness's `site fill`: the people put on and taken off at once, in sight or not.
     now: bool,
+    /// The things to nick, what he carries of them and what he has aboard.
+    loot: loot::Loot,
+    /// One of them lifted off its spot, where: for the watchman to hear.
+    clank: Option<(f32, f32)>,
 }
 
 /// Somebody of the site's put down at a point: a pedestrian with an id of the site's own, who
@@ -194,8 +204,15 @@ impl Site {
         self.selling = (SALES.0..SALES.1).contains(&hour) && !sales_shut_today(story);
         self.duty = watch_on(hour);
         let about = self.watch.is_some() || plan.hands.iter().chain(&plan.sales).any(|h| h.id.is_some());
+        let gate = plan.gate;
+        // the loot: wherever he is (what he carries, what is aboard, the weigh-in at the yard)
+        self.loot.tick(sim, gate, dt);
+        if let Some(at) = self.loot.noticed().lifted {
+            self.clank = Some(at);
+        }
         if d > FAR && !about {
             self.on_site = false;
+            self.clank = None;
             return;
         }
         self.on_site = !sim.player.dead && spots::on_site(px, pz);
@@ -365,6 +382,13 @@ impl Site {
                 heard = true;
             }
         }
+        // (and one of the site's things lifted off its spot: it clanks)
+        if let Some((x, z)) = self.clank.take() {
+            if stealth::hears(loot::CLANK, (x - gx).hypot(z - gz), false) {
+                w.sus = stealth::heard(w.sus, loot::CLANK);
+                heard = true;
+            }
+        }
         // the dog smells him close by whatever the light, and its barking brings the watchman
         let smelt = self.dog.is_some_and(|dg| trespass && !in_car && (dg.x - px).hypot(dg.z - pz) < SMELL);
         if smelt {
@@ -503,6 +527,9 @@ impl Site {
 
     /// The harness's `site ...` (harness/docs/site.md).
     fn run(&mut self, sim: &mut Sim, args: &[&str]) {
+        if self.loot.run(sim, args) {
+            return;
+        }
         let Some(plan) = self.plan.get_or_insert_with(Plan::new) else { return crate::js::error("site: the map has no building site") };
         let n = |i: usize, d: f32| args.get(i).and_then(|a| a.parse::<f32>().ok()).unwrap_or(d);
         // (stood `back` metres short of a point, looking at it along a heading)
@@ -526,7 +553,7 @@ impl Site {
                 };
                 match at {
                     Some((x, z, h, back)) => stand(sim, x, z, h, back),
-                    None => crate::js::error("site at: gate | hut | compound | office | sales | workman [k] | rec"),
+                    None => crate::js::error("site at: gate | hut | compound | office | sales | workman [k] | rec | loot [k] | pallet [k] | yard"),
                 }
             }
             // `site fill`: the people put on and taken off by the hour now, in sight or not
@@ -561,7 +588,7 @@ impl Site {
         let w = self.watch.as_ref();
         let wd = w.and_then(|w| sim.humans.iter().find(|h| h.id == w.id)).map_or(-1.0, |h| (h.x - px).hypot(h.z - pz));
         format!(
-            ",\"site_open\":{},\"site_selling\":{},\"site_duty\":{},\"site_on\":{},\"site_workmen\":{},\"site_negotiator\":{},\"site_watch\":\"{}\",\"site_watch_d\":{:.1},\"site_sus\":{:.2},\"site_sees\":{},\"site_light\":{:.2},\"site_calls\":{},\"site_dog\":{}",
+            ",\"site_open\":{},\"site_selling\":{},\"site_duty\":{},\"site_on\":{},\"site_workmen\":{},\"site_negotiator\":{},\"site_watch\":\"{}\",\"site_watch_d\":{:.1},\"site_sus\":{:.2},\"site_sees\":{},\"site_light\":{:.2},\"site_calls\":{},\"site_dog\":{}{}",
             self.open,
             self.selling,
             self.duty,
@@ -575,6 +602,7 @@ impl Site {
             self.light,
             self.calls,
             self.dog.is_some(),
+            self.loot.fields(sim),
         )
     }
 }
@@ -585,7 +613,11 @@ fn made_at(sim: &Sim, s: &SiteSpot) -> bool {
 }
 
 /// The snapshot fields the site's people add.
-pub(crate) const SNAPSHOT_KEYS: &[&str] = &["site_open", "site_selling", "site_duty", "site_on", "site_workmen", "site_negotiator", "site_watch", "site_watch_d", "site_sus", "site_sees", "site_light", "site_calls", "site_dog"];
+pub(crate) const SNAPSHOT_KEYS: &[&str] = &[
+    "site_open", "site_selling", "site_duty", "site_on", "site_workmen", "site_negotiator", "site_watch", "site_watch_d", "site_sus", "site_sees", "site_light", "site_calls", "site_dog",
+    // (the loot's: `loot::SNAPSHOT_KEYS`)
+    "loot_carried", "loot_near", "loot_left", "loot_aboard", "loot_nicked", "loot_weighed", "loot_paid",
+];
 
 impl Feature for Site {
     fn name(&self) -> &'static str {
@@ -608,9 +640,16 @@ impl Feature for Site {
         let (story, sim) = cx.split();
         self.tick(sim, story, hour);
     }
-    /// The watchman's dog, for the renderer.
+    /// F by one of the site's things, with one in his arms, or at a pallet, is the loot's.
+    fn input(&mut self, cx: &mut Cx, inp: &mut crate::sim::Input) {
+        if inp.use_pressed && self.loot.press(cx.sim, self.open) {
+            inp.use_pressed = false;
+        }
+    }
+    /// The watchman's dog and what he carries, for the renderer.
     fn pose(&mut self, render: &mut crate::render::Render) {
         render.site_dog = self.dog;
+        render.carry_kind = self.loot.carried();
     }
 }
 
