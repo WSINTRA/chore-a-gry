@@ -26,8 +26,8 @@ const fn seg(name: &'static str, secs: f32, keys: u32, mouse: f32, reset: bool) 
     Seg { name, secs, keys, mouse, taps: &[], reset }
 }
 
-/// Where the scripts are played, as "x z": flat open ground east of the town with a hundred
-/// metres clear to the north (The Green's railings stop a run after 20 m).
+/// Where the scripts are played, as "x z": the sands below the Front, flat, with a hundred metres
+/// clear to the north (The Green's railings stop a run after 20 m).
 const OPEN: &str = "205 -230";
 
 const W: u32 = js::K_W;
