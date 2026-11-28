@@ -210,7 +210,7 @@ the greens (`crowd::spots`).
   | `Feet` | whoever is drawn, what people push or drop | the pier's deck; the Front as drawn (promenade, sands); the roads' tops (`town::graph::road_top`); a site's paving and raised surfaces (`roads::sites`); the land |
   | `Climber(&World)` | the player on foot | the tops of solid boxes he can reach (`World::top_under`: a wall, a roof, the station's platform); the spire's stair; a bridge's deck; the pier's deck; the land |
   | `Wheel` | a vehicle | the deck of the bridge it is up on (`Hint::on`, `Hint::was`); the pier's deck; the carriageway as drawn with every kerb pressed flat (`town::graph::wheel_top`), never under the land |
-  | `Parked` | the tyre of a car left at the kerb | the roads' tops as drawn, kerbs and all; the land |
+  | `Parked` | the tyre of a car left where it stands | the roads' tops as drawn, kerbs and all; the pier's deck (it rested on the sands under it; a hatchback goes between the gateway's bollards, and anything can be put there: test `a_car_left_on_the_pier_rests_on_its_deck`); the land |
 
   Each surface is a provider (`TOPS`, `STAIRS`, `DECKS`, `PIER`, `SEAFRONT`, `ROADS`, `SITES`,
   `LAND`), which either covers what is under it (`Lay::On`) or lies over it and is stood on

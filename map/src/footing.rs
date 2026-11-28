@@ -16,7 +16,7 @@
 //! | `TOPS` | the tops of solid boxes in the tiles made (a wall, a shed, a flat roof, a platform) | the climber |
 //! | `STAIRS` | the levels built one over another (the spire's stair and look-out) | the climber, a body set down from a height |
 //! | `DECKS` | a bridge's deck over a road or the railway | a wheel on the upper level, the climber, a walker said to be up on it |
-//! | `PIER` | the pier's deck, but for whoever is known to be under it on the sands | everyone but a parked tyre |
+//! | `PIER` | the pier's deck, but for whoever is known to be under it on the sands | everyone |
 //! | `SEAFRONT` | the Front's promenade and sands as they are drawn | feet (kept) |
 //! | `ROADS` | what the road builders lay: ribbons, junction fans, kerbs, pavements, verges, culverts' decks | feet (kept), wheels (kept), a parked tyre |
 //! | `SITES` | a named place's paving and its raised surfaces (a concourse, a bowling green) | feet |
@@ -53,8 +53,8 @@ pub enum Asker<'w> {
     /// A vehicle's wheel: the carriageway as it is drawn, every kerb pressed flat, or the deck
     /// of the bridge it is up on (`Hint::on`, `Hint::was`).
     Wheel,
-    /// The tyre of a car left at the kerb, stood on the road as it is drawn, kerbs and all
-    /// (`sim/parking.rs`).
+    /// The tyre of a car left where it stands, on the road as it is drawn, kerbs and all, or
+    /// the pier's deck (`sim/parking.rs`).
     Parked,
 }
 
@@ -238,7 +238,7 @@ fn stack(who: Asker, hint: Hint) -> &'static [Provider] {
         Asker::Feet => &[PIER, FEET_KEPT],
         Asker::Climber(_) => &[TOPS, STAIRS, DECKS, PIER, LAND],
         Asker::Wheel => &[DECKS, PIER, WHEELS_KEPT],
-        Asker::Parked => &[ROADS, LAND],
+        Asker::Parked => &[ROADS, PIER, LAND],
     }
 }
 

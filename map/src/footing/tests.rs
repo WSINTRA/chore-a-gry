@@ -94,7 +94,7 @@ mod was {
     }
 
     pub fn drawn_road_y(x: f32, z: f32) -> f32 {
-        town::road_top(x, z).1.unwrap_or_else(|| ground_y(x, z))
+        town::road_top(x, z).1.unwrap_or_else(|| floor_y(x, z))
     }
 
     /// The player's footing less the vehicles and the bridges' decks: (height, 0 the floor, 1
@@ -671,6 +671,10 @@ fn meant(c: usize, now: &[f32], base: &[f32]) -> bool {
         }
         if TOLD[c] == "wheel from 2.5 m under the deck" {
             return now[c] < base[c] - 1.5;
+        }
+        // a car left on the pier rests on its deck
+        if TOLD[c] == "parked tyre" {
+            return now[c] == base[told("body")];
         }
     }
     false

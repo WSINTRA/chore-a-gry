@@ -596,3 +596,48 @@ fn nobody_parks_on_an_unadopted_road() {
         assert!(edge_spots(e).is_empty(), "cars at the kerb of {}", n.name(e));
     }
 }
+
+/// A car left on the pier rests on its deck: level on the planks out over the sea, nose up on
+/// the ramp, at the height it is driven at there (it rested on the sands 3.2 m under them). A
+/// hatchback gets there between the gateway's bollards, and no kerb spot is on it.
+#[test]
+fn a_car_left_on_the_pier_rests_on_its_deck() {
+    use crate::town::{pier_z, PIER_HEAD, PIER_Y};
+    use crate::world::BEACH0;
+    let cz = pier_z().expect("a pier");
+    for kind in [CarKind::Hatch, CarKind::Van] {
+        let r = rest_pose(kind, PIER_HEAD + 6.0, cz + 2.0, 0.4, |_, _| 0.0);
+        assert!((r.y - PIER_Y).abs() < 1e-3 && r.pitch.abs() < 1e-3 && r.roll.abs() < 1e-3, "{kind:?} on the pier's head rests at {r:?}");
+        // up the ramp, facing the sea
+        let (x, h) = (BEACH0 + 14.0, PI / 2.0);
+        let r = rest_pose(kind, x, cz, h, |_, _| 0.0);
+        let driven = footing::at(x, cz, Asker::Wheel, Hint::NONE).y;
+        assert!((r.y - driven).abs() < 0.02 && r.pitch > 0.08 && r.pitch < 0.14 && r.roll.abs() < 1e-3, "{kind:?} on the ramp rests at {r:?}, driven at {driven:.2}");
+    }
+    // it is driven on: a hatchback from the promenade, between the bollards and up the ramp
+    let mut s = Sim::new(7);
+    s.cars.clear();
+    s.humans.clear();
+    (s.player.x, s.player.z) = (BEACH0 - 12.0, cz);
+    s.world.ensure(BEACH0, cz, 10_000);
+    s.absorb_fresh_cells();
+    s.cars.clear();
+    let id = s.spawn_car(CarKind::Hatch, BEACH0 - 12.0, cz, PI / 2.0, 0xffffff);
+    let c = s.cars.last_mut().unwrap();
+    (c.driver, c.hb) = (Driver::Player, false);
+    s.player.car = Some(id);
+    for _ in 0..(6.0 * 120.0) as usize {
+        s.humans.clear();
+        s.cars.retain(|c| c.id == id);
+        s.step(&Input { fwd: 1.0, ..Default::default() }, 1.0 / 120.0);
+    }
+    let c = s.cars.iter().find(|c| c.id == id).unwrap();
+    assert!(c.x > BEACH0 + 30.0 && (c.footing().y - PIER_Y).abs() < 0.01, "the hatchback got to x {:.1} at {:.2}", c.x, c.footing().y);
+    // and nobody's car is left there by the town
+    let n = roads::net();
+    for e in 0..n.edges.len() as u32 {
+        for sp in edge_spots(e) {
+            assert!(crate::footing::at(sp.x, sp.z, Asker::Walker, Hint::NONE).kind != crate::footing::Kind::Pier, "a kerb spot on the pier at {:.1}, {:.1}", sp.x, sp.z);
+        }
+    }
+}
