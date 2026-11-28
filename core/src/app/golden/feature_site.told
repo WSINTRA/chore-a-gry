@@ -1,0 +1,14 @@
+0x93f4b7d18556e320
+site_calls	0:0
+site_dog	0:false
+site_duty	0:false	1:true
+site_light	0:0.00
+site_negotiator	0:false
+site_on	0:false
+site_open	0:false
+site_sees	0:false
+site_selling	0:false
+site_sus	0:0.00
+site_watch	0:""
+site_watch_d	0:-1.0
+site_workmen	0:0

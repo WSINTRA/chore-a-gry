@@ -200,6 +200,8 @@ pub(crate) fn all() -> Features {
         Box::new(crate::farmyard::Farmyard::default()),
         // the building site's dumpers (`plant.rs`): their state is the feature's own
         Box::new(crate::plant::Plant::default()),
+        // the building site's people (`site.rs`): their state is the feature's own
+        Box::new(crate::site::Site::default()),
         // the dev menu's switches (`?dev=1`, executor-wasm/dev.js): last, so that its
         // invulnerability tops him up after everything else this frame
         Box::new(crate::dev::Dev),

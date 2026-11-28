@@ -57,6 +57,8 @@ mod motos;
 mod vardergfx;
 // the three eggs' things (`eggs.rs`): clock trees, the mushrooms, the bag, the Genie's funnel
 mod eggs;
+/// The building site's watchman's dog.
+mod sitegfx;
 /// Pose blending: easing, tweens, springs, masks, crossfades, inertialization, the snap measure.
 pub(crate) mod blend;
 /// The movement-quality probe: reads the figures as drawn (harness/docs/animq.md).
@@ -196,7 +198,7 @@ pub(crate) type Pose = fn(&mut Render, &mut Posing<'_>);
 /// reorder; a new feature's posing adds its file's list at the end (here, not in `feature.rs`,
 /// as its state is a field of `Render` anyway; this keeps the renderer out of the features'
 /// dependency cycle).
-const POSING: &[&[(Pass, Pose)]] = &[POSES, doors::POSES, stealthgfx::POSES, strays::POSES, far::POSES, fightgfx::POSES, telly::POSES, clocks::POSES, signals::POSES, motos::POSES, vardergfx::POSES, eggs::POSES];
+const POSING: &[&[(Pass, Pose)]] = &[POSES, doors::POSES, stealthgfx::POSES, strays::POSES, far::POSES, fightgfx::POSES, telly::POSES, clocks::POSES, signals::POSES, motos::POSES, vardergfx::POSES, eggs::POSES, sitegfx::POSES];
 
 /// The renderer's own posing.
 pub(crate) const POSES: &[(Pass, Pose)] = &[
@@ -305,6 +307,10 @@ pub struct Render {
     /// by the app before `sync`, `Feature::pose`).
     eggs: eggs::EggsGfx,
     pub(crate) eggs_show: crate::eggs::Show,
+    /// The building site's watchman's dog (`render/sitegfx.rs`), and where the feature says it
+    /// is this frame (set by the app before `sync`, `Feature::pose`).
+    site: sitegfx::SiteGfx,
+    pub(crate) site_dog: Option<crate::site::DogView>,
     humans: HashMap<u32, HumanGfx>,
     player: HumanGfx,
     /// PLAY-AS HOOK: whom `player` is drawn as (`Player::look`), and the others built so far,
@@ -565,6 +571,8 @@ impl Render {
             varder_show: Default::default(),
             eggs: Default::default(),
             eggs_show: Default::default(),
+            site: Default::default(),
+            site_dog: None,
             humans: HashMap::new(),
             cam: V3::zeros(),
             player,

@@ -460,7 +460,20 @@ NB12 and NB13 come last. Sizes are an agent's working hours.
   Fixed when a `newbuild-dumper` steps scenario spawns and drives one round Meadow Way, and
   `feature_*.told` goldens move only by the new kind.
 
-- [ ] **NB9 People and the time of day (about 5 h).**
+- [x] **NB9 People and the time of day (about 5 h).** Done 11-28: `core/src/site.rs`
+  (`harness/docs/site.md`, scenario `newbuild-guard`), the dog in `core/src/render/sitegfx.rs`,
+  the places in `map/src/town/newbuild/spots.rs` (`town::site_spots`). Twelve workmen 8 to 5
+  (one in front of each house going up, four in the compound), the negotiator at the sales
+  cabin 10 to 5, the watchman and his dog 6 in the evening to 7 in the morning on a round of
+  the gate, the compound and Meadow Way, two lads on the stripped ground by the heaps from 5
+  until 21:30 (`scramblers::recs`, the fourth). The watchman has a warehouse guard's eyes and
+  meter (`stealth::sight_rate`), by the floodlights' light; sure of a man on the site he comes
+  up to him and the police are called (`Sim::crime`), no more. The week: no weekday was
+  added. The story's days are all working days, so the works are open every day and the
+  cabin is shut on the story's Tuesday and Wednesday only (Saturday and Sunday never come).
+  Left out: the gates do not close (they are scenery; the site is shut by the clock); no
+  toast or line when the watchman sees him (the heat and its sound say it: any words are the
+  author's); the workmen do not walk off at five, they go when nobody is looking.
   - **Workmen** (`person_workman`, already baked) on the plots and in the compound by day,
     Monday to Friday 8 to 5 and Saturday morning. The game has no weekday outside the story's
     days (`story/director/days.rs`): add one, or tie the site's week to the days when they are

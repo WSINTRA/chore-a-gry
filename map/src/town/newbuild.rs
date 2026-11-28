@@ -17,6 +17,8 @@ use crate::roads::{self, add, dist, dot, left, mul, poly_contains, poly_dist, se
 use std::sync::OnceLock;
 
 mod house;
+/// Where the game's own things stand on the site (re-exported as `town::site_spots`).
+pub mod spots;
 mod yard;
 
 /// How far a house stands back from the back of its road's pavement.

@@ -41,6 +41,8 @@ pub mod ride;
 pub mod scramblers;
 pub mod sim;
 pub mod signals;
+/// The building site's people and its hours: workmen, the sales negotiator, the night watchman.
+mod site;
 pub mod stealth;
 pub mod story;
 pub mod strays;

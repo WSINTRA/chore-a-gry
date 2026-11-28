@@ -100,6 +100,8 @@ pub use crate::roads::sites::STADIUM_HALF;
 pub(crate) use places::place_kind;
 pub(crate) use places::spire_level;
 pub(crate) use newbuild::{floor_at as site_floor, level_under as site_level};
+/// Where the game's own things stand on the building site (`core/src/site.rs`).
+pub use newbuild::spots as site_spots;
 pub use places::{pier_z, PIER_END, PIER_HEAD, PIER_Y};
 pub(crate) use places::{pier_deck, PIER_LANDING_HALF};
 use places::{At, Bays, SiteKit};

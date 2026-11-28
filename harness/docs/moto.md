@@ -10,7 +10,7 @@ Part of the harness's reference: `harness/README.md`. Scenarios `scramblers` (th
 
 | Command | Meaning |
 | --- | --- |
-| `moto rec <k> [dist]` | stand `dist` m (45) south of rec `k`'s middle, facing it: 0 Carr Lane Rec (Carr Lane Estate, three lads), 1 Langrigg Rec (Langrigg Estate, two), 2 Howe Bank Rec (Howe Bank Estate, four) (`scramblers::RECS`). The lads are out from 9:00 to 21:30 and come on within 210 m of a rec, out of sight or well off |
+| `moto rec <k> [dist]` | stand `dist` m (45) south of rec `k`'s middle, facing it: 0 Carr Lane Rec (Carr Lane Estate, three lads), 1 Langrigg Rec (Langrigg Estate, two), 2 Howe Bank Rec (Howe Bank Estate, four) (`scramblers::RECS`), 3 the building site's stripped ground on Whinney Ings (two; a loop beside the end of Meadow Way that goes over the topsoil heaps: `town::site_spots::rec`). The lads are out from 9:00 to 21:30, on the building site only once its works have shut at 17:00 (`site.md`), and come on within 210 m of a rec, out of sight or well off |
 | `moto dump <k> [dist]` | stand `dist` m (5) west of the bike left at spot `k` (`scramblers::DUMPS`: 0 behind the lock-ups off Beck Drive, Whinney Garth; 1 beside the lock-ups on Larch Walk, Langrigg Estate; 2 waste ground by Hartwell's Yard; 3 a back lane on Staithe Bank; 4 the grass behind Howe Bank Parade), facing it; it is put there at once if it is not there yet (unless it has been ridden off: then it is gone for good) |
 | `moto here [colour]` | a bike 3 m in front of him, side on. Colours (`scramblers::MOTO_COLORS`): 0 yellow, 1 red, 2 blue, 3 green, 4 orange, 5 white |
 | `moto ride [colour]` | a bike under him, facing his way, and him on it at once |

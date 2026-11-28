@@ -25,12 +25,16 @@ fn steps(s: &mut Sim, secs: f32) {
     }
 }
 
-/// Three recs, each found on the map, in a council estate, with two to four lads to it.
+/// Three recs, each found on the map, in a council estate, with two to four lads to it; and
+/// the building site's stripped ground, last, on its field.
 #[test]
 fn the_lads_ride_on_recs_in_the_estates() {
     let lay = &crate::roads::net().layout;
-    assert_eq!(recs().len(), RECS.len(), "a rec missing from the map");
-    for r in recs() {
+    assert_eq!(recs().len(), RECS.len() + 1, "a rec missing from the map");
+    let site = recs().last().unwrap();
+    assert!(site.site && (2..=4).contains(&site.riders) && site.rx > 8.0 && site.rz > 8.0, "the site's ground: a loop of {:.0} by {:.0} m", site.rx * 2.0, site.rz * 2.0);
+    assert!(crate::town::site_spots::on_site(site.x, site.z) && lay.areas.iter().any(|a| a.kind == "newbuild" && a.name == site.name));
+    for r in recs().iter().filter(|r| !r.site) {
         assert!((2..=4).contains(&r.riders), "{}: {} lads", r.name, r.riders);
         let d = lay.district_at([r.x, r.z]).unwrap_or_else(|| panic!("{} is in no district", r.name));
         let dist = &lay.districts[d];
@@ -92,13 +96,19 @@ fn a_left_bike_is_there_until_somebody_rides_it_off() {
 }
 
 /// By day, near a rec, its lads are out on it and stay on it riding round; they go when he goes
-/// away; at night nobody comes out.
+/// away; at night nobody comes out. On the building site's ground they are out only once the
+/// works have shut.
 #[test]
 fn the_lads_come_out_by_day_ride_round_and_go_when_he_leaves() {
     for k in 0..recs().len() {
         let mut s = by_rec(k, 150.0);
-        steps(&mut s, 0.2);
         let r = &recs()[k];
+        if r.site {
+            steps(&mut s, 0.2);
+            assert!(s.scram.riders.is_empty(), "{}: lads out with the works open", r.name);
+            s.hour = 18.0;
+        }
+        steps(&mut s, 0.2);
         assert_eq!(s.scram.riders.len(), r.riders as usize, "{}: lads out", r.name);
         let start: Vec<(f32, f32)> = s.scram.riders.iter().map(|q| { let c = &s.cars[s.car_index(q.id).unwrap()]; (c.x, c.z) }).collect();
         let mut went = vec![0.0f32; start.len()];
@@ -116,7 +126,8 @@ fn the_lads_come_out_by_day_ride_round_and_go_when_he_leaves() {
         for w in &went {
             assert!(*w > 80.0, "{}: a lad rode only {:.0} m in 20 s ({:?})", r.name, w, went);
         }
-        s.stand(r.x + 600.0, r.z, 0.0);
+        // (inland of the building site: east of it is the sea)
+        s.stand(if r.site { r.x - 600.0 } else { r.x + 600.0 }, r.z, 0.0);
         steps(&mut s, 0.2);
         assert!(s.scram.riders.is_empty() && !s.cars.iter().any(|c| c.is_moto() && c.driver == Driver::Ai), "{}: lads still out with him gone", r.name);
     }
