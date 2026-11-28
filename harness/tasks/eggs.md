@@ -10,8 +10,20 @@ Three secrets in the soft clocks' vein (`core/src/eggs.rs`, `harness/docs/eggs.m
   ended by a flogging, an arrest, or a cut scene or conversation. Shots `genie-*`.
 - [x] E3 The man by Hartwell's Yard (`eggs/yardman.rs`, `person_yardman`,
   `story/scenes/eggs.txt`): the author's line, word for word. Shots `the-man-*`, `his-line`.
+- [x] E8 The Genie at the wheel has the most heat there is (the author's rule: "anytime Ladjo
+  gets behind the wheel in genie he gets a 5 star wanted"): steering anything himself, heat 5
+  at once, and it is not lost while he steers (`eggs/genie.rs` `at_the_wheel`, `TOP_HEAT`; the
+  game's own heat, `Sim::crime`). A passenger's seat does not count. Tests
+  `the_genie_at_the_wheel_*`, `ladjo_at_the_wheel_*`, `the_genie_riding_as_a_passenger_*`.
 
 Open, for the author or a later pass:
+
+- [ ] E9 Which vehicles the Genie can take is not one rule: F at a car, a bike or a trap is
+  refused ("NOTHING TO SIT DOWN WITH", `Genie::refuses`, by the prompt's words), but the farms'
+  tractor and quad came later with prompts of their own and he gets up on those, and a job's
+  "Get in the motor" seats him too. E8 holds for whatever he steers; in play today that is the
+  tractor and the quad. For the author to say: he drives everything (drop `refuses`) or
+  nothing (add the two prompts, and E8 can then never be seen).
 
 - [ ] E4 Lines said in passing (`Sim::bark_ask`) are only said while no story scene is under way
   (`story/director/stage.rs`: `days_tick` runs with no scene playing), so the man by the yard is
