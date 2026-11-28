@@ -103,6 +103,16 @@ until story_bed == night 8
 until story_bed == wake 6
 until story_control == false 8
 expect story_errors == 0
+# (up and about, play's own camera has him: in the middle of the screen as he walks and runs off, drawn where he is; docs/blend.md)
+wait 0.5
+snap reset
+hold w 1.5
+hold w+shift 2
+wait 0.5
+state after-waking
+expect screen_edge < 0.3
+expect drawn_off < 0.01
+expect drawn_turn < 1
 # --- Wednesday, turned in early: up into the varder, and 05 follows on from the night at black
 story days wed
 time 15

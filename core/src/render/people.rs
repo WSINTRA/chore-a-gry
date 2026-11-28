@@ -86,8 +86,6 @@ pub(super) struct HumanGfx {
     pub(super) joints: Vec<blend::Joint>,
     pub(super) inertia: blend::Inertia,
     pub(super) meter: blend::SnapMeter,
-    /// The rates of the smoothed speed, aim and gesture (critically damped: `blend::spring`).
-    pub(super) rates: [f32; 3],
     /// STEALTH: into the crouch and out of it (`Gait::sneak` is where he wants to be), eased with
     /// a settle; the legs lead, the trunk and then the arms follow.
     pub(super) crouch: blend::Tween,
@@ -99,9 +97,9 @@ pub(super) struct HumanGfx {
     /// A gun drawn (1) or put away (0): the right hand goes to the hip and back meanwhile, the
     /// gun shown from half way (`None` before the first pose: as he is).
     pub(super) draw: Option<blend::Tween>,
-    /// Which way the figure is drawn facing on foot (`turn_follow`): that heading, how fast it is
-    /// closing on the one asked for, where he stood and the clock then.
-    pub(super) yaw: Option<(f32, f32, V3, f32)>,
+    /// What he was doing at the last frame, if it was plain standing, walking or running
+    /// (`plain_mode`): while that holds the blending leaves him as posed (`settle_figure`).
+    pub(super) plain: Option<u32>,
     /// BOXING HOOK: the fighter's hands as drawn (`guard_follow`).
     pub(super) guard: Option<GuardFollow>,
 }
@@ -410,7 +408,7 @@ pub(super) fn build_human(scene: &mut Scene, hs: &HumanSurf, scale: f32) -> Huma
     });
     // (the tab is Ladjo's, as the telephone receiver is: whoever has that has this)
     let tab = if hs.guns.iter().any(|(w, _)| *w == crate::models::RECEIVER) { tab_gfx(scene, head, hand, fingers[0].as_ref().and_then(|f| f.hand)) } else { None };
-    HumanGfx { root, body, leg, shin, arm, fore, gun, guns, head, hand, skin, scale, speed: 0.0, aim: 0.0, look: (0.0, 0.0), face, fingers, trunk, hunch: 1.0, carry: None, nod: (99.0, 0.0), act: -1.0, was: (0, 0.0), tab, joints: vec![], inertia: Default::default(), meter: Default::default(), rates: [0.0; 3], crouch: Default::default(), seated: Default::default(), seat_was: 0, interrupt: false, draw: None, yaw: None, guard: None }.with_joints()
+    HumanGfx { root, body, leg, shin, arm, fore, gun, guns, head, hand, skin, scale, speed: 0.0, aim: 0.0, look: (0.0, 0.0), face, fingers, trunk, hunch: 1.0, carry: None, nod: (99.0, 0.0), act: -1.0, was: (0, 0.0), tab, joints: vec![], inertia: Default::default(), meter: Default::default(), crouch: Default::default(), seated: Default::default(), seat_was: 0, interrupt: false, draw: None, plain: None, guard: None }.with_joints()
 }
 
 impl HumanGfx {
@@ -859,34 +857,41 @@ pub(super) fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32)
     settle_figure(scene, g, p, dt);
 }
 
+/// What a figure is doing, if it is plain standing, walking or running on its own feet (hands
+/// free or holding something, armed or not, crouched or not; the player's jump and landing over
+/// the run with it: `moves.rs` eases those itself): a number that changes when what it is doing
+/// changes. `None` for anything else: in or on a vehicle or getting into or out of one, on the
+/// floor, sat, fighting, a gesture or an action, a roll, and while it crouches, stands, sits,
+/// gets up, draws or puts away.
+fn plain_mode(g: &HumanGfx, p: &Gait) -> Option<u32> {
+    let moving = g.crouch.busy() || g.seated.busy() || g.seated.value() > 1e-3 || g.draw.is_some_and(|d| d.busy());
+    let acting = p.perf.gesture != 0 || g.act > 1e-3 || p.boxing.is_some() || p.fast != blend::Mask::NONE;
+    // (`seat`: at a vehicle's door, getting in or out: `board_pose`)
+    if p.frame.is_some() || p.floor.is_some() || p.dead || p.legs.is_some() || p.sit != [0.0; 2] || p.seat != 0.0 || moving || acting {
+        return None;
+    }
+    Some(p.hands.is_some() as u32 | (p.armed as u32) << 1 | (p.aiming as u32) << 2 | ((p.sneak > 0.5) as u32) << 3 | (p.weapon as u32) << 8)
+}
+
 /// The inertial blend over a figure's pose as posed this frame (`blend::Inertia`), and its
-/// skin's joints placed again if it moved anything.
+/// skin's joints placed again if it moved anything. A figure that is plainly standing, walking
+/// or running, as it was the frame before (`plain_mode`), starts no blend: it is drawn as posed,
+/// where the simulation has it and facing as it does, however fast its gait moves a joint. With
+/// the blending off (`blend::on`) nothing is done at all.
 pub(super) fn settle_figure(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32) {
-    let s = blend::Settle { now: p.t, dt, fast: p.fast, force: std::mem::take(&mut g.interrupt), frame: p.frame };
+    if !blend::on() {
+        g.inertia.reset();
+        g.plain = None;
+        return;
+    }
+    let mode = plain_mode(g, p);
+    let steady = mode.is_some() && mode == g.plain;
+    g.plain = mode;
+    let s = blend::Settle { now: p.t, dt, fast: p.fast, force: std::mem::take(&mut g.interrupt), frame: p.frame, at: v3(p.x, p.y, p.z), watch: !steady };
     g.inertia.settle(scene, &g.joints, g.root, s);
     if g.inertia.blending() {
         pose_helpers(scene, g);
     }
-}
-
-/// A figure on foot turns to a new heading over a moment rather than in a frame (the simulation
-/// may turn him round at once: to where he aims, to a key pressed the other way, at a corner of
-/// a path): the heading he is drawn with follows the one asked for on a critically damped spring.
-/// Not in a vehicle, on the floor or dead, nor after a jump to somewhere else.
-pub(super) fn turn_follow(g: &mut HumanGfx, gait: &mut Gait, dt: f32) {
-    if gait.frame.is_some() || gait.floor.is_some() || gait.dead || dt <= 0.0 {
-        g.yaw = None;
-        return;
-    }
-    let at = v3(gait.x, gait.y, gait.z);
-    let (mut off, mut rate) = match g.yaw {
-        // (what is off is taken from the heading asked for now, which may have moved on)
-        Some((drawn, rate, was, t)) if (at - was).norm() < 1.2 && gait.t > t && gait.t - t < dt * 2.5 + 1e-3 => (crate::math::wrap_angle_euclid(drawn - gait.heading), rate),
-        _ => (0.0, 0.0),
-    };
-    blend::spring(&mut off, &mut rate, 0.0, 15.0, dt);
-    gait.heading += off;
-    g.yaw = Some((gait.heading, rate, at, gait.t));
 }
 
 /// BOXING HOOK: a fighter's hands follow the guard on critically damped springs rather than as
@@ -895,6 +900,10 @@ pub(super) fn turn_follow(g: &mut HumanGfx, gait: &mut Gait, dt: f32) {
 /// as it is. Only where nothing else holds his hands.
 pub(super) fn guard_follow(g: &mut HumanGfx, gait: &mut Gait, dt: f32) {
     const OMEGA: f32 = 18.0;
+    if !blend::on() {
+        g.guard = None;
+        return;
+    }
     let st = g.guard.filter(|s| gait.t > s.t && gait.t - s.t < dt * 2.5 + 1e-3);
     let want = match (gait.boxing.is_some(), gait.hands, st) {
         (true, Some(h), _) => h,
@@ -924,7 +933,9 @@ pub(super) fn guard_follow(g: &mut HumanGfx, gait: &mut Gait, dt: f32) {
 
 /// The figure out of a ragdoll's pose this frame: the next frame stood blends out of it.
 pub(super) fn ragdoll_drawn(scene: &Scene, g: &mut HumanGfx, now: f32) {
-    g.inertia.after_ragdoll(scene, &g.joints, now);
+    if blend::on() {
+        g.inertia.after_ragdoll(scene, &g.joints, now);
+    }
 }
 
 /// Where the ankle is ahead of the hip for a thigh `th` forward and a knee bent `kn`, metres.
@@ -939,12 +950,11 @@ const CROUCH_KNEE: f32 = 1.35;
 /// Poses a figure for this frame, as the gait says, before any blending.
 pub(super) fn pose_figure(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32) {
     let id = UnitQuaternion::identity();
-    // ease in and out of walking and aiming so poses never snap (critically damped: no kink in
-    // how fast a walk or the arms come up as they start)
-    blend::spring(&mut g.speed, &mut g.rates[0], p.speed, 13.0, dt);
-    blend::spring(&mut g.aim, &mut g.rates[1], if p.aiming && !p.dead { 1.0 } else { 0.0 }, 22.0, dt);
-    g.aim = g.aim.clamp(0.0, 1.0);
-    let sp = if p.dead { 0.0 } else { g.speed.max(0.0) };
+    // ease in and out of walking and aiming so poses never snap
+    let k = (dt * 12.0).min(1.0);
+    g.speed += (p.speed - g.speed) * k;
+    g.aim += ((if p.aiming && !p.dead { 1.0 } else { 0.0 }) - g.aim) * (dt * 16.0).min(1.0);
+    let sp = if p.dead { 0.0 } else { g.speed };
     let aim = g.aim;
     let walk = (sp / 1.0).min(1.0);
     let run = {
@@ -978,12 +988,7 @@ pub(super) fn pose_figure(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32
     } else {
         still
     };
-    if g.act < 0.0 {
-        g.act = want;
-    } else {
-        blend::spring(&mut g.act, &mut g.rates[2], want, 10.0, dt);
-        g.act = g.act.clamp(0.0, 1.0);
-    }
+    g.act = if g.act < 0.0 { want } else { g.act + (want - g.act) * (dt * 7.0).min(1.0) };
     let act = (g.was.0 > 0 && g.act > 1e-3).then(|| crate::gesture::body(g.was.0, g.was.1, p.t, sat > 0.5).scaled(g.act)).unwrap_or_default();
     // the tab's things (and the hands it wants) go with the gesture itself
     let tab = act.tab.filter(|_| matches!(p.perf.gesture, crate::gesture::TAB | crate::gesture::KINDLE) && !p.dead);
@@ -1608,7 +1613,6 @@ impl Render {
                     if !h.dead {
                         guard_follow(g, &mut gait, dt);
                     }
-                    turn_follow(g, &mut gait, dt);
                     pose_human(scene, g, &gait, dt)
                 }
             }
@@ -1891,7 +1895,6 @@ impl Render {
                     if !carrying && board.is_none() {
                         guard_follow(&mut self.player, &mut gait, dt);
                     }
-                    turn_follow(&mut self.player, &mut gait, dt);
                     pose_figure(scene, &mut self.player, &gait, dt);
                     // MOVES HOOK: sprint, jump and rolls over the walk (render/moves.rs)
                     if board.is_none() && !p.dead {
@@ -1899,6 +1902,11 @@ impl Render {
                     }
                     // what jumped since the last frame blended out, the moves' layer with the rest
                     settle_figure(scene, &mut self.player, &gait, dt);
+                    // (on foot: how far he is drawn from where he is, and where on the screen)
+                    if let Some(r) = scene.get(self.player.root).map(|n| (n.pos, n.rot)).filter(|_| board.is_none()) {
+                        let head = self.player.head.map_or(r.0, |h| world_point(scene, h, self.player.root, V3::zeros()));
+                        self.drift.add(r, (v3(p.x, p.y, p.z), p.heading), head, sim.view);
+                    }
                     // (where his hands are now: the rope he takes up, the bale between them)
                     hands_at = self.hands_now(scene);
                     if carrying {
@@ -1928,5 +1936,51 @@ impl Render {
                 self.sync_reins(scene, id, Some(hands), &pts);
             }
         }
+    }
+}
+
+/// A figure as drawn this frame, for the tests of how movement looks (`app/tests/feel.rs`).
+#[cfg(test)]
+pub(crate) struct Drawn {
+    /// the root in the world: where he is drawn and which way he faces
+    pub(crate) at: V3,
+    pub(crate) turn: UnitQuaternion<f32>,
+    /// each joint's turn in its parent
+    pub(crate) joints: Vec<(&'static str, UnitQuaternion<f32>)>,
+    /// the feet (left, right) and the head, in the world
+    pub(crate) feet: [V3; 2],
+    pub(crate) head: V3,
+}
+
+#[cfg(test)]
+impl Render {
+    /// The player (`None`) or one of the people as drawn this frame.
+    pub(crate) fn drawn(&self, scene: &Scene, who: Option<u32>) -> Option<Drawn> {
+        let g = match who {
+            None => &self.player,
+            Some(id) => self.humans.get(&id)?,
+        };
+        let r = scene.get(g.root)?;
+        let q = |h: H| scene.get(h).map_or(UnitQuaternion::identity(), |n| n.rot);
+        let mut joints = vec![("pelvis", q(g.body))];
+        const SIDE: [[&str; 7]; 2] = [["thigh_l", "shin_l", "upper_l", "fore_l", "foot_l", "toe_l", "clav_l"], ["thigh_r", "shin_r", "upper_r", "fore_r", "foot_r", "toe_r", "clav_r"]];
+        for k in 0..2 {
+            joints.extend([(SIDE[k][0], q(g.leg[k])), (SIDE[k][1], q(g.shin[k])), (SIDE[k][2], q(g.arm[k])), (SIDE[k][3], q(g.fore[k]))]);
+            if let Some(t) = &g.trunk {
+                joints.extend([(SIDE[k][4], q(t.foot[k])), (SIDE[k][5], q(t.toe[k])), (SIDE[k][6], q(t.clav[k]))]);
+            }
+        }
+        if let Some(t) = &g.trunk {
+            joints.extend(BACK.iter().zip(t.back).map(|(n, h)| (*n, q(h))));
+        }
+        if let Some(h) = g.head {
+            joints.push(("head", q(h)));
+        }
+        let foot = |k: usize| match &g.trunk {
+            Some(t) => world_point(scene, t.foot[k], g.root, V3::zeros()),
+            None => world_point(scene, g.shin[k], g.root, v3(0.0, -crate::models::FOOT, 0.0)),
+        };
+        let head = g.head.map_or(r.pos, |h| world_point(scene, h, g.root, V3::zeros()));
+        Some(Drawn { at: r.pos, turn: r.rot, joints, feet: [foot(0), foot(1)], head })
     }
 }

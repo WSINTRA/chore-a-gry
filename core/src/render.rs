@@ -56,6 +56,8 @@ mod vardergfx;
 pub(crate) mod blend;
 /// The movement-quality probe: reads the figures as drawn (harness/docs/animq.md).
 pub(crate) mod animq;
+#[cfg(test)]
+pub(crate) use people::Drawn;
 
 use crate::math::{rot_x, rot_y, rot_z, smooth};
 use crate::math::wrap_angle_euclid;
@@ -324,6 +326,10 @@ pub struct Render {
     /// camera since it was last reset (snapshot `snap_*`, command `snap`).
     pub(crate) snap: blend::SnapStats,
     pub(crate) snap_npc: blend::SnapStats,
+    /// Harness: how far the player on foot has been drawn from where the simulation has him,
+    /// and how near the screen's edge, since the snap measure was reset (snapshot `drawn_off`,
+    /// `drawn_turn`, `screen_edge`).
+    pub(crate) drift: blend::Drift,
 }
 
 impl Render {
@@ -380,6 +386,8 @@ fn glow_surface(color: u32, f: impl FnOnce(&mut Geo)) -> Mesh {
 
 impl Render {
     pub fn new(scene: &mut Scene) -> Self {
+        // (a new game has the pose blending on: `blend 0` turns it off)
+        blend::set_on(true);
         let mats = Mats::new();
 
         // endless ground beyond the generated cells: bare tarmac inland, sand and the North Sea.
@@ -534,6 +542,7 @@ impl Render {
             hoof_sink: 0.0,
             snap: Default::default(),
             snap_npc: Default::default(),
+            drift: Default::default(),
             extra: Default::default(),
             folk: Default::default(),
             telly: Default::default(),
