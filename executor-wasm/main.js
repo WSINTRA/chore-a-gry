@@ -175,6 +175,52 @@ class Sfx {
     run(this.mv[0], speed, throttle, on > 0 ? 1 : 0)
     run(this.mv[1], ts, tt, tv * 0.8)
   }
+  // The farm's engines (core/src/farmyard.rs), synthesised as the two-stroke is, no recordings. The
+  // tractor: a slow three-cylinder diesel, a low saw and a square an octave under it at the firing
+  // rate through a lowpass, loping (the gain swung at a third of the firing rate: chug, chug, chug)
+  // with the injectors' rattle chopped by the same lope; governed, so it hardly changes pitch, it
+  // only works harder. The quad: a four-stroke single on a belt drive, a thumping saw and a square
+  // an octave up whose revs follow the throttle first and the speed after.
+  farmVoice() {
+    const c = this.ctx
+    const o = c.createOscillator(); o.type = 'sawtooth'
+    const o2 = c.createOscillator(); o2.type = 'square'
+    const g2 = c.createGain(); g2.gain.value = 0.6
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 300; lp.Q.value = 1.2
+    const am = c.createGain(); am.gain.value = 0.6
+    const lfo = c.createOscillator(); lfo.type = 'sawtooth'; lfo.frequency.value = 8
+    const lg = c.createGain(); lg.gain.value = 0.4
+    lfo.connect(lg); lg.connect(am.gain)
+    const n = c.createBufferSource(); n.buffer = this.noise; n.loop = true
+    const nf = c.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 1400; nf.Q.value = 1.5
+    const ng = c.createGain(); ng.gain.value = 0
+    const out = c.createGain(); out.gain.value = 0
+    o.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(am)
+    n.connect(nf); nf.connect(ng); ng.connect(am)
+    am.connect(out); out.connect(this.master)
+    o.start(); o2.start(); lfo.start(); n.start()
+    return { o, o2, lp, lfo, lg, ng, out, rpm: 0 }
+  }
+  // called every frame: which machine he is on (0 none, 1 the tractor, 2 the quad), its pace as a
+  // share of flat out, and the throttle 0..1
+  farmEngine(which, pace, throttle) {
+    if (!this.ctx) return
+    const c = this.ctx, t = c.currentTime
+    const dt = Math.min(0.1, Math.max(0, t - (this.farmLast || t))); this.farmLast = t
+    if (!this.fv) { if (which <= 0) return; this.fv = this.farmVoice() }
+    const m = this.fv
+    if (which <= 0) { m.rpm = 0; m.out.gain.setTargetAtTime(0, t, 0.08); return }
+    const tractor = which < 1.5
+    const want = tractor ? 0.22 + 0.5 * pace + 0.28 * throttle : Math.min(1, 0.15 + 0.55 * throttle + 0.45 * pace)
+    m.rpm += (want - m.rpm) * Math.min(1, dt * (tractor ? 2.5 : 6))
+    const f = tractor ? 19 + m.rpm * 30 : 34 + m.rpm * 105
+    m.o.frequency.setTargetAtTime(f, t, 0.04); m.o2.frequency.setTargetAtTime(f * (tractor ? 0.5 : 2.0), t, 0.04)
+    m.lfo.frequency.setTargetAtTime(tractor ? f / 3 : f / 2, t, 0.04)
+    m.lg.gain.setTargetAtTime(tractor ? 0.45 : 0.25, t, 0.05)
+    m.lp.frequency.setTargetAtTime(tractor ? 220 + m.rpm * 320 : 420 + m.rpm * 1500, t, 0.05)
+    m.ng.gain.setTargetAtTime(tractor ? 0.10 + throttle * 0.10 : 0.03, t, 0.05)
+    m.out.gain.setTargetAtTime(tractor ? 0.10 + throttle * 0.06 + m.rpm * 0.04 : 0.06 + throttle * 0.06 + m.rpm * 0.04, t, 0.05)
+  }
   // called every frame: speed of the trap in m/s and how loud it is from here (0 = none about).
   // The beat follows the gait exactly as the legs do (sim::horse_stride): four even beats at the
   // walk, two at the trot (each a diagonal pair landing a hair apart), three and a silence at the canter.
@@ -783,6 +829,7 @@ window.hw = {
   sfxAt: (name, vol, pan) => sfx.playAt(name, vol, pan),
   hooves: (speed, vol) => sfx.hooves(speed, vol),
   motos: (speed, throttle, on, ts, tt, tv) => sfx.motos(speed, throttle, on, ts, tt, tv),
+  farmEngine: (which, pace, throttle) => sfx.farmEngine(which, pace, throttle),
   // the story (core/src/story): recorded takes, music
   voice: (take) => media.voice(take),
   voicePos: (take) => media.pos(take),

@@ -310,6 +310,7 @@ step. A new subsystem adds a file there and a line here, rather than editing the
 | [blend.md](docs/blend.md) | `snap` (the snap measure starts again) | `snap_*` (the worst turn of a joint in a frame, the player's and the people's near the camera), `blends` |
 | [animq.md](docs/animq.md) | `animq` (the movement-quality probe); `node anim-quality.mjs` plays a fixed suite of movements and measures them: foot sliding, gait against human norms, root lag and balance, snaps, responsiveness, the shape of transitions, joint limits, the camera's framing; baselines to compare with | `aq` (the figures as drawn, every frame while the probe is on) |
 | [moves.md](docs/moves.md) | `goto wall`, `goto open`, `rush` | `move`, `stamina`, jumps, rolls |
+| [farm.md](docs/farm.md) | `farm` (the farms' vehicles: stand by one, put one down, ride, hitch, drop) | `farm`, `farm_*` (the farm near him, its vehicles, what he has taken, what he is on), `tow`, `tow_*` (the trailer) |
 | [moto.md](docs/moto.md) | `moto` (the scramblers: a rec, a left bike, ride, aim, knock off, throw) | `moto_*` (the bike he is on, bikes about), `car_soft`, `scram_*` (the lads), `dumps_gone` |
 | [dev.md](docs/dev.md) | `dev` (invulnerable, no police, save now); the dev menu (`?dev=1`, F9) and `story jump`, `story tp`, `story list` | `dev_god dev_noheat`, the page's `dev_*` |
 | [eggs.md](docs/eggs.md) | `eggs` (the mushroom and the clock trees, the bag of dust and the Genie, the man by the yard) | the `eggs_*` fields |

@@ -502,6 +502,9 @@ fn spawn(s: &mut Sim, word: &str, line: &str, a: &[f32]) {
         "swat" => Swat,
         "trap" => Trap,
         "moto" => Moto,
+        "tractor" => Tractor,
+        "quad" => Quad,
+        "pickup" => Pickup,
         _ => return js::error(&format!("unknown vehicle: \"{line}\"")),
     };
     let (h, x, z) = (s.player.heading, s.player.x, s.player.z);

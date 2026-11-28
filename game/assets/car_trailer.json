@@ -1,0 +1,101 @@
+{
+ "parts": [
+  "body",
+  "body_paint",
+  "opt_jack",
+  "opt_load",
+  "opt_stock",
+  "wheel_rl",
+  "wheel_rr"
+ ],
+ "pivots": {
+  "body": [
+   0.0,
+   0.0,
+   -0.0
+  ],
+  "body_paint": [
+   0.0,
+   0.0,
+   -0.0
+  ],
+  "opt_jack": [
+   0.0,
+   0.0,
+   -0.0
+  ],
+  "opt_load": [
+   0.0,
+   0.0,
+   -0.0
+  ],
+  "opt_stock": [
+   0.0,
+   0.0,
+   -0.0
+  ],
+  "wheel_rl": [
+   -0.3,
+   0.42,
+   -0.76
+  ],
+  "wheel_rr": [
+   -0.3,
+   0.42,
+   0.76
+  ]
+ },
+ "tris": {
+  "body": 572,
+  "body_paint": 192,
+  "opt_jack": 74,
+  "opt_load": 352,
+  "opt_stock": 360,
+  "wheel_rl": 1056,
+  "wheel_rr": 1056
+ },
+ "total_tris": 3662,
+ "atlas": 1024,
+ "marks": {
+  "hitch": [
+   [
+    3.05,
+    0.47,
+    -0.0
+   ]
+  ],
+  "driver_seat": [
+   [
+    0.0,
+    1.05,
+    -0.0
+   ]
+  ],
+  "headlamps": [],
+  "taillamps": [
+   [
+    -1.85,
+    0.85,
+    -0.78
+   ],
+   [
+    -1.85,
+    0.85,
+    0.78
+   ]
+  ]
+ },
+ "kind": "trailer",
+ "wheel_radius": 0.42,
+ "tyre_width": 0.26,
+ "half_track": 0.76,
+ "axle_rear": -0.3,
+ "height": 1.57,
+ "tinted": true,
+ "size": {
+  "length": 4.85,
+  "bed": 3.6,
+  "width": 2.0,
+  "deck": 0.95
+ }
+}

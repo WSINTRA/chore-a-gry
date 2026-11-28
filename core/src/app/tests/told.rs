@@ -32,6 +32,8 @@ fn call_channel(call: &str) -> &'static str {
     match call {
         "hud" => "hud",
         "audio" | "sfx" | "sfxAt" | "hooves" => "audio",
+        // the farm's engines, with the farms' snapshot fields
+        "farmEngine" => "feature_farmyard",
         // the story's own calls: its voices and music (its panel is `story_page` too)
         "voice" | "music" => "story_page",
         // toasts, banners, saves, the clock, the key table ...

@@ -1,0 +1,135 @@
+{
+ "parts": [
+  "body",
+  "body_paint",
+  "door_fl",
+  "door_fl_paint",
+  "door_fr",
+  "door_fr_paint",
+  "wheel_fl",
+  "wheel_fr",
+  "wheel_rl",
+  "wheel_rr"
+ ],
+ "pivots": {
+  "body": [
+   0.0,
+   0.0,
+   -0.0
+  ],
+  "body_paint": [
+   0.0,
+   0.0,
+   -0.0
+  ],
+  "door_fl": [
+   0.86,
+   0.6,
+   -0.8077
+  ],
+  "door_fl_paint": [
+   0.86,
+   0.6,
+   -0.8077
+  ],
+  "door_fr": [
+   0.86,
+   0.6,
+   0.8077
+  ],
+  "door_fr_paint": [
+   0.86,
+   0.6,
+   0.8077
+  ],
+  "wheel_fl": [
+   1.3,
+   0.34,
+   -0.72
+  ],
+  "wheel_fr": [
+   1.3,
+   0.34,
+   0.72
+  ],
+  "wheel_rl": [
+   -1.25,
+   0.34,
+   -0.72
+  ],
+  "wheel_rr": [
+   -1.25,
+   0.34,
+   0.72
+  ]
+ },
+ "tris": {
+  "body": 7284,
+  "body_paint": 3570,
+  "door_fl": 1419,
+  "door_fl_paint": 244,
+  "door_fr": 1419,
+  "door_fr_paint": 244,
+  "wheel_fl": 464,
+  "wheel_fr": 464,
+  "wheel_rl": 464,
+  "wheel_rr": 464
+ },
+ "total_tris": 16036,
+ "atlas": 1024,
+ "marks": {
+  "headlamps": [
+   [
+    2.083,
+    0.81,
+    -0.58
+   ],
+   [
+    2.083,
+    0.81,
+    0.58
+   ]
+  ],
+  "taillamps": [
+   [
+    -2.2,
+    0.79,
+    -0.71
+   ],
+   [
+    -2.2,
+    0.79,
+    0.71
+   ]
+  ],
+  "exhaust": [
+   [
+    -2.32,
+    0.39,
+    0.41
+   ]
+  ],
+  "driver_seat": [
+   [
+    0.04,
+    0.77,
+    0.36
+   ]
+  ]
+ },
+ "kind": "pickup",
+ "wheel_radius": 0.34,
+ "tyre_width": 0.2,
+ "half_track": 0.72,
+ "axle_front": 1.3,
+ "axle_rear": -1.25,
+ "door_open_deg": 62,
+ "tinted": true,
+ "size": {
+  "length": 4.419,
+  "width": 1.73,
+  "height": 1.65,
+  "front": 2.174,
+  "rear": -2.245
+ }
+}

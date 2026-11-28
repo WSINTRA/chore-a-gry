@@ -58,6 +58,7 @@ mod docks;
 mod drystone;
 mod far;
 mod farm;
+pub use farm::{kit as farm_kit, Kit as FarmKit, KitSpot as FarmKitSpot};
 mod furniture;
 mod gatehouse;
 pub(crate) mod hedge;

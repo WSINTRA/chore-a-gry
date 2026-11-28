@@ -51,3 +51,16 @@
   and its pegs and bars sink a little into the ground when it lies down; a car on soft ground is
   slowed by `moto::soft_car` only when the player drives it (the police in a chase across a rec
   are not); a rider's bike that burns blows up as a car does.
+- [x] **FV1 The farms' vehicles are vehicles.** The tractor, trailer, quad and pickup drawn in
+  every farmyard as scenery (boxes with colliders, `town/farm.rs`) are real vehicles with models
+  of their own (`car_tractor`, `car_quad`, `car_pickup`, `car_trailer`; `CarKind::Tractor`,
+  `Quad`, `Pickup`, `Trailer`), put in each yard where the farm's plan had them drawn
+  (`farmyard.rs`), the same each visit and gone once taken; F gets him up on the tractor and
+  astride the quad; the tractor tows the trailer. `harness/docs/farm.md`, scenario
+  `farm-vehicles`.
+  Still wrong: nobody is at the farm (the farmer who "sees" a theft by day is not there to be
+  seen, and the collie is still a drawn dog); he climbs onto the tractor and the quad with the
+  trap's climb (no leg swung over the quad's seat); the quad does not tip and neither it nor the
+  pickup tows; a towed trailer is not stopped by a wall (it slides round it) and the tractor does
+  not feel its weight; the trailer's bales cannot be taken off; the police and the traffic never
+  drive any of the four.

@@ -510,7 +510,8 @@ impl Sim {
             self.moto_board_on(i, r0, f0);
             return;
         }
-        let trap = kind == CarKind::Trap;
+        // (FARM HOOK: the tractor and the quad are climbed onto as the trap is, from either side)
+        let trap = kind.climbed();
         let sp = kind.spec();
         // The driver's door is on the right; the trap has a step either side. If the door is
         // against a wall he goes in from the other side and slides across. (Up beside a driver
@@ -635,7 +636,7 @@ impl Sim {
         let mut path = [(seat.0, seat.1); 4];
         path[1] = (door.0 + side * 0.12, door.1);
         let len = (path[1].0 - path[0].0).hypot(path[1].1 - path[0].1);
-        let trap = kind == CarKind::Trap;
+        let trap = kind.climbed();
         self.player.board = Some(Board { car: id, leaving: true, t: 0.0, total: 0.0, path, n: 2, len, side, trap, latch: false, ride: false, moto: None });
         let (x, z) = self.cars[i].local(seat.0, seat.1);
         self.player.x = x;
@@ -851,7 +852,13 @@ impl Sim {
             c.throttle = inp.fwd;
             let target = -inp.strafe;
             // (a bike's bars come round quicker than a wheel: MOTO HOOK)
-            let rate = if c.is_moto() { moto::STEER_RATE } else { 5.0 };
+            // (FARM HOOK: a tractor's wheel is heavy, a quad's bars quick)
+            let rate = match c.kind {
+                CarKind::Moto => moto::STEER_RATE,
+                CarKind::Tractor => tractor::STEER_RATE,
+                CarKind::Quad => quad::STEER_RATE,
+                _ => 5.0,
+            };
             c.steer += (target - c.steer).clamp(-rate * dt, rate * dt);
             c.hb = inp.jump;
             c.push = inp.sprint;

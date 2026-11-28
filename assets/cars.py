@@ -1007,7 +1007,50 @@ def x_swat(k, S, B, E, run):
     k.dens = 1.0
 
 
-EXTRAS = {"cop": x_cop, "sports": x_sports, "jeep": x_jeep, "van": x_van, "rack": x_rack, "swat": x_swat}
+def x_pickup(k, S, B, E, run):
+    """The pickup's back: a ribbed load floor on the deck behind the cab, drop sides and a
+    tailboard round it, a ladder frame behind the cab, and the cab's back window."""
+    paint, black, plastic = k.mats["paint"], k.mats["black"], k.mats["plastic"]
+    glass = k.mats["glass"]
+    P = E["P"]
+    W, xr = S["W2"], S["xr"]
+    xc = S["top"][-3][0]                  # the foot of the cab's back
+    zd = S["top"][-2][1]                  # the deck
+    x0, x1 = xr + 0.05, xc - 0.06
+    h = 0.30
+    k.set_part("body")
+    k.dens = 0.5
+    k.box("load_floor", (x1 - x0 - 0.06, 2 * W - 0.20, 0.012), ((x0 + x1) / 2, 0, zd + 0.012), plastic)
+    for i in range(7):
+        y = -W + 0.16 + i * (2 * W - 0.32) / 6
+        k.box("floor_rib", (x1 - x0 - 0.10, 0.03, 0.012), ((x0 + x1) / 2, y, zd + 0.022), plastic)
+    # the ladder frame: two posts, a top rail, a mesh of bars over the cab's back window
+    zt = S["H"] + 0.03
+    for s in (1, -1):
+        k.box("frame_post", (0.04, 0.04, zt - zd), (x1 + 0.03, s * (W - 0.10), (zt + zd) / 2), black)
+    k.box("frame_rail", (0.04, 2 * W - 0.16, 0.04), (x1 + 0.03, 0, zt), black)
+    for i in range(1, 6):
+        y = -W + 0.10 + i * (2 * W - 0.20) / 6
+        k.box("frame_bar", (0.016, 0.016, zt - zd - 0.36), (x1 + 0.03, y, (zt + zd + 0.36) / 2), black)
+    k.box("frame_mid", (0.03, 2 * W - 0.2, 0.03), (x1 + 0.03, 0, zd + 0.36), black)
+    # the cab's back window: a dark pane let into the back of the cab
+    xa, za = S["top"][-4]
+    slope = math.atan2(xa - xc, za - zd)
+    zm = zd + (za - zd) * 0.60
+    xm = xc + (xa - xc) * 0.60 - 0.012
+    k.box("cab_window", (0.014, 2 * S["wr"] - 0.34, (za - zd) * 0.46), (xm, 0, zm), glass, rot=(0, slope, 0))
+    k.set_part(P("body"))
+    k.dens = 0.8
+    for s in (1, -1):
+        k.box("drop_side", (x1 - x0, 0.03, h), ((x0 + x1) / 2, s * (W - 0.04), zd + h / 2), paint)
+        for x in (x0 + 0.02, (x0 + x1) / 2, x1 - 0.02):
+            k.box("side_strap", (0.05, 0.012, h + 0.03), (x, s * (W - 0.02), zd + h / 2 - 0.015), paint)
+    k.box("tail_board", (0.03, 2 * W - 0.10, h), (x0 + 0.015, 0, zd + h / 2), paint)
+    k.set_part("body")
+    k.dens = 1.0
+
+
+EXTRAS = {"cop": x_cop, "sports": x_sports, "jeep": x_jeep, "van": x_van, "rack": x_rack, "swat": x_swat, "pickup": x_pickup}
 
 
 kinds = [str(ARGS["kind"])] if ARGS.get("kind") else list(carspec.SPECS.keys())

@@ -50,6 +50,10 @@ mod imp {
         /// he is on one) and the loudest of the others (speed, throttle, how loud 0..1).
         #[wasm_bindgen(js_namespace = hw)]
         pub fn motos(speed: f32, throttle: f32, on: f32, their_speed: f32, their_throttle: f32, their_vol: f32);
+        /// The farm's engines (`farmyard.rs`): which he is on (0 none, 1 the tractor's diesel, 2
+        /// the quad's single), its pace as a share of flat out, and the throttle 0..1.
+        #[wasm_bindgen(js_namespace = hw, js_name = farmEngine)]
+        pub fn farm_engine(which: f32, pace: f32, throttle: f32);
         #[wasm_bindgen(js_namespace = hw)]
         pub fn ready();
         /// How far a client that downloads its assets has got, 0..1 (1 = play can start; below 0 = failed).
@@ -197,6 +201,9 @@ mod imp {
     }
     pub fn motos(speed: f32, throttle: f32, on: f32, their_speed: f32, their_throttle: f32, their_vol: f32) {
         tell(|| format!("motos {speed} {throttle} {on} {their_speed} {their_throttle} {their_vol}"));
+    }
+    pub fn farm_engine(which: f32, pace: f32, throttle: f32) {
+        tell(|| format!("farmEngine {which} {pace} {throttle}"));
     }
     pub fn ready() {
         tell(|| "ready".into());

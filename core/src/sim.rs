@@ -21,6 +21,14 @@ pub(crate) mod graph;
 pub(crate) mod parking;
 /// MOTO: how the scrambler goes (`CarKind::Moto`).
 pub mod moto;
+/// FARM: how the farm's pickup goes (`CarKind::Pickup`).
+pub mod pickup;
+/// FARM: how the farm's quad goes (`CarKind::Quad`).
+pub mod quad;
+/// FARM: how the farm's tractor goes (`CarKind::Tractor`).
+pub mod tractor;
+/// FARM: the farm's trailer and how it follows what tows it (`CarKind::Trailer`).
+pub mod trailer;
 /// MOVES: sprint, high jump and dodge rolls on foot.
 pub mod moves;
 /// CARRY: room for the pram, the trolley, the shopping and the busker's case.
@@ -764,6 +772,8 @@ impl Sim {
                     self.prompt = match self.cars[i].kind {
                         CarKind::Trap => "Get down",
                         CarKind::Moto => "Get off the bike",
+                        CarKind::Tractor => "Get down off the tractor",
+                        CarKind::Quad => "Get off the quad",
                         _ => "Exit vehicle",
                     };
                 }
@@ -776,6 +786,8 @@ impl Sim {
                         CarKind::Trap if self.ride_offered(i) => self.ride_prompt(i),
                         CarKind::Trap => "Get on the trap",
                         CarKind::Moto => "Get on the bike",
+                        CarKind::Tractor => "Get up on the tractor",
+                        CarKind::Quad => "Get on the quad",
                         _ => "Enter vehicle",
                     };
                 }
