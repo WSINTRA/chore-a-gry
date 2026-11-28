@@ -119,7 +119,11 @@ pub(super) fn sections(n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: f32) -
             out.push(sec(hi));
         }
     }
-    if out.is_empty() && hi > lo && k0 > 0 && ed.cum[k0 - 1] <= lo + 0.05 && ed.cum[(k0).min(m - 1)] >= hi - 0.05 {
+    // (a strip too short to have a point of the road in it, between two junctions a few metres
+    // apart: its two ends. Looked for only after the first point near the tile, the 1.3 m of
+    // Bank Top between Whelk Street and Tide Row, all of it near, was stood on and not drawn)
+    let j = ed.cum.partition_point(|c| *c < hi - 0.05);
+    if out.is_empty() && hi > lo && j > 0 && j < m && ed.cum[j - 1] <= lo + 0.05 && (near(ed.pts[j - 1]) || near(ed.pts[j])) {
         out.push(sec(lo));
         out.push(sec(hi));
     }
@@ -649,11 +653,7 @@ pub(super) fn tri_up(g: &mut Gen, t: usize, q: [(P, f32); 3]) {
     g.tri_y(t, if cw { q } else { [q[0], q[2], q[1]] });
 }
 
-/// Where the street running into a turning head stops drawing its own strips: where its kerb
-/// lines meet the head's kerb (`head_kerb` goes on round from there).
-pub(crate) fn head_cut(r: f32, c: Class) -> f32 {
-    (r * r - c.half() * c.half()).max(0.0).sqrt()
-}
+pub(crate) use crate::roads::head_cut;
 
 /// The kerb and the pavement round a cul-de-sac's turning head, as a street has them: from where
 /// the street's left kerb meets the head's circle, round the far side, to where its right kerb

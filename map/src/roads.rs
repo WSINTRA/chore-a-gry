@@ -407,6 +407,13 @@ impl Edge {
     }
 }
 
+/// Where the street running into a turning head of radius `r` stops drawing its own strips:
+/// where its kerb lines meet the head's kerb (`town::graph::head_kerb` goes on round from
+/// there). The street is level with the head as far as that (`ground::ends`).
+pub(crate) fn head_cut(r: f32, c: Class) -> f32 {
+    (r * r - c.half() * c.half()).max(0.0).sqrt()
+}
+
 /// The nearest road to a point.
 #[derive(Clone, Copy, Debug)]
 pub struct Hit {
