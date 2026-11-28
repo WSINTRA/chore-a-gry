@@ -63,6 +63,73 @@ impl State {
             Some(Cond::Not(f)) => !self.flags.contains(f),
         }
     }
+    /// A word heard, met or learnt: known to `level` at least. Says whether that is news.
+    fn hear(&mut self, w: &str, level: u8) -> bool {
+        let news = level > self.words.get(w).copied().unwrap_or(0);
+        if news {
+            self.words.insert(w.to_string(), level);
+        }
+        news
+    }
+    /// What an effect does to the story's state: the one set of rules, for the story played
+    /// (`Director::apply`) and for the story as a playthrough would have left it (`jump::before`).
+    /// `pages`: the Gazette's front pages this run has. Says whether the effect also does
+    /// something outside this state, which the caller has then to see to. Every effect is
+    /// named: a new one does not compile until it is said here which it is.
+    fn apply(&mut self, e: &Effect, pages: impl FnOnce() -> usize) -> bool {
+        match e {
+            Effect::Flag(f) => {
+                self.flags.insert(f.clone());
+                false
+            }
+            Effect::Unflag(f) => {
+                self.flags.remove(f);
+                false
+            }
+            Effect::Unlock(u) => {
+                self.flags.insert(format!("unlock:{}", u));
+                false
+            }
+            Effect::Standing(who, n) => {
+                *self.standing.entry(who.clone()).or_insert(0) += n;
+                false
+            }
+            Effect::Item(it, n) => {
+                *self.items.entry(it.clone()).or_insert(0) += n;
+                false
+            }
+            Effect::Hear(w) => {
+                self.hear(w, HEARD);
+                false
+            }
+            // RECORD HOOK: as many `gazette.<n>` flags as the run has front pages
+            Effect::Gazette => {
+                let n = pages();
+                for k in 1..=crate::record::MAX_PAGES {
+                    let f = format!("gazette.{k}");
+                    if k <= n {
+                        self.flags.insert(f);
+                    } else {
+                        self.flags.remove(&f);
+                    }
+                }
+                false
+            }
+            // a word learnt is also told him; a word met is also shown over the thing
+            Effect::Learn(w) => {
+                self.hear(w, KNOWN);
+                true
+            }
+            Effect::Label(w, _, _) => {
+                self.hear(w, MET);
+                true
+            }
+            // his money and his name (the simulation's), where the scene goes next (the run's)
+            Effect::Cash(_) | Effect::Rep(_) | Effect::Goto(_) => true,
+            // the world's alone
+            Effect::Music(_) | Effect::Toast(_) | Effect::Clock(_) | Effect::Teleport(_) | Effect::Put(..) | Effect::Park(..) | Effect::Board(_) | Effect::Burn(..) | Effect::Play(_) | Effect::Lead(..) => true,
+        }
+    }
     /// `sd=..;sf=..;sw=..;ss=..;si=..;sc=..` (joined into the game's save string).
     pub fn save(&self) -> String {
         let j = |v: Vec<String>| v.join("|");
@@ -608,34 +675,40 @@ impl Director {
     }
 
     fn learn(&mut self, sim: &mut Sim, w: &str, level: u8) {
-        let had = self.st.words.get(w).copied().unwrap_or(0);
-        if level > had {
-            self.st.words.insert(w.to_string(), level);
+        if self.st.hear(w, level) {
             sim.jobs.dirty = true;
             if level == KNOWN {
-                if let Some(word) = story().word(w) {
-                    sim.fx.push(Fx::Toast(format!("{}{}, {}", NEW_WORD, word.spelling.to_uppercase(), word.meaning.to_uppercase())));
-                    sim.fx.push(Fx::Sound { name: "discover", vol: 0.8 });
-                }
+                self.new_word(sim, w);
             }
         }
     }
 
+    /// A word he has just learnt is told him.
+    fn new_word(&self, sim: &mut Sim, w: &str) {
+        if let Some(word) = story().word(w) {
+            sim.fx.push(Fx::Toast(format!("{}{}, {}", NEW_WORD, word.spelling.to_uppercase(), word.meaning.to_uppercase())));
+            sim.fx.push(Fx::Sound { name: "discover", vol: 0.8 });
+        }
+    }
+
+    /// An effect: what it does to the story's state (`State::apply`, the rules) and, here, what
+    /// it does besides to the world and the scene being played.
     pub fn apply(&mut self, sim: &mut Sim, e: &Effect) {
+        let news = matches!(e, Effect::Learn(w) if !self.st.known(w));
+        if self.st.apply(e, || sim.record.pages().len()) {
+            self.apply_outside(sim, e, news);
+        }
+        sim.jobs.dirty = true;
+    }
+
+    /// The part of an effect that is not the story's state (`news`: a word it taught was not
+    /// known before).
+    fn apply_outside(&mut self, sim: &mut Sim, e: &Effect, news: bool) {
         match e {
-            Effect::Flag(f) => {
-                self.st.flags.insert(f.clone());
-            }
-            Effect::Unflag(f) => {
-                self.st.flags.remove(f);
-            }
-            Effect::Learn(w) => self.learn(sim, w, KNOWN),
-            Effect::Hear(w) => self.learn(sim, w, HEARD),
-            Effect::Standing(who, n) => *self.st.standing.entry(who.clone()).or_insert(0) += n,
-            Effect::Item(it, n) => *self.st.items.entry(it.clone()).or_insert(0) += n,
-            Effect::Unlock(u) => {
-                self.st.flags.insert(format!("unlock:{}", u));
-            }
+            // (the story's state alone: `State::apply` has done them, and does not send them here)
+            Effect::Flag(_) | Effect::Unflag(_) | Effect::Unlock(_) | Effect::Standing(..) | Effect::Item(..) | Effect::Hear(_) | Effect::Gazette => {}
+            Effect::Learn(w) if news => self.new_word(sim, w),
+            Effect::Learn(_) => {}
             Effect::Cash(n) => sim.player.cash += n,
             Effect::Rep(n) => sim.jobs.rep = (sim.jobs.rep + n).max(0),
             Effect::Music(c) => self.music(c),
@@ -741,22 +814,7 @@ impl Director {
                 Some((x, z, _)) if sim.lead_horse(horse, x, z) => {}
                 _ => self.errors.push(format!("lead: no {} to lead to {}", horse, m)),
             },
-            Effect::Label(w, on, secs) => {
-                self.labels.push(Label { word: w.clone(), on: on.clone(), t: *secs });
-                self.learn(sim, w, MET);
-            }
-            Effect::Gazette => {
-                // RECORD HOOK: as many `gazette.<n>` flags as the run has front pages
-                let n = sim.record.pages().len();
-                for k in 1..=crate::record::MAX_PAGES {
-                    let f = format!("gazette.{k}");
-                    if k <= n {
-                        self.st.flags.insert(f);
-                    } else {
-                        self.st.flags.remove(&f);
-                    }
-                }
-            }
+            Effect::Label(w, on, secs) => self.labels.push(Label { word: w.clone(), on: on.clone(), t: *secs }),
             Effect::Burn(on, secs, low) => {
                 // BOXING HOOK: a trap burnt is a trap with a wheel off; a car is a wreck
                 if let Some(vid) = self.vehicle(on).filter(|_| !*low) {
@@ -777,7 +835,6 @@ impl Director {
                 }
             }
         }
-        sim.jobs.dirty = true;
     }
 
     /// BOXING HOOK: the flames and smoke of whatever is burning.

@@ -454,7 +454,27 @@ parallel with the other ∥ tasks of its batch (separate files).
     `world` → `town`; tile, told and texture goldens are unchanged; `pier`, `spire`, `newbuild`
     and `districts` scenarios pass; CLAUDE.md's place rule is true again.
   - Size M. Risk medium (feet heights everywhere: the goldens are the check).
-- [ ] **M24 One story-state rule set; tests for the new untested story code.** *QW* ∥
+- [x] **M24 One story-state rule set; tests for the new untested story code.** *QW* ∥ Done
+  2026-11-28.
+  - `State::apply(&Effect, pages) -> bool` (`story/director.rs`) is the one set of rules on the
+    story's state: every effect named, no `_` arm. `Director::apply` calls it and then does
+    what is outside the state (`apply_outside`, also without a `_` arm); the dev jump's
+    `effects` calls it and keeps only his money, his name and the scene's `goto` (27 lines →
+    10; its copy of the flag, word, standing, item, unlock and Gazette rules is gone, with
+    `jump::hear`).
+  - A new `Effect` variant fails to compile in two places, not one: the state's rules and the
+    director's world side (it has to be said in both what it does). The jump then follows the
+    state's rules by itself.
+  - Tests 0 → 11 in the three files that had none (`tests.py`: none of them listed as untested;
+    code in modules without tests 12,146 → 11,512 lines, 17% → 16%): `act.rs` 4 (each action
+    of a stage walked up to, done and ended; what each leaves and when; skipped the same; `bed`
+    and `rise`), `gesture/varder.rs` 4 (the doors between shut and wide open without a jump; he
+    is hidden once, and only when through the doorway; up and in, out and down, every moment
+    a body that can be posed), `render/vardergfx.rs` 3 (the leaves within their hinges whatever
+    is asked, mirrored; the lamp up and out; hidden, the marker, built and taken away), and one
+    of the rules themselves in the director's tests.
+  - No golden moved; the jump's tests pass.
+  The entry as it was written:
   - Problem: `jump.rs:194-226` re-implements `Director::apply` for the story state, with
     wildcards (risk 5); `act.rs` (326 lines), `gesture/varder.rs` and `render/vardergfx.rs` have
     no tests.

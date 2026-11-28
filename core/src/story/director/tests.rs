@@ -1742,3 +1742,55 @@ fn the_chase_up_to_the_allotments_has_his_motors_on_his_tail() {
     assert!(worst < 40.0, "the nearest of them fell {worst:.0} m behind him");
     assert!(d.errors.is_empty(), "{:?}", d.errors);
 }
+
+/// The rules on the story's state, an effect at a time (`State::apply`): what it changes, and
+/// whether there is more to it than the state. Played (`Director::apply`), an effect leaves the
+/// same state and the rest is done: his money and name, the word told him, the label shown.
+#[test]
+fn an_effect_changes_the_storys_state_by_one_set_of_rules() {
+    let s = |x: &str| x.to_string();
+    let fx = [
+        (Effect::Flag(s("met")), false),
+        (Effect::Unlock(s("yard")), false),
+        (Effect::Standing(s("estate"), 2), false),
+        (Effect::Standing(s("estate"), -1), false),
+        (Effect::Item(s("hay"), 1), false),
+        (Effect::Hear(s("gry")), false),
+        (Effect::Label(s("yog"), s("ring"), 3.0), true),
+        (Effect::Learn(s("gry")), true),
+        (Effect::Hear(s("gry")), false),
+        (Effect::Gazette, false),
+        (Effect::Cash(40), true),
+        (Effect::Rep(2), true),
+        (Effect::Toast(s("x")), true),
+        (Effect::Flag(s("gone")), false),
+        (Effect::Unflag(s("gone")), false),
+    ];
+    let mut st = State::default();
+    for (e, outside) in &fx {
+        assert_eq!(st.apply(e, || 2), *outside, "{e:?}");
+    }
+    assert_eq!(st.flags.iter().map(String::as_str).collect::<Vec<_>>(), ["gazette.1", "gazette.2", "met", "unlock:yard"]);
+    assert_eq!((st.standing["estate"], st.items["hay"]), (1, 1));
+    // (a word only ever comes to be better known)
+    assert_eq!((st.words["gry"], st.words["yog"]), (KNOWN, MET));
+    assert!(st.known("gry") && !st.known("yog"));
+    // (fewer pages: the flags of those there no longer are go)
+    st.apply(&Effect::Gazette, || 1);
+    assert!(st.flags.contains("gazette.1") && !st.flags.contains("gazette.2"));
+
+    let mut sim = Sim::new(20261);
+    let mut d = Director::default();
+    let (cash, rep) = (sim.player.cash, sim.jobs.rep);
+    for (e, _) in &fx {
+        d.apply(&mut sim, e);
+    }
+    let (mut want, pages) = (State::default(), sim.record.pages().len());
+    for (e, _) in &fx {
+        want.apply(e, || pages);
+    }
+    assert_eq!(d.st, want);
+    assert_eq!((sim.player.cash - cash, sim.jobs.rep - rep), (40, 2));
+    assert_eq!(sim.fx.iter().filter(|f| matches!(f, Fx::Toast(t) if t.starts_with(NEW_WORD))).count(), 1, "a word learnt is told him, once");
+    assert_eq!(d.labels.len(), 1, "a word met is shown over the thing");
+}
