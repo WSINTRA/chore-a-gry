@@ -1,11 +1,14 @@
 // The graphics preset, for weaker machines (harness/tasks/performance.md, PF11): low, medium or
 // high. What each one changes is the client's (webgpu/src/quality.rs). The game starts on `high`
-// unless the player has chosen otherwise before (kept in the browser) or the page's address says
-// `?quality=low|medium|high` (for that visit only: not kept). Chosen on the title screen and the
+// (on `low` on a phone: mobile.js, the one exception) unless the player has chosen otherwise
+// before (kept in the browser) or the page's address says `?quality=low|medium|high` (for that
+// visit only: not kept). Chosen on the title screen and the
 // pause menu with the "Graphics" button: a click, Enter or Space steps it down (high, medium,
 // low, high again), and left and right on the keyboard or the pad lower and raise it
 // (gamepad.js). A change applies at once, but for the wet roads and the open water, which follow
 // the preset the page started on until it is reloaded: the menu says so.
+
+import { phone } from './mobile.js'
 
 export const LEVELS = ['low', 'medium', 'high']
 const KEY = 'chore-a-gry-quality'
@@ -21,9 +24,9 @@ const url = new URLSearchParams(location.search).get('quality')
 let saved = null
 try { saved = localStorage.getItem(KEY) } catch (e) { /* private mode: high */ }
 export const quality = {
-  level: LEVELS.includes(url) ? url : LEVELS.includes(saved) ? saved : 'high',
-  // where the level came from: 'address', 'saved', 'default' or 'menu'
-  from: LEVELS.includes(url) ? 'address' : LEVELS.includes(saved) ? 'saved' : 'default',
+  level: LEVELS.includes(url) ? url : LEVELS.includes(saved) ? saved : phone ? 'low' : 'high',
+  // where the level came from: 'address', 'saved', 'default', 'phone' (a phone's default) or 'menu'
+  from: LEVELS.includes(url) ? 'address' : LEVELS.includes(saved) ? 'saved' : phone ? 'phone' : 'default',
   boot: '',
 }
 quality.boot = quality.level

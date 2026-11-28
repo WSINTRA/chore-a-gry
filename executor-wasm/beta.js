@@ -8,6 +8,7 @@
 // author fills in are in config.js.
 import { BETA, FEEDBACK } from './config.js'
 import { quality, reloadNeeded } from './quality.js'
+import { debugLines as mobileLines } from './mobile.js'
 
 const $ = (id) => document.getElementById(id)
 const params = new URLSearchParams(location.search)
@@ -154,19 +155,21 @@ const BROWSERS = [
   ['Chrome or Edge', 'Windows, macOS, ChromeOS (version 113 or later)'],
   ['Firefox', 'Windows (141 or later) and Macs with Apple silicon (147 or later)'],
   ['Safari', '26, on macOS 26 Tahoe'],
+  ['On a phone or tablet', 'Chrome on Android 12 or later, Safari on iOS or iPadOS 26, with a controller (touch controls aren’t ready yet)'],
 ]
 // what to try in this browser
 function advice(b) {
   if (b.name === 'Firefox') {
     if (b.os === 'Linux') return 'Firefox has no WebGPU on Linux yet. Chrome on Linux has it for newer Intel and NVIDIA graphics.'
-    if (b.os === 'Android') return 'Firefox for Android has no WebGPU yet. This game needs a keyboard and mouse anyway: play it on a computer.'
+    if (b.os === 'Android') return 'Firefox for Android has no WebGPU yet: try Chrome (Android 12 or later), with a controller. Or play it on a computer.'
     if (b.os === 'macOS') return b.ver && b.ver < 147 ? 'Update Firefox: version 147 or later has WebGPU on Macs with Apple silicon. On an Intel Mac, Firefox has none yet: use Chrome, Edge or Safari 26.' : 'Firefox has WebGPU on Macs with Apple silicon, but not yet on Intel Macs: there, use Chrome, Edge or Safari 26. If this Mac has Apple silicon, check that hardware acceleration is on (Firefox Settings, General, Performance) and look at about:support, "WebGPU".'
     if (b.os === 'Windows') return b.ver && b.ver < 141 ? 'Update Firefox: version 141 or later has WebGPU on Windows.' : 'Check that hardware acceleration is on (Firefox Settings, General, Performance), and look at about:support, "WebGPU": your graphics driver may be on its block list. Updating the graphics driver often helps.'
   }
-  if (b.name === 'Safari') return b.os === 'macOS' ? 'Safari has WebGPU from Safari 26 on macOS 26 Tahoe. On an older macOS, use Chrome, Edge or Firefox.' : 'This game needs a keyboard and mouse: play it on a computer.'
+  if (b.name === 'Safari') return b.os === 'macOS' ? 'Safari has WebGPU from Safari 26 on macOS 26 Tahoe. On an older macOS, use Chrome, Edge or Firefox.' : 'Safari has WebGPU from iOS and iPadOS 26: update the system, and play with a controller. Or play it on a computer.'
   if (/Chrome|Edge|Opera/.test(b.name)) {
     if (b.os === 'Linux') return 'Chrome on Linux turns WebGPU on only for some graphics (newer Intel, and NVIDIA on Wayland). Elsewhere it is behind chrome://flags, "Unsafe WebGPU Support", at your own risk.'
-    if (b.os === 'Android' || b.os === 'iOS' || b.os === 'iPadOS') return 'This game needs a keyboard and mouse: play it on a computer.'
+    if (b.os === 'iOS' || b.os === 'iPadOS') return 'On an iPhone or iPad every browser draws as Safari does: WebGPU needs iOS or iPadOS 26. Or play it on a computer.'
+    if (b.os === 'Android') return 'Chrome on Android has WebGPU from Android 12 on most recent phones: update Chrome, and check chrome://gpu. You’ll need a controller (touch controls aren’t ready yet). Or play it on a computer.'
     return `Update ${b.name}, and check that hardware acceleration is on (Settings, System). ${b.name === 'Edge' ? 'edge://gpu' : 'chrome://gpu'} says whether WebGPU is working.`
   }
   return 'Try an up-to-date Chrome, Edge or Firefox.'
@@ -201,7 +204,7 @@ export function unsupported(r) {
     <p class="try"><b>You’re using ${esc(b.name)}${b.ver ? ' ' + b.ver : ''} on ${esc(b.os)}.</b> ${esc(advice(b))}</p>
     <h3>Browsers that run it</h3>
     <ul class="ubrowsers">${BROWSERS.map(([n, w]) => `<li><b>${esc(n)}</b> ${esc(w)}</li>`).join('')}</ul>
-    <p class="small">It needs a keyboard and mouse, and a computer from the last few years: a Mac with Apple silicon, or a PC with a graphics card or recent built-in graphics.</p>`}
+    <p class="small">It needs a keyboard and mouse or a controller, and a computer from the last few years: a Mac with Apple silicon, or a PC with a graphics card or recent built-in graphics. A recent phone can run it, with a controller.</p>`}
     <p class="uhelp">Still stuck? <button type="button" class="ulink" data-do="copy">Copy debug info</button> and paste it into your <a class="ulink" data-do="feedback">feedback</a>. Nothing is sent from here.</p>
     <p class="small uver">${esc(version.text)}</p>
   </div>`
@@ -256,8 +259,10 @@ export function debugText() {
     L.push(`Features: ${g.features.join(' ') || 'none'}`)
     L.push(`Limits: ${Object.entries(g.limits).map(([k, v]) => `${k.replace(/^max/, '')} ${v}`).join(', ')}`)
   } else L.push('GPU adapter: none')
-  L.push(`Quality: ${quality.level} (${{ address: 'from the address', saved: 'chosen before', default: 'the default', menu: 'chosen in the menu' }[quality.from]}${quality.boot !== quality.level ? `; the page started on ${quality.boot}${reloadNeeded() ? ', water and wet roads still as that until reloaded' : ''}` : ''})${['tex', 'dpr', 'mpix'].filter((k) => params.get(k)).map((k) => `, ${k}=${params.get(k)}`).join('')}`)
-  L.push(`Screen: window ${innerWidth}x${innerHeight}, screen ${screen.width}x${screen.height}, pixel ratio ${devicePixelRatio}`)
+  L.push(`Quality: ${quality.level} (${{ address: 'from the address', saved: 'chosen before', default: 'the default', phone: 'the default on a phone', menu: 'chosen in the menu' }[quality.from]}${quality.boot !== quality.level ? `; the page started on ${quality.boot}${reloadNeeded() ? ', water and wet roads still as that until reloaded' : ''}` : ''})${['tex', 'dpr', 'mpix'].filter((k) => params.get(k)).map((k) => `, ${k}=${params.get(k)}`).join('')}`)
+  L.push(`Screen: window ${innerWidth}x${innerHeight}, screen ${screen.width}x${screen.height}, pixel ratio ${devicePixelRatio}${window.__cagRealDpr && window.__cagRealDpr !== devicePixelRatio ? ` (the screen's own ${window.__cagRealDpr}, capped for the game)` : ''}`)
+  // the device, the render scale, full screen (mobile.js)
+  for (const l of mobileLines()) L.push(l)
   const perf = window.hwTest && window.hwTest.perfStats && window.hwTest.perfStats()
   if (perf) L.push(`Frames (the overlay, ${perf.frames} frames): mean ${perf.mean} fps, 1% low ${perf.low} fps, worst of the last 10 s ${perf.worst10} ms, over 50 ms ${perf.over50}, over 100 ms ${perf.over100}${perf.hitches.length ? `; last hitches: ${perf.hitches.join('; ')}` : ''}`)
   else L.push('Frames: not counted (press the key left of 1, ` or §, to put the frame-time overlay up, play a minute, then copy this again)')

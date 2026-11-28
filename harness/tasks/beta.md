@@ -108,6 +108,23 @@ what a browser gives the game and what the game uses of it: `node harness/browse
   P27 (cars parked on pavements in `01-out`), P59 (passers-by appearing 55 m away), P37 (small
   model faults: Abraham's bowler), P53-P56 (staging of the first scenes); and the stutter at
   speed (PF1-PF4) on the first drive. None stops play.
+- [ ] **B17 Phones and full screen (page done here; the frame rate open, author to try).** The
+  author ran it on a Pixel 7 (GrapheneOS, Vanadium, WebGPU on) with a Bluetooth Xbox pad over the
+  LAN through an HTTPS proxy: it runs, not yet well enough to ship (Vanadium's JIT is off by
+  default: being tried). Decided: phones play in landscape only; a full-screen button like a
+  video player's; no touch controls for now (a controller, or a keyboard). Done
+  (`executor-wasm/mobile.js`, `mobile.css`; harness/docs/mobile.md): the button on every platform
+  (the menu's top-right corner, small and fading in play, Alt+Enter, the pad's menu order; the
+  root element, so the HUD stays; iOS told to Add to Home Screen); landscape (a phone or tablet
+  upright in play gets "Turn your phone sideways" and the game is held; full screen on Android
+  locks the orientation); safe areas (`viewport-fit=cover`); the HUD at 863x360 to 1024x768 and
+  21:9; phones drawn at 1.3 device pixels to a CSS pixel (0.98 on low) and started on `low`; the
+  no-controller note under PLAY; the "cannot run" page's advice for phones. Checked by scenario
+  `mobile` and `node harness/phones.mjs` (emulated: Pixel 7 three ways, iPhone 15, a 21:9 phone,
+  iPad Mini, desktop). Still to do: the frame rate on the Pixel 7 (open it with `?perf=1`, which
+  puts the frame-time overlay up without a keyboard, play a minute, Copy debug info), whether Vanadium
+  grants `screen.orientation.lock` and full screen from the pad's A (it should not: tap it), and
+  touch controls (a later decision).
 
 ## Browsers
 
@@ -131,7 +148,7 @@ the most current summary; caniuse lumps Firefox in as "disabled" and is out of d
 So a tester on a Mac with Apple silicon can use Firefox 147+, Chrome, Edge or Safari 26 (on
 Tahoe); on Windows, Chrome, Edge or Firefox 141+; on Linux, Chrome with newer Intel or NVIDIA
 (Wayland) graphics, else nothing without flags; on an Intel Mac, Chrome or Edge (or Safari 26 on
-Tahoe), not Firefox. Phones and tablets are out anyway (keyboard and mouse). The "cannot run"
+Tahoe), not Firefox. Phones and tablets run it with a controller, held sideways (B17). The "cannot run"
 page says this, by the visitor's browser (`beta.js` `BROWSERS` and `advice`: keep them up to date).
 
 Measured on the Studio (M2 Ultra, macOS), 2026-11-27, same build:
@@ -216,7 +233,12 @@ added, the game must stay free (NC) and the changed model be shared under the sa
     - It is a big download the first time (up to about 150 MB; kept after). Allow a few minutes
       on a slow line. In Firefox it takes longer to start than in Chrome.
     - Keyboard and mouse, or an Xbox (or other standard) controller: press a button once so the
-      browser sees it. No phones or tablets.
+      browser sees it.
+    - Phones and tablets: it runs on a recent phone (Chrome on Android 12+, Safari on iOS 26)
+      with a controller connected, held sideways; there are no touch controls yet. It is slow on
+      phones for now and starts on the "low" graphics setting. Use the full-screen button (top
+      right; on an iPhone, Share then "Add to Home Screen").
+    - Full screen: the button in the corner of the menu, or Alt+Enter.
     - Driving fast can stutter as the town is built ahead of you; we're on it.
     - Some lines have no voice yet (the lads on the scramblers, riding along on a trap); they
       are subtitled. Some lines are still drafts.

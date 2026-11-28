@@ -227,7 +227,8 @@ const menuOpen = () => { const m = $('menu'); return !!m && m.style.display !== 
 // (with the graphics preset, quality.js, and the beta's row, beta.js: the credits, debug info and
 // Export save. Not Send feedback, a new
 // window a pad's button may not open, nor Import save and the reset, which ask by confirm())
-const menuItems = () => ['go', 'moresum', 'padlook', 'padinvert', 'padrumble', 'quality', 'bcopy', 'bcredits', 'bexport'].map((id) => (id === 'moresum' ? $('more') && $('more').querySelector('summary') : $(id))).filter(shown)
+// (and last, the full-screen button in the corner, mobile.js: up from PLAY)
+const menuItems = () => ['go', 'moresum', 'padlook', 'padinvert', 'padrumble', 'quality', 'bcopy', 'bcredits', 'bexport', 'fsmenu'].map((id) => (id === 'moresum' ? $('more') && $('more').querySelector('summary') : $(id))).filter(shown)
   .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
 
 function menu(hit, down, ls) {
@@ -418,6 +419,8 @@ export const gp = {
   playing() { return pad.playing && !menuOpen() && !(window.__devMenu && window.__devMenu.isOpen()) },
   // main.js start(): the pad started it, so no pointer lock is asked for
   byPad() { return pad.playing },
+  // a phone or tablet (mobile.js): PLAY or RESUME tapped plays as from the pad (no pointer to lock)
+  play() { pad.playing = true; pad.menuFocus = 0; if (ctx.started()) { $('menu').style.display = 'none'; $('menu').classList.remove('pause') } },
   // a game sound or a hurt: rumble for the ones that should
   sound(name, vol) { const r = RUMBLE[name]; const v = Math.min(1, Number(vol) || 0); if (r && v >= 0.15) rumble(r[0] * v, r[1] * v, r[2]) },
   hurt() { rumble(0.6, 0.4, 160) },
