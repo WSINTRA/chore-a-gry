@@ -7,6 +7,7 @@
 //! Keys (`app.rs`, `executor-wasm/main.js`): Shift sprint, Space jump, Z roll: left with A held,
 //! right with D held, forward otherwise (or a quick double tap of A / D). Left and right are the
 //! camera's. (Q, C, V, G are the boxing's, R and N the radio's.)
+use crate::footing::{self, Asker, Hint};
 use super::*;
 
 /// Ground speeds, m/s: walking pace (the old run), a sprint while there is breath, and the
@@ -49,7 +50,7 @@ pub const STEP: f32 = 0.25;
 const SNAP_DOWN: f32 = 0.35;
 const RADIUS: f32 = 0.38;
 /// How far past the edge of a wall or roof his feet still find it.
-const FOOTING: f32 = 0.28;
+const FOOTING: f32 = footing::FOOT;
 /// In the air against something whose top is up to this far above his feet, he gets up onto it.
 pub(crate) const MANTLE: f32 = 0.6;
 /// Water deeper than this over the bottom and he swims; his feet hang this far under the surface;
@@ -216,7 +217,7 @@ pub fn over_car(feet: f32, c: &Car) -> bool {
         return false;
     }
     let low = car_tops(c)[1].2;
-    feet >= road_y(c.x, c.z, c.upper) + low - 0.15
+    feet >= footing::at(c.x, c.z, Asker::Wheel, Hint::on(c.upper.into())).y + low - 0.15
 }
 
 /// Where the keys steer him this step (`Sim::foot`).
@@ -248,7 +249,7 @@ impl Steer {
         }
         let moving = l > 0.01;
         let push = l.min(1.0);
-        let wade = if p.moves.swim { SWIM } else if p.x > SHORE && !crate::world::on_pier(p.x, p.z) { 0.55 } else { 1.0 };
+        let wade = if p.moves.swim { SWIM } else if p.x > SHORE && footing::at(p.x, p.z, Asker::Body, Hint::NONE).kind != footing::Kind::Pier { 0.55 } else { 1.0 };
         Steer { sy, cy, mx, mz, moving, push, wade }
     }
 }
@@ -497,7 +498,7 @@ fn swim(p: &mut Player, x: f32, z: f32, foot_y: f32, y: &mut f32, vy: &mut f32) 
                     if (lx - x) * m.vx + (lz - z) * m.vz > 0.0 {
                         p.x = lx;
                         p.z = lz;
-                        *y = ground_y(lx, lz);
+                        *y = footing::at(lx, lz, Asker::Walker, Hint::NONE).y;
                         m.swim = false;
                         m.vx = 0.0;
                         m.vz = 0.0;
@@ -511,22 +512,13 @@ fn swim(p: &mut Player, x: f32, z: f32, foot_y: f32, y: &mut f32, vy: &mut f32) 
 }
 
 impl Sim {
-    /// The highest thing he can stand on at a point no higher than `reach`: the ground (or the
-    /// pier's deck, `world::floor_y`), the top of a wall, shed or flat roof, a tread of the spire's
-    /// stair (`world::level_under`), or a vehicle. (height, what: 0 ground 1 built 2 vehicle, the
-    /// vehicle)
+    /// The highest thing he can stand on at a point no higher than `reach`: what the map has
+    /// there for a climber (`footing::at`: the ground or the pier's deck, the top of a wall,
+    /// shed or flat roof, a tread of the spire's stair, a bridge's deck), or a vehicle. (height,
+    /// what: 0 ground 1 built 2 vehicle, the vehicle)
     pub(crate) fn footing(&self, x: f32, z: f32, reach: f32) -> (f32, u8, Option<u32>) {
-        let mut best = (crate::world::floor_y(x, z), 0u8, None);
-        if let Some(t) = self.world.top_under(x, z, FOOTING, reach) {
-            if t > best.0 {
-                best = (t, 1, None);
-            }
-        }
-        if let Some(t) = crate::world::level_under(x, z, reach) {
-            if t > best.0 {
-                best = (t, 1, None);
-            }
-        }
+        let f = footing::at(x, z, Asker::Climber(&self.world), Hint::reach(reach));
+        let mut best = (f.y, u8::from(f.level == footing::Level::Upper), None);
         for c in &self.cars {
             if c.is_trap() || (c.x - x).abs() > 4.0 || (c.z - z).abs() > 4.0 {
                 continue;
@@ -536,7 +528,7 @@ impl Sim {
             if r.abs() > hw {
                 continue;
             }
-            let base = road_y(c.x, c.z, c.upper);
+            let base = footing::at(c.x, c.z, Asker::Wheel, Hint::on(c.upper.into())).y;
             for (f0, f1, top) in car_tops(c) {
                 let y = base + top;
                 if f > f0 - FOOTING * 0.5 && f < f1 + FOOTING * 0.5 && y <= reach && y > best.0 {
@@ -555,7 +547,7 @@ impl Sim {
             if c.is_trap() || (c.x - p.x).abs() > 5.0 || (c.z - p.z).abs() > 5.0 || !over_car(p.y, c) && p.y < ground_y(p.x, p.z) + 0.3 {
                 continue;
             }
-            let base = road_y(c.x, c.z, c.upper);
+            let base = footing::at(c.x, c.z, Asker::Wheel, Hint::on(c.upper.into())).y;
             let hw = c.kind.spec().w * 0.5;
             for (f0, f1, top) in car_tops(c) {
                 if base + top <= p.y + STEP {
@@ -691,7 +683,7 @@ impl Sim {
         let reach = p.y + STEP;
         let want = (p.x, p.z);
         self.world.collide_circle_at(&mut p.x, &mut p.z, RADIUS, reach);
-        p.x = p.x.min(crate::world::east_limit(p.x, p.z, 12.0));
+        p.x = p.x.min(footing::east_limit(p.x, p.z, 12.0));
         self.keep_out_of_cars();
         // STEALTH HOOK: the store room's door, while it is locked
         {
@@ -987,7 +979,7 @@ impl Sim {
             state,
             m.stamina,
             m.blown,
-            p.y - crate::world::floor_y(p.x, p.z),
+            p.y - footing::at(p.x, p.z, Asker::Body, Hint::NONE).y,
             m.last_peak,
             m.last_land,
             on,
@@ -1270,9 +1262,55 @@ mod tests {
         jump_until_down(&mut s);
         run(&mut s, Input::default(), 0.6);
         let c = s.cars.iter().find(|c| c.id == id).unwrap();
-        let roof = road_y(c.x, c.z, false) + car_tops(c)[0].2;
+        let roof = footing::at(c.x, c.z, Asker::Wheel, Hint::NONE).y + car_tops(c)[0].2;
         assert!((s.player.y - roof).abs() < 0.1, "not on the roof: feet {} roof {}", s.player.y, roof);
         assert_eq!(s.player.moves.on, 2);
+    }
+
+    /// On foot on a bridge. Getting out of a car up on the bypass's bridge over Langrigg Road
+    /// leaves him stood on its deck, and he walks along it; he was dropped through it to the road
+    /// below, 6.6 m down (his footing knew the ground and the tops of boxes, not bridges). And
+    /// on that road under the bridge he stands on the road.
+    #[test]
+    fn he_gets_out_on_a_bridge_and_stands_on_its_deck() {
+        use crate::footing::Level;
+        let (x, z) = (-905.0, 545.0);
+        let mut s = alone(x, z);
+        let up = |x: f32, z: f32| footing::at(x, z, Asker::Wheel, Hint::on(Level::Upper));
+        let deck = up(x, z);
+        let under = footing::at(x, z, Asker::Body, Hint::NONE).y;
+        assert!(deck.level == Level::Upper && deck.y - under > 5.0, "no bridge at ({x}, {z})");
+        // along the deck: the way it goes on furthest
+        let run_out = |h: f32| (1..60).take_while(|k| up(x + h.sin() * *k as f32, z + h.cos() * *k as f32).level == Level::Upper).count();
+        let h = (0..36).map(|k| k as f32 * PI / 18.0).max_by_key(|h| run_out(*h)).unwrap();
+        let id = s.spawn_car(CarKind::Sedan, x, z, h, 0xffffff);
+        let c = s.cars.iter_mut().find(|c| c.id == id).unwrap();
+        (c.upper, c.driver, c.hb) = (true, Driver::Player, true);
+        s.player.car = Some(id);
+        for _ in 0..60 {
+            s.step(&Input::default(), 1.0 / 120.0);
+        }
+        assert!(s.cars.iter().any(|c| c.id == id && c.upper), "the car came off the deck");
+        s.exit_car();
+        let mut low = f32::MAX;
+        for k in 0..480 {
+            // out, and then a walk along the deck
+            let inp = if k > 300 { Input { fwd: 1.0, ..Default::default() } } else { Input::default() };
+            s.cam.yaw = h;
+            s.step(&inp, 1.0 / 120.0);
+            if s.player.car.is_none() && s.player.board.is_none() {
+                low = low.min(s.player.y);
+            }
+        }
+        let p = &s.player;
+        assert!(p.car.is_none() && p.board.is_none(), "never got out");
+        assert!((low - deck.y).abs() < 0.3 && (p.y - up(p.x, p.z).y).abs() < 0.3, "out of the car on the bridge he went down to {:.2} m under its deck (the road below is {:.2} under)", deck.y - low, deck.y - under);
+        assert!((p.x - x).hypot(p.z - z) > 1.5 && p.moves.state != Move::Air, "he did not walk along the deck");
+        assert_eq!(s.rescues.count, 0);
+        // and under the bridge, on the road
+        let mut s = alone(x, z);
+        run(&mut s, Input::default(), 0.5);
+        assert!((s.player.y - under).abs() < 0.3, "under the bridge he stands {:.2} over the road", s.player.y - under);
     }
 
     #[test]

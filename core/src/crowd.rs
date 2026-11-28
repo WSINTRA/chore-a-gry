@@ -9,6 +9,7 @@
 //! (`Sim::crowd_manage`); a pedestrian with a `Stay` does its act instead of wandering the
 //! pavements (`Sim::stay_update`), steps out of the way of a moving vehicle, and runs from
 //! gunfire like anyone else and then goes back.
+use crate::footing::{self, Asker, Hint};
 use chore_map::plan::Kind;
 use crate::sim::{FolkId, HKind, Human, Look, Sim};
 use crate::world::*;
@@ -325,9 +326,9 @@ pub(crate) fn place_spots(kind: Kind, cx: f32, cz: f32, face: [f32; 2], key: (i3
             }
         }
         Some(Kind::Pier) => {
-            // (`town::places::pier` builds the pier to `world`'s numbers: the rods propped at the
+            // (`town::places::pier` builds the pier to its own numbers: the rods propped at the
             // head's rails, the seats down the neck)
-            use crate::world::PIER_HEAD;
+            use crate::town::PIER_HEAD;
             // anglers at the rail of the pier head, by their rods, facing out to sea
             let rods = [(28.0f32, -1.0f32, LIGHT), (29.5, 1.0, LIGHT), (31.5, -1.0, MORNING | EVENING), (33.5, 1.0, LIGHT | EVENING), (35.0, -1.0, MORNING | DAY)];
             for (x, s, when) in rods {
@@ -658,7 +659,7 @@ impl Sim {
             Kit::Plain => {}
         }
         h.heading = s.face;
-        h.y = ground_y(s.x, s.z);
+        h.y = footing::at(s.x, s.z, Asker::Walker, Hint::NONE).y;
         self.crowd.set_stay(h.id, Some(Stay { cell: k, idx: idx as u16, spot: *s, to: (s.x, s.z), t, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
     }
 

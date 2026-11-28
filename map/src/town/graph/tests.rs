@@ -3,6 +3,7 @@
 //! the country); the landmarks of `town/places.rs` are in its own tests. Lengths are hashed to
 //! the millimetre and directions and texture coordinates to a thousandth, so the hashes do not
 //! hang on the last bit of a float.
+use crate::footing::{self, Asker, Hint};
 use crate::meshgen::{Geo, Parts};
 use crate::town::layers::rec::{geos, lens, record, Buf, Mark};
 use crate::town::layers::Layer;
@@ -1487,10 +1488,10 @@ fn no_field_hedge_on_the_railway_or_in_a_farmstead() {
 /// Feet and wheels stand on the roads as the tiles draw them: over every tile of the town, at
 /// points on what its roads and junctions lay (`edge_surface`, `node_surface`: carriageways,
 /// pavements, estates' kerbed verges, the corners' paving, turning heads, road ends,
-/// footpaths), the height people are put at (`world::surface_y`) is the top drawn there to a
+/// footpaths), the height people are put at (`footing`'s `Asker::Feet`) is the top drawn there to a
 /// centimetre, wherever what is drawn has no step within 15 cm (by a kerb or at a seam either
 /// height will do) and is no bridge's deck over the ground. And at the points on tarmac or
-/// cobbles with nothing laid over them, the height a vehicle is put at (`world::road_y`) is the
+/// cobbles with nothing laid over them, the height a vehicle is put at (`footing`'s `Asker::Wheel`) is the
 /// same top, but where two roads are laid one over the other far apart (`WHEELS_OFF`; the
 /// roads are driven along in `wheels::wheels_stand_on_the_roads_as_they_are_drawn`).
 #[test]
@@ -1499,7 +1500,7 @@ fn feet_stand_on_the_roads_as_they_are_drawn() {
     use crate::math::V3;
     use crate::roads::{Class, Surface};
     use crate::tex::{T_COBBLE, T_GRASS, T_PAVE, T_SCAR, T_TARMAC};
-    use crate::world::{ground_y, surface_y};
+    use crate::world::ground_y;
     use std::collections::{BTreeMap, HashMap};
     use std::rc::Rc;
     const WALKED: [usize; 5] = [T_TARMAC, T_PAVE, T_GRASS, T_SCAR, T_COBBLE];
@@ -1618,7 +1619,7 @@ fn feet_stand_on_the_roads_as_they_are_drawn() {
                     };
                     // (a vehicle, on the carriageway where it is what shows)
                     if [T_TARMAC, T_COBBLE].contains(t) && (q.y - drawn).abs() < 0.005 {
-                        let off = crate::world::road_y(x, z, false) - drawn;
+                        let off = footing::at(x, z, Asker::Wheel, Hint::NONE).y - drawn;
                         wheels.0 += 1;
                         if off.abs() < 0.01 {
                             wheels.1 += 1;
@@ -1628,7 +1629,7 @@ fn feet_stand_on_the_roads_as_they_are_drawn() {
                             (wheels.3, wheels.4) = (off, [x, z]);
                         }
                     }
-                    let off = surface_y(x, z) - drawn;
+                    let off = footing::at(x, z, Asker::Feet, Hint::NONE).y - drawn;
                     let k = kinds.entry(kind).or_insert((0, 0, 0.0, [0.0; 2]));
                     k.0 += 1;
                     if off.abs() < 0.01 {

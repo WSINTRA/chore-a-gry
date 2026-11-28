@@ -15,6 +15,7 @@
 //!   beside pulls up and puts him down;
 //! - anything else that takes him out of the seat (a story scene's cut, the harness's `tp`, a
 //!   knock-down): the driver takes the reins again and drives on.
+use crate::footing::{self, Asker, Hint};
 use crate::math::v3;
 use crate::ragdoll::Ragdoll;
 use crate::sim::{door_local, passenger_local, Board, CarKind, Driver, Fx, Phase, Sim, Step};
@@ -183,9 +184,10 @@ impl Sim {
         if sp > THROWN {
             let (mut x, mut z) = self.cars[i].local(door.0 - 0.3, door.1);
             self.world.collide_circle(&mut x, &mut z, 0.4);
+            let level = self.cars[i].upper.into();
             let p = &mut self.player;
             (p.x, p.z) = (x, z);
-            p.y = crate::world::ground_y(x, z);
+            p.y = footing::at(x, z, Asker::Walker, Hint::on(level)).y;
             (p.kx, p.kz) = (vx * 0.6, vz * 0.6);
             p.speed = 0.0;
             p.board = None;

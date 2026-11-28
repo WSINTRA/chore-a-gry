@@ -30,6 +30,7 @@
 //!   when a car is made (`Sim::parking_tick`), anything solid (a lamp column, a wall), a bin or a
 //!   postbox, another car, room round a job's or a scene's vehicle, a story's marks and the
 //!   harness's fixed camera's line of sight.
+use crate::footing::{self, Asker, Hint};
 use super::*;
 use crate::grid::cell_of;
 use crate::roads::layout::Pattern;
@@ -131,7 +132,7 @@ fn footprint(x: f32, z: f32, h: f32, w: &Wheel) -> (f32, f32) {
     for (l, a) in [(0.0f32, 0.0f32), (-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0), (-1.0, -1.0), (1.0, 1.0), (-1.0, 1.0), (1.0, -1.0)] {
         let (left, ahead) = (w.left + l * w.hw, w.ahead + a * 0.12);
         // (`Car::local`: the car's left is minus its right)
-        let y = crate::town::drawn_road_y(x + ahead * sh + left * ch, z + ahead * ch - left * sh);
+        let y = footing::at(x + ahead * sh + left * ch, z + ahead * ch - left * sh, Asker::Parked, Hint::NONE).y;
         (lo, hi) = (lo.min(y), hi.max(y));
     }
     (lo, hi)
@@ -151,7 +152,7 @@ fn on_a_kerb(kind: CarKind, x: f32, z: f32, h: f32) -> bool {
 pub(crate) fn rest_pose(kind: CarKind, x: f32, z: f32, h: f32, sink: impl Fn(usize, &Wheel) -> f32) -> Rest {
     let ws = wheels(kind);
     if ws.is_empty() {
-        return Rest { y: crate::world::ground_y(x, z), ..Default::default() };
+        return Rest { y: footing::at(x, z, Asker::Walker, Hint::NONE).y, ..Default::default() };
     }
     // y = y0 + left * tan(roll) + ahead * tan(pitch)
     let (mut ata, mut atb) = (nalgebra::Matrix3::<f32>::zeros(), nalgebra::Vector3::<f32>::zeros());

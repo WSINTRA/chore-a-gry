@@ -19,7 +19,7 @@ const TIMBER: u32 = 0x6b5236;
 /// up onto a planked deck 9 m wide on cast-iron legs, a landing over the sands with the tea room
 /// and a kiosk, the long neck out over the sea with its lamps, seats and life rings, and the head,
 /// 21 m wide, with the pavilion of amusements and, at its end, the anglers' rail.
-/// `world::pier_deck` is its walking surface; everything here is built to its numbers.
+/// `pier_deck` (below) is its walking surface; everything here is built to its numbers.
 pub(in crate::town) fn pier(g: &mut Gen, cz: f32) {
     deck(g, cz);
     legs(g, cz);
@@ -120,7 +120,7 @@ fn legs(g: &mut Gen, cz: f32) {
 }
 
 /// White railings down both sides and across the ends, solid from the sands up: the deck is
-/// closed all round (`world::floor_y`).
+/// closed all round (`footing`'s `Asker::Body`).
 fn rails(g: &mut Gen, cz: f32) {
     let run = |g: &mut Gen, x0: f32, x1: f32, z: f32| {
         let (y0, y1) = (pier_y(x0), pier_y(x1));
@@ -427,10 +427,65 @@ fn far(out: &mut FarCell, pl: &Place) {
     col(&mut out.hard, 0x55585c).prism(&(tr(PIER_HEAD + 14.0, PIER_Y + 4.9, cz) * UnitQuaternion::from_axis_angle(&Vector3::y_axis(), PI / 4.0).to_homogeneous() * Matrix4::new_nonuniform_scaling(&v3(1.0, 1.0, 1.4))), 7.0, 0.5, 3.2, 4, true);
 }
 
+// ---------------------------------------------------------------------------------------------
+// The deck as it is stood on
+// ---------------------------------------------------------------------------------------------
+
+/// The deck of the pier at a point, if the plan has a pier there: a ramp up from the promenade,
+/// then level out over the sands and the sea, wider at the landing by the shore and at the head
+/// (everything in this file is built to these numbers; `footing`'s `PIER` and `SEAFRONT` stand
+/// people, bodies and vehicles on it).
+pub(crate) fn pier_deck(x: f32, z: f32) -> Option<f32> {
+    if !(BEACH0..=PIER_END).contains(&x) {
+        return None;
+    }
+    let dz = (z - pier_z()?).abs();
+    (dz < pier_half(x)).then(|| pier_y(x))
+}
+
+/// The pier's deck height `x` along it: up the ramp from the promenade, then level.
+pub(crate) fn pier_y(x: f32) -> f32 {
+    PAVE_Y + (PIER_Y - PAVE_Y) * ((x - BEACH0) / PIER_RAMP).clamp(0.0, 1.0)
+}
+
+/// Half the pier's width `x` along it: the neck, the landing by the shore, the head.
+pub(crate) fn pier_half(x: f32) -> f32 {
+    if x >= PIER_HEAD {
+        PIER_HEAD_HALF
+    } else if (PIER_LANDING.0..PIER_LANDING.1).contains(&x) {
+        PIER_LANDING_HALF
+    } else {
+        PIER_HALF
+    }
+}
+/// Where along the Front the pier stands: the z of "Skelby Pier" (a `pier` place in
+/// `network.txt`).
+pub fn pier_z() -> Option<f32> {
+    static Z: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
+    *Z.get_or_init(|| crate::roads::net().layout.places.iter().find(|p| p.kind == "pier").map(|p| p.z))
+}
+/// The seaward end of the pier, 122 m out from the promenade. (Its railings and seats are kept by
+/// the tile of the sands, which `World`'s look-ups reach from the tile beyond it, not two.)
+pub const PIER_END: f32 = 318.0;
+/// Where the deck widens for the pavilion and the anglers.
+pub const PIER_HEAD: f32 = 280.0;
+/// Half the neck's width: a 9 m deck.
+pub(crate) const PIER_HALF: f32 = 4.5;
+/// Half the head's width.
+pub(crate) const PIER_HEAD_HALF: f32 = 10.5;
+/// The landing at the top of the ramp, over the sands, where the deck widens for the tea room.
+pub(crate) const PIER_LANDING: (f32, f32) = (BEACH0 + PIER_RAMP + 2.0, BEACH0 + PIER_RAMP + 22.0);
+pub(crate) const PIER_LANDING_HALF: f32 = 9.0;
+/// The deck's height over the sea's datum (the sands are at 0, the sea at -0.5).
+pub const PIER_Y: f32 = 3.2;
+/// The ramp up from the promenade: 1 in 9.
+pub(crate) const PIER_RAMP: f32 = 28.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::world::{floor_y, road_normal, road_y, surface_y, World};
+    use crate::footing::{self, Asker, Hint};
+    use crate::world::World;
 
     /// The height of the planks the pier's tile draws at a point (its `T_DECK` triangles), if
     /// any are drawn there.
@@ -456,15 +511,15 @@ mod tests {
     }
 
     /// The pier's deck is what is stood on: all along it, up the ramp from the promenade, over the
-    /// landing, the neck and the head out over the sea, people (`surface_y`), the player and a
-    /// body (`floor_y`) and vehicles (`road_y`, level but on the ramp) stand on the planks the
+    /// landing, the neck and the head out over the sea, people (`Asker::Feet`), the player and a
+    /// body (`Asker::Body`) and vehicles (`Asker::Wheel`, level but on the ramp) stand on the planks the
     /// tile draws there; the ramp starts level with the promenade; the deck stands well over the
     /// sands; and it is closed all round but at the promenade, where it is walked and ridden
     /// onto. Was: the deck was drawn 1.7 m up, and the player and his bike stood on the sands
     /// under it, his head through the planks.
     #[test]
     fn the_pier_deck_is_stood_on_where_it_is_drawn() {
-        let cz = crate::world::pier_z().expect("a pier on the map");
+        let cz = pier_z().expect("a pier on the map");
         let (ci, cj) = crate::grid::cell_of(BEACH0 + 10.0, cz);
         let parts = crate::town::gen_cell(ci, cj).1;
         let mut checked = 0;
@@ -474,13 +529,13 @@ mod tests {
             for f in [-0.9f32, -0.5, 0.0, 0.5, 0.9] {
                 let z = cz + f * hw;
                 let drawn = drawn_deck(&parts, x, z).unwrap_or_else(|| panic!("no deck drawn at {x:.1}, {z:.1}"));
-                for (what, y) in [("people", surface_y(x, z)), ("the player", floor_y(x, z)), ("a vehicle", road_y(x, z, false))] {
+                for (what, y) in [("people", footing::at(x, z, Asker::Feet, Hint::NONE).y), ("the player", footing::at(x, z, Asker::Body, Hint::NONE).y), ("a vehicle", footing::at(x, z, Asker::Wheel, Hint::NONE).y)] {
                     assert!((y - drawn).abs() < 0.01, "{what} at {x:.1}, {z:.1} stand at {y:.3}, the deck is drawn at {drawn:.3}");
                 }
                 checked += 1;
             }
             if x > BEACH0 + PIER_RAMP + 1.0 {
-                assert!(road_normal(x, cz, false).y > 0.999, "a vehicle tilts on the level deck at {x:.1}");
+                assert!(footing::at(x, cz, Asker::Wheel, Hint::NONE).normal().y > 0.999, "a vehicle tilts on the level deck at {x:.1}");
                 assert!(PIER_Y - crate::roads::ground::height(x, cz) > 2.9, "the deck is low over the sands at {x:.1}");
             }
             x += 1.7;

@@ -1,6 +1,7 @@
 //! The people: the townspeople and the player, getting in and out of a vehicle, walking, the
 //! crowd scattering, and people against cars and each other. Moved out of `sim.rs` as it was
 //! (AGILE.md 10.1).
+use crate::footing::{self, Asker, Hint};
 use super::*;
 
 /// Getting into or out of a vehicle takes a moment (see `Sim::update_board`).
@@ -745,12 +746,15 @@ impl Sim {
             }
         } };
         let (x, z) = self.cars[i].local(local.0, local.1);
+        // (beside the vehicle on its own level: up on a bridge's deck he gets out onto the deck,
+        // not onto the road 6.6 m under it)
+        let level = self.cars[i].upper.into();
         let p = &mut self.player;
         p.vx = (x - p.x) / dt.max(1e-4);
         p.vz = (z - p.z) / dt.max(1e-4);
         p.x = x;
         p.z = z;
-        p.y = ground_y(x, z);
+        p.y = footing::at(x, z, Asker::Walker, Hint::on(level)).y;
         p.vy = 0.0;
         p.heading = heading;
         p.speed = speed;
@@ -884,8 +888,8 @@ impl Sim {
         if crate::sim::gear_at(h.look, h.x, h.z, h.heading).is_some_and(|c| c.discs().iter().any(|d| world.inside_solid(d.0, d.1, 0.05))) {
             (h.x, h.z, h.heading) = was;
         }
-        h.x = h.x.min(crate::world::east_limit(h.x, h.z, 16.0));
-        let gy = ground_y(h.x, h.z);
+        h.x = h.x.min(footing::east_limit(h.x, h.z, 16.0));
+        let gy = footing::at(h.x, h.z, Asker::Walker, Hint::NONE).y;
         h.vy -= 18.0 * dt;
         h.y += h.vy * dt;
         if h.y < gy {

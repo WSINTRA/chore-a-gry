@@ -15,6 +15,8 @@ pub(crate) use kind::{place_kind, PlaceKind};
 pub(in crate::town) use kind::At;
 pub(in crate::town) use kit::{Bays, SiteKit, FAR_BRICK, FAR_SLATE, FAR_STONE};
 pub(super) use pier::pier;
+pub use pier::{pier_z, PIER_END, PIER_HEAD, PIER_Y};
+pub(crate) use pier::{pier_deck, PIER_LANDING_HALF};
 
 mod busstation;
 mod camp;
@@ -49,7 +51,7 @@ mod school;
 mod scrapyard;
 mod shops;
 mod spire;
-pub(crate) use spire::{keep as spire_keep, level_under as spire_level};
+pub(crate) use spire::level_under as spire_level;
 pub(super) use spire::on_tile as spire_on_tile;
 mod station;
 mod supermarket;

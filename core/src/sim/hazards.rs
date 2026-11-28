@@ -1,6 +1,7 @@
 //! What hurts: the weapons and their fire, ray casting, explosions, harm to the player and the
 //! townspeople (knocked down, killed, nicked, patched up), rockets, pickups, and the loose props and
 //! broken hydrants. Moved out of `sim.rs` as it was (AGILE.md 10.1).
+use crate::footing::{self, Asker, Hint};
 use super::*;
 
 pub(crate) struct Weapon {
@@ -185,7 +186,7 @@ impl Sim {
             }
             p.heading = -PI / 2.0;
         }
-        p.y = ground_y(p.x, p.z);
+        p.y = footing::at(p.x, p.z, Asker::Walker, Hint::NONE).y;
         p.kx = 0.0;
         p.kz = 0.0;
         p.ammo = [-1, p.ammo[1].max(200), p.ammo[2].max(20), p.ammo[3].max(4)];
@@ -617,7 +618,7 @@ impl Sim {
                         pr.x = x;
                         pr.z = z;
                     }
-                    let gy = ground_y(pr.x, pr.z) + r * 0.6;
+                    let gy = footing::at(pr.x, pr.z, Asker::Walker, Hint::NONE).y + r * 0.6;
                     if pr.y < gy {
                         pr.y = gy;
                         if pr.vy < -3.0 {
@@ -638,7 +639,7 @@ impl Sim {
                             pr.tumble = q + k * PI;
                         }
                     }
-                    pr.x = pr.x.min(crate::world::east_limit(pr.x, pr.z, 0.0));
+                    pr.x = pr.x.min(footing::east_limit(pr.x, pr.z, 0.0));
                 }
                 _ => {}
             }

@@ -5,9 +5,9 @@
 //! towns have put up in place of the piers they lost.)
 //!
 //! Its stair is climbed: `level_under` gives the player the stair under his feet, one turn over
-//! another, and the look-out; `keep` keeps him on the stair between the core and the balustrade,
-//! and everything else off the tower but at the stair's foot (`world::collide_circle_at`,
-//! `World::blocked`). Nobody else climbs it.
+//! another, and the look-out (`footing`'s `STAIRS`); `keep` keeps him on the stair between the
+//! core and the balustrade, and everything else off the tower but at the stair's foot (its
+//! tile's `Cell::keeps`: `World::collide_circle_at`, `World::blocked`). Nobody else climbs it.
 use super::*;
 use crate::roads::layout::Place;
 use crate::roads::Net;
@@ -58,10 +58,14 @@ fn clear(p: &Place, c: crate::roads::P) -> bool {
 
 fn build(g: &mut Gen, _: &Net, at: &At) {
     spire(g, at.pl.x, at.pl.z);
+    // solid as `keep` has it, to whatever moves in this tile's world
+    if !g.c.keeps.iter().any(|k| (k.x, k.z) == (at.pl.x, at.pl.z)) {
+        g.c.keeps.push(Keep { x: at.pl.x, z: at.pl.z, r: R_OUT + 0.4, keep });
+    }
 }
 
 /// The spire, if the map has one: its middle and the height of its foot, the ground there as the
-/// simulation has it (the player on the promenade stands on it, `world::floor_y`; the paving is
+/// simulation has it (the player on the promenade stands on it, `footing`'s `Asker::Body`; the paving is
 /// drawn `PAVE_Y` over it, the first tread just over that).
 fn spire_at() -> Option<(f32, f32, f32)> {
     static S: std::sync::OnceLock<Option<(f32, f32, f32)>> = std::sync::OnceLock::new();
@@ -90,7 +94,7 @@ fn at(cx: f32, cz: f32, d: f32, a: f32) -> (f32, f32) {
 }
 
 /// The highest turn of the stair or the floor of the look-out at a point no higher than `reach`
-/// (`world::level_under`). The stair is walked as the slope through the middles of its treads'
+/// (`footing`'s `STAIRS`). The stair is walked as the slope through the middles of its treads'
 /// tops (they are drawn 6 cm either side of it at their edges), so that he walks up it as he
 /// walks up a hill, and onto its foot from the promenade.
 pub(crate) fn level_under(x: f32, z: f32, reach: f32) -> Option<f32> {
@@ -357,5 +361,44 @@ mod tests {
         assert!(keep(&mut x, &mut z, 1.0, f32::NEG_INFINITY).is_some(), "a car drove onto the stair");
         let (mut x, mut z) = at(cx, cz, R_OUT - 0.2, 2.5);
         assert!(keep(&mut x, &mut z, 0.3, base).is_some() && polar(x, z, cx, cz).0 > R_OUT + 0.4, "walked in under the stair");
+    }
+
+    /// The spire is solid in the world of its own tile, and of no other: the tile it stands in
+    /// holds its `keep` once, well inside its square, and a world made of that tile keeps a
+    /// walker and a car off the tower and the player on its stair.
+    #[test]
+    fn the_spires_tile_keeps_it() {
+        use crate::grid::{cell_of, road_x, road_z, CELL};
+        let (cx, cz, base) = spire_at().expect("a spire on the map");
+        let (ci, cj) = cell_of(cx, cz);
+        let mut w = crate::world::World::default();
+        for dj in -1..=1 {
+            for di in -1..=1 {
+                let c = crate::town::gen_cell(ci + di, cj + dj).0;
+                assert_eq!(c.keeps.len(), usize::from((di, dj) == (0, 0)), "tile {di},{dj} from the spire's");
+                w.cells.insert((ci + di, cj + dj), c);
+            }
+        }
+        let reach = R_OUT + 0.4 + 2.0;
+        assert!(cx - reach > road_x(ci) && cx + reach < road_x(ci) + CELL && cz - reach > road_z(cj) && cz + reach < road_z(cj) + CELL, "the spire's keep reaches over its tile's edge");
+        // as `keep` itself, wherever it is asked
+        let mut asked = 0;
+        for k in 0..400 {
+            let (d, a) = (k as f32 * 0.017, k as f32 * 0.61);
+            for (r, feet) in [(0.3, f32::NEG_INFINITY), (1.0, f32::NEG_INFINITY), (0.3, base), (0.3, base + 6.0), (0.3, base + TOP)] {
+                let (x, z) = at(cx, cz, d, a);
+                let (mut kx, mut kz) = (x, z);
+                let want = keep(&mut kx, &mut kz, r, feet);
+                if want.is_some() {
+                    asked += 1;
+                    let (mut wx, mut wz) = (x, z);
+                    assert!(w.collide_circle_at(&mut wx, &mut wz, r, feet).is_some(), "not kept at {d:.2} out, {a:.2} round, feet {feet}");
+                    if feet == f32::NEG_INFINITY {
+                        assert!(w.blocked(x, z, r), "not blocked at {d:.2} out, {a:.2} round");
+                    }
+                }
+            }
+        }
+        assert!(asked > 300);
     }
 }

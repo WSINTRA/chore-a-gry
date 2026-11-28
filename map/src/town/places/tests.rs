@@ -1,5 +1,6 @@
 //! Characterisation of the landmarks' builders: golden hashes of the tiles that hold the named
 //! places of `town/places.rs` (the hashing is `town/graph/tests.rs`'s).
+use crate::footing::{self, Asker, Hint};
 use crate::town::graph::tests::{check_layers, tile_layers};
 
 /// The landmarks: the market, the church, the bus and railway stations, the scrapyard, the
@@ -372,12 +373,12 @@ fn drawn_y(parts: &crate::meshgen::Parts, t: usize, x: f32, z: f32) -> Option<f3
 }
 
 /// A person stood on the bus station's concourse stands on its paving, not 0.1 m in it: the
-/// height people are put at there (`world::surface_y`) is the paving the tile draws under them,
+/// height people are put at there (`footing`'s `Asker::Feet`) is the paving the tile draws under them,
 /// 0.2 above the ground, along the whole island as the ground falls; down on the apron, the
 /// apron's height.
 #[test]
 fn a_person_on_the_bus_station_concourse_stands_on_its_paving() {
-    use crate::world::{ground_y, surface_y};
+    use crate::world::ground_y;
     let n = crate::roads::net();
     let pl = n.layout.places.iter().find(|p| p.kind == "busstation").expect("no bus station");
     let mut tiles = std::collections::HashMap::new();
@@ -385,22 +386,22 @@ fn a_person_on_the_bus_station_concourse_stands_on_its_paving() {
         let [x, z] = crate::roads::spots::local(pl, lx, lz);
         let parts = tiles.entry(crate::grid::cell_of(x, z)).or_insert_with_key(|&(ci, cj)| crate::town::gen_cell(ci, cj).1);
         let drawn = drawn_y(parts, crate::tex::T_PAVE, x, z).expect("no paving drawn on the concourse");
-        let stood = surface_y(x, z);
+        let stood = footing::at(x, z, Asker::Feet, Hint::NONE).y;
         println!("concourse at {x:.1}, {z:.1}: ground {:.3} paving {drawn:.3} stood {stood:.3}", ground_y(x, z));
         assert!((stood - ground_y(x, z) - 0.2).abs() < 1e-3, "at {x:.1}, {z:.1}: stood {:.3} above the ground", stood - ground_y(x, z));
         assert!((stood - drawn).abs() < 0.02, "at {x:.1}, {z:.1}: stood {stood:.3}, the paving drawn at {drawn:.3}");
     }
     // in front of it, on the apron where the buses stand
     let [x, z] = crate::roads::spots::local(pl, 0.0, -6.0);
-    assert!((surface_y(x, z) - ground_y(x, z) - crate::world::PAVE_Y).abs() < 1e-3);
+    assert!((footing::at(x, z, Asker::Feet, Hint::NONE).y - ground_y(x, z) - crate::world::PAVE_Y).abs() < 1e-3);
 }
 
 /// Whatever a named place's builder lays on its site higher than the site's paving is stood
 /// on at that height: every surface (`Gen::top`) more than 5 cm over `PAVE_Y`, wherever it is
-/// off the roads, is `world::surface_y` there (declared in `roads::sites::Site::raised`).
+/// off the roads, is `footing`'s `Asker::Feet` there (declared in `roads::sites::Site::raised`).
 #[test]
 fn every_raised_surface_a_site_lays_is_stood_on() {
-    use crate::world::{ground_y, surface_y, PAVE_Y};
+    use crate::world::{ground_y, PAVE_Y};
     let n = crate::roads::net();
     let (mut checked, mut raised) = (0, 0);
     for (k, pl) in n.layout.places.iter().enumerate() {
@@ -425,7 +426,7 @@ fn every_raised_surface_a_site_lays_is_stood_on() {
                     if n.surface(x, z).0 != crate::roads::Surface::Off {
                         continue;
                     }
-                    let up = surface_y(x, z) - ground_y(x, z);
+                    let up = footing::at(x, z, Asker::Feet, Hint::NONE).y - ground_y(x, z);
                     assert!(up >= y - 1e-3, "{} ({}): a surface laid {y} above the ground at {x:.1}, {z:.1}, stood on {up:.3} above it", pl.name, pl.kind);
                 }
             }

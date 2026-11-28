@@ -1,12 +1,12 @@
 //! Scene nodes and animation for the Blender-built animals: the cob (standing, grazing, walk, trot
 //! and canter), the sheep (grazing, looking up, walking, trotting off), the running dog and the
 //! hare. Each is a set of rigid parts hinged at pivots.
+use crate::footing::{self, Asker, Hint};
 use crate::gfx::Mats;
 use crate::meshgen::{Model, Parts};
 use crate::math::{V3, v3};
 use crate::render::{blend, mesh_node, parts_surfaces, pivot, set, Surfs, H};
 use crate::math::{rot_x, rot_y, rot_z, smooth, wrap_angle};
-use crate::world::{ground_y, surface_y};
 use crate::gfx::{Mat, Mesh, Scene};
 use nalgebra::{Matrix4, UnitQuaternion};
 use std::collections::HashMap;
@@ -87,8 +87,8 @@ pub(crate) fn build_rig_by(scene: &mut Scene, mat_of: impl Fn(&str) -> Mat, surf
 /// middle).
 pub(crate) fn stance(x: f32, z: f32, heading: f32, fore: f32, hind: f32) -> (V3, UnitQuaternion<f32>) {
     let (sh, ch) = heading.sin_cos();
-    let yf = ground_y(x + sh * fore, z + ch * fore);
-    let yh = ground_y(x - sh * hind, z - ch * hind);
+    let yf = footing::at(x + sh * fore, z + ch * fore, Asker::Walker, Hint::NONE).y;
+    let yh = footing::at(x - sh * hind, z - ch * hind, Asker::Walker, Hint::NONE).y;
     let pitch = ((yf - yh) / (fore + hind)).atan();
     (v3(x, yh + (yf - yh) * hind / (fore + hind), z), rot_y(heading - PI / 2.0) * rot_z(pitch))
 }
@@ -599,7 +599,7 @@ pub(crate) fn animate_dog(scene: &mut Scene, rig: &Rig, x: f32, z: f32, heading:
     let pitch = gal * 0.13 * (ph + 0.5).cos() + strain * 0.10 - if mood == DogMood::Casting { 0.12 * still } else { 0.0 };
     let root_q = rot_y(heading - PI / 2.0);
     // (on what is laid where it is: a pavement, the road)
-    set(scene, rig.root, v3(x, surface_y(x, z), z), root_q);
+    set(scene, rig.root, v3(x, footing::at(x, z, Asker::Feet, Hint::NONE).y, z), root_q);
     if let Some(h) = rig.parts.get("body") {
         // pitch about the middle of the dog, not its feet
         let c = v3(0.0, 0.62, 0.0);
@@ -627,7 +627,7 @@ pub(crate) fn animate_hare(scene: &mut Scene, rig: &Rig, x: f32, z: f32, heading
     let go = smooth(speed, 0.5, 4.0);
     let hop = go * (0.03 + 0.10 * ph.sin().abs());
     let root_q = rot_y(heading - PI / 2.0);
-    set(scene, rig.root, v3(x, ground_y(x, z), z), root_q);
+    set(scene, rig.root, v3(x, footing::at(x, z, Asker::Walker, Hint::NONE).y, z), root_q);
     scene.node(rig.root).set_scale(v3(scale, scale, scale));
     if let Some(h) = rig.parts.get("body") {
         let c = v3(0.0, 0.15, 0.0);
@@ -763,7 +763,7 @@ pub(crate) fn animate_stray(scene: &mut Scene, g: &mut StrayGfx, surf: &RigSurf,
     let wl = (g.w[1] * still).min(1.0 - ws);
     let w0 = 1.0 - ws - wl;
     let root_q = rot_y(a.heading - PI / 2.0);
-    let base = v3(a.x, surface_y(a.x, a.z), a.z);
+    let base = v3(a.x, footing::at(a.x, a.z, Asker::Feet, Hint::NONE).y, a.z);
     let far = !a.near;
     if let Some(r) = &g.rig {
         scene.node(r.root).set_visibility(!far);
@@ -849,6 +849,7 @@ pub(crate) fn animate_stray(scene: &mut Scene, g: &mut StrayGfx, surf: &RigSurf,
 
 #[cfg(test)]
 mod tests {
+    use crate::world::ground_y;
     use super::*;
     use crate::gfx::H;
 

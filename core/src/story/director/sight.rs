@@ -5,6 +5,7 @@
 //! someone in view is a walk, finished out of sight. A cut scene or a jump changes the picture
 //! anyway, so everything waiting is put out then. (`Sim::in_sight`, animals.rs, says what may be
 //! in the picture.)
+use crate::footing::{self, Asker, Hint};
 use super::*;
 
 /// Something of the scene still to be put out: its index in the scene's cast, props or vehicles.
@@ -84,7 +85,7 @@ pub(super) fn put_cast(run: &mut Run, sim: &mut Sim, k: usize, adopt: Option<u32
             let hm = &mut sim.humans[i];
             hm.look = look;
             hm.heading = if from.is_some() { (x - sx).atan2(z - sz) } else { hd };
-            hm.y = ground_y(sx, sz);
+            hm.y = footing::at(sx, sz, Asker::Walker, Hint::NONE).y;
             i
         }
     };
@@ -124,7 +125,7 @@ pub(super) fn put_prop(run: &mut Run, sim: &mut Sim, k: usize) {
     let yaw = face_heading(run, sim, &pr.face, (x, z), h);
     let id = sim.id();
     // (kept while its block is not loaded: the scene takes it away when it is done)
-    sim.props.push(crate::sim::Prop { id, kind, color: 0, x, y: ground_y(x, z), z, yaw, keep: true, ..Default::default() });
+    sim.props.push(crate::sim::Prop { id, kind, color: 0, x, y: footing::at(x, z, Asker::Walker, Hint::NONE).y, z, yaw, keep: true, ..Default::default() });
     run.props.push(id);
 }
 
@@ -264,7 +265,7 @@ impl Director {
             } else if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
                 h.x = x;
                 h.z = z;
-                h.y = ground_y(x, z);
+                h.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
             }
         }
         self.run = Some(run);
@@ -285,7 +286,7 @@ impl Director {
             if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
                 h.x = x;
                 h.z = z;
-                h.y = ground_y(x, z);
+                h.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
             }
         }
         self.run = Some(run);
@@ -403,7 +404,7 @@ impl Director {
             p.car = None;
             p.x = x;
             p.z = z;
-            p.y = ground_y(x, z);
+            p.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
             p.speed = 0.0;
         }
         let pc = sim.player.car;

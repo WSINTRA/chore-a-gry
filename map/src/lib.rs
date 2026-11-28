@@ -6,6 +6,7 @@
 //! No engine types: vectors are `nalgebra`.
 pub mod coats;
 pub mod docks;
+pub mod footing;
 pub mod gfx;
 pub mod grid;
 pub mod look;

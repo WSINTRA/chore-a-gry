@@ -1,4 +1,5 @@
 //! The cars at the kerb: where they stand, how many, and how they come, go, sleep and wake.
+use crate::footing::{self, Asker, Hint};
 use super::*;
 
 /// Kerb spots by the district's pattern and the road's class: (metres of road, cars).
@@ -440,7 +441,7 @@ fn kerb_wheels_stand_on_what_is_under_them() {
                 if off || face {
                     let hit = roads::net().nearest(f.at.x, f.at.z, 22.0);
                     let dbg = hit.map(|h| format!("e{} {:?} off {:.2} half {:.2} s {:.1}/{:.1}", h.edge, roads::net().edges[h.edge as usize].class, h.off, roads::net().edges[h.edge as usize].class.half(), h.s, roads::net().edges[h.edge as usize].len)).unwrap_or_default();
-                    bad.push((f.gap.abs().max(f.step), format!("{dist}: {:?}{} at {:.2},{:.2},{:.2} rest {:?}: tread {:+.3} m off the surface, a {:.3} m step under it; ground {:.3} walk {:.3} [{dbg}]", c.kind, if c.wreck { " wreck" } else { "" }, f.at.x, f.at.y, f.at.z, c.rest, f.gap, f.step, crate::world::ground_y(f.at.x, f.at.z) - f.at.y, crate::world::surface_y(f.at.x, f.at.z) - f.at.y)));
+                    bad.push((f.gap.abs().max(f.step), format!("{dist}: {:?}{} at {:.2},{:.2},{:.2} rest {:?}: tread {:+.3} m off the surface, a {:.3} m step under it; ground {:.3} walk {:.3} [{dbg}]", c.kind, if c.wreck { " wreck" } else { "" }, f.at.x, f.at.y, f.at.z, c.rest, f.gap, f.step, crate::world::ground_y(f.at.x, f.at.z) - f.at.y, footing::at(f.at.x, f.at.z, Asker::Feet, Hint::NONE).y - f.at.y)));
                 }
             }
         }

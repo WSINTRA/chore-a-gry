@@ -3,6 +3,7 @@
 //! vehicle is driven by the ordinary traffic AI, which keeps to its lane, gives way and stops
 //! for people; this only tells it which turning to take (the shortest way on the road graph)
 //! and where to pull up. Hooks in `sim.rs` and `render.rs` are marked `DRIVEN HOOK`.
+use crate::footing::{self, Asker, Hint};
 use crate::roads;
 use crate::sim::{Ai, Driver, Look, Phase, Sim, Step};
 
@@ -205,7 +206,7 @@ impl Sim {
                 self.player.car = None;
                 self.player.x = x;
                 self.player.z = z;
-                self.player.y = crate::world::ground_y(x, z);
+                self.player.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
                 self.player.speed = 0.0;
             }
         }

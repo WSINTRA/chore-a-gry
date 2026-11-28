@@ -7,6 +7,7 @@
 //!
 //! The lieutenants' names are placeholders: docs/STORY.md leaves them to the author (open
 //! question 3).
+use crate::footing::{self, Asker, Hint};
 use crate::boxing::{Fighter, Style};
 use crate::crowd::{Act, Spot, Stay};
 use crate::roads::P;
@@ -525,7 +526,7 @@ impl Sim {
                 let h = &mut self.humans[i];
                 h.look = if hash(ti as i32, ci as i32, 912) % 2 == 0 { Look::town(8, 0) } else { Look::town(0, 2) }.taller(ci as u32 % 3);
                 h.heading = c.2;
-                h.y = ground_y(c.0, c.1);
+                h.y = footing::at(c.0, c.1, Asker::Walker, Hint::NONE).y;
                 self.crowd.set_stay(h.id, Some(Stay { cell: cell_of(c.0, c.1), idx: u16::MAX - 1, spot: Spot { x: c.0, z: c.1, face: c.2, act: Act::Lean, r: 1.0, when: 15, kit: crate::crowd::Kit::Plain }, to: (c.0, c.1), t: 2.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
                 let id = h.id;
                 self.gang.lookouts.push(Lookout { turf: ti, corner: ci, id, call: 0.0, cd: 0.0, los_t: 0.0, sees: false });
@@ -927,7 +928,7 @@ impl Sim {
                 let i = self.spawn_human(HKind::Ped, x, z);
                 let hm = &mut self.humans[i];
                 hm.look = Look::town(8, 0);
-                hm.y = ground_y(x, z);
+                hm.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
                 hm.heading = (px - x).atan2(pz - z);
                 self.crowd.set_stay(hm.id, Some(Stay { cell: cell_of(x, z), idx: u16::MAX - 1, spot: Spot { x, z, face: hm.heading, act: Act::Stand, r: 1.0, when: 15, kit: crate::crowd::Kit::Plain }, to: (x, z), t: 2.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
                 let id = hm.id;
@@ -947,7 +948,7 @@ impl Sim {
                     p.board = None;
                     p.x = x;
                     p.z = z;
-                    p.y = ground_y(x, z);
+                    p.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
                     p.heading = h;
                     self.cam.yaw = h + PI;
                     self.world.ensure(x, z, 10_000);

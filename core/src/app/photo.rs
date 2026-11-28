@@ -1,5 +1,6 @@
 //! The harness's cameras (`orbit`, `photo`, `placecam`, `aerial`, `watch` (a trap, the bus, a sheep, a stray), `course cam`,
 //! `stealth cam`): where each puts the camera, every frame, in place of the follow camera.
+use crate::footing::{self, Asker, Hint};
 use super::*;
 
 /// Camera override: Orbit(angle from the player's facing, distance, camera height, target height)
@@ -43,7 +44,7 @@ impl App {
                 // angle 0 looks at the player's face; 90 at their left side; 180 from behind
                 let p = &self.sim.player;
                 // (on a bridge's deck in a vehicle: the deck, not the ground under it)
-                let y = if p.car.is_some() { p.y } else { world::surface_y(p.x, p.z) };
+                let y = if p.car.is_some() { p.y } else { footing::at(p.x, p.z, Asker::Feet, Hint::NONE).y };
                 let (base, a) = (Vector3::new(p.x, y, p.z), p.heading + ang);
                 self.sim.cam.target = base + Vector3::new(0.0, th, 0.0);
                 self.sim.cam.pos = base + Vector3::new(a.sin() * dist, h, a.cos() * dist);
@@ -52,35 +53,35 @@ impl App {
                 let (px, pz) = (self.sim.player.x, self.sim.player.z);
                 let near = self.sim.cars.iter().filter(|c| c.is_trap() && c.driver == Driver::Ai).min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz)));
                 if let Some(c) = near {
-                    let (a, gy) = (c.h + ang, world::ground_y(c.x, c.z));
+                    let (a, gy) = (c.h + ang, footing::at(c.x, c.z, Asker::Camera, Hint::NONE).y);
                     self.sim.cam.target = Vector3::new(c.x, gy + 1.1, c.z);
                     self.sim.cam.pos = Vector3::new(c.x + a.sin() * dist, gy + h, c.z + a.cos() * dist);
                 }
             }
             Photo::Sheep(id, ang, dist, h) => {
                 if let Some(c) = self.sim.sheep.iter().find(|q| q.id == id) {
-                    let (a, gy) = (c.h + ang, world::ground_y(c.x, c.z));
+                    let (a, gy) = (c.h + ang, footing::at(c.x, c.z, Asker::Camera, Hint::NONE).y);
                     self.sim.cam.target = Vector3::new(c.x, gy + 0.5 * c.spot.scale, c.z);
                     self.sim.cam.pos = Vector3::new(c.x + a.sin() * dist, gy + h, c.z + a.cos() * dist);
                 }
             }
             Photo::Ped(id, ang, dist, h) => {
                 if let Some(c) = self.sim.humans.iter().find(|q| q.id == id) {
-                    let (a, gy) = (c.heading + ang, world::ground_y(c.x, c.z));
+                    let (a, gy) = (c.heading + ang, footing::at(c.x, c.z, Asker::Camera, Hint::NONE).y);
                     self.sim.cam.target = Vector3::new(c.x, gy + 1.15, c.z);
                     self.sim.cam.pos = Vector3::new(c.x + a.sin() * dist, gy + h, c.z + a.cos() * dist);
                 }
             }
             Photo::Stray(id, ang, dist, h) => {
                 if let Some(d) = self.sim.strays.dogs().find(|d| d.id == id) {
-                    let (a, gy) = (d.h + ang, world::ground_y(d.x, d.z));
+                    let (a, gy) = (d.h + ang, footing::at(d.x, d.z, Asker::Camera, Hint::NONE).y);
                     self.sim.cam.target = Vector3::new(d.x, gy + 0.45 * d.scale, d.z);
                     self.sim.cam.pos = Vector3::new(d.x + a.sin() * dist, gy + h, d.z + a.cos() * dist);
                 }
             }
             Photo::Car(id, ang, dist, h) => {
                 if let Some(c) = self.sim.cars.iter().find(|c| c.id == id) {
-                    let (a, gy) = (c.h + ang, world::ground_y(c.x, c.z));
+                    let (a, gy) = (c.h + ang, footing::at(c.x, c.z, Asker::Camera, Hint::NONE).y);
                     self.sim.cam.target = Vector3::new(c.x, gy + 1.0, c.z);
                     self.sim.cam.pos = Vector3::new(c.x + a.sin() * dist, gy + h, c.z + a.cos() * dist);
                 }
@@ -88,7 +89,7 @@ impl App {
             Photo::Bus(ang, dist, h) => {
                 if let Some((cx, cz, ch)) = self.sim.bus().map(|c| (c.x, c.z, c.h)) {
                     let c = Pos { x: cx, z: cz };
-                    let (a, gy) = (ch + ang, world::ground_y(c.x, c.z));
+                    let (a, gy) = (ch + ang, footing::at(c.x, c.z, Asker::Camera, Hint::NONE).y);
                     self.sim.cam.target = Vector3::new(c.x, gy + 1.4, c.z);
                     self.sim.cam.pos = Vector3::new(c.x + a.sin() * dist, gy + h, c.z + a.cos() * dist);
                 }
@@ -101,13 +102,13 @@ impl App {
                     let (ux, uz) = (c.spot.yaw.sin(), c.spot.yaw.cos());
                     let (mx, mz) = ((dog.x * 0.6 + hare.x * 0.4), (dog.z * 0.6 + hare.z * 0.4));
                     let (cx, cz) = (dog.x - uz * side - ux * 1.5, dog.z + ux * side - uz * 1.5);
-                    self.sim.cam.pos = Vector3::new(cx, world::ground_y(cx, cz) + height, cz);
-                    self.sim.cam.target = Vector3::new(mx, world::ground_y(mx, mz) + 0.45, mz);
+                    self.sim.cam.pos = Vector3::new(cx, footing::at(cx, cz, Asker::Camera, Hint::NONE).y + height, cz);
+                    self.sim.cam.target = Vector3::new(mx, footing::at(mx, mz, Asker::Camera, Hint::NONE).y + 0.45, mz);
                 }
             }
             Photo::Aerial(h, back, bearing) => {
                 let p = &self.sim.player;
-                let gy = world::ground_y(p.x, p.z);
+                let gy = footing::at(p.x, p.z, Asker::Camera, Hint::NONE).y;
                 // bearing 0 looks north (-z), 90 east
                 let b = bearing.to_radians();
                 self.sim.cam.target = Vector3::new(p.x, gy, p.z);
@@ -117,8 +118,8 @@ impl App {
                 // no car left at the kerb stands in front of the lens (`sim/parking.rs`)
                 self.sim.parking.sight = Some([p[0], p[2], t[0], t[2]]);
                 // heights are above the ground at each point, so shots keep working on hills
-                self.sim.cam.pos = Vector3::new(p[0], p[1] + world::ground_y(p[0], p[2]), p[2]);
-                self.sim.cam.target = Vector3::new(t[0], t[1] + world::ground_y(t[0], t[2]), t[2]);
+                self.sim.cam.pos = Vector3::new(p[0], p[1] + footing::at(p[0], p[2], Asker::Camera, Hint::NONE).y, p[2]);
+                self.sim.cam.target = Vector3::new(t[0], t[1] + footing::at(t[0], t[2], Asker::Camera, Hint::NONE).y, t[2]);
             }
         }
     }

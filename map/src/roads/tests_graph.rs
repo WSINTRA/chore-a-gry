@@ -1,5 +1,6 @@
 //! Tests of the town built on the graph:
 //! `cargo test -p chore_map --release graph_ -- --nocapture`
+use crate::footing::{self, Asker, Hint};
 use super::*;
 use std::collections::HashMap;
 
@@ -79,7 +80,7 @@ fn graph_roads_are_level_across_and_not_too_steep() {
     let h = n.nearest(-80.0, 30.0, 10.0).unwrap();
     let (p, d) = n.edges[h.edge as usize].at(h.s);
     let q = add(p, mul(left(d), Class::Street.half() + 1.0));
-    let (road, pave) = (crate::world::surface_y(p[0], p[1]), crate::world::surface_y(q[0], q[1]));
+    let (road, pave) = (footing::at(p[0], p[1], Asker::Feet, Hint::NONE).y, footing::at(q[0], q[1], Asker::Feet, Hint::NONE).y);
     assert!((road - g.profile(n, h.edge, h.s) - 0.04).abs() < 2e-3, "the carriageway stood on {:.3} over the road's line", road - g.profile(n, h.edge, h.s));
     assert!((pave - road - crate::world::PAVE_Y).abs() < 2e-3, "the pavement stood on {:.3} over the carriageway", pave - road);
 }
@@ -118,13 +119,14 @@ fn graph_the_bypass_goes_over_langrigg_road_on_a_bridge() {
     }
     // a car on the deck is held to it; one under it stays on the road; the embankment either
     // side leads up to the deck's height
-    assert!((crate::world::road_y(d.at[0], d.at[1], true) - deck).abs() < 0.3);
+    assert!((footing::at(d.at[0], d.at[1], Asker::Wheel, Hint::on(footing::Level::Upper)).y - deck).abs() < 0.3);
     // (on the road below as it is drawn: a skin over the ground)
-    assert!((crate::world::road_y(d.at[0], d.at[1], false) - below).abs() < 0.06);
+    assert!((footing::at(d.at[0], d.at[1], Asker::Wheel, Hint::NONE).y - below).abs() < 0.06);
     let (p, _) = n.edges[d.e as usize].at(d.s + d.half + 10.0);
     assert!((crate::world::ground_y(p[0], p[1]) - g.profile(n, d.e, d.s + d.half + 10.0)).abs() < 0.8, "the embankment is not at the road's height");
-    assert!(crate::world::level(d.at[0], d.at[1], false, deck - 0.2));
-    assert!(!crate::world::level(d.at[0], d.at[1], false, below + 0.1));
+    use crate::footing::Level;
+    assert_eq!(footing::at(d.at[0], d.at[1], Asker::Wheel, Hint::was(Level::Ground, deck - 0.2)).level, Level::Upper);
+    assert_eq!(footing::at(d.at[0], d.at[1], Asker::Wheel, Hint::was(Level::Ground, below + 0.1)).level, Level::Ground);
     // and the bypass goes over the railway too
     assert!(g.decks.iter().any(|d| n.layout.rail.iter().any(|r| r.pts.iter().any(|q| dist(*q, d.at) < 6.0))));
 }

@@ -7,6 +7,7 @@
 //! `sync_player`), a foot put down when it stops or turns tight at walking pace. Getting on and
 //! off it is posed here too (`mount_gait`, after `sim/moto/mount.rs`). Drawn here rather than
 //! with the cars (`sync_cars` passes them by).
+use crate::footing::{self, Asker, Hint};
 use super::*;
 use crate::sim::moto::{hips, track, Mount};
 
@@ -124,11 +125,11 @@ pub(crate) const POSES: &[(Pass, Pose)] = &[(Pass::Street, |r, cx| {
 /// the back tyre (`rear` ahead of the middle, negative), and lifted a little as it goes down on
 /// its side so that the bars and pegs are not in the ground.
 pub(crate) fn moto_frame(c: &Car, rear: f32, lean: f32) -> Frame {
-    let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &crate::world::road_normal(c.x, c.z, c.upper)).unwrap_or_else(UnitQuaternion::identity);
+    let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &footing::at(c.x, c.z, Asker::Wheel, Hint::on(c.upper.into())).normal()).unwrap_or_else(UnitQuaternion::identity);
     let base = tilt * rot_y(c.h) * rot_z(-lean);
     let q = base * rot_x(-c.pitch);
     let back = v3(0.0, 0.0, rear);
-    let at = v3(c.x, crate::world::road_y(c.x, c.z, c.upper) + 0.26 * c.down, c.z) + base * back - q * back;
+    let at = v3(c.x, footing::at(c.x, c.z, Asker::Wheel, Hint::on(c.upper.into())).y + 0.26 * c.down, c.z) + base * back - q * back;
     (at, q)
 }
 
@@ -401,8 +402,8 @@ impl Render {
                 m.player_dab = (g.dab, slide);
             }
             if mine.is_some() {
-                let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &crate::world::road_normal(c.x, c.z, c.upper)).unwrap_or_else(UnitQuaternion::identity);
-                m.board = Some((c.id, frame, (v3(c.x, crate::world::road_y(c.x, c.z, c.upper), c.z), tilt * rot_y(c.h))));
+                let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &footing::at(c.x, c.z, Asker::Wheel, Hint::on(c.upper.into())).normal()).unwrap_or_else(UnitQuaternion::identity);
+                m.board = Some((c.id, frame, (v3(c.x, footing::at(c.x, c.z, Asker::Wheel, Hint::on(c.upper.into())).y, c.z), tilt * rot_y(c.h))));
             }
             if let Some((_, d)) = g.rider.as_mut() {
                 let mut gait = rider_gait(&s, frame, g.lock, c.pitch, self.time + c.id as f32, g.dab, slide);

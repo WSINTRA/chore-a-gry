@@ -1,6 +1,7 @@
 //! Cut scenes and the actors' performance: a cut scene played, sought and faded, and the scene's
 //! people acting their lines (gestures, faces, eyes, speech) and moving to their marks. Moved out
 //! of `director.rs` as it was (AGILE.md 10.3).
+use crate::footing::{self, Asker, Hint};
 use super::*;
 
 #[derive(Clone, Debug)]
@@ -79,7 +80,7 @@ pub(super) fn cut_vehicles(sim: &mut Sim, c: &CutRun) {
         if sim.player.car == Some(d.car) {
             sim.player.x = x;
             sim.player.z = z;
-            sim.player.y = crate::world::road_y(x, z, upper);
+            sim.player.y = footing::at(x, z, Asker::Wheel, Hint::on(upper.into())).y;
         }
     }
     for &(vid, t0, open) in &c.doors {
@@ -405,7 +406,7 @@ impl Director {
                 // (at the wheel, or a passenger: beside the driver, or on a bus in the saloon)
                 let s = if c.driver == crate::sim::Driver::Player { crate::sim::seat_local(c.kind) } else { crate::sim::passenger_local(c.kind) };
                 let (x, z) = c.local(s.0, s.1);
-                return Some([x, crate::world::road_y(c.x, c.z, c.upper) + s.2 + 0.74, z]);
+                return Some([x, footing::at(c.x, c.z, Asker::Wheel, Hint::on(c.upper.into())).y + s.2 + 0.74, z]);
             }
             return Some([sim.player.x, sim.player.y + 1.66, sim.player.z]);
         }
@@ -579,7 +580,7 @@ impl Director {
                 let p = &mut sim.player;
                 p.x = nx;
                 p.z = nz;
-                p.y = ground_y(nx, nz);
+                p.y = footing::at(nx, nz, Asker::Walker, Hint::NONE).y;
                 p.heading = nh;
                 p.speed = speed;
                 p.phase += speed * dt * gait_rate(speed);
@@ -594,7 +595,7 @@ impl Director {
             } else if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
                 h.x = nx;
                 h.z = nz;
-                h.y = ground_y(nx, nz);
+                h.y = footing::at(nx, nz, Asker::Walker, Hint::NONE).y;
                 h.heading = nh;
                 h.speed = speed;
                 h.phase += speed * dt * gait_rate(speed.max(0.01));
@@ -618,7 +619,7 @@ impl Director {
             return;
         }
         let id = sim.id();
-        sim.props.push(crate::sim::Prop { id, kind: crate::world::PropKind::Bale, x, y: ground_y(x, z), z, yaw: heading + PI / 2.0, keep: true, ..Default::default() });
+        sim.props.push(crate::sim::Prop { id, kind: crate::world::PropKind::Bale, x, y: footing::at(x, z, Asker::Walker, Hint::NONE).y, z, yaw: heading + PI / 2.0, keep: true, ..Default::default() });
         if let Some(run) = self.run.as_mut() {
             run.props.push(id);
         }

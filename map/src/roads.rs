@@ -418,6 +418,9 @@ pub struct Hit {
     pub d: f32,
 }
 
+/// Height of the pavement above the carriageway.
+pub const PAVE_Y: f32 = 0.1;
+
 /// What is underfoot.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Surface {

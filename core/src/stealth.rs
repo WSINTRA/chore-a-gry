@@ -33,6 +33,7 @@
 //!
 //! The harness drives it with `stealth ...` (`Sim::stealth_command`, harness/docs/stealth.md), the
 //! snapshot carries `stealth_snapshot`, and the HUD a small mark for each guard near him.
+use crate::footing::{self, Asker, Hint};
 use crate::docks::{self, Lighting, Spot};
 use crate::math::v3;
 use crate::sim::{CarKind, Driver, Fx, HKind, Input, Phase, Prompt, Sim, Step};
@@ -534,7 +535,7 @@ impl Sim {
         let i = self.spawn_human(HKind::Ped, x, z);
         let h = &mut self.humans[i];
         h.look = style.spec().look.taller(h.id % 7);
-        h.y = ground_y(x, z);
+        h.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
         h.node = None;
         h.heading = heading;
         self.stealth.set_guard(h.id, true);
@@ -610,7 +611,7 @@ impl Sim {
         self.player.board = None;
         self.player.x = x;
         self.player.z = z;
-        self.player.y = ground_y(x, z);
+        self.player.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
         self.player.heading = h;
         self.cam.yaw = h;
         self.player.moves.crouch = false;
@@ -1351,7 +1352,7 @@ impl Sim {
                 self.player.board = None;
                 self.player.x = x;
                 self.player.z = z;
-                self.player.y = ground_y(x, z);
+                self.player.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
                 self.player.heading = h;
                 self.cam.yaw = h;
                 self.world.ensure(x, z, 10_000);

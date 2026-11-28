@@ -1,6 +1,7 @@
 //! The horse traps and the animals: a trap and its horse, harness and reins, the driver on the
 //! box, the loose horses, and the coursing (the dog, the hare, the men at the slip). Moved out of
 //! `render.rs` as it was (AGILE.md 10.2).
+use crate::footing::{self, Asker, Hint};
 use super::*;
 
 /// A horse and trap: the cart and its wheels, the cob in the shafts, whoever is driving, and the
@@ -133,14 +134,14 @@ impl Render {
         let horse_h = c.h + g.lead;
         let (ax, az) = c.local(0.0, -TRAP_AXLE_BACK);
         let (hx, hz) = (ax + g.cart_h.sin() * 2.05, az + g.cart_h.cos() * 2.05);
-        let (ay, hy) = (ground_y(ax, az), ground_y(hx, hz));
+        let (ay, hy) = (footing::at(ax, az, Asker::Walker, Hint::NONE).y, footing::at(hx, hz, Asker::Walker, Hint::NONE).y);
         let broken = c.broken();
         let list = rot_x(if broken { 0.17 } else { 0.0 });
         let (pitch, at) = if c.unhitched {
             // no horse: tipped forward on the axle until the shaft tips rest on the ground
             let (tx, tz) = (ax + g.cart_h.sin() * SHAFT_TIP.0, az + g.cart_h.cos() * SHAFT_TIP.0);
             let (r, up) = (SHAFT_TIP.0.hypot(SHAFT_TIP.1 - WHEEL_R), (SHAFT_TIP.1 - WHEEL_R).atan2(SHAFT_TIP.0));
-            let drop = ((ground_y(tx, tz) - ay - WHEEL_R) / r).clamp(-1.0, 1.0);
+            let drop = ((footing::at(tx, tz, Asker::Walker, Hint::NONE).y - ay - WHEEL_R) / r).clamp(-1.0, 1.0);
             let pitch = drop.asin() - up;
             // (turned about the axle, not the ground under it: the wheels stay where they stand)
             let tilt = rot_z(pitch) * list;
@@ -178,7 +179,7 @@ impl Render {
         };
         g.horse_points = pts.clone();
         if !c.unhitched && (v3(hx, cam.y, hz) - cam).norm() < 80.0 {
-            let sink = pts.hooves.iter().map(|h| ground_y(h.x, h.z) - h.y).fold(f32::MIN, f32::max);
+            let sink = pts.hooves.iter().map(|h| footing::at(h.x, h.z, Asker::Walker, Hint::NONE).y - h.y).fold(f32::MIN, f32::max);
             self.hoof_sink = self.hoof_sink.max(sink);
         }
         // the seat, on the right of the box (RIDE HOOK: the driver moves along it to make room)
@@ -330,7 +331,7 @@ impl Render {
             let men = c.men();
             let mut hand = v3(0.0, 0.0, 0.0);
             for (k, m) in men.iter().enumerate() {
-                let y = crate::world::surface_y(m.0, m.1);
+                let y = footing::at(m.0, m.1, Asker::Feet, Hint::NONE).y;
                 let mut gait = Gait::on_foot(m.0, y, m.1, m.2, 0.0, 0.0);
                 gait.t = self.time + k as f32 * 3.0;
                 gait.near = near_cam(cam, v3(m.0, y, m.1));
@@ -347,7 +348,7 @@ impl Render {
             }
             scene.node(g.lead).set_visibility(held);
             if held {
-                let collar = v3(c.dog.x + c.dog.h.sin() * 0.47, crate::world::surface_y(c.dog.x, c.dog.z) + 0.82, c.dog.z + c.dog.h.cos() * 0.47);
+                let collar = v3(c.dog.x + c.dog.h.sin() * 0.47, footing::at(c.dog.x, c.dog.z, Asker::Feet, Hint::NONE).y + 0.82, c.dog.z + c.dog.h.cos() * 0.47);
                 stretch(scene, g.lead, hand, collar, 0.02);
             }
         }

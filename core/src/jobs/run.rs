@@ -2,6 +2,7 @@
 //! cancelled), each frame's tick of its targets and stages, the passenger given a lift, and the
 //! job's props, markers and vehicle kept in step with the sim. Moved out of `jobs.rs` as it was
 //! (AGILE.md 10.3).
+use crate::footing::{self, Asker, Hint};
 use super::*;
 
 pub(super) enum Tick {
@@ -288,7 +289,7 @@ impl Sim {
                 if let Some(i) = car_i {
                     let (x, z, h) = (self.cars[i].x, self.cars[i].z, self.cars[i].h);
                     let id = self.id();
-                    self.props.push(Prop { id, kind: fell, color: 0, x: x - h.sin() * 3.6, y: ground_y(x, z) + 1.0, z: z - h.cos() * 3.6, vy: 2.0, vx: -h.sin() * 3.0, vz: -h.cos() * 3.0, spin: 5.0, state: 1, ..Default::default() });
+                    self.props.push(Prop { id, kind: fell, color: 0, x: x - h.sin() * 3.6, y: footing::at(x, z, Asker::Walker, Hint::NONE).y + 1.0, z: z - h.cos() * 3.6, vy: 2.0, vx: -h.sin() * 3.0, vz: -h.cos() * 3.0, spin: 5.0, state: 1, ..Default::default() });
                 }
                 self.fx.push(Fx::Sound { name: "clank", vol: 0.9 });
                 self.toast("A LOT FELL OFF THE BACK");
@@ -570,7 +571,7 @@ impl Sim {
                 continue;
             }
             let id = self.id();
-            self.props.push(Prop { id, kind: jp.kind, color: jp.color, x: jp.x, y: ground_y(jp.x, jp.z), z: jp.z, yaw: jp.yaw, ..Default::default() });
+            self.props.push(Prop { id, kind: jp.kind, color: jp.color, x: jp.x, y: footing::at(jp.x, jp.z, Asker::Walker, Hint::NONE).y, z: jp.z, yaw: jp.yaw, ..Default::default() });
             job.props[k].id = id;
         }
         if matches!(job.kind, JobKind::Fetch | JobKind::Gry | JobKind::Fair) && job.car.is_none() {

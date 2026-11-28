@@ -55,7 +55,7 @@ pub(super) use shore::*;
 
 /// Height of a carriageway's skin above the graded ground under it, and of paint above that.
 const SKIN: f32 = 0.04;
-/// The same, for what stands a vehicle on a bridge's deck (`world::road_y`).
+/// The same, for what stands a vehicle on a bridge's deck (`footing`'s `Asker::Wheel`).
 pub const ROAD_SKIN: f32 = SKIN;
 const PAINT: f32 = 0.075;
 const WHITE: u32 = 0xdcdcd4;
@@ -73,7 +73,7 @@ pub(super) fn inside(x0: f32, z0: f32, p: P) -> bool {
 fn keep_own(c: &mut Cell, x0: f32, z0: f32) {
     // (the tile of the sands keeps the pier's railings, seats and pavilion east of it too, out
     // over the sea, where the tiles build nothing: `gen_beach` builds the pier)
-    let pier = |p: [f32; 2]| crate::world::pier_z().is_some_and(|z| (p[1] - z).abs() < 12.0 && x0 < crate::world::BEACH0 && x0 + CELL > crate::world::BEACH0);
+    let pier = |p: [f32; 2]| crate::town::pier_z().is_some_and(|z| (p[1] - z).abs() < 12.0 && x0 < crate::world::BEACH0 && x0 + CELL > crate::world::BEACH0);
     let own = |p: [f32; 2]| inside(x0, z0, p) || (p[0] >= x0 + CELL && p[1] >= z0 && p[1] < z0 + CELL && pier(p));
     c.colliders.retain(|k| own([(k.min_x + k.max_x) * 0.5, (k.min_z + k.max_z) * 0.5]));
     c.obbs.retain(|k| own([k.cx, k.cz]));
@@ -191,13 +191,7 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
 // What the far map, the wheels and the page ask
 // ---------------------------------------------------------------------------------------------
 
-/// Height of the road's surface as the tile draws it, for a wheel standing on it (`road_top`);
-/// anywhere it lays nothing of its own, the ground.
-pub fn drawn_road_y(x: f32, z: f32) -> f32 {
-    road_top(x, z).1.unwrap_or_else(|| ground_y(x, z))
-}
-
-/// What a vehicle stands on where the roads lay something (`world::road_y`): the carriageway
+/// What a vehicle stands on where the roads lay something (`footing`'s `ROADS`, for a wheel): the carriageway
 /// as the tile draws it (`road_top`'s own strips and junctions), and across a pavement, a
 /// kerbed verge or a central reservation the level of the carriageway beside it (a vehicle has
 /// never climbed a kerb: its wheels go on at the road's level, into the paving). The ground is
@@ -213,7 +207,7 @@ pub fn drawn_road_y(x: f32, z: f32) -> f32 {
 /// it) what is drawn is a step a metre or two high across the carriageway, which a vehicle
 /// crossing from the one road to the other cannot be stood on: there it keeps within
 /// `WHEELS_OFF` of the smooth way between them.
-pub fn wheel_top(x: f32, z: f32) -> Option<f32> {
+pub(crate) fn wheel_top(x: f32, z: f32) -> Option<f32> {
     let hi = laid(roads::net(), x, z, true)?;
     // (a viaduct's deck or a small bridge's over a beck has no ground graded to it)
     if ground::span_y(x, z).is_some() || ground::viaduct_y(x, z).is_some() {
@@ -237,7 +231,7 @@ pub(crate) fn wheels_off(x: f32, z: f32) -> f32 {
 }
 
 /// The top of what the road builders lay at a point, the height a foot or a wheel stands at on
-/// it (`world::surface_y`), and the band of the road it is in (`Net::surface`). Along a road's
+/// it (`footing`'s `ROADS`), and the band of the road it is in (`Net::surface`). Along a road's
 /// own strips it is the strip `edge_surface` lays there between the same two cross-sections
 /// (`stretch`, `band_span`, `band_top`, `ribbon_y`; a footpath's flags, treads and worn scar,
 /// `path_top`); at a junction, a turning head, a road's end or a roundabout it is the surface
@@ -246,9 +240,15 @@ pub(crate) fn wheels_off(x: f32, z: f32) -> f32 {
 /// little out along the roads). `None` where they lay nothing: off the roads, by an A road with
 /// no pavement drawn, on a bridge's span over a road or the railway (its deck is not what
 /// stands on the ground under it).
-pub fn road_top(x: f32, z: f32) -> (Surface, Option<f32>) {
+pub(crate) fn road_top(x: f32, z: f32) -> (Surface, Option<f32>) {
     let n = roads::net();
     (n.surface(x, z).0, laid(n, x, z, false))
+}
+
+/// `road_top`'s height alone: the top of what the roads lay at a point as it is drawn, kerbs and
+/// all (a tyre left at the kerb stands on it, `footing`'s `Asker::Parked`).
+pub(crate) fn drawn_top(x: f32, z: f32) -> Option<f32> {
+    laid(roads::net(), x, z, false)
 }
 
 /// `road_top`'s height, the highest of what is laid at the point: for feet the tops as they

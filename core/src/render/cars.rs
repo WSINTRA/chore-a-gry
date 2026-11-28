@@ -1,6 +1,7 @@
 //! The cars' figures: their surfaces (glass, doors, lamps, beams, a lower detail far off), the car
 //! built from them, who sits at the wheel of a car in traffic, and the loads packed on a deck.
 //! Moved out of `render.rs` as it was (AGILE.md 10.2).
+use crate::footing::{self, Asker, Hint};
 use super::*;
 
 /// One front door of a car: the panel with its trim, its paint and its glass, hinged at `pivot`.
@@ -141,8 +142,8 @@ pub(crate) fn car_frame(c: &Car) -> (V3, UnitQuaternion<f32>) {
     if let Some(r) = c.rest {
         return (v3(c.x, r.y, c.z), rot_y(c.h) * rot_z(r.roll) * rot_x(-r.pitch));
     }
-    let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &crate::world::road_normal(c.x, c.z, c.upper)).unwrap_or_else(UnitQuaternion::identity);
-    (v3(c.x, crate::world::road_y(c.x, c.z, c.upper), c.z), tilt * rot_y(c.h) * rot_z(c.roll))
+    let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &footing::at(c.x, c.z, Asker::Wheel, Hint::on(c.upper.into())).normal()).unwrap_or_else(UnitQuaternion::identity);
+    (v3(c.x, footing::at(c.x, c.z, Asker::Wheel, Hint::on(c.upper.into())).y, c.z), tilt * rot_y(c.h) * rot_z(c.roll))
 }
 
 /// The model's place under `car_frame`: a quarter turn (its +x ahead), and a wreck that has been

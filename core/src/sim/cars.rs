@@ -1,5 +1,6 @@
 //! The cars (and the horse traps): their kinds, how the traffic drives, their physics, damage and
 //! crashes. Moved out of `sim.rs` as it was (AGILE.md 10.1).
+use crate::footing::{self, Asker, Hint};
 use super::*;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
@@ -185,7 +186,7 @@ struct Pedals {
 #[derive(Default)]
 pub struct Car {
     pub(crate) id: u32,
-    /// On the deck of a bridge rather than the road under it (`world::level`).
+    /// On the deck of a bridge rather than the road under it (`footing::Level`).
     pub(crate) upper: bool,
     pub(crate) kind: CarKind,
     pub(crate) color: u32,
@@ -952,7 +953,7 @@ impl Sim {
             let (sh, ch) = (c.h.sin(), c.h.cos());
             let mut vf = c.vx * sh + c.vz * ch;
             let mut vl = -c.vx * ch + c.vz * sh;
-            let on_sand = c.x > BEACH0 && !crate::world::on_pier(c.x, c.z);
+            let on_sand = c.x > BEACH0 && footing::at(c.x, c.z, Asker::Body, Hint::NONE).kind != footing::Kind::Pier;
             let max = sp.max * (1.0 + c.boost) * if c.hp < 35.0 { 0.6 } else { 1.0 } * if on_sand { 0.75 } else { 1.0 };
             let th = if c.burn >= 0.0 { 0.0 } else { c.throttle };
             let trap = c.kind == CarKind::Trap;
@@ -1002,7 +1003,7 @@ impl Sim {
                     (0.0, 1.6)
                 };
                 vf += (tgt - vf).clamp(-rate * dt, rate * dt);
-                if c.x > SHORE && !crate::world::on_pier(c.x, c.z) {
+                if c.x > SHORE && footing::at(c.x, c.z, Asker::Body, Hint::NONE).kind != footing::Kind::Pier {
                     vf -= vf * 3.0 * dt;
                 }
                 vl *= (-12.0 * dt).exp();
@@ -1024,7 +1025,7 @@ impl Sim {
             }
             if !trap && !moto {
                 vf -= vf * if th == 0.0 { 0.7 } else { 0.25 } * dt + if c.soft { vf * super::moto::SOFT_DRAG * dt } else { 0.0 };
-                if c.x > SHORE && !crate::world::on_pier(c.x, c.z) {
+                if c.x > SHORE && footing::at(c.x, c.z, Asker::Body, Hint::NONE).kind != footing::Kind::Pier {
                     vf -= vf * 3.0 * dt;
                 }
                 if c.hb {
@@ -1038,10 +1039,10 @@ impl Sim {
             c.odo += vf * dt;
             c.vx = sh * vf - ch * vl;
             c.vz = ch * vf + sh * vl;
-            let was = road_y(c.x, c.z, c.upper);
+            let was = footing::at(c.x, c.z, Asker::Wheel, Hint::on(c.upper.into())).y;
             c.x += c.vx * dt;
             c.z += c.vz * dt;
-            c.upper = level(c.x, c.z, c.upper, was);
+            c.upper = footing::at(c.x, c.z, Asker::Wheel, Hint::was(c.upper.into(), was)).level == footing::Level::Upper;
             c.roll += (if moto { 0.0 } else { (vl * 0.02).clamp(-0.12, 0.12) } - c.roll) * (8.0 * dt).min(1.0);
 
             let (sh, ch) = (c.h.sin(), c.h.cos());
@@ -1061,7 +1062,7 @@ impl Sim {
                     }
                 }
             }
-            let east = crate::world::east_limit(c.x, c.z, 0.0);
+            let east = footing::east_limit(c.x, c.z, 0.0);
             if c.x > east {
                 c.x = east;
                 c.vx = c.vx.min(0.0);
