@@ -165,7 +165,7 @@ fn wheels_stand_on_the_roads_as_they_are_drawn() {
                         continue;
                     };
                     let off = y - drawn;
-                    if span.is_none() && footing::at(q[0], q[1], Asker::Body, Hint::NONE).y > drawn + TOL {
+                    if span.is_none() && footing::at(q[0], q[1], Asker::Walker, Hint::NONE).y > drawn + TOL {
                         under_ground.push((off, q, e, o, fwd));
                         continue;
                     }

@@ -65,7 +65,7 @@ fn build(g: &mut Gen, _: &Net, at: &At) {
 }
 
 /// The spire, if the map has one: its middle and the height of its foot, the ground there as the
-/// simulation has it (the player on the promenade stands on it, `footing`'s `Asker::Body`; the paving is
+/// simulation has it (the player on the promenade stands on it, `footing`'s `Asker::Walker`; the paving is
 /// drawn `PAVE_Y` over it, the first tread just over that).
 fn spire_at() -> Option<(f32, f32, f32)> {
     static S: std::sync::OnceLock<Option<(f32, f32, f32)>> = std::sync::OnceLock::new();

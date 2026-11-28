@@ -19,7 +19,8 @@
 //! - where across it: as near that line as lets every tyre stand clear of the kerb's face, the
 //!   outer ones on the flags clear of the back of the pavement (`fit_line`; a van on a street goes
 //!   two up on the kerb, a 4x4 that cannot clear a terrace's kerb is not left there), and it
-//!   stands on the drawn road under its four wheels (`rest_pose`, `Car::rest`);
+//!   stands on the drawn road under its four wheels as any vehicle does (`kerb_lift`,
+//!   `Car::rest`: worked out once, while it sleeps);
 //! - both sides when a van parked on each still leaves the lane clear for a van going by
 //!   (`both_sides`), otherwise one;
 //! - gaps: 10 m (14 on streets and main roads, where the yellow lines are) from a junction's kerb
@@ -30,7 +31,7 @@
 //!   when a car is made (`Sim::parking_tick`), anything solid (a lamp column, a wall), a bin or a
 //!   postbox, another car, room round a job's or a scene's vehicle, a story's marks and the
 //!   harness's fixed camera's line of sight.
-use crate::footing::{self, Asker, Hint};
+use crate::footing::{self, Asker, Hint, Level};
 use super::*;
 use crate::grid::cell_of;
 use crate::roads::layout::Pattern;
@@ -103,12 +104,12 @@ pub(crate) fn wheels(kind: CarKind) -> &'static [Wheel] {
     })
 }
 
-/// How a car left at the kerb stands, from the heights of the surface under its four wheels:
-/// the height of its model's origin (the bottom of its wheels), its nose up and its left side up
-/// (radians).
+/// How the kerbs under a vehicle's tyres stand it off the plane of the carriageway under its
+/// middle (`Car::footing`): how far up its model's origin (the bottom of its wheels) is, its
+/// nose up and its left side up (radians). Nothing with every tyre on the road.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Rest {
-    pub(crate) y: f32,
+    pub(crate) up: f32,
     pub(crate) pitch: f32,
     pub(crate) roll: f32,
 }
@@ -119,11 +120,6 @@ pub(crate) fn wreck_sink(id: u32, wheel: usize, r: f32) -> f32 {
     r * (0.22 + 0.16 * (hash(id as i32, wheel as i32, 83) % 1000) as f32 / 1000.0)
 }
 
-/// The height under one wheel: the highest the drawn road is across its tread's footprint.
-fn under(x: f32, z: f32, h: f32, w: &Wheel) -> f32 {
-    footprint(x, z, h, w).1
-}
-
 /// The lowest and the highest the drawn road is across one wheel's tread (a kerb's face inside
 /// it makes them differ by the kerb).
 fn footprint(x: f32, z: f32, h: f32, w: &Wheel) -> (f32, f32) {
@@ -132,7 +128,7 @@ fn footprint(x: f32, z: f32, h: f32, w: &Wheel) -> (f32, f32) {
     for (l, a) in [(0.0f32, 0.0f32), (-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0), (-1.0, -1.0), (1.0, 1.0), (-1.0, 1.0), (1.0, -1.0)] {
         let (left, ahead) = (w.left + l * w.hw, w.ahead + a * 0.12);
         // (`Car::local`: the car's left is minus its right)
-        let y = footing::at(x + ahead * sh + left * ch, z + ahead * ch - left * sh, Asker::Parked, Hint::NONE).y;
+        let y = footing::at(x + ahead * sh + left * ch, z + ahead * ch - left * sh, Asker::Wheel, Hint::NONE).y;
         (lo, hi) = (lo.min(y), hi.max(y));
     }
     (lo, hi)
@@ -147,23 +143,38 @@ fn on_a_kerb(kind: CarKind, x: f32, z: f32, h: f32) -> bool {
     })
 }
 
-/// A car standing at (x, z) facing `h`, on the drawn road under its wheels (each let down by
-/// `sink`): the plane through the four, fitted by least squares.
-pub(crate) fn rest_pose(kind: CarKind, x: f32, z: f32, h: f32, sink: impl Fn(usize, &Wheel) -> f32) -> Rest {
-    let ws = wheels(kind);
-    if ws.is_empty() {
-        return Rest { y: footing::at(x, z, Asker::Walker, Hint::NONE).y, ..Default::default() };
+/// How a vehicle at (x, z) facing `h` on `level` is stood off the carriageway's plane by the
+/// kerbs under its tyres (`footing`'s `Footing::kerb` under the middle of each tread, each let
+/// down by `sink`): two wheels up on the flags, one up a verge's kerb as it is driven over it.
+/// The plane through the four, fitted by least squares; nothing at all where no tyre is on a
+/// kerb. One left at the kerb and one driven stand by the same rule, so that the first does not
+/// move when somebody starts it. (On two wheels, or one axle: the kerb under its middle.)
+pub(crate) fn kerb_lift(kind: CarKind, x: f32, z: f32, h: f32, level: Level, sink: impl Fn(usize, &Wheel) -> f32) -> Rest {
+    // (the trap's wheels are its own model's, `render/traps.rs`)
+    let ws = if kind == CarKind::Trap { &[] } else { wheels(kind) };
+    let kerb = |left: f32, ahead: f32| {
+        let (sh, ch) = (h.sin(), h.cos());
+        // (`Car::local`: the car's left is minus its right)
+        footing::at(x + ahead * sh + left * ch, z + ahead * ch - left * sh, Asker::Wheel, Hint::on(level)).kerb
+    };
+    if ws.len() < 3 {
+        return Rest { up: kerb(0.0, 0.0), ..Default::default() };
     }
-    // y = y0 + left * tan(roll) + ahead * tan(pitch)
+    // up = up0 + left * tan(roll) + ahead * tan(pitch)
     let (mut ata, mut atb) = (nalgebra::Matrix3::<f32>::zeros(), nalgebra::Vector3::<f32>::zeros());
+    let mut level_road = true;
     for (i, w) in ws.iter().enumerate() {
-        let y = under(x, z, h, w) - sink(i, w);
+        let up = kerb(w.left, w.ahead) - sink(i, w);
+        level_road &= up == 0.0;
         let a = nalgebra::Vector3::new(1.0, w.left, w.ahead);
         ata += a * a.transpose();
-        atb += a * y;
+        atb += a * up;
+    }
+    if level_road {
+        return Rest::default();
     }
     let s = ata.try_inverse().map_or(nalgebra::Vector3::new(atb[0] / ws.len() as f32, 0.0, 0.0), |m| m * atb);
-    Rest { y: s[0], pitch: s[2].atan(), roll: s[1].atan() }
+    Rest { up: s[0], pitch: s[2].atan(), roll: s[1].atan() }
 }
 
 /// Where across the road a car of this kind stands, nearest the class's line `want`, with no
@@ -598,9 +609,8 @@ impl Sim {
             c.wreck_t = crate::fx::WRECK_SMOULDER;
         }
         // on the road under its wheels: two up on the flags where it stands that far over, and
-        // a wreck down on its rims
         // a wreck down on its rims (one on bricks stands at its height on them)
-        c.rest = Some(rest_pose(sp.kind, sp.x, sp.z, sp.h, |i, w| if sp.wreck && !sp.bricks { wreck_sink(id, i, w.r) } else { 0.0 }));
+        c.rest = Some(kerb_lift(sp.kind, sp.x, sp.z, sp.h, Level::Ground, |i, w| if sp.wreck && !sp.bricks { wreck_sink(id, i, w.r) } else { 0.0 }));
         id
     }
 
