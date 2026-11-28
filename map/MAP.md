@@ -252,8 +252,10 @@ the greens (`crowd::spots`).
   | `Wheel` | a vehicle | the deck of the bridge it is up on (`Hint::on`, `Hint::was`); the carriageway as drawn with every kerb pressed flat (`town::graph::wheel_top`), never under the floor; the pier's deck; the land |
   | `Parked` | the tyre of a car left at the kerb | the roads' tops as drawn, kerbs and all; the land |
 
-  Each surface is a provider (`TOPS`, `STAIRS`, `DECKS`, `SEAFRONT`, `ROADS`, `SITES`, `PIER`,
-  `LAND`), which either covers what is under it (`Lay::On`) or lies over it and is stood on
+  Each surface is a provider (`TOPS`, `STAIRS`, `WORKS`, `DECKS`, `SEAFRONT`, `ROADS`, `SITES`,
+  `PIER`, `LAND`; `WORKS` is the building site's: the slab of a house going up for feet, and for
+  the climber and a body set down from a height a scaffold's boarded lifts and the ladders up to
+  them, `town/newbuild.rs`), which either covers what is under it (`Lay::On`) or lies over it and is stood on
   where it is the higher (`Lay::Over`). A new thing to stand on (a bandstand, a jetty) is one
   more provider, put in the stacks of whoever may stand on it: its kind's file hands the
   footing what it lays, as `places/pier.rs` and `places/spire.rs` do; no caller changes.

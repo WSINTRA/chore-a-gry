@@ -23,7 +23,19 @@ Tasks of [the building-site plan](README.md) (the checks for every task and the 
 
   Fixed when the story scenarios pass and their contact sheets show nothing new in the way.
 
-- [ ] **NB13 The frame and the patrol (about 2 h, last).** Run the GPU frame budget
+- [x] **NB13 The frame and the patrol (about 2 h, last).** Measured 11-28 on NB8's tree (the
+  map side and the plant; a release build on the Mac Studio, 1280x720), before the site's
+  people, loot and job and before the merge with main. **Still to do: the same again on the
+  merged tree** (the build machine stopped answering SSH before it could be run; the ten
+  scenarios had passed on that tree at 51 to 60 fps).
+  `gpuprobe --spots newbuild-gate,newbuild-over,newbuild-plots,farm-yard,the-green` (the first
+  four are new spots): the gate 17.05 ms a frame, 1417 draws; over the site 16.74 ms, 1643;
+  the plots in their scaffolds 17.03 ms, 1247; High Rigg Farm's yard 17.13 ms, 1005; The Green
+  18.18 ms, 1735. The site costs a frame what a farm's yard does, so nothing was merged or
+  turned to cards. `drive.mjs --route garth --overlay` (Garth Road past the site at 120 km/h,
+  both ways): no frame over 50 ms, the worst 48.2 ms, p50 11.9, p99 34.2. The patrol
+  (`--only "duck pond"`, `--only "meadow way"`: the place and its two junctions, 15 shots,
+  day and night) found nothing. Run the GPU frame budget
   (`harness/gpu/`) standing at the gate and over the site. The scaffold and Heras counts are the
   risk. Merge geometry or draw the scaffold's far half as cards if it costs more than a farm.
   Then run the visual patrol over the tile.

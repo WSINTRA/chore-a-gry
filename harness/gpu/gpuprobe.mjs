@@ -66,6 +66,12 @@ const SPOTS = {
   'the-green': { what: 'The Green with the wagons and horses, 12:00, street level', steps: 'time 12; place the green; wait 4; orbit 160 14 3 1.6; wait 2' },
   'gas-works-dusk': { what: 'The gas works by the docks at 19:30', steps: 'time 19.5; place gas works; wait 4; orbit 180 22 4 4; wait 2' },
   'gas-works-night': { what: 'The gas works by the docks at 22:30', steps: 'time 22.5; place gas works; wait 4; orbit 180 22 4 4; wait 2' },
+  // harness/tasks/building-site.md NB13: Duck Pond Meadow at its gate and from over it (its scaffolds and
+  // mesh panels are many small parts), and a farm's yard to hold it against
+  'newbuild-gate': { what: 'Duck Pond Meadow\'s gate from Garth Road, 13:00, street level', steps: 'time 13; tp -140 245 0; wait 4; photo -140 1.7 245 -110 2 258; wait 3' },
+  'newbuild-over': { what: 'Duck Pond Meadow from 14 m over the allotments, 13:00: every plot and the compound', steps: 'time 13; tp -150 330 0; wait 4; photo -150 14 330 20 0 240; wait 3' },
+  'newbuild-plots': { what: 'Meadow Way\'s plots in their scaffolds from 6 m, 13:00', steps: 'time 13; tp -40 280 0; wait 4; photo -40 6 280 -10 3 240; wait 3' },
+  'farm-yard': { what: 'High Rigg Farm\'s yard, 13:00, street level', steps: 'time 13; place high rigg farm; wait 4; orbit 160 14 3 1.6; wait 2' },
   // (`key w down` holds a key: the bike rides on through the windows, Garth Road southbound)
   'garth-road-moto': { what: 'On the scrambler flat out down Garth Road, 12:00 (moving: new tiles stream in)', steps: 'time 12; tp -695 25 3.1416; moto ride 0; wait 0.5; cartp lane -80 -150 0; wait 0.3; key w down; wait 2' },
   'police-chase': { what: 'In a car on the High Street at 15:00, wanted (3 stars), police closing in', steps: 'time 15; street high street; wait 4; spawn sports; wait 0.5; mount; wait 1.5; heat 3 60; wait 8' },
