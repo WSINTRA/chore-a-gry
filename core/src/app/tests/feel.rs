@@ -100,10 +100,16 @@ fn step(mode: &str, rng: &mut crate::math::Rng) -> f32 {
 /// Plays a script at `at` ("x z": `OPEN`) with the blending on or off, and gives every frame
 /// of it.
 fn play(mode: &str, blend: bool, at: &str, script: &[Seg], people: bool) -> Vec<Frame> {
+    play_with(mode, &[if blend { "blend 1" } else { "blend 0" }], at, script, people)
+}
+
+/// Plays a script after these commands (`blend 0`, `rule turn 0`: what is turned off is turned
+/// back on afterwards), and gives every frame of it.
+fn play_with(mode: &str, cmds: &[&str], at: &str, script: &[Seg], people: bool) -> Vec<Frame> {
     let mut a = App::new();
     a.fixed_step = mode == "fixed";
     let mut rng = crate::math::Rng(0x51f1_5eed);
-    for c in ["dev noheat 1", "dev god 1", "time 11", if blend { "blend 1" } else { "blend 0" }] {
+    for c in ["dev noheat 1", "dev god 1", "time 11"].iter().chain(cmds) {
         a.command(c);
     }
     let (mut out, mut t, mut last_dt) = (vec![], 0.0f32, FIXED_DT);
@@ -146,6 +152,11 @@ fn play(mode: &str, blend: bool, at: &str, script: &[Seg], people: bool) -> Vec<
         }
     }
     crate::render::blend::set_on(true);
+    for c in cmds {
+        if let Some(rule) = c.strip_prefix("rule ").and_then(|r| r.split(' ').next()) {
+            a.command(&format!("rule {rule} 1"));
+        }
+    }
     out
 }
 
@@ -231,6 +242,108 @@ fn the_camera_keeps_him_in_the_middle_of_the_screen() {
             let most = if f.seg == "run-jump" || f.seg == "land-stop" { 0.4 } else { 0.25 };
             assert!((head.0 - stood.0).abs() < most && (head.1 - stood.1).abs() < most, "{mode} {} frame {}: his head at {head:?} on the screen (stood: {stood:?})", f.seg, f.k);
             assert!(feet.0.abs() < 0.5 && feet.1 > -0.9 && feet.1 < 0.2, "{mode} {} frame {}: his feet at {feet:?} on the screen", f.seg, f.k);
+        }
+    }
+}
+
+/// How fast a heading turns between two frames, degrees a second.
+fn turn_rate(a: &Frame, b: &Frame) -> f32 {
+    wrap_angle_euclid(b.heading - a.heading).abs().to_degrees() / b.dt
+}
+
+/// AN3: a sharp turn is made at a body's pace, the head and shoulders ahead of the hips. Turning
+/// a quarter turn from a stand, about at a walk and about at a sprint: his whole body never
+/// turns faster than 540 degrees a second (it turned at over 1,000), it is nine tenths of the way
+/// round in 0.1 to 0.4 s, he is drawn facing as the simulation has him throughout, his head
+/// goes ahead of his hips into the turn (10 to 30 degrees) and is back when it is made; where
+/// he goes is not changed at all. With the rule off (`rule turn 0`) it is as it was: over 900
+/// degrees a second, the head not ahead. However the frames fall.
+#[test]
+fn a_sharp_turn_is_made_at_a_bodys_pace_with_the_head_ahead() {
+    const TURNS: &[Seg] = &[
+        seg("stood", 1.0, 0, 0.0, true),
+        seg("left", 1.2, js::K_A, 0.0, false),
+        seg("about", 1.2, js::K_D, 0.0, false),
+        seg("sprint", 1.5, RUN, 0.0, true),
+        seg("sprint-about", 1.2, js::K_S | js::K_SHIFT, 0.0, false),
+        seg("stop", 1.0, 0, 0.0, false),
+        // (a tap of the key that turns him about, and then nothing)
+        seg("tap", 0.12, js::K_S, 0.0, true),
+        seg("tapped", 1.0, 0, 0.0, false),
+    ];
+    for mode in ["fixed", "real", "slow"] {
+        let (on, off) = (play(mode, true, OPEN, TURNS, false), play_with(mode, &["blend 1", "rule turn 0"], OPEN, TURNS, false));
+        assert_eq!(on.len(), off.len());
+        for (x, y) in on.iter().zip(&off) {
+            assert!((x.at - y.at).norm() < 1e-6, "{mode} {} {}: where he goes is the same", x.seg, x.k);
+            let turn = wrap_angle_euclid(yaw(&x.drawn) - x.heading).abs().to_degrees();
+            assert!(turn < 1.0, "{mode} {} frame {}: drawn {turn:.1} degrees off his heading", x.seg, x.k);
+        }
+        for (name, head, deg) in [("left", true, 90.0f32), ("about", false, 180.0), ("sprint-about", false, 180.0)] {
+            // (from the frame before the key goes down)
+            let from = on.iter().position(|f| f.seg == name).unwrap() - 1;
+            let n = on.iter().filter(|f| f.seg == name).count();
+            let (f, g): (Vec<&Frame>, Vec<&Frame>) = (on[from..=from + n].iter().collect(), off[from..=from + n].iter().collect());
+            let (start, end) = (f[0].heading, f[f.len() - 1].heading);
+            let turned = wrap_angle_euclid(end - start).abs().to_degrees();
+            assert!((turned - deg).abs() < 12.0 || (turned - (360.0 - deg)).abs() < 12.0, "{mode} {name}: he turns {turned:.0} degrees");
+            // at a body's pace, and not late
+            let peak = f.windows(2).map(|w| turn_rate(w[0], w[1])).fold(0.0, f32::max);
+            let was = g.windows(2).map(|w| turn_rate(w[0], w[1])).fold(0.0, f32::max);
+            assert!(peak < 540.0, "{mode} {name}: his body turns at {peak:.0} degrees a second");
+            assert!(was > 900.0, "{mode} {name}: with the rule off it turns as it did ({was:.0} degrees a second)");
+            let gone = |x: &Frame| wrap_angle_euclid(x.heading - start).abs() / wrap_angle_euclid(end - start).abs().max(1e-3);
+            let t90: f32 = f.iter().skip(1).take_while(|x| gone(x) < 0.9).map(|x| x.dt).sum();
+            assert!((0.1..=0.42).contains(&t90), "{mode} {name}: nine tenths of the way round in {t90:.2} s");
+            let first: f32 = f.iter().skip(1).take_while(|x| wrap_angle_euclid(x.heading - start).abs().to_degrees() < 1.0).map(|x| x.dt).sum();
+            assert!(first < 0.07, "{mode} {name}: his heading has not moved for {first:.2} s");
+            // the head ahead of the hips into it, and back when it is made (looked for in the
+            // turn from a stand: turning about he was already looking over his shoulder to where
+            // the camera looks, which is the way he turns)
+            if head {
+                let way = wrap_angle_euclid(f[5].heading - start).signum();
+                let ahead = f.iter().map(|x| x.drawn.head_yaw * way).fold(f32::MIN, f32::max).to_degrees();
+                let old = g.iter().skip(1).take(12).map(|x| x.drawn.head_yaw * way).fold(f32::MIN, f32::max).to_degrees();
+                assert!((10.0..30.0).contains(&ahead), "{mode} {name}: his head is at most {ahead:.0} degrees ahead of his hips");
+                assert!(old < 8.0, "{mode} {name}: with the rule off his head is not ahead, but for its idle drift ({old:.0} degrees)");
+            }
+        }
+        // a turn the keys let go of part way is finished (it took a sixth of a second, and a tap
+        // made most of it: at a body's pace a tap would leave him side on)
+        let tapped = |f: &[Frame]| wrap_angle_euclid(f.last().unwrap().heading - f.iter().find(|x| x.seg == "tap").unwrap().heading).abs().to_degrees();
+        assert!(tapped(&on) > 170.0, "{mode}: a tap turns him {:.0} degrees about", tapped(&on));
+        assert!((90.0..170.0).contains(&tapped(&off)), "{mode}: with the rule off a tap turned him {:.0} degrees", tapped(&off));
+        // made, the turn leaves him as he is drawn with the rule off
+        let (x, y) = (on.iter().rfind(|f| f.seg == "stop").unwrap(), off.iter().rfind(|f| f.seg == "stop").unwrap());
+        let (deg, joint, root, turn) = differ(&x.drawn, &y.drawn);
+        assert!(deg < 0.5 && root < 0.001 && turn < 0.5, "{mode}: a second after the turns {joint} is {deg:.1} degrees off what it was");
+    }
+}
+
+/// AN3: nothing of it is on plain standing, walking or running straight: with the rule on he
+/// is drawn in every frame exactly as with it off, the simulation the same to the bit; and in
+/// a circle the simulation is the same to the bit (his heading follows the keys as it always
+/// did: only a sharp turn is slowed), his legs and hips drawn the same, his head a little into
+/// the circle.
+#[test]
+fn the_turn_rule_leaves_straight_lines_and_circles_as_they_were() {
+    for mode in ["fixed", "real", "slow"] {
+        let (on, off) = (play(mode, true, OPEN, PLAIN, false), play_with(mode, &["blend 1", "rule turn 0"], OPEN, PLAIN, false));
+        for (x, y) in on.iter().zip(&off) {
+            assert!((x.at - y.at).norm() == 0.0 && x.phase == y.phase, "{mode} {} {}: the simulation is the same", x.seg, x.k);
+            let (deg, joint, root, turn) = differ(&x.drawn, &y.drawn);
+            match x.seg {
+                "stand" | "walk" | "walk-stop" | "run" | "run-stop" => {
+                    assert!(x.heading == y.heading && deg < 0.01 && root == 0.0 && turn < 0.01, "{mode} {} frame {}: {joint} {deg} degrees off, the root {root} m and {turn} degrees", x.seg, x.k);
+                }
+                "run-circle" | "walk-circle" => {
+                    assert!(x.heading == y.heading, "{mode} {} frame {}: his heading in a circle is as it was", x.seg, x.k);
+                    let legs = x.drawn.joints.iter().zip(&y.drawn.joints).filter(|((n, _), _)| n.starts_with("thigh") || n.starts_with("shin") || n.starts_with("foot") || *n == "pelvis").map(|((_, a), (_, b))| a.angle_to(b)).fold(0.0, f32::max);
+                    assert!(legs < 1e-4 && root == 0.0 && turn < 0.01, "{mode} {} frame {}: his legs are {legs} off", x.seg, x.k);
+                    assert!(deg < 13.0, "{mode} {} frame {}: {joint} {deg:.1} degrees off", x.seg, x.k);
+                }
+                _ => {}
+            }
         }
     }
 }

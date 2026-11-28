@@ -106,6 +106,9 @@ pub(super) struct HumanGfx {
     /// Coming up onto his feet out of a ragdoll or a roll: until the blend out of it is over his
     /// soles are kept out of the ground (`feet_up`, `settle_figure`).
     pub(super) keep_up: bool,
+    /// How far his head and shoulders are turned ahead of his hips into a turn, radians, and how
+    /// fast that is changing (`Gait::turning`): 0 whenever he is not turning.
+    pub(super) lead: (f32, f32),
 }
 
 /// The hands of a fighter's guard as drawn: where (left, right, in his own space) and how much,
@@ -412,7 +415,7 @@ pub(super) fn build_human(scene: &mut Scene, hs: &HumanSurf, scale: f32) -> Huma
     });
     // (the tab is Ladjo's, as the telephone receiver is: whoever has that has this)
     let tab = if hs.guns.iter().any(|(w, _)| *w == crate::models::RECEIVER) { tab_gfx(scene, head, hand, fingers[0].as_ref().and_then(|f| f.hand)) } else { None };
-    HumanGfx { root, body, leg, shin, arm, fore, gun, guns, head, hand, skin, scale, speed: 0.0, aim: 0.0, look: (0.0, 0.0), face, fingers, trunk, hunch: 1.0, carry: None, nod: (99.0, 0.0), act: -1.0, was: (0, 0.0), tab, joints: vec![], inertia: Default::default(), meter: Default::default(), crouch: Default::default(), seated: Default::default(), seat_was: 0, interrupt: false, draw: None, plain: None, guard: None, keep_up: false }.with_joints()
+    HumanGfx { root, body, leg, shin, arm, fore, gun, guns, head, hand, skin, scale, speed: 0.0, aim: 0.0, look: (0.0, 0.0), face, fingers, trunk, hunch: 1.0, carry: None, nod: (99.0, 0.0), act: -1.0, was: (0, 0.0), tab, joints: vec![], inertia: Default::default(), meter: Default::default(), crouch: Default::default(), seated: Default::default(), seat_was: 0, interrupt: false, draw: None, plain: None, guard: None, keep_up: false, lead: (0.0, 0.0) }.with_joints()
 }
 
 impl HumanGfx {
@@ -606,6 +609,9 @@ pub(super) struct Gait {
     /// out towards +x), taken over the rest by the weight given: getting on and off a bike, a
     /// foot put down off its peg (`render/motos.rs`).
     pub(super) legs: Option<([(f32, f32, f32); 2], [f32; 2])>,
+    /// How fast his heading is turning to face the way he goes, radians a second, left positive
+    /// (`sim::moves::Moves::turn`): his head and shoulders go ahead of his hips into the turn.
+    pub(super) turning: f32,
 }
 
 /// How a man on the floor is turned and how high his hips are (`floor_gait`).
@@ -639,7 +645,7 @@ pub(super) fn floor_gait(f: &crate::ragdoll::fall::Fall, left: f32, t: f32) -> G
 impl Gait {
     /// Standing or walking on the ground.
     pub(super) fn on_foot(x: f32, y: f32, z: f32, heading: f32, phase: f32, speed: f32) -> Gait {
-        Gait { x, y, z, heading, phase, speed, aiming: false, elev: 0.0, armed: false, dead: false, look: (0.0, 0.0), t: 0.0, sit: [0.0; 2], seat: 0.0, rise: 0.0, duck: 0.0, hands: None, weapon: 0, drive: 0.0, shrink: 1.0, frame: None, sit_legs: (1.36, 1.28), perf: Default::default(), grip: [crate::gesture::H_RELAXED; 2], near: false, boxing: None, sneak: 0.0, floor: None, splay: 0.0, legs: None, fast: blend::Mask::NONE }
+        Gait { x, y, z, heading, phase, speed, aiming: false, elev: 0.0, armed: false, dead: false, look: (0.0, 0.0), t: 0.0, sit: [0.0; 2], seat: 0.0, rise: 0.0, duck: 0.0, hands: None, weapon: 0, drive: 0.0, shrink: 1.0, frame: None, sit_legs: (1.36, 1.28), perf: Default::default(), grip: [crate::gesture::H_RELAXED; 2], near: false, boxing: None, sneak: 0.0, floor: None, splay: 0.0, legs: None, fast: blend::Mask::NONE, turning: 0.0 }
     }
 }
 
@@ -840,7 +846,18 @@ struct Motion {
     sn_legs: f32,
     sn_trunk: f32,
     sn_arms: f32,
+    /// How far the head is turned ahead of the hips into a turn (`HumanGfx::lead`); the
+    /// shoulders take `LEAD_SHOULDERS` of it (in `twist`).
+    lead: f32,
 }
+
+/// The head leads a turn by where the heading will be this many seconds on, at most this far
+/// (radians: 25 degrees), the shoulders by this share of it; and how stiff the spring is that
+/// takes it up and lets it go (there in about a third of a second).
+const LEAD_AHEAD: f32 = 0.2;
+const LEAD_MOST: f32 = 0.436;
+const LEAD_SHOULDERS: f32 = 0.4;
+const LEAD_OMEGA: f32 = 14.0;
 
 /// The trunk as posed (`pose_trunk`): the body's frame, the chest's (that the head, the shoulders
 /// and the gun hang from) and its pivot, the trunk's turn as one piece, and what turns the head.
@@ -1050,9 +1067,17 @@ pub(super) fn pose_figure(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32
     let push = (-sn_legs).max(0.0);
     let sn_legs = sn_legs.max(0.0);
 
+    // AN3: into a turn his head and shoulders go ahead of his hips: by where his heading will be
+    // in a fifth of a second, 25 degrees at most, taken up and let go on a spring (a head
+    // follows; nothing of the gait is on it). At rest, exactly 0, whenever his heading is not
+    // turning: plain standing, walking and running straight are drawn as they were.
+    let lead_to = if p.dead { 0.0 } else { (p.turning * LEAD_AHEAD).clamp(-LEAD_MOST, LEAD_MOST) };
+    blend::spring(&mut g.lead.0, &mut g.lead.1, lead_to, LEAD_OMEGA, dt);
+    let lead = g.lead.0;
+
     // torso: leans into the run, shoulders counter-rotate against the hips
     let lean = 0.035 * walk + 0.20 * run + 0.03 * aim + p.duck + act.lean + chest * still + p.boxing.map_or(0.0, |b| b.lean) + sn_trunk * 0.42;
-    let twist = (0.07 * walk + 0.08 * run) * ph.sin() * (1.0 - aim) + p.boxing.map_or(0.0, |b| b.twist);
+    let twist = (0.07 * walk + 0.08 * run) * ph.sin() * (1.0 - aim) + p.boxing.map_or(0.0, |b| b.twist) + LEAD_SHOULDERS * lead;
     // (BOXING HOOK: a slip or a hit tips the chest to one side)
     let side = p.boxing.map_or(0.0, |b| b.side);
 
@@ -1069,7 +1094,7 @@ pub(super) fn pose_figure(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32
     let p_yaw = -0.09 * stride * ph.sin();
     let p_roll = -0.065 * stride * (1.0 - 0.5 * run) * swing_l + 0.055 * stand;
     let sway = -0.022 * stride * (1.0 - 0.6 * run) * swing_l + 0.03 * stand;
-    let m = Motion { walk, run, amp, knee_swing, ph, aim, bx_crouch, bx_stance, still, breath, roll, lean, twist, side, v2, stride, stand, p_yaw, p_roll, sway, sn_legs, sn_trunk, sn_arms };
+    let m = Motion { walk, run, amp, knee_swing, ph, aim, bx_crouch, bx_stance, still, breath, roll, lean, twist, side, v2, stride, stand, p_yaw, p_roll, sway, sn_legs, sn_trunk, sn_arms, lead };
 
     let (legs, feet, splay, low) = leg_angles(g, p, &m, &act);
     let size = g.scale * p.shrink;
@@ -1404,8 +1429,11 @@ fn pose_head(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, h: H, m: &Motion, to
         }
         None => {
             let (yaw, pitch) = p.look;
+            // (AN3: while his head leads a turn it does not also look back to where the camera
+            // looks: that waits until the turn is made)
+            let free = 1.0 - (m.lead.abs() / LEAD_MOST).min(1.0);
             // the camera looks down on him from behind; he looks at the horizon unless he is aiming
-            (yaw.clamp(-1.05, 1.05) * (1.0 - smooth(yaw.abs(), 1.9, 2.7)) * 0.85, (pitch * (0.4 + 0.5 * aim)).clamp(-0.45, 0.5))
+            (yaw.clamp(-1.05, 1.05) * (1.0 - smooth(yaw.abs(), 1.9, 2.7)) * 0.85 * free, (pitch * (0.4 + 0.5 * aim)).clamp(-0.45, 0.5))
         }
     };
     // (something done at his mouth: he keeps his head to it)
@@ -1434,7 +1462,10 @@ fn pose_head(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, h: H, m: &Motion, to
     let nod = if p.near { g.face.as_ref().map_or(0.0, |f| f.nod()) } else { 0.0 };
     // (BOXING HOOK: a head snapped by a blow goes at once, not eased as a look)
     let snap = p.boxing.map_or((0.0, 0.0, 0.0), |b| b.snap);
-    let q = rot_y(g.look.0 + snap.0 - twist * 0.8) * rot_x(-g.look.1 - snap.1 - lean * 0.8 + nod) * rot_z(-0.10 * aim + act.head.2 + snap.2) * rot_y(-0.10 * aim);
+    // (AN3: ahead of the hips into a turn by `lead` in all: the shoulders have turned their
+    // share, of which the head keeps a fifth as it keeps a fifth of any twist)
+    let ahead = m.lead * (1.0 - 0.2 * LEAD_SHOULDERS);
+    let q = rot_y(g.look.0 + snap.0 - twist * 0.8 + ahead) * rot_x(-g.look.1 - snap.1 - lean * 0.8 + nod) * rot_z(-0.10 * aim + act.head.2 + snap.2) * rot_y(-0.10 * aim);
     // (that is the turn on a trunk of one piece; the head hangs from whatever the chest is)
     scene.node(h).set_rotation(torso.chest_f.1.inverse() * torso.head_ref * q);
     gaze
@@ -1900,6 +1931,8 @@ impl Render {
                     // STEALTH HOOK: crouched (not while swimming: then he is low in the water)
                     gait.sneak = if p.moves.crouch && !p.moves.swim { 1.0 } else { 0.0 };
                     gait.look = (wrap_angle_euclid(sim.cam.yaw - p.heading), elev);
+                    // (AN3: his head and shoulders ahead of his hips into a turn; not with that rule off)
+                    gait.turning = if crate::compare::on(crate::compare::Rule::Turn) { p.moves.turn } else { 0.0 };
                     gait.t = self.time;
                     gait.near = self.cam_near(v3(p.x, p.y, p.z));
                     // STORY HOOK: how a scene has Ladjo act (`gesture.rs`)
@@ -2000,6 +2033,8 @@ pub(crate) struct Drawn {
     pub(crate) head: V3,
     /// the lowest point of the soles of his feet, in the world (`soles`)
     pub(crate) sole: f32,
+    /// how far his head is turned from the way his hips face, radians, left positive
+    pub(crate) head_yaw: f32,
 }
 
 #[cfg(test)]
@@ -2032,6 +2067,10 @@ impl Render {
         };
         let head = g.head.map_or(r.pos, |h| world_point(scene, h, g.root, V3::zeros()));
         let sole = soles(scene, g).iter().flatten().map(|s| (r.pos + r.rot * r.scale.component_mul(s)).y).fold(f32::MAX, f32::min);
-        Some(Drawn { at: r.pos, turn: r.rot, joints, feet: [foot(0), foot(1)], head, sole })
+        let head_yaw = g.head.map_or(0.0, |h| {
+            let f = under_root(scene, h, g.root).1 * V3::z();
+            f.x.atan2(f.z)
+        });
+        Some(Drawn { at: r.pos, turn: r.rot, joints, feet: [foot(0), foot(1)], head, sole, head_yaw })
     }
 }

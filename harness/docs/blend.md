@@ -12,7 +12,9 @@ gun drawn and put away (tweens), and whatever jumps getting into and out of a ca
 and off a bike, up from a knock-down, into and out of a fight, a gesture, a jump or a roll
 (inertialization). Plain standing, walking and running are never blended: the gait is drawn as it
 is posed, however fast it moves a joint; on foot he is drawn where the simulation has him and
-facing as it does (his travel is not something to blend: the root's place is blended only as
+facing as it does (a sharp turn is the simulation's own, made at a body's pace, with his head
+and shoulders ahead of his hips on a spring that is at rest whenever he is not turning: `rule
+turn`; his travel is not something to blend: the root's place is blended only as
 far as the pose moves it, his hips going down to sit); and outside a blend's time nothing is
 changed at all. The tests in `core/src/app/tests/feel.rs` hold that, at the harness's fixed step
 and with frames as ragged as a browser's (which is where blending his travel left him metres
@@ -31,8 +33,8 @@ blend is over (`people::feet_up`).
 before there was any blending.
 
 Changes to how something moves that are not blends have a switch each, by name
-(`core/src/compare.rs`): `?plant=0` in the page's address, the dev menu's switch of that name or
-the command `rule plant 0` turns that one off, and it moves as it did before the change; the
+(`core/src/compare.rs`: `plant`, `turn`): `?plant=0` in the page's address, the dev menu's switch
+of that name or the command `rule plant 0` turns that one off, and it moves as it did before the change; the
 snapshot's `rules_off` lists the ones off.
 
 To compare two builds frame by frame (the player's joints, his root as drawn and as simulated,
@@ -55,7 +57,7 @@ ragdoll's pose.
 | --- | --- |
 | `snap reset` | start the snap measure again (the `snap_*` fields, and `drawn_off`, `drawn_turn`, `screen_edge`) |
 | `blend 0\|1` | the pose blending off (every pose drawn as it is posed) or on again |
-| `rule <name> 0\|1` | a change to how something moves off (it moves as it did before the change) or on again: `plant` (a hoof that is down stays where it came down, `core/src/beasts/hooves.rs`) |
+| `rule <name> 0\|1` | a change to how something moves off (it moves as it did before the change) or on again: `plant` (a hoof that is down stays where it came down, `core/src/beasts/hooves.rs`), `turn` (a sharp turn on foot is made at a body's pace, at most 520 degrees a second, his head and shoulders ahead of his hips; let go of part way, it is finished: `core/src/sim/moves.rs`, `turn_to`) |
 
 ## Snapshot fields
 

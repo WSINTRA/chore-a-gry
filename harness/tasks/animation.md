@@ -54,7 +54,20 @@ One pipeline, each stage in one obvious place under `core/src/render/pose/`:
   events only (a seat, a mount, a get-up). What came back with it is the gait's own fault,
   which the filter had hidden: the sprint's shin turns over 25 degrees a frame on 39 frames
   (AN6). **The author's "he runs like Mr Soft".**
-- [ ] **AN3 Turning: the head leads, the hips turn at a body's pace.** Two wrong answers so
+- [x] **AN3 Turning: the head leads, the hips turn at a body's pace.** Done (behind `rule
+  turn`: `?turn=0` is the plain lerp again). The simulation's own turn (`sim/moves.rs`,
+  `turn_to`) is the old follow held to 520 degrees a second and to gathering speed over a
+  twelfth of a second: steering round a bend or in a circle is the old follow to the bit, only
+  a sharp turn is slowed; let go of part way, it is finished. He is drawn facing as the
+  simulation has him, as before. His head and shoulders go ahead of his hips into the turn
+  (where his heading will be in 0.2 s, 25 degrees at most, on a spring that is at rest whenever
+  he is not turning), and while they do his head does not also look back to where the camera
+  looks. `turn-spot`, `turn-run`: `root_turn_peak_dps` 2,008 and 2,052 to 521,
+  `heading_off_max_deg` 0, `t90_s` 0.25 (a quarter turn) and 0.38 (about), `start_kick` 1 to
+  0.34, `latency_s` 0.017, `snaps` 2 to 0. The step: on the keys he is always walking as he
+  turns, so the gait steps; a turn stood still (aiming, squared up) is not this task's and is
+  as it was. Under the sprint's own pose (`render/moves.rs`) the shoulders' share is lost: AN10.
+  Two wrong answers so
   far. Before the merges and again now, a turn is a plain lerp: 90% of a quarter turn in 0.17 s,
   the whole body at 2,008 degrees a second (`turn-spot` `root_turn_peak_dps`; people peak near
   200 to 270), sliding the feet 3.5 m in all. With the merges the drawn heading followed on a

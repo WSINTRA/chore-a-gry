@@ -13,10 +13,13 @@ use std::cell::Cell;
 pub(crate) enum Rule {
     /// A hoof that is down stays where it came down (`beasts/hooves.rs`).
     Plant,
+    /// A sharp turn on foot is made at a body's pace, the head and shoulders ahead of the hips
+    /// (`sim/moves.rs`, `turn_to`; `render/people.rs`).
+    Turn,
 }
 
 /// Each by the name the command, the page and the snapshot use.
-const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant)];
+const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn)];
 
 thread_local! {
     /// A bit for each that is off.

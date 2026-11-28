@@ -134,6 +134,43 @@ pub struct Moves {
     held: [bool; 2],
     last_t: f32,
     last_xz: (f32, f32),
+    /// How fast he is turning to face the way he goes, radians a second, left positive
+    /// (`turn_to`): 0 while he aims, fights, rolls or is in the air.
+    pub(crate) turn: f32,
+    /// A turn to face the way he goes that is under way: the heading it is to, and his heading
+    /// as the last step of it left it (anything else that turns him ends it). A sharp turn takes
+    /// a third of a second now: the keys let go part way, he finishes it.
+    facing: Option<(f32, f32)>,
+}
+
+/// The fastest his whole body turns to face the way he is going, radians a second (520
+/// degrees: twice what a person does, a game's pace), and how quickly it gets up to that
+/// (in a twelfth of a second: it sets off at a quarter of its pace, not all of it).
+pub(crate) const TURN_MAX: f32 = 9.1;
+const TURN_ACC: f32 = 105.0;
+/// How quickly what is left of a turn dies away (the share of it a second): the rate his heading
+/// always followed the keys at, and still does through anything gentler than a sharp turn.
+const TURN_K: f32 = 12.0;
+
+/// His heading turned towards `to` for a step, at a body's pace (`rate`: how fast it was
+/// turning, kept for the next step). The step is the old follow's (a share of what is left to
+/// turn, `lerp_angle(heading, to, 12 dt)`), held to `TURN_MAX` and to gathering or losing speed
+/// no faster than `TURN_ACC`: so steering round a bend or in a circle, where neither binds, is
+/// the old follow to the bit, and only a sharp turn (which that made at up to 2,000 degrees a
+/// second, from its first frame) is slowed: it gathers speed over a twelfth of a second, turns
+/// at 520 degrees a second and arrives as it always did. With the rule off (`compare::Rule::Turn`)
+/// it is the old follow throughout.
+fn turn_to(heading: f32, to: f32, rate: &mut f32, dt: f32) -> f32 {
+    let left = wrap_angle(to - heading);
+    let mut step = left * (TURN_K * dt).clamp(0.0, 1.0);
+    if crate::compare::on(crate::compare::Rule::Turn) {
+        let (was, most) = (*rate * dt, TURN_ACC * dt * dt);
+        step = step.clamp(-TURN_MAX * dt, TURN_MAX * dt).clamp(was - most, was + most);
+        // (never away from where it is going, nor past it)
+        step = if step * left <= 0.0 { 0.0 } else { step.clamp(-left.abs(), left.abs()) };
+    }
+    *rate = step / dt.max(1e-4);
+    heading + step
 }
 
 impl Default for Moves {
@@ -169,6 +206,8 @@ impl Default for Moves {
             held: [false; 2],
             last_t: -1.0,
             last_xz: (0.0, 0.0),
+            turn: 0.0,
+            facing: None,
         }
     }
 }
@@ -781,6 +820,10 @@ impl Sim {
         let hs = m.vx.hypot(m.vz);
         // the walk cycle runs on his speed over the ground
         p.speed = if matches!(m.state, Move::Ground | Move::Land | Move::Crouch) { if hs > 0.25 { hs } else { 0.0 } } else { hs };
+        // (how fast he turns to face the way he goes: only that turn has a pace of its own; one
+        // under way that nothing else has turned him out of)
+        let mut turn = 0.0;
+        let facing = m.facing.take().filter(|f| f.1 == p.heading).map(|f| f.0);
         match m.state {
             Move::Roll | Move::RollOut => {}
             Move::Air => {
@@ -795,10 +838,19 @@ impl Sim {
                 } else if p.aim_t > 0.0 {
                     p.heading = lerp_angle(p.heading, self.cam.yaw, 18.0 * dt);
                 } else if st.moving {
-                    p.heading = lerp_angle(p.heading, st.mx.atan2(st.mz), 12.0 * dt);
+                    turn = m.turn;
+                    let to = st.mx.atan2(st.mz);
+                    p.heading = turn_to(p.heading, to, &mut turn, dt);
+                    m.facing = Some((to, p.heading));
+                } else if let Some(to) = facing.filter(|to| crate::compare::on(crate::compare::Rule::Turn) && wrap_angle(to - p.heading).abs() > 0.01) {
+                    // (the keys let go part way through a sharp turn: he finishes it)
+                    turn = m.turn;
+                    p.heading = turn_to(p.heading, to, &mut turn, dt);
+                    m.facing = Some((to, p.heading));
                 }
             }
         }
+        m.turn = turn;
         if matches!(m.state, Move::Ground | Move::Land | Move::Crouch) {
             p.phase += p.speed * dt * gait_rate(p.speed);
         }
