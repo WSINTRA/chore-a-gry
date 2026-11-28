@@ -428,6 +428,14 @@ function showPause() {
   $('menu').classList.add('pause'); $('menu').style.display = 'flex'
   $('go').textContent = 'CLICK TO RESUME'
 }
+// `body.menu-up` while the title screen or the pause menu is up, however it was put up (here, the
+// pad, the harness): the HUD's panels that come and go are not drawn through it (styles.css)
+;(function menuUp() {
+  const m = $('menu')
+  const set = () => document.body.classList.toggle('menu-up', m.style.display !== 'none')
+  new MutationObserver(set).observe(m, { attributes: true, attributeFilter: ['style', 'class'] })
+  set()
+})()
 document.addEventListener('pointerlockchange', () => {
   input.locked = !!document.pointerLockElement
   // (not when going full screen or back by its key dropped the lock: mobile.js asks for it again)
@@ -969,6 +977,10 @@ function drawStory(j) {
   st.root.style.display = j.on || j.book || j.fade > 0 || (j.lab && j.lab.length) ? 'block' : 'none'
   st.root.classList.toggle('lb', !!j.lb)
   el.hud.classList.toggle('cine', !!j.lb || !!j.hint)
+  // no F prompt while the story has the floor (narration, talk on a ride: F still works), and no
+  // work board under a fade (styles.css)
+  el.hud.classList.toggle('told', !!j.staged)
+  el.hud.classList.toggle('faded', (j.fade || 0) > 0.02)
   st.fade.style.opacity = j.fade || 0
   st.title.style.display = j.title && !j.paper ? 'block' : 'none'
   if (j.title && !j.paper) { st.title.firstElementChild.textContent = j.title[0]; st.title.lastElementChild.textContent = j.title[1] }
@@ -1053,7 +1065,8 @@ function layoutHud() {
   const objTop = job ? job.b + 8 : 18
   st.obj.style.top = objTop + 'px'
   // top middle: each one below whatever is in its way (the corners' blocks, then each other)
-  const top = boxes(['tr', 'job', 'sbook'])
+  // (and the phone's "Tap for full screen" prompt while it is up, mobile.js)
+  const top = boxes(['tr', 'job', 'sbook', 'fsask'])
   if (visible(st.obj)) top.push(rectOf(st.obj))
   for (const [e, frac] of [[el.toast, 0.15], [el.banner, 0.23], [fx.search, 0.24]]) {
     if (!e) continue
@@ -1113,7 +1126,7 @@ function layoutHud() {
   // on a screen too small for all of it, what matters least gives way: the job panel, the
   // objective, a toast, the banner are left out for as long as they would sit on the subtitle,
   // the choices, the prompt, the corner blocks or what is kept above them
-  const kept = boxes(['sub', 'choices', 'prompt', 'bl', 'br', 'radio', 'shint', 'tr', 'work'])
+  const kept = boxes(['sub', 'choices', 'prompt', 'bl', 'br', 'radio', 'shint', 'tr', 'work', 'fsask'])
   for (const e of SQUEEZE()) {
     if (!visible(e)) continue
     const r = rectOf(e)
@@ -1132,6 +1145,7 @@ function fillHud() {
   st.root.style.display = 'block'
   st.root.classList.toggle('lb', m === 'cut')
   el.hud.classList.toggle('cine', m === 'cut')
+  el.hud.classList.remove('told', 'faded')
   show(st.sub, true)
   st.sub.classList.toggle('narr', m === 'play')
   set(st.sub, `<b>${m === 'play' ? '' : 'Skin and Bone Mallone'}</b><span>You could've been working for me, you know. Nice car. Nice house. Instead of a <span class="rom">varder<small>(wagon)</small></span> on a field.</span>`)
@@ -1817,7 +1831,8 @@ async function start() {
   // (a phone or tablet has no pointer to lock: PLAY tapped plays as from the pad, mobile.js)
   if (!AUTO && !gp.byPad()) { if (mobile.handheld) gp.play(); else document.body.requestPointerLock() }
 }
-$('menu').addEventListener('click', () => start().catch(() => { /* cannot run: beta.js's page says why */ }))
+// (a real tap on a phone goes full screen by this same gesture, before anything is awaited: mobile.js)
+$('menu').addEventListener('click', (e) => { mobile.playTap(e); start().catch(() => { /* cannot run: beta.js's page says why */ }) })
 // The title screen: a click anywhere on it plays (PLAY is the button the keyboard reaches first),
 // but not one on "More controls", the credits link or the reset
 ;(function titleScreen() {

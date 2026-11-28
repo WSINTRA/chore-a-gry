@@ -93,7 +93,7 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   (05, 06) they read well. The watch is new and the clock runs in play, so a tester looks for it.
   Likely `executor-wasm/styles.css` (the day line and the watch: a shadow or plate like the
   money's). Fixed when: the watch and day line read in the clock scenario's 01 and 02.
-- [ ] **P78 The HUD over the menu and the story: the objective through the pause menu, prompts
+- [x] **P78 The HUD over the menu and the story: the objective through the pause menu, prompts
   over narration, the board flashing in a fade.** Scenario `gamepad` 07-pause-pad (2026-11-27):
   the objective panel ("HAY FOR THE COB / Drive out to the gate of Carr House Farm") shows
   through the pause menu behind its hook line and masthead (the same in 08 and 09). Batch
@@ -103,7 +103,13 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   `01-out` 6:36 (`frames/t00396.jpg`) the wagon's job list (Hay for the cob, Scrap round ...)
   flashes up for a second in the scene's end fade. Likely `executor-wasm/main.js` (the pause menu
   hides the HUD's panels; prompts hidden while the story is `staged`; no board panel under a
-  fade). Fixed when: none of these frames shows them.
+  fade). Fixed when: none of these frames shows them. Done on the page (styles.css, main.js
+  `menuUp`, `drawStory`): while the title screen or the pause menu is up (`body.menu-up`,
+  however it was put up) the panels that come and go, the story's words and the crosshair are
+  not drawn (the corner blocks, the letterbox and a fade stay); no F prompt while the story has
+  the floor (`staged`: narration, talk on a ride; F still works) or under a fade; no work board
+  under a fade. Checked by `gamepad` 07-pause-pad; the story frames want the next playthrough
+  batch.
 - [ ] **P79 A job marker the size of the cob, close to the camera.** Batch `gpu-2026-11-27`,
   `days-chores` 0:16-0:17 (`frames/t00016.jpg`): for "Hay and water for the cob" a flat yellow
   diamond as big as the horse hangs over its head for about a second as he walks up, beside the
