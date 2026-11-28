@@ -71,7 +71,16 @@ holster, strafe, a gesture), `story` (the actions `examine peer kindle lift setd
 `combat` (guard, jab, cross, slip, hit, knock-downs), `vehicles` (car, trap, riding along),
 `bike` (the three mounts, riding), `bed` (bedtime at the varder) and `others` (townspeople, a
 trap going by). Each batch runs on a fresh page. A movement's script is played inside the page on
-exact frames (`animq/page.mjs`). A movement a build does not have is reported as missing, not
+exact frames (`animq/page.mjs`). The knock-down is the first of `combat`, before any sparring:
+after it the men sparred with are still after him, and a get-up measured there is the fight he
+gets up into.
+
+Two runs of one build are the same frame for frame (but for the idle sway, which goes by the
+clock since the page opened) in every movement except these, whose numbers move by themselves
+and say little in a comparison of two builds: `be-hit`, `npc-knockdown`, `guard-punch` (how the
+fight goes), `ride-along`, `trap-traffic` (which trap comes by, and how fast), and `jump`,
+`run-jump`, `sprint-ragged`, `sprint-slow` (where in his stride he is when they begin). Run
+those again (`--only`) before reading anything into them. A movement a build does not have is reported as missing, not
 failed.
 
 ## Baselines

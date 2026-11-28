@@ -67,22 +67,19 @@ fn figure(scene: &Scene, g: &HumanGfx, o: &mut String) {
     put_q(o, g.head.map_or(turn(g.body), turn));
     let mut pts: Vec<V3> = vec![at(g.body, v3(0.0, HIP_Y, 0.0)), chest.map_or(at(g.body, v3(0.0, SHOULDER_Y, 0.0)), |h| at(h, V3::zeros())), g.head.map_or(at(g.body, v3(NECK.0, NECK.1, NECK.2)), |h| at(h, V3::zeros()))];
     let mut soles = [V3::zeros(); 4];
+    let feet = people::soles(scene, g);
     for k in 0..2 {
         pts.push(at(g.arm[k], V3::zeros()));
         pts.push(at(g.fore[k], V3::zeros()));
         pts.push(at(g.fore[k], v3(0.0, -HAND, 0.0)));
         pts.push(at(g.leg[k], V3::zeros()));
         pts.push(at(g.shin[k], V3::zeros()));
-        // the foot: with skeleton v2 its own bones (the sole is at y = 0 of the figure at rest,
-        // the heel 8 cm behind the leg's line and the toe's tip 19 cm ahead of it, as
-        // `leg_angles` has them); without, a rigid foot on the shin
-        let (ankle, heel, ball, toe) = match &g.trunk {
-            Some(t) => {
-                let (af, tf) = (t.at_foot[k], t.at_toe[k]);
-                (at(t.foot[k], V3::zeros()), at(t.foot[k], v3(0.0, -af.y, -0.08 - af.z)), at(t.toe[k], v3(0.0, -tf.y, 0.0)), at(t.toe[k], v3(0.0, -tf.y, 0.19 - tf.z)))
-            }
-            None => (at(g.shin[k], v3(0.0, -FOOT + 0.07, 0.0)), at(g.shin[k], v3(0.0, -FOOT, -0.08)), at(g.shin[k], v3(0.0, -FOOT, 0.12)), at(g.shin[k], v3(0.0, -FOOT, 0.19))),
+        // the foot: the ankle (skeleton v2: the foot's own bone), then its sole (`people::soles`)
+        let ankle = match &g.trunk {
+            Some(t) => at(t.foot[k], V3::zeros()),
+            None => at(g.shin[k], v3(0.0, -FOOT + 0.07, 0.0)),
         };
+        let [heel, ball, toe] = feet[k];
         pts.extend([ankle, heel, ball, toe]);
         soles[k * 2] = heel;
         soles[k * 2 + 1] = ball;

@@ -20,6 +20,12 @@ behind the camera's aim), with the walk's and the run's swing pinned to what the
 there was any blending; scenario `feel` checks it in the browser, stepping by the wall clock
 (`#@ query step=real`).
 
+Up from a knock-down the blend begins with the figure's root where the body lay and brings it
+upright over three quarters of a second, each limb keeping its turn against the trunk (not each
+part on its own about a root already stood up, which took the hips up before the legs were
+under them); out of a ragdoll and out of a roll his soles are kept on the ground until that
+blend is over (`people::feet_up`).
+
 `?blend=0` in the page's address (or the dev menu's "Pose blending" switch, or the command
 `blend 0`) turns all of it off, to compare in play: every pose is then drawn as it is posed, as
 before there was any blending.

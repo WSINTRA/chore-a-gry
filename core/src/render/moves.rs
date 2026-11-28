@@ -7,6 +7,7 @@
 //! The figure is the same skeleton as ever (thighs, shins, upper arms, forearms, body, head on
 //! the root); this only turns those parts and moves the root, then places the skin's helper
 //! bones again.
+use super::blend::on as blend_on;
 use super::{blend, pose_helpers, rot_x, rot_y, rot_z, set, smooth, HumanGfx};
 use crate::gfx::Scene;
 use crate::math::v3;
@@ -254,5 +255,13 @@ pub(crate) fn pose(scene: &mut Scene, g: &mut HumanGfx, st: &mut MovesGfx, p: &P
         rot = blend(rot, q, ball);
     }
     set(scene, g.root, pos, rot);
+    // opening out of the ball onto his feet: his soles are kept out of the ground as his hips
+    // come up (they went 13 cm under it), here and through the blend out of the roll
+    if matches!(m.state, Move::Roll | Move::RollOut) && blend_on() {
+        g.keep_up = true;
+        if ball < 1.0 && spin > PI {
+            super::feet_up(scene, g, y);
+        }
+    }
     pose_helpers(scene, g);
 }

@@ -131,6 +131,13 @@ export const BATCHES = {
     action('rise', 6.0, 'Story action: rise (out and stretch)', 'main'),
   ],
   combat: [
+    // (first, on the fresh page: after the sparring below its men are still after him, and the
+    // get-up measured was the fight he got up into)
+    {
+      id: 'knockdown', title: 'Knocked down and getting up',
+      steps: script([['mark', 'knock'], ['cmd', 'knock 3 0 2'], ['until', 'ragdoll', '==', 'true', 2], ['until', 'ragdoll', '==', 'false', 12], ['mark', 'up'], ['wait', 2.2]]),
+      transitions: [{ name: 'get up', at: 'up', to: 2.2, kind: 'pose' }], ragdoll: true,
+    },
     {
       id: 'guard-punch', title: 'Square up, jab, cross, slip, stand down',
       steps: script([['cmd', 'box spar brawler 1'], ['wait', 0.3], ['mark', 'guard'], ['cmd', 'box lock'], ['cmd', 'box foe near 9'], ['wait', 1.2], ['mark', 'jab'], ...press('fire', 0.1), ['wait', 0.9], ['mark', 'cross'], ...press('alt', 0.1), ['wait', 1.0], ['mark', 'slip'], ['tap', 'c'], ['wait', 0.9], ['cmd', 'box foe near 3'], ['mark', 'stand-down'], ['tap', 'q'], ['wait', 1.6]]),
@@ -142,11 +149,6 @@ export const BATCHES = {
       id: 'npc-knockdown', title: 'A man put down, and getting up',
       steps: script([['cmd', 'box spar brawler 1'], ['wait', 0.3], ['cmd', 'box lock'], ['cmd', 'box foe near 6'], ['wait', 0.8], ['mark', 'ko'], ['cmd', 'box ko back'], ['wait', 0.6], ['cmd', 'box foe up 1.5'], ['wait', 3.4]]),
       fast: true, others: 'fighters',
-    },
-    {
-      id: 'knockdown', title: 'Knocked down and getting up',
-      steps: script([['mark', 'knock'], ['cmd', 'knock 3 0 2'], ['until', 'ragdoll', '==', 'true', 2], ['until', 'ragdoll', '==', 'false', 12], ['mark', 'up'], ['wait', 2.2]]),
-      transitions: [{ name: 'get up', at: 'up', to: 2.2, kind: 'pose' }], ragdoll: true,
     },
   ],
   vehicles: [

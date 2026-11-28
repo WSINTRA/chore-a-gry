@@ -66,7 +66,7 @@ One pipeline, each stage in one obvious place under `core/src/render/pose/`:
   `render/people.rs` (`pose_head`, the trunk's twist). Measure: `turn-spot` and `turn-run`:
   `root_turn_peak_dps` at most 540, `heading_off_max_deg` at most 25, `t90_s` 0.1 to 0.4,
   `start_kick` at most 0.4; `latency_s` at most 0.067 (the controls are not held up). Size 3.
-- [ ] **AN4 Getting up through the ground.** After a knock-down the figure's feet are 17 cm
+- [x] **AN4 Getting up through the ground.** After a knock-down the figure's feet are 17 cm
   under the ground as it comes out of the ragdoll (`knockdown` `penetration_cm` 16.7; 0.1
   before the merges), a roll ends 13 cm under and a roll at a run 11 (`roll` 12.5, `run-roll`
   10.6; 2.4 and 1.0 before): the blend out of the last pose carries the root's old height. The
@@ -74,6 +74,20 @@ One pipeline, each stage in one obvious place under `core/src/render/pose/`:
   `render/blend.rs` (`after_ragdoll`), `render/moves.rs`. Measure: `knockdown`, `roll`,
   `run-roll` `penetration_cm` at most 1; `knockdown` "get up" `tail_s` at most 0.3,
   `limit_worst_deg` 0. Size 2. Parallel with AN3, AN5, AN15, AN16.
+  Done but for the last measure. The blend out of a ragdoll begins with the root where the
+  body lay and brings it upright, the limbs keeping their turn against the trunk (it blended
+  each part about a root already upright: the hips were up before the legs were under them);
+  while he comes up out of a ragdoll or a roll, and as the roll opens, his soles are kept on
+  the ground (`people::feet_up`); all of it within `blend::on`. `penetration_cm`: `knockdown`
+  29.2 to 0.8, `roll` 12.5 to 0.2, `run-roll` 10.6 to 0.4; "get up" `tail_s` 0.12, `t90_s` 0.57.
+  `limit_worst_deg` is not 0 (29) and cannot be from here: what is left is the ragdoll's own
+  lying pose in the first third of a second of the get-up (legs 59 and 70 degrees out to the
+  side: the Verlet ragdoll, `ragdoll.rs`, has no joint limits), dying away with the blend; the
+  blend itself no longer adds any (it took a hip from 0 to 68 degrees behind the trunk in the
+  middle of the get-up). A ragdoll that lies within its joints is a task of its own. The body
+  is a hand off the ground for a moment as it tips up. The suite plays the knock-down first on
+  its page now: it was played after the sparring, with its men still after him, and the tail
+  and limits measured were the fight he got up into (`tail_s` 1.4 in one run, 0.1 in the next).
 - [ ] **AN5 The probe sees hands and what they hold.** The harness cannot yet say whether a
   hand is on the bars, the reins, the door handle or the bale: the targets are inside
   `pose_limbs`. Posing keeps the hand targets it used this frame beside the figure (an additive

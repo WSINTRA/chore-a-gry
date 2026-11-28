@@ -103,6 +103,9 @@ pub(super) struct HumanGfx {
     pub(super) plain: Option<u32>,
     /// BOXING HOOK: the fighter's hands as drawn (`guard_follow`).
     pub(super) guard: Option<GuardFollow>,
+    /// Coming up onto his feet out of a ragdoll or a roll: until the blend out of it is over his
+    /// soles are kept out of the ground (`feet_up`, `settle_figure`).
+    pub(super) keep_up: bool,
 }
 
 /// The hands of a fighter's guard as drawn: where (left, right, in his own space) and how much,
@@ -409,7 +412,7 @@ pub(super) fn build_human(scene: &mut Scene, hs: &HumanSurf, scale: f32) -> Huma
     });
     // (the tab is Ladjo's, as the telephone receiver is: whoever has that has this)
     let tab = if hs.guns.iter().any(|(w, _)| *w == crate::models::RECEIVER) { tab_gfx(scene, head, hand, fingers[0].as_ref().and_then(|f| f.hand)) } else { None };
-    HumanGfx { root, body, leg, shin, arm, fore, gun, guns, head, hand, skin, scale, speed: 0.0, aim: 0.0, look: (0.0, 0.0), face, fingers, trunk, hunch: 1.0, carry: None, nod: (99.0, 0.0), act: -1.0, was: (0, 0.0), tab, joints: vec![], inertia: Default::default(), meter: Default::default(), crouch: Default::default(), seated: Default::default(), seat_was: 0, interrupt: false, draw: None, plain: None, guard: None }.with_joints()
+    HumanGfx { root, body, leg, shin, arm, fore, gun, guns, head, hand, skin, scale, speed: 0.0, aim: 0.0, look: (0.0, 0.0), face, fingers, trunk, hunch: 1.0, carry: None, nod: (99.0, 0.0), act: -1.0, was: (0, 0.0), tab, joints: vec![], inertia: Default::default(), meter: Default::default(), crouch: Default::default(), seated: Default::default(), seat_was: 0, interrupt: false, draw: None, plain: None, guard: None, keep_up: false }.with_joints()
 }
 
 impl HumanGfx {
@@ -883,6 +886,7 @@ pub(super) fn settle_figure(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f
     if !blend::on() {
         g.inertia.reset();
         g.plain = None;
+        g.keep_up = false;
         return;
     }
     let mode = plain_mode(g, p);
@@ -891,7 +895,14 @@ pub(super) fn settle_figure(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f
     let s = blend::Settle { now: p.t, dt, fast: p.fast, force: std::mem::take(&mut g.interrupt), frame: p.frame, at: v3(p.x, p.y, p.z), watch: !steady };
     g.inertia.settle(scene, &g.joints, g.root, s);
     if g.inertia.blending() {
+        // (up out of a ragdoll or a roll: his feet on the ground while the rest comes up)
+        if g.keep_up && p.frame.is_none() && p.floor.is_none() {
+            feet_up(scene, g, p.y);
+        }
         pose_helpers(scene, g);
+    } else if p.fast != blend::Mask::ALL {
+        // (not in the roll itself, which is drawn as posed: over once the blend out of it is)
+        g.keep_up = false;
     }
 }
 
@@ -932,10 +943,44 @@ pub(super) fn guard_follow(g: &mut HumanGfx, gait: &mut Gait, dt: f32) {
     gait.hands = Some((s.at, s.w));
 }
 
-/// The figure out of a ragdoll's pose this frame: the next frame stood blends out of it.
+/// The figure out of a ragdoll's pose this frame: the next frame stood blends out of it, from
+/// where its body lay, its feet kept out of the ground meanwhile (`feet_up`).
 pub(super) fn ragdoll_drawn(scene: &Scene, g: &mut HumanGfx, now: f32) {
     if blend::on() {
-        g.inertia.after_ragdoll(scene, &g.joints, now);
+        // (`pose_ragdoll` has the body's own frame under its feet, turned as the trunk lies)
+        let lying = scene.get(g.body).map_or((V3::zeros(), UnitQuaternion::identity()), |n| (n.pos, n.rot));
+        g.inertia.after_ragdoll(scene, &g.joints, now, lying);
+        g.keep_up = true;
+    }
+}
+
+/// The soles of a figure in its root's space: for the left foot then the right, the heel, the
+/// ball of the foot and the tip of the toe. With skeleton v2 the foot's own bones (the sole is
+/// at y = 0 of the figure at rest, the heel 8 cm behind the leg's line and the toe's tip 19 cm
+/// ahead of it, as `leg_angles` has them); without, a rigid foot on the shin.
+pub(super) fn soles(scene: &Scene, g: &HumanGfx) -> [[V3; 3]; 2] {
+    let at = |h: H, local: V3| {
+        let (p, q) = under_root(scene, h, g.root);
+        p + q * local
+    };
+    std::array::from_fn(|k| match &g.trunk {
+        Some(t) => {
+            let (af, tf) = (t.at_foot[k], t.at_toe[k]);
+            [at(t.foot[k], v3(0.0, -af.y, -0.08 - af.z)), at(t.toe[k], v3(0.0, -tf.y, 0.0)), at(t.toe[k], v3(0.0, -tf.y, 0.19 - tf.z))]
+        }
+        None => [at(g.shin[k], v3(0.0, -FOOT, -0.08)), at(g.shin[k], v3(0.0, -FOOT, 0.12)), at(g.shin[k], v3(0.0, -FOOT, 0.19))],
+    })
+}
+
+/// Lifts a figure's root until no sole of its feet is under `floor` (the height it stands at):
+/// for a figure coming up onto its feet from another pose (out of a ragdoll, out of a roll),
+/// whose hips are on their way up while its legs are already under it. A figure whose soles are
+/// on or over the floor is not touched.
+pub(super) fn feet_up(scene: &mut Scene, g: &HumanGfx, floor: f32) {
+    let Some(r) = scene.get(g.root).map(|n| (n.pos, n.rot, n.scale)) else { return };
+    let low = soles(scene, g).iter().flatten().map(|s| (r.0 + r.1 * r.2.component_mul(s)).y).fold(f32::MAX, f32::min);
+    if low < floor {
+        scene.node(g.root).set_position(r.0 + v3(0.0, floor - low, 0.0));
     }
 }
 
@@ -1953,6 +1998,8 @@ pub(crate) struct Drawn {
     /// the feet (left, right) and the head, in the world
     pub(crate) feet: [V3; 2],
     pub(crate) head: V3,
+    /// the lowest point of the soles of his feet, in the world (`soles`)
+    pub(crate) sole: f32,
 }
 
 #[cfg(test)]
@@ -1984,6 +2031,7 @@ impl Render {
             None => world_point(scene, g.shin[k], g.root, v3(0.0, -crate::models::FOOT, 0.0)),
         };
         let head = g.head.map_or(r.pos, |h| world_point(scene, h, g.root, V3::zeros()));
-        Some(Drawn { at: r.pos, turn: r.rot, joints, feet: [foot(0), foot(1)], head })
+        let sole = soles(scene, g).iter().flatten().map(|s| (r.pos + r.rot * r.scale.component_mul(s)).y).fold(f32::MAX, f32::min);
+        Some(Drawn { at: r.pos, turn: r.rot, joints, feet: [foot(0), foot(1)], head, sole })
     }
 }

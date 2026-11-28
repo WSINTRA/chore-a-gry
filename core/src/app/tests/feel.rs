@@ -66,6 +66,8 @@ struct Frame {
     /// the inertial blends his figure has started, and the joint-frames held
     blends: u32,
     held: u32,
+    /// in a roll (or coming out of one: `Move::Roll`, `Move::RollOut`)
+    rolling: bool,
     /// the people near him: id, where, heading, speed, as drawn
     people: Vec<(u32, V3, f32, f32, Drawn)>,
 }
@@ -139,7 +141,7 @@ fn play(mode: &str, blend: bool, at: &str, script: &[Seg], people: bool) -> Vec<
             let near = |h: &&crate::sim::Human| people && !h.dead && h.rag.is_none() && (h.x - p.x).hypot(h.z - p.z) < 45.0;
             let people = a.sim.humans.iter().filter(near).filter_map(|h| Some((h.id, V3::new(h.x, h.y, h.z), h.heading, h.speed, a.render.drawn(&a.scene, Some(h.id))?))).collect();
             let (blends, held) = blends(&a);
-            out.push(Frame { seg: s.name, k, t, dt, at: V3::new(p.x, p.y, p.z), heading: p.heading, speed: p.speed, phase: p.phase, drawn: a.render.drawn(&a.scene, None).unwrap(), cam: a.camera(), blends, held, people });
+            out.push(Frame { seg: s.name, k, t, dt, at: V3::new(p.x, p.y, p.z), heading: p.heading, speed: p.speed, phase: p.phase, drawn: a.render.drawn(&a.scene, None).unwrap(), cam: a.camera(), blends, held, rolling: matches!(p.moves.state, crate::sim::moves::Move::Roll | crate::sim::moves::Move::RollOut), people });
             k += 1;
         }
     }
@@ -230,6 +232,76 @@ fn the_camera_keeps_him_in_the_middle_of_the_screen() {
             assert!((head.0 - stood.0).abs() < most && (head.1 - stood.1).abs() < most, "{mode} {} frame {}: his head at {head:?} on the screen (stood: {stood:?})", f.seg, f.k);
             assert!(feet.0.abs() < 0.5 && feet.1 > -0.9 && feet.1 < 0.2, "{mode} {} frame {}: his feet at {feet:?} on the screen", f.seg, f.k);
         }
+    }
+}
+
+/// AN4: up from a knock-down and out of a roll (from a stand and at a run) his feet are not
+/// drawn under the ground he stands on (they went 29 cm and 13 cm under it), however the frames
+/// fall; a second after either he is drawn exactly as posed again (as with the blending off),
+/// where the simulation has him; and plain running before it is not touched.
+#[test]
+fn up_from_a_knock_down_and_out_of_a_roll_his_feet_stay_out_of_the_ground() {
+    const ROLLS: &[Seg] = &[
+        Seg { name: "roll", secs: 2.2, keys: 0, mouse: 0.0, taps: &[(js::K_ROLL_F, 0.3)], reset: true },
+        Seg { name: "run-roll", secs: 2.6, keys: RUN, mouse: 0.0, taps: &[(js::K_ROLL_F, 1.0)], reset: true },
+        seg("roll-stop", 1.5, 0, 0.0, false),
+    ];
+    for mode in ["fixed", "real", "slow"] {
+        // the rolls: from the frame the roll is over
+        let (off, on) = (play(mode, false, OPEN, ROLLS, false), play(mode, true, OPEN, ROLLS, false));
+        assert!(on.iter().any(|f| f.rolling), "{mode}: he rolls");
+        let mut after = 0.0;
+        for (k, f) in on.iter().enumerate() {
+            after = if f.rolling { 0.0 } else { after + f.dt };
+            if !f.rolling {
+                // (no further under it than the pose itself has them, the blending off: a
+                // running foot dips a centimetre or two)
+                let floor = f.at.y.min(off[k].drawn.sole);
+                assert!(f.drawn.sole > floor - 0.01, "{mode} {} frame {}: a sole {:.1} cm under the ground ({:.1} cm as posed)", f.seg, f.k, (f.at.y - f.drawn.sole) * 100.0, (f.at.y - off[k].drawn.sole) * 100.0);
+            }
+            // (before the first roll, and from a second after one: as posed, where he is)
+            if f.seg == "roll-stop" && after > 1.0 || f.seg == "run-roll" && f.k < 20 {
+                let (deg, joint, root, turn) = differ(&off[k].drawn, &f.drawn);
+                assert!(deg < 0.5 && root < 0.001 && turn < 0.5, "{mode} {} frame {}: {joint} {deg:.1} degrees off, the root {:.1} cm and {turn:.1} degrees", f.seg, f.k, root * 100.0);
+            }
+        }
+        // the knock-down: from the frame he is no longer a ragdoll
+        let mut a = App::new();
+        a.fixed_step = mode == "fixed";
+        let mut rng = crate::math::Rng(0x51f1_5eed);
+        for c in ["dev noheat 1", "dev god 1", "time 11", "blend 1", &format!("tp {OPEN} 0"), "look 0 0.28"] {
+            a.command(c);
+        }
+        for _ in 0..60 {
+            a.frame(step(mode, &mut rng));
+        }
+        a.command("knock 3 0 2");
+        let (mut down, mut up, mut before) = (false, 0.0, 0);
+        for k in 0..1500 {
+            let dt = step(mode, &mut rng);
+            a.frame(dt);
+            let p = &a.sim.player;
+            if p.rag.is_some() {
+                down = true;
+                before = blends(&a).0;
+                continue;
+            }
+            if !down {
+                continue;
+            }
+            up += dt;
+            let d = a.render.drawn(&a.scene, None).unwrap();
+            assert!(d.sole > p.y - 0.01, "{mode} frame {k}, {up:.2} s after the knock-down: a sole {:.1} cm under the ground", (p.y - d.sole) * 100.0);
+            if up > 1.2 {
+                // (blended out of the ragdoll, and over: where the simulation has him, upright)
+                assert!(blends(&a).0 > before, "{mode}: a blend out of the ragdoll");
+                let off = (d.at.x - p.x).hypot(d.at.z - p.z);
+                assert!(off < 0.01 && wrap_angle_euclid(yaw(&d) - p.heading).abs() < 0.02, "{mode}: drawn {:.1} cm from where he is, a second after he is up", off * 100.0);
+                break;
+            }
+        }
+        assert!(down && up > 1.2, "{mode}: he went down and got up");
+        crate::render::blend::set_on(true);
     }
 }
 
