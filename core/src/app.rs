@@ -104,6 +104,8 @@ pub const SNAPSHOT_KEYS: &[&str] = &[
     // App::ground_snapshot: the ground everything stands on is the ground drawn
     "ground_rescues", "ground_rescue", "far_gap", "cam_ground", "hoof_sink",
     // App::blend_snapshot: the snap measure of the posing (`render/blend.rs`, harness/docs/blend.md)
+    // App::animq_snapshot: the movement-quality probe (`render/animq.rs`, harness/docs/animq.md)
+    "aq",
     "snap_max", "snap_joint", "snap_over", "snap_frames", "snap_now", "snap_npc", "snap_npc_joint", "snap_npc_over", "blends", "blend_cause", "blend_held", "blend_on", "drawn_off", "drawn_turn", "screen_edge",
     // Sim::animals_snapshot
     "bus_dist", "bus_wait", "bus_stop", "on_trap", "gait", "wind", "bolting", "car_broken", "boarding", "traps", "trap_dist", "horses", "horses_loose", "horse_dist", "horses_near", "trap_pops", "course", "course_runs", "course_gap", "hare_out", "dog_kmh", "riding", "ride_ai", "ride_m", "ride_hold", "ride_last", "ride_bark", "rides", "sheep", "sheep_dist", "sheep_walking", "sheep_alert", "sheep_off",
@@ -160,6 +162,17 @@ impl App {
             ",\"snap_max\":{:.1},\"snap_joint\":\"{}\",\"snap_over\":{},\"snap_frames\":{},\"snap_now\":{:.1},\"snap_npc\":{:.1},\"snap_npc_joint\":\"{}\",\"snap_npc_over\":{},\"blends\":{},\"blend_cause\":\"{}\",\"blend_held\":{},\"blend_on\":{},\"drawn_off\":{:.3},\"drawn_turn\":{:.1},\"screen_edge\":{:.2}",
             p.worst, p.joint, p.over, p.frames, p.now, n.worst, n.joint, n.over, self.render.player_blends().0, self.render.player_blends().1, self.render.player_blends().2, render::blend::on(), self.render.drift.off, self.render.drift.turn, self.render.drift.edge
         )
+    }
+
+    /// The movement-quality probe's field (harness/docs/animq.md): 0 while it is off (`animq
+    /// 0`, the default); on, this frame's figures as drawn (`Render::animq`), the keys held and
+    /// what the numbers of a figure are (`animq::LAYOUT`).
+    fn animq_snapshot(&self) -> String {
+        if !crate::render::animq::on() {
+            return ",\"aq\":0".to_string();
+        }
+        let a = self.render.animq(&self.scene, &self.sim);
+        format!(",\"aq\":{{\"keys\":{},\"dt\":{:.6},\"layout\":\"{}\",{}", self.keys | js::keys(), FIXED_DT * self.time_scale, crate::render::animq::LAYOUT, &a[1..])
     }
 
     /// The snapshot the harness asserts on, as JSON (harness/docs/*.md, "Snapshot fields").
@@ -233,7 +246,7 @@ impl App {
             crate::daytime::clock_text(self.hour),
             self.story.day_hint().unwrap_or(""),
             crate::daytime::lamps_on(self.hour),
-            self.ground_snapshot(),
+            self.ground_snapshot() + &self.animq_snapshot(),
             self.blend_snapshot(),
             s.animals_snapshot(),
             // the features' fields

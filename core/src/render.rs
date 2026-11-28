@@ -56,6 +56,8 @@ mod vardergfx;
 mod eggs;
 /// Pose blending: easing, tweens, springs, masks, crossfades, inertialization, the snap measure.
 pub(crate) mod blend;
+/// The movement-quality probe: reads the figures as drawn (harness/docs/animq.md).
+pub(crate) mod animq;
 #[cfg(test)]
 pub(crate) use people::Drawn;
 
