@@ -529,7 +529,30 @@ parallel with the other ∥ tasks of its batch (separate files).
   - Done when: `complexity.py` shows no function over 150 lines outside `tex` painters and
     building geometry; told, tile and texture goldens unchanged (moves only).
   - Size M. Risk low.
-- [ ] **M29 Tools that fail when they go stale.** *QW* ∥
+- [x] **M29 Tools that fail when they go stale.** *QW* ∥ Done 2026-11-28. Each check below
+  was run against a deliberately broken anchor (10 of them, by a script) and stopped, saying
+  what moved and where to fix the check; unbroken, all run.
+  - `score.py` stops if a line it looks for is gone (the two contract lists, the bridge test,
+    `js::fixed_step()`, the harness's `call('after'`, the module `gfx`), instead of scoring "no".
+  - `layers.py` exits non-zero on a module in no layer, and `run_all.sh` runs it. It found four
+    at once that had been skipped without a word: `coats` and `signfont` (leaves), `eggs` and
+    `farmyard` (features). Placed, **the upward edges read 22, not 19**: `eggs` → `feature`,
+    `eggs` → `render` and `farmyard` → `feature` had not been counted.
+  - `contracts.py` stops on a `snapshot()` or a `...x.state()` it cannot follow to its fields.
+  - "Hub files per feature" (a fixed list of eight old features, stuck at 7.2) is deleted.
+    The measure is now **hub files per merge** over the last 30 merges into main, from git:
+    `tools/metrics/hubs.py` (which `contracts.py` calls; it stops if a hub file is gone). It
+    reproduces this review's table: 2.1 over the 31 merges `f3c13cd..0cf9068`; 2.5 over the
+    last 30 today. **This moves the score by a change of measure, not of code:** the
+    sub-score goes 2.5 → 9.2, dimension 4 6.9 → 8.2, the overall 6.62 → 6.82 at the same
+    commit. Compare scores across this line with that 0.2 in mind.
+  - `tools/metrics/conflicts.py` is the merge replay (`git merge-tree`): it gives this review's
+    14 of 46 and the same files.
+  - `score.md` (so `run_all.sh` and `REPORT.md`) ends with a "Beyond the floor" line: each
+    sub-score at 0 with its number and where its scale ends. Today: mutual pairs 42 (0 from
+    25); `Sim` methods 365 (from 250); outside writes to `Sim` 905 (from 800); functions over
+    100 lines 60 (from 60).
+  The entry as it was written:
   - Problem: three checks drifted silently this time (see "The tools").
   - Change:
     - `score.py` raises if an anchor string it relies on is missing;
