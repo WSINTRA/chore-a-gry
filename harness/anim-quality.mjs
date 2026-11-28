@@ -15,6 +15,11 @@
 //   node anim-quality.mjs --from out/animq/<name> [--name again]
 //                                          measure again from the frames a run kept (--frames),
 //                                          without the game: after a change to the measures
+//   node anim-quality.mjs --feel <folder>  the feel tests' own record (`FEEL_OUT=<folder> cargo
+//                                          test -p chore_core --release --lib feel_record --
+//                                          --ignored`: fixed.csv, real.csv, slow.csv) by the same
+//                                          measures: how far he is drawn from where he is and how
+//                                          the camera frames him, in each of its three regimes
 //   node anim-quality.mjs --list           the batches and their movements
 //   node anim-quality.mjs --selftest       the unit tests of the measuring maths
 //
@@ -32,6 +37,7 @@ import { BATCHES, SETUP } from './animq/suite.mjs'
 import { install, record } from './animq/page.mjs'
 import { analyse, headline } from './animq/analyse.mjs'
 import { compareRuns, tableMd, printHeadline, strip } from './animq/report.mjs'
+import { regimes } from './animq/feel.mjs'
 
 const { argv, flag, has } = options()
 const OUT = path.join(HARNESS, 'out', 'animq')
@@ -44,6 +50,14 @@ if (has('list')) {
 if (has('selftest')) {
   const r = spawnSync(process.execPath, ['--test', path.join(HARNESS, 'animq')], { stdio: 'inherit' })
   process.exit(r.status ?? 1)
+}
+const feelDir = flag('feel', null)
+if (feelDir) {
+  const r = regimes(feelDir)
+  console.log('The feel record by regime (harness/docs/blend.md): drawn against simulated, and the framing')
+  for (const x of r) console.log(`  ${x.regime.padEnd(6)} frames ${String(x.frames).padStart(5)}  root lag ${x.root_lag_cm} cm (max ${x.root_lag_max_cm})  heading off max ${x.heading_off_max_deg} deg  off screen ${x.off_screen_pct}%  out of centre ${x.out_of_centre_pct}%  worst in ${x.worst_seg}`)
+  fs.writeFileSync(path.join(feelDir, 'regimes.json'), JSON.stringify(r, null, 1))
+  process.exit(0)
 }
 if (has('compare')) {
   const [a, b] = argv

@@ -16,6 +16,7 @@ by the whole table against a baseline, not by one score. Part of the harness's r
     node anim-quality.mjs --name fix --against animq/baselines/93a66e1.json
     node anim-quality.mjs --compare animq/baselines/93a66e1.json out/animq/fix/results.json
     node anim-quality.mjs --selftest            # the unit tests of the measuring maths (node --test animq)
+    node anim-quality.mjs --feel <folder>       # the feel tests' record (blend.md, `feel_record`) by regime: fixed, real, slow
     harness/remote.sh animq --batch stance --name try    # on the build machine; out/animq comes back
 
 It needs a build (`node hw.mjs build`). It plays every movement on the real game under
@@ -59,7 +60,8 @@ carries, the eyes, loose horses and the dogs (only a horse in the shafts keeps i
 
 ## The suite
 
-`animq/suite.mjs`: batches `locomotion` (stand, walk, run, sprint, turns on the spot and at a
+`animq/suite.mjs`: batches `locomotion` (stand, walk, run, sprint, the run and the sprint again
+through dropped frames, ragged frame times and 30 frames a second, turns on the spot and at a
 run, jumps), `stance` (crouch, crouch-walk, run from a crouch, rolls, sit), `hands` (draw, aim,
 holster, strafe, a gesture), `story` (the actions `examine peer kindle lift setdown bed rise`),
 `combat` (guard, jab, cross, slip, hit, knock-downs), `vehicles` (car, trap, riding along),

@@ -12,6 +12,7 @@ import * as N from './norms.mjs'
 import { analyse, summary } from './analyse.mjs'
 import { compareRuns } from './report.mjs'
 import { ALL } from './suite.mjs'
+import { regime } from './feel.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 // the probe's own layout, read from the core, so that the two cannot drift apart
@@ -247,6 +248,15 @@ test('a movement analysed end to end, and two runs compared', () => {
     for (const t of mv.transitions ?? []) assert.ok(marks.has(t.at), `${mv.id}: no mark ${t.at}`)
     for (const k of (mv.steady ?? []).slice(0, 2)) assert.ok(marks.has(String(k).split('+')[0]), `${mv.id}: no mark ${k}`)
   }
+})
+
+test('the feel record by regime: drawn against simulated, and off the screen', () => {
+  const head = 'seg,k,t,dt,sx,sy,sz,sh,speed,phase,rx,ry,rz,root.i,root.j,root.k,root.w,hx,hy,hz,cx,cy,cz,tx,ty,tz,fov'
+  // the camera 5 m behind where the simulation has him; drawn where he is, then 2 m and 20 m behind
+  const row = (seg, back) => [seg, 0, 0, 0.016, 0, 0, 10, 0, 4, 0, 0, 0, 10 - back, 0, 0, 0, 1, 0, 1.7, 10 - back, 0, 2, 5, 0, 1.6, 10, 1.0].join(',')
+  const r = regime([head, row('run', 0), row('run', 2), row('sprint', 20)].join('\n'), 'real')
+  assert.equal(r.frames, 3); near(r.root_lag_max_cm, 2000, 0.01); near(r.root_lag_cm, 2200 / 3, 0.01)
+  assert.equal(r.worst_seg, 'sprint'); near(r.off_screen_pct, 33.3, 0.1, 'behind the camera is off the screen'); near(r.heading_off_max_deg, 0, 1e-6)
 })
 
 test('a horse in the shafts: hooves that slide and sink', () => {

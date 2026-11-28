@@ -60,12 +60,19 @@ export const BATCHES = {
       transitions: [{ name: 'right 90', at: 'right', to: 1.2, kind: 'yaw' }, { name: 'about 180', at: 'about', to: 1.2, kind: 'yaw' }, { name: 'stop', at: 'stop', to: 1.5, kind: 'speed' }],
       turn: ['right', 'stop'],
     },
-    // uneven frame times, as play has them and the harness's fixed step does not: the game's
-    // step doubled for a few frames at a time (`speed 2`: 1/30 s a frame, a dropped frame)
-    ...[['run-hitch', 'Run through uneven frame times', []], ['sprint-hitch', 'Sprint through uneven frame times', [['down', 'shift']]]].map(([id, title, extra]) => ({
-      id, title, jitter: true,
-      steps: script([...extra, ['down', 'w'], ['wait', 1.2], ['mark', 'hitches'], ...Array(10).fill([['cmd', 'speed 2'], ['wait', 0.08], ['cmd', 'speed 1'], ['wait', 0.17]]).flat(), ['mark', 'stop'], ['up', 'w'], ['up', 'shift'], ['wait', 1.2]], OPEN),
-    })),
+    // Frame times as play has them and the harness's fixed step does not, by the game's step
+    // changed under him (`speed 2`: 1/30 s a frame): `hitch` a dropped frame or five now and
+    // then, `ragged` every other pair of frames (30 to 60 frames a second, never settled),
+    // `slow` 30 frames a second throughout. With the ordinary run and sprint (the fixed step)
+    // these are the regimes the feel tests play (core/src/app/tests/feel.rs).
+    ...[['run', []], ['sprint', [['down', 'shift']]]].flatMap(([gait, extra]) => [
+      ['hitch', 'dropped frames', Array(10).fill([['cmd', 'speed 2'], ['wait', 0.08], ['cmd', 'speed 1'], ['wait', 0.17]]).flat()],
+      ['ragged', 'ragged frame times', Array(45).fill([['cmd', 'speed 2'], ['wait', 0.034], ['cmd', 'speed 1'], ['wait', 0.034]]).flat()],
+      ['slow', '30 frames a second', [['cmd', 'speed 2'], ['wait', 1.5], ['cmd', 'speed 1']]],
+    ].map(([kind, how, steps]) => ({
+      id: `${gait}-${kind}`, title: `${gait === 'run' ? 'Run' : 'Sprint'} through ${how}`, jitter: true,
+      steps: script([...extra, ['down', 'w'], ['wait', 1.2], ['mark', 'uneven'], ...steps, ['mark', 'stop'], ['up', 'w'], ['up', 'shift'], ['wait', 1.2]], OPEN),
+    }))),
     {
       id: 'jump', title: 'Jump from a stand, and land',
       steps: script([['mark', 'jump'], ...press('space', 0.1), ['wait', 2.2]]),
