@@ -150,13 +150,30 @@
     const sort = (g) => Object.entries(g).sort((a, b) => b[1].bytes - a[1].bytes || b[1].n - a[1].n).slice(0, top).map(([k, e]) => ({ k, ...e }))
     return { made: sort(census.made), writes: sort(census.writes), destroyed: census.destroyed, destroyedBytes: census.destroyedBytes }
   }
-  tr.resetCensus = () => { census.made = {}; census.writes = {}; census.destroyed = 0; census.destroyedBytes = 0 }
-  wrap(D, 'createTexture', () => tr.c.texs++)
+  tr.resetCensus = () => { census.made = {}; census.writes = {}; census.destroyed = 0; census.destroyedBytes = 0; if (tr.big) tr.big.length = 0 }
+  // (textures the same way: every write by the texture's label, size and format, and each single
+  // write of a megabyte or more with when it was and the game's hour: `__trace.big`, clockcost.mjs)
+  const oct = D.createTexture
+  D.createTexture = function (d) {
+    const t = oct.apply(this, arguments)
+    const z = d.size || []
+    meta.set(t, `${d.label || '?'}|${z.width ?? z[0]}x${z.height ?? z[1] ?? 1}x${z.depthOrArrayLayers ?? z[2] ?? 1}|${d.format}`)
+    if (tr.on) tr.c.texs++
+    return t
+  }
+  tr.big = []
+  const big = (k, bytes) => { if (bytes >= 1 << 20 && tr.big.length < 5000) tr.big.push({ t: Math.round(now()), hour: (window.__hwSnap || {}).hour, mb: Math.round(bytes / 10485.76) / 100, k }) }
   const len = (x) => (x && (x.byteLength ?? x.length)) || 0
   wrap(GPUQueue.prototype, 'writeBuffer', (b, off, data, dOff, size) => {
     const bytes = size !== undefined ? size * (data.BYTES_PER_ELEMENT || 1) : len(data) - (dOff || 0) * (data.BYTES_PER_ELEMENT || 1)
     tr.c.upKB += bytes / 1024
     bump(census.writes, meta.get(b) || 'unknown', bytes)
+    big(meta.get(b) || 'unknown', bytes)
   })
-  wrap(GPUQueue.prototype, 'writeTexture', (dst, data) => { tr.c.texKB += len(data) / 1024 })
+  wrap(GPUQueue.prototype, 'writeTexture', (dst, data) => {
+    const k = 'texture ' + ((dst && meta.get(dst.texture)) || 'unknown')
+    tr.c.texKB += len(data) / 1024
+    bump(census.writes, k, len(data))
+    big(k, len(data))
+  })
 })()

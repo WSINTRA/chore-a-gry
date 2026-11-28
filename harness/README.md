@@ -106,6 +106,22 @@ fifteen printed, sixty in the JSON's `census`), and how many were `destroy`ed; w
 a build with symbols, `--pkg`) the JSON keeps the call stacks of the first two of each group,
 which name the Bevy system or material that made them.
 
+`node gpu/clockcost.mjs [--hour 21] [--secs 180] [--speed 1] [--stopped] [--place "the green"]`
+finds what the running time of day costs (`tasks/playthrough/popping.md`, P82): he stands in one
+place in free play with the clock running, and every presented frame is recorded with what was
+written to the GPU in it (the frames over 50 ms, the single writes of a megabyte or more by the
+texture's or buffer's label, the writes by label). `node gpu/clockcost.mjs --day --check` is the
+regression check: a whole day and night at sixty times the speed, and it fails if anything is
+written a megabyte or more at a time again and again. Results in `out/gpu/clock/`.
+
+`node gpu/daylight.mjs [--check] [--view p74|green|lane] [--span evening|morning]` measures how
+light the picture is through dusk and dawn (`tasks/playthrough/light.md`, P74): from fixed
+cameras, with everything standing still, a shot every quarter of an hour from 19:00 to 24:00 and
+from 03:00 to 07:00 and the mean brightness of each (whole, sky, ground). `--check` fails if the
+picture ever gets lighter as the evening goes on or darker as the morning comes (a dip and rise),
+or if 21:00 has no more light than the night. Shots, numbers and a contact sheet in
+`out/gpu/daylight/<tag>/`.
+
 The frame-time overlay: `?perf=1` in the page's address, or the key left of 1 (` or §; with
 Shift, the counts start again), in play or under the harness (`hwTest.perf(true)`; it is never up
 in a run that does not ask). It shows the frame rate now, the mean and the 1% low, the worst frame

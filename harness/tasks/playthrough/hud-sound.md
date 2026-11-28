@@ -86,13 +86,18 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   `hud-layout`, `smoke`, `story-10-the-warehouse`; `harness/title.mjs` (through tools/serve,
   compressed) at 1280x720, 1920x1080 and 390x844. Seen, not done: "F Exit vehicle" shows over
   narration in a motor (`01-tipoff-narration-in-a-motor`).
-- [ ] **P77 The HUD's watch and day line cannot be read by day.** Scenario `clock` (2026-11-27,
+- [x] **P77 The HUD's watch and day line cannot be read by day.** Scenario `clock` (2026-11-27,
   main `0cf9068`, `out/webgpu/clock`): 01 (07:00), 02 (12:40), 03 (17:28), 04 (20:25): the watch
   ("12:40"), the day ("Monday, four days till the fair") and the line under it ("Time to turn in
   at the wagon") are thin pale italics over a pale sky, near invisible at 07:00 and 12:40; at night
   (05, 06) they read well. The watch is new and the clock runs in play, so a tester looks for it.
   Likely `executor-wasm/styles.css` (the day line and the watch: a shadow or plate like the
   money's). Fixed when: the watch and day line read in the clock scenario's 01 and 02.
+  (Done 2026-11-28, `executor-wasm/index.html`, `styles.css`: the day, the watch and the hint
+  are together on one dark plate (`#diary`: the job panel's plate mirrored, its gold edge on the
+  right), the watch a little larger and white; the plate is not there when all three are empty.
+  Scenario `clock`: they read in all seven shots, 07:00, 12:40, 17:30, 20:27, 22:34, 02:19 and
+  Tuesday 07:46; `hud-layout` still has no box on another at any of its sizes, 19 of 19 checks.)
 - [x] **P78 The HUD over the menu and the story: the objective through the pause menu, prompts
   over narration, the board flashing in a fade.** Scenario `gamepad` 07-pause-pad (2026-11-27):
   the objective panel ("HAY FOR THE COB / Drive out to the gate of Carr House Farm") shows
