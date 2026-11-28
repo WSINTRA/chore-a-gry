@@ -62,7 +62,7 @@ const SPOTS = {
   'farm-hedges': { what: 'Cob Close\'s hedge from Garth Road, and the fields of Whinney Ings behind, 6:30', steps: 'time 6.5; tp -176 452 1.571; wait 4; orbit 200 9 1.7 1.2; wait 2' },
   'farm-lane': { what: 'A hedgerow lane under Hagg Wood at 15:30, looking along the hedges', steps: 'time 15.5; tp -1782 -760 3.14; wait 4; orbit 180 8 1.8 1.3; wait 2' },
   'farm-aerial': { what: 'The fields west of the bypass from 120 m, 13:00', steps: 'time 13; tp -900 600 0; wait 4; aerial 120 90 315; wait 3' },
-  // harness/tasks/performance.md: the rest of the places the author plays in
+  // harness/tasks/performance/: the rest of the places the author plays in
   'the-green': { what: 'The Green with the wagons and horses, 12:00, street level', steps: 'time 12; place the green; wait 4; orbit 160 14 3 1.6; wait 2' },
   'gas-works-dusk': { what: 'The gas works by the docks at 19:30', steps: 'time 19.5; place gas works; wait 4; orbit 180 22 4 4; wait 2' },
   'gas-works-night': { what: 'The gas works by the docks at 22:30', steps: 'time 22.5; place gas works; wait 4; orbit 180 22 4 4; wait 2' },

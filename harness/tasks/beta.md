@@ -99,7 +99,7 @@ what a browser gives the game and what the game uses of it: `node harness/browse
   keeps ordinary access logs for N days"). If feedback is a form on another site, that site's
   terms apply to what testers send.
 - [ ] **B15 Performance (done elsewhere: PF tasks).** The target: a steady frame rate on the
-  Air with no frame over 50 ms (`performance.md`). PF1-PF4 are in progress (far map, mesh
+  Air with no frame over 50 ms (`performance/`). PF1-PF4 are in progress (far map, mesh
   allocator, one tile a frame); PF5 (overlay, `drive.mjs --air`) is done. Before the beta: a
   `drive.mjs --air` run after PF1-PF4 are merged, on Chrome and (by hand, B12) Firefox, and the
   quality the Air should default to (PF11).

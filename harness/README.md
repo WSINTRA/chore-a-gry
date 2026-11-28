@@ -59,7 +59,7 @@ smoke; Abraham's hat; the shops' backs and
 fronts; a knockdown; puddles; a moor track).
 
 The WebGPU client has three quality presets, `low`, `medium` and `high` (`webgpu/src/quality.rs`
-says what each changes; `tasks/performance.md`, PF11): the player's choice on the menu's
+says what each changes; `tasks/performance/`, PF11): the player's choice on the menu's
 "Graphics" button (kept in the browser, `executor-wasm/quality.js`), or `?quality=` in the page's
 address, else `high` (`low` on a phone); `--quality low|medium` runs a scenario with it, and the snapshot's
 `quality`, `quality_boot` and `quality_reload` say what is in use. Medium drops SSAO and contact
@@ -91,7 +91,7 @@ turn; `node gpu/report.mjs --import out/gpu/data` builds `out/gpu/report.html` f
 
 `node gpu/drive.mjs [--route garth|centre|south|west|moto[,..]] [--kmh 120] [--laps 2] [--profile]`
 `[--pkg <dir>] [--fixed] [--quality low] [--overlay] [--base <url>]` finds the hitches of a fast
-drive (`tasks/performance.md`): every presented frame of a fixed route driven on rails at a set
+drive (`tasks/performance/`): every presented frame of a fixed route driven on rails at a set
 speed (`cartp lane` before each frame; `moto` rides the scrambler down Garth Road with the throttle
 held, steered from the page with A and D), with the pipelines, buffers and uploads asked of the GPU
 in it; the 1% lows, frames over 33/50/100 ms, and with `--profile` (a build with symbols, as for
@@ -128,7 +128,7 @@ once if it is not there: 150 MB), on high with the overlay up; it drives Garth R
 town centre at 120 km/h, there and back, about four minutes. Leave the machine alone meanwhile.
 For each route it prints the summary (frames, p50/p99/worst ms, the 1% low, frames over 33, 50
 and 100 ms), the target line (no frame over 50 ms: met or missed, and how), the overlay's causes
-of the frames over 50 ms, and a row for `tasks/performance.md`; the results are in
+of the frames over 50 ms, and a row for `tasks/performance/`; the results are in
 `harness/out/gpu/drive/garth-120-air.json` and `centre-120-air.json` (every frame) and the `.svg`
 pictures beside them. `--route moto` (or `garth,centre,moto`) adds the scrambler, `--quality low`
 the low setting (tags `-low-air`), `--size 1280x720 --dpr 2` a set window.

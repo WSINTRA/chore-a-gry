@@ -60,13 +60,27 @@ Where things live:
 A change to how something moves or what exists goes in `core/` (or `map/`); a change to how it is lit or shaded
 goes in `webgpu/`.
 
+Working in parallel (several agents' branches are merged the same day; these keep them apart):
+
+- A new feature's state is a struct of its own, held by the feature (`eggs.rs`, `farmyard.rs`) or
+  the shell (`daytime.rs`), not a field of `Sim` with `impl Sim` methods: those join the knot.
+- A feature is a file of its own and one line in each list it joins (`feature::all`, `STEPS`,
+  `render::POSING`, `places::KINDS`): a line an entry, at the end where the order is behaviour;
+  `mod` lines in alphabetical order; a new task a new file in its `harness/tasks/` folder.
+- The told goldens (`core/src/app/golden/*.told`) are a line a field and no hash, so branches that
+  move different fields merge. A new snapshot field or page call names its channel in the same
+  commit (`app/tests/told.rs`: the test fails until it does). Re-bless with `TOLD_BLESS=1`, read
+  the diff (only the fields you meant), and say which moved and why in the commit message ("the
+  map moved" will do). A `.told` file a merge left in conflict: take either side and re-bless.
+- Do not reformat, reorder or move what you are not changing; a tidy-up is its own commit, last.
+
 Judge visual and gameplay changes with the play-test harness, not by reading code:
 
     cd harness && node hw.mjs build && node hw.mjs run smoke
 
 `harness/README.md` documents the scenario steps, game commands, snapshot fields and where things
 live (the commands and fields one subsystem to a file in `harness/docs/`). `harness/tasks/` is the
-backlog, one file per area (a folder of sub-area files for the busy ones, `visual/` and `playthrough/`;
+backlog, one file per area (a folder of sub-area files for the busy ones: `visual/`, `playthrough/`, `performance/`, `building-site/`;
 `harness/tasks/README.md` lists them); each task names the scenario and shot that shows the problem
 and how to tell it is fixed. Only one build at a time, and not while a scenario run is being timed.
 

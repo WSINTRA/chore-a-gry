@@ -7,14 +7,16 @@ Mark finished tasks `[x]` with one line on what changed; add new findings at the
 One file per area in this folder, in the order of the old single list. Add a task to its
 area's file; a new area gets a file of its own and a line here. An area that many agents work
 on at once is a folder with a file per sub-area and a README listing them (`visual/`,
-`playthrough/`): add to the sub-area's file, so parallel work does not meet in one file. Task
-ids (V1, P31, ...) never change when a file is split or a task moves.
+`playthrough/`, `performance/`, `building-site/`): there, **append a new task as a new file**
+(or a new batch of them as one), with a line in the folder's README, so that parallel work
+does not meet in one file; tick a task and write what was done in the file it is in. Task ids
+(V1, P31, PF7, ...) never change when a file is split or a task moves.
 
 | File | Area |
 | --- | --- |
 | [webgpu.md](webgpu.md) | WebGPU |
 | [gpu.md](gpu.md) | GPU headroom: the WebGPU frame budget, quick wins to long-term bets (`harness/gpu/`, report in `harness/out/gpu/report.html`) |
-| [performance.md](performance.md) | Performance: stutter at speed (the far map and tiles built on the main thread), the frame budget, memory, load and the build loop; tasks PF1–PF18 (`harness/gpu/drive.mjs`) |
+| [performance/](performance/README.md) | Performance: stutter at speed (the far map and tiles built on the main thread), the frame budget, memory, load and the build loop; the report and tasks PF1–PF19, a file per group (`harness/gpu/drive.mjs`) |
 | [player.md](player.md) | Player character |
 | [characters.md](characters.md) | Other characters |
 | [vehicles.md](vehicles.md) | Vehicles |
@@ -32,6 +34,6 @@ ids (V1, P31, ...) never change when a file is split or a task moves.
 | [roseberry.md](roseberry.md) | Roseberry Topping: the replica hill on the west fields (research in `docs/ROSEBERRY.md`, scenario `topping`) |
 | [native.md](native.md) | A stand-alone native build (macOS first) beside the web build: measure first, then the host trait, threads, a shared Rust shell, packaging (research in `docs/NATIVE.md`, tasks N1–N16) |
 | [beta.md](beta.md) | The first public beta: the checklist (B1–B16), browser support, the licence audit, the known issues for testers (`harness/browsers.mjs`) |
-| [building-site.md](building-site.md) | The building site: a fictional volume builder's new estate on Whinney Ings, east of Garth Road (research, plan, tasks NB1–NB13, scenario `newbuild`) |
+| [building-site/](building-site/README.md) | The building site: a fictional volume builder's new estate on Whinney Ings, east of Garth Road (research, plan, tasks NB1–NB13 a file per lane, scenario `newbuild`) |
 | [eggs.md](eggs.md) | The eggs: the mushroom and the clock trees, the bag of dust and the Genie, the man by the yard (scenario `eggs`) |
 | [animation.md](animation.md) | Animation: how the characters move, by measure (`anim-quality.mjs`, `harness/docs/animq.md`): the root and the camera, the gait, feet planted, transitions, actions; tasks AN1–AN18 (report in `docs/animation/report.html`) |

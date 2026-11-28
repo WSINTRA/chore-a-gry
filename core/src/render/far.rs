@@ -2,7 +2,7 @@
 //! kept out of the way of the real cells. Moved out of `render.rs` as it was (AGILE.md 10.2).
 //!
 //! It is drawn in chunks of `FAR_CHUNK` × `FAR_CHUNK` cells, each kept while it is in the square
-//! (PF7, `harness/tasks/performance.md`). When the square moves only the chunks it changes are
+//! (PF7, `harness/tasks/performance/`). When the square moves only the chunks it changes are
 //! built, a few a frame (`FAR_BUDGET`), out of sight; the map drawn stays as it was until the last
 //! of them is made, and then the new chunks take the place of the old in one frame, so the far map
 //! never shows a hole or a cell twice. Built whole in one frame the far map was a 35–56 MB upload
@@ -16,7 +16,7 @@ pub(super) const FAR_TILE: i32 = 4;
 /// ...and is centred again only once the player is this many cells past the edge of the tile it
 /// is centred on, either way (a dead band of 2 × 160 m about every tile line): the High Street
 /// runs along the line z = −560 and a car wandering a few metres either side of it rebuilt the
-/// whole distant map every few seconds (`harness/tasks/performance.md`, PF1). When it is centred
+/// whole distant map every few seconds (`harness/tasks/performance/`, PF1). When it is centred
 /// again it is on the tile he is in, so the square is never more than `FAR_TILE / 2 + FAR_SLACK`
 /// cells (320 m) off-centre.
 pub(super) const FAR_SLACK: i32 = 2;

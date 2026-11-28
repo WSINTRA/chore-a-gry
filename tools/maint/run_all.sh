@@ -3,10 +3,14 @@
 #   REPO=/path/to/heatwave sh run_all.sh
 set -e
 cd "$(dirname "$0")"
+# (each stops the run, saying why, when what it reads has moved: M29)
 for s in modgraph surface pubcheck cohesion complexity contracts tests history dup docs score; do
   python3 -B $s.py > /dev/null
   echo "ok $s"
 done
+# every module has its layer (else this stops, naming it); the upward edges
+python3 -B ../metrics/layers.py > out/layers.md
+head -1 out/layers.md
 cat out/score.md
 # rebuild REPORT.md: hand-written body + the freshly generated tables
 if [ -f REPORT_body.md ]; then
