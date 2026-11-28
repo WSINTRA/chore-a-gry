@@ -282,7 +282,7 @@ pub struct Car {
     /// A door of another colour (0: none).
     pub(crate) panel: u32,
     /// How it stands while it is as it was left: on the drawn road under its four wheels, two of
-    /// them up on the flags where it is that far over (`parking::rest_pose`). None once it moves.
+    /// them up on the flags where it is that far over (`parking::kerb_lift`). None once it moves.
     pub(crate) rest: Option<super::parking::Rest>,
     // --- the scrambler only (`sim/moto.rs`) ---
     /// Leaned over, radians, positive to its left (into a turn the way `yaw_rate` is positive).
@@ -317,6 +317,19 @@ impl Car {
     /// What it stands on at its middle, on the level it is on (`footing::at` for a wheel).
     pub(crate) fn footing(&self) -> footing::Footing<'static> {
         footing::at(self.x, self.z, Asker::Wheel, Hint::on(self.upper.into()))
+    }
+
+    /// How the kerbs under its tyres stand it off the road's plane under its middle
+    /// (`parking::kerb_lift`): as it was found when it was left at the kerb (`rest`), else as
+    /// it stands now. The same rule either way, so it does not move when it wakes.
+    pub(crate) fn lift(&self) -> super::parking::Rest {
+        self.rest.unwrap_or_else(|| super::parking::kerb_lift(self.kind, self.x, self.z, self.h, self.upper.into(), |_, _| 0.0))
+    }
+
+    /// The height of the bottom of its wheels at its middle: the carriageway's level there
+    /// (`Footing::road`) and what the kerbs under its tyres lift it.
+    pub(crate) fn y(&self) -> f32 {
+        self.footing().road() + self.lift().up
     }
 
     pub fn fwd(&self) -> f32 {

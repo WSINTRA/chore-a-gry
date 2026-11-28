@@ -1662,9 +1662,7 @@ impl Render {
                 gait.near = (r.x - cam.x).hypot(r.z - cam.z) < crate::face::NEAR;
                 match (r.state, car) {
                     (RiderState::Seated, Some(c)) if c.kind != CarKind::Trap => {
-                        let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &c.footing().normal()).unwrap_or_else(UnitQuaternion::identity);
-                        let frame = (v3(c.x, c.footing().y, c.z), tilt * rot_y(c.h) * rot_z(c.roll));
-                        gait = seated_gait(passenger_local(c.kind), None, frame, self.time);
+                        gait = seated_gait(passenger_local(c.kind), None, car_frame(c), self.time);
                     }
                     (RiderState::Seated, Some(c)) => {
                         // on the box of a trap, beside the driver

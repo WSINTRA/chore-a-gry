@@ -217,7 +217,7 @@ pub fn over_car(feet: f32, c: &Car) -> bool {
         return false;
     }
     let low = car_tops(c)[1].2;
-    feet >= c.footing().y + low - 0.15
+    feet >= c.y() + low - 0.15
 }
 
 /// Where the keys steer him this step (`Sim::foot`).
@@ -528,7 +528,7 @@ impl Sim {
             if r.abs() > hw {
                 continue;
             }
-            let base = c.footing().y;
+            let base = c.y();
             for (f0, f1, top) in car_tops(c) {
                 let y = base + top;
                 if f > f0 - FOOTING * 0.5 && f < f1 + FOOTING * 0.5 && y <= reach && y > best.0 {
@@ -547,7 +547,7 @@ impl Sim {
             if c.is_trap() || (c.x - p.x).abs() > 5.0 || (c.z - p.z).abs() > 5.0 || !over_car(p.y, c) && p.y < ground_y(p.x, p.z) + 0.3 {
                 continue;
             }
-            let base = c.footing().y;
+            let base = c.y();
             let hw = c.kind.spec().w * 0.5;
             for (f0, f1, top) in car_tops(c) {
                 if base + top <= p.y + STEP {

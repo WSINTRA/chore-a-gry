@@ -46,7 +46,17 @@ mod was {
             return deck;
         }
         let gy = ground_y(x, z);
-        town::wheel_top(x, z).map_or(gy, |top| top.max(gy))
+        town::wheel_top(x, z).map_or(gy, |top| top.0.max(gy))
+    }
+
+    /// The kerb under a wheel at ground level: what the roads draw over the carriageway's
+    /// level there (and over the land, where that is the higher).
+    pub fn kerb(x: f32, z: f32, was_y: f32) -> f32 {
+        if pier(x, z, was_y).is_some() {
+            return 0.0;
+        }
+        let gy = ground_y(x, z);
+        town::wheel_top(x, z).map_or(0.0, |(top, kerb)| (top + kerb - top.max(gy)).max(0.0))
     }
 
     pub fn level(x: f32, z: f32, upper: bool, was_y: f32) -> bool {
@@ -93,10 +103,6 @@ mod was {
         }
     }
 
-    pub fn drawn_road_y(x: f32, z: f32) -> f32 {
-        town::road_top(x, z).1.unwrap_or_else(|| floor_y(x, z))
-    }
-
     /// The player's footing less the vehicles and the bridges' decks: (height, 0 the floor, 1
     /// something built).
     pub fn climber(w: &World, x: f32, z: f32, reach: f32) -> (f32, u8) {
@@ -139,7 +145,7 @@ impl Worst {
     }
 }
 
-const ASKED: [&str; 9] = ["walker", "walker up on a deck", "walker at a height", "feet", "wheel", "wheel up on a deck", "wheel's level", "wheel's normal", "parked tyre"];
+const ASKED: [&str; 9] = ["walker", "walker up on a deck", "walker at a height", "feet", "wheel", "wheel up on a deck", "wheel's level", "wheel's normal", "wheel's kerb"];
 const CLIMBER: usize = ASKED.len();
 const ALL: usize = CLIMBER + 1;
 
@@ -150,6 +156,10 @@ struct Tally {
     /// Points where the climber is now stood on a bridge's deck he can reach (he was dropped
     /// through it to the road below).
     on_decks: usize,
+    /// Points on a pavement, a verge or a reservation where a kerb is under a wheel, and those
+    /// of them where the wheel is not at the height feet are.
+    kerbs: usize,
+    kerbs_off: usize,
     kinds: std::collections::BTreeMap<String, usize>,
 }
 
@@ -157,6 +167,8 @@ impl Tally {
     fn add(&mut self, o: &Tally) {
         self.points += o.points;
         self.on_decks += o.on_decks;
+        self.kerbs += o.kerbs;
+        self.kerbs_off += o.kerbs_off;
         for (a, b) in self.worst.iter_mut().zip(&o.worst) {
             a.add(b);
         }
@@ -164,6 +176,11 @@ impl Tally {
             *self.kinds.entry(k.clone()).or_default() += n;
         }
     }
+}
+
+/// No kerb for a wheel up on a deck.
+fn deck_kerb(up: &Footing) -> bool {
+    up.level == Level::Ground || up.kerb == 0.0
 }
 
 /// Every asker at a point against the long way. `w`: the tile's own solid things, for the
@@ -198,15 +215,28 @@ fn check(t: &mut Tally, w: Option<&World>, x: f32, z: f32, k: usize) {
     let deck = ground::deck_y(x, z).filter(|_| ground::viaduct_y(x, z).is_none());
     t.worst[3].see(up.y, deck.map_or(feet.y, |d| d + town::ROAD_SKIN), x, z);
     assert_eq!((up.level == Level::Upper, up.kind == Kind::Deck), (deck.is_some(), deck.is_some()));
-    // a wheel: at ground level, asked twice (the second answer is the kept one)
+    // a wheel: at ground level, asked twice (the second answer is the kept one): the
+    // carriageway's level, and the kerb drawn on it
     let low = was::road_y(x, z, false, f32::NEG_INFINITY);
+    let kerb = was::kerb(x, z, f32::NEG_INFINITY);
     for _ in 0..2 {
         let f = at(x, z, Asker::Wheel, Hint::NONE);
-        t.worst[4].see(f.y, low, x, z);
+        t.worst[4].see(f.road(), low, x, z);
+        t.worst[8].see(f.kerb, kerb, x, z);
+        assert!((f.y - (low + kerb)).abs() < 1e-4, "a wheel at {x}, {z}");
         assert_eq!(f.level, Level::Ground);
     }
+    // (a kerb is no higher than a kerb, and the wheel on it is on what feet are on there: the
+    // top as it is drawn, but where two roads far apart in height are laid one over the other,
+    // `town::WHEELS_OFF`; one road's pavement may run on over the edge of another's carriageway)
+    assert!(kerb >= 0.0 && kerb < 0.5, "a kerb of {kerb} m at {x}, {z}");
+    if kerb > 0.0 && matches!(feet.kind, Kind::Carriageway | Kind::Pavement | Kind::Verge | Kind::Median) {
+        t.kerbs += 1;
+        t.kerbs_off += usize::from((low + kerb - feet.y).abs() > 2e-3);
+    }
     let up = at(x, z, Asker::Wheel, Hint::on(Level::Upper));
-    t.worst[5].see(up.y, was::road_y(x, z, true, f32::NEG_INFINITY), x, z);
+    t.worst[5].see(up.road(), was::road_y(x, z, true, f32::NEG_INFINITY), x, z);
+    assert!(deck_kerb(&up), "a kerb on a deck at {x}, {z}");
     let deck = ground::deck_y(x, z);
     assert_eq!(up.level == Level::Upper, deck.is_some(), "a wheel's level at {x}, {z}");
     assert_eq!(up.kind == Kind::Deck, deck.is_some());
@@ -215,7 +245,8 @@ fn check(t: &mut Tally, w: Option<&World>, x: f32, z: f32, k: usize) {
         let f = at(x, z, Asker::Wheel, Hint::was(upper.into(), was_y));
         let l = was::level(x, z, upper, was_y);
         assert_eq!(f.level == Level::Upper, l, "a wheel's level at {x}, {z} from {was_y} (upper {upper})");
-        t.worst[6].see(f.y, was::road_y(x, z, l, was_y), x, z);
+        t.worst[6].see(f.road(), was::road_y(x, z, l, was_y), x, z);
+        t.worst[8].see(f.kerb, if l { 0.0 } else { was::kerb(x, z, was_y) }, x, z);
     }
     if k % 8 == 0 {
         for upper in [false, true] {
@@ -223,7 +254,6 @@ fn check(t: &mut Tally, w: Option<&World>, x: f32, z: f32, k: usize) {
             t.worst[7].see((a - b).norm(), 0.0, x, z);
         }
     }
-    t.worst[8].see(at(x, z, Asker::Parked, Hint::NONE).y, was::drawn_road_y(x, z), x, z);
     if let Some(w) = w {
         for reach in [floor + 0.25, floor + 1.3, floor + 4.0, floor + 40.0, f32::INFINITY] {
             let f = at(x, z, Asker::Climber(w), Hint::reach(reach));
@@ -355,6 +385,7 @@ fn report(t: &Tally) -> String {
         s += &format!("  {:<20} {:>10} answers, worst {:.6} m off at ({:.2}, {:.2})\n", ASKED.get(i).copied().unwrap_or("climber"), w.asked, w.off, w.at.0, w.at.1);
     }
     s += &format!("  the climber stood on a bridge's deck he could reach: {} answers\n  what feet were on: {:?}\n", t.on_decks, t.kinds);
+    s += &format!("  a kerb under a wheel on a pavement, a verge or a reservation: {} points, the wheel off where feet are at {}\n", t.kerbs, t.kerbs_off);
     s
 }
 
@@ -368,6 +399,8 @@ fn hold(t: &Tally) {
         assert!(t.kinds.get(k).copied().unwrap_or(0) > 0, "no point on {k}\n{}", report(t));
     }
     assert!(t.on_decks > 0, "nowhere was the climber on a bridge's deck");
+    // a wheel up a kerb is where feet are, but at a few places where two roads lie far apart
+    assert!(t.kerbs > 1000 && t.kerbs_off * 50 < t.kerbs, "a wheel on a kerb is off what is drawn at {} of {} points", t.kerbs_off, t.kerbs);
 }
 
 /// Everyone stands where the surfaces put him: over every tile the roads reach, every asker's
@@ -390,7 +423,7 @@ fn every_asker_stands_where_the_surfaces_put_him_densely() {
 #[test]
 fn every_stack_ends_on_the_land() {
     let w = World::default();
-    for who in [Asker::Walker, Asker::Feet, Asker::Climber(&w), Asker::Wheel, Asker::Parked] {
+    for who in [Asker::Walker, Asker::Feet, Asker::Climber(&w), Asker::Wheel] {
         for hint in [Hint::NONE, Hint::on(Level::Upper), Hint::reach(3.0)] {
             let s = stack(who, hint);
             assert!(matches!(s.last().map(|p| p.name), Some("land" | "wheels at ground level" | "feet")));
@@ -431,15 +464,15 @@ fn the_climber_stands_on_a_bridges_deck() {
 /// Where the askers part: over the tiles with a road in them, how often and how far two askers
 /// stand at different heights at the same point, by what feet are on there. Prints only
 /// (`-- --ignored --nocapture`): these are the differences the simulation lives with (people
-/// simulated on the land and drawn on the roads' tops, a parked tyre on a kerb a moving wheel
-/// presses flat), to look at before making two askers one.
+/// simulated on the land and drawn on the roads' tops), to look at before making two askers
+/// one.
 #[test]
 #[ignore]
 fn how_the_askers_differ() {
     let n = crate::roads::net();
     let (x0, z0, x1, z1) = n.nodes.iter().fold((f32::MAX, f32::MAX, f32::MIN, f32::MIN), |b, nd| (b.0.min(nd.x), b.1.min(nd.z), b.2.max(nd.x), b.3.max(nd.z)));
     let (c0, c1) = (cell_of(x0 - CELL, z0 - CELL), cell_of(x1.max(crate::town::PIER_END) + CELL, z1 + CELL));
-    const PAIRS: [&str; 4] = ["feet over walker", "wheel over walker", "wheel over feet", "parked over wheel"];
+    const PAIRS: [&str; 4] = ["feet over walker", "wheel over walker", "wheel over feet", "wheel's kerb"];
     // by (pair, kind): points, points more than a centimetre apart, the most below, the most above, where
     let mut seen: std::collections::BTreeMap<(usize, String), (usize, usize, f32, f32, (f32, f32))> = Default::default();
     for cj in c0.1..=c1.1 {
@@ -454,8 +487,8 @@ fn how_the_askers_differ() {
                     let j = |s: u32| (hash(ci * 131 + a, cj * 137 + b, s) % 1000) as f32 / 1000.0;
                     let (x, z) = (tx + (a as f32 + j(1)) * 2.96, tz + (b as f32 + j(2)) * 2.96);
                     let y = |who: Asker<'static>| at(x, z, who, Hint::NONE);
-                    let (walker, feet, wheel, parked) = (y(Asker::Walker).y, y(Asker::Feet), y(Asker::Wheel).y, y(Asker::Parked).y);
-                    for (k, d) in [feet.y - walker, wheel - walker, wheel - feet.y, parked - wheel].into_iter().enumerate() {
+                    let (walker, feet, wheel, kerb) = (y(Asker::Walker).y, y(Asker::Feet), y(Asker::Wheel).y, y(Asker::Wheel).kerb);
+                    for (k, d) in [feet.y - walker, wheel - walker, wheel - feet.y, kerb].into_iter().enumerate() {
                         let e = seen.entry((k, format!("{:?}", feet.kind))).or_insert((0, 0, 0.0, 0.0, (x, z)));
                         e.0 += 1;
                         e.1 += usize::from(d.abs() > 0.01);
@@ -519,7 +552,6 @@ fn what_a_footing_costs() {
     rows("walker (the floor)", &pts, &[("footing", &|x, z| at(x, z, Asker::Walker, Hint::NONE).y), ("long way", &|x, z| was::floor_y(x, z))]);
     rows("walker at a height", &pts, &[("footing", &|x, z| at(x, z, Asker::Walker, Hint::reach(50.0)).y)]);
     rows("feet", &pts, &[("footing", &|x, z| at(x, z, Asker::Feet, Hint::NONE).y), ("long way", &|x, z| was::surface_y(x, z, f32::NEG_INFINITY))]);
-    rows("parked tyre", &pts, &[("footing", &|x, z| at(x, z, Asker::Parked, Hint::NONE).y), ("long way", &|x, z| was::drawn_road_y(x, z))]);
     rows("wheel, 240 points kept", &pts[..240], &[("footing", &|x, z| at(x, z, Asker::Wheel, Hint::NONE).y)]);
     rows("wheel, 4000 points (some kept)", &pts, &[("footing", &|x, z| at(x, z, Asker::Wheel, Hint::NONE).y), ("long way", &|x, z| was::road_y(x, z, false, f32::NEG_INFINITY))]);
     rows("wheel up on a deck, 240 points", &pts[..240], &[("footing", &|x, z| at(x, z, Asker::Wheel, Hint::on(Level::Upper)).y)]);
@@ -601,19 +633,21 @@ fn tell(o: &mut Vec<f32>, w: Option<&World>, x: f32, z: f32, _k: usize) {
     }
     let feet = at(x, z, Asker::Feet, Hint::NONE);
     o.extend([feet.y, feet.kind as u8 as f32]);
-    o.push(at(x, z, Asker::Wheel, Hint::NONE).y);
+    // (a wheel's answers are the carriageway's level, `road`, which is what a wheel was told
+    // while every kerb was pressed flat; with its kerb it is what the parked tyre was told)
+    o.push(at(x, z, Asker::Wheel, Hint::NONE).road());
     let up = at(x, z, Asker::Wheel, Hint::on(Level::Upper));
-    o.extend([up.y, lv(up.level)]);
-    let low = town::wheel_top(x, z).map_or(floor, |top| top.max(floor));
+    o.extend([up.road(), lv(up.level)]);
+    let low = town::wheel_top(x, z).map_or(floor, |top| top.0.max(floor));
     let deck = ground::deck_y(x, z).unwrap_or(low);
     let from = [(false, low), (false, low + 1.0), (false, deck - 2.5), (false, deck - 1.5), (false, deck + 3.0), (true, low)].map(|(upper, was_y)| at(x, z, Asker::Wheel, Hint::was(upper.into(), was_y)));
-    o.extend(from.iter().map(|f| f.y));
+    o.extend(from.iter().map(|f| f.road()));
     o.extend(from.iter().map(|f| lv(f.level)));
     for upper in [false, true] {
         let n = at(x, z, Asker::Wheel, Hint::on(upper.into())).normal();
         o.extend([n.x, n.y, n.z]);
     }
-    o.push(at(x, z, Asker::Parked, Hint::NONE).y);
+    o.push(at(x, z, Asker::Wheel, Hint::NONE).y);
     let climbs = [floor + 0.25, floor + 1.3, floor + 4.0, floor + 40.0, f32::INFINITY].map(|reach| w.map(|w| at(x, z, Asker::Climber(w), Hint::reach(reach))));
     o.extend(climbs.iter().map(|f| f.map_or(f32::NAN, |f| f.y)));
     o.extend(climbs.iter().map(|f| f.map_or(f32::NAN, |f| lv(f.level))));
@@ -660,6 +694,10 @@ fn the_whole_map_against_another_commit() {
     for (c, name) in TOLD.iter().enumerate() {
         println!("  {name:<34} {:>9} the same, {:>8} meant to change (the most by {:.3} m), {:>6} not", seen[c].0, seen[c].1, seen[c].3, seen[c].2 - seen[c].1);
     }
+    println!("  where a parked tyre and a driven wheel were told different heights, the one wheel now against the parked tyre then:");
+    for (kind, (points, same, under, over)) in parted(&now, &base) {
+        println!("    on {kind:<12} {points:>8} points, {same:>8} within a millimetre, the rest from {under:+.3} to {over:+.3} m");
+    }
     assert!(wrong.is_empty(), "answers changed that were not meant to:\n  {}", wrong.join("\n  "));
 }
 
@@ -682,5 +720,28 @@ fn meant(c: usize, now: &[f32], base: &[f32]) -> bool {
             return now[c] == base[told("body")];
         }
     }
+    // a tyre left at the kerb and a wheel driven are one: where the two were told different
+    // heights (a kerb the one stood on and the other pressed flat, mostly), the one wheel there
+    // is now is told its own (`parted` counts how it lies to what the parked tyre was told)
+    if TOLD[c] == "parked tyre" {
+        return base[c] != base[told("wheel")];
+    }
     false
+}
+
+/// Where a parked tyre and a driven wheel were told different heights: how the one wheel's
+/// answer now lies to the parked tyre's then, by what feet are on there: (points, of them
+/// within a millimetre of it, the most it is under it, the most it is over it).
+fn parted(now: &[f32], base: &[f32]) -> std::collections::BTreeMap<&'static str, (usize, usize, f32, f32)> {
+    const KINDS: [&str; 14] = ["Ground", "Sand", "Road", "Carriageway", "Median", "Verge", "Pavement", "Paving", "Raised", "Promenade", "Pier", "Deck", "Stair", "Top"];
+    let told = |name: &str| TOLD.iter().position(|t| *t == name).unwrap();
+    let (parked, wheel, kind) = (told("parked tyre"), told("wheel"), told("feet's kind"));
+    let mut seen: std::collections::BTreeMap<&'static str, (usize, usize, f32, f32)> = Default::default();
+    for (a, b) in now.chunks_exact(TOLD.len()).zip(base.chunks_exact(TOLD.len())) {
+        if b[parked] != b[wheel] && crate::town::pier_deck(a[0], a[1]).is_none() {
+            let (e, d) = (seen.entry(KINDS[b[kind] as usize]).or_default(), a[parked] - b[parked]);
+            *e = (e.0 + 1, e.1 + usize::from(d.abs() < 1e-3), e.2.min(d), e.3.max(d));
+        }
+    }
+    seen
 }

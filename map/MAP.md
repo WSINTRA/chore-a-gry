@@ -209,8 +209,7 @@ the greens (`crowd::spots`).
   | `Walker` | a townsperson, an animal, a ragdoll or a thing put down where the simulation has it, the player set down (`tp`); the camera | a turn of the spire's stair under one at a known height (`Hint::reach`, `Hint::at`); a bridge's deck for one said to be on the upper level (`Hint::on`: the player beside the vehicle he gets out of up there); the pier's deck; the land |
   | `Feet` | whoever is drawn (people's feet, a horse's hooves, a dog, a ewe), what people push or drop | a bridge's deck for one said to be on the upper level (`Hint::on`: the cob of a trap up there); the pier's deck; the Front as drawn (promenade, sands); the roads' tops (`town::graph::road_top`); a site's paving and raised surfaces (`roads::sites`); the land |
   | `Climber(&World)` | the player on foot | the tops of solid boxes he can reach (`World::top_under`: a wall, a roof, the station's platform); the spire's stair; a bridge's deck; the pier's deck; the land |
-  | `Wheel` | a vehicle | the deck of the bridge it is up on (`Hint::on`, `Hint::was`); the pier's deck; the carriageway as drawn with every kerb pressed flat (`town::graph::wheel_top`), never under the land |
-  | `Parked` | the tyre of a car left where it stands | the roads' tops as drawn, kerbs and all; the pier's deck (it rested on the sands under it; a hatchback goes between the gateway's bollards, and anything can be put there: test `a_car_left_on_the_pier_rests_on_its_deck`); the land |
+  | `Wheel` | a vehicle's wheel, driven or left where it stands | the deck of the bridge it is up on (`Hint::on`, `Hint::was`); the pier's deck; the roads' tops as drawn, kerbs and all (`town::graph::wheel_top`: the carriageway's level, never under the land, and the kerb on it); the land |
 
   Each surface is a provider (`TOPS`, `STAIRS`, `DECKS`, `PIER`, `SEAFRONT`, `ROADS`, `SITES`,
   `LAND`), which either covers what is under it (`Lay::On`) or lies over it and is stood on
@@ -233,8 +232,21 @@ the greens (`crowd::spots`).
   where the ground was graded (`ground::graded`): where two roads are laid one over the other
   far apart (the bypass's slip roads, the lanes beside South Road) that keeps it on a smooth
   way between them. On foot on a bridge the player stands on its deck (he was dropped through
-  it to the road below: test `he_gets_out_on_a_bridge_and_stands_on_its_deck`). A vehicle's own
-  footing, at its middle on its level, is `Car::footing`.
+  it to the road below: test `he_gets_out_on_a_bridge_and_stands_on_its_deck`).
+  A wheel's answer has two parts: the level of the carriageway (`Footing::road`), carried on
+  under a pavement, a kerbed verge or a reservation at the level of the carriageway beside it,
+  and the kerb drawn on that (`Footing::kerb`); `y` is the two together, the top as drawn, and
+  `Footing::normal` the slope of the first alone (a kerb is a step under one wheel, not a slope
+  under the vehicle). A vehicle, driven or left at the kerb, stands by one rule
+  (`render::car_frame`): on the road's plane under its middle (`Car::footing`), lifted and
+  tipped by the kerbs under its four tyres (`sim::parking::kerb_lift`, `Car::lift`; its height
+  is `Car::y`). So one left two wheels up on the flags does not move when somebody starts it
+  (a parked tyre was an asker of its own, on the kerbs a driven wheel pressed flat: the car
+  dropped a kerb's height into the paving as it woke), a car driven up a kerb rides up it wheel
+  by wheel, and with every tyre on the carriageway it stands exactly as it did. A car left on
+  the pier rests on its deck (a hatchback goes between the gateway's bollards). Tests
+  `a_kerb_car_does_not_move_when_it_is_started`, `kerb_wheels_stand_on_what_is_under_them`,
+  `a_car_left_on_the_pier_rests_on_its_deck`.
   Tests: `footing::tests::every_asker_stands_where_the_surfaces_put_him` (every asker, sampled
   over every tile the roads reach and closely on the pier, the spire, the bridges and the
   raised sites, against each answer written out the long way; `..._densely` a metre apart,

@@ -43,7 +43,7 @@ impl Sim {
             in_car = true;
             let vf = c.fwd();
             want = 8.5 + c.kind.spec().h * 1.5 + c.speed() * 0.07;
-            target = v3(c.x, c.footing().y + 1.5 + c.kind.spec().h * 0.5, c.z);
+            target = v3(c.x, c.y() + 1.5 + c.kind.spec().h * 0.5, c.z);
             if cam.idle > 1.2 && vf > 3.0 {
                 cam.yaw = lerp_angle(cam.yaw, c.h, 2.6 * dt);
                 cam.pitch += (0.26 - cam.pitch) * (1.5 * dt).min(1.0);

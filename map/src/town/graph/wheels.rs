@@ -75,7 +75,9 @@ fn places(v: &[Odd]) -> Vec<(P, usize, f32)> {
 /// carriageway (at the end of the small bridge on Viaduct Road, where the ground is let down
 /// no further) it stands on the ground. A third is a step that is drawn: a lip in the
 /// carriageway where one road's surface ends over another's as they meet on a slope, which a
-/// vehicle goes up or down as it is drawn (never as much as twice `WHEELS_OFF`).
+/// vehicle goes up or down as it is drawn (never as much as twice `WHEELS_OFF`); and so is the
+/// step off the end of a road that is kerbed across, down its kerb to the ground, which a
+/// vehicle goes down as whoever is on foot does (counted).
 ///
 /// Every level crossing, bridge over a road or the railway, viaduct and small bridge over a
 /// beck is among the points, each driven over on all five lines.
@@ -89,7 +91,7 @@ fn wheels_stand_on_the_roads_as_they_are_drawn() {
     let n = roads::net();
     let gr = ground::ground();
     let t0 = std::time::Instant::now();
-    let (mut points, mut uneven, mut bare, mut island, mut paved_over) = (0usize, 0usize, 0usize, 0usize, 0usize);
+    let (mut points, mut uneven, mut bare, mut island, mut paved_over, mut off_the_end) = (0usize, 0usize, 0usize, 0usize, 0usize, 0usize);
     let mut off_it: Vec<Odd> = vec![];
     let mut steps: Vec<Odd> = vec![];
     let mut lips: Vec<Odd> = vec![];
@@ -144,7 +146,14 @@ fn wheels_stand_on_the_roads_as_they_are_drawn() {
                         if ((y - w) - (prof - wp)).abs() > STEP_MAX {
                             let flat = |q: P| laid(n, q[0], q[1], true);
                             let lip = drawn.zip(wd).is_some_and(|(d, wd)| ((d - wd) - (y - w)).abs() < 0.06) || (span.is_none() && flat(q).zip(flat(wq)).is_some_and(|(d, wd)| ((d - wd) - (y - w)).abs() < 0.06));
-                            if lip { &mut lips } else { &mut steps }.push((y - w, q, e, o, fwd));
+                            // (off the end of what is laid, down the kerb a road's end is
+                            // kerbed across with, as anyone on foot steps down it)
+                            let feet = |q: P| footing::at(q[0], q[1], Asker::Feet, Hint::NONE).y;
+                            if drawn.is_some() != wd.is_some() && ((feet(q) - feet(wq)) - (y - w)).abs() < 0.06 {
+                                off_the_end += 1;
+                            } else {
+                                if lip { &mut lips } else { &mut steps }.push((y - w, q, e, o, fwd));
+                            }
                         }
                     }
                     was = Some((y, prof, drawn, q));
@@ -211,7 +220,7 @@ fn wheels_stand_on_the_roads_as_they_are_drawn() {
     }
     let name = |p: P| n.nearest(p[0], p[1], 30.0).map_or("", |h| n.name(h.edge));
     println!("{points} points driven in {:?}: the worst stood {worst:.3} m off the carriageway drawn", t0.elapsed());
-    println!("{uneven} by a kerb or a seam, {paved_over} under paving laid over the carriageway, {island} on a roundabout's island, {bare} where no road is laid");
+    println!("{uneven} by a kerb or a seam, {paved_over} under paving laid over the carriageway, {island} on a roundabout's island, {bare} where no road is laid, {off_the_end} steps off the kerbed end of a road");
     for (k, d) in gr.decks.iter().enumerate() {
         let what = if d.viaduct { "viaduct" } else if n.layout.rail_dist(d.at, 20.0) < 8.0 { "bridge over the railway" } else { "bridge over a road" };
         println!("{what}: {} at {:.0}, {:.0}: {} points, the worst {:+.3}", n.name(d.e), d.at[0], d.at[1], on_deck[k].points, on_deck[k].worst);

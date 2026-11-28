@@ -18,7 +18,7 @@
 //! | `DECKS` | a bridge's deck over a road or the railway | a wheel on the upper level, the climber, a walker or feet said to be up on it |
 //! | `PIER` | the pier's deck, but for whoever is known to be under it on the sands | everyone |
 //! | `SEAFRONT` | the Front's promenade and sands as they are drawn | feet (kept) |
-//! | `ROADS` | what the road builders lay: ribbons, junction fans, kerbs, pavements, verges, culverts' decks | feet (kept), wheels (kept), a parked tyre |
+//! | `ROADS` | what the road builders lay: ribbons, junction fans, kerbs, pavements, verges, culverts' decks | feet (kept), wheels (kept) |
 //! | `SITES` | a named place's paving and its raised surfaces (a concourse, a bowling green) | feet |
 //! | `LAND` | the ground as graded (with a viaduct's or a beck bridge's deck, which nothing is under) | everyone |
 //!
@@ -51,12 +51,12 @@ pub enum Asker<'w> {
     /// The player on foot, who climbs: the floor, and the highest of what is built over it in
     /// the tiles of this world that is no higher than he can reach (`Hint::reach`).
     Climber(&'w World),
-    /// A vehicle's wheel: the carriageway as it is drawn, every kerb pressed flat, or the deck
-    /// of the bridge it is up on (`Hint::on`, `Hint::was`).
+    /// A vehicle's wheel, driven or left where it stands: the road as it is drawn, kerbs and
+    /// all, or the deck of the bridge it is up on (`Hint::on`, `Hint::was`). How much of the
+    /// height is a kerb is `Footing::kerb`, and `Footing::road` and `Footing::normal` are the
+    /// carriageway's level and slope without it: a vehicle stands on the road's plane under
+    /// its middle, lifted by the kerbs under its tyres (`sim::parking::kerb_lift`).
     Wheel,
-    /// The tyre of a car left where it stands, on the road as it is drawn, kerbs and all, or
-    /// the pier's deck (`sim/parking.rs`).
-    Parked,
 }
 
 /// Which of the levels at a point, where one is built over another.
@@ -117,7 +117,7 @@ pub enum Kind {
     Ground,
     /// The sands of the Front.
     Sand,
-    /// What the roads lay, for a wheel: at the carriageway's level whichever band it is on.
+    /// What the roads lay, for a wheel, whichever band it is on.
     Road,
     Carriageway,
     /// A central reservation or a roundabout's island.
@@ -141,23 +141,36 @@ pub enum Kind {
 #[derive(Clone, Copy)]
 pub struct Footing<'w> {
     pub y: f32,
+    /// How much of `y` is a kerb, for a wheel: how far the pavement, kerbed verge or
+    /// reservation it is on stands over the carriageway beside it. Nothing on the carriageway,
+    /// off the roads, and for anyone else.
+    pub kerb: f32,
     pub kind: Kind,
     pub level: Level,
+    /// `y` less the kerb.
+    road: f32,
     asked: Ask<'w>,
 }
 
 impl Footing<'_> {
+    /// The height less the kerb: for a wheel on a pavement, the level of the carriageway
+    /// beside it carried on under it; `y` for anyone else, and anywhere else.
+    pub fn road(&self) -> f32 {
+        self.road
+    }
+
     /// The surface's normal there, for tilting what stands on it: sampled 1.5 m either way on
-    /// the same level. Where the two sides disagree by more than a slope can (a step: the
-    /// harbour's edge, a wall's foot), it is the slope of the side that stays near this height,
-    /// so nothing is stood on its nose over a drop it has not gone down.
+    /// the same level, kerbs apart (a kerb is a step under one wheel, not a slope under the
+    /// vehicle). Where the two sides disagree by more than a slope can (a step: the harbour's
+    /// edge, a wall's foot), it is the slope of the side that stays near this height, so
+    /// nothing is stood on its nose over a drop it has not gone down.
     pub fn normal(&self) -> Vector3<f32> {
         const E: f32 = 1.5;
         /// More change in slope than this over 1.5 m is a step, not a slope.
         const STEP: f32 = 0.5;
         let Ask { x, z, who, hint } = self.asked;
-        let y = |x: f32, z: f32| at(x, z, who, hint).y;
-        let y0 = self.y;
+        let y = |x: f32, z: f32| at(x, z, who, hint).road;
+        let y0 = self.road;
         let slope = |lo: f32, hi: f32| {
             let (a, b) = (y0 - lo, hi - y0);
             if (a - b).abs() > STEP {
@@ -178,7 +191,7 @@ impl Footing<'_> {
 pub fn at<'w>(x: f32, z: f32, who: Asker<'w>, hint: Hint) -> Footing<'w> {
     let asked = Ask { x, z, who, hint };
     let s = resolve(stack(who, hint), &asked);
-    Footing { y: s.y, kind: s.kind, level: s.level, asked }
+    Footing { y: s.y + s.kerb, kerb: s.kerb, kind: s.kind, level: s.level, road: s.y, asked }
 }
 
 /// How far east one may go on foot or in a vehicle at a point: the end of the pier on it, else
@@ -199,19 +212,22 @@ struct Ask<'w> {
     hint: Hint,
 }
 
+/// What is laid at a point: its height (for a wheel, the carriageway's level), and the kerb
+/// that stands on that for a wheel.
 #[derive(Clone, Copy)]
 struct Stood {
     y: f32,
+    kerb: f32,
     kind: Kind,
     level: Level,
 }
 
 fn stood(y: f32, kind: Kind) -> Stood {
-    Stood { y, kind, level: Level::Ground }
+    Stood { y, kerb: 0.0, kind, level: Level::Ground }
 }
 
 fn up(y: f32, kind: Kind) -> Stood {
-    Stood { y, kind, level: Level::Upper }
+    Stood { y, kerb: 0.0, kind, level: Level::Upper }
 }
 
 /// What a provider lays at a point for the asker.
@@ -240,7 +256,6 @@ fn stack(who: Asker, hint: Hint) -> &'static [Provider] {
         Asker::Feet => &[PIER, FEET_KEPT],
         Asker::Climber(_) => &[TOPS, STAIRS, DECKS, PIER, LAND],
         Asker::Wheel => &[DECKS, PIER, WHEELS_KEPT],
-        Asker::Parked => &[ROADS, PIER, LAND],
     }
 }
 
@@ -259,6 +274,9 @@ fn resolve(stack: &[Provider], ask: &Ask) -> Stood {
             Some(Lay::On(s)) => {
                 return match over {
                     Some(o) if o.y > s.y => o,
+                    // (a kerb drawn on a carriageway's level that lies under this: what of it
+                    // stands over this)
+                    Some(o) if o.y + o.kerb > s.y => Stood { kerb: o.y + o.kerb - s.y, ..s },
                     _ => s,
                 }
             }
@@ -301,7 +319,8 @@ const SEAFRONT: Provider = Provider {
 /// What the road builders lay (`town::graph`): for feet the top the tile draws on a road's own
 /// bands (the land where a road draws nothing of its own, or under a bridge's span), and off
 /// them a junction corner's paving where it runs on over a site's; for a wheel the same tops
-/// with every kerb pressed flat, never under the floor; for a parked tyre the tops as drawn.
+/// as the carriageway's level and the kerb on it (`town::wheel_top`), the level never under
+/// the land.
 const ROADS: Provider = Provider {
     name: "roads",
     lay: |a| match a.who {
@@ -310,8 +329,7 @@ const ROADS: Provider = Provider {
             (band, Some(y)) => Some(Lay::On(stood(y, band_kind(band)))),
             (_, None) => Some(Lay::On(stood(ground::height(a.x, a.z), Kind::Ground))),
         },
-        Asker::Wheel => town::wheel_top(a.x, a.z).map(|y| Lay::Over(stood(y, Kind::Road))),
-        Asker::Parked => town::drawn_top(a.x, a.z).map(|y| Lay::On(stood(y, Kind::Road))),
+        Asker::Wheel => town::wheel_top(a.x, a.z).map(|(y, kerb)| Lay::Over(Stood { kerb, ..stood(y, Kind::Road) })),
         _ => None,
     },
 };
@@ -449,13 +467,13 @@ const FEET_KEPT: Provider = Provider {
 /// for the same points every frame, and one that moves for the same one several times in a
 /// frame. Two answers to a slot, the newer first, so that two points that share one do not turn
 /// each other out every frame.
-struct Kept(std::cell::RefCell<Vec<[(u32, u32, f32, Kind); 2]>>);
+struct Kept(std::cell::RefCell<Vec<[(u32, u32, f32, f32, Kind); 2]>>);
 
 impl Kept {
     const SLOTS: usize = 4096;
 
     fn new() -> Kept {
-        Kept(std::cell::RefCell::new(vec![[(u32::MAX, u32::MAX, 0.0, Kind::Ground); 2]; Self::SLOTS]))
+        Kept(std::cell::RefCell::new(vec![[(u32::MAX, u32::MAX, 0.0, 0.0, Kind::Ground); 2]; Self::SLOTS]))
     }
 
     #[inline]
@@ -466,14 +484,14 @@ impl Kept {
             let kept = self.0.borrow();
             for k in &kept[slot] {
                 if (k.0, k.1) == key {
-                    return stood(k.2, k.3);
+                    return Stood { kerb: k.3, ..stood(k.2, k.4) };
                 }
             }
         }
         let s = resolve(stack, a);
         let mut kept = self.0.borrow_mut();
         kept[slot][1] = kept[slot][0];
-        kept[slot][0] = (key.0, key.1, s.y, s.kind);
+        kept[slot][0] = (key.0, key.1, s.y, s.kerb, s.kind);
         s
     }
 }

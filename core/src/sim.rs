@@ -645,7 +645,7 @@ impl Sim {
             let p = &mut self.player;
             p.x = c.x;
             p.z = c.z;
-            p.y = c.footing().y;
+            p.y = c.y();
             p.vx = c.vx;
             p.vz = c.vz;
             p.heading = c.h;
@@ -656,7 +656,7 @@ impl Sim {
     /// The ragdolls, his and theirs, and the townspeople and police.
     fn step_people(&mut self, dt: f32) {
         self.scream_cd -= dt;
-        let snaps: Vec<CarSnap> = self.cars.iter().map(|c| CarSnap { x: c.x, z: c.z, sh: c.h.sin(), ch: c.h.cos(), off: c.off, rad: c.rad, vx: c.vx, vz: c.vz, top: c.footing().y + 0.34 + c.kind.spec().h + 0.5 }).collect();
+        let snaps: Vec<CarSnap> = self.cars.iter().map(|c| CarSnap { x: c.x, z: c.z, sh: c.h.sin(), ch: c.h.cos(), off: c.off, rad: c.rad, vx: c.vx, vz: c.vz, top: c.y() + 0.34 + c.kind.spec().h + 0.5 }).collect();
         if let Some(mut rd) = self.player.rag.take() {
             rd.step(&self.world, &snaps, dt);
             let hp = rd.hips();
