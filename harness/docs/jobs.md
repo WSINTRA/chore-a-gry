@@ -6,7 +6,7 @@
 
 | Command | Meaning |
 | --- | --- |
-| `job start <kind> [seed]` | start a job from where the player stands, whatever their name is worth. Kinds: `chippy scrap lift hay tarmac boot moor fetch gry stall match fair` (the last three are tied to places: market day on Skelby Market Place, a match-day fare to Beck Lane, a cob driven from Cob Close to the Fair Field). The seed picks the destinations |
+| `job start <kind> [seed]` | start a job from where the player stands, whatever their name is worth. Kinds: `chippy scrap lift hay tarmac boot moor fetch gry stall match fair labour` (the last four are tied to places: market day on Skelby Market Place, a match-day fare to Beck Lane, a cob driven from Cob Close to the Fair Field, and a day's labouring on the building site, `core/src/jobs/labour.rs`: on one of the site's dumpers (the one he is on, the nearest standing free, or one stood on the road for him), blocks loaded on Meadow Way by the compound and run to three plots in any order against the clock; a knock shakes the `Load`, the skip tipped with the load aboard loses the job, and if the dumper is wrecked with the load on the plots left are reached on foot. It is the one job on the board at the site office, `job board duck pond`; scenario `job-labour`). The seed picks the destinations |
 | `job goto` | put the player (and the vehicle they are in) on the nearest target still to do; beside it when the target is a vehicle to get into or a spot to walk to |
 | `job cancel` | drop the current job |
 | `job board [camp\|<name>]` | stand at the nearest work board, the wagon's, or the board of a named place (`job board drovers`) |

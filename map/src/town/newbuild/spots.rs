@@ -1,7 +1,7 @@
 //! Where the game's own things stand on the building site (`super`): the workmen and the sales
 //! negotiator, the night watchman's round and the lights he sees by, the stripped ground the
-//! lads ride on when the site is shut, and the things worth nicking and the pallets that are
-//! not. Plain points of the map worked out from the plan
+//! lads ride on when the site is shut, the things worth nicking and the pallets that are not,
+//! and the work board at the site office with the places its job sends a dumper. Plain points of the map worked out from the plan
 //! (`site`) and the furniture's frames (`yard`), for the simulation (`chore_core`'s `site.rs`),
 //! which keeps no place of the site itself. Re-exported from `town`.
 use super::*;
@@ -195,4 +195,34 @@ pub fn pallets() -> Vec<[f32; 2]> {
         }
     }
     v
+}
+
+/// A point in the site's own road beside a place: in the lane on that place's side of it.
+fn lane_by(n: &Net, p: P) -> Option<P> {
+    let h = n.nearest_where(p[0], p[1], 60.0, |_, e| e.unadopted)?;
+    let ed = &n.edges[h.edge as usize];
+    let c = ed.at(h.s).0;
+    Some(add(c, mul(unit(sub(p, c)), ed.class.half() * 0.45)))
+}
+
+/// The work board at the site office: where he stands to read it (in the lane before the
+/// office, beside its lobby) and the way from there to the board, on the office's wall.
+pub fn board() -> Option<([f32; 2], [f32; 2])> {
+    let s = site()?;
+    let cf = yard::compound_frame(s);
+    let (at, to) = (pt(&cf, 38.2, 11.25), pt(&cf, 38.2, 10.25));
+    Some((at, unit(sub(to, at))))
+}
+
+/// Where a dumper is loaded for the plots: in the site's road, beside the compound.
+pub fn loading() -> Option<[f32; 2]> {
+    let s = site()?;
+    lane_by(roads::net(), pt(&yard::compound_frame(s), 20.9, 26.0))
+}
+
+/// Where blocks are wanted: in the road in front of each plot whose walls are going up or
+/// about to (footings to a shell), the nearest the gate first.
+pub fn drops() -> Vec<[f32; 2]> {
+    let Some(s) = site() else { return vec![] };
+    going_up(s).into_iter().filter(|p| p.stage <= Stage::Shell).filter_map(|p| lane_by(roads::net(), p.o)).collect()
 }

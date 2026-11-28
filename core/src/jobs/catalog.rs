@@ -36,9 +36,13 @@ pub enum JobKind {
     /// STORY HOOK: a stage of a story scene (`story::Director`): one place to reach, unpaid,
     /// never offered on a board (not in `KINDS`).
     Story,
+    /// A day's labouring on the building site: blocks by dumper from the compound to three
+    /// plots against the clock, without tipping the load (`labour.rs`). Last, so that nothing
+    /// renumbers.
+    Labour,
 }
 
-pub const KINDS: [JobKind; 12] = [JobKind::Chippy, JobKind::Scrap, JobKind::Lift, JobKind::Hay, JobKind::Tarmac, JobKind::Boot, JobKind::Moor, JobKind::Fetch, JobKind::Gry, JobKind::Stall, JobKind::Match, JobKind::Fair];
+pub const KINDS: [JobKind; 13] = [JobKind::Chippy, JobKind::Scrap, JobKind::Lift, JobKind::Hay, JobKind::Tarmac, JobKind::Boot, JobKind::Moor, JobKind::Fetch, JobKind::Gry, JobKind::Stall, JobKind::Match, JobKind::Fair, JobKind::Labour];
 
 impl JobKind {
     pub fn key(self) -> &'static str {
@@ -56,6 +60,7 @@ impl JobKind {
             JobKind::Match => "match",
             JobKind::Fair => "fair",
             JobKind::Story => "story",
+            JobKind::Labour => "labour",
         }
     }
     pub fn from_key(s: &str) -> Option<JobKind> {
@@ -76,6 +81,7 @@ impl JobKind {
             JobKind::Match => "Match day",
             JobKind::Fair => "To the fair",
             JobKind::Story => "Story",
+            JobKind::Labour => "A day's labouring, cash in hand",
         }
     }
     pub(crate) fn min_tier(self) -> usize {
@@ -83,7 +89,7 @@ impl JobKind {
             JobKind::Chippy | JobKind::Scrap | JobKind::Lift | JobKind::Hay | JobKind::Gry | JobKind::Stall | JobKind::Match => 0,
             JobKind::Tarmac | JobKind::Boot | JobKind::Fair => 1,
             JobKind::Moor | JobKind::Fetch => 2,
-            JobKind::Story => 0,
+            JobKind::Story | JobKind::Labour => 0,
         }
     }
     pub(super) fn needs_van(self) -> bool {
@@ -313,6 +319,8 @@ pub struct Board {
     pub(crate) kind: Option<plan::Kind>,
     /// The place's name.
     pub(crate) name: String,
+    /// The building site's, at its office (`labour.rs`): nobody's name is on it.
+    pub(crate) site: bool,
 }
 
 impl Board {
@@ -346,24 +354,25 @@ pub(super) fn place_board(k: usize) -> Option<Board> {
             _ => (0.0, -30.7),
         };
         let p = spots::local(pl, lx, lz);
-        return Some(Board { x: p[0], z: p[1], camp: false, face: (-pl.face[0], -pl.face[1]), kind: Some(kind), name: pl.name.clone() });
+        return Some(Board { x: p[0], z: p[1], camp: false, face: (-pl.face[0], -pl.face[1]), kind: Some(kind), name: pl.name.clone(), site: false });
     }
     let sp = n.place_spot(k)?;
     let c = n.edges[sp.e as usize].class;
     let o = (c.corridor() - 1.0).max(c.half() + c.verge().max(1.8) - 0.4);
     let p = n.out(sp, o);
     let f = roads::unit(roads::sub(n.out(sp, o + 1.0), p));
-    Some(Board { x: p[0], z: p[1], camp: false, face: (f[0], f[1]), kind: Some(kind), name: pl.name.clone() })
+    Some(Board { x: p[0], z: p[1], camp: false, face: (f[0], f[1]), kind: Some(kind), name: pl.name.clone(), site: false })
 }
 
 /// Every work board in the town: the wagon's first, then one at each named place that posts
 /// work (the Post Office, the pubs, the chippy, the market, the shops, the scrapyard, the bus
-/// station, the amusements, the fair).
+/// station, the amusements, the fair), and last the building site's, at its office.
 pub fn boards() -> &'static Vec<Board> {
     static B: std::sync::OnceLock<Vec<Board>> = std::sync::OnceLock::new();
     B.get_or_init(|| {
-        let mut v = vec![Board { x: CAMP_BOARD.0, z: CAMP_BOARD.1, camp: true, face: (0.0, 1.0), kind: None, name: "The Green".into() }];
+        let mut v = vec![Board { x: CAMP_BOARD.0, z: CAMP_BOARD.1, camp: true, face: (0.0, 1.0), kind: None, name: "The Green".into(), site: false }];
         v.extend((0..net().layout.places.len()).filter_map(place_board));
+        v.extend(super::labour::site_board());
         v
     })
 }
@@ -636,6 +645,7 @@ pub(crate) fn build_job(kind: JobKind, seed: u32, origin: (f32, f32), tier: usiz
         JobKind::Gry => job_gry(&mut j, origin, seed, tier, bonus),
         // story stages are made by `Sim::job_story`, never from a board
         JobKind::Story => None,
+        JobKind::Labour => super::labour::job_labour(&mut j, origin, seed, tier, bonus),
     };
     made.map(|()| j)
 }
@@ -1016,16 +1026,20 @@ fn job_gry(j: &mut Job, origin: (f32, f32), seed: u32, _tier: usize, bonus: f32)
 }
 
 
-/// The kinds of work a board hands out, by what sort of place it is at.
-pub(super) fn board_kinds(b: usize, done: u32) -> [JobKind; 3] {
+/// The kinds of work a board hands out, by what sort of place it is at: three, but for the
+/// building site's, which has its own and no other.
+pub(super) fn board_kinds(b: usize, done: u32) -> Vec<JobKind> {
     use JobKind::*;
     let board = &boards()[b];
+    if board.site {
+        return vec![Labour];
+    }
     if board.camp {
         // every third job at the wagon, the cob has gone missing
-        return if done % 3 == 2 { [Hay, Scrap, Gry] } else { [Hay, Scrap, Moor] };
+        return if done % 3 == 2 { vec![Hay, Scrap, Gry] } else { vec![Hay, Scrap, Moor] };
     }
     use plan::Kind as K;
-    match board.kind {
+    let three = match board.kind {
         Some(K::PostOffice) => [Lift, Fetch, Boot],
         Some(K::Pub) => [Match, Fetch, Tarmac],
         Some(K::Market) => [Stall, Boot, Chippy],
@@ -1034,5 +1048,6 @@ pub(super) fn board_kinds(b: usize, done: u32) -> [JobKind; 3] {
         Some(K::BusStation) => [Lift, Match, Chippy],
         Some(K::Fair) => [Hay, Fair, Moor],
         _ => [Chippy, Lift, Boot],
-    }
+    };
+    three.to_vec()
 }

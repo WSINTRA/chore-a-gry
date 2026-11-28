@@ -511,7 +511,16 @@ NB12 and NB13 come last. Sizes are an agent's working hours.
   Fixed when a scenario picks up a cylinder at night, the snapshot shows it carried and the heat
   up, and the weigh-in pays.
 
-- [ ] **NB11 A job on the board (about 5 h).**
+- [x] **NB11 A job on the board (about 5 h).** Done 11-28: `core/src/jobs/labour.rs`
+  (`harness/docs/jobs.md`, scenario `job-labour`). A board on the site office's wall
+  (`town::site_spots::board`, the last of `jobs::boards`, nobody's name on it) with the one
+  job, `JobKind::Labour`: up on a site dumper (the one he is on, the nearest free, or one stood
+  on the road), loaded on Meadow Way by the compound, three plots in any order against the
+  clock; knocks shake the `Load`, the skip tipped with the load aboard loses it, and with the
+  dumper wrecked the plots left are reached on foot. Paid by the state of the load. Left out:
+  nothing is docked "for the risk" (no job's pay goes through the prejudice system as it
+  stands, and none was invented: the author's to decide); the tarmac load to the show home's
+  drive; no blocks are drawn in the skip; the board is up at any hour.
   - A work board at the site office (add the kind to the boards' list, `jobs::boards`) with a new
     `JobKind::Labour`: "A day's labouring, cash in hand". Shift blocks by dumper from the
     compound to three plots against the clock without tipping the load. On foot after a crash.
