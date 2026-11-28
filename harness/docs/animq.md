@@ -12,6 +12,7 @@ by the whole table against a baseline, not by one score. Part of the harness's r
 
     cd harness
     node anim-quality.mjs                       # the whole suite, about 8 minutes -> out/animq/run/
+    node anim-quality.mjs --from out/animq/run  # measure a run's kept frames (--frames) again, without the game
     node anim-quality.mjs --batch locomotion    # one batch (--list names them); --only run,sprint: some movements
     node anim-quality.mjs --name fix --against animq/baselines/93a66e1.json
     node anim-quality.mjs --compare animq/baselines/93a66e1.json out/animq/fix/results.json
@@ -21,7 +22,10 @@ by the whole table against a baseline, not by one score. Part of the harness's r
 
 It needs a build (`node hw.mjs build`). It plays every movement on the real game under
 `?auto=test` (1/60 s a frame whatever the machine's load: the measures are of poses, so a busy
-machine changes nothing), on the low quality setting with the frame rate uncapped. Output:
+machine changes nothing), on the low quality setting with the frame rate uncapped. Because the
+fixed step hides what uneven frames do (it hid a figure drawn metres behind the simulation),
+the run and the sprint are also played with the game's step changed under them: dropped
+frames, ragged frame times, and 30 frames a second. Output:
 `out/animq/<name>/results.json` (every measure and check of every movement, and eight poses of
 each for a diagram), `table.md` (the per-movement table and every check outside its band),
 `compare.md` with `--against`; `--frames` keeps every frame in `frames/<movement>.json`. The
@@ -73,9 +77,11 @@ failed.
 ## Baselines
 
 `animq/baselines/93a66e1.json` is the build before the animation merges of 2026-11-27 (blend
-facility, bedtime), `main.json` the main it was taken beside; `reference.json` is the run new
-runs are compared with by default (`--against`): a copy of `93a66e1.json` until the tasks that
-put right what those merges cost (AN1 to AN3) have landed, then the main of the day. To take one: `node anim-quality.mjs --name x
+facility, bedtime), `0cf9068.json` the build with them (kept as the warning: the same overall
+score, the figure drawn up to 17.8 m from where he was), `main.json` main after the feel fix
+(463b768); each is that build with the probe added. `reference.json` is the run new runs are
+compared with by default (`--against`): a copy of `93a66e1.json` for now, so that the "do no
+harm" checks are against the build before; when a task lands, the main of that day. To take one: `node anim-quality.mjs --name x
 --save animq/baselines/x.json` on that build. A task in `harness/tasks/animation.md` is done
 when its own measure is in its band **and** `--compare` against the reference shows nothing
 else worse ("do no harm").

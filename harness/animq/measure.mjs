@@ -109,8 +109,11 @@ function feetDown(D) {
     for (const s of SIDES) {
       let on = D.soles[i][s].low < CONTACT
       if (on && speed > 0.3) {
+        // (by the frame before or the frame after, whichever has it going back: so that the
+        // first and last frames of a stance, next to a swing, are still the stance's)
         const dir = mul(v, 1 / speed)
-        const rel = (dot(sub(D.fr[b].P[`ankle_${s}`], D.fr[b].P.pelvis), dir) - dot(sub(D.fr[a].P[`ankle_${s}`], D.fr[a].P.pelvis), dir)) / span
+        const along = (k) => dot(sub(D.fr[k].P[`ankle_${s}`], D.fr[k].P.pelvis), dir)
+        const rel = Math.min(i > a ? (along(i) - along(a)) / D.dt : Infinity, b > i ? (along(b) - along(i)) / D.dt : Infinity)
         on = rel < 0.15 * speed + 0.1
       }
       down[s].push(on)
