@@ -400,11 +400,14 @@ parallel with the other ∥ tasks of its batch (separate files).
     the rescue; 11 more are now `pub(crate)`, what the providers are made from);
   - cycles of modules 4 → 3: `docks/roads/town/world` is gone and no new one made
     (`modgraph.py`); mutual pairs 41 → 39 (`town`↔`world`, `roads`↔`world` gone); upward edges
-    19 → 18 (`world` → `town` gone; `layers.py`, with `footing` its own layer over the builders);
+    19 → 18 (`world` → `town` gone; `layers.py`, with `footing` its own layer over the builders).
+    (Measured before main's eggs and farm vehicles were merged in: with them the large cycle is
+    28, `render` and `beasts` drawn into it by `eggs` → `render`, the pairs 42, the upward edges
+    19; none of that is the map's.)
   - `world` asks `town` nothing: the pier's numbers are `places/pier.rs`'s, the spire's keep is
     a `Keep` its tile holds (`Cell::keeps`), `PAVE_Y` is `roads`';
-  - the core asks `footing::at` in 160 places; `ground_y` in the core 208 → 112 (tests, effects
-    and comparisons against the bare land);
+  - the core asks `footing::at` in 164 places (22 of them a vehicle's own, `Car::footing`);
+    `ground_y` in the core 211 → 113 (tests, effects and comparisons against the bare land);
   - no golden moved; the answers are the old functions' to the bit at 33 million points
     (`footing::tests::every_asker_stands_where_the_surfaces_put_him_densely`, kept as the guard);
   - one bug fixed by it: on foot on a bridge the player stands on the deck.

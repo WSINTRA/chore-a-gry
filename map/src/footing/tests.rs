@@ -391,6 +391,54 @@ fn the_climber_stands_on_a_bridges_deck() {
     assert!(bridges >= 2, "the bypass's bridges over Langrigg Road and the railway");
 }
 
+/// Where the askers part: over the tiles with a road in them, how often and how far two askers
+/// stand at different heights at the same point, by what feet are on there. Prints only
+/// (`-- --ignored --nocapture`): these are the differences the simulation lives with (people
+/// simulated on the land and drawn on the roads' tops, a parked tyre on a kerb a moving wheel
+/// presses flat), to look at before making two askers one.
+#[test]
+#[ignore]
+fn how_the_askers_differ() {
+    let n = crate::roads::net();
+    let (x0, z0, x1, z1) = n.nodes.iter().fold((f32::MAX, f32::MAX, f32::MIN, f32::MIN), |b, nd| (b.0.min(nd.x), b.1.min(nd.z), b.2.max(nd.x), b.3.max(nd.z)));
+    let (c0, c1) = (cell_of(x0 - CELL, z0 - CELL), cell_of(x1.max(crate::town::PIER_END) + CELL, z1 + CELL));
+    const PAIRS: [&str; 5] = ["feet over walker", "body over walker", "wheel over walker", "wheel over feet", "parked over wheel"];
+    // by (pair, kind): points, points more than a centimetre apart, the most below, the most above, where
+    let mut seen: std::collections::BTreeMap<(usize, String), (usize, usize, f32, f32, (f32, f32))> = Default::default();
+    for cj in c0.1..=c1.1 {
+        for ci in c0.0..=c1.0 {
+            let (tx, tz) = (road_x(ci), road_z(cj));
+            if n.edges_in(tx, tz, tx + CELL, tz + CELL).is_empty() {
+                continue;
+            }
+            ground::cache(ci, cj);
+            for b in 0..27 {
+                for a in 0..27 {
+                    let j = |s: u32| (hash(ci * 131 + a, cj * 137 + b, s) % 1000) as f32 / 1000.0;
+                    let (x, z) = (tx + (a as f32 + j(1)) * 2.96, tz + (b as f32 + j(2)) * 2.96);
+                    let y = |who: Asker<'static>| at(x, z, who, Hint::NONE);
+                    let (walker, feet, body, wheel, parked) = (y(Asker::Walker).y, y(Asker::Feet), y(Asker::Body).y, y(Asker::Wheel).y, y(Asker::Parked).y);
+                    for (k, d) in [feet.y - walker, body - walker, wheel - walker, wheel - feet.y, parked - wheel].into_iter().enumerate() {
+                        let e = seen.entry((k, format!("{:?}", feet.kind))).or_insert((0, 0, 0.0, 0.0, (x, z)));
+                        e.0 += 1;
+                        e.1 += usize::from(d.abs() > 0.01);
+                        if d < e.2 || d > e.3 {
+                            e.4 = (x, z);
+                        }
+                        (e.2, e.3) = (e.2.min(d), e.3.max(d));
+                    }
+                }
+            }
+            ground::uncache(ci, cj);
+        }
+    }
+    for ((k, kind), (points, apart, lo, hi, at)) in &seen {
+        if *apart > 0 {
+            println!("  {:<18} on {:<12} {:>8} of {:>8} points apart, from {:+.3} to {:+.3} m (the furthest at {:.1}, {:.1})", PAIRS[*k], kind, apart, points, lo, hi, at.0, at.1);
+        }
+    }
+}
+
 /// What a query costs, per asker, and what a frame's worth costs:
 /// `cargo test -p chore_map --release footing::tests::what_a_footing_costs -- --ignored --nocapture`.
 /// Each row's columns are timed turn about, and the least of twelve turns is given.

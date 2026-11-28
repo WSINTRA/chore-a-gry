@@ -206,7 +206,7 @@ the greens (`crowd::spots`).
 
   | `Asker` | who | stands on, the topmost first |
   | --- | --- | --- |
-  | `Walker`, `Camera` | a townsperson, an animal or a thing put down where the simulation has it; the camera | the land |
+  | `Walker`, `Camera` | a townsperson, an animal or a thing put down where the simulation has it; the camera | the land (a walker said to be on the upper level, `Hint::on`: a bridge's deck, the player beside the vehicle he gets out of up there) |
   | `Feet` | whoever is drawn, what people push or drop | the Front as drawn (promenade, sands, pier); the roads' tops (`town::graph::road_top`); a site's paving and raised surfaces (`roads::sites`); the land |
   | `Body` | a ragdoll, the player set down (`tp`) | a turn of the spire's stair if set down from a height; the pier's deck; the land |
   | `Climber(&World)` | the player on foot | the tops of solid boxes he can reach (`World::top_under`: a wall, a roof, the station's platform); the spire's stair; a bridge's deck; the pier's deck; the land |
@@ -227,12 +227,13 @@ the greens (`crowd::spots`).
   where the ground was graded (`ground::graded`): where two roads are laid one over the other
   far apart (the bypass's slip roads, the lanes beside South Road) that keeps it on a smooth
   way between them. On foot on a bridge the player stands on its deck (he was dropped through
-  it to the road below: test `he_gets_out_on_a_bridge_and_stands_on_its_deck`).
+  it to the road below: test `he_gets_out_on_a_bridge_and_stands_on_its_deck`). A vehicle's own
+  footing, at its middle on its level, is `Car::footing`.
   Tests: `footing::tests::every_asker_stands_where_the_surfaces_put_him` (every asker, sampled
   over every tile the roads reach and closely on the pier, the spire, the bridges and the
   raised sites, against each answer written out the long way; `..._densely` a metre apart,
   ignored, some minutes; `what_a_footing_costs`, ignored, the cost of a query and of a frame's
-  worth); and the surfaces against what is drawn: `feet_stand_on_the_roads_as_they_are_drawn`
+  worth; `how_the_askers_differ`, ignored, prints where two askers stand at different heights); and the surfaces against what is drawn: `feet_stand_on_the_roads_as_they_are_drawn`
   (feet and wheels, against the triangles drawn), `wheels_stand_on_the_roads_as_they_are_drawn`
   (every road driven along both ways on five lines every half metre, over every level
   crossing, bridge, viaduct and culvert: no step, no lean, the height drawn; it lists the places

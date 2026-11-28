@@ -230,6 +230,7 @@ fn stack(who: Asker, hint: Hint) -> &'static [Provider] {
     match who {
         Asker::Walker if hint.level == Level::Upper => &[DECKS, LAND],
         Asker::Walker | Asker::Camera => &[LAND],
+        Asker::Body if hint.y == f32::NEG_INFINITY => &[PIER, LAND],
         Asker::Body => &[STAIRS, PIER, LAND],
         Asker::Feet => &[FEET_KEPT],
         Asker::Climber(_) => &[TOPS, STAIRS, DECKS, PIER, LAND],
