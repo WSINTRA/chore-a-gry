@@ -2,7 +2,8 @@
 // The game on phones and tablets, emulated (Playwright's device emulation in Chromium: the screen,
 // the pixel ratio, touch and the user agent), and on a desktop for comparison: the title screen,
 // the HUD in play, a conversation's choices, a work board, the pause menu, the full-screen button
-// on and off, and the turn-sideways screen, with checks (executor-wasm/mobile.js;
+// on and off, full screen by a tap on PLAY and by the "Tap for full screen" prompt after the pad
+// started the game (which must not ask for it), and the turn-sideways screen, with checks (executor-wasm/mobile.js;
 // harness/docs/mobile.md; scenario `mobile` checks the same at 915x412 under hw.mjs).
 //
 //   node phones.mjs [--only pixel7,desktop] -> out/phones/<device>/NN-<label>.png, report.json,
@@ -121,6 +122,85 @@ for (const [name, opts, what, init] of DEVICES) {
     check('pad: up from PLAY reaches the full-screen button', focus === 'fsmenu', focus)
     await shot(page, 'title-pad-focus')
     await ctx.close()
+  }
+
+  // ---- full screen where the player may hold only a controller (a phone or tablet with the
+  // Fullscreen API): a tap on PLAY carries it; the pad's A cannot and must not ask, but raises
+  // the prompt, whose tap does it; left by the browser's own way, the prompt comes back; a
+  // refusal is said on it and in the debug info
+  if (handheld && init !== NO_FULLSCREEN && !portraitDevice) {
+    // every call of requestFullscreen, and whether it was on the root element
+    const SPY = () => {
+      window.__fsCalls = []
+      const real = Element.prototype.requestFullscreen
+      Element.prototype.requestFullscreen = function (...a) { window.__fsCalls.push(this === document.documentElement ? 'root' : this.id || this.tagName); return window.__fsRefuse ? Promise.reject(new TypeError(window.__fsRefuse)) : real.apply(this, a) }
+    }
+    const ready = (page) => page.waitForFunction(() => /^(CLICK TO )?PLAY$/.test(document.getElementById('go').textContent), null, { timeout: 240000 })
+    const inPlay = (page) => page.waitForFunction(() => document.getElementById('menu').style.display === 'none', null, { timeout: 60000 })
+    const ms = (page) => page.evaluate(() => ({ ...window.__mobile.state(), calls: window.__fsCalls.join(','), root: document.fullscreenElement === document.documentElement, text: document.getElementById('fsask').innerText.replace(/\s+/g, ' ').trim() }))
+    const size = (page, sel) => page.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)] }, sel)
+    {
+      const { ctx, page } = await open('')
+      await ctx.addInitScript(SPY)
+      await page.reload()
+      await ready(page)
+      const t = await ms(page)
+      check('the title, not full screen: the prompt is offered, nothing asked yet', t.fs_ask && t.calls === '' && /Tap for full screen/.test(t.text), JSON.stringify({ ask: t.fs_ask, calls: t.calls, text: t.text }))
+      await shot(page, 'title-prompt')
+      await page.tap('#go', { force: true })
+      await inPlay(page)
+      await page.waitForTimeout(500)
+      const p = await ms(page)
+      check('PLAY tapped: full screen by that tap, on the root element, no prompt left', p.calls === 'root' && p.root && p.fs_on && !p.fs_ask && p.fs_last === 'play:ok', JSON.stringify({ calls: p.calls, root: p.root, on: p.fs_on, ask: p.fs_ask, last: p.fs_last, orient: p.fs_orient }))
+      await ctx.close()
+    }
+    {
+      const { ctx, page } = await open('')
+      await ctx.addInitScript(SPY)
+      await page.reload()
+      await ready(page)
+      await page.evaluate(() => window.hwTest.pad('connect'))
+      await page.evaluate(() => window.hwTest.pad('tap', 'a'))
+      await inPlay(page)
+      await page.waitForTimeout(500)
+      const a = await ms(page)
+      check('the pad’s A starts the game and does not ask for full screen', a.calls === '' && !a.fs_on && a.pad_note === false, JSON.stringify({ calls: a.calls, on: a.fs_on }))
+      const big = await size(page, '#fsask .go')
+      check('and the prompt is up in play: large, on nothing, why it is there', a.fs_ask && a.fs_ask_why === 'pad' && a.fs_ask_overlap === 'none' && big[0] >= 200 && big[1] >= 56 && /Tap for full screen/.test(a.text), JSON.stringify({ ask: a.fs_ask, why: a.fs_ask_why, overlap: a.fs_ask_overlap, size: big, text: a.text }))
+      await shot(page, 'play-prompt')
+      await page.waitForTimeout(4000)
+      check('it stays (no fading)', (await ms(page)).fs_ask)
+      // the browser refuses: said on the prompt and in the debug info, and it stays
+      await page.evaluate(() => { window.__fsRefuse = 'Permissions check failed' })
+      await page.tap('#fsask .go')
+      await page.waitForTimeout(400)
+      const r = await ms(page)
+      const dbg = await page.evaluate(() => window.__beta.debugText())
+      check('a refusal is shown on the prompt and recorded for Copy debug info', r.fs_ask && r.fs_ask_why === 'refused' && /refused: TypeError: Permissions check failed/.test(r.text) && /last by prompt: refused/.test(dbg) && /last refused: TypeError: Permissions check failed/.test(dbg), JSON.stringify({ why: r.fs_ask_why, text: r.text, dbg: (dbg.match(/Full screen asked.*/) || [''])[0] }))
+      await shot(page, 'play-prompt-refused')
+      fs.writeFileSync(path.join(dir, 'debug-refused.txt'), dbg)
+      // one tap on it: full screen, the root element, the prompt gone
+      await page.evaluate(() => { window.__fsRefuse = ''; window.__fsCalls = [] })
+      await page.tap('#fsask .go')
+      await page.waitForTimeout(700)
+      const b = await ms(page)
+      check('a tap on the prompt: full screen, on the root element, the prompt gone', b.calls === 'root' && b.root && b.fs_on && !b.fs_ask && b.fs_last === 'prompt:ok', JSON.stringify({ calls: b.calls, root: b.root, ask: b.fs_ask, last: b.fs_last }))
+      // left by the browser's own way (Back, a notification): offered again, once
+      await page.evaluate(() => document.exitFullscreen())
+      await page.waitForTimeout(700)
+      const l = await ms(page)
+      check('full screen left by the browser: the prompt again', !l.fs_on && l.fs_ask && l.fs_ask_why === 'left', JSON.stringify({ on: l.fs_on, ask: l.fs_ask, why: l.fs_ask_why }))
+      await page.tap('#fsask .no')
+      await page.waitForTimeout(300)
+      check('dismissed: gone, and the game plays on', !(await ms(page)).fs_ask)
+      // the pause menu offers it again
+      await page.evaluate(() => window.hwTest.pad('tap', 'start'))
+      await page.waitForTimeout(500)
+      const m = await ms(page)
+      check('the pause menu offers it again', m.fs_ask && m.menu_open !== false, JSON.stringify({ ask: m.fs_ask }))
+      await shot(page, 'pause-prompt')
+      await ctx.close()
+    }
   }
 
   // ---- in play (the harness's game: held still, the HUD's layout demo)

@@ -10,7 +10,7 @@ export const HARNESS = path.resolve(path.dirname(fileURLToPath(import.meta.url))
 export const ROOT = path.resolve(HARNESS, '..')
 export const WEB = path.join(ROOT, 'executor-wasm')
 
-export const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.registry': 'application/json', '.hwm': 'application/octet-stream', '.ktx2': 'image/ktx2', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.flac': 'audio/flac' }
+export const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.registry': 'application/json', '.hwm': 'application/octet-stream', '.ktx2': 'image/ktx2', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.flac': 'audio/flac' }
 
 // the tracks under <web>/music (assets/music is not in the repository), as the radio asks for them
 function musicList(web) {

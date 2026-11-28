@@ -18,6 +18,14 @@
 //   to add the game to the home screen. On a desktop with the pointer locked, going full screen
 //   (or back) by the key keeps the game running: the lock is asked for again if the browser
 //   dropped it, and only if that fails does the pause menu come up.
+// - Full screen on a phone or tablet, where the player may hold only a controller: a browser goes
+//   full screen (and locks the orientation) only from a real touch, click or key, never from a
+//   pad's button. So a tap on PLAY or RESUME carries it (`playTap`, the same gesture), and where
+//   the pad started the game instead, or full screen was left (Back, a notification) or refused,
+//   a large "Tap for full screen" prompt (`#fsask`) stays up until it is tapped or dismissed: in
+//   the middle of the screen in play, by the corner button on the title screen and the pause
+//   menu. What the browser said when it refused is on the prompt and in the debug info. Opened
+//   from the home screen (manifest.json: `display: fullscreen`), none of it is needed.
 // - Landscape only: in play on a phone or tablet held upright, a "Turn your phone sideways"
 //   screen covers the game and holds it (`hw.active`) until it is turned. The title, the menus and
 //   the credits may be read upright.
@@ -78,45 +86,105 @@ const mode = () => (api.can() ? 'api' : device.ios && !standalone() ? 'ios' : 'n
 
 const fs = {
   // the last request and what came of it; the screen's orientation lock ('', 'locked', 'refused', 'none')
-  asked: 0, keepLock: false, failed: '', orient: '', toggles: 0,
+  asked: 0, keepLock: false, failed: '', orient: '', orientWhy: '', toggles: 0,
+  // times requestFullscreen was called, what asked last ('button', 'key', 'pad', 'play', 'prompt')
+  // and what came of it ('ok', 'refused', 'left'); when we last left it ourselves; whether the
+  // player turned it down (left it by the button, or dismissed the prompt: PLAY no longer carries it)
+  requests: 0, lastHow: '', lastResult: '', ours: -1e9, declined: false,
+  // what the browser's user activation was as the pad started the game (the debug info)
+  padStart: '',
   // in play: awake (shown) until `until` (performance.now ms)
   until: 0, quietSince: 0,
 }
 const ICON_OPEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9V3.5H9M15 3.5h5.5V9M20.5 15v5.5H15M9 20.5H3.5V15"/></svg>'
 const ICON_SHUT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5V9H3.5M20.5 9H15V3.5M15 20.5V15h5.5M3.5 15H9v5.5"/></svg>'
 
+const why = (e) => (e && e.name ? e.name + ': ' : '') + String((e && e.message) || e)
 export async function toggleFullscreen(how = 'button') {
   const m = mode()
   if (m === 'ios') return note('iOS can’t put a web page full screen. In Safari, tap Share, then “Add to Home Screen”, and start the game from there: it opens on the whole screen.')
   if (m !== 'api') return
+  // a phone or tablet: a pad's button is not a gesture the browser takes, so it is not asked;
+  // the prompt says where to tap
+  if (how === 'pad' && handheld && !api.on()) { raise('pad'); note('The browser only goes full screen from a touch: tap “Tap for full screen”.'); return }
   fs.toggles++
   fs.failed = ''
+  fs.lastHow = how
   // the pointer locked (a desktop in play): a change of full screen may drop it; keep playing
   fs.keepLock = !!document.pointerLockElement
   fs.asked = performance.now()
   try {
-    if (api.on()) await api.exit()
-    else {
+    if (api.on()) {
+      fs.ours = performance.now()
+      // (left by the button: his choice, PLAY does not put it back)
+      if (how === 'button') fs.declined = true
+      await api.exit()
+      fs.lastResult = 'left'
+    } else {
+      // (called before anything is awaited: still inside the tap, click or key that asked)
+      fs.requests++
       await api.enter()
+      fs.lastResult = 'ok'
+      fs.declined = false
+      ask.play = false; ask.error = ''
       if (handheld) lockLandscape()
     }
   } catch (e) {
-    fs.failed = String((e && e.message) || e).slice(0, 160)
+    fs.failed = why(e).slice(0, 160)
+    fs.lastResult = 'refused'
     fs.keepLock = false
+    // a phone or tablet: the prompt says so, and stays to be tapped again
+    if (handheld) { ask.error = fs.failed; raise('refused') }
     // (a pad's button is not a gesture the browser takes: say what is)
-    if (how === 'pad') note('The browser only goes full screen from a tap, a click or a key: tap the button, or press Alt+Enter.')
+    else if (how === 'pad') note('The browser only goes full screen from a tap, a click or a key: tap the button, or press Alt+Enter.')
     else if (how !== 'test') note('The browser would not go full screen here.')
   }
   draw()
 }
+document.addEventListener('fullscreenerror', () => { if (!fs.failed) fs.failed = 'fullscreenerror (the browser gave no reason)' })
 
 // Android lets a full-screen page lock the screen's orientation; elsewhere it is refused (and the
 // turn-sideways screen does the job)
 function lockLandscape() {
   const o = screen.orientation
   if (!o || !o.lock) { fs.orient = 'none'; return }
-  o.lock('landscape').then(() => { fs.orient = 'locked' }, () => { fs.orient = 'refused' })
+  fs.orientWhy = ''
+  const no = (e) => { fs.orient = 'refused'; fs.orientWhy = why(e).slice(0, 120) }
+  try { o.lock('landscape').then(() => { fs.orient = 'locked' }, no) } catch (e) { no(e) }
 }
+
+// ---------------------------------------------------------------- "Tap for full screen"
+// in play: up (`play`) until tapped or dismissed, and why ('pad': the pad started the game; 'left':
+// full screen was left by the browser's own way; 'refused': the browser said no, `error`); on the
+// menus it is offered whenever the page is not full screen, unless dismissed there (`hideMenu`,
+// until the menu next comes up)
+const ask = { play: false, why: '', error: '', hideMenu: false, taps: 0, raised: 0, menuWas: false }
+function raise(reason) {
+  if (!ask.play) ask.raised++
+  ask.play = true
+  ask.why = reason
+  ask.hideMenu = false
+  draw()
+}
+// the user activation the browser has at this moment (Chromium's navigator.userActivation)
+const activation = () => { const u = navigator.userActivation; return u ? (u.isActive ? 'active' : u.hasBeenActive ? 'spent' : 'none') : 'unknown' }
+// main.js, on a click on the menu that plays or resumes, before anything else: a real tap on a
+// phone or tablet goes full screen (and locks landscape) by that same tap; the pad's A (a click
+// the page sent itself) cannot, so the prompt is raised for play
+export function playTap(e) {
+  if (!handheld || standalone() || mode() !== 'api' || api.on()) return
+  if (e && e.isTrusted) { if (!fs.declined) toggleFullscreen('play') } else { fs.padStart = activation(); if (!fs.declined) raise('pad') }
+}
+// 'api' (tap it for full screen), 'advice' (no full screen in this browser: tap for what to do) or ''
+function askMode() {
+  if (!handheld || standalone() || $('bpanel')) return ''
+  const m = mode()
+  if (m === 'none') return device.android && ctx.menuOpen() && !ask.hideMenu ? 'advice' : ''
+  if (m !== 'api' || api.on()) return ''
+  if (ctx.menuOpen()) return ask.hideMenu ? '' : 'api'
+  return ctx.started() && ask.play ? 'api' : ''
+}
+const HOME_ADVICE = 'This browser does not offer full screen to a web page. Open the browser’s menu, choose “Add to Home screen” (or “Install app”), and start the game from that icon: it opens on the whole screen.'
 
 // `keepPlaying()`: main.js asks, as the pointer is let go, whether that is a full-screen change
 // of ours (then the lock is asked for again, not the pause menu brought up)
@@ -139,6 +207,10 @@ function relock() {
 for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) {
   document.addEventListener(ev, () => {
     if (!api.on() && screen.orientation && screen.orientation.unlock) { try { screen.orientation.unlock() } catch (e) { /* not locked */ } fs.orient = '' }
+    // a phone or tablet in play: full screen left by the browser's own way (Back, a notification,
+    // the screen turned): offer it again, once (not when it was left by our button or key)
+    if (api.on()) { ask.play = false; ask.error = '' }
+    else if (handheld && ctx.started() && !fs.declined && performance.now() - fs.ours > 1500) raise('left')
     // (the browser's own way out, Esc or Back, frees the pointer too on a desktop: that is the
     // pause, as Esc always is; a change of ours keeps the game running)
     if (fs.keepLock && !document.pointerLockElement) relock()
@@ -157,7 +229,7 @@ addEventListener('keydown', (e) => {
 }, true)
 
 // ---------------------------------------------------------------- the buttons
-let menuBtn = null, playBtn = null, noteEl = null, rotateEl = null, padNote = null
+let menuBtn = null, playBtn = null, noteEl = null, rotateEl = null, padNote = null, askEl = null, askKey = ''
 function button(id, cls) {
   const b = document.createElement('button')
   b.type = 'button'; b.id = id; b.className = 'fsbtn ' + cls
@@ -177,6 +249,24 @@ function build() {
   playBtn = button('fsplay', 'fsp')
   const tr = $('tr')
   if (tr) tr.prepend(playBtn)
+  // "Tap for full screen": the prompt and its "not now"
+  askEl = document.createElement('div')
+  askEl.id = 'fsask'
+  askEl.setAttribute('role', 'group')
+  askEl.innerHTML = `<button type="button" class="go">${ICON_OPEN}<span><b></b><small></small></span></button><button type="button" class="no" aria-label="Not now" title="Not now">×</button>`
+  // (a click on the menu plays: not these)
+  askEl.querySelector('.go').addEventListener('click', (e) => {
+    e.stopPropagation()
+    ask.taps++
+    if (askMode() === 'advice') note(HOME_ADVICE)
+    else toggleFullscreen('prompt')
+  })
+  askEl.querySelector('.no').addEventListener('click', (e) => {
+    e.stopPropagation()
+    ask.play = false; ask.error = ''; ask.hideMenu = true; fs.declined = true
+    draw()
+  })
+  document.body.append(askEl)
   // the turn-sideways screen
   rotateEl = document.createElement('div')
   rotateEl.id = 'rotate'
@@ -229,6 +319,31 @@ function draw() {
     if (b.title !== label) { b.title = label; b.setAttribute('aria-label', label) }
     b.hidden = m === 'none'
   }
+  drawAsk()
+}
+// the prompt: shown or not, where (by the corner button on the menus, mid-screen in play) and
+// what it says
+function drawAsk() {
+  if (!askEl) return
+  const am = askMode(), menu = ctx.menuOpen()
+  const head = am === 'advice' ? 'No full screen here' : 'Tap for full screen'
+  const sub = am === 'advice' ? 'Tap for what to do'
+    : ask.error ? 'The browser refused: ' + ask.error + '. Tap again'
+    : menu ? ''
+    : ask.why === 'pad' ? 'The browser wants one touch: a controller button won’t do'
+    : ask.why === 'left' ? 'You left full screen' : ''
+  // (a letterboxed cut scene: at the very top, in the bar, clear of the scene's title and line)
+  const story = $('story'), cut = !menu && !!story && story.classList.contains('lb')
+  const key = [am, menu, cut, head, sub].join('|')
+  if (key === askKey) return
+  askKey = key
+  askEl.classList.toggle('on', !!am)
+  askEl.classList.toggle('menu', menu)
+  askEl.classList.toggle('cut', cut)
+  askEl.classList.toggle('bad', !!ask.error)
+  askEl.querySelector('b').textContent = head
+  const sm = askEl.querySelector('small')
+  sm.textContent = sub; sm.hidden = !sub
 }
 
 // ---------------------------------------------------------------- in play: the button fades
@@ -272,6 +387,10 @@ function tick() {
     const a = awake()
     if (playBtn.classList.contains('awake') !== a) playBtn.classList.toggle('awake', a)
   }
+  // the menu up again: the prompt is offered there again
+  const menuNow = ctx.menuOpen()
+  if (menuNow !== ask.menuWas) { ask.menuWas = menuNow; if (menuNow) ask.hideMenu = false }
+  drawAsk()
   if (padNote) {
     const has = [...pads].some((g) => g && g.connected)
     if (padNote.hidden !== has) padNote.hidden = has
@@ -298,14 +417,18 @@ export function state() {
     css_w: innerWidth, css_h: innerHeight,
     // device pixels drawn to a CSS pixel across
     render_scale: c && innerWidth ? +(c.width / innerWidth).toFixed(2) : 0,
-    fs_overlap: fsOverlap(),
+    fs_overlap: fsOverlap(playBtn),
+    // the "Tap for full screen" prompt: shown, why, the HUD boxes it sits on; calls of
+    // requestFullscreen and the last one's asker and outcome
+    fs_ask: !!askEl && askEl.classList.contains('on') && askEl.checkVisibility(), fs_ask_why: ask.error ? 'refused' : ask.play ? ask.why : '', fs_ask_overlap: fsOverlap(askEl, ['tr', 'bl', 'br', 'radio', 'sub', 'choices', 'prompt']),
+    fs_requests: fs.requests, fs_last: fs.lastHow ? fs.lastHow + ':' + fs.lastResult : '',
   }
 }
-// the HUD's boxes the in-play button sits on (whether it is faded or not), or "none"
-function fsOverlap() {
-  if (!playBtn || playBtn.hidden || !playBtn.checkVisibility({ visibilityProperty: true })) return 'none'
-  const a = playBtn.getBoundingClientRect()
-  const hit = ['job', 'sobj', 'toast', 'banner', 'search', 'work', 'sbook', 'stitle', 'perf'].filter((id) => {
+// the HUD's boxes the in-play button (or the prompt) sits on (whether it is faded or not), or "none"
+function fsOverlap(el, more = []) {
+  if (!el || el.hidden || !el.checkVisibility({ visibilityProperty: true })) return 'none'
+  const a = el.getBoundingClientRect()
+  const hit = ['job', 'sobj', 'toast', 'banner', 'search', 'work', 'sbook', 'stitle', 'perf', ...more].filter((id) => {
     const e = $(id)
     if (!e || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false
     const b = e.getBoundingClientRect()
@@ -313,6 +436,8 @@ function fsOverlap() {
   })
   return hit.length ? hit.join(',') : 'none'
 }
+// (for the emulated-phone checks on the page as a player opens it, where there is no snapshot)
+window.__mobile = { state }
 // what the debug info says of it (beta.js)
 export function debugLines() {
   const s = state()
@@ -320,6 +445,11 @@ export function debugLines() {
   const scale = s.canvas_w && s.css_w ? s.canvas_w / s.css_w : 0
   const L = [`Device: ${device.kind}${device.touch ? ', touch' : ''}${device.coarse ? ', coarse pointer' : ''}, screen ${screen.width}x${screen.height}, ${s.mobile_portrait ? 'portrait' : 'landscape'}`]
   L.push(`Render scale: ${s.render_auto ? `phone/tablet auto, at most ${s.render_auto} device pixels to a CSS pixel (${(s.render_auto / real).toFixed(2)} of the screen's ${real})` : params.get('dpr') ? `?dpr=${params.get('dpr')}` : 'the default'}; now ${scale ? scale.toFixed(2) : '?'} (canvas ${s.canvas_w}x${s.canvas_h}${scale && real ? `, ${(scale / real).toFixed(2)} of native` : ''})`)
-  L.push(`Full screen: ${s.fs_mode === 'api' ? (s.fs_on ? 'on' : 'off') : s.fs_mode === 'ios' ? 'not offered by iOS (Add to Home Screen)' : 'not available'}${s.fs_orient ? `, orientation lock ${s.fs_orient}` : ''}${s.fs_failed ? `, last refused: ${s.fs_failed}` : ''}`)
+  L.push(`Full screen: ${s.fs_mode === 'api' ? (s.fs_on ? 'on' : 'off') : s.fs_mode === 'ios' ? 'not offered by iOS (Add to Home Screen)' : 'not available'}${s.fs_orient ? `, orientation lock ${s.fs_orient}${fs.orientWhy ? ` (${fs.orientWhy})` : ''}` : ''}${s.fs_failed ? `, last refused: ${s.fs_failed}` : ''}`)
+  // why it is not full screen, if it is not: what the browser offers, who asked and what it said
+  const dm = ['fullscreen', 'standalone', 'minimal-ui'].find((m) => mq(`(display-mode: ${m})`)) || 'browser'
+  let top = true
+  try { top = window.top === window } catch (e) { top = false }
+  L.push(`Full screen asked: ${fs.requests} time${fs.requests === 1 ? '' : 's'}${fs.lastHow ? `, last by ${fs.lastHow}: ${fs.lastResult}` : ''}; fullscreenEnabled ${document.fullscreenEnabled === undefined ? 'missing' : document.fullscreenEnabled}${document.webkitFullscreenEnabled !== undefined ? `, webkit ${document.webkitFullscreenEnabled}` : ''}; display-mode ${dm}; ${top ? 'top frame' : 'inside a frame'}; prompt ${s.fs_ask ? `up${s.fs_ask_why ? ` (${s.fs_ask_why})` : ''}` : fs.declined ? 'dismissed' : 'down'}, raised ${ask.raised}, tapped ${ask.taps}${fs.padStart ? `; started from the pad (activation ${fs.padStart})` : ''}`)
   return L
 }

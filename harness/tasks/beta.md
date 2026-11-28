@@ -127,10 +127,23 @@ what a browser gives the game and what the game uses of it: `node harness/browse
   21:9; phones drawn at 1.3 device pixels to a CSS pixel (0.98 on low) and started on `low`; the
   no-controller note under PLAY; the "cannot run" page's advice for phones. Checked by scenario
   `mobile` and `node harness/phones.mjs` (emulated: Pixel 7 three ways, iPhone 15, a 21:9 phone,
-  iPad Mini, desktop). Still to do: the frame rate on the Pixel 7 (open it with `?perf=1`, which
-  puts the frame-time overlay up without a keyboard, play a minute, Copy debug info), whether Vanadium
-  grants `screen.orientation.lock` and full screen from the pad's A (it should not: tap it), and
-  touch controls (a later decision).
+  iPad Mini, desktop). The author's Pixel 7 run (2026-11-28, landscape, the pad only): all of it
+  worked but full screen, which never came. Cause, read from the page (no device here): nothing
+  asked for it. The pad's A is not a gesture a browser takes, the tap on PLAY did not ask, and
+  the only ways in were the 44 px corner button on the menu and a 38 px button in play that is
+  invisible until the screen is touched, wants a second tap within 3 s, and from the pad's A
+  only said so in a note that went after 7 s. Done: a tap on PLAY or RESUME goes full screen
+  and locks landscape by that tap; started from the pad, a large "Tap for full screen" prompt
+  stays in play until tapped or dismissed (and comes back once if full screen is left, and on
+  the pause menu); a refusal is on the prompt and in the debug info ("Full screen asked: ...");
+  `manifest.json` (`display: fullscreen`, landscape) for Install / Add to Home screen;
+  `phones.mjs` checks all of it with `requestFullscreen` spied on. Still to do: the author to
+  try it on the Pixel 7 (harness/docs/mobile.md, "On a phone or tablet held with a controller":
+  tap PLAY; or press A, then tap the prompt once; then Copy debug info if it is not full
+  screen), whether Vanadium grants `screen.orientation.lock` and honours the manifest from the
+  home screen, the frame rate on the Pixel 7 (open it with `?perf=1`, which puts the frame-time
+  overlay up without a keyboard, play a minute, Copy debug info), and touch controls (a later
+  decision).
 
 ## Browsers
 

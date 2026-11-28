@@ -150,6 +150,11 @@ canvas:not(#map):not(#perfg) { position:fixed !important; inset:0; width:100vw !
 #sbook li b, #book li b { color:var(--gold); font-size:18px; margin-right:6px; }
 #sbook li.heard, #book li.heard { opacity:.55; }
 #hud.cine #job, #hud.cine #mark, #hud.cine #prompt, #hud.cine #cross, #hud.cine #bl, #hud.cine #tr, #hud.cine #br, #hud.cine #radio, #hud.cine #work, #hud.cine #toast, #hud.cine #banner, #hud.cine #big { visibility:hidden; }
+/* under the pause menu: the panels that come and go, the story's words and the crosshair are not
+   drawn through it (the corner blocks, the letterbox and a fade stay); no F prompt while the
+   story has the floor; no work board under a fade (main.js: menuUp, drawStory) */
+body.menu-up :is(#job, #work, #prompt, #toast, #banner, #mark, #search, #cross, #sobj, #sub, #choices, #shint, #labels, #sbook, #stitle, #spaper) { visibility:hidden !important; }
+#hud.told #prompt, #hud.faded #prompt, #hud.faded #work { visibility:hidden; }
 /* where the panels that come and go sit is measured every frame (main.js layoutHud); on a small
    screen the corner blocks are smaller to leave the middle room */
 @media (max-width:640px), (max-height:480px) {
