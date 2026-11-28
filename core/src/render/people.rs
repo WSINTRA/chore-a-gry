@@ -1662,8 +1662,8 @@ impl Render {
                 gait.near = (r.x - cam.x).hypot(r.z - cam.z) < crate::face::NEAR;
                 match (r.state, car) {
                     (RiderState::Seated, Some(c)) if c.kind != CarKind::Trap => {
-                        let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &footing::at(c.x, c.z, Asker::Wheel, Hint::on(c.upper.into())).normal()).unwrap_or_else(UnitQuaternion::identity);
-                        let frame = (v3(c.x, footing::at(c.x, c.z, Asker::Wheel, Hint::on(c.upper.into())).y, c.z), tilt * rot_y(c.h) * rot_z(c.roll));
+                        let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &c.footing().normal()).unwrap_or_else(UnitQuaternion::identity);
+                        let frame = (v3(c.x, c.footing().y, c.z), tilt * rot_y(c.h) * rot_z(c.roll));
                         gait = seated_gait(passenger_local(c.kind), None, frame, self.time);
                     }
                     (RiderState::Seated, Some(c)) => {
@@ -1812,6 +1812,8 @@ impl Render {
             let pitch = sim.player_car().map_or(0.0, |i| sim.cars[i].pitch);
             let mut gait = match kind {
                 CarKind::Moto => self.player_on_moto(frame, steer, pitch).unwrap_or_else(|| seated_gait(seat_local(kind), Some(steer), frame, self.time)),
+                // (FARM HOOK: up on the tractor, astride the quad: `render/farmgfx.rs`)
+                CarKind::Tractor | CarKind::Quad => self.farm_rider(kind, frame, steer),
                 _ => seated_gait(seat_local(kind), Some(steer), frame, self.time),
             };
             let heading = sim.cars.iter().find(|c| Some(c.id) == p.car).map_or(p.heading, |c| c.h);

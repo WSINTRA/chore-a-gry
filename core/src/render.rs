@@ -49,12 +49,18 @@ mod telly;
 mod clocks;
 /// The traffic signals' and the level crossings' lamps, and the crossings' booms.
 mod signals;
+/// FARM: the farm vehicles' own parts, and whoever is on the tractor or the quad (`farmyard.rs`).
+mod farmgfx;
 /// SCRAMBLERS: the bikes and the lads riding them (`scramblers.rs`).
 mod motos;
 /// His varder's doors and lamp, him inside it, the marker at its steps (`crate::varder`).
 mod vardergfx;
+// the three eggs' things (`eggs.rs`): clock trees, the mushrooms, the bag, the Genie's funnel
+mod eggs;
 /// Pose blending: easing, tweens, springs, masks, crossfades, inertialization, the snap measure.
 pub(crate) mod blend;
+/// The movement-quality probe: reads the figures as drawn (harness/docs/animq.md).
+pub(crate) mod animq;
 #[cfg(test)]
 pub(crate) use people::Drawn;
 
@@ -190,7 +196,7 @@ pub(crate) type Pose = fn(&mut Render, &mut Posing<'_>);
 /// reorder; a new feature's posing adds its file's list at the end (here, not in `feature.rs`,
 /// as its state is a field of `Render` anyway; this keeps the renderer out of the features'
 /// dependency cycle).
-const POSING: &[&[(Pass, Pose)]] = &[POSES, doors::POSES, stealthgfx::POSES, strays::POSES, far::POSES, fightgfx::POSES, telly::POSES, clocks::POSES, signals::POSES, motos::POSES, vardergfx::POSES];
+const POSING: &[&[(Pass, Pose)]] = &[POSES, doors::POSES, stealthgfx::POSES, strays::POSES, far::POSES, fightgfx::POSES, telly::POSES, clocks::POSES, signals::POSES, motos::POSES, vardergfx::POSES, eggs::POSES];
 
 /// The renderer's own posing.
 pub(crate) const POSES: &[(Pass, Pose)] = &[
@@ -295,6 +301,10 @@ pub struct Render {
     /// this frame (set by the app before `sync`).
     varder: vardergfx::VarderGfx,
     pub(crate) varder_show: crate::varder::Show,
+    /// The eggs' things (`render/eggs.rs`), and what the feature says of them this frame (set
+    /// by the app before `sync`, `Feature::pose`).
+    eggs: eggs::EggsGfx,
+    pub(crate) eggs_show: crate::eggs::Show,
     humans: HashMap<u32, HumanGfx>,
     player: HumanGfx,
     /// PLAY-AS HOOK: whom `player` is drawn as (`Player::look`), and the others built so far,
@@ -553,6 +563,8 @@ impl Render {
             motos: Default::default(),
             varder: Default::default(),
             varder_show: Default::default(),
+            eggs: Default::default(),
+            eggs_show: Default::default(),
             humans: HashMap::new(),
             cam: V3::zeros(),
             player,

@@ -172,7 +172,7 @@ impl Footing<'_> {
 #[inline]
 pub fn at<'w>(x: f32, z: f32, who: Asker<'w>, hint: Hint) -> Footing<'w> {
     let asked = Ask { x, z, who, hint };
-    let s = resolve(stack(who), &asked);
+    let s = resolve(stack(who, hint), &asked);
     Footing { y: s.y, kind: s.kind, level: s.level, asked }
 }
 
@@ -226,10 +226,10 @@ struct Provider {
 
 /// The providers an asker's answer is made from, the topmost first.
 #[inline]
-fn stack(who: Asker) -> &'static [Provider] {
+fn stack(who: Asker, hint: Hint) -> &'static [Provider] {
     match who {
-        Asker::Walker => &[DECKS, LAND],
-        Asker::Camera => &[LAND],
+        Asker::Walker if hint.level == Level::Upper => &[DECKS, LAND],
+        Asker::Walker | Asker::Camera => &[LAND],
         Asker::Body => &[STAIRS, PIER, LAND],
         Asker::Feet => &[FEET_KEPT],
         Asker::Climber(_) => &[TOPS, STAIRS, DECKS, PIER, LAND],

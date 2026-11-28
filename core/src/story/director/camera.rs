@@ -96,7 +96,7 @@ pub(crate) fn clear_view(sim: &Sim, eye: [f32; 3], at: [f32; 3], people: &[u32],
                 let c = &sim.cars[i];
                 let s = if c.driver == crate::sim::Driver::Player { crate::sim::seat_local(c.kind) } else { crate::sim::passenger_local(c.kind) };
                 let (x, z) = c.local(s.0, s.1);
-                if body(x, z, footing::at(c.x, c.z, Asker::Wheel, Hint::on(c.upper.into())).y + s.2 - 0.1, 1.05, 0.3) {
+                if body(x, z, c.footing().y + s.2 - 0.1, 1.05, 0.3) {
                     return false;
                 }
             }
@@ -156,7 +156,7 @@ pub(crate) fn clear_view(sim: &Sim, eye: [f32; 3], at: [f32; 3], people: &[u32],
             continue;
         }
         // (in its box from above: the line's lowest point over it is under its roof)
-        let gy = footing::at(c.x, c.z, Asker::Wheel, Hint::on(c.upper.into())).y;
+        let gy = c.footing().y;
         let y = eye[1] + n.y * far * t0.min(t1).max(0.0);
         let y2 = eye[1] + n.y * far * t1;
         if y.min(y2) < gy + car_top(c.kind) && t1 * far > 0.15 {

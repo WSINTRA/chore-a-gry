@@ -406,7 +406,7 @@ impl Director {
                 // (at the wheel, or a passenger: beside the driver, or on a bus in the saloon)
                 let s = if c.driver == crate::sim::Driver::Player { crate::sim::seat_local(c.kind) } else { crate::sim::passenger_local(c.kind) };
                 let (x, z) = c.local(s.0, s.1);
-                return Some([x, footing::at(c.x, c.z, Asker::Wheel, Hint::on(c.upper.into())).y + s.2 + 0.74, z]);
+                return Some([x, c.footing().y + s.2 + 0.74, z]);
             }
             return Some([sim.player.x, sim.player.y + 1.66, sim.player.z]);
         }

@@ -487,10 +487,14 @@ shipped! {
     "car_jeep": S.car().rough(0.6),
     "car_mini": S.car().rough(0.6),
     "car_moto": S.car().rough(0.6),
+    "car_pickup": S.car().rough(0.6),
     "car_police": S.car().rough(0.6),
+    "car_quad": S.car().rough(0.7),
     "car_sedan": S.car().rough(0.6),
     "car_sports": S.car().rough(0.6),
     "car_swat": S.car().rough(0.6),
+    "car_tractor": S.car().rough(0.7),
+    "car_trailer": S.car().rough(0.75),
     "car_van": S.car().rough(0.6),
     "cart",
     "hare",
@@ -507,6 +511,7 @@ shipped! {
     "person_dazza",
     "person_dealer",
     "person_denim",
+    "person_genie",
     "person_goth",
     "person_headscarf",
     "person_hoodie",
@@ -528,6 +533,7 @@ shipped! {
     "person_stripes",
     "person_trackie",
     "person_workman",
+    "person_yardman",
     "player",
     // street furniture of our own (assets/furniture.py; each family has parts, `Gen::model0_part`)
     // and the props (assets/props.py)
@@ -595,6 +601,10 @@ const M_TREES: usize = model_id("trees");
 const M_SHEEP: usize = model_id("sheep");
 const M_BUS: usize = model_id("car_bus");
 const M_MOTO: usize = model_id("car_moto");
+const M_TRACTOR: usize = model_id("car_tractor");
+const M_QUAD: usize = model_id("car_quad");
+const M_PICKUP: usize = model_id("car_pickup");
+const M_TRAILER: usize = model_id("car_trailer");
 const M_FOLK_PROP: usize = model_id("prop_folk");
 
 /// The vehicles, in the order of `sim::CarKind` (the trap is `cart_models`).
@@ -603,8 +613,15 @@ pub(crate) const CAR_COUNT: usize = 8;
 pub(crate) const CAR_BUS: usize = 9;
 /// `CarKind::Moto as usize`: the scrambler comes after the bus (`car_file`, `car_tex`).
 pub(crate) const CAR_MOTO: usize = 10;
+/// The farm's vehicles come after the scrambler, in the order of `sim::CarKind`: the tractor
+/// (assets/tractor.py), the quad (assets/quad.py), the pickup (assets/cars.py `pickup`) and the
+/// trailer (assets/trailer.py).
+pub(crate) const CAR_TRACTOR: usize = 11;
+pub(crate) const CAR_QUAD: usize = 12;
+pub(crate) const CAR_PICKUP: usize = 13;
+pub(crate) const CAR_TRAILER: usize = 14;
 /// Slots of the vehicles' delivery notes, indexed by `CarKind as usize` (the trap's is empty).
-const CAR_SLOTS: usize = CAR_MOTO + 1;
+const CAR_SLOTS: usize = CAR_TRAILER + 1;
 /// The vehicles' models, in the order of `sim::CarKind`.
 const CAR_FILES: [&str; CAR_COUNT] = ["car_sedan", "car_sports", "car_van", "car_police", "car_swat", "car_hatch", "car_mini", "car_jeep"];
 const M_CARS: [usize; CAR_COUNT] = model_ids(CAR_FILES);
@@ -616,6 +633,10 @@ fn car_file(i: usize) -> Option<usize> {
         _ if i < CAR_COUNT => Some(M_CARS[i]),
         CAR_BUS => Some(M_BUS),
         CAR_MOTO => Some(M_MOTO),
+        CAR_TRACTOR => Some(M_TRACTOR),
+        CAR_QUAD => Some(M_QUAD),
+        CAR_PICKUP => Some(M_PICKUP),
+        CAR_TRAILER => Some(M_TRAILER),
         _ => None,
     }
 }
@@ -767,10 +788,14 @@ pub fn car_tex(i: usize) -> usize {
     if i == CAR_BUS {
         return crate::tex::T_BUS;
     }
-    if i == CAR_MOTO {
-        return crate::tex::T_MOTO;
+    match i {
+        CAR_MOTO => crate::tex::T_MOTO,
+        CAR_TRACTOR => crate::tex::T_TRACTOR,
+        CAR_QUAD => crate::tex::T_QUAD,
+        CAR_PICKUP => crate::tex::T_PICKUP,
+        CAR_TRAILER => crate::tex::T_TRAILER,
+        _ => CAR_TEX[i],
     }
-    CAR_TEX[i]
 }
 pub fn person_tex(i: usize) -> usize {
     PERSON_TEX[i]
@@ -804,6 +829,12 @@ pub struct CarInfo {
     pub steer_axis: Option<V3>,
     pub bars: Vec<V3>,
     pub pegs: Vec<V3>,
+    /// The farm's vehicles: where a trailer's drawbar ring drops over a tractor's pin (the
+    /// tractor's and the quad's tow point; on the trailer, the ring), the trailer's axle (metres
+    /// ahead of its middle), and the back wheels' radius where it is not the front ones'.
+    pub hitch: Option<V3>,
+    pub axle_rear: f32,
+    pub wheel_radius_rear: f32,
 }
 
 /// Every number after `"key"` up to the bracket that closes its value.
@@ -847,7 +878,7 @@ fn parse_car_info(text: &str) -> Option<CarInfo> {
     let pts = |key: &str| -> Vec<V3> { json_numbers(text, key).chunks_exact(3).map(|c| v3(-c[2], c[1], c[0])).collect() };
     let seat = *pts("driver_seat").first()?;
     let one = |key: &str, or: f32| json_numbers(text, key).first().copied().unwrap_or(or);
-    Some(CarInfo { seat, headlamps: pts("headlamps"), taillamps: pts("taillamps"), wheel_radius: one("wheel_radius", 0.3), door_open: one("door_open_deg", 62.0).to_radians(), height: one("height", 1.4), door: pts("door").first().copied(), passenger: pts("passenger_seat").first().copied(), steer_axis: pts("steer_axis").first().copied(), bars: pts("bars"), pegs: pts("pegs") })
+    Some(CarInfo { seat, headlamps: pts("headlamps"), taillamps: pts("taillamps"), wheel_radius: one("wheel_radius", 0.3), door_open: one("door_open_deg", 62.0).to_radians(), height: one("height", 1.4), door: pts("door").first().copied(), passenger: pts("passenger_seat").first().copied(), steer_axis: pts("steer_axis").first().copied(), bars: pts("bars"), pegs: pts("pegs"), hitch: pts("hitch").first().copied(), axle_rear: one("axle_rear", 0.0), wheel_radius_rear: one("wheel_radius_rear", one("wheel_radius", 0.3)) })
 }
 
 static CAR_INFO: [std::sync::OnceLock<Option<CarInfo>>; CAR_SLOTS] = [const { std::sync::OnceLock::new() }; CAR_SLOTS];
@@ -873,6 +904,10 @@ static CAR_JSON: [&str; CAR_SLOTS] = [
     "",
     include_str!("../../game/assets/car_bus.json"),
     include_str!("../../game/assets/car_moto.json"),
+    include_str!("../../game/assets/car_tractor.json"),
+    include_str!("../../game/assets/car_quad.json"),
+    include_str!("../../game/assets/car_pickup.json"),
+    include_str!("../../game/assets/car_trailer.json"),
 ];
 
 /// The delivery notes of vehicle `i` (`CarKind as usize`), if its `.json` is to hand and sound.

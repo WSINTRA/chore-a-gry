@@ -22,6 +22,14 @@ pub(crate) mod graph;
 pub(crate) mod parking;
 /// MOTO: how the scrambler goes (`CarKind::Moto`).
 pub mod moto;
+/// FARM: how the farm's pickup goes (`CarKind::Pickup`).
+pub mod pickup;
+/// FARM: how the farm's quad goes (`CarKind::Quad`).
+pub mod quad;
+/// FARM: how the farm's tractor goes (`CarKind::Tractor`).
+pub mod tractor;
+/// FARM: the farm's trailer and how it follows what tows it (`CarKind::Trailer`).
+pub mod trailer;
 /// MOVES: sprint, high jump and dodge rolls on foot.
 pub mod moves;
 /// CARRY: room for the pram, the trolley, the shopping and the busker's case.
@@ -637,7 +645,7 @@ impl Sim {
             let p = &mut self.player;
             p.x = c.x;
             p.z = c.z;
-            p.y = footing::at(c.x, c.z, Asker::Wheel, Hint::on(c.upper.into())).y;
+            p.y = c.footing().y;
             p.vx = c.vx;
             p.vz = c.vz;
             p.heading = c.h;
@@ -648,7 +656,7 @@ impl Sim {
     /// The ragdolls, his and theirs, and the townspeople and police.
     fn step_people(&mut self, dt: f32) {
         self.scream_cd -= dt;
-        let snaps: Vec<CarSnap> = self.cars.iter().map(|c| CarSnap { x: c.x, z: c.z, sh: c.h.sin(), ch: c.h.cos(), off: c.off, rad: c.rad, vx: c.vx, vz: c.vz, top: footing::at(c.x, c.z, Asker::Wheel, Hint::on(c.upper.into())).y + 0.34 + c.kind.spec().h + 0.5 }).collect();
+        let snaps: Vec<CarSnap> = self.cars.iter().map(|c| CarSnap { x: c.x, z: c.z, sh: c.h.sin(), ch: c.h.cos(), off: c.off, rad: c.rad, vx: c.vx, vz: c.vz, top: c.footing().y + 0.34 + c.kind.spec().h + 0.5 }).collect();
         if let Some(mut rd) = self.player.rag.take() {
             rd.step(&self.world, &snaps, dt);
             let hp = rd.hips();
@@ -765,6 +773,8 @@ impl Sim {
                     self.prompt = match self.cars[i].kind {
                         CarKind::Trap => "Get down",
                         CarKind::Moto => "Get off the bike",
+                        CarKind::Tractor => "Get down off the tractor",
+                        CarKind::Quad => "Get off the quad",
                         _ => "Exit vehicle",
                     };
                 }
@@ -777,6 +787,8 @@ impl Sim {
                         CarKind::Trap if self.ride_offered(i) => self.ride_prompt(i),
                         CarKind::Trap => "Get on the trap",
                         CarKind::Moto => "Get on the bike",
+                        CarKind::Tractor => "Get up on the tractor",
+                        CarKind::Quad => "Get on the quad",
                         _ => "Enter vehicle",
                     };
                 }

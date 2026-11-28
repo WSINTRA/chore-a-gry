@@ -1,4 +1,4 @@
-# Dimensions and features of the eight vehicles (see cars.py). Lengths and widths follow
+# Dimensions and features of the eight vehicles and the farm pickup (see cars.py). Lengths and widths follow
 # game/src/sim.rs `Spec`; heights, wheel radii and axle positions follow game/src/models.rs `shape`.
 # x forward, z up; `top` and `belt` are side-view profiles (x, z) of the roof line and waistline.
 # `xf`/`xr` are the ends of the body shell; the bumpers stand proud of them.
@@ -129,6 +129,25 @@ SPECS["van"] = dict(            # panel van
     rub_z=0.62, fuel=(-0.30, 0.80), handle_drop=0.14, wipers=(-0.45, 0.08), aerial=(1.2, 0.5),
     seat_x=0.42, seat_h=0.26, floor_h=0.37, dash_depth=0.72, firewall=1.80, cabin_rear=0.20, rear_wall_full=True, humps=False,
     extras=("van", "rack"),
+)
+
+SPECS["pickup"] = dict(         # small late-90s single-cab farm pickup: a flat deck with drop sides behind the cab
+    tint=0x4a5a3a, reg="R318 DVN", wheel="steel", tyre_square=1.0,
+    xr=-2.20, xf=2.10, W2=0.82, H=1.60, z0=0.36, wr=0.70, top_r=0.05, rf=0.045, crown=0.02, barrel=0.006, tuck=0.03,
+    top=[(2.10, 0.93), (2.02, 0.985), (1.02, 1.05), (0.60, 1.565), (0.25, 1.60), (-0.36, 1.59), (-0.50, 1.05), (-2.12, 1.02), (-2.20, 0.99)],
+    belt=[(2.10, 0.93), (1.02, 1.00), (0.5, 1.01), (-2.20, 0.985)],
+    front=dict(rc=0.16, pc=0.92, n=2.8, bulge=0.02, rake=0.08, df=0.35, zref=0.5),
+    rear=dict(rc=0.07, pc=0.965, n=2.0, bulge=0.0, rake=0.0, df=0.3, zref=0.5),
+    r=0.34, axle=(1.30, -1.25), tyre_w=0.20, track=0.72, arch=0.07,
+    screen=(1.02, 0.62), door=(-0.30, 0.86), sill=0.47, dwin_x1=0.74,
+    rear_style="flat",
+    bump_f=(0.60, 0.40), bump_r=(0.58, 0.40), bump_out=0.045, bump_style="box",
+    nose=dict(lamp=[(0.46, 0.74), (0.70, 0.74), (0.70, 0.88), (0.46, 0.88)], lamp_r=0.015, grille=(0.42, 0.745, 0.875), slats=3,
+              indicator=(1.95, 2.08, 0.75, 0.87), intake=(0.9, 0.44, 0.50)),
+    tail=dict(lamp=[(0.66, 0.66), (0.76, 0.66), (0.76, 0.92), (0.66, 0.92)], lamp_r=0.01, lid=(0.62, 0.60), plate_z=0.78, handle=0.93),
+    rub_z=0.70, fuel=(-0.90, 0.86), handle_drop=0.12,
+    seat_x=-0.16, seat_h=0.28, floor_h=0.06, dash_depth=0.36, cabin_rear=-0.40, rear_wall_full=True, humps=False,
+    extras=("pickup",),
 )
 
 SPECS["swat"] = dict(SPECS["van"], cop=True, reg="N193 UBB", r=0.36, floor_h=0.43, scale=(5.2 / 4.8, 2.06 / 1.96), stripe=(0.78, 0.99),

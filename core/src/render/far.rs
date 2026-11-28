@@ -98,6 +98,9 @@ pub(super) struct Far {
     at: Option<(f32, f32)>,
     /// Frames the chunks still to make have waited for a frame with no cells built.
     waited: u32,
+    /// EGGS HOOK: the woods' stand-ins are drawn in the clock trees' colours (`render/eggs.rs`
+    /// sets it; the drawn chunks' trees are made again for it a few a frame).
+    pub(super) soft: bool,
 }
 
 /// A chunk of the far map as drawn.
@@ -108,6 +111,8 @@ pub(super) struct Chunk {
     /// Its cells that were loaded when its trees were made: theirs are left out, as the real cell
     /// shows its own.
     loaded: Vec<(i32, i32)>,
+    /// EGGS HOOK: its trees were made in the clock trees' colours.
+    pub(super) soft: bool,
 }
 
 /// A far cell as kept: its stand-in and its ground.
@@ -199,7 +204,7 @@ fn kept(cells: &mut HashMap<(i32, i32), Kept>, k: (i32, i32)) -> &Kept {
 
 impl Chunk {
     /// Makes the chunk of these cells, drawn (`Some(lamps on)`) or not yet (`None`).
-    fn new(cells: &mut HashMap<(i32, i32), Kept>, scene: &mut Scene, mats: &Mats, sim: &Sim, rect: Rect, shown: Option<bool>) -> Chunk {
+    fn new(cells: &mut HashMap<(i32, i32), Kept>, scene: &mut Scene, mats: &Mats, sim: &Sim, rect: Rect, shown: Option<bool>, soft: bool) -> Chunk {
         let mut ground = Parts::default();
         let mut lit = Geo::default();
         for k in cells_of(rect) {
@@ -212,20 +217,24 @@ impl Chunk {
         ground.solid.uv_fix = None;
         let ground = (!ground.is_empty()).then(|| parts_node(scene, mats, ground, false));
         let lit = geo_node(scene, lit, mats.lamp);
-        let mut c = Chunk { rect, nodes: [ground, lit, None, None], loaded: vec![] };
-        c.trees(cells, scene, mats, sim_loaded(sim, rect));
+        let mut c = Chunk { rect, nodes: [ground, lit, None, None], loaded: vec![], soft };
+        c.trees(cells, scene, mats, sim_loaded(sim, rect), soft);
         c.show(scene, shown);
         c
     }
 
     /// (Re)makes the chunk's trees and hedges, but for those of the cells loaded (`loaded`).
-    fn trees(&mut self, cells: &mut HashMap<(i32, i32), Kept>, scene: &mut Scene, mats: &Mats, loaded: Vec<(i32, i32)>) {
+    fn trees(&mut self, cells: &mut HashMap<(i32, i32), Kept>, scene: &mut Scene, mats: &Mats, loaded: Vec<(i32, i32)>, soft_hour: bool) {
         let (mut soft, mut lit_soft) = (Geo::default(), Geo::default());
         for k in cells_of(self.rect).filter(|k| !loaded.contains(k)) {
             let k = kept(cells, k);
             extend(&mut soft, &k.cell.soft);
             extend(&mut lit_soft, &k.cell.lit_soft);
         }
+        if soft_hour {
+            super::eggs::soften(&mut soft);
+        }
+        self.soft = soft_hour;
         for h in [self.nodes[2].take(), self.nodes[3].take()].into_iter().flatten() {
             scene.remove(h);
         }
@@ -322,11 +331,22 @@ impl Far {
             for c in self.chunks.values_mut() {
                 let loaded = sim_loaded(sim, c.rect);
                 if loaded != c.loaded {
-                    c.trees(&mut self.cells, scene, mats, loaded);
+                    c.trees(&mut self.cells, scene, mats, loaded, self.soft);
                     c.show(scene, Some(lamps_on));
                     budget = budget.saturating_sub(area(c.rect));
                     self.made += 1;
                 }
+            }
+        }
+        // EGGS HOOK: the soft hour come or gone: the drawn chunks' woods in its colours or their
+        // own again, a few chunks a frame (never the whole map in one)
+        if !moved {
+            let soft = self.soft;
+            for c in self.chunks.values_mut().filter(|c| c.soft != soft).take(super::eggs::FAR_CHUNKS) {
+                let loaded = c.loaded.clone();
+                c.trees(&mut self.cells, scene, mats, loaded, soft);
+                c.show(scene, Some(lamps_on));
+                self.made += 1;
             }
         }
         // a few chunks a frame, out of sight (all of them after a jump)
@@ -347,7 +367,7 @@ impl Far {
                 break;
             }
             self.todo.pop();
-            let c = Chunk::new(&mut self.cells, scene, mats, sim, rect, None);
+            let c = Chunk::new(&mut self.cells, scene, mats, sim, rect, None, self.soft);
             budget = budget.saturating_sub(area(rect));
             self.made += 1;
             if let Some(old) = self.next.insert(k, c) {

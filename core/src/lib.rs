@@ -16,6 +16,7 @@ mod dev;
 pub mod driven;
 mod feature;
 pub mod face;
+mod farmyard;
 pub mod fight;
 pub mod gang;
 /// A pub's beer garden and the match on its outdoor screen.
@@ -30,6 +31,7 @@ mod radio;
 /// The busker's tune, heard near him in the market place.
 mod busker;
 mod clocks;
+mod eggs;
 pub mod ragdoll;
 pub mod record;
 pub mod render;

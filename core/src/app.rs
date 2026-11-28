@@ -105,6 +105,8 @@ pub const SNAPSHOT_KEYS: &[&str] = &[
     // App::ground_snapshot: the ground everything stands on is the ground drawn
     "ground_rescues", "ground_rescue", "far_gap", "cam_ground", "hoof_sink",
     // App::blend_snapshot: the snap measure of the posing (`render/blend.rs`, harness/docs/blend.md)
+    // App::animq_snapshot: the movement-quality probe (`render/animq.rs`, harness/docs/animq.md)
+    "aq",
     "snap_max", "snap_joint", "snap_over", "snap_frames", "snap_now", "snap_npc", "snap_npc_joint", "snap_npc_over", "blends", "blend_cause", "blend_held", "blend_on", "drawn_off", "drawn_turn", "screen_edge",
     // Sim::animals_snapshot
     "bus_dist", "bus_wait", "bus_stop", "on_trap", "gait", "wind", "bolting", "car_broken", "boarding", "traps", "trap_dist", "horses", "horses_loose", "horse_dist", "horses_near", "trap_pops", "course", "course_runs", "course_gap", "hare_out", "dog_kmh", "riding", "ride_ai", "ride_m", "ride_hold", "ride_last", "ride_bark", "rides", "sheep", "sheep_dist", "sheep_walking", "sheep_alert", "sheep_off",
@@ -163,6 +165,17 @@ impl App {
         )
     }
 
+    /// The movement-quality probe's field (harness/docs/animq.md): 0 while it is off (`animq
+    /// 0`, the default); on, this frame's figures as drawn (`Render::animq`), the keys held and
+    /// what the numbers of a figure are (`animq::LAYOUT`).
+    fn animq_snapshot(&self) -> String {
+        if !crate::render::animq::on() {
+            return ",\"aq\":0".to_string();
+        }
+        let a = self.render.animq(&self.scene, &self.sim);
+        format!(",\"aq\":{{\"keys\":{},\"dt\":{:.6},\"layout\":\"{}\",{}", self.keys | js::keys(), FIXED_DT * self.time_scale, crate::render::animq::LAYOUT, &a[1..])
+    }
+
     /// The snapshot the harness asserts on, as JSON (harness/docs/*.md, "Snapshot fields").
     pub(crate) fn snapshot_json(&self) -> String {
         let s = &self.sim;
@@ -192,9 +205,9 @@ impl App {
             car.map_or(0.0, |c| c.speed() * MPH),
             car.map_or(0.0, |c| c.hp),
             car.is_some_and(|c| c.upper),
-            car.map_or(0.0, |c| footing::at(c.x, c.z, Asker::Wheel, Hint::on(c.upper.into())).y),
-            car.map_or(0.0, |c| footing::at(c.x, c.z, Asker::Wheel, Hint::on(c.upper.into())).normal().y.clamp(-1.0, 1.0).acos().to_degrees()),
-            car.map_or(0.0, |c| crate::roads::ground::water_y(c.x, c.z).map_or(0.0, |w| (w - footing::at(c.x, c.z, Asker::Wheel, Hint::on(c.upper.into())).y).max(0.0))),
+            car.map_or(0.0, |c| c.footing().y),
+            car.map_or(0.0, |c| c.footing().normal().y.clamp(-1.0, 1.0).acos().to_degrees()),
+            car.map_or(0.0, |c| crate::roads::ground::water_y(c.x, c.z).map_or(0.0, |w| (w - c.footing().y).max(0.0))),
             s.heat.level,
             s.cars.len(),
             s.humans.len(),
@@ -234,7 +247,7 @@ impl App {
             crate::daytime::clock_text(self.hour),
             self.story.day_hint().unwrap_or(""),
             crate::daytime::lamps_on(self.hour),
-            self.ground_snapshot(),
+            self.ground_snapshot() + &self.animq_snapshot(),
             self.blend_snapshot(),
             s.animals_snapshot(),
             // the features' fields
@@ -346,7 +359,8 @@ impl App {
         }
         let heli = if s.heli.active { (1.0 - (s.heli.x - p.x).hypot(s.heli.z - p.z) / 200.0).max(0.0) } else { 0.0 };
         // (a bike has a two-stroke of its own: `scramblers.rs`)
-        let motor = car.filter(|c| !c.is_trap() && !c.is_moto());
+        // (FARM HOOK: so have the tractor and the quad: `farmyard.rs`)
+        let motor = car.filter(|c| c.kind.motor_car());
         js::audio(motor.is_some() as u8 as f32, motor.map_or(0.0, |c| c.fwd()), siren, heli, s.skid, s.heat.level as f32);
         // hooves and iron tyres: the trap being driven, or else the nearest one going by
         let trap = match car.filter(|c| c.is_trap()) {
@@ -491,6 +505,8 @@ impl App {
         }
         // STORY HOOK: a cut scene or a conversation takes the controls
         self.story.input(&mut inp, pressed);
+        // (a feature whose state is its own takes its key here: `Feature::input`)
+        self.each_feature(|f, cx| f.input(cx, &mut inp));
         if self.story.control {
             inp.roll = 0;
         }
@@ -562,6 +578,9 @@ impl App {
         self.sim.view = Some((self.sim.cam.pos, self.sim.cam.target, self.sim.cam.fov));
         self.render.story_unarmed = self.story.control;
         self.render.varder_show = self.story.varder_shown();
+        for f in &mut self.features {
+            f.pose(&mut self.render);
+        }
         self.render.hour = self.hour;
         self.sim.hour = self.hour;
         if let Some(p) = &mut probe {

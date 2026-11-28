@@ -129,6 +129,7 @@ pub(crate) const COMMANDS: &[&str] = &[
     // (sorted: the order means nothing, every use looks a command up by name)
     "act",
     "aerial",
+    "animq",
     "blend",
     "bolt",
     "burn",
@@ -204,6 +205,8 @@ impl App {
             "speed" => self.time_scale = g(0, 1.0).clamp(0.0, 8.0),
             // `perf 1|0`: the page's frame-time overlay is up or not (`app/perf.rs`)
             "perf" => perf::set(g(0, 0.0) > 0.5),
+            // `animq 1|0`: the movement-quality probe on or off (harness/docs/animq.md)
+            "animq" => crate::render::animq::set(g(0, 0.0) > 0.5),
             // `blend 0|1`: the pose blending off or on (harness/docs/blend.md; the page's `?blend=0`)
             "blend" => render::blend::set_on(g(0, 1.0) > 0.5),
             // `snap reset`: the snap measure starts again (harness/docs/blend.md)
@@ -497,6 +500,9 @@ fn spawn(s: &mut Sim, word: &str, line: &str, a: &[f32]) {
         "swat" => Swat,
         "trap" => Trap,
         "moto" => Moto,
+        "tractor" => Tractor,
+        "quad" => Quad,
+        "pickup" => Pickup,
         _ => return js::error(&format!("unknown vehicle: \"{line}\"")),
     };
     let (h, x, z) = (s.player.heading, s.player.x, s.player.z);

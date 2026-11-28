@@ -1,7 +1,6 @@
 //! The cars' figures: their surfaces (glass, doors, lamps, beams, a lower detail far off), the car
 //! built from them, who sits at the wheel of a car in traffic, and the loads packed on a deck.
 //! Moved out of `render.rs` as it was (AGILE.md 10.2).
-use crate::footing::{self, Asker, Hint};
 use super::*;
 
 /// One front door of a car: the panel with its trim, its paint and its glass, hinged at `pivot`.
@@ -30,6 +29,10 @@ pub(super) struct CarSurf {
     pub(super) lights: Vec<(Mesh, Mesh, V3)>,
     /// the van's roof rack
     pub(super) rack: Option<(Mesh, V3)>,
+    /// Any other part of the model, by its name (`render/farmgfx.rs` poses and shows them: a
+    /// steering wheel, handlebars, the `opt_` parts a vehicle has or has not): the mesh, where
+    /// it is, and whether it is painted the vehicle's colour (`<name>_paint`).
+    pub(super) extras: Vec<(String, Mesh, V3, bool)>,
     /// head and tail lamps as glowing discs, in the car's own frame
     pub(super) lamps: Option<Mesh>,
     /// the middle of the headlamps and of the tail lamps, in the car's own frame
@@ -66,7 +69,7 @@ pub(super) fn car_surf(kind: CarKind) -> CarSurf {
     let (body, glass, _) = split("body").unwrap_or_else(|| panic!("{} has no body", meshgen::car_name(i)));
     let far = {
         let (mut plain, mut paint, mut pane) = (Geo::default(), Geo::default(), Geo::default());
-        for m in models.iter().filter(|m| m.name != "rack" && !m.name.starts_with("light_")) {
+        for m in models.iter().filter(|m| m.name != "rack" && !m.name.starts_with("light_") && !m.name.starts_with("opt_")) {
             let at = Matrix4::new_translation(&m.pivot);
             if m.name.ends_with("_paint") {
                 paint.append(&m.geo, &at);
@@ -99,6 +102,8 @@ pub(super) fn car_surf(kind: CarKind) -> CarSurf {
         }
         lights.push((m.geo.clone().build(), lit.build(), m.pivot));
     }
+    let known = |n: &str| matches!(n, "body" | "body_paint" | "rack" | "wheel_fl" | "wheel_fr" | "wheel_rl" | "wheel_rr") || n.starts_with("door_") || n.starts_with("light_");
+    let extras = models.iter().filter(|m| !known(&m.name)).map(|m| (m.name.clone(), m.geo.clone().build(), m.pivot, m.name.ends_with("_paint"))).collect();
     let info = meshgen::car_info(i);
     let lamps = info.filter(|n| !n.headlamps.is_empty() || !n.taillamps.is_empty()).map(|n| {
         let mut g = Geo::default();
@@ -126,6 +131,7 @@ pub(super) fn car_surf(kind: CarKind) -> CarSurf {
         wheels,
         lights,
         rack: whole("rack"),
+        extras,
         lamps,
         beams,
         wheel_r: info.map_or(0.3, |n| n.wheel_radius),
@@ -142,8 +148,8 @@ pub(crate) fn car_frame(c: &Car) -> (V3, UnitQuaternion<f32>) {
     if let Some(r) = c.rest {
         return (v3(c.x, r.y, c.z), rot_y(c.h) * rot_z(r.roll) * rot_x(-r.pitch));
     }
-    let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &footing::at(c.x, c.z, Asker::Wheel, Hint::on(c.upper.into())).normal()).unwrap_or_else(UnitQuaternion::identity);
-    (v3(c.x, footing::at(c.x, c.z, Asker::Wheel, Hint::on(c.upper.into())).y, c.z), tilt * rot_y(c.h) * rot_z(c.roll))
+    let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &c.footing().normal()).unwrap_or_else(UnitQuaternion::identity);
+    (v3(c.x, c.footing().y, c.z), tilt * rot_y(c.h) * rot_z(c.roll))
 }
 
 /// The model's place under `car_frame`: a quarter turn (its +x ahead), and a wreck that has been
@@ -172,6 +178,10 @@ pub(super) struct CarGfx {
     pub(super) lights: Vec<H>,
     pub(super) lamps: Option<H>,
     pub(super) rack: Option<H>,
+    /// the model's other parts (`CarSurf::extras`, by their place in it)
+    pub(super) extras: Vec<(usize, H)>,
+    /// each wheel's radius, where they are not all one size (the tractor's); else empty
+    pub(super) radii: Vec<f32>,
     /// what a job has put on the roof
     pub(super) load: Vec<H>,
     /// an NPC at the wheel, drawn only when the car is near the camera
@@ -341,6 +351,21 @@ impl Render {
                 lights.push(h);
             }
         }
+        // (FARM HOOK: the parts only some models have; which are shown: `render/farmgfx.rs`)
+        let extras: Vec<(usize, H)> = if detail {
+            s.extras
+                .iter()
+                .enumerate()
+                .map(|(k, (name, m, at, painted))| {
+                    let h = child(scene, vec![(m.clone(), if *painted { paint } else { plain })], *at);
+                    scene.node(h).set_visibility(farmgfx::part_shown(c, name));
+                    (k, h)
+                })
+                .collect()
+        } else {
+            vec![]
+        };
+        let radii = if s.wheels.iter().any(|w| (w.1.y - s.wheel_r).abs() > 0.03) { s.wheels.iter().map(|w| w.1.y).collect() } else { vec![] };
         let rack = s.rack.as_ref().map(|(m, at)| {
             let h = child(scene, vec![(m.clone(), plain)], *at);
             scene.node(h).set_visibility(c.id % 3 == 0);
@@ -352,7 +377,7 @@ impl Render {
             scene.link(h, root);
             h
         });
-        CarGfx { root, frame, wheels, doors, leaf, lights, lamps, rack, load: vec![], driver: None, wreck: c.wreck, rested: c.rest.is_some(), detail, wheel_r: s.wheel_r, door_open: s.door_open, roof: s.roof, steer: 0.0, posed: (f32::MAX, 0.0), door: [0.0; 2], placed: false }
+        CarGfx { root, frame, wheels, doors, leaf, lights, lamps, rack, extras, radii, load: vec![], driver: None, wreck: c.wreck, rested: c.rest.is_some(), detail, wheel_r: s.wheel_r, door_open: s.door_open, roof: s.roof, steer: 0.0, posed: (f32::MAX, 0.0), door: [0.0; 2], placed: false }
     }
 
     /// What a job has put on a vehicle: lots of scrap roped on the roof (the van's rack comes out
@@ -593,7 +618,7 @@ impl Render {
             }
             let near = (c.x - cam.x).hypot(c.z - cam.z);
             let was = self.cars.get(&c.id).map(|g| g.detail);
-            let detail = near < if was == Some(true) { DETAIL_VIEW + 12.0 } else { DETAIL_VIEW } || c.driver == Driver::Player || sim.player.car == Some(c.id) || open.iter().any(|o| o.0 == c.id);
+            let detail = near < if was == Some(true) { DETAIL_VIEW + 12.0 } else { DETAIL_VIEW } || farmgfx::whole_always(c.kind) || c.driver == Driver::Player || sim.player.car == Some(c.id) || open.iter().any(|o| o.0 == c.id);
             let rebuild = match self.cars.get(&c.id) {
                 Some(g) => g.wreck != c.wreck || g.detail != detail || (c.wreck && g.rested != c.rest.is_some()),
                 None => true,
@@ -652,9 +677,16 @@ impl Render {
                 if (g.steer - g.posed.1).abs() > 2e-3 || (c.odo - g.posed.0).abs() > 1e-4 {
                     g.posed = (c.odo, g.steer);
                     // (the model's wheels turn forward with a negative angle about their axle)
-                    let roll = rot_z(-(c.odo / g.wheel_r).rem_euclid(2.0 * PI));
-                    for (h, front) in &g.wheels {
+                    let turn = |r: f32| rot_z(-(c.odo / r).rem_euclid(2.0 * PI));
+                    let roll = turn(g.wheel_r);
+                    for (k, (h, front)) in g.wheels.iter().enumerate() {
+                        let roll = g.radii.get(k).map_or(roll, |r| turn(*r));
                         scene.node(*h).set_rotation(if *front { rot_y(g.steer) * roll } else { roll });
+                    }
+                }
+                if !g.extras.is_empty() {
+                    if let Some(s) = self.car_surf.get(&c.kind) {
+                        farmgfx::pose_parts(scene, g, s, c);
                     }
                 }
                 for k in 0..2 {

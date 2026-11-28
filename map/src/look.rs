@@ -164,10 +164,15 @@ pub enum CastId {
     Dazza,
     Kev,
     Shaun,
+    // what Ladjo is for a while (the bag of white dust: `core/src/eggs/genie.rs`); nobody in the
+    // story
+    Genie,
+    // the man by Hartwell's Yard (`core/src/eggs/yardman.rs`)
+    Yardman,
 }
 
 impl CastId {
-    pub const ALL: [CastId; 13] = [
+    pub const ALL: [CastId; 15] = [
         CastId::Abraham,
         CastId::Sophi,
         CastId::Maureen,
@@ -181,9 +186,11 @@ impl CastId {
         CastId::Dazza,
         CastId::Kev,
         CastId::Shaun,
+        CastId::Genie,
+        CastId::Yardman,
     ];
     /// Their models' files, in the order of `ALL` (`person_<name>`).
-    const FILES: [&'static str; 13] = [
+    const FILES: [&'static str; 15] = [
         "person_abraham",
         "person_sophi",
         "person_maureen",
@@ -197,8 +204,10 @@ impl CastId {
         "person_dazza",
         "person_kev",
         "person_shaun",
+        "person_genie",
+        "person_yardman",
     ];
-    const PERSON: [usize; 13] = by_files(Self::FILES);
+    const PERSON: [usize; 15] = by_files(Self::FILES);
 
     /// Their name in `story/cast.txt` (`person:<name>`) and in the harness (`ped cast <name>`).
     pub fn name(self) -> &'static str {
@@ -276,7 +285,7 @@ const fn woman(file: &'static str) -> Person {
 /// Every person model, one row each. The order is the one they have always been loaded in; a
 /// look finds its row by file (`TOWN`, `BOBBIES`, `ARMED`, `CastId`, `FolkId`), so a new model
 /// is a new row and the look that wears it.
-pub const PEOPLE: [Person; 32] = [
+pub const PEOPLE: [Person; 34] = [
     man("person_trackie"),
     man("person_shell"),
     man("person_stripes"),
@@ -314,6 +323,10 @@ pub const PEOPLE: [Person; 32] = [
     man("person_dazza"),
     man("person_kev"),
     man("person_shaun"),
+    // the Genie (`CastId::Genie`): drawn a little bigger than a man
+    Person { size: 1.06, hunch: Some(0.1), ..man("person_genie") },
+    // the man by Hartwell's Yard: an old man
+    Person { pace: 0.8, ..man("person_yardman") },
 ];
 
 /// The person models' files, in the order of `PEOPLE`.

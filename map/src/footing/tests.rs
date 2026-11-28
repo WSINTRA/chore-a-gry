@@ -354,9 +354,11 @@ fn every_asker_stands_where_the_surfaces_put_him_densely() {
 fn every_stack_ends_on_the_land() {
     let w = World::default();
     for who in [Asker::Walker, Asker::Camera, Asker::Feet, Asker::Body, Asker::Climber(&w), Asker::Wheel, Asker::Parked] {
-        let s = stack(who);
-        assert!(matches!(s.last().map(|p| p.name), Some("land" | "wheels at ground level" | "feet")));
-        assert!(s.iter().all(|p| !p.name.is_empty()));
+        for hint in [Hint::NONE, Hint::on(Level::Upper), Hint::reach(3.0)] {
+            let s = stack(who, hint);
+            assert!(matches!(s.last().map(|p| p.name), Some("land" | "wheels at ground level" | "feet")));
+            assert!(s.iter().all(|p| !p.name.is_empty()));
+        }
     }
 }
 

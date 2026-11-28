@@ -9,7 +9,7 @@
 #                    of eight heights (as `ped` in harness/README.md)
 #         cop:<n>    a police officer: 0 the hi-vis jacket, 1 the jumper
 #         person:<name>  a model of their own (assets/people.py): abraham sophi maureen lieutenant
-#                    mallone constable lad_one lad_two dealer brenda dazza kev shaun. Everyone who is named and seen
+#                    mallone constable lad_one lad_two dealer brenda dazza kev shaun yardman. Everyone who is named and seen
 #                    has one: a ped:<n> look is a townsperson's, and a stranger in the street
 #                    would wear it too.
 #         none       heard, not seen (the narrator)
@@ -65,3 +65,6 @@ shaun         "Shaun"                  person:shaun      shaun       #ff9fce
 # (story/scenes/ride-along.txt).
 trapman       "The man on the trap"    ped:4    trapman     #d8c39a
 trapwoman     "The woman on the trap"  ped:6    trapwoman   #e6c1a8
+# The man who stands by Hartwell's Yard (core/src/eggs/yardman.rs; the `barks` scene `eggs`): one
+# line, the author's, said in passing. The display name is a placeholder for the author to choose.
+yardman       "The man by the yard"    person:yardman    yardman     #b9c9a4

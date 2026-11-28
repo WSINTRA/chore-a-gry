@@ -391,7 +391,25 @@ parallel with the other ∥ tasks of its batch (separate files).
     `smoke`, the pad scenarios and `beta` scenarios pass; a new state provider or input source
     is a one-line change.
   - Size S. Risk low.
-- [ ] **M23 One footing module for raised surfaces.**
+- [x] **M23 One footing module for raised surfaces.** Done 2026-11-28, as a deep module over
+  the builders rather than the records under them this entry proposed (the author's choice):
+  `map/src/footing.rs`, one question `footing::at(x, z, who, hint)` answered from a list of
+  surface providers (`map/MAP.md`, "What stands on it"). Before → after:
+  - public height functions 21 → 4 (`world` 12, `town` 3, `roads::ground` 6 → `footing::at`,
+    `footing::east_limit`, `world::ground_y` and `ground::land`, the bare land for builders and
+    the rescue; 11 more are now `pub(crate)`, what the providers are made from);
+  - cycles of modules 4 → 3: `docks/roads/town/world` is gone and no new one made
+    (`modgraph.py`); mutual pairs 41 → 39 (`town`↔`world`, `roads`↔`world` gone); upward edges
+    19 → 18 (`world` → `town` gone; `layers.py`, with `footing` its own layer over the builders);
+  - `world` asks `town` nothing: the pier's numbers are `places/pier.rs`'s, the spire's keep is
+    a `Keep` its tile holds (`Cell::keeps`), `PAVE_Y` is `roads`';
+  - the core asks `footing::at` in 160 places; `ground_y` in the core 208 → 112 (tests, effects
+    and comparisons against the bare land);
+  - no golden moved; the answers are the old functions' to the bit at 33 million points
+    (`footing::tests::every_asker_stands_where_the_surfaces_put_him_densely`, kept as the guard);
+  - one bug fixed by it: on foot on a bridge the player stands on the deck.
+  (`tools/maint/common.py` now counts `town::graph::wheels` and `invariants`, both
+  `#[cfg(test)]`, as the test files they are.) The entry as it was written:
   - Problem: `world` → `town` is back, and there is a 4-cycle. There are seven height queries,
     and the pier's numbers live in `world.rs` (risk 3).
   - Change:

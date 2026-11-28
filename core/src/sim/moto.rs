@@ -53,7 +53,19 @@ pub fn soft_car(kind: CarKind) -> f32 {
     match kind {
         CarKind::Jeep => 0.85,
         CarKind::Moto => SOFT_MOTO,
+        CarKind::Tractor => super::tractor::SOFT,
+        CarKind::Quad => super::quad::SOFT,
+        CarKind::Pickup => super::pickup::SOFT,
         _ => 0.55,
+    }
+}
+
+/// The drag on a car in the grass (a share of its speed a second): the pickup's tall tyres
+/// take less of it.
+pub fn soft_drag(kind: CarKind) -> f32 {
+    match kind {
+        CarKind::Pickup => super::pickup::SOFT_DRAG,
+        _ => SOFT_DRAG,
     }
 }
 

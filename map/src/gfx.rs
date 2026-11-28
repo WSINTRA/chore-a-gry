@@ -350,6 +350,11 @@ impl Scene {
         self.nodes.get(h.0 as usize).filter(|n| n.live)
     }
 
+    /// The nodes linked under a node.
+    pub fn children(&self, h: H) -> &[H] {
+        self.nodes.get(h.0 as usize).filter(|n| n.live).map_or(&[], |n| &n.children)
+    }
+
     pub fn link(&mut self, child: H, parent: H) {
         if let Some(old) = self.nodes[child.0 as usize].parent.replace(parent) {
             self.nodes[old.0 as usize].children.retain(|c| *c != child);

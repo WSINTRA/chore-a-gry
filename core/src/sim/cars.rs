@@ -29,8 +29,21 @@ pub enum CarKind {
     Bus,
     /// A two-stroke scrambler (assets/moto.py, `sim/moto.rs`): never in the traffic, only left
     /// about in a few places and ridden by the lads on the estates' recs (`scramblers.rs`).
-    /// `Car::color` is its plastics. Last, so nothing before it renumbers.
+    /// `Car::color` is its plastics. After the bus, so nothing before it renumbers.
     Moto,
+    /// An old two-wheel-drive farm tractor (assets/tractor.py, `sim/tractor.rs`): never in the
+    /// traffic, stood in the farms' yards (`farmyard.rs`). `Car::color` is its tinwork.
+    Tractor,
+    /// A farm quad (assets/quad.py, `sim/quad.rs`), in the farms' yards. `Car::color` is its
+    /// plastics.
+    Quad,
+    /// A small single-cab farm pickup with a dropside back (assets/cars.py `pickup`,
+    /// `sim/pickup.rs`): driven as a car, in the farms' yards.
+    Pickup,
+    /// A farm trailer (assets/trailer.py, `sim/trailer.rs`): nobody gets on it and it has no
+    /// engine (`Car::unhitched` is always set on it); shoved about by what runs into it, towed
+    /// by a tractor backed up to its drawbar. Last, so nothing before it renumbers.
+    Trailer,
 }
 
 /// The trap's axle sits this far behind the middle of the whole turnout (horse and cart).
@@ -94,10 +107,24 @@ impl CarKind {
             CarKind::Trap => Spec { len: 4.5, w: 1.6, h: 0.9, max: TRAP_CANTER, acc: 3.2, hp: 80.0, mass: 0.75 },
             CarKind::Bus => Spec { len: 9.0, w: 2.4, h: 2.1, max: 22.0, acc: 6.5, hp: 600.0, mass: 5.0 },
             CarKind::Moto => Spec { len: 2.0, w: 0.8, h: 0.75, max: super::moto::MOTO_MAX, acc: super::moto::MOTO_ACC, hp: 45.0, mass: 0.16 },
+            CarKind::Tractor => super::tractor::SPEC,
+            CarKind::Quad => super::quad::SPEC,
+            CarKind::Pickup => super::pickup::SPEC,
+            CarKind::Trailer => super::trailer::SPEC,
         }
     }
     pub fn is_cop(self) -> bool {
         matches!(self, CarKind::Police | CarKind::Swat)
+    }
+    /// Sat on in the open and climbed up onto from either side, with no door: the trap, the
+    /// tractor and the quad.
+    pub fn climbed(self) -> bool {
+        matches!(self, CarKind::Trap | CarKind::Tractor | CarKind::Quad)
+    }
+    /// Has an ordinary car's engine note and a radio in its dash (the trap has a horse, the bike,
+    /// the tractor and the quad engines of their own and no radio, the trailer nothing).
+    pub fn motor_car(self) -> bool {
+        !matches!(self, CarKind::Trap | CarKind::Moto | CarKind::Tractor | CarKind::Quad | CarKind::Trailer)
     }
 }
 
@@ -280,9 +307,18 @@ pub struct Car {
     /// Who is riding it, when it is one of the lads (`scramblers.rs`): drawn on it, and stood
     /// down off it when he comes off.
     pub(crate) rider: Option<Look>,
+    // --- the farm's vehicles only (`sim/tractor.rs`, `sim/trailer.rs`) ---
+    /// Which of its model's optional parts it has, as bits (`tractor::CAB`, `trailer::LOAD`,
+    /// `trailer::STOCK`, `trailer::HITCHED`).
+    pub(crate) trim: u8,
 }
 
 impl Car {
+    /// What it stands on at its middle, on the level it is on (`footing::at` for a wheel).
+    pub(crate) fn footing(&self) -> footing::Footing<'static> {
+        footing::at(self.x, self.z, Asker::Wheel, Hint::on(self.upper.into()))
+    }
+
     pub fn fwd(&self) -> f32 {
         self.vx * self.h.sin() + self.vz * self.h.cos()
     }
@@ -355,6 +391,9 @@ pub fn door_local(kind: CarKind, side: f32) -> (f32, f32) {
     }
     match kind {
         CarKind::Trap => (side * 1.22, 0.47 - TRAP_AXLE_BACK),
+        // (FARM HOOK: beside the tractor's footplate, beside the quad's footwell)
+        CarKind::Tractor => (side * super::tractor::STEP.0, super::tractor::STEP.1),
+        CarKind::Quad => (side * super::quad::STEP.0, super::quad::STEP.1),
         _ => (side * (sp.w / 2.0 + 0.45), seat_local(kind).1 - 0.42),
     }
 }
@@ -430,6 +469,11 @@ impl Sim {
                 } else if by_player {
                     self.crime(8.0, 1);
                 }
+                return;
+            }
+            // (a trailer has nothing in it to burn: knocked about, never set alight)
+            if c.kind == CarKind::Trailer {
+                c.pristine = false;
                 return;
             }
             c.hp -= dmg;
@@ -962,8 +1006,14 @@ impl Sim {
             // be off the road is asked, the traffic keeps to it)
             c.soft = (moto || c.driver == Driver::Player) && super::moto::soft_ground(c.x, c.z);
             let max = if c.soft && !moto { max * super::moto::soft_car(c.kind) } else { max };
+            // (FARM HOOK: the tractor and the quad go their own ways: `sim/tractor.rs`, `sim/quad.rs`)
+            let farm = matches!(c.kind, CarKind::Tractor | CarKind::Quad);
             if moto {
                 (vf, vl) = super::moto::ride(c, th, vf, vl, on_sand, dt);
+            } else if c.kind == CarKind::Tractor {
+                (vf, vl) = super::tractor::drive(c, th, vf, vl, on_sand, dt);
+            } else if c.kind == CarKind::Quad {
+                (vf, vl) = super::quad::ride(c, th, vf, vl, on_sand, dt);
             } else if trap {
                 // A horse has paces, not a throttle: it walks off, settles into a road trot, and
                 // canters for as long as its wind lasts when pushed. Reins held in (the handbrake
@@ -1023,8 +1073,8 @@ impl Sim {
                     vf += th * sp.acc * 0.7 * dt;
                 }
             }
-            if !trap && !moto {
-                vf -= vf * if th == 0.0 { 0.7 } else { 0.25 } * dt + if c.soft { vf * super::moto::SOFT_DRAG * dt } else { 0.0 };
+            if !trap && !moto && !farm {
+                vf -= vf * if th == 0.0 { 0.7 } else { 0.25 } * dt + if c.soft { vf * super::moto::soft_drag(c.kind) * dt } else { 0.0 };
                 if c.x > SHORE && footing::at(c.x, c.z, Asker::Body, Hint::NONE).kind != footing::Kind::Pier {
                     vf -= vf * 3.0 * dt;
                 }
@@ -1039,7 +1089,7 @@ impl Sim {
             c.odo += vf * dt;
             c.vx = sh * vf - ch * vl;
             c.vz = ch * vf + sh * vl;
-            let was = footing::at(c.x, c.z, Asker::Wheel, Hint::on(c.upper.into())).y;
+            let was = c.footing().y;
             c.x += c.vx * dt;
             c.z += c.vz * dt;
             c.upper = footing::at(c.x, c.z, Asker::Wheel, Hint::was(c.upper.into(), was)).level == footing::Level::Upper;

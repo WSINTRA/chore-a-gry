@@ -9,6 +9,7 @@
 #   harness/remote.sh do "<steps>" [--name x]                         same, for inline steps
 #   harness/remote.sh blender run assets/<script>.py [k=v ...]        sync, bake there, fetch game/assets and assets/out back
 #   harness/remote.sh test                                            cargo test for the core (both crates), there
+#   harness/remote.sh animq [--batch <names>] [--name x] [--save f]   the movement-quality harness (anim-quality.mjs), there
 #   harness/remote.sh sh '<command>'                                  run a shell command in the remote work folder
 #   harness/remote.sh lipsync [--take <id>] [--all] [--check]         viseme tracks with Rhubarb Lip Sync, slot "lipsync" (below)
 #
@@ -171,6 +172,18 @@ case "$cmd" in
     code=$?
     set -e
     "${RSYNC[@]}" "$HOST:$WORK/story/mouth/visemes.txt" "$HERE/story/mouth/visemes.txt" 2>/dev/null || true
+    exit $code
+    ;;
+  animq)
+    # the movement-quality harness (harness/docs/animq.md): run there on the build there, and
+    # out/animq and any baseline it saved (--save animq/baselines/<name>.json) come back
+    sync_up
+    set +e
+    remote "cd harness && node anim-quality.mjs $*"
+    code=$?
+    set -e
+    fetch_out
+    "${RSYNC[@]}" "$HOST:$WORK/harness/animq/baselines/" "$HERE/harness/animq/baselines/" 2>/dev/null || true
     exit $code
     ;;
   sh) sync_up; remote "$*" ;;

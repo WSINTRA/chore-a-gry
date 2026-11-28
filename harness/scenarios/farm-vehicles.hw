@@ -1,0 +1,316 @@
+# The farms' vehicles are vehicles (core/src/farmyard.rs, harness/docs/farm.md). At High Rigg Farm, by day: the tractor, the trailer, the quad and the pickup stand in the yard; each close up; F gets him up on the tractor (the farmer sees: a theft), across the yard, the pasture behind the farm and along Quarry Lane at its 23 mph, and down again; the same astride the quad (48 mph on the lane, nearly that on the grass) and in the pickup (65 and 52); the trailer is passed by with F, picked up by the tractor backed onto its drawbar, towed round and dropped. Then Howe Farm at night: the same four in its own colours, nobody up to see the quad go; and gone when he comes back.
+hud on
+time 11
+place high rigg farm
+wait 1
+state at-the-farm
+expect farm ~ High Rigg
+expect farm_kit >= 4
+expect farm_tractors >= 1
+expect farm_quads >= 1
+expect farm_pickups >= 1
+expect farm_trailers >= 1
+expect farm_taken == 0
+placecam 15 58 24 1 high rigg farm
+wait 2
+shot high-rigg-yard
+photo off
+# --- each close up, as it stands
+farm by tractor
+orbit 140 6.5 2.2 1.2
+wait 0.5
+expect prompt ~ tractor
+shot tractor-near
+orbit 30 6 1.6 1.2
+wait 0.3
+shot tractor-front
+orbit 215 5.5 2.6 1.2
+wait 0.3
+shot tractor-back
+farm by quad
+orbit 140 4.2 1.7 0.8
+wait 0.5
+expect prompt ~ quad
+shot quad-near
+orbit 35 3.6 1.3 0.7
+wait 0.3
+shot quad-front
+farm by pickup
+orbit 150 7 2.2 1.0
+wait 0.5
+expect prompt ~ Enter
+shot pickup-near
+orbit 35 6.5 1.7 0.9
+wait 0.3
+shot pickup-front
+farm by trailer
+orbit 120 8 2.6 1.0
+wait 0.5
+shot trailer-near
+# (F by the trailer: nothing to get on)
+tap f
+wait 1.5
+expect in_car == false
+orbit off
+# --- the tractor: up on it with F, out of the yard, the field, the lane, down again
+farm by tractor
+wait 0.3
+tap f
+until farm_on == tractor 6
+wait 0.4
+state on-the-tractor
+expect farm_taken == 1
+expect farm_thefts == 1
+expect heat >= 1
+# (seen once is the point made: the police are kept out of the rest)
+dev noheat 1
+orbit 150 5.5 2.4 1.5
+wait 0.3
+shot on-the-tractor
+orbit 20 5 2.0 1.5
+wait 0.3
+shot on-the-tractor-front
+orbit off
+key w down
+wait 2.3
+state tractor-across-the-yard
+expect farm_mph > 20
+expect farm_mph < 25
+shot tractor-across-the-yard
+key w up
+key space down
+until farm_mph < 0.5 6
+key space up
+# the pasture behind the farm
+cartp -1720 -100 1.571
+wait 0.3
+key w down
+wait 4
+state tractor-in-the-field
+expect car_soft == true
+expect farm_mph > 21
+expect farm_mph < 25
+shot tractor-in-the-field
+key a down
+wait 2.5
+shot tractor-turning
+key a up
+key w up
+# the lane the farm's track comes out on (Quarry Lane, a stone track)
+cartp -1958 -144 0.308
+wait 0.3
+key w down
+wait 4
+state tractor-on-the-lane
+expect car_soft == false
+expect farm_mph > 22
+expect farm_mph < 24.5
+shot tractor-on-the-lane
+key w up
+until farm_mph < 1.5 6
+tap f
+until in_car == false 6
+wait 1
+shot down-off-the-tractor
+# --- the quad: astride it with F, the yard, the field, the lane, off again
+place high rigg farm
+wait 0.5
+farm by quad
+wait 0.3
+tap f
+until farm_on == quad 6
+wait 0.4
+expect farm_taken == 2
+orbit 150 4 1.9 1.1
+wait 0.3
+shot on-the-quad
+orbit 25 3.6 1.5 1.1
+wait 0.3
+shot on-the-quad-front
+orbit off
+key w down
+wait 1.2
+state quad-across-the-yard
+expect farm_mph > 15
+shot quad-across-the-yard
+key w up
+key space down
+until farm_mph < 0.5 6
+key space up
+cartp -1720 -100 1.571
+wait 0.3
+key w down
+wait 4
+state quad-in-the-field
+expect car_soft == true
+expect farm_mph > 43
+expect farm_mph < 47
+shot quad-in-the-field
+key w up
+key a down
+wait 0.8
+shot quad-turning
+key a up
+key space down
+until farm_mph < 0.5 6
+key space up
+cartp -1958 -144 0.308
+wait 0.3
+key w down
+until farm_mph > 46.5 9
+state quad-on-the-lane
+expect car_soft == false
+expect farm_mph < 49.5
+shot quad-on-the-lane
+key w up
+key s down
+until farm_mph < 3 6
+key s up
+until farm_mph < 1.5 6
+tap f
+until in_car == false 6
+wait 1
+shot off-the-quad
+# --- the pickup: in at its door, the yard, the field, the lane, out again
+place high rigg farm
+wait 0.5
+farm by pickup
+wait 0.3
+tap f
+until farm_on == pickup 6
+wait 0.4
+expect farm_taken == 3
+expect farm_thefts == 3
+orbit 150 7 2.4 1.0
+wait 0.3
+shot in-the-pickup
+orbit off
+key w down
+wait 1.0
+expect farm_mph > 12
+key w up
+key space down
+until farm_mph < 0.5 6
+key space up
+cartp -1720 -100 1.571
+wait 0.3
+key w down
+wait 4.4
+state pickup-in-the-field
+expect car_soft == true
+expect farm_mph > 50
+expect farm_mph < 53
+shot pickup-in-the-field
+key w up
+key space down
+until farm_mph < 0.5 6
+key space up
+cartp -1958 -144 0.308
+wait 0.3
+key w down
+until farm_mph > 62 9
+state pickup-on-the-lane
+expect farm_mph < 66
+shot pickup-on-the-lane
+key w up
+key s down
+until farm_mph < 3 6
+key s up
+until farm_mph < 1.5 6
+tap f
+until in_car == false 6
+wait 1
+shot out-of-the-pickup
+# --- towing: the tractor backed onto the trailer's drawbar, away with it, round, and dropped
+tp -1700 -100 1.571
+wait 0.3
+farm ride tractor
+farm here trailer
+wait 0.3
+expect tow == false
+farm hitch
+wait 0.3
+expect tow == true
+expect farm_trailers >= 2
+orbit 120 11 4 1.2
+key w down
+wait 2.5
+shot towing
+key d down
+wait 1.5
+state towing-round
+expect tow == true
+expect tow_gap < 0.05
+expect tow_bend > 8
+expect tow_bend < 65
+shot towing-round
+key d up
+key w up
+key space down
+until tow == false 6
+key space up
+wait 0.3
+shot trailer-dropped
+key w down
+wait 2
+key w up
+expect tow == false
+expect tow_gap > 5
+# backed onto it again, at a crawl: it is picked up without a command
+key s down
+until tow == true 12
+key s up
+shot backed-onto-it
+farm drop
+expect tow == false
+orbit off
+# --- another farm, at night: Howe Farm's own four, and nobody up to see the quad go
+time 2
+place howe farm
+wait 1
+state howe-farm
+expect farm ~ Howe
+expect farm_kit >= 4
+placecam 15 58 24 1 howe farm
+wait 2
+shot howe-yard-at-night
+photo off
+time 11
+farm by tractor
+orbit 140 6.5 2.2 1.2
+wait 0.5
+shot howe-tractor
+farm by pickup
+orbit 150 7 2.2 1.0
+wait 0.5
+shot howe-pickup
+farm by quad
+orbit 140 4.2 1.7 0.8
+wait 0.5
+shot howe-quad
+orbit off
+time 2
+tap f
+until farm_on == quad 6
+state howe-quad-taken
+expect farm_taken == 4
+expect farm_thefts == 3
+key w down
+wait 0.8
+expect farm_mph > 10
+key w up
+key space down
+until farm_mph < 0.5 6
+key space up
+tap f
+until in_car == false 6
+# away and back: the quad is not there again, the rest is
+place high rigg farm
+wait 1.5
+place howe farm
+wait 1
+state howe-farm-again
+expect farm ~ Howe
+expect farm_kit >= 3
+expect farm_kit < 5
+expect farm_quads <= 1
