@@ -1,7 +1,7 @@
 //! Scene nodes and animation for the Blender-built animals: the cob (standing, grazing, walk, trot
 //! and canter), the sheep (grazing, looking up, walking, trotting off), the running dog and the
 //! hare. Each is a set of rigid parts hinged at pivots.
-use crate::footing::{self, Asker, Hint};
+use crate::footing::{self, Asker, Hint, Level};
 use crate::gfx::Mats;
 use crate::meshgen::{Model, Parts};
 use crate::math::{V3, v3};
@@ -80,15 +80,16 @@ pub(crate) fn build_rig_by(scene: &mut Scene, mat_of: impl Fn(&str) -> Mat, surf
 /// Height of a hoof or paw above the model's ground for a two-piece leg: `py` is the height of the
 /// top pivot, `knee` the offset from it to the middle joint and `foot` from there to the sole
 /// (x forward, y up), `th` the swing of the upper piece and `fl` the bend of the lower against it.
-/// Where a beast on four legs stands, and how it is turned: on the ground under its middle,
-/// pitched to the lie of the land between its fore and hind feet (`fore`, `hind` metres ahead
-/// of and behind its middle), so that on a hillside its hooves are on the ground and not half
-/// under it at one end and in the air at the other (it was stood level on the point under its
-/// middle).
-pub(crate) fn stance(x: f32, z: f32, heading: f32, fore: f32, hind: f32) -> (V3, UnitQuaternion<f32>) {
+/// Where a beast on four legs stands, and how it is turned: on what is drawn under its middle
+/// (the road, a pavement, the grass: `footing`'s `Asker::Feet`, on the `level` it is on: a cob
+/// in the shafts of a trap up on a bridge), pitched to the lie of it between its fore and hind
+/// feet (`fore`, `hind` metres ahead of and behind its middle), so that on a hillside its
+/// hooves are on the ground and not half under it at one end and in the air at the other (it
+/// was stood level on the point under its middle).
+pub(crate) fn stance(x: f32, z: f32, heading: f32, fore: f32, hind: f32, level: Level) -> (V3, UnitQuaternion<f32>) {
     let (sh, ch) = heading.sin_cos();
-    let yf = footing::at(x + sh * fore, z + ch * fore, Asker::Walker, Hint::NONE).y;
-    let yh = footing::at(x - sh * hind, z - ch * hind, Asker::Walker, Hint::NONE).y;
+    let yf = footing::at(x + sh * fore, z + ch * fore, Asker::Feet, Hint::on(level)).y;
+    let yh = footing::at(x - sh * hind, z - ch * hind, Asker::Feet, Hint::on(level)).y;
     let pitch = ((yf - yh) / (fore + hind)).atan();
     (v3(x, yh + (yf - yh) * hind / (fore + hind), z), rot_y(heading - PI / 2.0) * rot_z(pitch))
 }
@@ -122,6 +123,8 @@ pub(crate) struct HorseGfx {
 pub(crate) struct HorseAnim {
     pub(crate) x: f32,
     pub(crate) z: f32,
+    /// on the ground, or up on a bridge's deck (in the shafts of a trap that is)
+    pub(crate) level: Level,
     pub(crate) heading: f32,
     /// ground speed, m/s, and the stride count (`sim::horse_stride`)
     pub(crate) speed: f32,
@@ -320,7 +323,7 @@ pub(crate) fn animate_horse(scene: &mut Scene, g: &mut HorseGfx, a: &HorseAnim, 
     g.rig.turn(scene, "tail", blend(tail_idle, tail_go, mv));
 
     let s = g.scale;
-    let (base, root_q) = stance(a.x, a.z, a.heading, HORSE_FORE * s, HORSE_HIND * s);
+    let (base, root_q) = stance(a.x, a.z, a.heading, HORSE_FORE * s, HORSE_HIND * s, a.level);
     set(scene, g.rig.root, base, root_q);
     // where the bit rings and the pad terrets are, for the reins
     let world = |p: V3| base + root_q * ((v3(0.0, dy, 0.0) + body_q * p) * s);
@@ -457,7 +460,7 @@ pub(crate) fn animate_sheep(scene: &mut Scene, g: &mut SheepGfx, surf: &RigSurf,
     let want = (1.0 - up) * (1.0 - mv);
     g.graze += (want - g.graze) * (dt * 2.5).min(1.0);
     let gz = g.graze;
-    let (base, root_q) = stance(a.x, a.z, a.heading, SHEEP_FORE * g.scale, SHEEP_HIND * g.scale);
+    let (base, root_q) = stance(a.x, a.z, a.heading, SHEEP_FORE * g.scale, SHEEP_HIND * g.scale, Level::Ground);
     // far off: the one mesh, standing or grazing, whichever she is nearer
     let far = !a.near;
     if let Some(r) = &g.rig {
@@ -627,7 +630,7 @@ pub(crate) fn animate_hare(scene: &mut Scene, rig: &Rig, x: f32, z: f32, heading
     let go = smooth(speed, 0.5, 4.0);
     let hop = go * (0.03 + 0.10 * ph.sin().abs());
     let root_q = rot_y(heading - PI / 2.0);
-    set(scene, rig.root, v3(x, footing::at(x, z, Asker::Walker, Hint::NONE).y, z), root_q);
+    set(scene, rig.root, v3(x, footing::at(x, z, Asker::Feet, Hint::NONE).y, z), root_q);
     scene.node(rig.root).set_scale(v3(scale, scale, scale));
     if let Some(h) = rig.parts.get("body") {
         let c = v3(0.0, 0.15, 0.0);
@@ -875,7 +878,7 @@ mod tests {
     /// A cob standing, grazing, at the walk, trot and canter, loose and in the shafts: nothing is
     /// NaN, the knees and hocks only fold one way and no further than a leg can, the swing of
     /// each leg and the turn of the neck stay within reach, and once it is going the lowest hoof
-    /// is on the ground and none goes into it.
+    /// is on what is drawn under it and none goes into it.
     #[test]
     fn the_cob_is_posed_within_its_joints_at_every_gait() {
         let surf = rig_surf(crate::meshgen::horse_models());
@@ -889,7 +892,7 @@ mod tests {
                 for f in 0..(30.0 / DT) as usize {
                     let t = f as f32 * DT;
                     stride += speed * DT / (1.7 + 0.3 * speed);
-                    let a = HorseAnim { x, z, heading: 0.7, speed, stride, t, harness, turn: 0.3 * (t * 0.5).sin(), feed: false };
+                    let a = HorseAnim { x, z, level: Level::Ground, heading: 0.7, speed, stride, t, harness, turn: 0.3 * (t * 0.5).sin(), feed: false };
                     let pts = animate_horse(&mut scene, &mut g, &a, DT);
                     all_finite(&scene, &what);
                     for leg in ["fl", "fr", "hl", "hr"] {
@@ -902,7 +905,7 @@ mod tests {
                         let (_, ang) = hinge(&mut scene, &g.rig, part);
                         assert!(ang < 2.0, "{what} t {t}: {part} turned {ang}");
                     }
-                    let above: Vec<f32> = pts.hooves.iter().map(|h| h.y - ground_y(h.x, h.z)).collect();
+                    let above: Vec<f32> = pts.hooves.iter().map(|h| h.y - footing::at(h.x, h.z, Asker::Feet, Hint::NONE).y).collect();
                     assert!(pts.hooves.iter().chain(&pts.bit).chain(&pts.terret).all(|p| p.iter().all(|c| c.is_finite())), "{what}");
                     let low = above.iter().cloned().fold(f32::MAX, f32::min);
                     assert!(low > -0.06, "{what} t {t}: a hoof {low} m into the ground");
@@ -913,6 +916,57 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A cob stood on a street's carriageway and on its pavement has its hooves on what is drawn
+    /// there, as on the grass: they were on the land, 4 cm into the tarmac and a kerb's height
+    /// into the flags.
+    #[test]
+    fn the_cob_stands_on_the_road_as_it_is_drawn() {
+        use crate::roads::{left, Class};
+        let surf = rig_surf(crate::meshgen::horse_models());
+        let n = crate::roads::net();
+        let feet = |x: f32, z: f32| footing::at(x, z, Asker::Feet, Hint::NONE);
+        // how far the lowest hoof of a cob stood there a while is over what is drawn under it
+        let low = |x: f32, z: f32, heading: f32| {
+            let mut scene = Scene::new();
+            let mut g = build_horse(&mut scene, 0, crate::coats::Marks::NONE, &surf, 1.0, 5.0, None);
+            let mut low = 0.0;
+            for f in 0..(3.0 / DT) as usize {
+                let a = HorseAnim { x, z, level: Level::Ground, heading, speed: 0.0, stride: 0.0, t: f as f32 * DT, harness: true, turn: 0.0, feed: false };
+                let pts = animate_horse(&mut scene, &mut g, &a, DT);
+                low = pts.hooves.iter().map(|h| h.y - feet(h.x, h.z).y).fold(f32::MAX, f32::min);
+            }
+            low
+        };
+        let level = |p: [f32; 2], d: [f32; 2]| (-3..=3).all(|k| (feet(p[0] + d[0] * k as f32, p[1] + d[1] * k as f32).y - feet(p[0], p[1]).y).abs() < 0.02);
+        let (mut roads, mut flags) = (0, 0);
+        for e in n.edges.iter().filter(|e| e.class == Class::Street && e.len > 60.0) {
+            let (p, d) = e.at(e.len * 0.5);
+            let heading = d[0].atan2(d[1]);
+            let at = |o: f32| [p[0] + left(d)[0] * o, p[1] + left(d)[1] * o];
+            let (lane, pave) = (at(1.3), at((e.class.half() + e.class.corridor()) * 0.5));
+            if !level(lane, d) || !level(pave, d) {
+                continue;
+            }
+            // on the grass: the nearest level place off the roads
+            let Some(grass) = (30..200).map(|k| at(k as f32)).find(|q| feet(q[0], q[1]).kind == footing::Kind::Ground && level(*q, d)) else { continue };
+            let on_grass = low(grass[0], grass[1], heading);
+            for (q, kind, over, seen) in [(lane, footing::Kind::Carriageway, 0.02, &mut roads), (pave, footing::Kind::Pavement, 0.1, &mut flags)] {
+                let f = feet(q[0], q[1]);
+                if f.kind != kind {
+                    continue;
+                }
+                assert!(f.y - ground_y(q[0], q[1]) > over, "the {kind:?} at {q:?} is drawn no higher than the land");
+                let here = low(q[0], q[1], heading);
+                assert!((here - on_grass).abs() < 0.01, "on the {kind:?} at {q:?} the cob's lowest hoof is {here:.3} m over what is drawn; on the grass {on_grass:.3}");
+                *seen += 1;
+            }
+            if roads >= 5 && flags >= 5 {
+                break;
+            }
+        }
+        assert!(roads >= 5 && flags >= 5, "{roads} carriageways and {flags} pavements tried");
     }
 
     /// A ewe near by at every pace, grazing, looking up and watching somebody, and far off as one

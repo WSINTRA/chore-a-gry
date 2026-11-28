@@ -207,7 +207,7 @@ the greens (`crowd::spots`).
   | `Asker` | who | stands on, the topmost first |
   | --- | --- | --- |
   | `Walker` | a townsperson, an animal, a ragdoll or a thing put down where the simulation has it, the player set down (`tp`); the camera | a turn of the spire's stair under one at a known height (`Hint::reach`, `Hint::at`); a bridge's deck for one said to be on the upper level (`Hint::on`: the player beside the vehicle he gets out of up there); the pier's deck; the land |
-  | `Feet` | whoever is drawn, what people push or drop | the pier's deck; the Front as drawn (promenade, sands); the roads' tops (`town::graph::road_top`); a site's paving and raised surfaces (`roads::sites`); the land |
+  | `Feet` | whoever is drawn (people's feet, a horse's hooves, a dog, a ewe), what people push or drop | a bridge's deck for one said to be on the upper level (`Hint::on`: the cob of a trap up there); the pier's deck; the Front as drawn (promenade, sands); the roads' tops (`town::graph::road_top`); a site's paving and raised surfaces (`roads::sites`); the land |
   | `Climber(&World)` | the player on foot | the tops of solid boxes he can reach (`World::top_under`: a wall, a roof, the station's platform); the spire's stair; a bridge's deck; the pier's deck; the land |
   | `Wheel` | a vehicle | the deck of the bridge it is up on (`Hint::on`, `Hint::was`); the pier's deck; the carriageway as drawn with every kerb pressed flat (`town::graph::wheel_top`), never under the land |
   | `Parked` | the tyre of a car left where it stands | the roads' tops as drawn, kerbs and all; the pier's deck (it rested on the sands under it; a hatchback goes between the gateway's bollards, and anything can be put there: test `a_car_left_on_the_pier_rests_on_its_deck`); the land |
@@ -224,9 +224,12 @@ the greens (`crowd::spots`).
   `footing` is over the town's builders and `world`, and neither asks it anything (`world` no
   longer reaches up into `town`: what is solid but no box, the spire's stair, is a `Keep` its
   tile holds). The answers for feet and for wheels at ground level are kept for the last few
-  thousand points asked. People are drawn on the tops the roads lay and vehicles on the
-  carriageway as it is drawn, not on the ground, which lies a skin under the roads and, let
-  down, as much as 0.6 m under them. A vehicle is never more than `WHEELS_OFF` (0.3 m) from
+  thousand points asked. People and animals are drawn on the tops the roads lay and vehicles on
+  the carriageway as it is drawn, not on the ground, which lies a skin under the roads and, let
+  down, as much as 0.6 m under them (a trap's wheels as any vehicle's and its cob's hooves as
+  anyone's feet, on the level the trap is on: they were drawn on the land, 4 cm into the road
+  and a kerb's height into a pavement, and under a bridge the trap was on; tests
+  `a_trap_stands_on_the_road_as_it_is_drawn`, `the_cob_stands_on_the_road_as_it_is_drawn`). A vehicle is never more than `WHEELS_OFF` (0.3 m) from
   where the ground was graded (`ground::graded`): where two roads are laid one over the other
   far apart (the bypass's slip roads, the lanes beside South Road) that keeps it on a smooth
   way between them. On foot on a bridge the player stands on its deck (he was dropped through

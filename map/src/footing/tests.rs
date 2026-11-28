@@ -193,6 +193,11 @@ fn check(t: &mut Tally, w: Option<&World>, x: f32, z: f32, k: usize) {
     }
     *t.kinds.entry(format!("{:?}", feet.kind)).or_default() += 1;
     assert_eq!(feet.level, Level::Ground);
+    // (feet said to be on the upper level: on a deck where there is one, as a walker is)
+    let up = at(x, z, Asker::Feet, Hint::on(Level::Upper));
+    let deck = ground::deck_y(x, z).filter(|_| ground::viaduct_y(x, z).is_none());
+    t.worst[3].see(up.y, deck.map_or(feet.y, |d| d + town::ROAD_SKIN), x, z);
+    assert_eq!((up.level == Level::Upper, up.kind == Kind::Deck), (deck.is_some(), deck.is_some()));
     // a wheel: at ground level, asked twice (the second answer is the kept one)
     let low = was::road_y(x, z, false, f32::NEG_INFINITY);
     for _ in 0..2 {

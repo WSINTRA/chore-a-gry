@@ -15,7 +15,7 @@
 //! | --- | --- | --- |
 //! | `TOPS` | the tops of solid boxes in the tiles made (a wall, a shed, a flat roof, a platform) | the climber |
 //! | `STAIRS` | the levels built one over another (the spire's stair and look-out) | the climber, a body set down from a height |
-//! | `DECKS` | a bridge's deck over a road or the railway | a wheel on the upper level, the climber, a walker said to be up on it |
+//! | `DECKS` | a bridge's deck over a road or the railway | a wheel on the upper level, the climber, a walker or feet said to be up on it |
 //! | `PIER` | the pier's deck, but for whoever is known to be under it on the sands | everyone |
 //! | `SEAFRONT` | the Front's promenade and sands as they are drawn | feet (kept) |
 //! | `ROADS` | what the road builders lay: ribbons, junction fans, kerbs, pavements, verges, culverts' decks | feet (kept), wheels (kept), a parked tyre |
@@ -44,8 +44,9 @@ pub enum Asker<'w> {
     /// (`Hint::reach`, `Hint::was`), the turn of the spire's stair under it. Where it is drawn is
     /// `Feet`: the two differ by what the roads and the sites lay.
     Walker,
-    /// The feet of whoever is drawn, and what people push or drop: the top of what is drawn
-    /// there at ground level (known to be under the pier, `Hint::was`: the sands).
+    /// The feet and hooves of whoever is drawn, and what people push or drop: the top of what
+    /// is drawn there at ground level (known to be under the pier, `Hint::at`: the sands), or,
+    /// said to be on the upper level (`Hint::on`), a bridge's deck.
     Feet,
     /// The player on foot, who climbs: the floor, and the highest of what is built over it in
     /// the tiles of this world that is no higher than he can reach (`Hint::reach`).
@@ -235,6 +236,7 @@ fn stack(who: Asker, hint: Hint) -> &'static [Provider] {
         Asker::Walker if hint.level == Level::Upper => &[DECKS, PIER, LAND],
         Asker::Walker if hint.y == f32::NEG_INFINITY => &[PIER, LAND],
         Asker::Walker => &[STAIRS, PIER, LAND],
+        Asker::Feet if hint.level == Level::Upper => &[DECKS, PIER, FEET_KEPT],
         Asker::Feet => &[PIER, FEET_KEPT],
         Asker::Climber(_) => &[TOPS, STAIRS, DECKS, PIER, LAND],
         Asker::Wheel => &[DECKS, PIER, WHEELS_KEPT],
@@ -378,8 +380,9 @@ const DECKS: Provider = Provider {
             let deck = ground::deck_y(a.x, a.z)?;
             (a.hint.level == Level::Upper || a.hint.y > deck - DECK_STEP).then(|| Lay::On(up(deck + town::ROAD_SKIN, Kind::Deck)))
         }
-        // (beside a vehicle up on a deck, getting in or out of it: `Hint::on`)
-        Asker::Walker if a.hint.level == Level::Upper => ground::deck_y(a.x, a.z).filter(|_| ground::viaduct_y(a.x, a.z).is_none()).map(|deck| Lay::On(up(deck + town::ROAD_SKIN, Kind::Deck))),
+        // (beside a vehicle up on a deck, getting in or out of it, and the feet of whoever is
+        // drawn up there, a cob in a trap's shafts: `Hint::on`)
+        Asker::Walker | Asker::Feet if a.hint.level == Level::Upper => ground::deck_y(a.x, a.z).filter(|_| ground::viaduct_y(a.x, a.z).is_none()).map(|deck| Lay::On(up(deck + town::ROAD_SKIN, Kind::Deck))),
         Asker::Climber(_) => {
             if a.hint.y == f32::NEG_INFINITY {
                 return None;
