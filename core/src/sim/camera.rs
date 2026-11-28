@@ -1,5 +1,16 @@
 //! The follow camera: where it sits behind the player, on foot or driving. Moved out of `sim.rs` as
 //! it was (AGILE.md 10.1).
+//!
+//! It frames him by rule (`Framing`, harness/tasks/animation.md AN15; the conventions of
+//! docs/animation/research/techniques.md, section 12), each of them an offset of what it looks at
+//! from where he is, never a lag behind him: on foot it looks a little ahead of him the way he is
+//! going, more the faster he goes; it comes down and in when he crouches; it does not go up and
+//! down with a hop; and what it looks at is never further from him than a cap, which shrinks
+//! as the camera is pushed in on him (against a wall he stayed in the picture's middle no
+//! longer: the look over his shoulder was the same half metre from a metre away). Driving, it sits
+//! closer while the motor stands or crawls and is where it always was at speed (`chase`). With
+//! the rule off (`compare::Rule::Camera`: `rule camera 0`, `?camera=0`) it is fixed to him as it
+//! was, to compare in play.
 use crate::footing::{self, Asker, Hint};
 use super::*;
 
@@ -16,6 +27,89 @@ pub struct Cam {
     /// How much higher than `pitch` the follow camera looks down from, for want of room behind
     /// him (`update_camera`).
     pub(crate) lift: f32,
+    /// What the framing rules keep from frame to frame.
+    pub(crate) framing: Framing,
+}
+
+/// The framing rules on foot (the module's notes): what they keep from frame to frame.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Framing {
+    /// how far ahead of him, over the ground, the camera looks (metres: x, z)
+    lead: (f32, f32),
+    /// how far it has come down and in for a crouch, 0..1
+    low: f32,
+    /// the height it takes him to stand at (in a hop: where he left the ground)
+    floor: Option<f32>,
+    /// he has been off the ground, and it has not yet come to where he landed
+    hop: bool,
+}
+
+/// It looks this many seconds of his travel ahead of him, `LEAD_MOST` metres at most, and takes
+/// up a change of his travel at this rate (the share of it a second).
+const LEAD_S: f32 = 0.1;
+const LEAD_MOST: f32 = 0.8;
+const LEAD_RATE: f32 = 4.0;
+/// Crouched it looks this much lower and sits this much closer, there in this many seconds.
+const LOW_DOWN: f32 = 0.4;
+const LOW_IN: f32 = 1.0;
+const LOW_T: f32 = 0.4;
+/// In the air he may be this far above and this far below the height it has him at before it
+/// follows; landed, it comes to where he stands at this rate (the share of what is left a second).
+const HOP: (f32, f32) = (1.3, 0.4);
+const HOP_RATE: f32 = 10.0;
+/// What it looks at is never further from him over the ground than this, metres, with the
+/// camera all the way out; nearer, than the same share of that (`update_camera`). A camera
+/// nearer him than `CLOSE.1` m begins to look lower, by `CLOSE_DOWN` at `CLOSE.0` m and nearer:
+/// from there his head and his hips are not both in a picture that looks at his head.
+const CAP: f32 = 1.1;
+const CLOSE: (f32, f32) = (1.2, 3.0);
+const CLOSE_DOWN: f32 = 0.35;
+
+impl Framing {
+    /// On foot this frame: how much higher or lower than his own height it looks, how much
+    /// closer it sits, and how far ahead of him over the ground it looks (x, z).
+    fn on_foot(&mut self, p: &Player, dt: f32) -> (f32, f32, (f32, f32)) {
+        let m = &p.moves;
+        // a hop: the height it has him at stays where he left the ground, within `HOP`; landed,
+        // it comes to where he stands. On the ground otherwise it is where his feet are, exactly
+        let mut floor = self.floor.filter(|f| (f - p.y).abs() < 6.0).unwrap_or(p.y);
+        if m.state == moves::Move::Air && !m.swim {
+            self.hop = true;
+            floor = floor.clamp(p.y - HOP.0, p.y + HOP.1);
+        } else if self.hop && !m.swim {
+            floor += (p.y - floor) * (1.0 - (-dt * HOP_RATE).exp());
+            if (p.y - floor).abs() < 0.01 {
+                (floor, self.hop) = (p.y, false);
+            }
+        } else {
+            (floor, self.hop) = (p.y, false);
+        }
+        self.floor = Some(floor);
+        // crouched: down and in, eased over `LOW_T` and back
+        let to = if m.crouch && !m.swim { 1.0 } else { 0.0 };
+        self.low += (to - self.low).clamp(-dt / LOW_T, dt / LOW_T);
+        let low = crate::math::smooth01(self.low);
+        // ahead of him the way he is going (the ground velocity he carries), more the faster
+        let v = m.vx.hypot(m.vz);
+        let k = if v > 0.3 { (LEAD_S * v).min(LEAD_MOST) / v } else { 0.0 };
+        let take = 1.0 - (-dt * LEAD_RATE).exp();
+        self.lead.0 += (m.vx * k - self.lead.0) * take;
+        self.lead.1 += (m.vz * k - self.lead.1) * take;
+        (floor - p.y - LOW_DOWN * low, LOW_IN * low, self.lead)
+    }
+}
+
+/// How far behind a motor the camera sits: `h` its height (`Spec::h`), `speed` m/s. With the
+/// framing rules it is three quarters as far while the motor stands or crawls (he is a sixth
+/// of the picture's height getting in and out, not an eighth) and where it always was from
+/// 12 m/s up.
+pub(crate) fn chase(h: f32, speed: f32, rules: bool) -> f32 {
+    let far = 8.5 + h * 1.5 + speed * 0.07;
+    if rules {
+        far * (0.76 + 0.24 * crate::math::smooth(speed, 3.0, 12.0))
+    } else {
+        far
+    }
 }
 
 /// How far the follow camera keeps from anything solid (the reach of its near plane, and a
@@ -31,6 +125,7 @@ impl Sim {
         cam.idle = if inp.mdx.abs() + inp.mdy.abs() > 0.5 { 0.0 } else { cam.idle + dt };
         cam.shake = (cam.shake - dt * 1.6).max(0.0);
         let p = &self.player;
+        let rules = crate::compare::on(crate::compare::Rule::Camera);
         let mut in_car = false;
         let mut want = 5.2;
         let mut target = match p.rag.as_ref() {
@@ -42,19 +137,61 @@ impl Sim {
             let c = &self.cars[ci];
             in_car = true;
             let vf = c.fwd();
-            want = 8.5 + c.kind.spec().h * 1.5 + c.speed() * 0.07;
+            want = chase(c.kind.spec().h, c.speed(), rules);
             target = v3(c.x, c.footing().y + 1.5 + c.kind.spec().h * 0.5, c.z);
             if cam.idle > 1.2 && vf > 3.0 {
                 cam.yaw = lerp_angle(cam.yaw, c.h, 2.6 * dt);
                 cam.pitch += (0.26 - cam.pitch) * (1.5 * dt).min(1.0);
             }
         }
-        if !in_car && self.player.rag.is_none() {
-            // over the shoulder, as far as there is room beside him (against a wall on that
-            // side the point looked at came inside it, and the camera with it)
-            let side = v3(-cam.yaw.cos(), 0.0, cam.yaw.sin());
-            let room = self.world.cast_sphere(target, side, 0.55 + CAM_R, CAM_R).map_or(0.55, |t| (t - 0.05).clamp(0.0, 0.55));
-            target += side * room;
+        let on_foot = !in_car && self.player.rag.is_none();
+        let (mut lead, mut far) = (V3::zeros(), 0.0);
+        if on_foot && rules {
+            // the framing rules on foot (`Framing`): the height it has him at, a crouch, and a
+            // lead the way he is going
+            let (up, closer, ahead) = cam.framing.on_foot(p, dt);
+            target.y += up;
+            want -= closer;
+            far = ahead.0.hypot(ahead.1);
+            if far > 0.02 {
+                lead = v3(ahead.0 / far, 0.0, ahead.1 / far);
+            }
+        } else {
+            cam.framing = Framing::default();
+        }
+        let (yaw, pitch, dist_was) = (cam.yaw, cam.pitch, cam.dist);
+        // What it looks at on foot, for a camera `near` of its full distance from him (1: all
+        // the way out): from his own point, ahead of him as far as there is room that way, and
+        // over the shoulder as far as there is room beside him (against a wall on that side
+        // the point looked at came inside it, and the camera with it). The cap: he is to sit
+        // no further from the middle of the picture than he does with the camera all the way
+        // out, so those offsets are no more than `near` of what they are then (and of `CAP`),
+        // and a camera too close to have his head and his hips both in the picture looks lower.
+        let him = target;
+        let aim = |near: f32, want: f32, rules: bool| {
+            let mut t = him;
+            let k = if rules { near } else { 1.0 };
+            if rules {
+                t.y -= CLOSE_DOWN * (1.0 - crate::math::smooth(near * want, CLOSE.0, CLOSE.1));
+                if far > 0.02 {
+                    let room = self.world.cast_sphere(t, lead, far * k + CAM_R, CAM_R).map_or(far * k, |x| (x - 0.05).clamp(0.0, far * k));
+                    t += lead * room;
+                }
+            }
+            let side = v3(-yaw.cos(), 0.0, yaw.sin());
+            let room = self.world.cast_sphere(t, side, 0.55 * k + CAM_R, CAM_R).map_or(0.55 * k, |x| (x - 0.05).clamp(0.0, 0.55 * k));
+            t += side * room;
+            if rules {
+                let (ox, oz) = (t.x - him.x, t.z - him.z);
+                let off = ox.hypot(oz);
+                if off > CAP * k {
+                    (t.x, t.z) = (him.x + ox * CAP * k / off, him.z + oz * CAP * k / off);
+                }
+            }
+            t
+        };
+        if on_foot {
+            target = aim(1.0, want, rules);
         }
         // STEALTH HOOK: under a roof (the warehouse, `docks.rs`) the camera comes in closer and
         // stays under the ceiling
@@ -69,31 +206,54 @@ impl Sim {
         // stands with his back to a post) it looks down from higher over him instead. It comes
         // in at once and goes back out gently, so that a post passing behind him does not make
         // it jump in and out.
-        let at = |pitch: f32| v3(-cam.yaw.sin() * pitch.cos(), pitch.sin(), -cam.yaw.cos() * pitch.cos());
-        // (and of the ground: on the moor's steep sides the hillside behind or beside him rose
-        // between the camera and him, and the camera, kept above the ground where it stood,
-        // looked at him through the slope)
-        let cast = |d: V3| self.world.cast_sphere(target, d, want, CAM_R).unwrap_or(want).min(ground_cast(target, d, want));
-        let need = [0.0f32, 0.3, 0.6, 0.9, 1.2].into_iter().find(|lift| cast(at((cam.pitch + lift).min(1.45))) >= CAM_MIN).unwrap_or(0.0);
-        cam.lift = if need >= cam.lift { need } else { cam.lift + (need - cam.lift) * (1.5 * dt).min(1.0) };
-        let dir = at((cam.pitch + cam.lift).min(1.45));
-        let mut dist = cast(dir).max(0.15);
-        // (and of the people about: a constable walking him in stood in the lens)
-        for h in self.humans.iter().filter(|h| !h.dead && h.rag.is_none()) {
-            let rel = v3(h.x, 0.0, h.z) - v3(target.x, 0.0, target.z);
-            let along = rel.x * dir.x + rel.z * dir.z;
-            let flat = (dir.x * dir.x + dir.z * dir.z).max(1e-4);
-            let t = along / flat;
-            if t <= 0.3 || t >= dist {
-                continue;
+        let at = |pitch: f32| v3(-yaw.sin() * pitch.cos(), pitch.sin(), -yaw.cos() * pitch.cos());
+        // How the camera fits behind what it looks at: how much higher it must look from
+        // (after `lift_was`), which way it is from there, and how far.
+        let fit = |target: V3, lift_was: f32| {
+            // (and of the ground: on the moor's steep sides the hillside behind or beside him
+            // rose between the camera and him, and the camera, kept above the ground where it
+            // stood, looked at him through the slope)
+            let cast = |d: V3| self.world.cast_sphere(target, d, want, CAM_R).unwrap_or(want).min(ground_cast(target, d, want));
+            let need = [0.0f32, 0.3, 0.6, 0.9, 1.2].into_iter().find(|lift| cast(at((pitch + lift).min(1.45))) >= CAM_MIN).unwrap_or(0.0);
+            let lift = if need >= lift_was { need } else { lift_was + (need - lift_was) * (1.5 * dt).min(1.0) };
+            let dir = at((pitch + lift).min(1.45));
+            let mut dist = cast(dir).max(0.15);
+            // (and of the people about: a constable walking him in stood in the lens)
+            for h in self.humans.iter().filter(|h| !h.dead && h.rag.is_none()) {
+                let rel = v3(h.x, 0.0, h.z) - v3(target.x, 0.0, target.z);
+                let along = rel.x * dir.x + rel.z * dir.z;
+                let flat = (dir.x * dir.x + dir.z * dir.z).max(1e-4);
+                let t = along / flat;
+                if t <= 0.3 || t >= dist {
+                    continue;
+                }
+                let p = target + dir * t;
+                let gy = footing::at(h.x, h.z, Asker::Walker, Hint::NONE).y;
+                if (p.x - h.x).hypot(p.z - h.z) < 0.35 + CAM_R && p.y < gy + 1.9 + CAM_R {
+                    dist = (t - 0.35 - CAM_R).max(CAM_MIN);
+                }
             }
-            let p = target + dir * t;
-            let gy = footing::at(h.x, h.z, Asker::Walker, Hint::NONE).y;
-            if (p.x - h.x).hypot(p.z - h.z) < 0.35 + CAM_R && p.y < gy + 1.9 + CAM_R {
-                dist = (t - 0.35 - CAM_R).max(CAM_MIN);
+            // (in at once, back out gently)
+            let dist = if dist < dist_was || dist_was <= 0.0 { dist } else { dist_was + (dist - dist_was) * (2.5 * dt).min(1.0) };
+            (lift, dir, dist)
+        };
+        let (mut lift, mut dir, mut dist) = fit(target, cam.lift);
+        if on_foot && rules && dist < 0.9 * want {
+            // (closer than all the way out: what it looks at is fitted to that, and the camera
+            // behind that. Where there is no room for the camera at all, or it would have to
+            // look down from higher to fit, it looks at what it always did, with no lead: an
+            // offset a metre long is no use to a camera half a metre away)
+            let nearer = aim(dist / want, want, true);
+            let again = fit(nearer, cam.lift);
+            if dist >= CAM_MIN && again.0 <= lift + 1e-3 && again.2 >= CAM_MIN {
+                target = nearer;
+                (lift, dir, dist) = again;
+            } else {
+                target = aim(1.0, want, false);
+                (lift, dir, dist) = fit(target, cam.lift);
             }
         }
-        dist = if dist < cam.dist || cam.dist <= 0.0 { dist } else { cam.dist + (dist - cam.dist) * (2.5 * dt).min(1.0) };
+        cam.lift = lift;
         if let Some(top) = roof {
             if dir.y > 1e-3 && target.y + dir.y * dist > top {
                 dist = ((top - target.y) / dir.y).max(0.6);
@@ -133,6 +293,26 @@ fn ground_cast(from: V3, d: V3, max: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Behind a motor the camera is where it always was from 12 m/s up, and three quarters as
+    /// far while it stands; with the rule off, where it always was at every speed.
+    #[test]
+    fn behind_a_motor_the_camera_is_closer_only_while_it_stands_or_crawls() {
+        for h in [0.52f32, 0.56, 0.75, 0.9, 1.14] {
+            for v in [12.0f32, 20.0, 31.0, 45.0] {
+                assert_eq!(chase(h, v, true), chase(h, v, false), "height {h} at {v} m/s");
+                assert_eq!(chase(h, v, false), 8.5 + h * 1.5 + v * 0.07);
+            }
+            assert!((chase(h, 0.0, true) / chase(h, 0.0, false) - 0.76).abs() < 1e-6);
+            // (no step in it as it gathers speed)
+            let mut was = chase(h, 0.0, true);
+            for k in 1..=120 {
+                let d = chase(h, k as f32 * 0.1, true);
+                assert!(d >= was && d - was < 0.08, "height {h} at {} m/s: {was} to {d}", k as f32 * 0.1);
+                was = d;
+            }
+        }
+    }
 
     /// The follow camera never ends up inside anything: stood a step from the fingerpost at the
     /// foot of Staithe Bank, from a lamp column and with his back to a shop's wall, it is turned

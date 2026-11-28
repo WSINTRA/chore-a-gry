@@ -187,6 +187,21 @@ export const BATCHES = {
       spans: [['bed', 'inside', 'to bed'], ['wake', 'free', 'getting up']],
     },
   ],
+  // The follow camera where something could come between it and him, or the ground falls away
+  // (`goto alongside`, `goto slope`: harness/docs/moves.md): along a building's wall with the
+  // camera behind him and then turned to look across at the wall, and down a slope.
+  camera: [
+    {
+      id: 'wall-run', title: 'Run along a wall, the camera behind and then from the side',
+      steps: script([['down', 'w'], ['wait', 1.6], ['mark', 'side'], ['lookby', 1.2, 0.28], ['wait', 1.4], ['mark', 'stop'], ['up', 'w'], ['wait', 1.2]], [['cmd', 'tp -40 -30 0'], ['wait', 0.3], ['cmd', 'goto alongside 1.2'], ['wait', 0.5]]),
+      transitions: [{ name: 'stop', at: 'stop', to: 1.2, kind: 'speed' }],
+    },
+    {
+      id: 'slope-run', title: 'Run down a slope, and stop',
+      steps: script([['down', 'w'], ['wait', 2.6], ['mark', 'stop'], ['up', 'w'], ['wait', 1.2]], [['cmd', 'tp -40 -30 0'], ['wait', 0.3], ['cmd', 'goto slope 2.5'], ['wait', 0.5]]),
+      transitions: [{ name: 'stop', at: 'stop', to: 1.2, kind: 'speed' }],
+    },
+  ],
   others: [
     {
       id: 'walkers', title: 'Townspeople walking by', others: 'walkers',

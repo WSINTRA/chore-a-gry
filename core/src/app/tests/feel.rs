@@ -239,7 +239,9 @@ fn the_camera_keeps_him_in_the_middle_of_the_screen() {
         assert!(stood.0.abs() < 0.2 && stood.1.abs() < 0.2, "stood, his head is at {stood:?}");
         for f in &frames {
             let (head, feet) = (on_screen(&f.cam, f.drawn.head), on_screen(&f.cam, f.drawn.at));
-            let most = if f.seg == "run-jump" || f.seg == "land-stop" { 0.4 } else { 0.25 };
+            // (AN15: it does not go up with a jump until he is 1.3 m up, so he is higher on the
+            // screen in one; running it looks ahead of him, so he is a little back from the middle)
+            let most = if f.seg == "run-jump" || f.seg == "land-stop" { 0.6 } else { 0.3 };
             assert!((head.0 - stood.0).abs() < most && (head.1 - stood.1).abs() < most, "{mode} {} frame {}: his head at {head:?} on the screen (stood: {stood:?})", f.seg, f.k);
             assert!(feet.0.abs() < 0.5 && feet.1 > -0.9 && feet.1 < 0.2, "{mode} {} frame {}: his feet at {feet:?} on the screen", f.seg, f.k);
         }
@@ -415,6 +417,80 @@ fn up_from_a_knock_down_and_out_of_a_roll_his_feet_stay_out_of_the_ground() {
         }
         assert!(down && up > 1.2, "{mode}: he went down and got up");
         crate::render::blend::set_on(true);
+    }
+}
+
+/// AN15: the follow camera frames him by rule, each rule an offset from where he is and none a
+/// lag behind him. Stood, it is exactly where it was. Running, it looks ahead of him the way he
+/// goes (0.6 to 0.8 m at a sprint) and that is fixed to him: the same from frame to frame to a
+/// millimetre. In a jump it does not go up with him until he is 1.3 m up, and a second after he
+/// lands it is where it was. Crouched it looks 0.4 m lower from 1 m closer, and is back when he
+/// stands. He is in the middle of the picture throughout, and where he goes is not changed.
+/// With the rule off (`rule camera 0`) it is fixed to him as it was. However the frames fall.
+#[test]
+fn the_camera_frames_him_by_rule() {
+    const TAP_C: &[(u32, f32)] = &[(js::K_SLIP, 0.2)];
+    const TAP_J: &[(u32, f32)] = &[(js::K_SPACE, 0.3)];
+    let script = [
+        seg("stand", 1.5, 0, 0.0, true),
+        seg("run", 4.0, RUN, 0.0, false),
+        seg("run-stop", 1.5, 0, 0.0, false),
+        Seg { taps: TAP_J, ..seg("jump", 3.5, 0, 0.0, true) },
+        Seg { taps: TAP_C, ..seg("crouch", 2.0, 0, 0.0, true) },
+        seg("crouch-walk", 2.0, W, 0.0, false),
+        Seg { taps: TAP_C, ..seg("uncrouch", 2.5, 0, 0.0, false) },
+    ];
+    for mode in ["fixed", "real", "slow"] {
+        let (on, off) = (play(mode, true, OPEN, &script, false), play_with(mode, &["blend 1", "rule camera 0"], OPEN, &script, false));
+        assert_eq!(on.len(), off.len());
+        let last = |name: &str, n: usize| -> Vec<(&Frame, &Frame)> {
+            let f: Vec<(&Frame, &Frame)> = on.iter().zip(&off).filter(|(x, _)| x.seg == name).collect();
+            f[f.len() - n.min(f.len())..].to_vec()
+        };
+        for (x, y) in on.iter().zip(&off) {
+            assert!((x.at - y.at).norm() < 1e-6 && x.heading == y.heading, "{mode} {} {}: where he goes is the same", x.seg, x.k);
+            let head = on_screen(&x.cam, x.drawn.head);
+            assert!(head.0.abs() < 0.5 && head.1 > -0.9 && head.1 < 0.8, "{mode} {} frame {}: his head at {head:?} on the screen", x.seg, x.k);
+            if x.seg == "stand" {
+                assert!((x.cam.pos - y.cam.pos).norm() < 1e-6 && (x.cam.target - y.cam.target).norm() < 1e-6, "{mode} stand frame {}: stood, the camera is where it was", x.k);
+            }
+        }
+        // running: ahead of him, and fixed to him
+        let run = last("run", 30);
+        let mut was: Option<V3> = None;
+        for (x, y) in &run {
+            let lead = x.cam.target - y.cam.target;
+            let ahead = lead.x * x.heading.sin() + lead.z * x.heading.cos();
+            assert!((0.6..=0.82).contains(&ahead) && (lead.norm() - ahead).abs() < 0.02 && lead.y.abs() < 1e-4, "{mode} run frame {}: it looks {ahead:.2} m ahead of him ({lead:?})", x.k);
+            let to = x.cam.target - x.at;
+            if let Some(w) = was {
+                // (but for the beat of his stride, which the camera always had: `cam_dip`)
+                assert!((to.x - w.x).hypot(to.z - w.z) < 0.001, "{mode} run frame {}: what it looks at moved {:.1} mm against him", x.k, (to - w).norm() * 1000.0);
+            }
+            was = Some(to);
+        }
+        // a jump: not up with him at once, less far up than it went, and back
+        let jump: Vec<(&Frame, &Frame)> = on.iter().zip(&off).filter(|(x, _)| x.seg == "jump").collect();
+        let (y0, t0) = (jump[0].0.at.y, jump[0].0.cam.target.y);
+        let (mut rose, mut rose_was, mut top) = (0.0f32, 0.0f32, 0.0f32);
+        for (x, y) in &jump {
+            // (on his way up)
+            let rising = x.at.y - y0 > top;
+            top = top.max(x.at.y - y0);
+            (rose, rose_was) = (rose.max(x.cam.target.y - t0), rose_was.max(y.cam.target.y - t0));
+            if rising && x.at.y - y0 > 0.3 && x.at.y - y0 < 1.2 {
+                assert!(x.cam.target.y - t0 < 0.05, "{mode} jump frame {}: he is {:.2} m up and it has gone up {:.2} m", x.k, x.at.y - y0, x.cam.target.y - t0);
+            }
+        }
+        assert!(top > 1.8 && rose_was > 1.8 && rose < rose_was - 1.0, "{mode}: he jumps {top:.1} m; it went up {rose_was:.1} m and now {rose:.1} m");
+        let (x, y) = jump[jump.len() - 1];
+        assert!((x.cam.target - y.cam.target).norm() < 0.01 && (x.cam.pos - y.cam.pos).norm() < 0.01, "{mode}: landed, it is where it was");
+        // crouched: lower and closer; stood again: where it was
+        let (x, y) = last("crouch", 1)[0];
+        let (down, closer) = (y.cam.target.y - x.cam.target.y, (y.cam.pos - y.cam.target).norm() - (x.cam.pos - x.cam.target).norm());
+        assert!((0.37..=0.43).contains(&down) && (0.9..=1.05).contains(&closer), "{mode}: crouched it looks {down:.2} m lower from {closer:.2} m closer");
+        let (x, y) = last("uncrouch", 1)[0];
+        assert!((x.cam.target - y.cam.target).norm() < 0.01 && (x.cam.pos - y.cam.pos).norm() < 0.01, "{mode}: stood again, it is where it was");
     }
 }
 

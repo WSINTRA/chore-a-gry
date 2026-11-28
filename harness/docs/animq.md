@@ -49,7 +49,7 @@ category is the mean of its checks there; a headline score is the mean over the 
 | Responsiveness | too slow | per transition: `latency_s` (input to the first visible change), `t90_s` (to nine tenths of the way, two-sided: instant is a snap), `tail_s` (the last tenth: a long soft tail is over-damping), and `t90_s vs baseline` |
 | Transition shape | a move, not a lerp | per transition: `start_kick` (1: sets off at full speed), `peak_at` (where its speed peaks: 0.5 a bell, 0 a spring), `shaped` (anticipation, overshoot and settle, or an arc off the straight line), `curve` |
 | Pose validity | a body could do it | `limit_frames_pct`, `limit_worst_deg` and its joint, `intersect_max_cm` (a forearm in the trunk or head, shins or feet through each other), `head_yaw_max_deg`, `hand_off_cm` (the furthest a wrist is from where posing meant the hand to be, while it means it altogether: on the reins, the bars, a handle, the gun at the aim), `prop_gap_cm` (the furthest a wrist is from the thing in the hand as that is drawn: the reins); also `arm_locked_pct` (an arm at full stretch: a hand target out of reach), `hands_meant_pct`, `hands_holding_pct` (how much of the time a hand had a goal, held something) |
-| Camera framing | the follow camera keeps him in the picture | `off_screen_pct`, `out_of_centre_pct`, `height_min`, `screen_x`, `screen_y`, `cam_dist_m` |
+| Camera framing | the follow camera keeps him in the picture | `off_screen_pct`, `out_of_centre_pct`, `height_min`, `screen_x`, `screen_y`, `cam_dist_m`, `occluded_pct` (the share of frames with something solid of the world between the camera and his chest: reported, no band) |
 | Others | the same checks on people near him, drivers, horses in the shafts | per person: the foot and gait checks walking, limits and intersections; per driver also `hand_off_cm`, `prop_gap_cm`; `hoof_slide_cm_per_step`, `hoof_sink_cm`; loose horses and dogs near him, for the record (`measures.others.animals`: the same two of their feet, no check) |
 
 A foot is down when its sole is within 3 cm of the surface and it is not swinging through
@@ -69,8 +69,9 @@ through dropped frames, ragged frame times and 30 frames a second, turns on the 
 run, jumps), `stance` (crouch, crouch-walk, run from a crouch, rolls, sit), `hands` (draw, aim,
 holster, strafe, a gesture), `story` (the actions `examine peer kindle lift setdown bed rise`),
 `combat` (guard, jab, cross, slip, hit, knock-downs), `vehicles` (car, trap, riding along),
-`bike` (the three mounts, riding), `bed` (bedtime at the varder) and `others` (townspeople, a
-trap going by). Each batch runs on a fresh page. A movement's script is played inside the page on
+`bike` (the three mounts, riding), `bed` (bedtime at the varder), `camera` (a run along a
+building's wall, the camera behind him and then looking across at the wall; a run down a slope)
+and `others` (townspeople, a trap going by). Each batch runs on a fresh page. A movement's script is played inside the page on
 exact frames (`animq/page.mjs`). The knock-down is the first of `combat`, before any sparring:
 after it the men sparred with are still after him, and a get-up measured there is the fight he
 gets up into.
@@ -107,7 +108,8 @@ else worse ("do no harm").
 (the frame's step of game time), `layout` (what the numbers of a figure are, `name:count ...`:
 the root in the world, its turn and size, then in the root's own space the turns of the pelvis,
 chest and head and the points of the body, the ground under the soles), `cam` (the camera's
-place, what it looks at, its field of view), `p` (the player: x y z heading speed phase and
+place, what it looks at, its field of view, and 1 while something solid of the world is between
+it and his chest), `p` (the player: x y z heading speed phase and
 speed upward as the simulation has them, then his figure), `n` (the people within 30 m, at most
 four: id, x y z heading speed phase, 1 dead + 2 ragdoll + 4 aiming, the figure), `d` (drivers
 near him: the vehicle's id, x, z, speed, the figure), `h` (horses in the shafts: the trap's id,

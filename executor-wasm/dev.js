@@ -23,7 +23,7 @@ if (ON) window.__devOn = true
 // The changes to how things move that can be turned off to compare in play (core/src/compare.rs):
 // the name the command `rule`, the page's `?<name>=0` and the snapshot's `rules_off` use, and
 // what the switch is called here.
-export const RULES = [['plant', 'Hooves planted'], ['turn', 'Turn at a body\'s pace']]
+export const RULES = [['plant', 'Hooves planted'], ['turn', 'Turn at a body\'s pace'], ['camera', 'Camera framing rules']]
 const ruleOn = (s, rule) => !String(s.rules_off || '').split(' ').includes(rule)
 
 const SLOTS_KEY = 'chore-a-gry-devslots-v1'

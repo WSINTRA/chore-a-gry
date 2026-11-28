@@ -16,10 +16,13 @@ pub(crate) enum Rule {
     /// A sharp turn on foot is made at a body's pace, the head and shoulders ahead of the hips
     /// (`sim/moves.rs`, `turn_to`; `render/people.rs`).
     Turn,
+    /// The follow camera frames him by rule: a lead the way he goes, down and in for a crouch,
+    /// a hop not followed, closer behind a motor that stands (`sim/camera.rs`).
+    Camera,
 }
 
 /// Each by the name the command, the page and the snapshot use.
-const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn)];
+const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera)];
 
 thread_local! {
     /// A bit for each that is off.

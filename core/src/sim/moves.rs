@@ -951,6 +951,71 @@ impl Sim {
         None
     }
 
+    /// The nearest building's wall to a point (within 200 m) with a clear run along it: a place
+    /// `out` m from the wall's face near one end of it, and the heading along it, with at least
+    /// 12 m of the wall beside him ahead: (x, z, heading). For the harness (`goto alongside`):
+    /// the follow camera run along a wall.
+    pub fn alongside_stand(&self, x: f32, z: f32, out: f32) -> Option<(f32, f32, f32)> {
+        let mut sides: Vec<(f32, (f32, f32, f32))> = vec![];
+        for o in self.world.cells.values().flat_map(|c| c.obbs.iter()) {
+            if o.h - ground_y(o.cx, o.cz) < 5.0 || (o.cx - x).hypot(o.cz - z) > 200.0 {
+                continue;
+            }
+            // each of its four faces: the unit along it, how long it is, how far out it is
+            for (ax, az, half, off) in [(o.ax, o.az, o.hx, o.hz), (-o.ax, -o.az, o.hx, o.hz), (-o.az, o.ax, o.hz, o.hx), (o.az, -o.ax, o.hz, o.hx)] {
+                if half < 8.0 {
+                    continue;
+                }
+                // (the face on the left of that way along)
+                let (nx, nz) = (az, -ax);
+                let at = |d: f32| (o.cx + nx * (off + out) + ax * (d - half), o.cz + nz * (off + out) + az * (d - half));
+                let (px, pz) = at(1.0);
+                let gy = ground_y(px, pz);
+                let run = (0..=7).all(|k| {
+                    let (mut qx, mut qz) = at(1.0 + k as f32 * 2.0);
+                    (ground_y(qx, qz) - gy).abs() < 0.4 && self.world.collide_circle(&mut qx, &mut qz, 0.45).is_none() && !self.cars.iter().any(|c| (c.x - qx).hypot(c.z - qz) < 3.2)
+                });
+                if run {
+                    sides.push(((px - x).hypot(pz - z), (px, pz, ax.atan2(az))));
+                }
+            }
+        }
+        sides.sort_by(|a, b| a.0.total_cmp(&b.0));
+        sides.first().map(|s| s.1)
+    }
+
+    /// The nearest open slope to a point (within 300 m): ground that falls at least `fall` m
+    /// over 16 m one way, evenly, with nothing solid on it: the top of it and the heading down
+    /// it, (x, z, heading). For the harness (`goto slope`): the follow camera down a slope.
+    pub fn slope_stand(&self, x: f32, z: f32, fall: f32) -> Option<(f32, f32, f32)> {
+        for ring in 0..75 {
+            let n = (ring * 6).max(1);
+            for k in 0..n {
+                let a = k as f32 / n as f32 * 2.0 * PI;
+                let (px, pz) = (x + a.sin() * ring as f32 * 4.0, z + a.cos() * ring as f32 * 4.0);
+                let gy = ground_y(px, pz);
+                for j in 0..8 {
+                    let h = j as f32 * PI / 4.0;
+                    let at = |d: f32| (px + h.sin() * d, pz + h.cos() * d);
+                    // falling all the way, by a like amount each 2 m, on dry land
+                    let ys: Vec<f32> = (0..=8).map(|i| ground_y(at(i as f32 * 2.0).0, at(i as f32 * 2.0).1)).collect();
+                    let even = ys.windows(2).all(|w| w[0] - w[1] > 0.4 * fall / 8.0 && w[0] - w[1] < 2.5 * fall / 8.0);
+                    if gy - ys[8] < fall || !even || ys[8] < 0.5 {
+                        continue;
+                    }
+                    let clear = (0..=8).all(|i| {
+                        let (mut qx, mut qz) = at(i as f32 * 2.0);
+                        self.world.collide_circle(&mut qx, &mut qz, 0.6).is_none() && !self.cars.iter().any(|c| (c.x - qx).hypot(c.z - qz) < 3.2)
+                    });
+                    if clear {
+                        return Some((px, pz, h));
+                    }
+                }
+            }
+        }
+        None
+    }
+
     /// The nearest flat open ground to a point: nothing solid and no vehicle within `r` m, the
     /// ground level to within 0.3 m across it (`goto open`).
     pub fn open_stand(&self, x: f32, z: f32, r: f32) -> Option<(f32, f32)> {

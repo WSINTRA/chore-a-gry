@@ -222,6 +222,15 @@ test('the camera: where he is on the screen', () => {
   assert.equal(M.framing(off, M.playerTrack(off)).off_screen_pct, 100)
 })
 
+test('the camera: how much of the time something is between it and him', () => {
+  // the probe's eighth number of the camera: hidden in a quarter of the frames
+  const fr = frames(40, (i) => ({ cam: [0, 2, -5, 0, 1, 0, 1.0, i < 10 ? 1 : 0] }))
+  near(M.framing(fr, M.playerTrack(fr)).occluded_pct, 25, 0.01)
+  // a record of a build whose probe does not say: nothing, not 0
+  const old = frames(40, () => ({}))
+  assert.equal(M.framing(old, M.playerTrack(old)).occluded_pct, null)
+})
+
 test('scores: inside the good band 100, outside the bad band 0, in proportion between', () => {
   const b = { good: [10, 20], bad: [0, 40] }
   assert.equal(N.score(15, b), 100); assert.equal(N.score(5, b), 50); assert.equal(N.score(30, b), 50); assert.equal(N.score(50, b), 0); assert.equal(N.score(-3, b), 0)

@@ -540,6 +540,24 @@ fn goto(s: &mut Sim, word: &str, a: &[f32]) {
                 s.cam.yaw = h;
             }
         }
+        // `goto alongside [out]`: `out` m (1.2) from the face of the nearest building's wall with
+        // a clear run along it, facing along it, the follow camera behind him
+        "alongside" => {
+            let (x, z) = (s.player.x, s.player.z);
+            if let Some((x, z, h)) = s.alongside_stand(x, z, g(0, 1.2)) {
+                s.stand(x, z, h);
+                s.cam.yaw = h;
+            }
+        }
+        // `goto slope [fall]`: the top of the nearest open slope that falls `fall` m (2.5) over
+        // 16 m, facing down it, the follow camera behind him
+        "slope" => {
+            let (x, z) = (s.player.x, s.player.z);
+            if let Some((x, z, h)) = s.slope_stand(x, z, g(0, 2.5)) {
+                s.stand(x, z, h);
+                s.cam.yaw = h;
+            }
+        }
         // MOVES: `goto open [r]`: the nearest flat open ground, nothing within `r` m (8)
         "open" => {
             let (x, z, h) = (s.player.x, s.player.z, s.player.heading);

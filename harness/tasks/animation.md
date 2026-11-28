@@ -127,7 +127,26 @@ One pipeline, each stage in one obvious place under `core/src/render/pose/`:
   the shafts do. Files: `render/animq.rs`, one field in `render/people.rs` (`HumanGfx`),
   `render/traps.rs`, `harness/animq/`. Measure: the new checks exist, with unit tests; the
   told goldens change only by the `aq` layout. Size 4.
-- [ ] **AN15 The camera frames him by rule.** The follow camera is fixed to the simulation's
+- [x] **AN15 The camera frames him by rule.** Done but for the bike at speed (behind `rule
+  camera`: `?camera=0` fixes it to him as it was). Each rule is an offset of what the camera
+  looks at from where he is, none a lag behind him (`sim/camera.rs`, `Framing`): it looks 0.1 s
+  of his travel ahead of him, 0.8 m at most (fixed to him to a millimetre at a steady run);
+  crouched, 0.4 m lower from 1 m closer; in a jump it does not go up until he is 1.3 m up, and
+  comes to where he lands; what it looks at is never more than 1.1 m from him, and less by as
+  much as the camera is pushed in on him, when it also looks lower (with no room for it at all
+  it is as it was). Behind a motor it is three
+  quarters as far while that stands or crawls and where it always was from 12 m/s. The probe
+  says whether anything solid is between the camera and his chest (`occluded_pct`: 0 in every
+  movement); the suite has a `camera` batch, `wall-run` and `slope-run` (`goto alongside`,
+  `goto slope`). Every movement: `out_of_centre_pct` 0, `off_screen_pct` 0, `height_min` at
+  least 0.17 (the car and the trap 0.13 to 0.17, the bike mounts 0.14 to 0.17 and 0.18), but
+  `bike-ride` 0.10: at speed the camera is where it was, and bringing it a third closer to make
+  him a sixth of the picture is a change to how riding feels that wants deciding in play, not
+  by a band. `wall-run` is what the new batch found: turned to the wall side, the camera a
+  metre from him, he was off the picture a tenth of the time with the camera as it was (the
+  look over his shoulder was the same half metre from a metre away); now 0. In every movement
+  the simulation and the drawn figure are the reference's: only the camera moved.
+  The follow camera is fixed to the simulation's
   point with no dead zone, no lead and one distance for every stance; the harness's framing is
   only as good as the root's place (AN1, done). Give it the conventions of `docs/animation/research/
   techniques.md` section 12: a lead in the direction of travel that grows with speed, closer

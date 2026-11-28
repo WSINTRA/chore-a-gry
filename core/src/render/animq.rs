@@ -125,7 +125,9 @@ fn animal(scene: &Scene, o: &mut String, kind: u8, id: u32, rig: &crate::beasts:
 }
 
 impl Render {
-    /// The `aq` field's value for this frame (harness/docs/animq.md): the camera, the player
+    /// The `aq` field's value for this frame (harness/docs/animq.md): the camera (where it is,
+    /// what it looks at, its field of view, and 1 if something solid is between it and his
+    /// chest), the player
     /// (`p`: what the simulation says, x y z heading speed phase and his speed upward, then his
     /// figure), the people within `NEAR` of him (`n`: each an id, x y z heading speed phase and
     /// 1 dead, 2 a ragdoll, 4 aiming, then the figure), whoever drives a trap or a motor near
@@ -137,7 +139,17 @@ impl Render {
         let c = &sim.cam;
         let p = &sim.player;
         let _ = write!(o, "{{\"cam\":[");
-        put(&mut o, &[c.pos.x, c.pos.y, c.pos.z, c.target.x, c.target.y, c.target.z, c.fov]);
+        // (his chest, wherever he is: on foot, a ragdoll, in a seat; hidden from the camera if
+        // anything solid of the world is on the line between them)
+        let chest = match (p.rag.as_ref(), sim.player_car()) {
+            (Some(rd), _) => rd.hips() + v3(0.0, 0.3, 0.0),
+            (None, Some(i)) => v3(sim.cars[i].x, sim.cars[i].footing().y + 1.2, sim.cars[i].z),
+            _ => v3(p.x, p.y + 1.2, p.z),
+        };
+        let to = c.pos - chest;
+        let far = to.norm();
+        let hidden = far > 0.6 && sim.world.cast_sphere(chest, to / far, far - 0.3, 0.05).is_some();
+        put(&mut o, &[c.pos.x, c.pos.y, c.pos.z, c.target.x, c.target.y, c.target.z, c.fov, hidden as u8 as f32]);
         o.pop();
         let _ = write!(o, "],\"p\":[");
         put(&mut o, &[p.x, p.y, p.z, p.heading, p.speed, p.phase, p.vy]);
@@ -262,6 +274,38 @@ mod tests {
         // (stood with nothing in his hands: no goal for either, nothing held)
         assert_eq!(&v[find["goal_w"]..][..2], &[0.0, 0.0]);
         assert_eq!(&v[find["held"]..][..2], &[0.0, 0.0]);
+    }
+
+    /// AN15: the probe says when something solid of the world is between the camera and his
+    /// chest. Stood beside a building's wall (`goto alongside`) with the follow camera behind
+    /// him, nothing is; with the camera put through the wall's face, the wall is.
+    #[test]
+    fn the_probe_says_when_something_solid_is_between_the_camera_and_him() {
+        let mut a = crate::app::App::new();
+        for c in ["dev noheat 1", "dev god 1", "time 11", "tp -40 -30 0"] {
+            a.command(c);
+        }
+        for _ in 0..30 {
+            a.frame(1.0 / 60.0);
+        }
+        let was = (a.sim.player.x, a.sim.player.z);
+        a.command("goto alongside 1.2");
+        for _ in 0..30 {
+            a.frame(1.0 / 60.0);
+        }
+        let p = &a.sim.player;
+        let (x, y, z, h) = (p.x, p.y, p.z, p.heading);
+        assert!((x - was.0).hypot(z - was.1) > 1.0, "a wall to stand beside was found");
+        let hidden = |a: &crate::app::App| {
+            let json = a.render.animq(&a.scene, &a.sim);
+            let cam: Vec<f32> = json.split("\"cam\":[").nth(1).unwrap().split(']').next().unwrap().split(',').map(|v| v.parse().unwrap()).collect();
+            assert_eq!(cam.len(), 8);
+            cam[7]
+        };
+        assert_eq!(hidden(&a), 0.0, "the follow camera behind him has him in sight");
+        // (the wall is on his right, 1.2 m off: 4 m that way is inside the building)
+        a.sim.cam.pos = v3(x - h.cos() * 4.0, y + 1.5, z + h.sin() * 4.0);
+        assert_eq!(hidden(&a), 1.0, "from inside the building the wall is between them");
     }
 
     /// One figure's numbers by name, from the probe's text for it (after `skip` numbers of

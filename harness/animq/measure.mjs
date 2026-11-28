@@ -641,7 +641,7 @@ export const CENTRE = { x: 0.5, y0: -0.8, y1: 0.45 }
 export function framing(frames, track, a = 0, b = track.frames.length) {
   const by = new Map(frames.map((f) => [f.i, f]))
   const xs = [], ys = [], tall = [], dist = []
-  let out = 0, off = 0, n = 0
+  let out = 0, off = 0, n = 0, hid = 0, told = 0
   for (let k = a; k < b; k++) {
     const F = track.frames[k], f = by.get(F.i)
     if (!f || !f.aq.cam) continue
@@ -649,6 +649,8 @@ export function framing(frames, track, a = 0, b = track.frames.length) {
     const hips = project(cam, F.P.pelvis), head = project(cam, add(F.P.neck, [0, 0.2 * F.scale, 0])), feet = project(cam, mul(add(F.P.heel_l, F.P.heel_r), 0.5))
     n++
     xs.push(hips.x); ys.push(hips.y); tall.push(Math.hypot(head.y - feet.y, (head.x - feet.x) * 16 / 9) / 2); dist.push(len(sub(F.P.pelvis, cam.slice(0, 3))))
+    // (the probe says whether anything solid is between the camera and his chest, where it does)
+    if (cam.length > 7) { told++; if (cam[7] > 0.5) hid++ }
     const offNow = [hips, head].some((p) => p.z <= 0.05 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1)
     if (offNow) off++
     if (offNow || Math.abs(hips.x) > CENTRE.x || hips.y < CENTRE.y0 || hips.y > CENTRE.y1) out++
@@ -656,6 +658,7 @@ export function framing(frames, track, a = 0, b = track.frames.length) {
   return {
     screen_x: round(mean(xs)), screen_y: round(mean(ys)), screen_x_range: round(range(xs)), screen_y_range: round(range(ys)),
     out_of_centre_pct: round(100 * out / Math.max(1, n), 1), off_screen_pct: round(100 * off / Math.max(1, n), 1),
+    occluded_pct: told ? round(100 * hid / told, 1) : null,
     height_on_screen: round(mean(tall)), height_min: round(min(tall)), cam_dist_m: round(mean(dist)), cam_dist_max_m: round(max(dist)), frames: n,
   }
 }
