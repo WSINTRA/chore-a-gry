@@ -1588,7 +1588,7 @@ impl Render {
                     }
                 }
                 None => {
-                    let mut gait = Gait::on_foot(h.x, h.y.max(footing::at(h.x, h.z, Asker::Feet, Hint::NONE).y), h.z, h.heading, h.phase, h.speed);
+                    let mut gait = Gait::on_foot(h.x, h.y.max(footing::at(h.x, h.z, Asker::Feet, Hint::at(h.y)).y), h.z, h.heading, h.phase, h.speed);
                     gait.aiming = h.aiming;
                     gait.armed = h.armed && h.kind != HKind::Ped;
                     gait.t = self.time + h.id as f32;
@@ -1844,7 +1844,7 @@ impl Render {
                 None => {
                     // the camera looks down on the player, so the line of fire drops by its pitch
                     let elev = (0.04 - sim.cam.pitch).clamp(-1.0, 0.6);
-                    let mut gait = Gait::on_foot(p.x, p.y.max(footing::at(p.x, p.z, Asker::Feet, Hint::NONE).y), p.z, p.heading, p.phase, p.speed);
+                    let mut gait = Gait::on_foot(p.x, p.y.max(footing::at(p.x, p.z, Asker::Feet, Hint::at(p.y)).y), p.z, p.heading, p.phase, p.speed);
                     gait.aiming = p.aim_t > 0.0 && board.is_none() && !carrying;
                     gait.elev = elev;
                     // (a man in the middle of a gesture or sat down has put the gun away; BOXING HOOK:

@@ -997,7 +997,7 @@ impl Sim {
             let (sh, ch) = (c.h.sin(), c.h.cos());
             let mut vf = c.vx * sh + c.vz * ch;
             let mut vl = -c.vx * ch + c.vz * sh;
-            let on_sand = c.x > BEACH0 && footing::at(c.x, c.z, Asker::Body, Hint::NONE).kind != footing::Kind::Pier;
+            let on_sand = c.x > BEACH0 && footing::at(c.x, c.z, Asker::Walker, Hint::NONE).kind != footing::Kind::Pier;
             let max = sp.max * (1.0 + c.boost) * if c.hp < 35.0 { 0.6 } else { 1.0 } * if on_sand { 0.75 } else { 1.0 };
             let th = if c.burn >= 0.0 { 0.0 } else { c.throttle };
             let trap = c.kind == CarKind::Trap;
@@ -1053,7 +1053,7 @@ impl Sim {
                     (0.0, 1.6)
                 };
                 vf += (tgt - vf).clamp(-rate * dt, rate * dt);
-                if c.x > SHORE && footing::at(c.x, c.z, Asker::Body, Hint::NONE).kind != footing::Kind::Pier {
+                if c.x > SHORE && footing::at(c.x, c.z, Asker::Walker, Hint::NONE).kind != footing::Kind::Pier {
                     vf -= vf * 3.0 * dt;
                 }
                 vl *= (-12.0 * dt).exp();
@@ -1075,7 +1075,7 @@ impl Sim {
             }
             if !trap && !moto && !farm {
                 vf -= vf * if th == 0.0 { 0.7 } else { 0.25 } * dt + if c.soft { vf * super::moto::soft_drag(c.kind) * dt } else { 0.0 };
-                if c.x > SHORE && footing::at(c.x, c.z, Asker::Body, Hint::NONE).kind != footing::Kind::Pier {
+                if c.x > SHORE && footing::at(c.x, c.z, Asker::Walker, Hint::NONE).kind != footing::Kind::Pier {
                     vf -= vf * 3.0 * dt;
                 }
                 if c.hb {

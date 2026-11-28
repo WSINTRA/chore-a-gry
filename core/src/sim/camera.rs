@@ -58,7 +58,7 @@ impl Sim {
         }
         // STEALTH HOOK: under a roof (the warehouse, `docks.rs`) the camera comes in closer and
         // stays under the ceiling
-        let roof = if in_car { None } else { crate::docks::ceiling(target.x, target.z).map(|c| footing::at(target.x, target.z, Asker::Camera, Hint::NONE).y + c - 0.35) };
+        let roof = if in_car { None } else { crate::docks::ceiling(target.x, target.z).map(|c| footing::at(target.x, target.z, Asker::Walker, Hint::NONE).y + c - 0.35) };
         if roof.is_some() {
             want = want.min(3.6);
         }
@@ -100,7 +100,7 @@ impl Sim {
             }
         }
         let mut pos = target + dir * dist;
-        let floor = footing::at(pos.x, pos.z, Asker::Camera, Hint::NONE).y + 0.35;
+        let floor = footing::at(pos.x, pos.z, Asker::Walker, Hint::at(pos.y)).y + 0.35;
         if pos.y < floor {
             pos.y = floor;
         }
@@ -122,7 +122,7 @@ fn ground_cast(from: V3, d: V3, max: f32) -> f32 {
     let mut t = STEP;
     while t <= max {
         let q = from + d * t;
-        if q.y < footing::at(q.x, q.z, Asker::Camera, Hint::NONE).y + clear {
+        if q.y < footing::at(q.x, q.z, Asker::Walker, Hint::at(q.y)).y + clear {
             return (t - STEP).max(0.0);
         }
         t += STEP;

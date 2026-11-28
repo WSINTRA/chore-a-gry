@@ -249,7 +249,7 @@ impl Steer {
         }
         let moving = l > 0.01;
         let push = l.min(1.0);
-        let wade = if p.moves.swim { SWIM } else if p.x > SHORE && footing::at(p.x, p.z, Asker::Body, Hint::NONE).kind != footing::Kind::Pier { 0.55 } else { 1.0 };
+        let wade = if p.moves.swim { SWIM } else if p.x > SHORE && footing::at(p.x, p.z, Asker::Walker, Hint::at(p.y)).kind != footing::Kind::Pier { 0.55 } else { 1.0 };
         Steer { sy, cy, mx, mz, moving, push, wade }
     }
 }
@@ -979,7 +979,7 @@ impl Sim {
             state,
             m.stamina,
             m.blown,
-            p.y - footing::at(p.x, p.z, Asker::Body, Hint::NONE).y,
+            p.y - footing::at(p.x, p.z, Asker::Walker, Hint::NONE).y,
             m.last_peak,
             m.last_land,
             on,
@@ -1278,7 +1278,7 @@ mod tests {
         let mut s = alone(x, z);
         let up = |x: f32, z: f32| footing::at(x, z, Asker::Wheel, Hint::on(Level::Upper));
         let deck = up(x, z);
-        let under = footing::at(x, z, Asker::Body, Hint::NONE).y;
+        let under = footing::at(x, z, Asker::Walker, Hint::NONE).y;
         assert!(deck.level == Level::Upper && deck.y - under > 5.0, "no bridge at ({x}, {z})");
         // along the deck: the way it goes on furthest
         let run_out = |h: f32| (1..60).take_while(|k| up(x + h.sin() * *k as f32, z + h.cos() * *k as f32).level == Level::Upper).count();
@@ -1470,6 +1470,55 @@ mod tests {
         assert!(v < BLOWN + 0.3, "still sprinting flat out blown: {v}");
         run(&mut s, Input::default(), 4.5);
         assert!(s.player.moves.stamina > 0.95, "breath back to {}", s.player.moves.stamina);
+    }
+
+    /// On the pier everyone is where he is drawn, on its deck: the player walks onto it from the
+    /// promenade and up its ramp, and a townsperson stood at its head is on the planks (she was
+    /// simulated on the sands 3.2 m under them and only drawn up there: whatever went by her
+    /// height, a shot, a look, a camera, missed her). Set down on the sands under it, he stays
+    /// under it and is drawn there, not put up through the deck.
+    #[test]
+    fn people_on_the_pier_are_on_its_deck() {
+        use crate::town::{pier_z, PIER_HEAD, PIER_Y};
+        use crate::world::BEACH0;
+        let cz = pier_z().expect("a pier");
+        let floor = |x: f32, y: f32| footing::at(x, cz, Asker::Walker, Hint::at(y)).y;
+        // on from the promenade, up the ramp and out along it
+        let mut s = alone(BEACH0 - 3.0, cz);
+        let mut far = 0.0f32;
+        for _ in 0..(18.0 * 120.0) as usize {
+            s.humans.clear();
+            let was = s.player.y;
+            s.step(&Input { fwd: 1.0, sprint: true, ..Default::default() }, 1.0 / 120.0);
+            let p = &s.player;
+            // (the ramp's foot is level with the promenade's paving, a skin over the land he walks on there)
+            assert!((p.y - was).abs() < 0.12 && p.moves.state != Move::Air, "a step of {:.2} m at x {:.1}", p.y - was, p.x);
+            assert!((p.y - floor(p.x, f32::NEG_INFINITY)).abs() < 0.05, "at x {:.1} he is at {:.2}, the deck at {:.2}", p.x, p.y, floor(p.x, f32::NEG_INFINITY));
+            far = far.max(p.x);
+        }
+        assert!(far > BEACH0 + 45.0 && (s.player.y - PIER_Y).abs() < 0.05, "he got to x {far:.1}, y {:.2}", s.player.y);
+        // a townsperson at its head: on the deck where she is put, and as she walks about
+        let mut s = alone(PIER_HEAD + 4.0, cz);
+        s.player.y = PIER_Y;
+        let i = s.spawn_human(HKind::Ped, PIER_HEAD + 8.0, cz + 2.0);
+        assert!((s.humans[i].y - PIER_Y).abs() < 1e-3, "put on the pier at {:.2}", s.humans[i].y);
+        (s.humans[i].tx, s.humans[i].tz) = (PIER_HEAD + 2.0, cz - 3.0);
+        for _ in 0..600 {
+            s.step(&Input::default(), 1.0 / 120.0);
+            let h = &s.humans[i];
+            assert!((h.y - PIER_Y).abs() < 1e-3, "she is at {:.2} at {:.1}, {:.1}", h.y, h.x, h.z);
+            assert_eq!(footing::at(h.x, h.z, Asker::Feet, Hint::at(h.y)).y, h.y, "drawn where she is not");
+        }
+        // under it on the sands: he stays there, and is drawn there
+        let x = BEACH0 + 40.0;
+        let sand = ground_y(x, cz);
+        assert!(PIER_Y - sand > 2.5);
+        let mut s = alone(x, cz);
+        s.player.y = sand;
+        run(&mut s, Input { fwd: 1.0, ..Default::default() }, 1.0);
+        let p = &s.player;
+        assert!((p.y - ground_y(p.x, p.z)).abs() < 0.05 && p.x > x + 0.5, "under the pier he is at {:.2}, the sands at {:.2}", p.y, ground_y(p.x, p.z));
+        assert_eq!(footing::at(p.x, p.z, Asker::Feet, Hint::at(p.y)).y, p.y, "drawn up on the deck from under it");
     }
 
     /// On Skelby Viaduct's deck, by its south end where the bays under it are filled, he runs into

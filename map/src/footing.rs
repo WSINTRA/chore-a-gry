@@ -1,8 +1,10 @@
 //! What stands at a point stands on: the one question the simulation and the posing ask of the
 //! map about heights, and the one place it is answered.
 //!
-//!     let f = footing::at(x, z, Asker::Feet, Hint::NONE);
-//!     (f.y, f.kind, f.level, f.normal())
+//! ```ignore
+//! let f = footing::at(x, z, Asker::Feet, Hint::NONE);
+//! (f.y, f.kind, f.level, f.normal())
+//! ```
 //!
 //! Who asks decides which of the map's surfaces count for him and in what order (`stack`): each
 //! surface is a `Provider`, and a new thing to stand on (a bandstand, a jetty, a fire escape) is
@@ -14,10 +16,10 @@
 //! | `TOPS` | the tops of solid boxes in the tiles made (a wall, a shed, a flat roof, a platform) | the climber |
 //! | `STAIRS` | the levels built one over another (the spire's stair and look-out) | the climber, a body set down from a height |
 //! | `DECKS` | a bridge's deck over a road or the railway | a wheel on the upper level, the climber, a walker said to be up on it |
-//! | `SEAFRONT` | the Front's promenade, sands and pier as they are drawn | feet (kept) |
+//! | `PIER` | the pier's deck, but for whoever is known to be under it on the sands | everyone but a parked tyre |
+//! | `SEAFRONT` | the Front's promenade and sands as they are drawn | feet (kept) |
 //! | `ROADS` | what the road builders lay: ribbons, junction fans, kerbs, pavements, verges, culverts' decks | feet (kept), wheels (kept), a parked tyre |
 //! | `SITES` | a named place's paving and its raised surfaces (a concourse, a bowling green) | feet |
-//! | `PIER` | the pier's deck, closed all round | bodies, wheels, the climber |
 //! | `LAND` | the ground as graded (with a viaduct's or a beck bridge's deck, which nothing is under) | everyone |
 //!
 //! A provider either covers what is under it there (`Lay::On`: nothing lower counts) or lies
@@ -35,20 +37,16 @@ use nalgebra::Vector3;
 /// Who is asking.
 #[derive(Clone, Copy)]
 pub enum Asker<'w> {
-    /// A townsperson, an animal or a thing put down, where the simulation has it: on the land
-    /// (or, said to be on the upper level, `Hint::on`, on a bridge's deck: the player beside the
-    /// vehicle he is getting out of up there). Where it is drawn is `Feet`: the two differ by
-    /// what the roads and the sites lay.
+    /// A townsperson, an animal, a body or a thing put down, where the simulation has it, and
+    /// the camera: on the floor, which is the land, or the pier's deck (but known to be under it,
+    /// `Hint::was`: the sands), or, said to be on the upper level (`Hint::on`), a bridge's deck
+    /// (the player beside the vehicle he is getting out of up there), or, at a known height
+    /// (`Hint::reach`, `Hint::was`), the turn of the spire's stair under it. Where it is drawn is
+    /// `Feet`: the two differ by what the roads and the sites lay.
     Walker,
-    /// The camera, kept over the land.
-    Camera,
     /// The feet of whoever is drawn, and what people push or drop: the top of what is drawn
-    /// there at ground level.
+    /// there at ground level (known to be under the pier, `Hint::was`: the sands).
     Feet,
-    /// A body that lies or lands where it is: a ragdoll, the player set down. The floor: the
-    /// land, or the pier's deck (set down from a height, `Hint::reach`, the turn of a stair under
-    /// it).
-    Body,
     /// The player on foot, who climbs: the floor, and the highest of what is built over it in
     /// the tiles of this world that is no higher than he can reach (`Hint::reach`).
     Climber(&'w World),
@@ -75,8 +73,9 @@ pub struct Hint {
     /// The level it was on.
     pub level: Level,
     /// The height it was at a moment ago (a vehicle: it stays on the upper level it came in at,
-    /// or comes onto a deck no more than 2 m over it), or the highest it can step to (a
-    /// climber: its feet and a step). Minus infinity: not known.
+    /// or comes onto a deck no more than 2 m over it; anyone: well under the pier's deck, it
+    /// stays under it), or the highest it can step to (a climber: its feet and a step). Minus
+    /// infinity: not known.
     pub y: f32,
 }
 
@@ -93,6 +92,11 @@ impl Hint {
     }
     /// Able to stand on anything no higher than this.
     pub fn reach(y: f32) -> Hint {
+        Hint { level: Level::Ground, y }
+    }
+    /// At ground level and at this height a moment ago: someone on foot as the simulation has
+    /// her, the camera (under the pier's deck, she stays under it).
+    pub fn at(y: f32) -> Hint {
         Hint { level: Level::Ground, y }
     }
 }
@@ -228,13 +232,12 @@ struct Provider {
 #[inline]
 fn stack(who: Asker, hint: Hint) -> &'static [Provider] {
     match who {
-        Asker::Walker if hint.level == Level::Upper => &[DECKS, LAND],
-        Asker::Walker | Asker::Camera => &[LAND],
-        Asker::Body if hint.y == f32::NEG_INFINITY => &[PIER, LAND],
-        Asker::Body => &[STAIRS, PIER, LAND],
-        Asker::Feet => &[FEET_KEPT],
+        Asker::Walker if hint.level == Level::Upper => &[DECKS, PIER, LAND],
+        Asker::Walker if hint.y == f32::NEG_INFINITY => &[PIER, LAND],
+        Asker::Walker => &[STAIRS, PIER, LAND],
+        Asker::Feet => &[PIER, FEET_KEPT],
         Asker::Climber(_) => &[TOPS, STAIRS, DECKS, PIER, LAND],
-        Asker::Wheel => &[DECKS, WHEELS_KEPT],
+        Asker::Wheel => &[DECKS, PIER, WHEELS_KEPT],
         Asker::Parked => &[ROADS, LAND],
     }
 }
@@ -266,12 +269,22 @@ fn resolve(stack: &[Provider], ask: &Ask) -> Stood {
 /// viaduct or a small bridge over a beck its deck (`roads::ground::height`).
 const LAND: Provider = Provider { name: "land", lay: |a| Some(Lay::On(stood(ground::height(a.x, a.z), Kind::Ground))) };
 
-/// The pier's deck (`town::places::pier`), closed all round: its railings stand from the sands
-/// up and nothing goes under it, so inside it there is only the deck.
-const PIER: Provider = Provider { name: "pier", lay: |a| town::pier_deck(a.x, a.z).map(|y| Lay::On(stood(y, Kind::Pier))) };
+/// How far under the pier's deck whoever asks was (`Hint::y`) to be under it still, where the
+/// sands lie that far under it (not under the foot of its ramp, which is solid).
+const PIER_UNDER: f32 = 1.5;
+
+/// The pier's deck (`town::places::pier`): walked and ridden onto from the promenade, where its
+/// ramp begins level with the paving, and closed all round from the sands up, so whoever is
+/// inside its railings is on it. But for one known to have been well under it (`Hint::was`,
+/// `Hint::reach`: set down on the sands there), who stays on the sands, as a vehicle under a
+/// bridge stays on the road below.
+const PIER: Provider = Provider {
+    name: "pier",
+    lay: |a| town::pier_deck(a.x, a.z).filter(|deck| a.hint.y == f32::NEG_INFINITY || a.hint.y >= deck - PIER_UNDER || ground::height(a.x, a.z) >= deck - PIER_UNDER).map(|y| Lay::On(stood(y, Kind::Pier))),
+};
 
 /// The Front as it is drawn for feet (`town::gen_beach`): the promenade level at the paving's
-/// height, then the sands, or the pier's deck over them.
+/// height, then the sands (the pier's deck over them is `PIER`'s).
 const SEAFRONT: Provider = Provider {
     name: "seafront",
     lay: |a| {
@@ -279,13 +292,7 @@ const SEAFRONT: Provider = Provider {
         if !(a.x >= 168.0 && a.z > z0 && a.z < z1) {
             return None;
         }
-        Some(Lay::On(if a.x < BEACH0 {
-            stood(PAVE_Y, Kind::Promenade)
-        } else if let Some(y) = town::pier_deck(a.x, a.z) {
-            stood(y, Kind::Pier)
-        } else {
-            stood(ground::height(a.x, a.z), Kind::Sand)
-        }))
+        Some(Lay::On(if a.x < BEACH0 { stood(PAVE_Y, Kind::Promenade) } else { stood(ground::height(a.x, a.z), Kind::Sand) }))
     },
 };
 
@@ -387,12 +394,12 @@ const DECKS: Provider = Provider {
 };
 
 /// The levels built one over another: the highest turn of the spire's stair, or its look-out,
-/// that the climber can reach, or that a body is set down on from a height (`Hint::reach`: the
-/// harness's `tp` with a height) (`town::places::spire`).
+/// that the climber can reach, or that is under a walker at a known height (`Hint::reach`: a
+/// body set down from a height, the harness's `tp` with a height) (`town::places::spire`).
 const STAIRS: Provider = Provider {
     name: "stairs",
     lay: |a| match a.who {
-        Asker::Climber(_) | Asker::Body if a.hint.y != f32::NEG_INFINITY => town::spire_level(a.x, a.z, a.hint.y).map(|y| Lay::Over(up(y, Kind::Stair))),
+        Asker::Climber(_) | Asker::Walker if a.hint.y != f32::NEG_INFINITY => town::spire_level(a.x, a.z, a.hint.y).map(|y| Lay::Over(up(y, Kind::Stair))),
         _ => None,
     },
 };
@@ -411,19 +418,19 @@ const TOPS: Provider = Provider {
     },
 };
 
-/// What a wheel stands on at ground level: `ROADS` over the floor (`PIER`, `LAND`), kept.
+/// What a wheel stands on at ground level off the pier: `ROADS` over the land, kept.
 const WHEELS_KEPT: Provider = Provider {
     name: "wheels at ground level",
     lay: |a| {
         thread_local! {
             static KEPT: Kept = Kept::new();
         }
-        Some(Lay::On(KEPT.with(|k| k.answer(a, &[ROADS, PIER, LAND]))))
+        Some(Lay::On(KEPT.with(|k| k.answer(a, &[ROADS, LAND]))))
     },
 };
 
-/// What feet stand on: the Front, the roads, the sites and the land, kept (the people stood
-/// about a place are drawn at the same points every frame).
+/// What feet stand on off the pier: the Front, the roads, the sites and the land, kept (the
+/// people stood about a place are drawn at the same points every frame).
 const FEET_KEPT: Provider = Provider {
     name: "feet",
     lay: |a| {

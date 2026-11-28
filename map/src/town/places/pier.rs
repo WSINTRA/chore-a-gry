@@ -120,7 +120,7 @@ fn legs(g: &mut Gen, cz: f32) {
 }
 
 /// White railings down both sides and across the ends, solid from the sands up: the deck is
-/// closed all round (`footing`'s `Asker::Body`).
+/// closed all round (`footing`'s `Asker::Walker`).
 fn rails(g: &mut Gen, cz: f32) {
     let run = |g: &mut Gen, x0: f32, x1: f32, z: f32| {
         let (y0, y1) = (pier_y(x0), pier_y(x1));
@@ -512,7 +512,7 @@ mod tests {
 
     /// The pier's deck is what is stood on: all along it, up the ramp from the promenade, over the
     /// landing, the neck and the head out over the sea, people (`Asker::Feet`), the player and a
-    /// body (`Asker::Body`) and vehicles (`Asker::Wheel`, level but on the ramp) stand on the planks the
+    /// body (`Asker::Walker`) and vehicles (`Asker::Wheel`, level but on the ramp) stand on the planks the
     /// tile draws there; the ramp starts level with the promenade; the deck stands well over the
     /// sands; and it is closed all round but at the promenade, where it is walked and ridden
     /// onto. Was: the deck was drawn 1.7 m up, and the player and his bike stood on the sands
@@ -529,7 +529,7 @@ mod tests {
             for f in [-0.9f32, -0.5, 0.0, 0.5, 0.9] {
                 let z = cz + f * hw;
                 let drawn = drawn_deck(&parts, x, z).unwrap_or_else(|| panic!("no deck drawn at {x:.1}, {z:.1}"));
-                for (what, y) in [("people", footing::at(x, z, Asker::Feet, Hint::NONE).y), ("the player", footing::at(x, z, Asker::Body, Hint::NONE).y), ("a vehicle", footing::at(x, z, Asker::Wheel, Hint::NONE).y)] {
+                for (what, y) in [("people", footing::at(x, z, Asker::Feet, Hint::NONE).y), ("the player", footing::at(x, z, Asker::Walker, Hint::NONE).y), ("a vehicle", footing::at(x, z, Asker::Wheel, Hint::NONE).y)] {
                     assert!((y - drawn).abs() < 0.01, "{what} at {x:.1}, {z:.1} stand at {y:.3}, the deck is drawn at {drawn:.3}");
                 }
                 checked += 1;

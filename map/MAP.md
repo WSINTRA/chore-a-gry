@@ -206,16 +206,19 @@ the greens (`crowd::spots`).
 
   | `Asker` | who | stands on, the topmost first |
   | --- | --- | --- |
-  | `Walker`, `Camera` | a townsperson, an animal or a thing put down where the simulation has it; the camera | the land (a walker said to be on the upper level, `Hint::on`: a bridge's deck, the player beside the vehicle he gets out of up there) |
-  | `Feet` | whoever is drawn, what people push or drop | the Front as drawn (promenade, sands, pier); the roads' tops (`town::graph::road_top`); a site's paving and raised surfaces (`roads::sites`); the land |
-  | `Body` | a ragdoll, the player set down (`tp`) | a turn of the spire's stair if set down from a height; the pier's deck; the land |
+  | `Walker` | a townsperson, an animal, a ragdoll or a thing put down where the simulation has it, the player set down (`tp`); the camera | a turn of the spire's stair under one at a known height (`Hint::reach`, `Hint::at`); a bridge's deck for one said to be on the upper level (`Hint::on`: the player beside the vehicle he gets out of up there); the pier's deck; the land |
+  | `Feet` | whoever is drawn, what people push or drop | the pier's deck; the Front as drawn (promenade, sands); the roads' tops (`town::graph::road_top`); a site's paving and raised surfaces (`roads::sites`); the land |
   | `Climber(&World)` | the player on foot | the tops of solid boxes he can reach (`World::top_under`: a wall, a roof, the station's platform); the spire's stair; a bridge's deck; the pier's deck; the land |
-  | `Wheel` | a vehicle | the deck of the bridge it is up on (`Hint::on`, `Hint::was`); the carriageway as drawn with every kerb pressed flat (`town::graph::wheel_top`), never under the floor; the pier's deck; the land |
+  | `Wheel` | a vehicle | the deck of the bridge it is up on (`Hint::on`, `Hint::was`); the pier's deck; the carriageway as drawn with every kerb pressed flat (`town::graph::wheel_top`), never under the land |
   | `Parked` | the tyre of a car left at the kerb | the roads' tops as drawn, kerbs and all; the land |
 
-  Each surface is a provider (`TOPS`, `STAIRS`, `DECKS`, `SEAFRONT`, `ROADS`, `SITES`, `PIER`,
+  Each surface is a provider (`TOPS`, `STAIRS`, `DECKS`, `PIER`, `SEAFRONT`, `ROADS`, `SITES`,
   `LAND`), which either covers what is under it (`Lay::On`) or lies over it and is stood on
-  where it is the higher (`Lay::Over`). A new thing to stand on (a bandstand, a jetty) is one
+  where it is the higher (`Lay::Over`). The pier's deck is everyone's who is inside its railings
+  (people are simulated on it, where they are drawn: they were on the sands 3.2 m under it; test
+  `people_on_the_pier_are_on_its_deck`), but for whoever is known to have been well under it
+  (`Hint::at`, `Hint::was`, `Hint::reach`: 1.5 m or more, where the sands lie that far under
+  it), who stays on the sands, as a vehicle under a bridge stays on the road below. A new thing to stand on (a bandstand, a jetty) is one
   more provider, put in the stacks of whoever may stand on it: its kind's file hands the
   footing what it lays, as `places/pier.rs` and `places/spire.rs` do; no caller changes.
   `footing` is over the town's builders and `world`, and neither asks it anything (`world` no

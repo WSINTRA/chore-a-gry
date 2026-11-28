@@ -22,18 +22,31 @@ mod was {
         ground::height(x, z)
     }
 
-    pub fn floor_y(x: f32, z: f32) -> f32 {
-        town::pier_deck(x, z).unwrap_or_else(|| ground_y(x, z))
+    /// The pier's deck, for one who was at `was_y` (minus infinity: not known): not for one
+    /// well under it, where there is room under it.
+    pub fn pier(x: f32, z: f32, was_y: f32) -> Option<f32> {
+        town::pier_deck(x, z).filter(|deck| was_y == f32::NEG_INFINITY || was_y >= deck - 1.5 || ground_y(x, z) >= deck - 1.5)
     }
 
-    pub fn road_y(x: f32, z: f32, upper: bool) -> f32 {
+    pub fn floor_y(x: f32, z: f32) -> f32 {
+        floor_from(x, z, f32::NEG_INFINITY)
+    }
+
+    pub fn floor_from(x: f32, z: f32, was_y: f32) -> f32 {
+        pier(x, z, was_y).unwrap_or_else(|| ground_y(x, z))
+    }
+
+    pub fn road_y(x: f32, z: f32, upper: bool, was_y: f32) -> f32 {
         if upper {
             if let Some(y) = ground::deck_y(x, z) {
                 return y + town::ROAD_SKIN;
             }
         }
-        let floor = floor_y(x, z);
-        town::wheel_top(x, z).map_or(floor, |top| top.max(floor))
+        if let Some(deck) = pier(x, z, was_y) {
+            return deck;
+        }
+        let gy = ground_y(x, z);
+        town::wheel_top(x, z).map_or(gy, |top| top.max(gy))
     }
 
     pub fn level(x: f32, z: f32, upper: bool, was_y: f32) -> bool {
@@ -46,7 +59,7 @@ mod was {
     pub fn road_normal(x: f32, z: f32, upper: bool) -> Vector3<f32> {
         const E: f32 = 1.5;
         const STEP: f32 = 0.5;
-        let y = |x: f32, z: f32| road_y(x, z, upper);
+        let y = |x: f32, z: f32| road_y(x, z, upper, f32::NEG_INFINITY);
         let y0 = y(x, z);
         let slope = |lo: f32, hi: f32| {
             let (a, b) = (y0 - lo, hi - y0);
@@ -61,11 +74,14 @@ mod was {
         Vector3::new(-dx, 1.0, -dz).normalize()
     }
 
-    pub fn surface_y(x: f32, z: f32) -> f32 {
+    pub fn surface_y(x: f32, z: f32, was_y: f32) -> f32 {
+        if let Some(deck) = pier(x, z, was_y) {
+            return deck;
+        }
         let (a, b) = world::front_range();
         if x >= 168.0 && z > a && z < b {
             if x >= 196.0 {
-                return town::pier_deck(x, z).unwrap_or_else(|| ground_y(x, z));
+                return ground_y(x, z);
             }
             return PAVE_Y;
         }
@@ -84,7 +100,7 @@ mod was {
     /// The player's footing less the vehicles and the bridges' decks: (height, 0 the floor, 1
     /// something built).
     pub fn climber(w: &World, x: f32, z: f32, reach: f32) -> (f32, u8) {
-        let mut best = (floor_y(x, z), 0u8);
+        let mut best = (floor_from(x, z, reach), 0u8);
         if let Some(t) = w.top_under(x, z, super::FOOT, reach) {
             if t > best.0 {
                 best = (t, 1);
@@ -123,7 +139,7 @@ impl Worst {
     }
 }
 
-const ASKED: [&str; 9] = ["walker", "camera", "body", "feet", "wheel", "wheel up on a deck", "wheel's level", "wheel's normal", "parked tyre"];
+const ASKED: [&str; 9] = ["walker", "walker up on a deck", "walker at a height", "feet", "wheel", "wheel up on a deck", "wheel's level", "wheel's normal", "parked tyre"];
 const CLIMBER: usize = ASKED.len();
 const ALL: usize = CLIMBER + 1;
 
@@ -155,34 +171,37 @@ impl Tally {
 fn check(t: &mut Tally, w: Option<&World>, x: f32, z: f32, k: usize) {
     t.points += 1;
     let gy = was::ground_y(x, z);
-    for (i, who) in [Asker::Walker, Asker::Camera].into_iter().enumerate() {
-        t.worst[i].see(at(x, z, who, Hint::NONE).y, gy, x, z);
-    }
-    // (a walker said to be on the upper level: on a deck where there is one, as a wheel is)
-    t.worst[0].see(at(x, z, Asker::Walker, Hint::on(Level::Upper)).y, ground::deck_y(x, z).filter(|_| ground::viaduct_y(x, z).is_none()).map_or(gy, |d| d + town::ROAD_SKIN), x, z);
+    // the floor: the land, or the pier's deck
     let floor = was::floor_y(x, z);
-    t.worst[2].see(at(x, z, Asker::Body, Hint::NONE).y, floor, x, z);
-    // (set down from a height: on the turn of the stair under it, `tp` with a height)
-    for reach in [floor + 0.25, floor + 9.0, floor + 40.0] {
-        t.worst[2].see(at(x, z, Asker::Body, Hint::reach(reach)).y, town::spire_level(x, z, reach).map_or(floor, |l| floor.max(l)), x, z);
+    t.worst[0].see(at(x, z, Asker::Walker, Hint::NONE).y, floor, x, z);
+    // (a walker said to be on the upper level: on a deck where there is one, as a wheel is)
+    t.worst[1].see(at(x, z, Asker::Walker, Hint::on(Level::Upper)).y, ground::deck_y(x, z).filter(|_| ground::viaduct_y(x, z).is_none()).map_or(floor, |d| d + town::ROAD_SKIN), x, z);
+    // (at a known height: on the turn of the stair under it, `tp` with a height; well under
+    // the pier's deck, on the sands)
+    for reach in [floor + 0.25, floor + 9.0, floor + 40.0, gy + 0.1, floor - 1.4, floor - 1.6] {
+        let under = was::floor_from(x, z, reach);
+        let f = at(x, z, Asker::Walker, Hint::reach(reach));
+        t.worst[2].see(f.y, town::spire_level(x, z, reach).map_or(under, |l| under.max(l)), x, z);
+        assert_eq!(f.kind == Kind::Pier, was::pier(x, z, reach).is_some() && f.level == Level::Ground, "the pier at {x}, {z} from {reach}");
+        t.worst[3].see(at(x, z, Asker::Feet, Hint::reach(reach)).y, was::surface_y(x, z, reach), x, z);
     }
     // (asked twice: the second answer is the kept one)
     let feet = at(x, z, Asker::Feet, Hint::NONE);
     for f in [feet, at(x, z, Asker::Feet, Hint::NONE)] {
-        t.worst[3].see(f.y, was::surface_y(x, z), x, z);
+        t.worst[3].see(f.y, was::surface_y(x, z, f32::NEG_INFINITY), x, z);
         assert_eq!(f.kind, feet.kind);
     }
     *t.kinds.entry(format!("{:?}", feet.kind)).or_default() += 1;
     assert_eq!(feet.level, Level::Ground);
     // a wheel: at ground level, asked twice (the second answer is the kept one)
-    let low = was::road_y(x, z, false);
+    let low = was::road_y(x, z, false, f32::NEG_INFINITY);
     for _ in 0..2 {
         let f = at(x, z, Asker::Wheel, Hint::NONE);
         t.worst[4].see(f.y, low, x, z);
         assert_eq!(f.level, Level::Ground);
     }
     let up = at(x, z, Asker::Wheel, Hint::on(Level::Upper));
-    t.worst[5].see(up.y, was::road_y(x, z, true), x, z);
+    t.worst[5].see(up.y, was::road_y(x, z, true, f32::NEG_INFINITY), x, z);
     let deck = ground::deck_y(x, z);
     assert_eq!(up.level == Level::Upper, deck.is_some(), "a wheel's level at {x}, {z}");
     assert_eq!(up.kind == Kind::Deck, deck.is_some());
@@ -191,7 +210,7 @@ fn check(t: &mut Tally, w: Option<&World>, x: f32, z: f32, k: usize) {
         let f = at(x, z, Asker::Wheel, Hint::was(upper.into(), was_y));
         let l = was::level(x, z, upper, was_y);
         assert_eq!(f.level == Level::Upper, l, "a wheel's level at {x}, {z} from {was_y} (upper {upper})");
-        t.worst[6].see(f.y, was::road_y(x, z, l), x, z);
+        t.worst[6].see(f.y, was::road_y(x, z, l, was_y), x, z);
     }
     if k % 8 == 0 {
         for upper in [false, true] {
@@ -222,23 +241,35 @@ fn check(t: &mut Tally, w: Option<&World>, x: f32, z: f32, k: usize) {
 /// surface. `solids`: the climber is asked too, in a world of each tile's own solid things, in
 /// every `solids`th tile with a road in it.
 fn sample(town: f32, country: f32, solids: usize) -> Tally {
+    let mut total = Tally::default();
+    for t in sweep(town, country, solids, check) {
+        total.add(&t);
+    }
+    total
+}
+
+/// `sample`'s points, each shown to `visit` with what it has gathered for the tile (or the
+/// close places) the point is in: what was gathered, in the order of the tiles and then the
+/// close places together, the same from run to run.
+fn sweep<T: Default + Send>(town: f32, country: f32, solids: usize, visit: fn(&mut T, Option<&World>, f32, f32, usize)) -> Vec<T> {
     let n = crate::roads::net();
     let (x0, z0, x1, z1) = n.nodes.iter().fold((f32::MAX, f32::MAX, f32::MIN, f32::MIN), |b, nd| (b.0.min(nd.x), b.1.min(nd.z), b.2.max(nd.x), b.3.max(nd.z)));
     let (c0, c1) = (cell_of(x0 - CELL, z0 - CELL), cell_of(x1.max(crate::town::PIER_END) + CELL, z1 + CELL));
     let tiles: Vec<(i32, i32)> = (c0.1..=c1.1).flat_map(|cj| (c0.0..=c1.0).map(move |ci| (ci, cj))).collect();
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).min(16);
     let next = std::sync::atomic::AtomicUsize::new(0);
-    let mut total = Tally::default();
+    let mut total: Vec<T> = vec![];
     // (the network, the ground and the junctions' tops are made once, here)
     let _ = at(0.0, 0.0, Asker::Feet, Hint::NONE);
     std::thread::scope(|s| {
         let hs: Vec<_> = (0..threads)
             .map(|_| {
                 s.spawn(|| {
-                    let mut t = Tally::default();
+                    let mut done: Vec<(usize, T)> = vec![];
                     loop {
                         let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                         let Some(&(ci, cj)) = tiles.get(i) else { break };
+                        let mut t = T::default();
                         let (tx, tz) = (road_x(ci), road_z(cj));
                         ground::cache(ci, cj);
                         let roads = !n.edges_in(tx, tz, tx + CELL, tz + CELL).is_empty();
@@ -252,21 +283,22 @@ fn sample(town: f32, country: f32, solids: usize) -> Tally {
                         for b in 0..m {
                             for a in 0..m {
                                 let j = |s: u32| (hash(ci * 131 + a, cj * 137 + b, s) % 1000) as f32 / 1000.0;
-                                check(&mut t, world.as_ref(), tx + (a as f32 + j(1)) * step, tz + (b as f32 + j(2)) * step, (b * m + a) as usize);
+                                visit(&mut t, world.as_ref(), tx + (a as f32 + j(1)) * step, tz + (b as f32 + j(2)) * step, (b * m + a) as usize);
                             }
                         }
                         ground::uncache(ci, cj);
+                        done.push((i, t));
                     }
-                    t
+                    done
                 })
             })
             .collect();
-        for h in hs {
-            total.add(&h.join().unwrap());
-        }
+        let mut all: Vec<(usize, T)> = hs.into_iter().flat_map(|h| h.join().unwrap()).collect();
+        all.sort_by_key(|d| d.0);
+        total.extend(all.into_iter().map(|d| d.1));
     });
     // closely, where surfaces stack or stand off the land
-    let close = |t: &mut Tally, cx: f32, cz: f32, hx: f32, hz: f32, step: f32, solid: bool| {
+    let close = |t: &mut T, cx: f32, cz: f32, hx: f32, hz: f32, step: f32, solid: bool| {
         let (a, b) = (cell_of(cx - hx, cz - hz), cell_of(cx + hx, cz + hz));
         let mut w = World::default();
         for cj in a.1..=b.1 {
@@ -281,7 +313,7 @@ fn sample(town: f32, country: f32, solids: usize) -> Tally {
         while z <= cz + hz {
             let mut x = cx - hx;
             while x <= cx + hx {
-                check(t, solid.then_some(&w), x, z, k);
+                visit(t, solid.then_some(&w), x, z, k);
                 k += 1;
                 x += step;
             }
@@ -293,7 +325,7 @@ fn sample(town: f32, country: f32, solids: usize) -> Tally {
             }
         }
     };
-    let mut t = Tally::default();
+    let mut t = T::default();
     if let Some(pz) = crate::town::pier_z() {
         let mid = (150.0 + crate::town::PIER_END + 6.0) * 0.5;
         close(&mut t, mid, pz, mid - 150.0, 16.0, 0.37, true);
@@ -308,7 +340,7 @@ fn sample(town: f32, country: f32, solids: usize) -> Tally {
     for d in &ground::ground().decks {
         close(&mut t, d.at[0], d.at[1], 45.0, 45.0, 0.61, false);
     }
-    total.add(&t);
+    total.push(t);
     total
 }
 
@@ -353,7 +385,7 @@ fn every_asker_stands_where_the_surfaces_put_him_densely() {
 #[test]
 fn every_stack_ends_on_the_land() {
     let w = World::default();
-    for who in [Asker::Walker, Asker::Camera, Asker::Feet, Asker::Body, Asker::Climber(&w), Asker::Wheel, Asker::Parked] {
+    for who in [Asker::Walker, Asker::Feet, Asker::Climber(&w), Asker::Wheel, Asker::Parked] {
         for hint in [Hint::NONE, Hint::on(Level::Upper), Hint::reach(3.0)] {
             let s = stack(who, hint);
             assert!(matches!(s.last().map(|p| p.name), Some("land" | "wheels at ground level" | "feet")));
@@ -372,7 +404,7 @@ fn the_climber_stands_on_a_bridges_deck() {
     for d in decks {
         let (x, z) = (d.at[0], d.at[1]);
         let deck = ground::deck_y(x, z).expect("a deck at its own middle") + town::ROAD_SKIN;
-        let under = at(x, z, Asker::Body, Hint::NONE).y;
+        let under = at(x, z, Asker::Walker, Hint::NONE).y;
         if ground::viaduct_y(x, z).is_some() {
             // (a viaduct's deck is the ground there: he stands on it as on any road)
             let on = at(x, z, Asker::Climber(&w), Hint::reach(deck + 0.25));
@@ -402,7 +434,7 @@ fn how_the_askers_differ() {
     let n = crate::roads::net();
     let (x0, z0, x1, z1) = n.nodes.iter().fold((f32::MAX, f32::MAX, f32::MIN, f32::MIN), |b, nd| (b.0.min(nd.x), b.1.min(nd.z), b.2.max(nd.x), b.3.max(nd.z)));
     let (c0, c1) = (cell_of(x0 - CELL, z0 - CELL), cell_of(x1.max(crate::town::PIER_END) + CELL, z1 + CELL));
-    const PAIRS: [&str; 5] = ["feet over walker", "body over walker", "wheel over walker", "wheel over feet", "parked over wheel"];
+    const PAIRS: [&str; 4] = ["feet over walker", "wheel over walker", "wheel over feet", "parked over wheel"];
     // by (pair, kind): points, points more than a centimetre apart, the most below, the most above, where
     let mut seen: std::collections::BTreeMap<(usize, String), (usize, usize, f32, f32, (f32, f32))> = Default::default();
     for cj in c0.1..=c1.1 {
@@ -417,8 +449,8 @@ fn how_the_askers_differ() {
                     let j = |s: u32| (hash(ci * 131 + a, cj * 137 + b, s) % 1000) as f32 / 1000.0;
                     let (x, z) = (tx + (a as f32 + j(1)) * 2.96, tz + (b as f32 + j(2)) * 2.96);
                     let y = |who: Asker<'static>| at(x, z, who, Hint::NONE);
-                    let (walker, feet, body, wheel, parked) = (y(Asker::Walker).y, y(Asker::Feet), y(Asker::Body).y, y(Asker::Wheel).y, y(Asker::Parked).y);
-                    for (k, d) in [feet.y - walker, body - walker, wheel - walker, wheel - feet.y, parked - wheel].into_iter().enumerate() {
+                    let (walker, feet, wheel, parked) = (y(Asker::Walker).y, y(Asker::Feet), y(Asker::Wheel).y, y(Asker::Parked).y);
+                    for (k, d) in [feet.y - walker, wheel - walker, wheel - feet.y, parked - wheel].into_iter().enumerate() {
                         let e = seen.entry((k, format!("{:?}", feet.kind))).or_insert((0, 0, 0.0, 0.0, (x, z)));
                         e.0 += 1;
                         e.1 += usize::from(d.abs() > 0.01);
@@ -479,12 +511,12 @@ fn what_a_footing_costs() {
         println!("  {name:<34} {}   ({sum:e})", cells.join("   "));
     };
     println!("{} points", pts.len());
-    rows("walker (the land)", &pts, &[("footing", &|x, z| at(x, z, Asker::Walker, Hint::NONE).y), ("long way", &|x, z| was::ground_y(x, z))]);
-    rows("body", &pts, &[("footing", &|x, z| at(x, z, Asker::Body, Hint::NONE).y), ("long way", &|x, z| was::floor_y(x, z))]);
-    rows("feet", &pts, &[("footing", &|x, z| at(x, z, Asker::Feet, Hint::NONE).y), ("long way", &|x, z| was::surface_y(x, z))]);
+    rows("walker (the floor)", &pts, &[("footing", &|x, z| at(x, z, Asker::Walker, Hint::NONE).y), ("long way", &|x, z| was::floor_y(x, z))]);
+    rows("walker at a height", &pts, &[("footing", &|x, z| at(x, z, Asker::Walker, Hint::reach(50.0)).y)]);
+    rows("feet", &pts, &[("footing", &|x, z| at(x, z, Asker::Feet, Hint::NONE).y), ("long way", &|x, z| was::surface_y(x, z, f32::NEG_INFINITY))]);
     rows("parked tyre", &pts, &[("footing", &|x, z| at(x, z, Asker::Parked, Hint::NONE).y), ("long way", &|x, z| was::drawn_road_y(x, z))]);
     rows("wheel, 240 points kept", &pts[..240], &[("footing", &|x, z| at(x, z, Asker::Wheel, Hint::NONE).y)]);
-    rows("wheel, 4000 points (some kept)", &pts, &[("footing", &|x, z| at(x, z, Asker::Wheel, Hint::NONE).y), ("long way", &|x, z| was::road_y(x, z, false))]);
+    rows("wheel, 4000 points (some kept)", &pts, &[("footing", &|x, z| at(x, z, Asker::Wheel, Hint::NONE).y), ("long way", &|x, z| was::road_y(x, z, false, f32::NEG_INFINITY))]);
     rows("wheel up on a deck, 240 points", &pts[..240], &[("footing", &|x, z| at(x, z, Asker::Wheel, Hint::on(Level::Upper)).y)]);
     rows("wheel's normal, 240 points", &pts[..240], &[("footing", &|x, z| at(x, z, Asker::Wheel, Hint::NONE).normal().y)]);
     rows("climber (no tiles made)", &pts, &[("footing", &|x, z| at(x, z, Asker::Climber(&w), Hint::reach(1e9)).y), ("long way", &|x, z| was::climber(&w, x, z, 1e9).0)]);
@@ -501,7 +533,7 @@ fn what_a_footing_costs() {
                 x += f as f32 * 0.21;
             }
             for _ in 0..3 {
-                sum += if new { at(x, z, Asker::Wheel, Hint::NONE).y } else { was::road_y(x, z, false) };
+                sum += if new { at(x, z, Asker::Wheel, Hint::NONE).y } else { was::road_y(x, z, false, f32::NEG_INFINITY) };
             }
             sum += if new { at(x, z, Asker::Wheel, Hint::NONE).normal().y } else { was::road_normal(x, z, false).y };
         }
@@ -511,12 +543,12 @@ fn what_a_footing_costs() {
                 x += f as f32 * 0.02;
             }
             for _ in 0..2 {
-                sum += if new { at(x, z, Asker::Feet, Hint::NONE).y } else { was::surface_y(x, z) };
+                sum += if new { at(x, z, Asker::Feet, Hint::NONE).y } else { was::surface_y(x, z, f32::NEG_INFINITY) };
             }
         }
         for b in 0..80 {
             let (x, z) = p(400 + b);
-            sum += if new { at(x, z, Asker::Body, Hint::NONE).y } else { was::floor_y(x, z) };
+            sum += if new { at(x, z, Asker::Walker, Hint::NONE).y } else { was::floor_y(x, z) };
         }
         for _ in 0..2 {
             let (x, z) = p(500);
@@ -540,4 +572,106 @@ fn what_a_footing_costs() {
         println!("  a frame's worth, {name:<30} {:>8.1} us", b * 1e6);
     }
     println!("  ({sum:e})");
+}
+
+/// What every asker is told at a point, as numbers in a fixed order (`TOLD`), for comparing one
+/// commit's answers with another's over the whole map (`the_whole_map_against_another_commit`).
+const TOLD: [&str; 43] = [
+    "x", "z", "walker", "walker up on a deck", "camera", "body", "body under 0.25", "body under 9", "body under 40", "feet", "feet's kind", "wheel", "wheel up", "wheel up: level",
+    "wheel from the road", "wheel from 1 m up", "wheel from 2.5 m under the deck", "wheel from 1.5 m under the deck", "wheel from over the deck", "wheel kept up",
+    "level from the road", "level from 1 m up", "level from 2.5 m under", "level from 1.5 m under", "level from over", "level kept up",
+    "wheel's normal x", "wheel's normal y", "wheel's normal z", "wheel's normal up x", "wheel's normal up y", "wheel's normal up z", "parked tyre",
+    "climber under 0.25", "climber under 1.3", "climber under 4", "climber under 40", "climber", "climber's level under 0.25", "climber's level under 1.3", "climber's level under 4", "climber's level under 40", "climber's level",
+];
+
+fn tell(o: &mut Vec<f32>, w: Option<&World>, x: f32, z: f32, _k: usize) {
+    let lv = |l: Level| if l == Level::Upper { 1.0 } else { 0.0 };
+    let n0 = o.len();
+    // (the camera and a body were askers of their own: they ask as a walker does)
+    o.extend([x, z, at(x, z, Asker::Walker, Hint::NONE).y, at(x, z, Asker::Walker, Hint::on(Level::Upper)).y, at(x, z, Asker::Walker, Hint::NONE).y]);
+    let floor = town::pier_deck(x, z).unwrap_or_else(|| ground::height(x, z));
+    o.push(at(x, z, Asker::Walker, Hint::NONE).y);
+    for reach in [floor + 0.25, floor + 9.0, floor + 40.0] {
+        o.push(at(x, z, Asker::Walker, Hint::reach(reach)).y);
+    }
+    let feet = at(x, z, Asker::Feet, Hint::NONE);
+    o.extend([feet.y, feet.kind as u8 as f32]);
+    o.push(at(x, z, Asker::Wheel, Hint::NONE).y);
+    let up = at(x, z, Asker::Wheel, Hint::on(Level::Upper));
+    o.extend([up.y, lv(up.level)]);
+    let low = town::wheel_top(x, z).map_or(floor, |top| top.max(floor));
+    let deck = ground::deck_y(x, z).unwrap_or(low);
+    let from = [(false, low), (false, low + 1.0), (false, deck - 2.5), (false, deck - 1.5), (false, deck + 3.0), (true, low)].map(|(upper, was_y)| at(x, z, Asker::Wheel, Hint::was(upper.into(), was_y)));
+    o.extend(from.iter().map(|f| f.y));
+    o.extend(from.iter().map(|f| lv(f.level)));
+    for upper in [false, true] {
+        let n = at(x, z, Asker::Wheel, Hint::on(upper.into())).normal();
+        o.extend([n.x, n.y, n.z]);
+    }
+    o.push(at(x, z, Asker::Parked, Hint::NONE).y);
+    let climbs = [floor + 0.25, floor + 1.3, floor + 4.0, floor + 40.0, f32::INFINITY].map(|reach| w.map(|w| at(x, z, Asker::Climber(w), Hint::reach(reach))));
+    o.extend(climbs.iter().map(|f| f.map_or(f32::NAN, |f| f.y)));
+    o.extend(climbs.iter().map(|f| f.map_or(f32::NAN, |f| lv(f.level))));
+    assert_eq!(o.len() - n0, TOLD.len());
+}
+
+/// Every asker's answers over the whole map against another commit's, bit for bit: with
+/// `FOOTING_DUMP=<file>` it writes this commit's (`tell`, at `sweep`'s points 2 m apart on the
+/// tiles with a road, 8 m on the rest, the climber on every third, and closely on the pier, the
+/// spire, the bridges and the raised sites); with `FOOTING_BASE=<file>` it reads the other's and
+/// holds every answer to it but those `meant` says were meant to change, which it counts.
+/// `cargo test -p chore_map --release footing::tests::the_whole_map_against_another_commit -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn the_whole_map_against_another_commit() {
+    let now: Vec<f32> = sweep(2.0, 8.0, 3, tell).into_iter().flatten().collect();
+    println!("{} points, {} answers", now.len() / TOLD.len(), now.len());
+    if let Ok(path) = std::env::var("FOOTING_DUMP") {
+        std::fs::write(&path, now.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
+        println!("written to {path}");
+    }
+    let Ok(path) = std::env::var("FOOTING_BASE") else { return };
+    let base: Vec<f32> = std::fs::read(&path).unwrap().chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
+    assert_eq!(base.len(), now.len(), "another sweep's points");
+    // by channel: answers the same, answers meant to change (and how many did, and the most by)
+    let mut seen = vec![(0usize, 0usize, 0usize, 0.0f32); TOLD.len()];
+    let mut wrong: Vec<String> = vec![];
+    for (a, b) in now.chunks_exact(TOLD.len()).zip(base.chunks_exact(TOLD.len())) {
+        for (c, name) in TOLD.iter().enumerate() {
+            if a[c].to_bits() == b[c].to_bits() || (a[c].is_nan() && b[c].is_nan()) {
+                seen[c].0 += 1;
+            } else if c >= 2 && meant(c, a, b) {
+                seen[c].1 += 1;
+                seen[c].2 += 1;
+                seen[c].3 = seen[c].3.max((a[c] - b[c]).abs());
+            } else {
+                if wrong.len() < 40 {
+                    wrong.push(format!("{name} at ({}, {}): {} was {}", b[0], b[1], a[c], b[c]));
+                }
+                seen[c].2 += 1;
+            }
+        }
+    }
+    for (c, name) in TOLD.iter().enumerate() {
+        println!("  {name:<34} {:>9} the same, {:>8} meant to change (the most by {:.3} m), {:>6} not", seen[c].0, seen[c].1, seen[c].3, seen[c].2 - seen[c].1);
+    }
+    assert!(wrong.is_empty(), "answers changed that were not meant to:\n  {}", wrong.join("\n  "));
+}
+
+/// Whether channel `c`'s answer at a point (`now`, `base`: all its answers) was meant to change
+/// from the commit compared with.
+fn meant(c: usize, now: &[f32], base: &[f32]) -> bool {
+    let (x, z) = (now[0], now[1]);
+    let told = |name: &str| TOLD.iter().position(|t| *t == name).unwrap();
+    // people on the pier are on its deck, where a body was (and the camera is over it); a vehicle
+    // that was well under its deck stays under it
+    if town::pier_deck(x, z).is_some() {
+        if ["walker", "walker up on a deck", "camera"].contains(&TOLD[c]) {
+            return now[c] == base[told("body")];
+        }
+        if TOLD[c] == "wheel from 2.5 m under the deck" {
+            return now[c] < base[c] - 1.5;
+        }
+    }
+    false
 }
