@@ -147,4 +147,7 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   clock running, no frame over 50 ms (the worst 43 ms, p99 32.7; with the clock stopped the worst
   49 ms, p99 32.7), no large write but one mesh; the day at sixty times, none either. The check:
   `node gpu/clockcost.mjs --day --check` fails on anything written a megabyte or more at a time
-  again and again. Not re-run: the whole days playthrough with `--clock --perf`.)
+  again and again. The days again (`--continuous --scene 04 --until 06 --clock --perf`, batch
+  `clockfix`, the first 29 minutes of it, as long as the run that found this): 21 `hitch` events
+  where there were 488, three of them with a "GPU upload", each while tiles were being built
+  (the start, 6:43 and 18:37), none while nothing was loading.)
