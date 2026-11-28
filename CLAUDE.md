@@ -49,7 +49,7 @@ Where things live:
 - `webgpu/` (`chore_client`, its own cargo workspace and `target/`): the client, Bevy on WebGPU,
   the only one and the reference.
   `mirror.rs` mirrors the core scene into entities, `mats.rs` builds PBR materials, `sky.rs` is the
-  atmosphere, sun by time of day, mist, shadows and post-processing, `paint.wesl` is car paint and glass, `assets.rs` downloads
+  atmosphere, sun by time of day, mist, shadows and post-processing (`air.rs`: the air's medium, its mist changed without a rebuild), `paint.wesl` is car paint and glass, `assets.rs` downloads
   `game/assets/*` (colour atlases) and `game/assets-webgpu/*` (normal and roughness maps,
   compressed meshes: made by `tools/maps` from the delivered files, re-run it after a bake; a core test fails until you do; it also
   bakes `tex.rs`'s generated textures, so re-run it after changing those too) at start-up. Bevy 0.20 is newer than you remember: read

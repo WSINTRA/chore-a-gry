@@ -122,7 +122,7 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   (the PF work holds while driving and walking). Likely the tile streamer after a teleport
   (build the ring round the new spot over the fade's frames, and hold the fade until it is
   built). Fixed when: no `hitch` over 100 ms at these times in a re-run with `--perf`.
-- [ ] **P82 With the clock running, a 16-17 MB GPU upload every few seconds: an 83 ms hitch each
+- [x] **P82 With the clock running, a 16-17 MB GPU upload every few seconds: an 83 ms hitch each
   time in free play.** Batch `gpu-2026-11-27-days` (2026-11-27, main `0cf9068`, `--clock --perf`),
   `continuous` (04 to 06 with the days): 488 `hitch` events "GPU upload 16 MB" (or 17 MB), 83-117
   ms each, from 1:46 to 26:22, 480 of them with no scene on (the days, the clock running: on the
@@ -134,3 +134,17 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   texture in `webgpu/src/mats.rs` rebuilt on every change of the hour's minutes. Repro: free play
   with `clock run` and the perf overlay up (`?perf=1`): its hitch list. Fixed when: a run of the
   days with `--clock --perf` has no "GPU upload" hitch while nothing is loading.
+  (Done 2026-11-28. Measured with the new `harness/gpu/clockcost.mjs` (he stands on the Green,
+  the clock running, every write to the GPU counted by label): the 16 MB was Bevy's
+  `scattering_medium_scattering_lut`, the air's 1024 x 1024 table of four floats, worked out on
+  the CPU and uploaded whole each time the haze or fog had moved a fiftieth with the hour
+  (`sky.rs` replaced the `ScatteringMedium` asset): at 21:30, one every 1.84 s, 32 in a minute
+  and every one a frame over 50 ms (the worst 117 ms); through a day at sixty times the speed,
+  382. Now the medium is made once and never touched: `webgpu/src/air.rs` writes the mist's
+  change into Bevy's own textures in the render world, only the columns the mist can change (the
+  lowest ten kilometres, a quarter of the table) and an eighth of the rows a frame (0.5 MB), the
+  same numbers Bevy would have put there. After: three minutes on the Green from 21:30 with the
+  clock running, no frame over 50 ms (the worst 43 ms, p99 32.7; with the clock stopped the worst
+  49 ms, p99 32.7), no large write but one mesh; the day at sixty times, none either. The check:
+  `node gpu/clockcost.mjs --day --check` fails on anything written a megabyte or more at a time
+  again and again. Not re-run: the whole days playthrough with `--clock --perf`.)
