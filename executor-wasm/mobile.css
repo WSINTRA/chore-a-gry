@@ -1,0 +1,104 @@
+/* Phones and tablets, and full screen (executor-wasm/mobile.js; harness/docs/mobile.md). */
+
+/* ---------------------------------------------------------------- the full-screen button
+   A video player's: the four corners, turned in while full screen. On the title screen and the
+   pause menu in the top-right corner (clear of the notch: the safe area); in play small, to the
+   left of the wanted level, fading after a few seconds (mobile.js `wake`). */
+.fsbtn { display:flex; align-items:center; justify-content:center; padding:0; margin:0; border:0; cursor:pointer; color:#fff; background:rgba(13,16,32,.55); border-radius:8px; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+.fsbtn[hidden] { display:none; }
+.fsbtn svg { width:62%; height:62%; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:square; stroke-linejoin:miter; filter:drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
+.fsbtn:hover { background:rgba(13,16,32,.8); }
+.fsbtn:focus-visible { outline:3px solid #f4ead2; outline-offset:3px; }
+#fsmenu { position:fixed; z-index:11; top:max(12px, calc(env(safe-area-inset-top) + 8px)); right:max(12px, calc(env(safe-area-inset-right) + 8px)); width:44px; height:44px; color:var(--cream); background:rgba(var(--dusk),.62); border:1px solid rgba(244,234,210,.45); }
+body.pad #menu #fsmenu.pfocus { outline:3px solid var(--cream); outline-offset:4px; }
+/* in play: in the HUD's top-right block, to the left of the wanted level (#heat), outside the
+   block's own box (main.js layoutHud keeps the job panel 36 px short of that box) */
+#fsplay { position:absolute; right:100%; top:-6px; margin-right:12px; width:32px; height:32px; pointer-events:auto; opacity:0; transition:opacity .6s; }
+#fsplay.awake { opacity:.85; transition:opacity .15s; }
+body.handheld #fsplay { width:38px; height:38px; top:-9px; }
+
+/* what the button says where it cannot do it (iOS), or when the browser refused */
+#fsnote { position:fixed; z-index:31; top:max(64px, calc(env(safe-area-inset-top) + 60px)); right:max(12px, calc(env(safe-area-inset-right) + 8px)); max-width:min(340px, calc(100vw - 24px)); box-sizing:border-box; padding:10px 14px; background:rgb(14,10,16); color:#f4ead2; border-left:3px solid #f3c13a; font:15px/1.4 "Avenir Next Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif; box-shadow:0 8px 28px rgba(0,0,0,.6); opacity:0; pointer-events:none; transition:opacity .3s; }
+#fsnote.on { opacity:1; pointer-events:auto; }
+
+/* ---------------------------------------------------------------- turn your phone sideways
+   Over the game in play on a phone or tablet held upright; the game is held until it is turned. */
+#rotate { position:fixed; inset:0; z-index:25; display:none; align-items:center; justify-content:center; text-align:center; box-sizing:border-box; padding:24px max(20px, env(safe-area-inset-left)) 24px max(20px, env(safe-area-inset-right)); color:#f4ead2;
+  background:radial-gradient(ellipse at 50% 30%, rgba(179,18,26,.28), transparent 60%), rgb(14,10,16); }
+#rotate.on { display:flex; }
+#rotate .rcol { max-width:340px; }
+#rotate .rphone { width:132px; height:132px; display:block; margin:0 auto 18px; }
+#rotate .rphone rect { fill:none; stroke:#f3c13a; stroke-width:4.5; }
+#rotate .rphone circle { fill:#f3c13a; }
+#rotate .rphone .rscreen { fill:rgba(243,193,58,.16); }
+#rotate .rphone .rarrow { fill:none; stroke:#f4ead2; stroke-width:4; stroke-linecap:round; stroke-linejoin:round; opacity:.85; }
+#rotate .rturn { transform-origin:60px 60px; }
+@media (prefers-reduced-motion:no-preference) { #rotate .rturn { animation:rturn 2.4s ease-in-out infinite; } }
+@keyframes rturn { 0%, 20% { transform:rotate(0deg); } 55%, 80% { transform:rotate(-90deg); } 100% { transform:rotate(0deg); } }
+#rotate h2 { margin:0 0 10px; font:900 30px/1.1 "Rockwell","Clarendon","Bookman Old Style",Georgia,serif; color:#f3c13a; text-shadow:.035em .035em 0 #3a0907; }
+#rotate p { margin:0; font:italic 18px/1.4 Georgia,"Times New Roman",serif; }
+/* (the HUD and the story stay under it; nothing else of the page shows through) */
+body.rotated #perf, body.rotated #firsttip { display:none !important; }
+
+/* ---------------------------------------------------------------- no controller on a phone
+   A gentle note under PLAY: touch controls are not ready, a pad (or a keyboard) plays it. */
+#padnote { margin:12px 0 0; max-width:440px; padding:8px 12px; font-size:15px; line-height:1.4; background:rgba(var(--dusk),.62); border-left:3px solid var(--sign); }
+#padnote b { color:var(--sign); }
+#padnote[hidden] { display:none; }
+@media (max-width:820px) { #padnote { margin-left:auto; margin-right:auto; text-align:left; } }
+
+/* ---------------------------------------------------------------- safe areas
+   viewport-fit=cover (index.html) lets the page under the notch and round the rounded corners:
+   the HUD's corner blocks keep their usual margin from the edge, or more where the screen is cut
+   away (the punch-hole camera is on the left or the right in landscape). */
+#tr { top:max(18px, calc(env(safe-area-inset-top) + 8px)); right:max(22px, calc(env(safe-area-inset-right) + 10px)); }
+#bl { left:max(22px, calc(env(safe-area-inset-left) + 10px)); bottom:max(22px, calc(env(safe-area-inset-bottom) + 8px)); }
+#br { right:max(24px, calc(env(safe-area-inset-right) + 10px)); bottom:max(22px, calc(env(safe-area-inset-bottom) + 8px)); }
+#radio { right:max(24px, calc(env(safe-area-inset-right) + 10px)); }
+#job, #work, #sobj { left:max(22px, calc(env(safe-area-inset-left) + 10px)); }
+#job { top:max(18px, calc(env(safe-area-inset-top) + 8px)); }
+#sbook { right:max(24px, calc(env(safe-area-inset-right) + 10px)); }
+#shint { right:max(24px, calc(env(safe-area-inset-right) + 10px)); }
+#fme { left:var(--fl, max(22px, calc(env(safe-area-inset-left) + 10px))); }
+#ffoe { right:max(24px, calc(env(safe-area-inset-right) + 10px)); }
+#perf { left:max(12px, calc(env(safe-area-inset-left) + 8px)); }
+#menu { padding-left:max(clamp(16px,6vw,96px), calc(env(safe-area-inset-left) + 12px)); padding-right:max(clamp(16px,6vw,96px), calc(env(safe-area-inset-right) + 12px)); }
+@media (max-width:820px) { #menu { padding-left:max(16px, calc(env(safe-area-inset-left) + 12px)); padding-right:max(16px, calc(env(safe-area-inset-right) + 12px)); } }
+
+/* ---------------------------------------------------------------- a short landscape screen
+   (a phone held sideways is 330-430 CSS px high): what is tall gives way. The work board's list
+   goes to the top left, down to the map block at most (mobile.js keeps --hud-bl-top, the map
+   block's top), and scrolls; its rows are tighter. The frame-time overlay goes to the top middle,
+   clear of the corner blocks. */
+/* (the frame-time overlay on the left just above the map block, not over it: at 1280x720 the
+   middle of the left edge was the map's top) */
+#perf { top:auto; bottom:calc(100vh - var(--hud-bl-top, 100vh) + 12px); transform:none; }
+/* a phone in a browser with its bars (343-430 CSS px high): the corner blocks narrower, so that
+   the subtitle keeps its place between them rather than going up over the money; a cut's title
+   smaller and higher, clear of its line */
+@media (max-height:430px) {
+  #bl { max-width:24vw; }
+  #district { font-size:12px; letter-spacing:.8px; }
+  #street { font-size:12px; }
+  #radio { max-width:30vw; bottom:max(96px, calc(env(safe-area-inset-bottom) + 90px)); }
+  #radio b { font-size:14px; }
+  #radio span { font-size:11px; letter-spacing:1.5px; }
+  #dayhint { max-width:200px; }
+  #sub { font-size:18px; }
+  #sub b { font-size:12px; }
+  #stitle { top:16%; }
+  #stitle h1 { font-size:clamp(34px, 13vh, 110px); }
+  #stitle p { font-size:15px; }
+}
+@media (max-height:560px) {
+  #work { top:max(12px, calc(env(safe-area-inset-top) + 8px)); bottom:auto; max-height:calc(var(--hud-bl-top, 300px) - max(12px, calc(env(safe-area-inset-top) + 8px)) - 10px); padding:7px 12px 10px; width:min(440px, 52vw); }
+  #work h3 { font-size:12px; letter-spacing:2px; }
+  #work li { padding:4px 0; grid-template-columns:26px 1fr auto; }
+  #work li b, #work li em { font-size:16px; }
+  #work li small { font-size:13px; }
+  #work li kbd { font-size:15px; }
+  #workhint { bottom:-10px; margin:4px -12px -10px; padding:4px 12px 7px; font-size:12px; }
+  #perf { top:max(8px, calc(env(safe-area-inset-top) + 4px)); bottom:auto; left:50%; transform:translateX(-50%); padding:4px 6px 5px; }
+  #perf pre { font-size:10px; width:260px; }
+  #perfg { width:260px; height:40px; }
+}
