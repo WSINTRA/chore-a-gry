@@ -1,0 +1,219 @@
+# Transitions between poses with the snap measure (render/blend.rs, docs/blend.md): crouch and stand, crouch-walk, run from a crouch, walk, run, stop, turn, jump, roll, square up and punch, draw, aim and holster, a car and a trap in and out, sit and stand, a gesture, a story action, knock-downs; no major joint turns 25 degrees in a frame
+hud off
+dev noheat 1
+dev god 1
+time 11
+tp -40 -30 0
+look 0 0.28
+wait 1.2
+
+# --- crouch (C) and stand at full speed (the measure is taken at speed 1), then the same in
+# slow motion from the side for looking at
+orbit 90 3.2 1.0 0.7
+wait 0.4
+snap reset
+tap c
+wait 1.0
+state crouch-down
+expect snap_max < 25
+snap reset
+tap c
+wait 1.0
+state crouch-up
+expect snap_max < 25
+speed 0.25
+tap c
+burst crouch-down 6 0.06
+wait 0.3
+tap c
+burst crouch-up 6 0.06
+speed 1
+wait 0.5
+
+# --- crouch-walk in and out of the crouch idle
+tap c
+wait 0.8
+snap reset
+hold w 1.6
+wait 1.0
+state crouch-walk
+expect snap_max < 25
+
+# --- running off from a crouch (Shift stands him up)
+snap reset
+key w down
+key shift down
+wait 1.2
+key shift up
+key w up
+wait 1.2
+state crouch-to-run
+expect snap_max < 25
+tap c
+wait 0.8
+key w down
+key shift down
+speed 0.25
+burst crouch-to-run 6 0.05
+speed 1
+key shift up
+key w up
+wait 1.0
+
+# --- walk, run, stop
+tp -40 -30 0
+look 0 0.28
+orbit off
+wait 1.0
+snap reset
+hold w 1.5
+wait 1.0
+hold w+shift 1.6
+wait 1.2
+state walk-run-stop
+expect snap_max < 25
+
+# --- turning on the spot: a step left, right and back
+snap reset
+tap a
+wait 0.6
+tap d
+wait 0.6
+hold s 0.25
+wait 1.0
+state turn
+expect snap_max < 25
+
+# --- jump from a stand and from a run, and land
+tp -40 -30 0
+wait 1.0
+snap reset
+tap space
+wait 1.6
+key w down
+wait 0.6
+tap space
+wait 1.6
+key w up
+wait 1.0
+state jump
+expect snap_max < 25
+
+# --- a roll (the roll itself is fast on purpose; into and out of it is counted)
+snap reset
+tap z
+wait 1.4
+state roll
+expect snap_max < 25
+
+# --- sit and stand (a bench's pose, where he stands)
+tp -40 -30 0
+wait 1.0
+snap reset
+act player pose sit
+wait 1.8
+act player pose stand
+wait 1.5
+state sit-stand
+expect snap_max < 25
+
+# --- a gesture taken up and let go, and a story action
+snap reset
+act player gesture point
+wait 2.0
+act player gesture none
+wait 1.2
+state gesture
+expect snap_max < 25
+snap reset
+act player gesture examine
+wait 5.2
+act player gesture none
+wait 1.0
+state action
+expect snap_max < 25
+act off
+wait 0.5
+
+# --- a gun drawn, fired (aiming in and out), put away
+box gun 1
+snap reset
+weapon 0
+wait 1.0
+click
+wait 1.6
+tap g
+wait 1.0
+state weapon
+expect snap_max < 25
+
+# --- a car: in and out
+tp -71.6 16 0
+wait 1.0
+snap reset
+tap f
+until in_car == true 8
+wait 1.0
+tap f
+until in_car == false 8
+wait 1.2
+state car
+expect snap_max < 25
+
+# --- a trap: up and down
+tp -40 -30 0
+wait 0.5
+spawn trap
+wait 0.5
+tp -40 -26.5 0
+wait 1.0
+snap reset
+tap f
+until on_trap == true 8
+wait 1.0
+tap f
+until on_trap == false 8
+wait 1.2
+state trap
+expect snap_max < 25
+
+# --- squaring up, punches back to guard, standing down (punches are fast on purpose)
+tp -40 -30 0
+wait 1.0
+box spar brawler 1
+box lock
+box foe near 8
+wait 0.5
+snap reset
+wait 0.8
+click
+wait 0.8
+key alt down
+wait 0.1
+key alt up
+wait 1.0
+box foe near 0
+tap q
+wait 1.5
+state fight
+expect snap_max < 25
+# a man of his put down and getting up (the people near the camera)
+box lock
+snap reset
+box ko back
+wait 0.5
+box foe up 1.5
+wait 3.0
+state knockdown-npc
+expect snap_npc < 25
+
+# --- knocked down himself (a ragdoll) and getting up
+tp -40 -30 0
+wait 1.0
+snap reset
+knock 3 0 2
+until ragdoll == true 2
+until ragdoll == false 10
+wait 1.5
+state knockdown
+expect snap_max < 25

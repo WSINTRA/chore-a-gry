@@ -188,7 +188,14 @@ the greens (`crowd::spots`).
 - **Ground** (`roads/ground.rs`): the plan's heights (`height.txt`, moved with the coast) with
   the becks cut in, graded level across every road and for a few metres beyond (but not across
   a beck's channel under a bridge, nor between a bridge's abutments), on a 4 m lattice.
-  `world::ground_y`, `terrain` and `surface_y` answer from it.
+  `world::ground_y`, `terrain` and `surface_y` answer from it. The ground is drawn straight
+  from one lattice point to the next, and where roads meet on a slope (a cross street or back
+  alley climbing as the street falls, a fork, a slip road) the grading to both stood over the
+  carriageway in jagged wedges round the corners (Jet Street, Langrigg Rows): each lattice
+  point is let down, by up to `SINK_MAX`, until nothing drawn from it stands over what the
+  roads lay (`Ground::sink`, `road_at`, a junction's surface `Fan`). Test
+  `the_ground_never_comes_up_through_a_carriageway`; `harness/roads-picture.sh` draws
+  junctions as laid, with any ground through them in red (`junction-*.png`, `JUNCTIONS=x,z;..`).
 - **Tiles** (`town/graph.rs`): 80 m tiles are the unit of streaming, but only as buckets. A
   tile draws the ground in it, the stretches of road and the junctions whose middle is in it
   (carriageway, kerbs, pavements, verges, centre lines, give-way lines, zebras, bus stops,

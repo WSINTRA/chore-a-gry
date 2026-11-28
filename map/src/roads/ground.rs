@@ -57,6 +57,10 @@ pub struct Ground {
     /// `WCELL` square.
     pub(crate) spans: Vec<BeckSpan>,
     sgrid: HashMap<(i32, i32), Vec<u16>>,
+    /// Each plain junction's carriageway as it is drawn (`junction_fan`).
+    fans: Vec<Option<Fan>>,
+    /// Whether each edge is carried over anything on a deck or a small bridge anywhere along it.
+    bridged: Vec<bool>,
 }
 
 /// A bridge: the stretch of edge `e` within `half` metres of `s` is a deck over what crosses
@@ -508,7 +512,7 @@ impl Ground {
             })
             .collect();
         let node_mid = node_y.clone();
-        let mut g = Ground { ys, node_y, node_mid, decks, wgrid, wlevel: vec![], wcut: vec![], wspeed: vec![], wturb: vec![], walong: vec![], pitches, vbox, spans: vec![], sgrid: HashMap::new() };
+        let mut g = Ground { ys, node_y, node_mid, decks, wgrid, wlevel: vec![], wcut: vec![], wspeed: vec![], wturb: vec![], walong: vec![], pitches, vbox, spans: vec![], sgrid: HashMap::new(), fans: vec![], bridged: vec![] };
         g.node_mid = net
             .nodes
             .iter()
@@ -521,6 +525,7 @@ impl Ground {
                 if n.r > 0.0 || n.out.len() < 3 || ends.is_empty() { g.node_y[ni] } else { ends.iter().sum::<f32>() / ends.len() as f32 }
             })
             .collect();
+        g.fans = (0..net.nodes.len() as u32).map(|ni| g.junction_fan(net, ni)).collect();
         (g.wlevel, g.wcut) = all_beck_levels(net, &g);
         (g.wspeed, g.wturb, g.walong) = beck_flows(net, &g);
         g.spans = beck_spans(net, &g);
@@ -531,6 +536,7 @@ impl Ground {
                 }
             }
         }
+        g.bridged = (0..net.edges.len() as u32).map(|e| g.decks.iter().any(|d| d.e == e) || g.spans.iter().any(|b| b.e == e)).collect();
         g
     }
 
@@ -573,6 +579,242 @@ impl Ground {
             }
         }
         None
+    }
+
+    /// A plain junction's carriageway as `node_surface` draws it at the least (it lifts its
+    /// kerbs and rings over the ground, never lowers them): a fan straight out from its middle
+    /// (`node_mid`) to its rim (`Net::junction_rim`), each road's end at that road's height there
+    /// and each corner's kerb going from the one to the next. None for a junction drawn without
+    /// one.
+    pub(crate) fn junction_fan(&self, net: &Net, ni: u32) -> Option<Fan> {
+        let nd = &net.nodes[ni as usize];
+        if nd.r > 0.0 {
+            return None;
+        }
+        let rim = net.junction_rim(ni);
+        const PER: usize = 1 + KERB_ARC + 3;
+        if rim.is_empty() || rim.len() != nd.out.len() * PER {
+            return None;
+        }
+        let ends: Vec<f32> = nd
+            .out
+            .iter()
+            .map(|&(e, at_b)| {
+                let ed = &net.edges[e as usize];
+                self.profile(net, e, if at_b { ed.len - ed.tb } else { ed.ta })
+            })
+            .collect();
+        let ys = (0..rim.len())
+            .map(|i| {
+                let (k, j) = (i / PER, i % PER);
+                let (ya, yb) = (ends[k], ends[(k + 1) % ends.len()]);
+                if j == 0 { ya } else { ya + (yb - ya) * smooth01((j - 1) as f32 / (PER - 2) as f32) }
+            })
+            .collect();
+        // each corner out past its kerb: how far its paving or verge goes, and the line it is
+        // laid a skin over there (`node_surface`: paved a kerb up in town and on the bigger
+        // roads, else grass 3 cm up)
+        let town = net.layout.district_at([nd.x, nd.z]).is_some();
+        let corners: Vec<(f32, f32)> = (0..nd.out.len())
+            .map(|k| {
+                let (ca, cb) = (net.edges[nd.out[k].0 as usize].class, net.edges[nd.out[(k + 1) % nd.out.len()].0 as usize].class);
+                let (wa, wb) = (ca.verge() + ca.pavement(), cb.verge() + cb.pavement());
+                let paved = (wa > 0.0 || wb > 0.0) && (town || matches!(ca, Class::Estate | Class::Street | Class::Terrace | Class::Main));
+                (wa.max(wb).max(1.6), if paved { crate::world::PAVE_Y } else { -0.01 })
+            })
+            .collect();
+        Some(Fan::new([nd.x, nd.z], self.node_mid[ni as usize], rim, ys, PER, corners))
+    }
+
+    /// `graded_as` at a point of the lattice, on its own side of any abutment line (kept once
+    /// worked out: each point is asked for by each of its neighbours, `sink`).
+    fn graded_at(&self, net: &Net, q: P) -> f32 {
+        let key = ((q[0] / STEP).round() as i32, (q[1] / STEP).round() as i32);
+        GRADED.with(|m| m.borrow().get(&key).copied()).unwrap_or_else(|| {
+            let y = self.graded_as(net, q[0], q[1], q);
+            GRADED.with(|m| {
+                let mut m = m.borrow_mut();
+                if m.len() >= 400_000 {
+                    m.clear();
+                }
+                m.insert(key, y);
+            });
+            y
+        })
+    }
+
+    /// How far to let the ground down at a point of the lattice (graded to `g` there), so that
+    /// the ground drawn from it, straight to the next points of the lattice (each graded as it
+    /// is, `graded_at`), stands nowhere over what the roads lay (`road_at`). Each point is let
+    /// down by the most the ground drawn would stand over them anywhere in the triangles of the
+    /// lattice it is a corner of, so that, every corner of a triangle let down so, the whole
+    /// triangle lies under them. Nothing away from the roads.
+    fn sink(&self, net: &Net, p: P, g: f32) -> f32 {
+        let diag = STEP * std::f32::consts::SQRT_2;
+        // the stretches of road laid within reach, and the junctions
+        let mut segs: Vec<(u32, u16)> = vec![];
+        let mut laid: Vec<u32> = vec![];
+        net.segs_near(p[0], p[1], 20.0, |e, k| {
+            let ed = &net.edges[e as usize];
+            let d = seg_dist(p, ed.pts[k as usize], ed.pts[k as usize + 1]).0;
+            if d < ed.class.corridor() + diag && !segs.contains(&(e, k)) {
+                segs.push((e, k));
+                if !laid.contains(&e) {
+                    laid.push(e);
+                }
+            }
+        });
+        let mut fans: Vec<&Fan> = vec![];
+        net.nodes_near(p[0], p[1], 40.0 + diag, |ni| {
+            if let Some(f) = &self.fans[ni as usize] {
+                if dist(f.c, p) < f.reach + diag && !fans.iter().any(|g| std::ptr::eq(*g, f)) {
+                    fans.push(f);
+                }
+            }
+        });
+        if fans.is_empty() && laid.is_empty() {
+            return 0.0;
+        }
+        // the ground graded at the points of the lattice round this one (each kept once worked
+        // out: it is asked for by each of its neighbours)
+        let mut hs = [[g; 3]; 3];
+        for (j, row) in hs.iter_mut().enumerate() {
+            for (i, h) in row.iter_mut().enumerate() {
+                if (i, j) != (1, 1) {
+                    *h = self.graded_at(net, [p[0] + (i as f32 - 1.0) * STEP, p[1] + (j as f32 - 1.0) * STEP]);
+                }
+            }
+        }
+        let h = |i: i32, j: i32| hs[(j + 1) as usize][(i + 1) as usize];
+        let mut over = 0.0f32;
+        // what the roads lay in each of the four squares of the lattice round it, every half
+        // metre (each square is round four points of the lattice: kept once worked out)
+        let (gx, gz) = ((p[0] / STEP).round() as i32, (p[1] / STEP).round() as i32);
+        let mut laid_in = [[f32::MIN; RS * RS]; 4];
+        // (a square cut by a bridge's abutment line, or across the edge of the harbour, is drawn
+        // in pieces of its own, `town::graph::abutment_square`, `quay_square`, not as the two
+        // triangles: it is left out)
+        let mut own = [false; 4];
+        for (n, sq) in laid_in.iter_mut().enumerate() {
+            let key = (gx - 1 + (n % 2) as i32, gz - 1 + (n / 2) as i32);
+            let cs = [[0.0f32, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]].map(|o| [(key.0 as f32 + o[0]) * STEP, (key.1 as f32 + o[1]) * STEP]);
+            own[n] = self.abutment_line(&cs).is_some() || cs.iter().any(|q| net.layout.area_at(*q).is_some_and(|a| net.layout.areas[a].kind == "basin"));
+            if own[n] {
+                continue;
+            }
+            *sq = ROADS.with(|m| m.borrow().get(&key).map(|b| **b)).unwrap_or_else(|| {
+                let mut v = [f32::MIN; RS * RS];
+                // (only the roads that come over this square)
+                let sc = [(key.0 as f32 + 0.5) * STEP, (key.1 as f32 + 0.5) * STEP];
+                let segs: Vec<(u32, u16)> = segs.iter().copied().filter(|&(e, k)| {
+                    let ed = &net.edges[e as usize];
+                    seg_dist(sc, ed.pts[k as usize], ed.pts[k as usize + 1]).0 < ed.class.corridor() + diag * 0.5
+                }).collect();
+                let fans: Vec<&Fan> = fans.iter().copied().filter(|f| dist(f.c, sc) < f.reach + diag * 0.5).collect();
+                if !segs.is_empty() || !fans.is_empty() {
+                    for (k, y) in v.iter_mut().enumerate() {
+                        let q = [(key.0 as f32 + (k % RS) as f32 / SUB as f32) * STEP, (key.1 as f32 + (k / RS) as f32 / SUB as f32) * STEP];
+                        *y = self.road_at(net, q, &segs, &fans);
+                    }
+                }
+                ROADS.with(|m| {
+                    let mut m = m.borrow_mut();
+                    if m.len() >= 20_000 {
+                        m.clear();
+                    }
+                    m.insert(key, Box::new(v));
+                });
+                v
+            });
+        }
+        let sub = SUB as i32;
+        for j in -sub..=sub {
+            for i in -sub..=sub {
+                // the triangle of the lattice q is in (`lattice_y`'s), if this point is a corner
+                // of it, and the ground drawn there from its corners as graded
+                let (a, b) = (i as f32 / sub as f32, j as f32 / sub as f32);
+                let (i0, j0) = (if i < 0 { -1 } else { 0 }, if j < 0 { -1 } else { 0 });
+                let (fa, fb) = (a - i0 as f32, b - j0 as f32);
+                let drawn = if fa + fb <= 1.0 {
+                    if !((i0, j0) == (0, 0) || (i0 + 1, j0) == (0, 0) || (i0, j0 + 1) == (0, 0)) {
+                        continue;
+                    }
+                    h(i0, j0) + (h(i0 + 1, j0) - h(i0, j0)) * fa + (h(i0, j0 + 1) - h(i0, j0)) * fb
+                } else {
+                    if !((i0 + 1, j0 + 1) == (0, 0) || (i0 + 1, j0) == (0, 0) || (i0, j0 + 1) == (0, 0)) {
+                        continue;
+                    }
+                    h(i0 + 1, j0 + 1) + (h(i0, j0 + 1) - h(i0 + 1, j0 + 1)) * (1.0 - fa) + (h(i0 + 1, j0) - h(i0 + 1, j0 + 1)) * (1.0 - fb)
+                };
+                let n = ((j0 + 1) * 2 + i0 + 1) as usize;
+                if own[n] {
+                    continue;
+                }
+                let road = laid_in[n][((j - j0 * sub) * (sub + 1) + i - i0 * sub) as usize];
+                if road > f32::MIN {
+                    over = over.max(drawn - road - UNDER_SKIN);
+                }
+            }
+        }
+        // (no more than `SINK_MAX`: where more is wanted, two roads are laid over each other at
+        // heights no ground could lie under both, as where the bypass's slip roads leave it)
+        over.min(SINK_MAX)
+    }
+
+    /// What the roads lay at a point, the highest of them (where two lie over each other, as a
+    /// slip road over the carriageway it leaves, the one on top is what shows): a carriageway
+    /// at its profile, a pavement at its top, a junction's fan, a corner's paving at its top.
+    /// `f32::MIN` where none is. `segs` and `fans`: those near enough to be there.
+    fn road_at(&self, net: &Net, q: P, segs: &[(u32, u16)], fans: &[&Fan]) -> f32 {
+        let mut road = f32::MIN;
+        // each road's nearest point to q, of those stretches
+        let mut near = [(u32::MAX, 0.0f32, 0.0f32); 12];
+        let mut nn = 0;
+        for &(e, k) in segs {
+            let ed = &net.edges[e as usize];
+            let (d, t) = seg_dist(q, ed.pts[k as usize], ed.pts[k as usize + 1]);
+            if d >= ed.class.corridor() {
+                continue;
+            }
+            let s = ed.cum[k as usize] + (ed.cum[k as usize + 1] - ed.cum[k as usize]) * t;
+            match near[..nn].iter().position(|n| n.0 == e) {
+                Some(k) => {
+                    if d < near[k].1 {
+                        near[k] = (e, d, s);
+                    }
+                }
+                None if nn < near.len() => {
+                    near[nn] = (e, d, s);
+                    nn += 1;
+                }
+                None => {}
+            }
+        }
+        for &(e, d, s) in &near[..nn] {
+            let ed = &net.edges[e as usize];
+            let c = ed.class;
+            if s < ed.ta || s > ed.len - ed.tb || (self.bridged.get(e as usize).copied().unwrap_or(true) && (self.under_deck(e, s, q) || self.over_beck(e, s))) {
+                continue;
+            }
+            // (each band at the line the roads lay it a skin over, `town::graph::band_top`: a
+            // pavement or an estate's kerbed verge a kerb up, a grass verge 3 cm up, 1 cm under
+            // the skin)
+            if d < c.half() {
+                road = road.max(self.profile(net, e, s));
+            } else if d < c.half() + c.verge() {
+                if !matches!(c, Class::Alley | Class::Track | Class::Path) {
+                    road = road.max(self.profile(net, e, s) + if c == Class::Estate { crate::world::PAVE_Y } else { -0.01 });
+                }
+            } else if c.pavement() > 0.0 {
+                road = road.max(self.profile(net, e, s) + crate::world::PAVE_Y);
+            }
+        }
+        for f in fans.iter().filter(|f| dist(f.c, q) < f.reach) {
+            if let Some(y) = f.top(q) {
+                road = road.max(y);
+            }
+        }
+        road
     }
 
     /// Is a stretch of an edge (`s` metres along it) carried over a beck on a small bridge?
@@ -806,7 +1048,9 @@ impl Ground {
         self.exact_dry_as(net, x, z, like)
     }
 
-    fn exact_dry_as(&self, net: &Net, x: f32, z: f32, like: P) -> f32 {
+    /// The land graded level across the roads near a point (to a blend of their profiles,
+    /// the nearest counting for most) and eased into the land beyond.
+    fn graded_as(&self, net: &Net, x: f32, z: f32, like: P) -> f32 {
         let lay = &net.layout;
         let shore = lay.shore(z);
         if x > shore - 12.0 {
@@ -897,10 +1141,126 @@ impl Ground {
         // a beck's channel is not filled by the grading of a road beside it: outside the road's
         // own corridor it is cut again (a road over a beck goes over it on a small bridge,
         // `BeckSpan`, and does not grade it at all)
-        if cut > 0.0 && land < graded {
-            return graded + (land - graded) * smooth01((out - 0.5) / 2.0);
+        if cut > 0.0 && land < graded { graded + (land - graded) * smooth01((out - 0.5) / 2.0) } else { graded }
+    }
+
+    /// The ground at a point: graded to the roads (`graded_as`), and then let down wherever the
+    /// ground drawn from it, straight from one point of the lattice to the next, would stand
+    /// over what a road lays (`sink`).
+    fn exact_dry_as(&self, net: &Net, x: f32, z: f32, like: P) -> f32 {
+        let (fx, fz) = (x / STEP, z / STEP);
+        if (fx - fx.round()).abs() < 1e-4 && (fz - fz.round()).abs() < 1e-4 && like == [x, z] {
+            let g = self.graded_at(net, [x, z]);
+            return g - self.sink(net, [x, z], g);
         }
-        graded
+        let g = self.graded_as(net, x, z, like);
+        if (fx - fx.round()).abs() < 1e-4 && (fz - fz.round()).abs() < 1e-4 {
+            return g - self.sink(net, [x, z], g);
+        }
+        // (between the points of the lattice, as at a bridge's abutment line, let down as the
+        // lattice is there, straight between its points, so that it meets the squares beside)
+        let (i, j) = (fx.floor(), fz.floor());
+        let sunk = [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)].map(|(di, dj)| {
+            let q = [(i + di) * STEP, (j + dj) * STEP];
+            self.sink(net, q, self.graded_at(net, q))
+        });
+        g - lattice_y(sunk, fx - i, fz - j)
+    }
+}
+
+/// A plain junction's carriageway as it is drawn (`Ground::junction_fan`).
+pub(crate) struct Fan {
+    c: P,
+    mid: f32,
+    rim: Vec<P>,
+    /// The height at each point of the rim.
+    ys: Vec<f32>,
+    /// Points of the rim to each road: its end's left kerb, then the kerb round the corner.
+    per: usize,
+    /// Each corner's paving or verge: how far it goes out past its kerb, and how far over the
+    /// kerb's foot the line it is laid a skin over is.
+    corners: Vec<(f32, f32)>,
+    /// How far from the middle anything of it is.
+    reach: f32,
+    /// For a rim all in sight of the middle (most are): the angle of its first point from the
+    /// middle, the way round it goes (+1 or -1), and how far round each point is from the first,
+    /// so that the piece of rim behind a point is found by halving. None where it doubles back.
+    sweep: Option<(f32, f32, Vec<f32>)>,
+}
+
+impl Fan {
+    fn new(c: P, mid: f32, rim: Vec<P>, ys: Vec<f32>, per: usize, corners: Vec<(f32, f32)>) -> Fan {
+        let reach = rim.iter().map(|q| dist(*q, c)).fold(0.0, f32::max) + corners.iter().fold(0.0f32, |a, b| a.max(b.0));
+        let ang: Vec<f32> = rim.iter().map(|q| (q[1] - c[1]).atan2(q[0] - c[0])).collect();
+        let n = rim.len();
+        let turn: Vec<f32> = (0..n).map(|i| (ang[(i + 1) % n] - ang[i] + PI).rem_euclid(TAU) - PI).collect();
+        let total: f32 = turn.iter().sum();
+        let sign = total.signum();
+        let sweep = ((total.abs() - TAU).abs() < 0.01 && turn.iter().all(|t| t * sign >= -1e-5)).then(|| {
+            let mut cum = vec![0.0f32];
+            for t in &turn {
+                cum.push(cum.last().unwrap() + t * sign);
+            }
+            (ang[0], sign, cum)
+        });
+        Fan { c, mid, rim, ys, per, corners, reach, sweep }
+    }
+
+    /// The line the junction lays its surface a skin over at a point: inside its rim the
+    /// carriageway's, out past a corner's kerb its paving's or verge's. None elsewhere.
+    pub(crate) fn top(&self, p: P) -> Option<f32> {
+        let (c, rim) = (self.c, &self.rim);
+        let dir = sub(p, c);
+        if dir[0].hypot(dir[1]) < 1e-3 {
+            return Some(self.mid);
+        }
+        // (the fan's triangles from the middle to each piece of the rim the point is in: where
+        // the rim is not all in sight of the middle, as round the sharp corner of a fork, they
+        // overlap, and the highest is what shows)
+        let mut first: Option<(f32, f32, usize)> = None;
+        let mut fan: Option<f32> = None;
+        let n = rim.len();
+        // (the pieces of rim to look at: for one all in sight of the middle, those either side of
+        // where the point's angle falls; else all)
+        let near: Vec<usize> = match &self.sweep {
+            Some((a0, sign, cum)) => {
+                let t = ((dir[1].atan2(dir[0]) - a0) * sign).rem_euclid(TAU);
+                let i = cum.partition_point(|c| *c <= t).saturating_sub(1).min(n - 1);
+                vec![(i + n - 1) % n, i, (i + 1) % n]
+            }
+            None => (0..n).collect(),
+        };
+        for i in near {
+            let (a, b) = (rim[i], rim[(i + 1) % rim.len()]);
+            let ab = sub(b, a);
+            let den = cross(dir, ab);
+            if den.abs() < 1e-6 {
+                continue;
+            }
+            let t = cross(sub(a, c), ab) / den;
+            let u = cross(sub(a, c), dir) / den;
+            if t > 1e-4 && (-1e-4..=1.0 + 1e-4).contains(&u) {
+                let (ya, yb) = (self.ys[i], self.ys[(i + 1) % rim.len()]);
+                let y = ya + (yb - ya) * u.clamp(0.0, 1.0);
+                if t >= 1.0 {
+                    let h = self.mid + (y - self.mid) / t;
+                    fan = Some(fan.map_or(h, |f: f32| f.max(h)));
+                }
+                if first.is_none_or(|b| t < b.0) {
+                    first = Some((t, y, i));
+                }
+            }
+        }
+        if fan.is_some() {
+            return fan;
+        }
+        // out past a corner's kerb (not a road's end), under its paving or verge
+        let (t, y, i) = first?;
+        if i % self.per == 0 {
+            return None;
+        }
+        let (w, up) = self.corners[i / self.per];
+        ((1.0 - t) * dir[0].hypot(dir[1]) < w).then_some(y + up)
     }
 }
 
@@ -1127,7 +1487,23 @@ pub fn ground() -> &'static Ground {
 thread_local! {
     static TILES: RefCell<HashMap<(i32, i32), Box<[f32]>>> = RefCell::new(HashMap::new());
     static LATTICE: RefCell<HashMap<(i32, i32), Box<[f32]>>> = RefCell::new(HashMap::new());
+    /// The ground graded at points of the lattice before it is let down (`Ground::sink`).
+    static GRADED: RefCell<HashMap<(i32, i32), f32>> = RefCell::new(HashMap::new());
+    /// What the roads lay over each square of the lattice, every half metre (`Ground::road_at`,
+    /// `Ground::sink`), by the square's corner.
+    static ROADS: RefCell<HashMap<(i32, i32), Box<[f32; RS * RS]>>> = RefCell::new(HashMap::new());
 }
+
+/// How far over a road's line (its profile, a junction's fan, a pavement's top less the skin)
+/// the ground may stand before `Ground::sink` lets it down: well inside the skin the roads are
+/// laid on over their line (`town::graph::SKIN`, 4 cm), and enough that along a road on its own,
+/// graded to it and within a millimetre or two of its line, the ground is left as it was.
+const UNDER_SKIN: f32 = 0.005;
+/// The most `Ground::sink` lets the ground down.
+pub(crate) const SINK_MAX: f32 = 0.6;
+/// How finely `Ground::sink` looks over a square of the lattice: `SUB` to a side, so `RS` points.
+const SUB: usize = 8;
+const RS: usize = SUB + 1;
 
 /// Lattice points to a block of `LATTICE` a side (a tile's worth: the block of tile (ci, cj)
 /// holds its points but those on its east and south edges, which are the next blocks').

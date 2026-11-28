@@ -56,6 +56,27 @@ impl Pose {
             air: l(self.air, b.air),
         }
     }
+    /// Every number of the pose, in a fixed order.
+    fn lanes(&mut self) -> [&mut f32; 17] {
+        let Pose { w, lean, twist, th, kn, splay, sh, el, abd, nod, air } = self;
+        let [th0, th1] = th;
+        let [kn0, kn1] = kn;
+        let [sp0, sp1] = splay;
+        let [sh0, sh1] = sh;
+        let [el0, el1] = el;
+        let [ab0, ab1] = abd;
+        [w, lean, twist, th0, th1, kn0, kn1, sp0, sp1, sh0, sh1, el0, el1, ab0, ab1, nod, air]
+    }
+
+    /// Follows `target` on critically damped springs (`blend::spring`), `vel` holding each
+    /// number's rate.
+    fn follow(&mut self, vel: &mut Pose, target: &Pose, omega: f32, dt: f32) {
+        let mut t = *target;
+        for ((x, v), to) in self.lanes().into_iter().zip(vel.lanes()).zip(t.lanes()) {
+            super::blend::spring(x, v, *to, omega, dt);
+        }
+    }
+
     fn sum(parts: &[(f32, Pose)]) -> Pose {
         let mut out = Pose::default();
         let mut acc = 0.0;
@@ -71,6 +92,8 @@ impl Pose {
 #[derive(Default)]
 pub(crate) struct MovesGfx {
     pose: Pose,
+    /// how fast each of its numbers is changing (`Pose::follow`)
+    rate: Pose,
 }
 
 /// Knees to the chest, arms round the shins, head down: the ball he rolls in.
@@ -184,9 +207,11 @@ pub(crate) fn pose(scene: &mut Scene, g: &mut HumanGfx, st: &mut MovesGfx, p: &P
             t
         }
     };
-    // ease towards the shape wanted (fast: these are quick movements); a roll's ball is not eased
-    let k = (dt * 22.0).min(1.0);
-    st.pose = st.pose.mix(&target, if matches!(m.state, Move::Roll | Move::RollOut) { k.max(0.6) } else { k });
+    // ease towards the shape wanted, on springs (quick, these are quick movements, but each
+    // starts and stops without a kick: arms flung up, knees taking a landing); a roll's ball is
+    // not eased, and its tuck is followed much more tightly
+    let omega = if matches!(m.state, Move::Roll | Move::RollOut) { 55.0 } else { 26.0 };
+    st.pose.follow(&mut st.rate, &target, omega, dt);
     let s = st.pose;
     if s.w < 0.002 && ball < 0.002 {
         return;

@@ -52,6 +52,8 @@ mod signals;
 mod motos;
 /// His varder's doors and lamp, him inside it, the marker at its steps (`crate::varder`).
 mod vardergfx;
+/// Pose blending: easing, tweens, springs, masks, crossfades, inertialization, the snap measure.
+pub(crate) mod blend;
 
 use crate::math::{rot_x, rot_y, rot_z, smooth};
 use crate::math::wrap_angle_euclid;
@@ -316,9 +318,20 @@ pub struct Render {
     /// Harness: the deepest any hoof of a horse in the shafts near the camera has been under the
     /// ground since the start, metres (snapshot `hoof_sink`).
     pub(crate) hoof_sink: f32,
+    /// Harness: the snap measure (`render/blend.rs`) of the player and of the people near the
+    /// camera since it was last reset (snapshot `snap_*`, command `snap`).
+    pub(crate) snap: blend::SnapStats,
+    pub(crate) snap_npc: blend::SnapStats,
 }
 
 impl Render {
+    /// Harness: the inertial blends the player's figure has started (snapshot `blends`).
+    /// And the joint that started the last, and the joint-frames held to the most a joint turns.
+    pub(crate) fn player_blends(&self) -> (u32, &'static str, u32) {
+        let i = &self.player.inertia;
+        (i.blends, i.cause, i.held)
+    }
+
     /// Harness: how far open the player's mouth is (his jaw's turn, degrees) and the widest open
     /// of anybody else's whose face is being animated (snapshot fields `mouth`, `mouth_other`);
     /// how far apart the middles of his lips are (mm) and those of whoever else spoke last, in
@@ -517,6 +530,8 @@ impl Render {
             show: None,
             story_unarmed: false,
             hoof_sink: 0.0,
+            snap: Default::default(),
+            snap_npc: Default::default(),
             extra: Default::default(),
             folk: Default::default(),
             telly: Default::default(),
