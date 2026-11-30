@@ -91,7 +91,7 @@ what a browser gives the game and what the game uses of it: `node harness/browse
   sets them (no-cache for the page and the build, five minutes for assets), the files
   `tools/serve` serves and nothing else (not `voice/raw`, the scripts or `.git`), no access logs
   kept longer than needed (B14).
-- [ ] **B14 Privacy (done in the game; author for the server).** The game sends nothing: no
+- [x] **B14 Privacy (done 2026-11-30: the server keeps no access logs, `tools/deploy`; the menu says so under the credits).** The game sends nothing: no
   analytics, no tracking, no fonts or scripts from other sites, no cookies; the save is in the
   browser's localStorage; debug info and saves leave only by the player's hand. The page fetches
   only its own files. Left for the server: whether Nginx keeps access logs (IP addresses), and a
