@@ -1,5 +1,16 @@
 # The building site (a volume builder's new estate on Whinney Ings)
 
+**The rule (the author, 2026-11-30): the site is scenery and ambient life only; no theft, no
+suspicion, no story.** "Keep the building site and its props but remove any kind of degenerate
+story from the gameplay." Nothing on the site is to be taken, carried off, sold or weighed in;
+nobody on it (the watchman, his dog, the workmen, the negotiator) watches the player, grows
+suspicious of him or calls the police; no Gazette page, line of Abraham's or hoarding copy makes
+anything of the site or of the families' old stopping ground; no job's pay is docked "for the
+risk". Agents added a theft mechanic here unasked (a Romani protagonist lifting copper and cable
+to weigh in at the scrapyard, a watchman who reported him): it fed a real stereotype about
+Travellers and scrap, and it was taken out. Do not add any of it back, in any form, without the
+author asking for it in so many words. The honest labouring job (NB11) stays.
+
 A late-90s private housing estate being built on the open field east of Garth Road: hoarding and
 flags on the road, a show home and sales cabin at the gate, half-built semis and detached houses
 at every stage behind them, plant, mud, and the topsoil of the second phase already stripped.
@@ -38,7 +49,7 @@ number and goes in a new file of its own here, with a line in this table.
 | [layout.md](layout.md) | the scenario and the layout (first, one agent): NB1, NB2 |
 | [map.md](map.md) | the map lane: textures, the houses, the site furniture, far off and after dark: NB3, NB4, NB5, NB6 |
 | [plant.md](plant.md) | the Blender lane: the plant, the dumper as a vehicle: NB7, NB8 |
-| [life.md](life.md) | the core lane: people and the time of day, things to nick, the job: NB9, NB10, NB11 |
+| [life.md](life.md) | the core lane: people and the time of day, the job: NB9, NB11 (NB10 dropped) |
 | [last.md](last.md) | last: the story round it, the frame and the patrol: NB12, NB13 |
 
 ## Tasks
@@ -47,7 +58,7 @@ The order matters. NB1 and NB2 go first, one agent. Then three lanes can run in 
 agent in its own worktree and slot:
 - the map lane: NB3, NB4, NB5, NB6;
 - the Blender lane: NB7, then NB8;
-- the core lane: NB9, NB10, NB11, which can start on NB2's stubs.
+- the core lane: NB9, NB11 (NB10 dropped), which can start on NB2's stubs.
 NB12 and NB13 come last. Sizes are an agent's working hours.
 
 **Size.** About 50 to 60 agent hours: roughly 7 agent-days. That is 3 to 4 days with the three
@@ -76,7 +87,7 @@ test):
   soon as NB4a lands).
 - **The story.**
   - Scene 05's chase and the allotments' cut cameras run right past the site.
-  - The stopping-place satire must go through the representation rules and the Romani review.
+  - ~~The stopping-place satire~~ **Dropped by the author on 2026-11-30: the site is scenery and ambient life only; no theft, no suspicion, no story.**
 - **Brand drift.** Every texture and bake must be checked for an accidental likeness to a real
   builder (colours, a bird, a roofline mark).
 - **A weekday is a new concept** outside the story's days (NB9).
@@ -88,14 +99,13 @@ test):
    Meadow.**
 2. Does the site change through the story, with plots advancing act by act and Phase 2 started
    by the epilogue, or is it fixed?
-3. Is Whinney Ings the families' old fair-time stopping ground? **Partly decided (11-27): the
-   council "NO CAMPING · NO HORSES · BY ORDER" sign goes in.** No boulders (the author, 11-27).
-   Still open: whether Abraham or the Gazette says anything.
-4. Should Mallone's skips (his "respectable front") be on the site? It is an easy hook for act
-   two.
+3. ~~Is Whinney Ings the families' old fair-time stopping ground? Whether Abraham or the
+   Gazette says anything.~~ The council "NO CAMPING · NO HORSES · BY ORDER" sign is in as a
+   sign, no boulders (the author, 11-27). **Dropped by the author on 2026-11-30: the site is scenery and ambient life only; no theft, no suspicion, no story.**
+4. ~~Mallone's skips on the site.~~ **Dropped by the author on 2026-11-30: the site is scenery and ambient life only; no theft, no suspicion, no story.**
 5. Which plant: the two needed (360 and dumper) or the backhoe, telehandler and mixer as well?
    Is the 360 drivable too?
 6. Is there a gate onto the Coast Road for plant, or is Garth Road the only way in?
 7. Keep a few sheep in a corner of Phase 2 for the joke, or clear them all?
-8. Harker's slogan (none is printed on the hoarding yet), and whether the hoarding carries a
-   "Rural Living" line over the old stopping ground: both are the author's to write.
+8. Harker's slogan (none is printed on the hoarding yet) is the author's to write. ~~A "Rural
+   Living" line over the old stopping ground.~~ **Dropped by the author on 2026-11-30: the site is scenery and ambient life only; no theft, no suspicion, no story.**

@@ -413,13 +413,6 @@ pub(super) fn pull_up(k: usize, seed: u32) -> Option<(f32, f32)> {
     Some((p[0], p[1]))
 }
 
-/// Where the scrap man weighs in: in the road at his gate, the scrap round's last stop (the
-/// building site's loot is weighed in there too: `site/loot.rs`).
-pub(crate) fn weigh_in() -> Option<(f32, f32)> {
-    static W: std::sync::OnceLock<Option<(f32, f32)>> = std::sync::OnceLock::new();
-    *W.get_or_init(|| place_of(plan::Kind::Scrapyard).and_then(|k| pull_up(k, 0)))
-}
-
 /// What a plot is wanted for.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Lot {

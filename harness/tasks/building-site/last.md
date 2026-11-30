@@ -11,7 +11,7 @@ Tasks of [the building-site plan](README.md) (the checks for every task and the 
   put him on rails straight from Meadow Way's junction to the allotments' gate, off the curve
   of Garth Road and through the corner of the site, and Mallone's motors after him into the
   hoarding: its rails now follow the road and its bound is 40 m as it was (they keep within
-  9 m). The council's sign is in, by the old gateway; no words about the stopping ground.
+  9 m). The council's sign is in, by the old gateway.
   - Re-run `story-05-crossing-over`: the chase up Garth Road to the allotment gate is not blocked
     and no prop stands on the road.
   - Re-run the 04 and 09 contact sheets: what the cut cameras now see over the allotments'
@@ -19,13 +19,13 @@ Tasks of [the building-site plan](README.md) (the checks for every task and the 
   - Fix any mark that the site's colliders now cover.
   - The council sign is in (the author, 11-27; NB5): "NO CAMPING · NO HORSES · BY ORDER", older
     than the hoarding, by the old field gateway on Garth Road. No boulders (the author's
-    decision); any words about the stopping ground are the author's to write.
+    decision). ~~Words about the stopping ground.~~ **Dropped by the author on 2026-11-30: the site is scenery and ambient life only; no theft, no suspicion, no story.**
 
   Fixed when the story scenarios pass and their contact sheets show nothing new in the way.
 
 - [x] **NB13 The frame and the patrol (about 2 h, last).** Measured 11-28 on NB8's tree (the
   map side and the plant; a release build on the Mac Studio, 1280x720), before the site's
-  people, loot and job and before the merge with main. **Still to do: the same again on the
+  people and job and before the merge with main. **Still to do: the same again on the
   merged tree** (the build machine stopped answering SSH before it could be run; the ten
   scenarios had passed on that tree at 51 to 60 fps).
   `gpuprobe --spots newbuild-gate,newbuild-over,newbuild-plots,farm-yard,the-green` (the first

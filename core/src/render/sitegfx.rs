@@ -24,6 +24,6 @@ pub(crate) const POSES: &[(Pass, Pose)] = &[(Pass::Around, |r, cx| {
         _ => {}
     }
     if let (Some(d), Some(rig)) = (dog, r.site.dog.as_ref()) {
-        animate_dog(cx.scene, rig, d.x, d.z, d.h, d.speed, d.stride, if d.held && d.speed < 0.3 { DogMood::Held } else { DogMood::Loose }, r.time);
+        animate_dog(cx.scene, rig, d.x, d.z, d.h, d.speed, d.stride, if d.speed < 0.3 { DogMood::Held } else { DogMood::Loose }, r.time);
     }
 })];

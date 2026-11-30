@@ -236,7 +236,7 @@ pub fn brazier_parts() -> Parts {
     p
 }
 
-/// Off the building site (`PropKind::Cylinder`): a copper hot-water cylinder, new, stood on its
+/// On the building site (`PropKind::Cylinder`): a copper hot-water cylinder, new, stood on its
 /// end: the drum, its domed top with the outlet boss, the bosses for the coil and the immerser
 /// on its side, the maker's paper band round it (blank).
 pub fn cylinder_parts() -> Parts {
@@ -254,7 +254,7 @@ pub fn cylinder_parts() -> Parts {
     p
 }
 
-/// Off the building site (`PropKind::CableDrum`): a drum of twin-and-earth lying on one
+/// On the building site (`PropKind::CableDrum`): a drum of twin-and-earth lying on one
 /// flange: two plywood flanges, the grey cable wound between them, the hole through its core.
 pub fn cable_drum_parts() -> Parts {
     let mut p = Parts::default();

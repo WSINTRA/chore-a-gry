@@ -70,9 +70,6 @@ pub struct RunRecord {
     pub horses: u32,
     /// Times he was stopped and searched (the prejudice the paper never reports).
     pub searches: u32,
-    /// Things he took off the building site (`site/loot.rs`): a fact of the run. No page of the
-    /// Gazette is made of it here.
-    pub nicked: u32,
     /// The story's part: the fight on The Green (05), the fair won (06) after losing so many fair
     /// fights, Mallone's van taken (10), Mallone beaten on the viaduct and left there (11).
     pub green: bool,
@@ -155,12 +152,6 @@ impl RunRecord {
         if matches!(key, "hay" | "gry" | "fair") {
             self.horses += 1;
         }
-        self.dirty = true;
-    }
-
-    /// RECORD HOOK: a thing lifted off the building site.
-    pub(crate) fn theft(&mut self) {
-        self.nicked += 1;
         self.dirty = true;
     }
 
@@ -334,7 +325,6 @@ impl RunRecord {
             ("jb", self.jobs),
             ("hs", self.horses),
             ("se", self.searches),
-            ("nk", self.nicked),
             ("gf", b(self.green)),
             ("fw", b(self.fair)),
             ("fl", self.fair_lost),
@@ -357,7 +347,6 @@ impl RunRecord {
             "jb" => self.jobs = v,
             "hs" => self.horses = v,
             "se" => self.searches = v,
-            "nk" => self.nicked = v,
             "gf" => self.green = v > 0,
             "fw" => self.fair = v > 0,
             "fl" => self.fair_lost = v,

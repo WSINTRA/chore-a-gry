@@ -142,8 +142,8 @@ does not echo one.
 
 Site signs are the same whoever the developer is: "All Visitors Must Report to Site Office",
 "Hard Hats Must Be Worn", "Caution Mud On Road", "Site Traffic Only 5 mph", "Guard Dogs
-Patrolling", and "No Materials of Value Are Left on This Site Overnight", which is the joke the
-nicking hooks (NB10) are built on.
+Patrolling", and "No Materials of Value Are Left on This Site Overnight". ~~The joke built on
+the last.~~ **Dropped by the author on 2026-11-30: the site is scenery and ambient life only; no theft, no suspicion, no story.**
 
 ## The site: Whinney Ings, east of Garth Road (the author's choice)
 
@@ -176,16 +176,12 @@ nicking hooks (NB10) are built on.
   - Keep the site gate at least 60 m north of the allotment gate.
   - Re-run `story-05-crossing-over` and the 04 and 09 contact sheets (NB12).
   - The hoarding makes a good backdrop for the chase, which already passes it.
-  - Abraham's plot now looks over a building site. Whether he says anything is the author's call.
-- **Cob Close and the Fair Field** (100 to 200 m south and south-west). This is where the satire
-  can sit, if the author wants it. Scene 07 has Abraham on "commons and green lanes and old
-  stopping places... They ditched them, fenced them, put boulders across the gateways", and on
-  1994. Whinney Ings can be the families' old fair-time stopping ground, by the beck, now sold.
-  Shown, not said:
-  - a council "NO CAMPING · NO HORSES · BY ORDER" sign that predates the hoarding;
-  - the hoarding's "Rural Living" copy over it all.
-  Any line about it, and any Gazette page, is the author's to write (representation rules: the
-  injustice readable, never a punchline at the families' expense; reviewed with the rest).
+  - ~~Whether Abraham says anything about the site.~~ **Dropped by the author on 2026-11-30: the site is scenery and ambient life only; no theft, no suspicion, no story.**
+- **Cob Close and the Fair Field** (100 to 200 m south and south-west). ~~The stopping-ground
+  satire (the site as the families' old stopping ground, the "Rural Living" copy over it, any
+  line or Gazette page about it).~~ **Dropped by the author on 2026-11-30: the site is scenery and ambient life only; no theft, no suspicion, no story.** The council's "NO CAMPING · NO HORSES · BY
+  ORDER" sign by the old field gateway stays as a sign (the author, 11-27), with nothing made of
+  it.
 - **The scramblers.** Their recs are elsewhere (`scramblers::RECS`: Carr Lane, Langrigg, Howe
   Bank), but a stripped second phase with spoil heaps is the obvious fourth: lads on bikes on the
   heaps when the site is shut (NB9).

@@ -164,6 +164,9 @@ fn the_record_is_saved_with_the_game() {
     other.extra_load(&saved);
     assert_eq!(other.record.save(), s);
     assert_eq!(RunRecord::load("").pages(), RunRecord::default().pages());
+    // a save from before a key was dropped (`nk`) loads, the key ignored
+    let old = RunRecord::load("ch:2,nk:3,jb:1");
+    assert_eq!(old.save(), "ch:2,jb:1");
 }
 
 #[test]

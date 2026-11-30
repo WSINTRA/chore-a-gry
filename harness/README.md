@@ -328,7 +328,7 @@ step. A new subsystem adds a file there and a line here, rather than editing the
 | [moves.md](docs/moves.md) | `goto wall`, `goto open`, `rush` | `move`, `stamina`, jumps, rolls |
 | [farm.md](docs/farm.md) | `farm` (the farms' vehicles: stand by one, put one down, ride, hitch, drop) | `farm`, `farm_*` (the farm near him, its vehicles, what he has taken, what he is on), `tow`, `tow_*` (the trailer) |
 | [plant.md](docs/plant.md) | `plant` (the building site's dumper: one under him, one parked at a point, its skip tipped); `spawn dumper` | `plant_*` (the dumper he is on, its skip, the site's dumpers) |
-| [site.md](docs/site.md) | `site` (the building site's people: stand at a place of it, see to its people now, the watchman in front of him) | `site_*` (its hours, who is about, the watchman and his meter) |
+| [site.md](docs/site.md) | `site` (the building site's people: stand at a place of it, see to its people now, the watchman in front of him) | `site_*` (its hours, who is about, the watchman and his dog) |
 | [moto.md](docs/moto.md) | `moto` (the scramblers: a rec, a left bike, ride, aim, knock off, throw) | `moto_*` (the bike he is on, bikes about), `car_soft`, `scram_*` (the lads), `dumps_gone` |
 | [dev.md](docs/dev.md) | `dev` (invulnerable, no police, save now); the dev menu (`?dev=1`, F9) and `story jump`, `story tp`, `story list` | `dev_god dev_noheat`, the page's `dev_*` |
 | [eggs.md](docs/eggs.md) | `eggs` (the mushroom and the clock trees, the bag of dust and the Genie, the man by the yard) | the `eggs_*` fields |

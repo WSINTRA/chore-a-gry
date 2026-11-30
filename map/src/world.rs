@@ -282,9 +282,9 @@ pub enum PropKind {
     /// cut clean (assets/props.py `tether`): the rope lies along the prop's facing, and a man
     /// examining it takes its end up in his hand (`core/src/act.rs`).
     Tether,
-    /// Off the building site, worth nicking (`core/src/site/loot.rs`; built in code,
+    /// On the building site, scenery (`core/src/site.rs`; built in code,
     /// `models::cylinder_parts`, `models::cable_drum_parts`): a copper hot-water cylinder for
-    /// a house being plumbed, and a drum of cable for its wiring. Carried, put down, weighed in.
+    /// a house being plumbed, and a drum of cable for its wiring.
     Cylinder,
     CableDrum,
 }
