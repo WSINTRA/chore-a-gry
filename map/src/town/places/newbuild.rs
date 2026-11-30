@@ -10,7 +10,13 @@
 use super::*;
 use crate::roads::{layout::Place, Net, P};
 
-pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "newbuild", build: Some(build), far: Some(far), clear: Some(clear), ..PlaceKind::PLAIN };
+pub(in crate::town) const KIND: PlaceKind = PlaceKind {
+    name: "newbuild",
+    build: Some(build),
+    far: Some(far),
+    clear: Some(clear),
+    ..PlaceKind::PLAIN
+};
 
 /// How far outside its area's edge field hedges are kept off (the hoarding and the Heras panels
 /// stand on the edge): a hedge's reach and a little more.
@@ -29,8 +35,14 @@ fn far(_: &mut FarCell, _: &Place) {}
 /// No field hedge runs along the site's edge, where the hoarding and the fencing go.
 fn clear(pl: &Place, c: P) -> bool {
     let n = crate::roads::net();
-    let Some(k) = site_area(n, pl) else { return false };
+    let Some(k) = site_area(n, pl) else {
+        return false;
+    };
     let a = &n.layout.areas[k];
     let m = HEDGE_CLEAR;
-    c[0] > a.bb.0 - m && c[0] < a.bb.2 + m && c[1] > a.bb.1 - m && c[1] < a.bb.3 + m && (n.layout.area_at(c) == Some(k) || crate::roads::poly_dist(&a.poly, c) < m)
+    c[0] > a.bb.0 - m
+        && c[0] < a.bb.2 + m
+        && c[1] > a.bb.1 - m
+        && c[1] < a.bb.3 + m
+        && (n.layout.area_at(c) == Some(k) || crate::roads::poly_dist(&a.poly, c) < m)
 }

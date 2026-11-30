@@ -3,7 +3,12 @@ use super::*;
 use crate::roads::layout::Place;
 use crate::roads::Net;
 
-pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "church", build: Some(build), far: Some(far), ..PlaceKind::PLAIN };
+pub(in crate::town) const KIND: PlaceKind = PlaceKind {
+    name: "church",
+    build: Some(build),
+    far: Some(far),
+    ..PlaceKind::PLAIN
+};
 
 fn build(g: &mut Gen, _: &Net, at: &At) {
     church(g, &at.f);
@@ -51,10 +56,14 @@ fn church(g: &mut Gen, c: &F) {
         g.cbox(c, 0x1c1a18, -11.06, 0.86, -10.94, 0.93, 10.25, 11.0);
         g.cbox(c, 0x1c1a18, -11.5, 0.86, -10.95, 0.93, 10.22, 10.34);
         let (sx, sz) = c.p(-11.0, 4.0);
-        let quarter = UnitQuaternion::from_axis_angle(&Vector3::y_axis(), PI / 4.0).to_homogeneous();
-        g.p.col(0x56606a).prism(&(tr(sx, 18.6, sz) * quarter), 3.4, 0.06, 11.0, 4, false);
-        g.p.col(0xc9a23a).prism(&tr(sx, 29.4, sz), 0.03, 0.03, 1.5, 4, false);
-        g.p.col(0xc9a23a).cuboid(v3(sx, 30.6, sz), v3(0.7, 0.08, 0.08));
+        let quarter =
+            UnitQuaternion::from_axis_angle(&Vector3::y_axis(), PI / 4.0).to_homogeneous();
+        g.p.col(0x56606a)
+            .prism(&(tr(sx, 18.6, sz) * quarter), 3.4, 0.06, 11.0, 4, false);
+        g.p.col(0xc9a23a)
+            .prism(&tr(sx, 29.4, sz), 0.03, 0.03, 1.5, 4, false);
+        g.p.col(0xc9a23a)
+            .cuboid(v3(sx, 30.6, sz), v3(0.7, 0.08, 0.08));
         // porch and door
         g.boxw(c, T_STONE, 1.0, -5.0, 5.0, -2.0, 0.0, 3.0);
         g.gable_roof(c, T_SLATE, T_STONE, 1.0, -5.0, 5.0, -2.0, 3.0, 1.5, 0.15);
@@ -67,9 +76,27 @@ fn church(g: &mut Gen, c: &F) {
                 if z0 < 0.0 && (0.5..5.5).contains(&x) {
                     continue;
                 }
-                g.cbox(c, 0x9a9485, x - 0.7, z0 - 0.02, x + 0.7, z1 + 0.02, 2.3, 2.5);
+                g.cbox(
+                    c,
+                    0x9a9485,
+                    x - 0.7,
+                    z0 - 0.02,
+                    x + 0.7,
+                    z1 + 0.02,
+                    2.3,
+                    2.5,
+                );
                 g.glass(c, 0x1b2540, x - 0.55, z0, x + 0.55, z1, 2.5, 5.9);
-                g.cbox(c, 0x9a9485, x - 0.06, z0 - 0.01, x + 0.06, z1 + 0.01, 2.5, 5.9);
+                g.cbox(
+                    c,
+                    0x9a9485,
+                    x - 0.06,
+                    z0 - 0.01,
+                    x + 0.06,
+                    z1 + 0.01,
+                    2.5,
+                    5.9,
+                );
                 g.glass(c, 0x1b2540, x - 0.3, z0, x + 0.3, z1, 5.9, 6.5);
             }
         }
@@ -84,7 +111,12 @@ fn church(g: &mut Gen, c: &F) {
     graves(g, c, -26.0, -25.0, -4.0, -8.0, 0.7);
     graves(g, c, 7.0, -25.0, 26.0, -8.0, 0.62);
     graves(g, c, -26.0, 14.0, 26.0, 26.0, 0.55);
-    for (x, z, h) in [(-24.0, 22.0, 8.5), (25.0, 9.0, 7.5), (-21.0, -4.0, 7.0), (24.0, -27.0, 9.0)] {
+    for (x, z, h) in [
+        (-24.0, 22.0, 8.5),
+        (25.0, 9.0, 7.5),
+        (-21.0, -4.0, 7.0),
+        (24.0, -27.0, 9.0),
+    ] {
         let (wx, wz) = c.p(x, z);
         g.tree_kind(wx, wz, h, 3);
     }

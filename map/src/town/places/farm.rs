@@ -22,5 +22,8 @@ fn build(g: &mut Gen, n: &Net, at: &At) {
 /// The concrete yard.
 fn paved(_: &Net, pl: &Place, poly: &mut dyn FnMut(&F, &[(f32, f32)])) {
     let y = crate::roads::layout::FARM_YARD;
-    poly(&F::facing(pl.x, pl.z, pl.face), &[(y.0, y.1), (y.2, y.1), (y.2, y.3), (y.0, y.3)]);
+    poly(
+        &F::facing(pl.x, pl.z, pl.face),
+        &[(y.0, y.1), (y.2, y.1), (y.2, y.3), (y.0, y.3)],
+    );
 }

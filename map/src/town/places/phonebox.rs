@@ -5,7 +5,12 @@ use crate::roads::layout::Place;
 use crate::roads::{Net, P};
 use crate::town::far::{col, speck};
 
-pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "phonebox", build: Some(build), far: Some(far), ..PlaceKind::PLAIN };
+pub(in crate::town) const KIND: PlaceKind = PlaceKind {
+    name: "phonebox",
+    build: Some(build),
+    far: Some(far),
+    ..PlaceKind::PLAIN
+};
 
 fn build(g: &mut Gen, _: &Net, at: &At) {
     phone_kiosk(g, at.pl.x, at.pl.z, at.pl.face);
@@ -26,7 +31,20 @@ fn phone_kiosk(g: &mut Gen, x: f32, z: f32, face: P) {
     g.lifted(base, |g| {
         // the model has real glass and a ceiling lamp of its own; the light it throws:
         g.model0(PropModel::PhoneBox, x, z, yaw);
-        g.p.lights.push(crate::gfx::Light { kind: crate::gfx::LightKind::Spill, pos: v3(x, 2.0, z), dir: v3(face[0], -0.4, face[1]), color: 0xfff0d0, power: 0.35 });
-        g.c.colliders.push(Collider { min_x: x - 0.48, max_x: x + 0.48, min_z: z - 0.48, max_z: z + 0.48, h: 2.5, los: false });
+        g.p.lights.push(crate::gfx::Light {
+            kind: crate::gfx::LightKind::Spill,
+            pos: v3(x, 2.0, z),
+            dir: v3(face[0], -0.4, face[1]),
+            color: 0xfff0d0,
+            power: 0.35,
+        });
+        g.c.colliders.push(Collider {
+            min_x: x - 0.48,
+            max_x: x + 0.48,
+            min_z: z - 0.48,
+            max_z: z + 0.48,
+            h: 2.5,
+            los: false,
+        });
     });
 }

@@ -37,7 +37,16 @@ pub(crate) struct PlaceKind {
 impl PlaceKind {
     /// A kind with nothing built, no fingerpost and nothing far off: a name on the map. Its site,
     /// if it takes one, is in `roads::sites::SITES`.
-    pub(crate) const PLAIN: PlaceKind = PlaceKind { name: "", sign: None, skyline: false, reach: 0.0, build: None, far: None, paved: None, clear: None };
+    pub(crate) const PLAIN: PlaceKind = PlaceKind {
+        name: "",
+        sign: None,
+        skyline: false,
+        reach: 0.0,
+        build: None,
+        far: None,
+        paved: None,
+        clear: None,
+    };
 
     /// Its site as the layout lays it: its size, which way it faces, whether it is paved
     /// (`roads::sites::SITES`).
@@ -68,17 +77,29 @@ impl<'a> At<'a> {
         } else {
             3
         };
-        At { k, pl, f: F::facing(pl.x, pl.z, pl.face), rot }
+        At {
+            k,
+            pl,
+            f: F::facing(pl.x, pl.z, pl.face),
+            rot,
+        }
     }
 }
 
 /// An unknown kind of place: a 64 m site, square to the map, paved and empty.
-static UNKNOWN: PlaceKind = PlaceKind { name: "?", ..PlaceKind::PLAIN };
+static UNKNOWN: PlaceKind = PlaceKind {
+    name: "?",
+    ..PlaceKind::PLAIN
+};
 
 /// What the kind of place called `name` is (`places::KINDS`; a word that names none is taken
 /// for a plain site, as `network.txt` has always let it be).
 pub(crate) fn place_kind(name: &str) -> &'static PlaceKind {
-    KINDS.iter().copied().find(|k| k.name == name).unwrap_or(&UNKNOWN)
+    KINDS
+        .iter()
+        .copied()
+        .find(|k| k.name == name)
+        .unwrap_or(&UNKNOWN)
 }
 
 #[cfg(test)]
@@ -95,11 +116,29 @@ mod tests {
             // (by what it has, not by the builder's address: a function's address is not one
             // and the same across a build's codegen units, and `newbuild`'s small builder came
             // out at two once another kind was added)
-            assert!(f.name == k.name && f.build.is_some() == k.build.is_some() && f.far.is_some() == k.far.is_some() && f.skyline == k.skyline, "{} not found", k.name);
-            assert_eq!(k.site().name, k.name, "{} has no line in roads::sites::SITES", k.name);
+            assert!(
+                f.name == k.name
+                    && f.build.is_some() == k.build.is_some()
+                    && f.far.is_some() == k.far.is_some()
+                    && f.skyline == k.skyline,
+                "{} not found",
+                k.name
+            );
+            assert_eq!(
+                k.site().name,
+                k.name,
+                "{} has no line in roads::sites::SITES",
+                k.name
+            );
         }
         let u = place_kind("no-such-kind");
-        assert!(u.name == "?" && u.build.is_none() && u.far.is_none() && u.sign.is_none() && u.site().half == 32.0);
+        assert!(
+            u.name == "?"
+                && u.build.is_none()
+                && u.far.is_none()
+                && u.sign.is_none()
+                && u.site().half == 32.0
+        );
         let n = crate::roads::net();
         for k in 0..n.layout.places.len() {
             let at = At::new(n, k);
@@ -109,7 +148,13 @@ mod tests {
             // way, not to the nearest: only the warehouse uses it, on a square site)
             let want = [[0.0, -1.0], [0.0, 1.0], [-1.0, 0.0], [1.0, 0.0]][at.rot as usize];
             if f[0].abs().max(f[1].abs()) > 0.99 {
-                assert!(f[0] * want[0] + f[1] * want[1] > 0.99, "{}: face {:?} turned {}", at.pl.name, f, at.rot);
+                assert!(
+                    f[0] * want[0] + f[1] * want[1] > 0.99,
+                    "{}: face {:?} turned {}",
+                    at.pl.name,
+                    f,
+                    at.rot
+                );
             }
         }
     }

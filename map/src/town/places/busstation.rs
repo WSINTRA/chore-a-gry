@@ -4,7 +4,13 @@ use crate::roads::layout::Place;
 use crate::roads::sites::CONCOURSE;
 use crate::roads::Net;
 
-pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "busstation", sign: Some((2, Some("Bus Station"))), build: Some(build), far: Some(far), ..PlaceKind::PLAIN };
+pub(in crate::town) const KIND: PlaceKind = PlaceKind {
+    name: "busstation",
+    sign: Some((2, Some("Bus Station"))),
+    build: Some(build),
+    far: Some(far),
+    ..PlaceKind::PLAIN
+};
 
 fn build(g: &mut Gen, _: &Net, at: &At) {
     bus_station(g, &at.f);
@@ -36,8 +42,25 @@ fn bus_station(g: &mut Gen, c: &F) {
         for z in [2.0f32, 8.0] {
             let gy = g.gy(c, x, z);
             g.lifted(gy, |g| {
-                g.cbox(c, 0x2c4a6a, x - 0.11, z - 0.11, x + 0.11, z + 0.11, 0.2, base + 3.5 - gy);
-                g.coll(c, x - 0.15, z - 0.1, x + 0.15, z + 0.1, base + 3.5 - gy, false);
+                g.cbox(
+                    c,
+                    0x2c4a6a,
+                    x - 0.11,
+                    z - 0.11,
+                    x + 0.11,
+                    z + 0.11,
+                    0.2,
+                    base + 3.5 - gy,
+                );
+                g.coll(
+                    c,
+                    x - 0.15,
+                    z - 0.1,
+                    x + 0.15,
+                    z + 0.1,
+                    base + 3.5 - gy,
+                    false,
+                );
             });
         }
     }
@@ -87,15 +110,45 @@ fn bus_station(g: &mut Gen, c: &F) {
     });
     let (px, pz) = c.p(-28.0, 12.0);
     on_ground(g, px, pz, |g| {
-        g.p.col(0x2c4a6a).prism(&tr(px, 0.0, pz), 0.09, 0.07, 4.2, 6, false);
+        g.p.col(0x2c4a6a)
+            .prism(&tr(px, 0.0, pz), 0.09, 0.07, 4.2, 6, false);
         g.p.col(0x2c4a6a).cuboid(v3(px, 4.6, pz), v3(0.9, 0.9, 0.9));
         for (dx, dz) in [(0.46f32, 0.0f32), (-0.46, 0.0), (0.0, 0.46), (0.0, -0.46)] {
-            g.p.col(0xf0efe8).cuboid(v3(px + dx, 4.6, pz + dz), v3(if dx == 0.0 { 0.7 } else { 0.02 }, 0.7, if dz == 0.0 { 0.7 } else { 0.02 }));
+            g.p.col(0xf0efe8).cuboid(
+                v3(px + dx, 4.6, pz + dz),
+                v3(
+                    if dx == 0.0 { 0.7 } else { 0.02 },
+                    0.7,
+                    if dz == 0.0 { 0.7 } else { 0.02 },
+                ),
+            );
         }
-        g.c.colliders.push(Collider { min_x: px - 0.15, max_x: px + 0.15, min_z: pz - 0.15, max_z: pz + 0.15, h: 4.0, los: false });
+        g.c.colliders.push(Collider {
+            min_x: px - 0.15,
+            max_x: px + 0.15,
+            min_z: pz - 0.15,
+            max_z: pz + 0.15,
+            h: 4.0,
+            los: false,
+        });
     });
     // a few motors left behind the concourse
-    SiteKit::bays(g, c, &Bays { x0: -22.0, w: 6.0, n: 4, z: (19.0, 24.5), y: 0.14, line: 0.12, car_z: 21.5, chance: 0.5, heading: c.heading(), edge: 1.0 });
+    SiteKit::bays(
+        g,
+        c,
+        &Bays {
+            x0: -22.0,
+            w: 6.0,
+            n: 4,
+            z: (19.0, 24.5),
+            y: 0.14,
+            line: 0.12,
+            car_z: 21.5,
+            chance: 0.5,
+            heading: c.heading(),
+            edge: 1.0,
+        },
+    );
     for (x, z) in [(-27.0f32, -30.0f32), (27.0, 28.0)] {
         let (wx, wz) = c.p(x, z);
         g.lamp(wx, wz);

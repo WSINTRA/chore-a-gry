@@ -34,11 +34,19 @@ pub(in crate::town) struct Bays {
 impl SiteKit {
     /// Builds a site with `build` and paves it round what that laid (`sitepave`), unless the
     /// kind's site is `unpaved`.
-    pub(in crate::town) fn paved(g: &mut Gen, pl: &Place, unpaved: bool, build: impl FnOnce(&mut Gen)) {
+    pub(in crate::town) fn paved(
+        g: &mut Gen,
+        pl: &Place,
+        unpaved: bool,
+        build: impl FnOnce(&mut Gen),
+    ) {
         // the paved square the builders expect a block to be, with its kerb, laid once the
         // builder has put down its own surfaces and round them
         if !unpaved {
-            g.site = Some(super::super::sitepave::SiteClip::new(crate::roads::net(), pl));
+            g.site = Some(super::super::sitepave::SiteClip::new(
+                crate::roads::net(),
+                pl,
+            ));
         }
         build(g);
         if let Some(sc) = g.site.take() {
@@ -49,16 +57,35 @@ impl SiteKit {
     /// A works' yard: a concrete square 60 m a side, square to the map, round the place's point.
     pub(in crate::town) fn yard(g: &mut Gen, pl: &Place) {
         let (cx, cz) = (pl.x, pl.z);
-        g.top(&WORLD, T_CONCRETE, cx - 30.0, cz - 30.0, cx + 30.0, cz + 30.0, 0.115);
+        g.top(
+            &WORLD,
+            T_CONCRETE,
+            cx - 30.0,
+            cz - 30.0,
+            cx + 30.0,
+            cz + 30.0,
+            0.115,
+        );
     }
 
     /// A fence round the square `half` either way of the frame's origin, the front (local
     /// z = -`half`) open from x `gap.0` to `gap.1` for the gate: `run` draws each length of it
     /// from `a` to `b`, the front either side of the gate, then the right side, the back and the
     /// left side.
-    pub(in crate::town) fn perimeter(g: &mut Gen, half: f32, gap: (f32, f32), mut run: impl FnMut(&mut Gen, (f32, f32), (f32, f32))) {
+    pub(in crate::town) fn perimeter(
+        g: &mut Gen,
+        half: f32,
+        gap: (f32, f32),
+        mut run: impl FnMut(&mut Gen, (f32, f32), (f32, f32)),
+    ) {
         let s = half;
-        for (a, b) in [((-s, -s), (gap.0, -s)), ((gap.1, -s), (s, -s)), ((s, -s), (s, s)), ((s, s), (-s, s)), ((-s, s), (-s, -s))] {
+        for (a, b) in [
+            ((-s, -s), (gap.0, -s)),
+            ((gap.1, -s), (s, -s)),
+            ((s, -s), (s, s)),
+            ((s, s), (-s, s)),
+            ((-s, s), (-s, -s)),
+        ] {
             run(g, a, b);
         }
     }
@@ -68,7 +95,11 @@ impl SiteKit {
     /// back, then the two sides.
     pub(in crate::town) fn wall(g: &mut Gen, f: &F, half: f32, gap: f32) {
         let s = half;
-        for (a, b) in [((-s, -s), (-gap, -s)), ((gap, -s), (s, -s)), ((-s, s), (s, s))] {
+        for (a, b) in [
+            ((-s, -s), (-gap, -s)),
+            ((gap, -s), (s, -s)),
+            ((-s, s), (s, s)),
+        ] {
             g.boundary(f, 5, a.0, a.1, b.0, a.1, true);
         }
         for x in [-s, s] {
@@ -102,16 +133,32 @@ impl SiteKit {
     /// the parade along its front and the row along its back.
     pub(in crate::town) fn centre_far(out: &mut FarCell, pl: &Place) {
         let f = F::facing(pl.x, pl.z, pl.face);
-        SiteKit::far_box(&mut out.soft, &f, (-24.0, -28.5, 24.0, -18.5), 7.5, FAR_BRICK);
+        SiteKit::far_box(
+            &mut out.soft,
+            &f,
+            (-24.0, -28.5, 24.0, -18.5),
+            7.5,
+            FAR_BRICK,
+        );
         SiteKit::far_box(&mut out.soft, &f, (-24.0, 18.5, 24.0, 28.5), 6.6, FAR_BRICK);
     }
 
     /// A box for the far map in a site's frame from (x0, z0) to (x1, z1), `h` high, set on the
     /// ground at its middle and a little inside the real thing.
-    pub(in crate::town) fn far_box(g: &mut crate::meshgen::Geo, f: &F, (x0, z0, x1, z1): (f32, f32, f32, f32), h: f32, hex: u32) {
+    pub(in crate::town) fn far_box(
+        g: &mut crate::meshgen::Geo,
+        f: &F,
+        (x0, z0, x1, z1): (f32, f32, f32, f32),
+        h: f32,
+        hex: u32,
+    ) {
         let (mx, mz) = f.p((x0 + x1) * 0.5, (z0 + z1) * 0.5);
         let gy = ground_y(mx, mz);
         g.uv_fix = Some(pal_uv(hex));
-        g.cuboid_m(&f.mat((x0 + x1) * 0.5, gy + h * 0.5 - 0.6, (z0 + z1) * 0.5), v3((x1 - x0 - 1.2).max(0.4), h, (z1 - z0 - 1.2).max(0.4)), (1.0, 1.0, 1.0));
+        g.cuboid_m(
+            &f.mat((x0 + x1) * 0.5, gy + h * 0.5 - 0.6, (z0 + z1) * 0.5),
+            v3((x1 - x0 - 1.2).max(0.4), h, (z1 - z0 - 1.2).max(0.4)),
+            (1.0, 1.0, 1.0),
+        );
     }
 }

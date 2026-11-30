@@ -4,7 +4,12 @@ use crate::roads::layout::Place;
 use crate::roads::Net;
 use crate::town::far::col;
 
-pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "gasworks", build: Some(build), far: Some(far), ..PlaceKind::PLAIN };
+pub(in crate::town) const KIND: PlaceKind = PlaceKind {
+    name: "gasworks",
+    build: Some(build),
+    far: Some(far),
+    ..PlaceKind::PLAIN
+};
 
 fn build(g: &mut Gen, _: &Net, at: &At) {
     SiteKit::yard(g, at.pl);

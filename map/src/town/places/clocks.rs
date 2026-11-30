@@ -4,7 +4,11 @@ use super::*;
 use crate::roads::layout::Place;
 use crate::town::far::col;
 
-pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "clocks", far: Some(far), ..PlaceKind::PLAIN };
+pub(in crate::town) const KIND: PlaceKind = PlaceKind {
+    name: "clocks",
+    far: Some(far),
+    ..PlaceKind::PLAIN
+};
 
 /// The dead oak: a grey pole inside its trunk, where the real tile is not (in the pines' blobs it
 /// is hardly seen; the clocks themselves are too small to stand in).

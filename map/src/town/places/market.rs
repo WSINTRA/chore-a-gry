@@ -4,12 +4,20 @@ use super::*;
 use crate::roads::layout::Place;
 use crate::roads::Net;
 
-pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "market", sign: Some((0, Some("Town Centre"))), build: Some(build), far: Some(far), ..PlaceKind::PLAIN };
+pub(in crate::town) const KIND: PlaceKind = PlaceKind {
+    name: "market",
+    sign: Some((0, Some("Town Centre"))),
+    build: Some(build),
+    far: Some(far),
+    ..PlaceKind::PLAIN
+};
 
 /// Is the market stall in row `r`, place `k` put up? (The crowd stands at the same ones.)
 pub fn market_stall(ci: i32, cj: i32, r: usize, k: usize) -> bool {
     // (the first column is under the shops down the side of the square)
-    k != 0 && !((-25.0 + k as f32 * 10.0).abs() < 6.0 && r == 1) && hash(ci, cj, 700 + (r * 6 + k) as u32) % 100 < 88
+    k != 0
+        && !((-25.0 + k as f32 * 10.0).abs() < 6.0 && r == 1)
+        && hash(ci, cj, 700 + (r * 6 + k) as u32) % 100 < 88
 }
 
 fn build(g: &mut Gen, _: &Net, at: &At) {
@@ -21,29 +29,76 @@ fn build(g: &mut Gen, _: &Net, at: &At) {
 fn far(out: &mut FarCell, pl: &Place) {
     let f = F::facing(pl.x, pl.z, pl.face);
     SiteKit::far_box(&mut out.soft, &f, (-24.0, 20.5, 24.0, 30.5), 9.6, FAR_BRICK);
-    SiteKit::far_box(&mut out.soft, &f, (-31.0, -24.0, -21.0, 18.0), 9.6, FAR_BRICK);
+    SiteKit::far_box(
+        &mut out.soft,
+        &f,
+        (-31.0, -24.0, -21.0, 18.0),
+        9.6,
+        FAR_BRICK,
+    );
 }
 
 fn stall(g: &mut Gen, c: &F, x: f32, z: f32, col: u32) {
     let (wx, wz) = c.p(x, z);
-    let goods = [0xd8762a, 0x6aa84f, 0xc8281e, 0xf2d23c, 0x8a5a2b, 0xdedede, 0x2f5fa8];
+    let goods = [
+        0xd8762a, 0x6aa84f, 0xc8281e, 0xf2d23c, 0x8a5a2b, 0xdedede, 0x2f5fa8,
+    ];
     on_ground(g, wx, wz, |g| {
         g.cbox(c, 0x7a5a3a, x - 1.5, z - 0.5, x + 1.5, z + 0.5, 0.76, 0.84);
         g.cbox(c, 0x2c4a30, x - 1.5, z - 0.5, x + 1.5, z - 0.46, 0.2, 0.76);
         for k in 0..5 {
             let (gx, gc) = (x - 1.2 + k as f32 * 0.6, goods[g.rng.idx(7)]);
             let h = g.rng.range(0.12, 0.3);
-            g.cbox(c, gc, gx - 0.24, z - 0.36, gx + 0.24, z + 0.36, 0.84, 0.84 + h);
+            g.cbox(
+                c,
+                gc,
+                gx - 0.24,
+                z - 0.36,
+                gx + 0.24,
+                z + 0.36,
+                0.84,
+                0.84 + h,
+            );
         }
-        for (px, pz, top) in [(-1.7f32, -1.25f32, 2.1f32), (1.7, -1.25, 2.1), (-1.7, 1.0, 2.45), (1.7, 1.0, 2.45)] {
-            g.cbox(c, 0x8a8f94, x + px - 0.03, z + pz - 0.03, x + px + 0.03, z + pz + 0.03, 0.0, top);
+        for (px, pz, top) in [
+            (-1.7f32, -1.25f32, 2.1f32),
+            (1.7, -1.25, 2.1),
+            (-1.7, 1.0, 2.45),
+            (1.7, 1.0, 2.45),
+        ] {
+            g.cbox(
+                c,
+                0x8a8f94,
+                x + px - 0.03,
+                z + pz - 0.03,
+                x + px + 0.03,
+                z + pz + 0.03,
+                0.0,
+                top,
+            );
         }
         // striped awning falling to the front, and its valance
         for s in 0..7 {
             let (xa, xb) = (x - 1.75 + s as f32 * 0.5, x - 1.75 + (s + 1) as f32 * 0.5);
             let hex = if s % 2 == 0 { col } else { 0xf0efe8 };
-            g.p.col(hex).quad2([c.v(xa, 2.1, z - 1.3), c.v(xb, 2.1, z - 1.3), c.v(xb, 2.48, z + 1.05), c.v(xa, 2.48, z + 1.05)], [(0.0, 0.0); 4]);
-            g.p.col(hex).quad2([c.v(xa, 1.85, z - 1.3), c.v(xb, 1.85, z - 1.3), c.v(xb, 2.1, z - 1.3), c.v(xa, 2.1, z - 1.3)], [(0.0, 0.0); 4]);
+            g.p.col(hex).quad2(
+                [
+                    c.v(xa, 2.1, z - 1.3),
+                    c.v(xb, 2.1, z - 1.3),
+                    c.v(xb, 2.48, z + 1.05),
+                    c.v(xa, 2.48, z + 1.05),
+                ],
+                [(0.0, 0.0); 4],
+            );
+            g.p.col(hex).quad2(
+                [
+                    c.v(xa, 1.85, z - 1.3),
+                    c.v(xb, 1.85, z - 1.3),
+                    c.v(xb, 2.1, z - 1.3),
+                    c.v(xa, 2.1, z - 1.3),
+                ],
+                [(0.0, 0.0); 4],
+            );
         }
         g.coll(c, x - 1.5, z - 0.5, x + 1.5, z + 0.5, 0.9, false);
     });
@@ -53,22 +108,44 @@ fn market(g: &mut Gen, c: &F) {
     g.top(c, T_COBBLE, -31.0, -31.0, 31.0, 21.0, 0.115);
     // shops along the back of the square and down one side of it, so that it is one place
     // closed in by shop fronts with flats over (the traders' vans stand down the other)
-    g.parade(&sub(c, -24.0, 20.5), 8, 2, Some(F_SHOP_OFFY), &crate::town::shopfronts::TOWN_SHOPS);
+    g.parade(
+        &sub(c, -24.0, 20.5),
+        8,
+        2,
+        Some(F_SHOP_OFFY),
+        &crate::town::shopfronts::TOWN_SHOPS,
+    );
     let (o, ux) = (c.p(0.0, 0.0), c.p(1.0, 0.0));
     let ux = [ux.0 - o.0, ux.1 - o.1];
     let (lx, lz) = c.p(-21.0, -24.0);
-    g.parade(&F::facing(lx, lz, ux), 7, 2, None, &crate::town::shopfronts::TOWN_SHOPS);
+    g.parade(
+        &F::facing(lx, lz, ux),
+        7,
+        2,
+        None,
+        &crate::town::shopfronts::TOWN_SHOPS,
+    );
     // the market cross
     let (mx, mz) = c.p(0.0, -4.0);
     on_ground(g, mx, mz, |g| {
         for (k, r) in [3.0f32, 2.3, 1.6].iter().enumerate() {
-            g.p.col(0x8a8578).prism(&tr(mx, 0.1 + k as f32 * 0.32, mz), *r, *r, 0.32, 8, true);
+            g.p.col(0x8a8578)
+                .prism(&tr(mx, 0.1 + k as f32 * 0.32, mz), *r, *r, 0.32, 8, true);
         }
-        g.p.col(0x7d786c).prism(&tr(mx, 1.06, mz), 0.36, 0.24, 4.2, 8, false);
+        g.p.col(0x7d786c)
+            .prism(&tr(mx, 1.06, mz), 0.36, 0.24, 4.2, 8, false);
         g.p.col(0x8a8578).cuboid(v3(mx, 5.4, mz), v3(0.7, 0.3, 0.7));
-        g.p.col(0x8a8578).cuboid(v3(mx, 6.0, mz), v3(0.22, 1.0, 0.22));
+        g.p.col(0x8a8578)
+            .cuboid(v3(mx, 6.0, mz), v3(0.22, 1.0, 0.22));
         g.p.col(0x8a8578).cuboid(v3(mx, 6.1, mz), v3(0.8, 0.2, 0.2));
-        g.c.colliders.push(Collider { min_x: mx - 2.4, max_x: mx + 2.4, min_z: mz - 2.4, max_z: mz + 2.4, h: 1.0, los: false });
+        g.c.colliders.push(Collider {
+            min_x: mx - 2.4,
+            max_x: mx + 2.4,
+            min_z: mz - 2.4,
+            max_z: mz + 2.4,
+            h: 1.0,
+            los: false,
+        });
     });
     // three rows of stalls either side of the cross
     let cols = [0xc8281e, 0x2f5fa8, 0x2a6a44, 0xd8a81e, 0x7a2a5a];
