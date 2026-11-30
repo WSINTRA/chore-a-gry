@@ -84,6 +84,22 @@ backlog, one file per area (a folder of sub-area files for the busy ones: `visua
 `harness/tasks/README.md` lists them); each task names the scenario and shot that shows the problem
 and how to tell it is fixed. Only one build at a time, and not while a scenario run is being timed.
 
+Deploying the beta to the VPS (https://choreagry.com/, static files behind nginx; `tools/deploy/`,
+beta task B13): the site is set up once by hand (`server-setup.sh` with sudo: `/var/www/choreagry`,
+one `conf.d` site beside the other sites', gzip_static, `application/wasm`, the cache rules of
+`tools/serve/serve.mjs`, no access logs, Let's Encrypt). Each release is a commit of `main` that has
+passed the tests, built on the Studio and sent from there (it holds the deploy key):
+
+    CAG_SLOT=play harness/remote.sh build --client webgpu --no-test
+    CAG_SLOT=play harness/remote.sh sh 'sh tools/deploy/deploy.sh'
+
+`deploy.sh` stages exactly what `serve.mjs` serves (never `voice/raw`, the scripts or `.git`),
+gzips it, and rsyncs all but the page first and the page last, so a player never gets a new page
+with an old build. A page-only change (no Rust or asset change) can go up on its own: copy the
+changed `.js`/`.css` to `/var/www/choreagry` (`ssh ws@choreagry.com`) and remake their `.gz`
+(`gzip -9 -k -f`); the wasm and assets stay as they are, and the scripts' `no-cache` means a reload
+sees the change. Verify with `curl --compressed https://choreagry.com/<file>`.
+
 Do not copy any existing game's characters, vehicles, art, names or maps; real car models may inspire
 shapes but carry no badges.
 
