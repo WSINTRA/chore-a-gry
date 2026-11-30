@@ -68,7 +68,7 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   The mouths seen again in batch `gpu-2026-11-27`: `01-out` 0:30 (Ladjo), `02-the-green` 2:13
   (Maureen), `04-the-old-man` 0:37 and 2:16, `07-the-approach` 15:18 (Abraham), `09-the-horsebox`
   8:00 (the constable), `days-thu` 0:09 and 0:25.
-- [ ] **P74 Dusk is darker than the night: 20:30 is day, 21:00 to 21:45 near black.** Scenario
+- [x] **P74 Dusk is darker than the night: 20:30 is day, 21:00 to 21:45 near black.** Scenario
   `dusk-check` (inline, 2026-11-27 on main `0cf9068`: `tp -115 340; photo -115 1.7 340 -60 3 260;
   time 20.5 ... 23`, `out/webgpu/dusk-check`) and `newbuild` shot 11 (`newbuild-dusk`, 21:18, all
   but black): at 20:30 a pale full daylight, at 21:00 the stars out and the ground near black, at
@@ -79,6 +79,24 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   dusk; the summer dusk in the North East should be long, light until after 22:00). Fixed when:
   shots every quarter hour from 20:00 to 23:00 get darker monotonically and 21:00 still has
   dusk light.
+  (Done 2026-11-28, `webgpu/src/sky.rs`. Measured with the new `harness/gpu/daylight.mjs` (the
+  mean brightness of a shot every quarter hour, 0 to 255, three fixed views): at this task's
+  camera 20:30 130, 20:45 92, 21:00 27, 21:15 12, 21:30 15, then 20.5 all night; the same dip at
+  dawn (04:45 12 against 20.6 at 04:00). Three causes: the sun's light, which also lights the
+  sky, was cut to nothing between the horizon and 7 degrees down, so the twilight left the sky
+  in half an hour; the moon was a fixed 40 lux while the exposure was still one to two stops
+  short of open, so at dusk it gave a third of the light it gives at night; and through sunset
+  the exposure opened faster than the light fell (20:00 122, 20:30 130). Now the sun lights the
+  air until it is 6 degrees down and fades out by 14 (the atmosphere makes the twilight), the
+  moon is given as it looks after exposure and is full by 6 degrees down, the exposure
+  (`sky::exposure`) opens a little later through sunset and is fully open by 7.5 degrees down,
+  and the stars come out as the twilight goes (4 to 9 degrees down), not at sunset. After, the
+  same camera: 20:30 123, 20:45 96, 21:00 68, 21:15 28, 21:30 25, 21:45 21, then 20.5; dawn
+  04:15 22, 04:30 29, 04:45 52, 05:00 98, 05:15 117. 19:00 to 19:45 and 22:00 to 04:00 are as
+  they were to within 0.3. `node gpu/daylight.mjs --check` passes on all three views (it fails
+  on a dip and rise in either direction and when 21:00 is no lighter than the night). Left: the
+  twilight is the atmosphere's own, so most of it is gone by 21:30; a dusk that is light until
+  after 22:00 would need the sun held up under the horizon, which was not asked for here.)
 - [ ] **P75 Faces unreadable in the night talks; the drive home at 05:00 is black.** Batch
   `gpu-2026-11-27`: `09-the-horsebox` 5:52-6:15, 6:45 and 7:52 (`ev/e003528.jpg`,
   `frames/t00472.jpg`) Sophi's close-ups are near black while the van behind her is lit;

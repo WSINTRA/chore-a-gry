@@ -21,46 +21,48 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::f32::consts::PI;
 
-// BOXING HOOK, GANG HOOK, PREJUDICE HOOK: the ring, Mallone's boards, the Gazette's billboards
-pub mod fightgfx;
-/// MOVES: the player's body for the sprint, jumps and rolls (`render/moves.rs`).
-mod moves;
-mod stealthgfx;
-mod strays;
-mod people;
-pub(crate) use people::*;
-/// The townsfolk's things: the pram, the trolley, the busker's guitar and case.
-mod folk;
+// The renderer's parts, a file each, in alphabetical order (the order of `mod` lines means
+// nothing: a new one goes in its place in the alphabet, not at the end).
+/// The movement-quality probe: reads the figures as drawn (harness/docs/animq.md).
+pub(crate) mod animq;
+/// Pose blending: easing, tweens, springs, masks, crossfades, inertialization, the snap measure.
+pub(crate) mod blend;
 mod cars;
 use cars::*;
 pub(crate) use cars::{car_frame, model_set};
-mod traps;
-use traps::*;
+/// The soft clocks' hands and ants (`clocks.rs`).
+mod clocks;
+/// The automatic sliding doors (the supermarkets'), opened as people come up to them.
+mod doors;
+// the three eggs' things (`eggs.rs`): clock trees, the mushrooms, the bag, the Genie's funnel
+mod eggs;
 mod far;
 use far::*;
 pub(crate) use far::FAR_SINK;
-mod lights;
-use lights::*;
-/// The automatic sliding doors (the supermarkets'), opened as people come up to them.
-mod doors;
-/// The match on a pub's outdoor screen (`garden.rs`).
-mod telly;
-/// The soft clocks' hands and ants (`clocks.rs`).
-mod clocks;
-/// The traffic signals' and the level crossings' lamps, and the crossings' booms.
-mod signals;
 /// FARM: the farm vehicles' own parts, and whoever is on the tractor or the quad (`farmyard.rs`).
 mod farmgfx;
+// BOXING HOOK, GANG HOOK, PREJUDICE HOOK: the ring, Mallone's boards, the Gazette's billboards
+pub mod fightgfx;
+/// The townsfolk's things: the pram, the trolley, the busker's guitar and case.
+mod folk;
+mod lights;
+use lights::*;
 /// SCRAMBLERS: the bikes and the lads riding them (`scramblers.rs`).
 mod motos;
+/// MOVES: the player's body for the sprint, jumps and rolls (`render/moves.rs`).
+mod moves;
+mod people;
+pub(crate) use people::*;
+/// The traffic signals' and the level crossings' lamps, and the crossings' booms.
+mod signals;
+mod stealthgfx;
+mod strays;
+/// The match on a pub's outdoor screen (`garden.rs`).
+mod telly;
+mod traps;
+use traps::*;
 /// His varder's doors and lamp, him inside it, the marker at its steps (`crate::varder`).
 mod vardergfx;
-// the three eggs' things (`eggs.rs`): clock trees, the mushrooms, the bag, the Genie's funnel
-mod eggs;
-/// Pose blending: easing, tweens, springs, masks, crossfades, inertialization, the snap measure.
-pub(crate) mod blend;
-/// The movement-quality probe: reads the figures as drawn (harness/docs/animq.md).
-pub(crate) mod animq;
 #[cfg(test)]
 pub(crate) use people::Drawn;
 
@@ -191,12 +193,36 @@ pub(crate) struct Posing<'a> {
 /// Posing in one pass: one registered entry of `render::POSING`.
 pub(crate) type Pose = fn(&mut Render, &mut Posing<'_>);
 
-/// The posing of the scene, each file's own list (`POSES`), in registration order: by pass
-/// (`Pass::ALL`) and within a pass in this order, these lists one after another. Do not
-/// reorder; a new feature's posing adds its file's list at the end (here, not in `feature.rs`,
-/// as its state is a field of `Render` anyway; this keeps the renderer out of the features'
-/// dependency cycle).
-const POSING: &[&[(Pass, Pose)]] = &[POSES, doors::POSES, stealthgfx::POSES, strays::POSES, far::POSES, fightgfx::POSES, telly::POSES, clocks::POSES, signals::POSES, motos::POSES, vardergfx::POSES, eggs::POSES];
+/// The posing of the scene, each file's own list (`POSES`) under its file's name, in
+/// registration order: by pass (`Pass::ALL`) and within a pass in this order, these lists one
+/// after another. The order is what happens (a later pose sees what an earlier one did), so do
+/// not sort or reorder: a new feature's posing adds its list as a line at the end, saying beside
+/// it what it must come after, and its name to `tests::posing_runs_in_the_order_registered`.
+/// (Here, not in `feature.rs`, as its state is a field of `Render` anyway; this keeps the
+/// renderer out of the features' dependency cycle.)
+const POSING: &[(&str, &[(Pass, Pose)])] = &[
+    // the renderer's own, first in every pass: the cells, the lights, the animals, the cars
+    // (which say where the player sits), the people, the player, the props and the effects
+    ("render", POSES),
+    // Ground: once the cells are in
+    ("doors", doors::POSES),
+    // Around: after the lights and the animals
+    ("stealthgfx", stealthgfx::POSES),
+    ("strays", strays::POSES),
+    // Far: the far map, then the boxing's, gang's and prejudice's things
+    ("far", far::POSES),
+    ("fightgfx", fightgfx::POSES),
+    // Street: after the cars and the people
+    ("telly", telly::POSES),
+    ("clocks", clocks::POSES),
+    ("signals", signals::POSES),
+    // Street: after the cars have said where the player sits, which this puts right on a bike
+    ("motos", motos::POSES),
+    // Player: after the player's, whom it may hide
+    ("vardergfx", vardergfx::POSES),
+    // Player: after the player's and the effects' (the funnel hangs on his figure as posed)
+    ("eggs", eggs::POSES),
+];
 
 /// The renderer's own posing.
 pub(crate) const POSES: &[(Pass, Pose)] = &[
@@ -731,7 +757,7 @@ impl Render {
         let lamps_on = crate::daytime::lamps_on(self.hour);
         let mut cx = Posing { scene, sim, dt, lamps_on, moved: false, board: None, rider: None, load: LoadView::default(), seats: None };
         for pass in Pass::ALL {
-            for poses in POSING {
+            for (_, poses) in POSING {
                 for &(p, pose) in *poses {
                     if p == pass {
                         pose(self, &mut cx);
@@ -954,6 +980,18 @@ impl Render {
 mod tests {
     use super::*;
     use crate::jobs::JobKind;
+
+    /// The posing lists run in the order `POSING` registers them, which is this one: a later
+    /// list's poses see what an earlier one's did (the doors want the cells in, the bikes the
+    /// cars' seats, the varder and the eggs the player posed). A new list goes at the end of
+    /// both; moving one is a change to what is drawn, to be made on purpose.
+    #[test]
+    fn posing_runs_in_the_order_registered() {
+        let names: Vec<&str> = POSING.iter().map(|p| p.0).collect();
+        assert_eq!(names, ["render", "doors", "stealthgfx", "strays", "far", "fightgfx", "telly", "clocks", "signals", "motos", "vardergfx", "eggs"]);
+        // and each pass a list poses in is one `sync` runs
+        assert!(POSING.iter().flat_map(|p| p.1).all(|(pass, _)| Pass::ALL.contains(pass)));
+    }
 
     fn run(s: &mut Sim, scene: &mut Scene, r: &mut Render, secs: f32) {
         for _ in 0..(secs * 30.0) as usize {

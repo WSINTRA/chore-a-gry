@@ -82,10 +82,11 @@ Still wrong, roughly by how much it shows:
   walked. The pier part is done (scenario `front`): the deck is the floor in its footprint
   (`footing`'s `PIER`) for the player, vehicles, bodies and townspeople, closed all round, a ramp
   up from the promenade; a test checks it against the planks drawn. Still: the sands cannot be
-  walked under it (it would need levels one over another, as the Millennium Spire's stair has
-  for the player alone, `footing`'s `STAIRS`, and the townspeople have none: the sands under
-  the deck would be one more level in `map/src/footing.rs`, and `PIER` a provider that lies
-  over them).
+  walked under it from the beach. The footing has the level now (whoever is known to be well
+  under the deck stays on the sands and is drawn there: `tp x z h 0.5` sets him down under it,
+  test `people_on_the_pier_are_on_its_deck`); what keeps him out is the railings, solid from
+  the sands up (a `Collider` has a top and no underside: they would be a `world::Keep` that
+  goes by the height of his feet, as a bridge's parapets are, `graph::bridges::parapet_keep`).
 - [ ] **M8 Stand-ins are guesses where the cell is random.** Partly done: park and hedgerow
   trees, the beck's trees and which market stalls are up are now chosen by hash and agree
   (`park_trees`, `hedge_trees`, `beck_trees`, `town::market_stall`), and the stand-ins know
@@ -248,3 +249,41 @@ Still wrong, roughly by how much it shows:
   end still caught two cars a little over a metre off their line):
   `pushing_on_never_drives_into_a_kerb_car`, 8 seeds x 3 spots (by the Post Office, Garnet
   Street, Back Staithe Street) x 2 minutes.
+- [x] **M18 Roads that join are drawn at one height.** After vehicles were stood on the roads as
+  drawn (488e77c) the guard listed 13 lips in a carriageway of 0.17 to 0.43 m that a car hopped
+  up, and 26 places where two roads were laid one over the other as much as 1.75 m apart (the
+  bypass's slip roads, the track along South Road, lanes forking on a slope), across which a
+  car was carried on a made-up line within 0.3 m of the graded ground (`WHEELS_OFF`). Done, by
+  rule, not place by place (`map/src/roads/ground/meet.rs`, MAP.md "Where roads meet"): the
+  lesser road takes the more important road's height wherever its way lies over that road's,
+  on the strips and inside the junction they meet at, and eases back to its own line at no more
+  than 6% over its own gradient; a junction's middle is that of its through road; a road with a
+  lesser one leaving alongside runs straight to where that one's end reaches; a corner's kerb
+  climbs by its length; a street is level with its turning head to where its strips stop. All
+  13 lips and all 26 places are gone, `WHEELS_OFF` and `ground::graded` with them: a vehicle
+  stands on what is drawn and nothing else. Besides: a 24 m generated stub of Dale End Gate
+  that doubled Stirk Road into Keld Lane is dropped (`build::split_doubles`); the 1.3 m of Bank
+  Top between Whelk Street and Tide Row is drawn (it was stood on and not drawn); a wheel on an
+  unpaved corner's verge or on the reservation carried through a slip junction is at the
+  carriageway's level (it was 7 cm under, or 6 cm over); the bypass's reservation beam is not a
+  solid box over a bridge's span (it stopped a car dead on Langrigg Road underneath). Tests:
+  `town::graph::wheels::wheels_stand_on_the_roads_as_they_are_drawn` (the step allowed in half a
+  metre down from 0.15 to 0.10 m, no lip, no allowance for roads far apart),
+  `roads_that_lie_over_each_other_are_at_one_height`, `sim::lip_tests` (a car driven over each
+  of the 37 places both ways on every road there). Picture: `harness/roads-picture.sh` with
+  `JUNCTIONS=` those places.
+- [ ] **M19 What the wheels guard still lists.** (1) Viaduct Road's small bridge over Hagg Beck,
+  (-1650, -1051): at its west end the ground stands 0.54 m over the carriageway (the ground is
+  let down no further than `SINK_MAX`), and a car steps 0.52 m on to it. Fixed when
+  `wheels_stand_on_the_roads_as_they_are_drawn` lists no place under the ground. (2) Two roads
+  that leave a junction side by side (the bypass's slip roads at (-1110, 440), (-1160, 402),
+  (-693, 595), (-639, 606)) are each drawn straight from the junction's middle sloping along
+  their own line, and part by up to 8 cm across the wider one where both cover the same
+  ground. Fixed when the lesser one's surface inside the junction is the other's plane, or the
+  junction is one surface. (3) At the mouths of the roundabouts on Langrigg Road and the
+  bypass ((-888, 443), (-901, 638), (-198, 677)) and at Pump Road (-4095, -1842) a sliver by
+  the kerb between the ring and the square end of a road's strip has nothing laid, and the
+  ground there is 10 to 15 cm lower (`EDGE_MAX`). Fixed when the test's "off the edge" list is
+  empty. (4) The junctions where a slip road leaves the bypass are drawn from a node on the
+  bypass's centre line, so the slip road's own line crosses the reservation: nothing drives
+  it, but the junction's outline folds back on itself at the nose (`junction-*.png`).

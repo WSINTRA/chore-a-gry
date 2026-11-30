@@ -110,6 +110,8 @@ pub(super) struct Stride {
     pub(super) habit: [(f32, f32); 4],
     /// the frame's length, seconds
     pub(super) dt: f32,
+    /// on the ground or up on a bridge's deck (`HorseAnim::level`): what a hoof stands on
+    pub(super) level: crate::footing::Level,
 }
 
 /// One hoof from frame to frame.
@@ -161,7 +163,7 @@ pub(super) fn plant(st: &mut Hooves, s: &Stride, root: (V3, Q, f32)) -> ([LegPos
     // the ground that is drawn under a point of the horse's own space, as a height in that space
     let ground = |p: V3| {
         let w = to_world(p);
-        (p.y + (footing::at(w.x, w.z, Asker::Feet, Hint::NONE).y - w.y) / size).clamp(-0.2, 0.2)
+        (p.y + (footing::at(w.x, w.z, Asker::Feet, Hint::on(s.level)).y - w.y) / size).clamp(-0.2, 0.2)
     };
     let duty = s.duty.min(2.0 * (s.reach + s.slide) / s.len.max(0.5));
     let (reach, slide) = (s.reach * s.mv, s.slide * s.mv);

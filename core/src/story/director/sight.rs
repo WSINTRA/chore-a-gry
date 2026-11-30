@@ -519,7 +519,8 @@ impl Director {
         let n = std::mem::take(&mut run.cut_set);
         let keep = sim.closed.len().saturating_sub(n);
         sim.closed.truncate(keep);
-        hand_back_camera(sim);
+        // (the game's camera comes back on a cut, at its own framing where he is now)
+        self.hand_back(sim, false);
     }
 
     /// One of the scene's people has gone (run down and taken away, cleared with a crowd): they
@@ -542,36 +543,6 @@ impl Director {
             run.actors.push(Actor { id: new.id, ..old });
         }
     }
-}
-
-/// The game's camera comes back after a cut scene: it is turned, if need be, to a side of him
-/// where it is not in a wall or in something he is stood by (the call box he has his back to), with
-/// room behind it (`Sim::update_camera` keeps it out of walls, but not when it starts in one).
-fn hand_back_camera(sim: &mut Sim) {
-    if sim.player.car.is_some() {
-        return;
-    }
-    let (px, py, pz) = (sim.player.x, sim.player.y, sim.player.z);
-    let head = crate::math::v3(px, py + 1.65, pz);
-    let pitch = sim.cam.pitch;
-    let room = |yaw: f32| -> f32 {
-        // (as `update_camera`: over his shoulder, then back along the yaw)
-        let target = head + crate::math::v3(-yaw.cos(), 0.0, yaw.sin()) * 0.55;
-        let side = target - head;
-        if sim.world.ray_boxes(head, side.normalize(), side.norm() + 0.2).is_some() {
-            return 0.0;
-        }
-        let dir = crate::math::v3(-yaw.sin() * pitch.cos(), pitch.sin(), -yaw.cos() * pitch.cos());
-        sim.world.ray_boxes(target, dir, 5.6).unwrap_or(5.6)
-    };
-    let yaw0 = sim.cam.yaw;
-    if room(yaw0) >= 3.0 {
-        return;
-    }
-    // the nearest turn that has room, else the one with the most
-    let tries: Vec<(f32, f32)> = (1..=12).flat_map(|k| [k as f32, -(k as f32)]).map(|k| yaw0 + k * PI / 12.0).map(|y| (y, room(y))).collect();
-    let best = tries.iter().find(|q| q.1 >= 3.0).or_else(|| tries.iter().max_by(|a, b| a.1.total_cmp(&b.1))).map_or(yaw0, |q| q.0);
-    sim.cam.yaw = crate::math::wrap_angle(best);
 }
 
 /// A point someone is to stand on, moved out of any vehicle standing over it (a trap parked

@@ -108,6 +108,30 @@ until dead == true 5
 expect eggs_genie == false
 until dead == false 20
 wait 2
+# --- the Genie at the wheel (E8): up on a farm's quad as the Genie, the heat is the most there is at once
+place high rigg farm
+wait 2
+eggs genie on
+wait 1
+expect eggs_genie == true
+expect heat == 0
+farm by quad
+wait 0.5
+tap f
+until farm_on == quad 6
+until heat == 5 2
+expect eggs_genie == true
+hud on
+wait 0.5
+shot genie-on-the-quad
+hud off
+tap f
+until in_car == false 6
+eggs genie off
+dev noheat 1
+wait 0.5
+dev noheat 0
+expect heat == 0
 # --- the man by the yard
 story stop
 time 13

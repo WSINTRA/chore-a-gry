@@ -1,0 +1,46 @@
+# The calendar turns at five whatever he is doing (docs/story/days.md, P64): Monday night, a hay job taken at half past four and still on at five. The day turns to Tuesday there and then, the job goes on (no dip, the controls his), Tuesday's errands are offered, and it is still Tuesday at nine when the job is given up; no doze after seven. Then a job on at five that ends before seven: he nods off when it does and wakes at the varder, still Wednesday.
+story reset
+dev noheat 1
+story days mon
+wait 2.5
+expect story_day == mon
+time 4.5
+job start hay 1
+wait 0.5
+expect job == hay
+clock 60
+# --- five o'clock on the job: Tuesday, and the job goes on
+until story_day == tue 6
+expect job == hay
+expect story_control == false
+expect story_daytext == Tuesday, three days till the fair
+expect story_offers ~ days-tue
+shot 01-five-on-the-job
+until hour > 9 12
+expect story_day == tue
+expect job == hay
+expect story_offers ~ days-chores
+job cancel
+wait 2
+# (no doze after seven: he has been up all night, and it is Tuesday)
+expect story_day == tue
+expect story_control == false
+expect hour > 9
+shot 02-tuesday-after-the-job
+# --- Tuesday night, a job on at five that ends before seven: he nods off then, and wakes on Wednesday
+clock stop
+time 4.6
+job start hay 1
+wait 0.5
+clock 60
+until story_day == wed 6
+expect job == hay
+job cancel
+until story_bed == wake 8
+until story_control == false 10
+wait 0.5
+expect story_day == wed
+expect hour < 8
+expect story_bark == dozed
+shot 03-wednesday-after-the-doze
+expect story_errors == 0

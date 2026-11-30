@@ -247,7 +247,7 @@ pub fn planarize(raws: &[Raw], bridges: &[P], tags: &[(P, NodeKind, f32)]) -> (V
     let mut tmp = road_pieces(raws, &cums, &cuts, &mut anchors, &mut tagged);
     keep_joined(raws, &mut tmp, anchors.len());
     join_halves(raws, &mut tmp, &tagged, anchors.len());
-    split_doubles(&mut tmp, &mut anchors, &mut tagged);
+    split_doubles(raws, &mut tmp, &mut anchors, &mut tagged);
     let (nodes, mut edges) = number(raws, &tmp, &anchors, &tagged);
     // how much of each edge end is inside its junction
     // (the end of an edge is cut back to where the other road's kerb crosses it, the mouth, and
@@ -589,10 +589,16 @@ fn join_halves(raws: &[Raw], tmp: &mut [Tmp], tagged: &[Option<(NodeKind, f32)>]
     }
 }
 
-/// No two pieces between the same pair of junctions: the longer one gets a junction in its
-/// middle.
-fn split_doubles(tmp: &mut Vec<Tmp>, anchors: &mut Vec<P>, tagged: &mut Vec<Option<(NodeKind, f32)>>) {
-    let mut seen: HashMap<(u32, u32), ()> = HashMap::new();
+/// No two pieces between the same pair of junctions: the later one gets a junction in its
+/// middle. But a short generated piece (under `DOUBLE_MAX`) that lies along the other all the
+/// way, within `DOUBLE_BESIDE` of it, is no road of its own and is dropped: a lane run on
+/// straight from where it stopped to the road 23 m off, and the first yards of the next lane
+/// from the same point to the same road, were two lanes 3 m apart drawn through each other
+/// (Stirk Road and Dale End Gate at Keld Lane).
+fn split_doubles(raws: &[Raw], tmp: &mut Vec<Tmp>, anchors: &mut Vec<P>, tagged: &mut Vec<Option<(NodeKind, f32)>>) {
+    const DOUBLE_MAX: f32 = 40.0;
+    const DOUBLE_BESIDE: f32 = 6.0;
+    let mut seen: HashMap<(u32, u32), usize> = HashMap::new();
     let mut k = 0;
     while k < tmp.len() {
         if tmp[k].alive {
@@ -600,6 +606,15 @@ fn split_doubles(tmp: &mut Vec<Tmp>, anchors: &mut Vec<P>, tagged: &mut Vec<Opti
             if seen.contains_key(&pair) || pair.0 == pair.1 {
                 let cum = cumlen(&tmp[k].pts);
                 let total = *cum.last().unwrap();
+                if let Some(&first) = seen.get(&pair) {
+                    let other = &tmp[first].pts;
+                    let beside = |p: &P| other.windows(2).any(|w| seg_dist(*p, w[0], w[1]).0 < DOUBLE_BESIDE);
+                    if raws[tmp[k].raw as usize].gen && total < DOUBLE_MAX && tmp[k].pts.iter().all(beside) {
+                        tmp[k].alive = false;
+                        k += 1;
+                        continue;
+                    }
+                }
                 let mid = total * 0.5;
                 let m = anchors.len() as u32;
                 anchors.push(along(&tmp[k].pts, &cum, mid).0);
@@ -621,7 +636,7 @@ fn split_doubles(tmp: &mut Vec<Tmp>, anchors: &mut Vec<P>, tagged: &mut Vec<Opti
                 tmp.push(Tmp { a: m, b, raw, pts: resample(&second, STEP), alive: true });
                 continue;
             }
-            seen.insert(pair, ());
+            seen.insert(pair, k);
         }
         k += 1;
     }
@@ -668,7 +683,7 @@ fn number(raws: &[Raw], tmp: &[Tmp], anchors: &[P], tagged: &[Option<(NodeKind, 
 }
 
 /// The way an edge leaves its end (`at_b`: its b end), over its first few metres.
-fn leaving(e: &Edge, at_b: bool) -> P {
+pub(crate) fn leaving(e: &Edge, at_b: bool) -> P {
     let s = (e.len * 0.5).min(8.0);
     if at_b { unit(sub(e.at(e.len - s).0, e.pts[e.pts.len() - 1])) } else { unit(sub(e.at(s).0, e.pts[0])) }
 }

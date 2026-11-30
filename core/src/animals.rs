@@ -415,6 +415,7 @@ impl Sim {
         self.horses.retain(|h| cells.contains_key(&h.cell));
         self.sheep.retain(|s| cells.contains_key(&s.cell));
         self.courses.retain(|c| cells.contains_key(&c.cell));
+        self.tether_boxes();
         let (px, pz) = (self.player.x, self.player.z);
         let on_foot = self.player.car.is_none() && self.player.rag.is_none() && !self.player.dead;
         // the player's cob is not on its tether while somebody has made off with it; he goes, or
@@ -754,6 +755,31 @@ impl Sim {
         })
     }
 
+    /// A horse on a tether has a box in the town where it stands (`town.rs` `Gen::horse`), so
+    /// that nothing walks, sees or puts a camera through it. While the horse is not there
+    /// (chored, away with the story, led off) the box goes too, and comes back with it: left
+    /// standing, it kept him and the camera out of a horse that was not there (knelt at his
+    /// cob's cut tether in 02 the follow camera had no room behind him and looked straight
+    /// down on him: P68).
+    fn tether_boxes(&mut self) {
+        for h in self.horses.iter().filter(|h| h.spot.roam == 0.0) {
+            let Some(cell) = self.world.cells.get_mut(&h.cell) else { continue };
+            let (x, z) = (h.spot.x, h.spot.z);
+            // (only a horse the town put there has one: not the second cob bought at the yard)
+            if !cell.horses.iter().any(|s| s.x == x && s.z == z) {
+                continue;
+            }
+            let its = |c: &Collider| ((c.min_x + c.max_x) * 0.5 - x).abs() < 0.01 && ((c.min_z + c.max_z) * 0.5 - z).abs() < 0.01 && (c.max_x - c.min_x - 1.8).abs() < 0.01;
+            let there = !h.away && h.led.is_none();
+            let has = cell.colliders.iter().any(its);
+            if has && !there {
+                cell.colliders.retain(|c| !its(c));
+            } else if !has && there {
+                cell.colliders.push(Collider { min_x: x - 0.9, max_x: x + 0.9, min_z: z - 0.9, max_z: z + 0.9, h: ground_y(x, z) + 1.8, los: false });
+            }
+        }
+    }
+
     /// Puts the cob where the story or the job says at once, seen or not: for a cut, a jump
     /// or a fresh start, when the picture changes anyway (`story::Director`).
     pub(crate) fn settle_cob(&mut self) {
@@ -908,6 +934,33 @@ mod tests {
         s.world.ensure(x, z, 10_000);
         s.absorb_fresh_cells();
         s
+    }
+
+    /// A tethered horse's box in the town is there while the horse is: with his cob away
+    /// (chored, or the story's `cob.gone`) nothing solid is left standing where it stood, and
+    /// back on its tether the box is back (P68: the camera kept out of a cob that was not there).
+    #[test]
+    fn a_tethered_horse_takes_its_box_with_it() {
+        let mut s = Sim::new(8);
+        let (x, z) = s.horses.iter().find(|h| h.spot.home).map(|h| (h.spot.x, h.spot.z)).expect("the cob");
+        let mid = crate::math::v3(x, ground_y(x, z) + 1.0, z);
+        s.update_animals(1.0 / 60.0);
+        assert!(s.world.solid_at(mid, 0.1), "the cob on its tether is not solid");
+        s.jobs.cob_away = true;
+        s.settle_cob();
+        s.update_animals(1.0 / 60.0);
+        assert!(s.horses.iter().any(|h| h.spot.home && h.away));
+        assert!(!s.world.solid_at(mid, 0.1), "a box is left where the cob stood");
+        let (mut px, mut pz) = (x + 0.3, z);
+        assert!(s.world.collide_circle(&mut px, &mut pz, 0.3).is_none(), "he cannot walk where the cob stood");
+        s.jobs.cob_away = false;
+        s.settle_cob();
+        s.update_animals(1.0 / 60.0);
+        s.update_animals(1.0 / 60.0);
+        assert!(s.world.solid_at(mid, 0.1), "the cob is back and not solid");
+        let cell = s.horses.iter().find(|h| h.spot.home).unwrap().cell;
+        let boxes = s.world.cells[&cell].colliders.iter().filter(|c| ((c.min_x + c.max_x) * 0.5 - x).abs() < 0.01 && ((c.min_z + c.max_z) * 0.5 - z).abs() < 0.01).count();
+        assert_eq!(boxes, 1, "the cob's box was put back more than once");
     }
 
     #[test]

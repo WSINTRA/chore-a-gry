@@ -282,7 +282,7 @@ pub struct Car {
     /// A door of another colour (0: none).
     pub(crate) panel: u32,
     /// How it stands while it is as it was left: on the drawn road under its four wheels, two of
-    /// them up on the flags where it is that far over (`parking::rest_pose`). None once it moves.
+    /// them up on the flags where it is that far over (`parking::kerb_lift`). None once it moves.
     pub(crate) rest: Option<super::parking::Rest>,
     // --- the scrambler only (`sim/moto.rs`) ---
     /// Leaned over, radians, positive to its left (into a turn the way `yaw_rate` is positive).
@@ -317,6 +317,19 @@ impl Car {
     /// What it stands on at its middle, on the level it is on (`footing::at` for a wheel).
     pub(crate) fn footing(&self) -> footing::Footing<'static> {
         footing::at(self.x, self.z, Asker::Wheel, Hint::on(self.upper.into()))
+    }
+
+    /// How the kerbs under its tyres stand it off the road's plane under its middle
+    /// (`parking::kerb_lift`): as it was found when it was left at the kerb (`rest`), else as
+    /// it stands now. The same rule either way, so it does not move when it wakes.
+    pub(crate) fn lift(&self) -> super::parking::Rest {
+        self.rest.unwrap_or_else(|| super::parking::kerb_lift(self.kind, self.x, self.z, self.h, self.upper.into(), |_, _| 0.0))
+    }
+
+    /// The height of the bottom of its wheels at its middle: the carriageway's level there
+    /// (`Footing::road`) and what the kerbs under its tyres lift it.
+    pub(crate) fn y(&self) -> f32 {
+        self.footing().road() + self.lift().up
     }
 
     pub fn fwd(&self) -> f32 {
@@ -985,6 +998,7 @@ impl Sim {
         // lasts longer; a new harness, it comes back quicker; a better wheel, a knocked trap
         // does not go lame
         let kit = self.jobs.kit;
+        let cops_bog = !self.dev.cops_fly_grass;
         {
             let c = &mut self.cars[i];
             let sp = c.kind.spec();
@@ -997,14 +1011,16 @@ impl Sim {
             let (sh, ch) = (c.h.sin(), c.h.cos());
             let mut vf = c.vx * sh + c.vz * ch;
             let mut vl = -c.vx * ch + c.vz * sh;
-            let on_sand = c.x > BEACH0 && footing::at(c.x, c.z, Asker::Body, Hint::NONE).kind != footing::Kind::Pier;
+            let on_sand = c.x > BEACH0 && footing::at(c.x, c.z, Asker::Walker, Hint::NONE).kind != footing::Kind::Pier;
             let max = sp.max * (1.0 + c.boost) * if c.hp < 35.0 { 0.6 } else { 1.0 } * if on_sand { 0.75 } else { 1.0 };
             let th = if c.burn >= 0.0 { 0.0 } else { c.throttle };
             let trap = c.kind == CarKind::Trap;
             let moto = c.kind == CarKind::Moto;
             // (grass, fields and the moor: a bike barely notices, a car bogs down; only what can
-            // be off the road is asked, the traffic keeps to it)
-            c.soft = (moto || c.driver == Driver::Player) && super::moto::soft_ground(c.x, c.z);
+            // be off the road is asked, his own and the police after him: the traffic keeps to it)
+            // (DEV HOOK: `dev copgrass 0` lets them fly over it as they did, `dev.rs`)
+            let after_him = cops_bog && c.kind.is_cop() && c.ai.as_ref().is_some_and(|a| a.chase);
+            c.soft = (moto || c.driver == Driver::Player || after_him) && super::moto::soft_ground(c.x, c.z);
             let max = if c.soft && !moto { max * super::moto::soft_car(c.kind) } else { max };
             // (FARM HOOK: the tractor and the quad go their own ways: `sim/tractor.rs`, `sim/quad.rs`)
             let farm = matches!(c.kind, CarKind::Tractor | CarKind::Quad);
@@ -1053,7 +1069,7 @@ impl Sim {
                     (0.0, 1.6)
                 };
                 vf += (tgt - vf).clamp(-rate * dt, rate * dt);
-                if c.x > SHORE && footing::at(c.x, c.z, Asker::Body, Hint::NONE).kind != footing::Kind::Pier {
+                if c.x > SHORE && footing::at(c.x, c.z, Asker::Walker, Hint::NONE).kind != footing::Kind::Pier {
                     vf -= vf * 3.0 * dt;
                 }
                 vl *= (-12.0 * dt).exp();
@@ -1075,7 +1091,7 @@ impl Sim {
             }
             if !trap && !moto && !farm {
                 vf -= vf * if th == 0.0 { 0.7 } else { 0.25 } * dt + if c.soft { vf * super::moto::soft_drag(c.kind) * dt } else { 0.0 };
-                if c.x > SHORE && footing::at(c.x, c.z, Asker::Body, Hint::NONE).kind != footing::Kind::Pier {
+                if c.x > SHORE && footing::at(c.x, c.z, Asker::Walker, Hint::NONE).kind != footing::Kind::Pier {
                     vf -= vf * 3.0 * dt;
                 }
                 if c.hb {
@@ -1149,19 +1165,21 @@ impl Sim {
     }
 
     pub(crate) fn explode_car(&mut self, i: usize) {
-        let (x, z, p_hit, cop, was_player) = {
+        let (x, z, p_hit, cop, was_player, moto) = {
             let c = &mut self.cars[i];
             c.wreck = true;
             c.burn = -1.0;
             c.wreck_t = 0.0;
             c.hp = 0.0;
-            (c.x, c.z, c.p_hit, c.kind.is_cop(), c.driver == Driver::Player)
+            (c.x, c.z, c.p_hit, c.kind.is_cop(), c.driver == Driver::Player, c.is_moto())
         };
+        // (SCRAMBLERS HOOK: a bike's small tank goes up, not a car's: `moto::BLAST`)
+        let (radius, dmg, on_it) = if moto { super::moto::BLAST } else { (9.0, 140.0, 250.0) };
         if was_player {
             self.exit_car();
-            self.hurt_player(250.0);
+            self.hurt_player(on_it);
         }
-        self.explode(v3(x, ground_y(x, z) + 1.0, z), 9.0, 140.0, p_hit);
+        self.explode(v3(x, ground_y(x, z) + 1.0, z), radius, dmg, p_hit);
         // (nothing is paid for what burns after he has gone down)
         if p_hit && !self.player.dead {
             // RECORD HOOK: a car he wrecked

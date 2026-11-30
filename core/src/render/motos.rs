@@ -141,14 +141,48 @@ pub(crate) const POSES: &[(Pass, Pose)] = &[(Pass::Street, |r, cx| {
 /// slope under it, leaned over by `lean` (`Car::lean`, and as drawn a little more towards a foot
 /// put down) about the line its tyres touch the ground along, its front up by `Car::pitch` about
 /// the back tyre (`rear` ahead of the middle, negative), and lifted a little as it goes down on
-/// its side so that the bars and pegs are not in the ground.
+/// its side, by as much as rests what sticks out furthest on that side (a grip, a peg, the
+/// exhaust) on the ground (`down_lift`).
 pub(crate) fn moto_frame(c: &Car, rear: f32, lean: f32) -> Frame {
     let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &c.footing().normal()).unwrap_or_else(UnitQuaternion::identity);
     let base = tilt * rot_y(c.h) * rot_z(-lean);
     let q = base * rot_x(-c.pitch);
     let back = v3(0.0, 0.0, rear);
-    let at = v3(c.x, c.footing().y + 0.26 * c.down, c.z) + base * back - q * back;
+    let at = v3(c.x, c.footing().y + down_lift(c.lean > 0.0) * c.down, c.z) + base * back - q * back;
     (at, q)
+}
+
+/// The model's every point in the vehicle's frame (x to its left, y up, z ahead), the bars
+/// straight: the body at the model's origin, the fork and the wheels on their pivots.
+fn moto_points() -> Vec<V3> {
+    let models = meshgen::car_models(CarKind::Moto as usize);
+    let fork_at = models.iter().find(|m| m.name == "fork").map_or(V3::zeros(), |m| m.pivot);
+    let turn = rot_y(-PI / 2.0);
+    let mut out = vec![];
+    for m in models {
+        let at = match m.name.as_ref() {
+            "fork" | "fork_paint" => fork_at,
+            "wheel_f" | "wheel_r" => m.pivot,
+            _ => V3::zeros(),
+        };
+        out.extend(m.geo.v.iter().map(|v| turn * (at + v.position)));
+    }
+    out
+}
+
+/// How far a bike lying on its left side (or its right) is lifted, metres: over on its side by
+/// `moto::DOWN_LEAN` about the line its tyres stood on, what sticks out furthest on that side
+/// would be this far under the ground. From the model, once.
+pub(crate) fn down_lift(left: bool) -> f32 {
+    static LIFT: std::sync::OnceLock<[f32; 2]> = std::sync::OnceLock::new();
+    let lift = LIFT.get_or_init(|| {
+        let pts = moto_points();
+        [1.0f32, -1.0].map(|side| {
+            let q = rot_z(-side * crate::sim::moto::DOWN_LEAN);
+            (-pts.iter().map(|p| (q * p).y).fold(f32::MAX, f32::min)).max(0.0)
+        })
+    });
+    lift[usize::from(!left)]
 }
 
 /// A point of the bars (a grip, the number board) where they are turned to `lock`, in the
@@ -514,6 +548,31 @@ mod tests {
             let foot = knee + rot_z(sp) * rot_x(-th) * rot_x(kn) * v3(0.0, -FOOT, 0.0);
             assert!((foot - d).norm() < 0.01, "{d:?}: reached {foot:?}");
         }
+    }
+
+    /// A bike down on either side rests on the ground: nothing of it under the ground, and what
+    /// is lowest of it on the ground (the lift it had for both sides before, 0.26 m, left this
+    /// much of it under: printed).
+    #[test]
+    fn a_bike_down_on_its_side_rests_on_the_ground() {
+        let pts = moto_points();
+        assert!(pts.len() > 500, "{} points of the model", pts.len());
+        let rear = -moto_surf().wheels[1].1.x;
+        for side in [1.0f32, -1.0] {
+            let c = Car { kind: CarKind::Moto, lean: side * crate::sim::moto::DOWN_LEAN, down: 1.0, ..Default::default() };
+            let (at, q) = moto_frame(&c, -rear.abs(), c.lean);
+            // (above the ground under it, which may slope)
+            let (f, n) = (c.footing(), c.footing().normal());
+            let low = pts.iter().map(|p| n.dot(&(at + q * p - v3(c.x, f.y, c.z)))).fold(f32::MAX, f32::min);
+            let lift = down_lift(side > 0.0);
+            let name = if side > 0.0 { "left" } else { "right" };
+            eprintln!("down on its {name}: lifted {lift:.3} m (was 0.26: {:.3} m of it under the ground)", (lift - 0.26).max(0.0));
+            assert!(low.abs() < 0.005, "down on its {name}: its lowest point {low:.3} m from the ground");
+            assert!((0.1..0.6).contains(&lift), "lifted {lift:.2} m");
+        }
+        // upright it is not lifted
+        let c = Car { kind: CarKind::Moto, ..Default::default() };
+        assert!((moto_frame(&c, -rear.abs(), 0.0).0.y - c.footing().y).abs() < 1e-6);
     }
 
     /// Getting on from either side, the rider ends exactly as he rides; the two sides are each

@@ -168,7 +168,7 @@ dialogue road
   say n3 narrator "The hanging laws stayed in the books till seventeen-eighty-three. I looked it up, after. The words are still going." note "a small, satisfied full stop"
 
 cut road
-  0    shot 1.6 wide on brazier angle 200 lens 35 height 1.8
+  0    shot 1.6 wide on brazier from gate lens 35 height 1.8
   0    fade out 1.4
   1.6  do clock 2; teleport stand; put abraham seat
   1.6  face ladjo abraham

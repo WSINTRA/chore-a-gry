@@ -96,7 +96,7 @@ pub(crate) fn clear_view(sim: &Sim, eye: [f32; 3], at: [f32; 3], people: &[u32],
                 let c = &sim.cars[i];
                 let s = if c.driver == crate::sim::Driver::Player { crate::sim::seat_local(c.kind) } else { crate::sim::passenger_local(c.kind) };
                 let (x, z) = c.local(s.0, s.1);
-                if body(x, z, c.footing().y + s.2 - 0.1, 1.05, 0.3) {
+                if body(x, z, c.y() + s.2 - 0.1, 1.05, 0.3) {
                     return false;
                 }
             }
@@ -117,7 +117,7 @@ pub(crate) fn clear_view(sim: &Sim, eye: [f32; 3], at: [f32; 3], people: &[u32],
         if (hs.x - eye[0]).abs() > reach || (hs.z - eye[2]).abs() > reach {
             continue;
         }
-        let gy = footing::at(hs.x, hs.z, Asker::Camera, Hint::NONE).y;
+        let gy = footing::at(hs.x, hs.z, Asker::Walker, Hint::NONE).y;
         // the body and the head and neck ahead of it
         for f in [-0.6f32, 0.3, 1.1] {
             let (x, z) = (hs.x + hs.h.sin() * f * hs.spot.scale, hs.z + hs.h.cos() * f * hs.spot.scale);
@@ -156,7 +156,7 @@ pub(crate) fn clear_view(sim: &Sim, eye: [f32; 3], at: [f32; 3], people: &[u32],
             continue;
         }
         // (in its box from above: the line's lowest point over it is under its roof)
-        let gy = c.footing().y;
+        let gy = c.y();
         let y = eye[1] + n.y * far * t0.min(t1).max(0.0);
         let y2 = eye[1] + n.y * far * t1;
         if y.min(y2) < gy + car_top(c.kind) && t1 * far > 0.15 {
@@ -166,7 +166,56 @@ pub(crate) fn clear_view(sim: &Sim, eye: [f32; 3], at: [f32; 3], people: &[u32],
     true
 }
 
+/// Seconds the picture takes to go back from an action's camera to play's own.
+const RETURN: f32 = 0.6;
+
+/// The picture on its way back to play's camera: from where the story's camera had it (eye,
+/// what it looked at, field of view), `t` seconds ago. It begins when the story lets go of the
+/// camera and is over `RETURN` seconds later, or as soon as the story takes the camera again.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Back {
+    from: ([f32; 3], [f32; 3], f32),
+    t: f32,
+}
+
 impl Director {
+    /// The story hands the picture back to play's camera. Play's camera is put to its own
+    /// framing where he now is, at once (`Sim::camera_hand_back`: he may have been turned,
+    /// walked or put somewhere while the story had the picture, and play's camera left looking
+    /// into a wall). `eased`: the picture goes over to it from the story's camera in `RETURN`
+    /// seconds (an action's camera is play's own drawn in: no cut); otherwise at once (a cut
+    /// scene ends on a cut).
+    pub(super) fn hand_back(&mut self, sim: &mut Sim, eased: bool) {
+        sim.camera_hand_back();
+        self.back = match (eased, self.camera) {
+            (true, Some(from)) => Some(Back { from, t: 0.0 }),
+            _ => None,
+        };
+    }
+
+    /// Each frame, before the stages: the camera a hand-back had last frame is not the story's.
+    pub(super) fn back_begin(&mut self) {
+        if self.back.is_some() {
+            self.camera = None;
+        }
+    }
+
+    /// Each frame, after the stages: the picture on its way back to play's camera (`Back`).
+    pub(super) fn back_tick(&mut self, sim: &Sim, dt: f32) {
+        let Some(mut b) = self.back.take() else { return };
+        b.t += dt;
+        // (over; or the story has the camera or the controls again: a cut scene, a
+        // conversation, an action)
+        if b.t >= RETURN || self.camera.is_some() || self.control {
+            return;
+        }
+        let k = ease(b.t / RETURN);
+        let mix = |p: [f32; 3], q: crate::math::V3| [p[0] + (q.x - p[0]) * k, p[1] + (q.y - p[1]) * k, p[2] + (q.z - p[2]) * k];
+        let fov = GAME_FOV * crate::sim::moves::fov_scale(&sim.player);
+        self.camera = Some((mix(b.from.0, sim.cam.pos), mix(b.from.1, sim.cam.target), b.from.2 + (fov - b.from.2) * k));
+        self.back = Some(b);
+    }
+
     /// Where a subject is: (x, z, heading, height of its middle above the ground).
     pub(super) fn subject(&self, sim: &Sim, id: &str) -> Option<(f32, f32, f32, f32)> {
         if id == self.me() {
@@ -230,7 +279,7 @@ impl Director {
                 Some(e) if close || self.vehicle(o).is_none() => pts.push(if close { e } else { [e[0], e[1] - 0.5, e[2]] }),
                 _ => {
                     if let Some((x, z, _, up)) = self.subject(sim, o) {
-                        pts.push([x, footing::at(x, z, Asker::Camera, Hint::NONE).y + up, z]);
+                        pts.push([x, footing::at(x, z, Asker::Walker, Hint::NONE).y + up, z]);
                     }
                 }
             }
@@ -303,7 +352,7 @@ impl Director {
             }
             facing = perp.0.atan2(perp.1);
         }
-        let gy = footing::at(tx, tz, Asker::Camera, Hint::NONE).y;
+        let gy = footing::at(tx, tz, Asker::Walker, Hint::NONE).y;
         let target = [tx, gy + look_h, tz];
         let (mut dist, mut angle, mut height) = (h / (2.0 * (fov / 2.0).tan()), s.angle.to_radians(), s.height);
         match s.mv {
@@ -334,7 +383,7 @@ impl Director {
             let side = side + aim.side;
             let (px, pz) = (mx + dx / d * push + dz / d * side, mz + dz / d * push - dx / d * side);
             let h = if s.height < 0.0 { 1.6 } else { height } + aim.lift;
-            return Some(([px, footing::at(px, pz, Asker::Camera, Hint::NONE).y + h, pz], target, fov));
+            return Some(([px, footing::at(px, pz, Asker::Walker, Hint::NONE).y + h, pz], target, fov));
         }
         let height = height + aim.lift;
         let a = facing + angle + aim.turn;
@@ -349,7 +398,7 @@ impl Director {
                 pz = tz + n.z * d2;
             }
         }
-        let cy = (footing::at(px, pz, Asker::Camera, Hint::NONE).y + height).max(footing::at(px, pz, Asker::Camera, Hint::NONE).y + 0.4);
+        let cy = (footing::at(px, pz, Asker::Walker, Hint::NONE).y + height).max(footing::at(px, pz, Asker::Walker, Hint::NONE).y + 0.4);
         Some(([px, cy, pz], target, fov))
     }
 
@@ -404,23 +453,23 @@ impl Director {
         let (back, side) = if up { (2.3, 1.0) } else { (1.5, 0.55) };
         let cam_h = if up { a.3 + 1.05 } else { 1.72 };
         let eye_h = if b.3 > 1.2 { b.3 + 0.45 } else { b.3 + 0.62 };
-        let target = [b.0, footing::at(b.0, b.1, Asker::Camera, Hint::NONE).y + eye_h, b.1];
+        let target = [b.0, footing::at(b.0, b.1, Asker::Walker, Hint::NONE).y + eye_h, b.1];
         // (not inside a house behind the listener, stood at a door: in along the line to him)
         let shoulder = |back: f32, side: f32, h: f32| -> [f32; 3] {
             let (qx, qz) = (-ux * back - uz * side, -uz * back + ux * side);
             let l = qx.hypot(qz);
             let dir = crate::math::v3(qx / l, 0.0, qz / l);
-            let from = crate::math::v3(a.0, footing::at(a.0, a.1, Asker::Camera, Hint::NONE).y + h, a.1);
+            let from = crate::math::v3(a.0, footing::at(a.0, a.1, Asker::Walker, Hint::NONE).y + h, a.1);
             let k = sim.world.ray_boxes(from, dir, l + 0.35).map_or(1.0, |hit| ((hit - 0.35) / l).clamp(0.3, 1.0));
             let (px, pz) = (a.0 + qx * k, a.1 + qz * k);
-            [px, footing::at(px, pz, Asker::Camera, Hint::NONE).y + h, pz]
+            [px, footing::at(px, pz, Asker::Walker, Hint::NONE).y + h, pz]
         };
         // from the side of the two of them, looking at the speaker
         let profile = |s: f32| -> [f32; 3] {
             let (mx, mz) = ((a.0 + b.0) * 0.5, (a.1 + b.1) * 0.5);
             let off = (d * 0.9 + 1.6).min(4.5);
             let (px, pz) = (mx - uz * s * off - ux * 0.4, mz + ux * s * off - uz * 0.4);
-            [px, footing::at(px, pz, Asker::Camera, Hint::NONE).y + 1.6, pz]
+            [px, footing::at(px, pz, Asker::Walker, Hint::NONE).y + 1.6, pz]
         };
         let tries = [
             shoulder(back, side, cam_h),
@@ -456,7 +505,7 @@ impl Director {
         } else if b.3 < 0.9 {
             // a speaker who is sat: the wider shot takes in what they sit on (aimed at their eyes
             // it cut them off at the waist, and they read as stood: P17)
-            self.camera = Some((eye, [target[0], footing::at(b.0, b.1, Asker::Camera, Hint::NONE).y + b.3 + 0.25, target[2]], lens_fov(40.0)));
+            self.camera = Some((eye, [target[0], footing::at(b.0, b.1, Asker::Walker, Hint::NONE).y + b.3 + 0.25, target[2]], lens_fov(40.0)));
         } else {
             self.camera = Some((eye, target, lens_fov(40.0)));
         }

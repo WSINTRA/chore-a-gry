@@ -35,7 +35,17 @@ pub(super) struct ActRun {
     /// from.
     cam0: Option<([f32; 3], [f32; 3])>,
     cam_k: f32,
+    /// The side of him the action's camera is on (a unit bearing from where he stands to do
+    /// it): play's own if there is room for a camera there, else the nearest that has.
+    bear: (f32, f32),
+    /// The picture has been handed back to play's camera (once: `act_finish` may be asked twice).
+    handed: bool,
 }
+
+/// How far from him the action's camera stands, metres, and the least it makes do with before
+/// it looks for another side of him.
+const ACT_CAM: f32 = 2.9;
+const ACT_CAM_LEAST: f32 = 2.2;
 
 /// How fast he walks the last step, m/s.
 const STEP_V: f32 = 1.2;
@@ -88,6 +98,7 @@ impl Director {
         let (f, left) = ((heading.sin(), heading.cos()), (heading.cos(), -heading.sin()));
         let stand = (at.0 - f.0 * oz - left.0 * ox, at.1 - f.1 * oz - left.1 * ox);
         let cam0 = Some(([sim.cam.pos.x, sim.cam.pos.y, sim.cam.pos.z], [sim.cam.target.x, sim.cam.target.y, sim.cam.target.z]));
+        let bear = act_bearing(sim, g, stand, (sim.cam.pos.x - stand.0, sim.cam.pos.z - stand.1));
         // (not walking off anywhere now)
         if sim.player.car.is_none() {
             sim.player.moves.vx = 0.0;
@@ -102,7 +113,7 @@ impl Director {
         } else {
             -1.0
         };
-        Some(Phase::Act(Box::new(ActRun { g, mark: mark.clone(), at, stand, heading, t, walked: 0.0, pos: None, v: sim.player.speed.min(4.5), left: false, cam0, cam_k: 0.0 })))
+        Some(Phase::Act(Box::new(ActRun { g, mark: mark.clone(), at, stand, heading, t, walked: 0.0, pos: None, v: sim.player.speed.min(4.5), left: false, cam0, cam_k: 0.0, bear, handed: false })))
     }
 
     /// One frame of an action: the last step, the turn, the gesture, what it leaves; skipped,
@@ -284,6 +295,14 @@ impl Director {
             run.ladjo.gesture_t = 10.0;
         }
         sim.player.perf.gesture = 0;
+        // the picture goes back to play's camera, on the side of him the action's was, eased
+        // (`camera.rs` `hand_back`)
+        if !std::mem::replace(&mut a.handed, true) {
+            if sim.player.car.is_none() {
+                sim.cam.yaw = (-a.bear.0).atan2(-a.bear.1);
+            }
+            self.hand_back(sim, true);
+        }
     }
 
     /// A stage with an action passed over (`story skip`): what it leaves is left all the same.
@@ -295,8 +314,10 @@ impl Director {
     }
 
     /// The camera while he does it: play's own, drawn in a little closer and lower and turned
-    /// onto the thing he is at, eased into from where it was (and out of it again by play's own
-    /// camera as it follows him).
+    /// onto the thing he is at, eased into from where it was; from the side of him play's was
+    /// on, or where there is no room for it there (the wagon's own side, at its door: it stood
+    /// in his head) from the nearest side that has (`act_bearing`). When the action is over the
+    /// picture is eased back to play's own (`act_finish`).
     fn act_camera(&mut self, sim: &Sim, a: &mut ActRun, dt: f32) {
         let Some((eye0, at0)) = a.cam0 else { return };
         a.cam_k = (a.cam_k + dt / 1.1).min(1.0);
@@ -307,16 +328,11 @@ impl Director {
         let (lx, lz) = (sx * 0.55 + a.at.0 * 0.45, sz * 0.55 + a.at.1 * 0.45);
         let look_h = if matches!(a.g, PEER | BED | RISE) { 1.6 } else { 0.85 };
         let target = crate::math::v3(lx, gy + look_h, lz);
-        // from play's bearing, nearer: about 3 m off him, a little over his head (not through
-        // the wagon or a wall: tried from where he stands, outside the thing)
-        let (bx, bz) = (eye0[0] - sx, eye0[2] - sz);
-        let bl = bx.hypot(bz).max(0.01);
-        let (ux, uz) = (bx / bl, bz / bl);
-        let dist = 2.9;
-        let h = if matches!(a.g, PEER | BED | RISE) { 1.9 } else { 1.75 };
-        let from = crate::math::v3(sx, gy + h, sz);
-        let dir = crate::math::v3(ux, 0.0, uz);
-        let reach = sim.world.ray_boxes(from, dir, dist + 0.3).map_or(dist, |hit| (hit - 0.3).clamp(0.9, dist));
+        // from its side of him, nearer than play's: about 3 m off him, a little over his head
+        // (not through the wagon or a wall: tried from where he stands, outside the thing)
+        let (ux, uz) = a.bear;
+        let h = act_cam_height(a.g);
+        let reach = act_reach(sim, (sx, sz), h, (ux, uz));
         let ex = sx + ux * reach;
         let ez = sz + uz * reach;
         let eye = crate::math::v3(ex, (ground_y(ex, ez) + h).max(gy + h), ez);
@@ -381,6 +397,38 @@ impl Director {
     }
 }
 
+/// How high over the ground where he stands an action's camera is.
+fn act_cam_height(g: u8) -> f32 {
+    if matches!(g, PEER | BED | RISE) { 1.9 } else { 1.75 }
+}
+
+/// How far out from where he stands an action's camera can be on a side of him (a unit
+/// bearing): `ACT_CAM`, or as far as there is before anything built.
+fn act_reach(sim: &Sim, stand: (f32, f32), h: f32, u: (f32, f32)) -> f32 {
+    let from = crate::math::v3(stand.0, ground_y(stand.0, stand.1) + h, stand.1);
+    sim.world.ray_boxes(from, crate::math::v3(u.0, 0.0, u.1), ACT_CAM + 0.3).map_or(ACT_CAM, |hit| (hit - 0.3).clamp(0.9, ACT_CAM))
+}
+
+/// The side of him an action's camera is on: `play` (where play's camera is from where he
+/// will stand) if it can stand `ACT_CAM_LEAST` off him there, else the least turn round him,
+/// either way, to where it can; with nowhere to, where it has most room.
+fn act_bearing(sim: &Sim, g: u8, stand: (f32, f32), play: (f32, f32)) -> (f32, f32) {
+    let b0 = if play.0.hypot(play.1) > 0.01 { play.0.atan2(play.1) } else { 0.0 };
+    let h = act_cam_height(g);
+    let mut best = (b0, -1.0f32);
+    for k in std::iter::once(0.0f32).chain((1..=12).flat_map(|k| [k as f32, -(k as f32)])) {
+        let b = b0 + k * PI / 12.0;
+        let room = act_reach(sim, stand, h, (b.sin(), b.cos()));
+        if room >= ACT_CAM_LEAST {
+            return (b.sin(), b.cos());
+        }
+        if room > best.1 {
+            best = (b, room);
+        }
+    }
+    (best.0.sin(), best.0.cos())
+}
+
 /// The flag that keeps the fire `kindle` lit at a scene's mark alight.
 pub(super) fn lit_flag(scene: &str, mark: &str) -> String {
     format!("{LIT}{scene}:{mark}")
@@ -401,4 +449,170 @@ fn mark_in(scene: &str, mark: &str) -> Option<(f32, f32)> {
 
 fn smooth(t: f32, a: f32, b: f32) -> f32 {
     crate::math::smooth(t, a, b)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::gesture::once;
+
+    /// The scene whose stages have the actions.
+    const SCENE: &str = "02-the-green";
+    const DT: f32 = 1.0 / 60.0;
+
+    /// The scene begun, its stage that has `action`, and him a couple of paces from where it
+    /// is done (as the stage would have brought him).
+    fn stage_with(action: &str) -> (Director, Sim, StageDef) {
+        let mut sim = Sim::new(20281);
+        let mut d = Director::default();
+        assert!(d.start(&mut sim, SCENE, true), "{:?}", d.errors);
+        d.update(&mut sim, DT);
+        let st = story().scene(SCENE).unwrap().stages.iter().find(|s| s.act.as_ref().is_some_and(|a| a.0 == action)).unwrap_or_else(|| panic!("no stage of {SCENE} has `act {action}`")).clone();
+        let (x, z, _) = d.mark(&st.act.as_ref().unwrap().1).expect("the action's mark");
+        teleport(&mut sim, x + 1.6, z + 0.9, 0.3);
+        (d, sim, st)
+    }
+
+    /// The action played from its beginning to its end, `each` frame looked at; as it ended,
+    /// and how long it took.
+    fn play(d: &mut Director, sim: &mut Sim, st: &StageDef, mut each: impl FnMut(&Director, &Sim, &ActRun)) -> (Box<ActRun>, f32) {
+        let Some(Phase::Act(mut a)) = d.act_begin(sim, st) else { panic!("{:?} does not begin", st.act) };
+        let len = once(a.g).expect("an action is a gesture played once");
+        for f in 1..=((9.0 + len) / DT) as usize {
+            d.time += DT;
+            let (ph, done) = d.tick_act(sim, a, DT);
+            let Phase::Act(b) = ph else { panic!("{:?} left its phase", st.act) };
+            a = b;
+            let p = &sim.player;
+            assert!(d.control, "the controls are the scene's while he does it");
+            assert!(p.x.is_finite() && p.y.is_finite() && p.z.is_finite() && p.heading.is_finite(), "{:?}: he is nowhere", st.act);
+            assert!((p.x - a.stand.0).hypot(p.z - a.stand.1) < 4.0, "{:?}: he walks off from it", st.act);
+            each(d, sim, &a);
+            if done {
+                return (a, f as f32 * DT);
+            }
+        }
+        panic!("{:?} never ends", st.act);
+    }
+
+    fn bale_at(sim: &Sim, at: (f32, f32)) -> bool {
+        sim.props.iter().any(|p| p.kind == PropKind::Bale && (p.x - at.0).hypot(p.z - at.1) < 1.2)
+    }
+
+    /// What an action leaves behind it, to compare one way of doing it with another.
+    fn left(d: &Director, sim: &Sim, a: &ActRun) -> (Vec<String>, bool, bool, usize) {
+        (d.st.flags.iter().cloned().collect(), sim.player.carry, bale_at(sim, a.at), d.lit.len())
+    }
+
+    /// Each action a stage can have: he walks the last step, turns to the thing and does it,
+    /// the whole gesture long; he ends stood where it is done from, facing it, the thing as far
+    /// ahead of his feet as the gesture reaches, and his gesture is his own again.
+    #[test]
+    fn every_action_of_a_stage_is_walked_up_to_done_and_ended() {
+        for action in ["peer", "examine", "kindle", "lift", "setdown"] {
+            let (mut d, mut sim, st) = stage_with(action);
+            let (a, took) = play(&mut d, &mut sim, &st, |_, _, _| {});
+            let len = once(a.g).unwrap();
+            assert_eq!(a.g, gesture_code(action), "{action}");
+            assert!(took >= len && took < len + 8.5, "{action}: {took} s for a gesture of {len} s");
+            let p = &sim.player;
+            assert!((p.x, p.z) == a.stand && p.heading == a.heading && p.speed == 0.0, "{action}: he ends at {:?} facing {}, not {:?} facing {}", (p.x, p.z), p.heading, a.stand, a.heading);
+            // the thing is ahead of him, as far as his hands go to it
+            let (fx, fz) = (a.heading.sin(), a.heading.cos());
+            let ahead = (a.at.0 - a.stand.0) * fx + (a.at.1 - a.stand.1) * fz;
+            let reach = if action == "peer" { 1.40 } else { action_reach(a.g) };
+            assert!((ahead - reach).abs() < 1e-3, "{action}: the thing {ahead} m ahead of him, his reach {reach}");
+            assert_eq!(p.perf.gesture, 0, "{action}: the gesture is over");
+            let ladjo = &d.run.as_ref().unwrap().ladjo;
+            assert!(ladjo.gesture == ladjo.base && ladjo.look.is_none(), "{action}: his gesture and his look are his own again");
+        }
+    }
+
+    /// What each leaves, at its moment and not before: `kindle` a fire that is kept going,
+    /// `lift` the bale in his arms and off the ground, `setdown` a bale on the ground and his
+    /// arms empty; `peer` and `examine` nothing.
+    #[test]
+    fn an_action_leaves_what_it_does_at_its_moment() {
+        for action in ["peer", "examine"] {
+            let (mut d, mut sim, st) = stage_with(action);
+            let (flags, props) = (d.st.flags.clone(), sim.props.len());
+            play(&mut d, &mut sim, &st, |_, _, _| {});
+            assert!(d.st.flags == flags && sim.props.len() == props && !sim.player.carry && d.lit.is_empty(), "{action} leaves something");
+        }
+
+        let (mut d, mut sim, st) = stage_with("kindle");
+        let flag = lit_flag(SCENE, &st.act.as_ref().unwrap().1);
+        let (a, _) = play(&mut d, &mut sim, &st, |d, _, a| assert_eq!(d.st.flags.contains(&flag), a.t >= KINDLE_CATCH, "the fire and the match, {} s in", a.t));
+        assert!(d.lit.iter().any(|l| l.0 == flag && (l.1, l.2) == a.at), "the fire is kept where it was lit: {:?}", d.lit);
+        // (and it burns from then on)
+        sim.fx.clear();
+        for _ in 0..60 {
+            d.time += DT;
+            d.kept_fires(&mut sim, DT);
+        }
+        let hearth = |f: &Fx| matches!(f, Fx::Hearth { p, k } if (p.x - a.at.0).hypot(p.z - a.at.1) < 0.4 && (0.0..=1.0).contains(k));
+        assert!(sim.fx.iter().any(hearth), "no flames at the hearth");
+
+        let (mut d, mut sim, st) = stage_with("lift");
+        let hay = d.mark(&st.act.as_ref().unwrap().1).map(|m| (m.0, m.1)).unwrap();
+        assert!(bale_at(&sim, hay) && !sim.player.carry, "the scene puts a bale out to lift");
+        let (a, _) = play(&mut d, &mut sim, &st, |_, sim, a| assert_eq!((sim.player.carry, bale_at(sim, a.at)), (a.t >= LIFT_GRAB, a.t < LIFT_GRAB), "the bale, {} s in", a.t));
+        assert!(sim.player.carry && !bale_at(&sim, a.at));
+
+        let (mut d, mut sim, st) = stage_with("setdown");
+        sim.player.carry = true;
+        let (a, _) = play(&mut d, &mut sim, &st, |_, sim, a| assert_eq!((sim.player.carry, bale_at(sim, a.at)), (a.t < SETDOWN_LET, a.t >= SETDOWN_LET), "the bale, {} s in", a.t));
+        let bale = sim.props.iter().find(|p| p.kind == PropKind::Bale && (p.x, p.z) == a.at).expect("the bale where he set it down");
+        assert!(bale.keep && bale.y.is_finite() && d.run.as_ref().unwrap().props.contains(&bale.id), "the bale is the scene's, and stays");
+    }
+
+    /// Skipped, with Space as he does it or with the whole stage passed over, an action leaves
+    /// what it leaves played through, and him where it is done from.
+    #[test]
+    fn a_skipped_action_leaves_the_same() {
+        for action in ["kindle", "lift", "setdown"] {
+            let carrying = action == "setdown";
+            let (mut d, mut sim, st) = stage_with(action);
+            sim.player.carry = carrying;
+            let (a, _) = play(&mut d, &mut sim, &st, |_, _, _| {});
+            let played = left(&d, &sim, &a);
+
+            // Space, on the way up to it
+            let (mut d, mut sim, st) = stage_with(action);
+            sim.player.carry = carrying;
+            let Some(Phase::Act(b)) = d.act_begin(&mut sim, &st) else { panic!() };
+            let (ph, _) = d.tick_act(&mut sim, b, DT);
+            d.skip_key = true;
+            let Phase::Act(b) = ph else { panic!() };
+            let (ph, done) = d.tick_act(&mut sim, b, DT);
+            let Phase::Act(b) = ph else { panic!() };
+            assert!(done, "{action}: Space ends it");
+            assert_eq!(left(&d, &sim, &b), played, "{action}, skipped with Space");
+            assert!((sim.player.x, sim.player.z) == b.stand && sim.player.perf.gesture == 0, "{action}: skipped, he is where it is done from");
+
+            // the stage passed over
+            let (mut d, mut sim, st) = stage_with(action);
+            sim.player.carry = carrying;
+            d.act_skipped(&mut sim, &st);
+            assert_eq!(left(&d, &sim, &a), played, "{action}, its stage passed over");
+        }
+    }
+
+    /// `bed` and `rise` as a stage's actions: up into the varder, where he stays (not drawn)
+    /// until `rise` brings him out, which begins at once, with no walk up to it.
+    #[test]
+    fn bed_leaves_him_in_the_varder_and_rise_brings_him_out() {
+        let (mut d, mut sim, mut st) = stage_with("peer");
+        let mark = st.act.as_ref().unwrap().1.clone();
+        st.act = Some(("bed".into(), mark.clone(), 0));
+        assert!(!d.bed.inside);
+        let (a, _) = play(&mut d, &mut sim, &st, |_, _, _| {});
+        assert!(a.g == BED && d.bed.inside, "bed leaves him inside");
+        st.act = Some(("rise".into(), mark, 0));
+        let Some(Phase::Act(b)) = d.act_begin(&mut sim, &st) else { panic!("rise does not begin") };
+        assert!(b.g == RISE && b.t == 0.0 && !d.bed.inside && (sim.player.x, sim.player.z) == b.stand, "rise begins where he comes out, at once");
+        let (b, took) = play(&mut d, &mut sim, &st, |_, _, _| {});
+        assert!(!d.bed.inside && (took - once(RISE).unwrap()).abs() < 2.0 * DT, "rise is its gesture long: {took} s");
+        assert_eq!(sim.player.heading, b.heading);
+    }
 }

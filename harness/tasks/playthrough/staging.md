@@ -204,7 +204,7 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   to the camera), the cut's camera marks in `story/scenes/07-the-approach.txt`, and the sit pose's
   seat (`render/people.rs`). Fixed when: the flames are the wide's size in every shot, none
   floats loose, Abraham is not filmed through the fire and sits in every shot, Ladjo on the bench.
-- [ ] **P68 The follow camera left pitched straight down, or jammed against him, after an act
+- [x] **P68 The follow camera left pitched straight down, or jammed against him, after an act
   and against walls.** Batch `gpu-2026-11-27`: `02-the-green` 0:08-0:11 the `door` act's camera
   is inside his head (half his face cut away, `frames/t00009.jpg`); after it, 0:14-0:56, the
   follow camera stays jammed against his shoulder (`frames/t00030.jpg`), and after the `tether`
@@ -221,3 +221,30 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   (`core/src/story/director/camera.rs`, the follow camera's collision in `core/src/app.rs`).
   Fixed when: after an act the follow camera is back at its height and pitch, and none of these
   frames shows a wall, leaf, awning or the road filling the shot.
+  **Done, 2026-11-28 (02, 08; 04's shot; 06 and 09 left, below).** Three causes. (1) Nothing
+  put play's camera right when an action ended: the action walks and turns him, the follow
+  camera kept the yaw he arrived with, and at the wagon's door that was into the wagon (0.86 m
+  off his shoulder for as long as he stood). (2) His cob's box in the town stayed when the cob
+  was gone: knelt at the cut tether he was beside a horse that was not there, the camera found
+  no room behind him at any height but overhead, and looked straight down on him (lift 1.2).
+  (3) After a cut scene the camera's side was chosen by a ray, not by the camera's own rules (a
+  ball, the fingerposts' arms, the ground, the lift), so by the phone box a side with "room" put
+  it 0.9 m from his head. Now one hand-back (`Director::hand_back`, `Sim::camera_hand_back`;
+  `docs/story/actions.md`, "Handing the picture back"): the follow camera is put to its own
+  framing at once, turned the least to where it has three metres and no lift, by its own rules;
+  after an action the picture is eased over to it in 0.6 s, after a cut scene it cuts. The
+  action's camera stands on a side of him where there is room for it (not in his head at the
+  door). A tethered horse that is away takes its box with it (`animals.rs` `tether_boxes`).
+  The follow camera walking, running and driving is the same to the last digit as before
+  (`app::tests::feel::camera_record`, 22,654 frames against the build before). Tests:
+  `app::tests::handback`, `sim::camera::tests::handed_the_picture_back_the_follow_camera_has_room`,
+  `story::director::tests::after_a_cut_the_games_camera_has_room_behind_him`,
+  `animals::tests::a_tethered_horse_takes_its_box_with_it`.
+  04's road cut opened from inside a bean row's leaves (the row's box stops short of its
+  ends): its first shot is now taken from the gate (`story/scenes/04-the-old-man.txt`;
+  story-04 shot `08-road-road-01-wide-brazier`; the scene's sheet needs looking at again).
+  **Not done:** `09-the-exchange` 6:56 (walking in through the bay the follow camera goes
+  overhead between the door jambs) and `06-market-day` 3:42 (a stall's awning between the
+  camera and him as he walks the market) are the follow camera's own rules while walking, with
+  no hand-back in them: changing those changes how the camera feels everywhere near walls, which
+  is the author's to judge in play.

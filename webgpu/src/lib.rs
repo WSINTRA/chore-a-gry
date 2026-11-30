@@ -4,6 +4,7 @@
 //! (`assets`), materials (`mats`), mirroring the scene (`mirror`) and the sky, light and
 //! post-processing (`sky`).
 #![cfg(target_arch = "wasm32")]
+mod air;
 mod assets;
 mod character;
 mod clusters;
@@ -22,7 +23,7 @@ mod stars;
 mod surfaces;
 mod water;
 
-use bevy::{asset::AssetMetaCheck, light::atmosphere::ScatteringMedium, light::GlobalAmbientLight, post_process::bloom::Bloom, prelude::*};
+use bevy::{asset::AssetMetaCheck, light::GlobalAmbientLight, post_process::bloom::Bloom, prelude::*};
 use chore_core::{app::App as Game, js, meshgen, tex};
 use mirror::NodeTag;
 use std::collections::HashMap;
@@ -368,9 +369,9 @@ fn frame(
     mut commands: Commands,
     mut mats: ResMut<mats::Mats>,
     mut tune: ResMut<sky::Tune>,
-    mut sky: ResMut<sky::Sky>,
+    mut sky: (ResMut<sky::Sky>, ResMut<air::Air>),
     mut ambient: ResMut<GlobalAmbientLight>,
-    mut assets: (ResMut<Assets<Mesh>>, ResMut<Assets<StandardMaterial>>, ResMut<Assets<Image>>, ResMut<Assets<ScatteringMedium>>, ResMut<Assets<mats::Paint>>, ResMut<Assets<bevy::mesh::skinning::SkinnedMeshInverseBindposes>>, ResMut<Assets<mats::MarkedMat>>),
+    mut assets: (ResMut<Assets<Mesh>>, ResMut<Assets<StandardMaterial>>, ResMut<Assets<Image>>, ResMut<Assets<mats::Paint>>, ResMut<Assets<bevy::mesh::skinning::SkinnedMeshInverseBindposes>>, ResMut<Assets<mats::MarkedMat>>),
     mut nodes: Query<(&mut Transform, &mut Visibility), With<NodeTag>>,
     mut camera: Query<(&mut Transform, &mut Projection), (With<Camera3d>, Without<NodeTag>)>,
     mut sun: Query<(Entity, &mut Transform, &mut DirectionalLight), (With<sky::Sun>, Without<Camera3d>, Without<NodeTag>)>,
@@ -381,7 +382,7 @@ fn frame(
     mut fire_tune: ResMut<fire::FireTune>,
 ) {
     let c = &mut *c;
-    let (meshes, materials, images, mediums, paints, binds, marked) = (&mut *assets.0, &mut *assets.1, &mut *assets.2, &mut *assets.3, &mut *assets.4, &mut *assets.5, &mut *assets.6);
+    let (meshes, materials, images, paints, binds, marked) = (&mut *assets.0, &mut *assets.1, &mut *assets.2, &mut *assets.3, &mut *assets.4, &mut *assets.5);
     let Some(game) = c.game.as_mut() else {
         load_step(c, &mut mats, materials, images);
         return;
@@ -430,7 +431,7 @@ fn frame(
     feed.lights.clear();
     feed.lights.extend_from_slice(&game.scene.lights);
     std::mem::swap(&mut feed.sprites, &mut game.scene.sprites);
-    sky::apply(game.hour, game.scene.indoor, &tune, &mut sky, &mats, &mut commands, materials, mediums, &mut ambient, &mut sun, &mut moon, &mut cam_fx);
+    sky::apply(game.hour, game.scene.indoor, &tune, &mut sky.0, &mut sky.1, &mats, &mut commands, materials, &mut ambient, &mut sun, &mut moon, &mut cam_fx);
 }
 
 /// Starts the engine and the loading. Called by the page as soon as the wasm is in; progress is
@@ -449,7 +450,7 @@ pub fn boot() {
                 // nothing is loaded through Bevy's asset server, and it must not go looking for .meta files
                 .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() }),
         )
-        .add_plugins((mats::plugin, surfaces::plugin, fire::plugin, character::plugin, grade::plugin, slabs::plugin, clusters::plugin))
+        .add_plugins((mats::plugin, surfaces::plugin, fire::plugin, character::plugin, grade::plugin, slabs::plugin, clusters::plugin, air::plugin))
         .insert_non_send(Client::default())
         .insert_resource(quality)
         .init_resource::<Feed>()

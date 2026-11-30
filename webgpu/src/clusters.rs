@@ -1,5 +1,5 @@
 //! The light clusters' buffers, which Bevy makes anew every frame: as few as Bevy allows, and
-//! destroyed as soon as the frame that used them is submitted (harness/tasks/performance.md,
+//! destroyed as soon as the frame that used them is submitted (harness/tasks/performance/,
 //! PF19).
 //!
 //! wgpu never calls `destroy` on the web: a buffer Bevy drops is freed only when the browser

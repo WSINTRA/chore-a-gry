@@ -50,7 +50,9 @@ comment. Points are `x,z`.
 Roads need no junction list: wherever two cross, or one ends on another (within 9 m), there is
 a junction, and junctions within 13 m of each other are one. End a road exactly on a point of
 another's list to be sure of it. A stretch under 14 m that leads nowhere is dropped as an
-overshoot. `cargo test roads::` fails with the place if roads cross without meeting, a bend is
+overshoot, and a generated stretch under 40 m that only doubles another between the same two
+junctions, within 6 m of it all the way, is dropped too (`build::split_doubles`: a lane run on
+to the road ahead beside the first yards of the next lane). `cargo test roads::` fails with the place if roads cross without meeting, a bend is
 tighter than its class allows (`Class::min_radius`), a named place has no road, or the network
 is in more than one piece.
 
@@ -150,7 +152,7 @@ table; a word `network.txt` uses that names no kind is an empty site, square to 
 | `station` | built from the end of the nearest `rail` line (`town/station.rs`), not from the site: the track runs on past the line's drawn end to buffer stops 10 m short of the road, a platform along it on the site's side with a canopy, the station building at the road end, running-in boards, lamps, palisade fencing, a ramp off the country end to a boarded foot crossing, and a forecourt off the road; the rest of the site is left as grass, unpaved and walked at ground level (`graph::site_unpaved`) |
 | `amusements` | the guest houses within 70 m of it on the front are arcades and bingo |
 | `pier` | Skelby Pier off the promenade at the place's z (`places/pier.rs`, built with the seafront by `gen_beach`, to its own `PIER_*` numbers and `pier_deck`): a ramp up from the promenade between the gateway's kiosks, a 9 m planked deck 3.2 m over the sands on cast-iron legs, a landing with the tea room and a kiosk, the neck's lamps, seats and life rings, the head with the pavilion of amusements and the anglers' end; closed all round, stood on as the floor there by everyone and everything (`footing`'s `PIER` and `SEAFRONT`); its railings and seats east of the tile are kept by the tile of the sands; a stand-in in `place_far` |
-| `spire` | the Millennium Spire on the promenade (`places/spire.rs`): a white tower with a stair winding four times round its core to an open look-out 20 m up, coloured steel skirts under the stair's edge, a café in its foot and the council's boards; the stair is climbed by the player (`footing`'s `STAIRS` from `spire::level_under`; kept on it by `spire::keep`, which the spire's tile holds in `Cell::keeps`); no hedge round it; a stand-in in `place_far` |
+| `spire` | the Vertical Pier on the promenade (the kind, the file and their functions keep its first name, `spire`) (`places/spire.rs`): a white tower with a stair winding four times round its core to an open look-out 20 m up, coloured steel skirts under the stair's edge, a café in its foot and the council's boards; the stair is climbed by the player (`footing`'s `STAIRS` from `spire::level_under`; kept on it by `spire::keep`, which its tile holds in `Cell::keeps`); no hedge round it; a stand-in in `place_far` |
 | `harbour` | the Coble Landing: cobles drawn up on the quay with their pots |
 | `viaduct` | a name on its deck; the viaduct is the `viaduct` line's (see "Bridges") |
 | `mast` `trig` `enginehouse` | on the point |
@@ -163,7 +165,7 @@ table; a word `network.txt` uses that names no kind is an empty site, square to 
 | `gate` | gateposts: moved onto the nearest road's centre line (a lane, where it leaves a bigger road), two stone pillars either side of it with a few yards of dry-stone wall off each; its face looks along the lane, away from the road |
 | `phonebox` | a red kiosk (the `PhoneBox` prop), lit after dark by its own ceiling lamp and a spill of light from the door (its panes are real glass, their own surface: `assets/MAPS.md` "Glass"): moved to the back of the pavement of the nearest road that traffic uses, its door to the road |
 | `door` | a name on somebody's front door: moved onto the front door of the nearest council house (`Semi`, `Row` plots), its face to the road; nothing is built (`place` stands you on the pavement looking at it) |
-| `newbuild` | a volume builder's estate going up on its `newbuild` area (`places/newbuild.rs`): a name on the area, as the fair is; its roads are the network's `unadopted` estate roads, off the street by a bell-mouth. For now the area's bare ground and the roads only; the houses at every stage, the hoarding, compound and plant are to come (`harness/tasks/building-site.md`). Duck Pond Meadow, Harker Properties', on Whinney Ings inside Garth Road's curve: `place duck pond` stands you on Meadow Way inside the gate |
+| `newbuild` | a volume builder's estate going up on its `newbuild` area (`places/newbuild.rs`): a name on the area, as the fair is; its roads are the network's `unadopted` estate roads, off the street by a bell-mouth. For now the area's bare ground and the roads only; the houses at every stage, the hoarding, compound and plant are to come (`harness/tasks/building-site/`). Duck Pond Meadow, Harker Properties', on Whinney Ings inside Garth Road's curve: `place duck pond` stands you on Meadow Way inside the gate |
 | `docks` | Mallone's warehouse and the docks round it on the staithe (`map/src/docks.rs`, `town/docks.rs`): the point is the middle of the warehouse's floor, which is square to the map with its loading bays to the south; the whole of it must stand inside one 80 m tile (a test checks), and the harbour basin's edge must run 37 m south of the point |
 
 Work is posted (a noticeboard, a blue `W` on the map) at every `postoffice`, `pub`, `chippy`,
@@ -197,6 +199,43 @@ the greens (`crowd::spots`).
   roads lay (`Ground::sink`, `road_at`, a junction's surface `Fan`). Test
   `the_ground_never_comes_up_through_a_carriageway`; `harness/roads-picture.sh` draws
   junctions as laid, with any ground through them in red (`junction-*.png`, `JUNCTIONS=x,z;..`).
+- **Where roads meet** (`roads/ground.rs`, `roads/ground/meet.rs`): each road has a long
+  profile of its own (the land along it, smoothed, more for faster roads; pinned to one height
+  at each junction, `node_y`, which the most important road through decides; a roundabout and
+  a turning head are level). Every strip is level across, so two roads drawn over each other
+  must be at one height or there is a step between them. Three rules keep them so
+  (`meet::settle`), the roads taken most important first (`Class::rank`, a drawn road before
+  a generated one):
+  - *The lesser road gives way.* Wherever its carriageway lies over what a more important
+    road lays, or its pavements over that road's carriageway (two that leave a junction at a
+    narrow angle, a slip road off the bypass, a track along a main road), it takes that
+    road's height there. The same inside the junction the two meet at: a side road leaves a
+    main road from a landing at the main road's level out to the back of its pavement, and
+    two roads of a rank that leave within 60 degrees of each other go out together.
+  - *Back to its own line gently.* Beyond, it eases back to its own profile over 16 m or
+    more, never more than 6% steeper than its own line (`EASE_GRADE`); a short road between
+    two such places shares the distance out.
+  - *A junction is drawn straight from its middle to each road's end*, so its middle
+    (`node_mid`, `meet::mid_y`) is the mean of the ends of its most important roads only (the
+    through road keeps its line, with no hump where a side road leaves steeply), a road that
+    is not cut back from the junction (the bypass where a slip road leaves it nearly straight
+    on) fixes the middle at its own height, and a road with a lesser one leaving alongside
+    it runs straight on as far as that one's end reaches. Round a corner the kerb goes from
+    the one road's end height to the next's by its length (`ground::kerb_ys`). A street is
+    level with its turning head as far as its own strips stop (`ground::ends`, `head_cut`).
+  Not across a bridge or a viaduct: there the roads do not meet (`bridge`, `viaduct` in
+  `network.txt`; a road within 10 m of a deck's span is left to its own profile). Tests:
+  `town::graph::wheels::roads_that_lie_over_each_other_are_at_one_height` (every pair of
+  roads whose strips overlap, within 10 cm, and no corner kerb steeper than 1 in 3),
+  `wheels_stand_on_the_roads_as_they_are_drawn` (no step of 10 cm in half a metre anywhere a
+  vehicle can be, and no lip), and in the simulation `sim::lip_tests` (a car driven over each
+  of the 37 places that had a lip or two roads laid apart). What is left, known and small: two
+  roads that leave a junction side by side are each drawn straight from its middle, each
+  sloping along its own line, so where both cover the same ground they part by up to 8 cm
+  across the wider one (the bypass's slip roads); the ground is 10 to 15 cm under the road at
+  a sliver by the kerb at the roundabouts' mouths (`EDGE_MAX`). To look at a place: `AT="x,z" cargo test -p chore_map --release junctions_near --
+  --ignored --nocapture` prints the junctions there with each road's trim and heights;
+  `laid_at` everything laid over the point.
 - **What stands on it** (`map/src/footing.rs`): one question, `footing::at(x, z, who, hint)`,
   answered with the height, the kind of surface (`Kind`: carriageway, pavement, verge, a site's
   paving or raised surface, the promenade, the sands, the pier, a bridge's deck, a stair, a solid
@@ -206,38 +245,58 @@ the greens (`crowd::spots`).
 
   | `Asker` | who | stands on, the topmost first |
   | --- | --- | --- |
-  | `Walker`, `Camera` | a townsperson, an animal or a thing put down where the simulation has it; the camera | the land (a walker said to be on the upper level, `Hint::on`: a bridge's deck, the player beside the vehicle he gets out of up there) |
-  | `Feet` | whoever is drawn, what people push or drop | the Front as drawn (promenade, sands, pier); the roads' tops (`town::graph::road_top`); a site's paving and raised surfaces (`roads::sites`); the land |
-  | `Body` | a ragdoll, the player set down (`tp`) | a turn of the spire's stair if set down from a height; the pier's deck; the land |
-  | `Climber(&World)` | the player on foot | the tops of solid boxes he can reach (`World::top_under`: a wall, a roof, the station's platform); the spire's stair; a bridge's deck; the pier's deck; the land |
-  | `Wheel` | a vehicle | the deck of the bridge it is up on (`Hint::on`, `Hint::was`); the carriageway as drawn with every kerb pressed flat (`town::graph::wheel_top`), never under the floor; the pier's deck; the land |
-  | `Parked` | the tyre of a car left at the kerb | the roads' tops as drawn, kerbs and all; the land |
+  | `Walker` | a townsperson, an animal, a ragdoll or a thing put down where the simulation has it, the player set down (`tp`); the camera | a turn of the Vertical Pier's stair under one at a known height (`Hint::reach`, `Hint::at`); a bridge's deck for one said to be on the upper level (`Hint::on`: the player beside the vehicle he gets out of up there); the pier's deck; the land |
+  | `Feet` | whoever is drawn (people's feet, a horse's hooves, a dog, a ewe), what people push or drop | a bridge's deck for one said to be on the upper level (`Hint::on`: the cob of a trap up there); the pier's deck; the Front as drawn (promenade, sands); the roads' tops (`town::graph::road_top`); a site's paving and raised surfaces (`roads::sites`); the land |
+  | `Climber(&World)` | the player on foot | the tops of solid boxes he can reach (`World::top_under`: a wall, a roof, the station's platform); the Vertical Pier's stair; a bridge's deck; the pier's deck; the land |
+  | `Wheel` | a vehicle's wheel, driven or left where it stands | the deck of the bridge it is up on (`Hint::on`, `Hint::was`); the pier's deck; the roads' tops as drawn, kerbs and all (`town::graph::wheel_top`: the carriageway's level, never under the land, and the kerb on it); the land |
 
-  Each surface is a provider (`TOPS`, `STAIRS`, `DECKS`, `SEAFRONT`, `ROADS`, `SITES`, `PIER`,
-  `LAND`), which either covers what is under it (`Lay::On`) or lies over it and is stood on
-  where it is the higher (`Lay::Over`). A new thing to stand on (a bandstand, a jetty) is one
+  Each surface is a provider (`TOPS`, `STAIRS`, `DECKS`, `PIER`, `UNDER`, `SEAFRONT`, `ROADS`,
+  `SITES`, `LAND`), which either covers what is under it (`Lay::On`) or lies over it and is stood on
+  where it is the higher (`Lay::Over`). The pier's deck is everyone's who is inside its railings
+  (people are simulated on it, where they are drawn: they were on the sands 3.2 m under it; test
+  `people_on_the_pier_are_on_its_deck`), but for whoever is known to have been well under it
+  (`Hint::at`, `Hint::was`, `Hint::reach`: 1.5 m or more, where the sands lie that far under
+  it), who stays on the sands, as a vehicle under a bridge stays on the road below. A new thing to stand on (a bandstand, a jetty) is one
   more provider, put in the stacks of whoever may stand on it: its kind's file hands the
   footing what it lays, as `places/pier.rs` and `places/spire.rs` do; no caller changes.
   `footing` is over the town's builders and `world`, and neither asks it anything (`world` no
-  longer reaches up into `town`: what is solid but no box, the spire's stair, is a `Keep` its
+  longer reaches up into `town`: what is solid but no box, the Vertical Pier's stair, is a `Keep` its
   tile holds). The answers for feet and for wheels at ground level are kept for the last few
-  thousand points asked. People are drawn on the tops the roads lay and vehicles on the
-  carriageway as it is drawn, not on the ground, which lies a skin under the roads and, let
-  down, as much as 0.6 m under them. A vehicle is never more than `WHEELS_OFF` (0.3 m) from
-  where the ground was graded (`ground::graded`): where two roads are laid one over the other
-  far apart (the bypass's slip roads, the lanes beside South Road) that keeps it on a smooth
-  way between them. On foot on a bridge the player stands on its deck (he was dropped through
-  it to the road below: test `he_gets_out_on_a_bridge_and_stands_on_its_deck`). A vehicle's own
-  footing, at its middle on its level, is `Car::footing`.
+  thousand points asked. People and animals are drawn on the tops the roads lay and vehicles on
+  the carriageway as it is drawn, not on the ground, which lies a skin under the roads and, let
+  down, as much as 0.6 m under them (a trap's wheels as any vehicle's and its cob's hooves as
+  anyone's feet, on the level the trap is on: they were drawn on the land, 4 cm into the road
+  and a kerb's height into a pavement, and under a bridge the trap was on; tests
+  `a_trap_stands_on_the_road_as_it_is_drawn`, `the_cob_stands_on_the_road_as_it_is_drawn`). A vehicle stands on exactly what is drawn: the roads
+  that lie over each other are laid at one height ("Where roads meet", above), so there is no
+  step in a carriageway to carry it across. On foot on a bridge the player stands on its deck (he was dropped through
+  it to the road below: test `he_gets_out_on_a_bridge_and_stands_on_its_deck`).
+  A wheel's answer has two parts: the level of the carriageway (`Footing::road`), carried on
+  under a pavement, a kerbed verge or a reservation at the level of the carriageway beside it,
+  and the kerb drawn on that (`Footing::kerb`); `y` is the two together, the top as drawn, and
+  `Footing::normal` the slope of the first alone (a kerb is a step under one wheel, not a slope
+  under the vehicle). A vehicle, driven or left at the kerb, stands by one rule
+  (`render::car_frame`): on the road's plane under its middle (`Car::footing`), lifted and
+  tipped by the kerbs under its four tyres (`sim::parking::kerb_lift`, `Car::lift`; its height
+  is `Car::y`). So one left two wheels up on the flags does not move when somebody starts it
+  (a parked tyre was an asker of its own, on the kerbs a driven wheel pressed flat: the car
+  dropped a kerb's height into the paving as it woke), a car driven up a kerb rides up it wheel
+  by wheel, and with every tyre on the carriageway it stands exactly as it did. A car left on
+  the pier rests on its deck (a hatchback goes between the gateway's bollards). Tests
+  `a_kerb_car_does_not_move_when_it_is_started`, `kerb_wheels_stand_on_what_is_under_them`,
+  `a_car_left_on_the_pier_rests_on_its_deck`.
   Tests: `footing::tests::every_asker_stands_where_the_surfaces_put_him` (every asker, sampled
-  over every tile the roads reach and closely on the pier, the spire, the bridges and the
+  over every tile the roads reach and closely on Skelby Pier, the Vertical Pier, the bridges and the
   raised sites, against each answer written out the long way; `..._densely` a metre apart,
-  ignored, some minutes; `what_a_footing_costs`, ignored, the cost of a query and of a frame's
+  ignored, some minutes; `the_whole_map_against_another_commit`, ignored: every asker's answers at
+  8.5 million points written out (`FOOTING_DUMP`) or held bit for bit to another commit's
+  (`FOOTING_BASE`) but where `meant` says they were meant to change;
+  `what_a_footing_costs`, ignored, the cost of a query and of a frame's
   worth; `how_the_askers_differ`, ignored, prints where two askers stand at different heights); and the surfaces against what is drawn: `feet_stand_on_the_roads_as_they_are_drawn`
   (feet and wheels, against the triangles drawn), `wheels_stand_on_the_roads_as_they_are_drawn`
   (every road driven along both ways on five lines every half metre, over every level
-  crossing, bridge, viaduct and culvert: no step, no lean, the height drawn; it lists the places
-  where two roads lie far apart), `every_raised_surface_a_site_lays_is_stood_on`,
+  crossing, bridge, viaduct and culvert: no step, no lip, no lean, the height drawn),
+  `roads_that_lie_over_each_other_are_at_one_height`, `every_raised_surface_a_site_lays_is_stood_on`,
   `the_pier_deck_is_stood_on_where_it_is_drawn`,
   `the_spire_is_climbed_tread_by_tread_to_its_look_out`, `the_spires_tile_keeps_it`.
 - **Tiles** (`town/graph.rs`): 80 m tiles are the unit of streaming, but only as buckets. A
@@ -296,7 +355,13 @@ along the same line for as long as the embankment stands over the ground in fron
 (`graph::bridges`); the abutments and wing walls are solid. A vehicle carries a
 level (`Car::upper`, `footing::Level`): on a deck it stays on whichever level it came in on, at
 the deck's height (`footing`'s `DECKS`) and kept between the parapets (`ground::deck_keep`), and
-vehicles on different levels pass through each other. The deck is under a vehicle over the
+vehicles on different levels pass through each other. Nothing up on a deck is a solid box
+(a box has a top and no underside, and would stand in the road below: the bypass's
+reservation beam is not solid over a span, `town/furniture.rs`). Whoever is on foot up on the
+deck is kept out of its parapets all the same, as they are drawn
+(`graph::bridges::parapet_keep`, a `world::Keep` of the deck's tile, which goes by the height of
+his feet: he ran through them and dropped to the road). A jump that clears their height clears
+them, as it does a wall's. The deck is under a vehicle over the
 whole of the way kept clear below it and 8 m of embankment either end, measured square to
 that way and not along the deck's own road (`Deck::carries`): the bypass crosses the Skelby
 and Moors Line at 36 degrees, and the corners of its deck, left out, dropped a car in the
@@ -311,6 +376,14 @@ road (Skel Beck under the Coast Road into the harbour); the road's deck is groun
 it (`ground::span_y`), with a stone slab under it, a parapet with a coping each side outside the
 pavements (solid) and an abutment into the bank at each end.
 
+A solid box belongs to the tile its middle is in (`graph::keep_own`), and a bridge is built by
+the tile its crossing is in: so each tile also works out the bridges, small bridges and viaducts
+of the eight tiles round it and keeps what of their parapets, abutments and wing walls stands in
+it (they were nobody's: the parapet of a small bridge by a tile's edge was solid on one side of
+the road only, at five of the becks' bridges, and he walked off the other into the beck). Test
+`graph::bridges::tests::nobody_walks_through_a_parapet`: every 2 m along every parapet of every
+bridge, viaduct and small bridge, walked at square for 20 m.
+
 A `viaduct` line makes the stretch of road between its two ends a long deck (`Deck::viaduct`):
 level from the land at one end to the land at the other, the road eased onto it over 50 m
 either side, and the ground under it left as it lies. Its deck is ground to everyone on it:
@@ -320,8 +393,20 @@ and a car on it is on the upper level (`car_upper`); the terrain is drawn from t
 (`ground::land`). The tile builds it on brick arches about 17 m apart (`graph::viaducts`):
 piers on footings in the land, the arches' undersides, spandrel walls up to a parapet each
 side with a stone coping and a string course, sodium lamps on its pavements, and the piers and
-parapets solid; where the land comes up under a span it is filled. Nothing generated meets its
-road on the span or passes under it. Skelby Viaduct (`viaduct -1320,-735 -1340,-1030`) carries
+parapets solid (each bay's parapet in four lengths end to end along the road's edge: one box to
+a bay left a gap at the pier on the outside of a bend, 0.8 m wide where Viaduct Road turns, and
+he walked through the parapet there); where the land comes up under a span it is filled. Nothing generated meets its
+road on the span or passes under it. On foot he walks under its open arches all the same: the
+deck is the ground only to whoever is up on it, and whoever is known to be under it (by the
+height of his feet, `Hint::at`, `Hint::reach`) is on the land there (`footing`'s `UNDER`); the
+boxes that stand up on the deck, its parapets and lamps, have a top and no underside, and are
+over the head of whoever is `world::HEADROOM` (2.25 m) and more under the deck
+(`World::collide_circle_at`: they were walls across every arch from the land up); the piers and
+the bays the land fills stop him as they should. Tests
+`graph::bridges::tests::he_walks_under_the_viaducts_arches` (every open bay walked under, every
+filled one and every small bridge over a beck keeps him out), `he_runs_under_the_viaduct`.
+Nobody walks under a small bridge over a beck: its parapets keep him out, as before, and the
+land under it is not the channel's bed carried through (a metre's step at the Coast Road's). Skelby Viaduct (`viaduct -1320,-735 -1340,-1030`) carries
 Viaduct Road on the trackbed of the closed line north of Skelby Station over Skel Beck at about
 13 m, from Moor Road (where the level crossing was) to the hillside, where it turns west along
 the hill to Raven Howe Road; the town lies below it to the east and the moor rises behind it to

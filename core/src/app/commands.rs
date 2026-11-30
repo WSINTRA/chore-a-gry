@@ -477,7 +477,7 @@ fn tp(s: &mut Sim, a: &[f32]) {
     s.player.z = a[1];
     // (on what is there to stand on at ground level, the pier's deck; given a height, on the
     // highest level under it there: a tread of the spire's stair, its look-out)
-    s.player.y = footing::at(a[0], a[1], Asker::Body, a.get(3).map_or(Hint::NONE, |y| Hint::reach(*y))).y;
+    s.player.y = footing::at(a[0], a[1], Asker::Walker, a.get(3).map_or(Hint::NONE, |y| Hint::reach(*y))).y;
     s.player.vy = 0.0;
     s.player.car = None;
     s.player.rag = None;

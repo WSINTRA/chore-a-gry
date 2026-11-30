@@ -8,12 +8,16 @@ canvas:not(#map):not(#perfg) { position:fixed !important; inset:0; width:100vw !
 #heat i.on { background:linear-gradient(135deg,var(--gold),var(--pink)); border-color:#fff; box-shadow:0 0 12px var(--pink); }
 #heat.cool i.on { animation:blink .5s steps(2) infinite; }
 @keyframes blink { 50% { opacity:.25; } }
-/* the calendar of the week before the fair: a line in a pocket diary, plain, under the money */
-#day { display:none; margin-top:4px; font:italic 600 15px/1.2 Georgia,"Times New Roman",serif; color:#f4ecd6; letter-spacing:.3px; text-shadow:0 1px 3px rgba(0,0,0,.85); }
+/* the calendar of the week before the fair, his watch and the days' hint: lines in a pocket diary,
+   plain, under the money, on a dark plate like the job panel's (mirrored: the gold edge on the
+   right), so that they read against a pale midday sky as well as at night */
+#diary { display:table; margin:6px 0 4px auto; padding:5px 12px 7px; background:rgba(13,16,32,.72); border-right:4px solid var(--gold); border-radius:10px 4px 4px 10px; text-shadow:none; }
+#diary:not(:has(#day.on)):has(#clock:empty):has(#dayhint:empty) { display:none; }
+#day { display:none; margin-top:2px; font:italic 600 15px/1.2 Georgia,"Times New Roman",serif; color:#f4ecd6; letter-spacing:.3px; }
 #day.on { display:block; }
-#clock { margin-top:2px; font:600 15px/1.2 Georgia,"Times New Roman",serif; font-variant-numeric:tabular-nums; color:#f4ecd6; letter-spacing:1px; text-shadow:0 1px 3px rgba(0,0,0,.85); }
+#clock { margin-top:2px; font:600 17px/1.2 Georgia,"Times New Roman",serif; font-variant-numeric:tabular-nums; color:#fff; letter-spacing:1px; }
 #clock:empty, #dayhint:empty { display:none; }
-#dayhint { margin-top:2px; font:italic 13px/1.25 Georgia,"Times New Roman",serif; color:#ffd98a; text-shadow:0 1px 3px rgba(0,0,0,.85); max-width:260px; margin-left:auto; }
+#dayhint { margin-top:2px; font:italic 13px/1.25 Georgia,"Times New Roman",serif; color:#ffd98a; max-width:260px; margin-left:auto; }
 #cash { font-size:34px; font-weight:800; font-style:italic; color:#8dffb0; letter-spacing:.5px; }
 #weapon { font-size:20px; font-weight:700; margin-top:2px; }
 #weapon b { color:var(--gold); }
@@ -150,6 +154,11 @@ canvas:not(#map):not(#perfg) { position:fixed !important; inset:0; width:100vw !
 #sbook li b, #book li b { color:var(--gold); font-size:18px; margin-right:6px; }
 #sbook li.heard, #book li.heard { opacity:.55; }
 #hud.cine #job, #hud.cine #mark, #hud.cine #prompt, #hud.cine #cross, #hud.cine #bl, #hud.cine #tr, #hud.cine #br, #hud.cine #radio, #hud.cine #work, #hud.cine #toast, #hud.cine #banner, #hud.cine #big { visibility:hidden; }
+/* under the pause menu: the panels that come and go, the story's words and the crosshair are not
+   drawn through it (the corner blocks, the letterbox and a fade stay); no F prompt while the
+   story has the floor; no work board under a fade (main.js: menuUp, drawStory) */
+body.menu-up :is(#job, #work, #prompt, #toast, #banner, #mark, #search, #cross, #sobj, #sub, #choices, #shint, #labels, #sbook, #stitle, #spaper) { visibility:hidden !important; }
+#hud.told #prompt, #hud.faded #prompt, #hud.faded #work { visibility:hidden; }
 /* where the panels that come and go sit is measured every frame (main.js layoutHud); on a small
    screen the corner blocks are smaller to leave the middle room */
 @media (max-width:640px), (max-height:480px) {
