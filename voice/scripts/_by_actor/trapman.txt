@@ -1,25 +1,25 @@
 VOICE: trapman (parts: The man on the trap)
 Made by the story pipeline. Do not edit.
-3 takes, 0 recorded.
+3 takes, 3 recorded.
 
 take     ride-along.g1-trapman
 scene    ride-along "Getting up beside them"
 speaker  The man on the trap (trapman)
 line     Now then, Ladjo. Shove up, there's room. I'm going my road, mind, not yours.
 note     a horseman of the town, sixties; already shifting along the seat
-file     voice/takes/ride-along.g1-trapman.wav  (not recorded yet)
+file     voice/takes/ride-along.g1-trapman.opus  (recorded)
 
 take     ride-along.g2-trapman
 scene    ride-along "Getting up beside them"
 speaker  The man on the trap (trapman)
 line     Get yourself up. She doesn't mind two, this one, as long as nobody touches the reins.
 note     dry; proud of his mare
-file     voice/takes/ride-along.g2-trapman.wav  (not recorded yet)
+file     voice/takes/ride-along.g2-trapman.opus  (recorded)
 
 take     ride-along.g3-trapman
 scene    ride-along "Getting up beside them"
 speaker  The man on the trap (trapman)
 line     Ladjo! Out and walking already? Hop up, man, before she sets off without you.
 note     pleased to see him; the cob shifting her feet
-file     voice/takes/ride-along.g3-trapman.wav  (not recorded yet)
+file     voice/takes/ride-along.g3-trapman.opus  (recorded)
 

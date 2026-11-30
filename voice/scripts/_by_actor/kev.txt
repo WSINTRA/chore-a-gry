@@ -1,32 +1,32 @@
 VOICE: kev (parts: Little Kev)
 Made by the story pipeline. Do not edit.
-4 takes, 0 recorded.
+4 takes, 4 recorded.
 
 take     scramblers.heckle-kev
 scene    scramblers "The lads on the recs"
 speaker  Little Kev (kev)
 line     Ladjo! Watch this! Watch! Are you watching?
 note     fourteen, the youngest, in a shell suit two sizes too big; about to try a wheelie
-file     voice/takes/scramblers.heckle-kev.wav  (not recorded yet)
+file     voice/takes/scramblers.heckle-kev.opus  (recorded)
 
 take     scramblers.gizza-kev
 scene    scramblers "The lads on the recs"
 speaker  Little Kev (kev)
 line     Gizza go! I'll give you a go on mine after. Honest.
 note     eager, meaning it
-file     voice/takes/scramblers.gizza-kev.wav  (not recorded yet)
+file     voice/takes/scramblers.gizza-kev.opus  (recorded)
 
 take     scramblers.angry-kev
 scene    scramblers "The lads on the recs"
 speaker  Little Kev (kev)
 line     I'm telling our Shaun about you!
 note     near tears, furious
-file     voice/takes/scramblers.angry-kev.wav  (not recorded yet)
+file     voice/takes/scramblers.angry-kev.opus  (recorded)
 
 take     scramblers.nicked-kev
 scene    scramblers "The lads on the recs"
 speaker  Little Kev (kev)
 line     That's mine! I saved up for that off me paper round!
 note     outraged, running after it
-file     voice/takes/scramblers.nicked-kev.wav  (not recorded yet)
+file     voice/takes/scramblers.nicked-kev.opus  (recorded)
 
