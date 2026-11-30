@@ -50,8 +50,8 @@ const TROLLEY_WHEELS: f32 = TROLLEY_AT[2] - 0.6;
 /// stands above or below what she stands on (`footing`'s `Asker::Feet`; a kerb's height or so at most).
 fn under(h: &Human, x: f32, z: f32) -> f32 {
     let (s, c) = h.heading.sin_cos();
-    let feet = h.y.max(footing::at(h.x, h.z, Asker::Feet, Hint::NONE).y);
-    (footing::at(h.x + x * c + z * s, h.z - x * s + z * c, Asker::Feet, Hint::NONE).y - feet).clamp(-0.2, 0.2)
+    let feet = h.y.max(footing::at(h.x, h.z, Asker::Feet, Hint::at(h.y)).y);
+    (footing::at(h.x + x * c + z * s, h.z - x * s + z * c, Asker::Feet, Hint::at(h.y)).y - feet).clamp(-0.2, 0.2)
 }
 
 /// How near he must come for the busker to give him a nod, metres, and how long before he nods

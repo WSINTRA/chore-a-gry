@@ -59,8 +59,10 @@ const POP: f32 = 0.1;
 
 /// A car is driven along the left-hand lane of every road within 25 m of each of those places,
 /// each way, from `RUN` before the place to `RUN` beyond it (or the road's ends), by the
-/// throttle and held to its lane by its heading. Step by step the height it stands at
-/// (`Car::footing`) never jumps: no lip, no drop from one road onto the other. And it gets to
+/// throttle and held to its lane by its heading. Step by step the height it stands at never
+/// jumps, neither what is under its middle (`Car::footing`) nor the height it is drawn at, on
+/// the kerbs under its four tyres (`Car::y`): no lip, no drop from one road onto the other, no
+/// kerb in the carriageway. And it gets to
 /// the end of every run (on Langrigg Road under the bypass it was stopped dead by the beam of
 /// the reservation up on the bridge, a solid box with no underside).
 #[test]
@@ -112,6 +114,7 @@ fn a_car_goes_over_every_former_lip_without_a_pop() {
                 c.upper = footing::at(p0[0], p0[1], Asker::Wheel, Hint::on(Level::Upper)).level == Level::Upper;
                 s.player.car = Some(id);
                 let (mut was, mut climbed): (Option<f32>, Option<f32>) = (None, None);
+                let (mut drawn_was, mut drawn_climbed): (Option<f32>, Option<f32>) = (None, None);
                 let mut got = false;
                 for _ in 0..120 * 40 {
                     let Some(c) = s.cars.iter_mut().find(|c| c.id == id) else { break };
@@ -135,6 +138,16 @@ fn a_car_goes_over_every_former_lip_without_a_pop() {
                         climbed = Some(up);
                     }
                     was = Some(y);
+                    // (and as it is drawn, lifted by whatever kerb is under a tyre)
+                    let drawn = c.y();
+                    if let Some(w) = drawn_was {
+                        let up = drawn - w;
+                        if let Some(before) = drawn_climbed {
+                            assert!((up - before).abs() < POP, "on {} ({:?}) at ({:.1}, {:.1}), {} from ({px}, {pz}): the car as it is drawn went {:+.2} m in a step after {:+.2} in the one before (a kerb under a tyre: its lift {:?})", n.name(e), ed.class, c.x, c.z, if fwd { "forwards" } else { "back" }, up, before, c.lift());
+                        }
+                        drawn_climbed = Some(up);
+                    }
+                    drawn_was = Some(drawn);
                     s.cars.retain(|c| c.id == id);
                     s.humans.clear();
                     s.props.clear();

@@ -378,7 +378,7 @@ impl Sim {
         self.player.board = None;
         self.player.x = x;
         self.player.z = z;
-        self.player.y = footing::at(x, z, Asker::Body, Hint::NONE).y;
+        self.player.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
         self.player.heading = h;
         self.cam.yaw = h + std::f32::consts::PI;
         self.world.ensure(x, z, 10_000);
@@ -645,11 +645,11 @@ impl Sim {
             let c = &self.cars[i];
             let vl = (-c.vx * c.h.cos() + c.vz * c.h.sin()).abs();
             let braking = if c.hb && c.speed() > 6.0 { 0.7 } else { 0.0 };
-            self.skid = if c.is_trap() || (c.is_moto() && c.soft) { 0.0 } else { ((vl - 2.5) / 8.0).clamp(0.0, 1.0).max(braking) * if c.x > BEACH0 && footing::at(c.x, c.z, Asker::Body, Hint::NONE).kind != footing::Kind::Pier { 0.3 } else { 1.0 } };
+            self.skid = if c.is_trap() || (c.is_moto() && c.soft) { 0.0 } else { ((vl - 2.5) / 8.0).clamp(0.0, 1.0).max(braking) * if c.x > BEACH0 && footing::at(c.x, c.z, Asker::Walker, Hint::NONE).kind != footing::Kind::Pier { 0.3 } else { 1.0 } };
             let p = &mut self.player;
             p.x = c.x;
             p.z = c.z;
-            p.y = c.footing().y;
+            p.y = c.y();
             p.vx = c.vx;
             p.vz = c.vz;
             p.heading = c.h;
@@ -660,14 +660,14 @@ impl Sim {
     /// The ragdolls, his and theirs, and the townspeople and police.
     fn step_people(&mut self, dt: f32) {
         self.scream_cd -= dt;
-        let snaps: Vec<CarSnap> = self.cars.iter().map(|c| CarSnap { x: c.x, z: c.z, sh: c.h.sin(), ch: c.h.cos(), off: c.off, rad: c.rad, vx: c.vx, vz: c.vz, top: c.footing().y + 0.34 + c.kind.spec().h + 0.5 }).collect();
+        let snaps: Vec<CarSnap> = self.cars.iter().map(|c| CarSnap { x: c.x, z: c.z, sh: c.h.sin(), ch: c.h.cos(), off: c.off, rad: c.rad, vx: c.vx, vz: c.vz, top: c.y() + 0.34 + c.kind.spec().h + 0.5 }).collect();
         if let Some(mut rd) = self.player.rag.take() {
             rd.step(&self.world, &snaps, dt);
             let hp = rd.hips();
             let p = &mut self.player;
             p.x = hp.x;
             p.z = hp.z;
-            p.y = footing::at(hp.x, hp.z, Asker::Body, Hint::NONE).y;
+            p.y = footing::at(hp.x, hp.z, Asker::Walker, Hint::NONE).y;
             p.vx = 0.0;
             p.vz = 0.0;
             p.kx = 0.0;
@@ -696,7 +696,7 @@ impl Sim {
                 let hp = rd.hips();
                 h.x = hp.x;
                 h.z = hp.z;
-                h.y = footing::at(hp.x, hp.z, Asker::Body, Hint::NONE).y;
+                h.y = footing::at(hp.x, hp.z, Asker::Walker, Hint::NONE).y;
                 h.kx = 0.0;
                 h.kz = 0.0;
                 h.vy = 0.0;

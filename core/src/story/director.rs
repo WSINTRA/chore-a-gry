@@ -785,7 +785,7 @@ impl Director {
             Effect::Board(v) => {
                 if let Some(i) = self.vehicle(v).and_then(|vid| sim.car_index(vid)) {
                     let c = &sim.cars[i];
-                    let (id, x, z, h, y) = (c.id, c.x, c.z, c.h, c.footing().y);
+                    let (id, x, z, h, y) = (c.id, c.x, c.z, c.h, c.y());
                     let p = &mut sim.player;
                     p.car = Some(id);
                     p.board = None;

@@ -7,7 +7,7 @@ use crate::footing::{self, Asker, Hint};
 
 /// The floor a body lies on at a point.
 fn floor(x: f32, z: f32) -> f32 {
-    footing::at(x, z, Asker::Body, Hint::NONE).y
+    footing::at(x, z, Asker::Walker, Hint::NONE).y
 }
 
 const DT: f32 = 1.0 / 60.0;

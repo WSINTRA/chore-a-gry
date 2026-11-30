@@ -178,6 +178,18 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
             scratch.p = Parts::default();
         }
     }
+    // (and the bridges and viaducts of the tiles round this one: a parapet, an abutment or a
+    // wing wall whose middle is over the edge, in this tile, is this tile's to keep. It was
+    // nobody's: the parapet of a small bridge by a tile's edge was solid on one side of the
+    // road only, and he walked off the other into the beck)
+    layers::reach(&scratch, Layer::Structures);
+    for (dx, dz) in [(-1.0f32, -1.0f32), (0.0, -1.0), (1.0, -1.0), (-1.0, 0.0), (1.0, 0.0), (-1.0, 1.0), (0.0, 1.0), (1.0, 1.0)] {
+        let (nx, nz) = (x0 + dx * CELL, z0 + dz * CELL);
+        bridges(&mut scratch, n, gr, nx, nz);
+        beck_bridges(&mut scratch, n, gr, nx, nz);
+        viaducts(&mut scratch, n, gr, nx, nz);
+        scratch.p = Parts::default();
+    }
     layers::raw(true, &scratch.c);
     keep_own(&mut scratch.c, x0, z0);
     g.c.colliders.append(&mut scratch.c.colliders);
@@ -191,10 +203,15 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
 // What the far map, the wheels and the page ask
 // ---------------------------------------------------------------------------------------------
 
-/// What a vehicle stands on where the roads lay something (`footing`'s `ROADS`, for a wheel): the carriageway
-/// as the tile draws it (`road_top`'s own strips and junctions), and across a pavement, a
-/// kerbed verge or a central reservation the level of the carriageway beside it (a vehicle has
-/// never climbed a kerb: its wheels go on at the road's level, into the paving). The ground is
+/// What a vehicle stands on where the roads lay something (`footing`'s `ROADS`, for a wheel), in
+/// two parts: the level of the carriageway there, as the tile draws it (`road_top`'s own strips
+/// and junctions), carried on across a pavement, a kerbed verge or a central reservation at the
+/// level of the carriageway beside it; and the kerb, how far what is drawn there stands over
+/// that level (a pavement's or a kerbed verge's height over the road, nothing on the
+/// carriageway: within a road's carriageway a wheel is on it, though a corner's paving or the
+/// next road's runs on over its edge). A wheel stands on the two together, the top as it is
+/// drawn; the slope a vehicle is tilted to is the first's alone, which has no step in it at a
+/// kerb. The ground is
 /// laid under all of these, and where roads meet on a slope as much as `ground::SINK_MAX`
 /// under them (`Ground::sink`), so a vehicle stood on the ground there sinks into the road.
 /// `None` where they lay nothing a wheel is held up by: off the roads, on a footpath, a
@@ -204,8 +221,11 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
 /// (`ground::meet`), so the carriageway has no step to keep a vehicle off. (It was held within
 /// 0.3 m of the ground as graded, to carry it across the steps of a metre and more where the
 /// bypass's slip roads and the track along South Road were laid through the roads they leave.)
-pub(crate) fn wheel_top(x: f32, z: f32) -> Option<f32> {
-    laid(roads::net(), x, z, true)
+pub(crate) fn wheel_top(x: f32, z: f32) -> Option<(f32, f32)> {
+    let (hi, kerbed, level) = laid_kerbed(roads::net(), x, z, true)?;
+    // (where a carriageway is laid a wheel is on it, whatever paving of another road's runs
+    // over its edge)
+    Some((hi, if level { 0.0 } else { kerbed - hi }))
 }
 
 /// The top of what the road builders lay at a point, the height a foot or a wheel stands at on
@@ -223,21 +243,26 @@ pub(crate) fn road_top(x: f32, z: f32) -> (Surface, Option<f32>) {
     (n.surface(x, z).0, laid(n, x, z, false))
 }
 
-/// `road_top`'s height alone: the top of what the roads lay at a point as it is drawn, kerbs and
-/// all (a tyre left at the kerb stands on it, `footing`'s `Asker::Parked`).
-pub(crate) fn drawn_top(x: f32, z: f32) -> Option<f32> {
-    laid(roads::net(), x, z, false)
-}
-
 /// `road_top`'s height, the highest of what is laid at the point: for feet the tops as they
 /// are laid, for `wheels` with every kerb pressed flat (`wheel_top`).
 fn laid(n: &Net, x: f32, z: f32, wheels: bool) -> Option<f32> {
+    laid_kerbed(n, x, z, wheels).map(|t| t.0)
+}
+
+/// `laid`, and with it the highest of the same tops with their kerbs left standing (for feet
+/// the two are one), and whether the point is on a carriageway: any of them is laid at the
+/// carriageway's level, with no kerb (a carriageway, a junction's tarmac), or it is within a
+/// road's carriageway.
+fn laid_kerbed(n: &Net, x: f32, z: f32, wheels: bool) -> Option<(f32, f32, bool)> {
     let gr = ground::ground();
     let mut top = junction_top(n, x, z, wheels);
     // every road whose strips the point may be on, not only the nearest (where two meet, one's
     // pavement may run on over the edge of the other's carriageway): each one's nearest point
     // to it, how far off and to which side, how far along, and whether it is past an end
     let mut near: Vec<(u32, f32, f32, f32, bool)> = vec![];
+    // (within a road's carriageway, whether or not its own strip is laid just there: by a
+    // junction, at a seam)
+    let mut carriageway = false;
     n.segs_near(x, z, 22.0, |e, k| {
         let ed = &n.edges[e as usize];
         let (p0, p1) = (ed.pts[k as usize], ed.pts[k as usize + 1]);
@@ -258,6 +283,9 @@ fn laid(n: &Net, x: f32, z: f32, wheels: bool) -> Option<f32> {
         // strips, or past an end of the road, or by a bend, where their mitred and square ends
         // and the nearest point on the road's line part, only where a strip is laid)
         let inside = !past && along >= lo && along <= hi;
+        // (within its carriageway anywhere along it: between the end of its strips and a
+        // junction, and at an end that is kerbed across)
+        carriageway |= ed.class != Class::Path && ed.class.band(d) == Surface::Carriageway;
         if along < lo - 3.0 || along > hi + 3.0 || d > ed.class.corridor().max(ed.class.half() * 1.6 + 2.3) {
             continue;
         }
@@ -266,25 +294,35 @@ fn laid(n: &Net, x: f32, z: f32, wheels: bool) -> Option<f32> {
             if wheels {
                 continue;
             }
-            path_top(n, gr, e, along, x, z)
+            path_top(n, gr, e, along, x, z).map(|y| (y, y, false))
         } else {
             // on the very strip `edge_surface` lays between the two sections either side (or
             // the stretch before or after, by a bend)
             let band = ed.class.band(d);
             let (o0, o1) = band_span(ed.class, band, side);
-            let up = |a: &Sec, b: &Sec| band_top(ed.class, band, edge_paved(n, ed.class, lerp(a.p, b.p, 0.5))).map(|up| if wheels { up.min(SKIN) } else { up });
-            on_stretches(n, gr, e, along, |a, b| ribbon_y(a, b, o0, o1, up(a, b)?, x, z)).or_else(|| {
+            // (for a wheel a band is laid at the carriageway's level, `SKIN`, and what it is
+            // drawn over that is its kerb)
+            let kerb = std::cell::Cell::new(0.0f32);
+            let up = |a: &Sec, b: &Sec| {
+                band_top(ed.class, band, edge_paved(n, ed.class, lerp(a.p, b.p, 0.5))).map(|up| {
+                    let flat = if wheels { up.min(SKIN) } else { up };
+                    kerb.set(up - flat);
+                    flat
+                })
+            };
+            let y = on_stretches(n, gr, e, along, |a, b| ribbon_y(a, b, o0, o1, up(a, b)?, x, z)).or_else(|| {
                 let (a, b) = stretch(n, gr, e, along);
                 Some(gr.profile(n, e, along) + up(&a, &b)?).filter(|_| inside)
-            })
+            });
+            y.map(|y| (y, y + kerb.get(), kerb.get() == 0.0))
         };
         // (a bridge's deck is stood on only where nobody could be under it: a culvert's, not
         // a span over a road or the railway, under which they are on the ground: all of it,
         // out to the corners of a deck that crosses skew, `Ground::under_deck`)
-        let Some(y) = y.filter(|y| !(gr.on_span(e, along) || gr.under_deck(e, along, [x, z])) || *y - ground_y(x, z) < DECK_UNDER) else { continue };
-        top = Some(top.map_or(y, |t| t.max(y)));
+        let Some((y, kerbed, level)) = y.filter(|(y, _, _)| !(gr.on_span(e, along) || gr.under_deck(e, along, [x, z])) || *y - ground_y(x, z) < DECK_UNDER) else { continue };
+        top = Some(top.map_or((y, kerbed, level), |t| (t.0.max(y), t.1.max(kerbed), t.2 || level)));
     }
-    top
+    top.map(|t| (t.0, t.1, t.2 || carriageway))
 }
 
 /// How high a bridge's deck may stand over the ground under it and still be what people at
@@ -375,10 +413,11 @@ pub(crate) fn junction_tops(ni: u32) -> std::sync::Arc<JunctionTops> {
 }
 
 /// The top of what the junctions near a point lay there (`junction_tops`), if any lays anything;
-/// for `wheels`, with the kerbs pressed flat (`JunctionTops::kerb`).
-fn junction_top(n: &Net, x: f32, z: f32, wheels: bool) -> Option<f32> {
+/// for `wheels`, with the kerbs pressed flat (`JunctionTops::kerb`), and the top with them
+/// left standing, and whether any of it has no kerb (its tarmac).
+fn junction_top(n: &Net, x: f32, z: f32, wheels: bool) -> Option<(f32, f32, bool)> {
     let r = JUNCTION_REACH;
-    let mut best: Option<f32> = None;
+    let mut best: Option<(f32, f32, bool)> = None;
     for ni in n.nodes_in(x - r, z - r, x + r, z + r) {
         let t = junction_tops(ni);
         if x < t.bb[0] || z < t.bb[1] || x > t.bb[2] || z > t.bb[3] {
@@ -391,8 +430,8 @@ fn junction_top(n: &Net, x: f32, z: f32, wheels: bool) -> Option<f32> {
             let s = ((x - a.x) * (c.z - a.z) - (c.x - a.x) * (z - a.z)) / det;
             let u = ((b.x - a.x) * (z - a.z) - (x - a.x) * (b.z - a.z)) / det;
             if s >= -1e-4 && u >= -1e-4 && s + u <= 1.0 + 1e-4 {
-                let y = a.y + (b.y - a.y) * s + (c.y - a.y) * u - kerb;
-                best = Some(best.map_or(y, |b| b.max(y)));
+                let (y, kerbed) = (a.y + (b.y - a.y) * s + (c.y - a.y) * u - kerb, a.y + (b.y - a.y) * s + (c.y - a.y) * u);
+                best = Some(best.map_or((y, kerbed, kerb == 0.0), |b| (b.0.max(y), b.1.max(kerbed), b.2 || kerb == 0.0)));
             }
         }
     }

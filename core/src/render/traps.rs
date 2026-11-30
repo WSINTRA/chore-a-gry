@@ -134,14 +134,18 @@ impl Render {
         let horse_h = c.h + g.lead;
         let (ax, az) = c.local(0.0, -TRAP_AXLE_BACK);
         let (hx, hz) = (ax + g.cart_h.sin() * 2.05, az + g.cart_h.cos() * 2.05);
-        let (ay, hy) = (footing::at(ax, az, Asker::Walker, Hint::NONE).y, footing::at(hx, hz, Asker::Walker, Hint::NONE).y);
+        // on what is drawn there, on the level the trap is on (up on a bridge, its deck): the
+        // wheels as any vehicle's, the cob as anyone's feet (they were on the land, a skin under
+        // the road and a kerb under the pavement, and on the road under a bridge it was on)
+        let level: footing::Level = c.upper.into();
+        let (ay, hy) = (footing::at(ax, az, Asker::Wheel, Hint::on(level)).y, footing::at(hx, hz, Asker::Feet, Hint::on(level)).y);
         let broken = c.broken();
         let list = rot_x(if broken { 0.17 } else { 0.0 });
         let (pitch, at) = if c.unhitched {
             // no horse: tipped forward on the axle until the shaft tips rest on the ground
             let (tx, tz) = (ax + g.cart_h.sin() * SHAFT_TIP.0, az + g.cart_h.cos() * SHAFT_TIP.0);
             let (r, up) = (SHAFT_TIP.0.hypot(SHAFT_TIP.1 - WHEEL_R), (SHAFT_TIP.1 - WHEEL_R).atan2(SHAFT_TIP.0));
-            let drop = ((footing::at(tx, tz, Asker::Walker, Hint::NONE).y - ay - WHEEL_R) / r).clamp(-1.0, 1.0);
+            let drop = ((footing::at(tx, tz, Asker::Feet, Hint::on(level)).y - ay - WHEEL_R) / r).clamp(-1.0, 1.0);
             let pitch = drop.asin() - up;
             // (turned about the axle, not the ground under it: the wheels stay where they stand)
             let tilt = rot_z(pitch) * list;
@@ -174,12 +178,12 @@ impl Render {
         let pts = if c.unhitched {
             g.horse_points.clone()
         } else {
-            let anim = HorseAnim { x: hx, z: hz, heading: horse_h, speed: c.fwd().abs(), stride: c.stride, t: time, harness: true, turn: c.yaw_rate, feed: false };
+            let anim = HorseAnim { x: hx, z: hz, level, heading: horse_h, speed: c.fwd().abs(), stride: c.stride, t: time, harness: true, turn: c.yaw_rate, feed: false };
             animate_horse(scene, &mut g.horse, &anim, dt)
         };
         g.horse_points = pts.clone();
         if !c.unhitched && (v3(hx, cam.y, hz) - cam).norm() < 80.0 {
-            let sink = pts.hooves.iter().map(|h| footing::at(h.x, h.z, Asker::Walker, Hint::NONE).y - h.y).fold(f32::MIN, f32::max);
+            let sink = pts.hooves.iter().map(|h| footing::at(h.x, h.z, Asker::Feet, Hint::on(level)).y - h.y).fold(f32::MIN, f32::max);
             self.hoof_sink = self.hoof_sink.max(sink);
         }
         // the seat, on the right of the box (RIDE HOOK: the driver moves along it to make room)
@@ -249,7 +253,7 @@ impl Render {
             }
             let g = self.horses.get_mut(&h.id).unwrap();
             scene.node(g.rig.root).set_visibility(true);
-            let anim = HorseAnim { x: h.x, z: h.z, heading: h.h, speed: h.speed, stride: h.stride, t: self.time, harness: false, turn: 0.0, feed: h.feed.is_some() && h.speed < 0.15 };
+            let anim = HorseAnim { x: h.x, z: h.z, level: footing::Level::Ground, heading: h.h, speed: h.speed, stride: h.stride, t: self.time, harness: false, turn: 0.0, feed: h.feed.is_some() && h.speed < 0.15 };
             animate_horse(scene, g, &anim, dt);
         }
         let gone: Vec<u32> = self.horses.keys().filter(|k| !seen.contains(k)).copied().collect();
@@ -362,6 +366,62 @@ impl Render {
                     scene.remove(m.root);
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::footing::Level;
+    use crate::roads::{left, Class};
+    use crate::sim::Sim;
+
+    /// A trap stands on the road as it is drawn: its wheels' bottoms on the carriageway's top
+    /// where any vehicle's are and its cob's hooves where anyone's feet are, on a street and up
+    /// on the deck of the bypass's bridge. (They were on the land: 4 cm into the road, and on
+    /// Langrigg Road 6.6 m under the bridge the trap was on.)
+    #[test]
+    fn a_trap_stands_on_the_road_as_it_is_drawn() {
+        let n = crate::roads::net();
+        let feet = |x: f32, z: f32, level: Level| footing::at(x, z, Asker::Feet, Hint::on(level)).y;
+        // a street's left-hand lane where it is all but level for 5 m either way
+        let (p, dir) = n
+            .edges
+            .iter()
+            .filter(|e| e.class == Class::Street && e.len > 60.0)
+            .map(|e| {
+                let (p, d) = e.at(e.len * 0.5);
+                ([p[0] + left(d)[0] * 1.3, p[1] + left(d)[1] * 1.3], d)
+            })
+            .find(|(p, d)| (-5..=5).all(|k| (feet(p[0] + d[0] * k as f32, p[1] + d[1] * k as f32, Level::Ground) - feet(p[0], p[1], Level::Ground)).abs() < 0.03))
+            .expect("a level stretch of street");
+        // (the bypass over Langrigg Road, along the deck)
+        let bridge = ([-905.0f32, 545.0f32], n.nearest(-905.0, 545.0, 30.0).map(|h| n.edges[h.edge as usize].at(h.s).1).expect("the bypass"));
+        for (what, (p, dir), level) in [("on a street", (p, dir), Level::Ground), ("on the bypass's bridge", bridge, Level::Upper)] {
+            let heading = dir[0].atan2(dir[1]);
+            let mut s = Sim::new(27);
+            s.cars.clear();
+            let id = s.spawn_car(CarKind::Trap, p[0], p[1], heading, 0);
+            s.cars.iter_mut().find(|c| c.id == id).unwrap().upper = level == Level::Upper;
+            let c = s.cars.iter().find(|c| c.id == id).unwrap();
+            let mut scene = Scene::new();
+            let mut r = Render::new(&mut scene);
+            for f in 0..90 {
+                r.sync_trap(&mut scene, c, f as f32 / 60.0, 1.0 / 60.0, None);
+            }
+            let g = &r.traps[&id];
+            let (ax, az) = c.local(0.0, -TRAP_AXLE_BACK);
+            let wheels = scene.node(g.root).pos.y;
+            let road = feet(ax, az, level);
+            if level == Level::Ground {
+                assert!(road - footing::at(ax, az, Asker::Walker, Hint::NONE).y > 0.02, "{what}: the road is drawn no higher than the land under it");
+            } else {
+                assert!(road - feet(ax, az, Level::Ground) > 5.0, "{what}: no deck over the road");
+            }
+            assert!((wheels - road).abs() < 0.005, "{what}: the trap's wheels are at {wheels:.3}, the road is drawn at {road:.3}");
+            let low = g.horse_points.hooves.iter().map(|h| h.y - feet(h.x, h.z, level)).fold(f32::MAX, f32::min);
+            assert!(low.abs() < 0.02, "{what}: the cob's lowest hoof is {low:.3} m off what is drawn under it");
         }
     }
 }

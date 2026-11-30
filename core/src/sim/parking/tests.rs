@@ -596,3 +596,120 @@ fn nobody_parks_on_an_unadopted_road() {
         assert!(edge_spots(e).is_empty(), "cars at the kerb of {}", n.name(e));
     }
 }
+
+/// A car left on the pier rests on its deck: level on the planks out over the sea, nose up on
+/// the ramp, at the height it is driven at there (it rested on the sands 3.2 m under them). A
+/// hatchback gets there between the gateway's bollards, and no kerb spot is on it.
+#[test]
+fn a_car_left_on_the_pier_rests_on_its_deck() {
+    use crate::town::{pier_z, PIER_HEAD, PIER_Y};
+    use crate::world::BEACH0;
+    let cz = pier_z().expect("a pier");
+    let mut s = Sim::new(7);
+    for kind in [CarKind::Hatch, CarKind::Van] {
+        // (left there as a kerb car is left: asleep, as it was found)
+        let mut left = |x: f32, z: f32, h: f32| {
+            s.cars.clear();
+            s.spawn_kerb_car(&KerbSpot { x, z, h, kind, color: 0, panel: 0, wreck: false, bricks: false, out: [0.0, 1.0], up: 0.0 });
+            crate::render::car_frame(&s.cars[0])
+        };
+        let (at, q) = left(PIER_HEAD + 6.0, cz + 2.0, 0.4);
+        assert!((at.y - PIER_Y).abs() < 1e-3 && (q * V3::y()).y > 0.9999, "{kind:?} on the pier's head rests at {:.3}, tipped {:.3}", at.y, (q * V3::y()).y.acos());
+        // up the ramp, facing the sea: nose up, at the height it is driven at
+        let x = BEACH0 + 14.0;
+        let (at, q) = left(x, cz, PI / 2.0);
+        let driven = footing::at(x, cz, Asker::Wheel, Hint::NONE).y;
+        let nose = q * V3::z();
+        assert!((at.y - driven).abs() < 1e-3 && nose.y > 0.08 && nose.y < 0.14 && nose.x > 0.98, "{kind:?} on the ramp rests at {:.3} (driven at {driven:.3}), its nose {nose:?}", at.y);
+    }
+    // it is driven on: a hatchback from the promenade, between the bollards and up the ramp
+    s.cars.clear();
+    s.humans.clear();
+    (s.player.x, s.player.z) = (BEACH0 - 12.0, cz);
+    s.world.ensure(BEACH0, cz, 10_000);
+    s.absorb_fresh_cells();
+    s.cars.clear();
+    let id = s.spawn_car(CarKind::Hatch, BEACH0 - 12.0, cz, PI / 2.0, 0xffffff);
+    let c = s.cars.last_mut().unwrap();
+    (c.driver, c.hb) = (Driver::Player, false);
+    s.player.car = Some(id);
+    for _ in 0..(6.0 * 120.0) as usize {
+        s.humans.clear();
+        s.cars.retain(|c| c.id == id);
+        s.step(&Input { fwd: 1.0, ..Default::default() }, 1.0 / 120.0);
+    }
+    let c = s.cars.iter().find(|c| c.id == id).unwrap();
+    assert!(c.x > BEACH0 + 30.0 && (c.footing().y - PIER_Y).abs() < 0.01, "the hatchback got to x {:.1} at {:.2}", c.x, c.footing().y);
+    // and nobody's car is left there by the town
+    let n = roads::net();
+    for e in 0..n.edges.len() as u32 {
+        for sp in edge_spots(e) {
+            assert!(crate::footing::at(sp.x, sp.z, Asker::Walker, Hint::NONE).kind != crate::footing::Kind::Pier, "a kerb spot on the pier at {:.1}, {:.1}", sp.x, sp.z);
+        }
+    }
+}
+
+/// A car left at the kerb does not move when somebody starts it. Asleep as it was found, and
+/// awake as any driven car stands, it is in the same place and turned the same way, two wheels
+/// up on the flags or all four on the road; and awake its wheels are still on what is drawn
+/// under them. (Asleep it stood on the kerbs under its tyres, awake on the road with every kerb
+/// pressed flat: getting in dropped the side on the flags a kerb's height into them.) The same
+/// through the simulation: the first step after he gets in leaves it where it was.
+#[test]
+fn a_kerb_car_does_not_move_when_it_is_started() {
+    let (mut n, mut up, mut worst) = (0, 0, (0.0f32, 0.0f32));
+    let mut taken = false;
+    for dist in ["Staithe Bank", "Kiln Garth", "Whinney Garth Estate", "Skelby Town Centre"] {
+        let mut tiles: HashMap<(i32, i32), Drawn> = HashMap::new();
+        // (a wreck's flat tyres are let down differently once it is moved: `render::model_set`)
+        for (mut c, k) in district_cars(dist).into_iter().filter(|(c, _)| !c.wreck) {
+            let (p0, q0) = crate::render::car_frame(&c);
+            let rest = c.rest.expect("as it was left");
+            (c.asleep, c.rest) = (false, None);
+            let (p1, q1) = crate::render::car_frame(&c);
+            let (d, a) = ((p1 - p0).norm(), q0.angle_to(&q1));
+            assert!(d < 1e-4 && a < 1e-4, "{dist}: the {:?} at {:.1}, {:.1} moves {d:.4} m and turns {a:.4} rad when it wakes (it rested {rest:?})", c.kind, c.x, c.z);
+            worst = (worst.0.max(d), worst.1.max(a));
+            n += 1;
+            up += usize::from(rest.up > 0.02);
+            // awake, on what is drawn under each wheel
+            let mut drawn = Drawn { tris: vec![] };
+            for di in -1..=1 {
+                for dj in -1..=1 {
+                    let t = tiles.entry((k.0 + di, k.1 + dj)).or_insert_with(|| Drawn::of(k.0 + di, k.1 + dj));
+                    drawn.tris.extend(t.near(c.x, c.z, 4.0).tris);
+                }
+            }
+            for f in measure(&c, &drawn) {
+                assert!(f.gap.abs() < 0.03, "{dist}: awake, a tread of the {:?} at {:.1}, {:.1} is {:+.3} m off what is drawn under it", c.kind, c.x, c.z, f.gap);
+            }
+        }
+    }
+    // and through the simulation: he gets into one that stands two wheels up, and the steps
+    // after leave it where it was
+    let mut s = Sim::new(7);
+    s.stand(-200.0, -650.0, 0.0);
+    run(&mut s, 0.5);
+    for i in 0..s.cars.len() {
+        let c = &s.cars[i];
+        if !(c.kerb && c.asleep && !c.wreck && c.rest.is_some_and(|r| r.up > 0.02)) {
+            continue;
+        }
+        taken = true;
+        let (id, x, z) = (c.id, c.x, c.z);
+        let (p0, q0) = crate::render::car_frame(c);
+        (s.player.x, s.player.z) = (x, z);
+        s.mount_nearest();
+        assert_eq!(s.player.car, Some(id));
+        for _ in 0..3 {
+            s.step(&Input::default(), 1.0 / 60.0);
+        }
+        let c = s.cars.iter().find(|c| c.id == id).unwrap();
+        assert!(!c.asleep && c.rest.is_none(), "it did not wake");
+        let (p2, q2) = crate::render::car_frame(c);
+        assert!((p2 - p0).norm() < 2e-3 && q0.angle_to(&q2) < 2e-3, "started, the {:?} at {x:.1}, {z:.1} moved {:.4} m and turned {:.4} rad", c.kind, (p2 - p0).norm(), q0.angle_to(&q2));
+        break;
+    }
+    println!("{n} kerb cars, {up} of them up on a kerb: waking moves them {:.6} m and turns them {:.6} rad at most", worst.0, worst.1);
+    assert!(n > 200 && up > 30 && taken, "{n} kerb cars tried, {up} up on a kerb");
+}

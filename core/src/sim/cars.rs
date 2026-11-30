@@ -288,7 +288,7 @@ pub struct Car {
     /// A door of another colour (0: none).
     pub(crate) panel: u32,
     /// How it stands while it is as it was left: on the drawn road under its four wheels, two of
-    /// them up on the flags where it is that far over (`parking::rest_pose`). None once it moves.
+    /// them up on the flags where it is that far over (`parking::kerb_lift`). None once it moves.
     pub(crate) rest: Option<super::parking::Rest>,
     // --- the scrambler only (`sim/moto.rs`) ---
     /// Leaned over, radians, positive to its left (into a turn the way `yaw_rate` is positive).
@@ -326,6 +326,19 @@ impl Car {
     /// What it stands on at its middle, on the level it is on (`footing::at` for a wheel).
     pub(crate) fn footing(&self) -> footing::Footing<'static> {
         footing::at(self.x, self.z, Asker::Wheel, Hint::on(self.upper.into()))
+    }
+
+    /// How the kerbs under its tyres stand it off the road's plane under its middle
+    /// (`parking::kerb_lift`): as it was found when it was left at the kerb (`rest`), else as
+    /// it stands now. The same rule either way, so it does not move when it wakes.
+    pub(crate) fn lift(&self) -> super::parking::Rest {
+        self.rest.unwrap_or_else(|| super::parking::kerb_lift(self.kind, self.x, self.z, self.h, self.upper.into(), |_, _| 0.0))
+    }
+
+    /// The height of the bottom of its wheels at its middle: the carriageway's level there
+    /// (`Footing::road`) and what the kerbs under its tyres lift it.
+    pub(crate) fn y(&self) -> f32 {
+        self.footing().road() + self.lift().up
     }
 
     pub fn fwd(&self) -> f32 {
@@ -1008,7 +1021,7 @@ impl Sim {
             let (sh, ch) = (c.h.sin(), c.h.cos());
             let mut vf = c.vx * sh + c.vz * ch;
             let mut vl = -c.vx * ch + c.vz * sh;
-            let on_sand = c.x > BEACH0 && footing::at(c.x, c.z, Asker::Body, Hint::NONE).kind != footing::Kind::Pier;
+            let on_sand = c.x > BEACH0 && footing::at(c.x, c.z, Asker::Walker, Hint::NONE).kind != footing::Kind::Pier;
             let max = sp.max * (1.0 + c.boost) * if c.hp < 35.0 { 0.6 } else { 1.0 } * if on_sand { 0.75 } else { 1.0 };
             let th = if c.burn >= 0.0 { 0.0 } else { c.throttle };
             let trap = c.kind == CarKind::Trap;
@@ -1069,7 +1082,7 @@ impl Sim {
                     (0.0, 1.6)
                 };
                 vf += (tgt - vf).clamp(-rate * dt, rate * dt);
-                if c.x > SHORE && footing::at(c.x, c.z, Asker::Body, Hint::NONE).kind != footing::Kind::Pier {
+                if c.x > SHORE && footing::at(c.x, c.z, Asker::Walker, Hint::NONE).kind != footing::Kind::Pier {
                     vf -= vf * 3.0 * dt;
                 }
                 vl *= (-12.0 * dt).exp();
@@ -1091,7 +1104,7 @@ impl Sim {
             }
             if !trap && !moto && !farm {
                 vf -= vf * if th == 0.0 { 0.7 } else { 0.25 } * dt + if c.soft { vf * super::moto::soft_drag(c.kind) * dt } else { 0.0 };
-                if c.x > SHORE && footing::at(c.x, c.z, Asker::Body, Hint::NONE).kind != footing::Kind::Pier {
+                if c.x > SHORE && footing::at(c.x, c.z, Asker::Walker, Hint::NONE).kind != footing::Kind::Pier {
                     vf -= vf * 3.0 * dt;
                 }
                 if c.hb {

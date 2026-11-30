@@ -429,6 +429,8 @@ impl Sim {
             tz: z,
             lx: x,
             lz: z,
+            // (on the floor there from the start: on the pier's deck, not under it)
+            y: footing::at(x, z, Asker::Walker, Hint::NONE).y,
             ..Default::default()
         };
         self.humans.push(h);
@@ -897,7 +899,7 @@ impl Sim {
             (h.x, h.z, h.heading) = was;
         }
         h.x = h.x.min(footing::east_limit(h.x, h.z, 16.0));
-        let gy = footing::at(h.x, h.z, Asker::Walker, Hint::NONE).y;
+        let gy = footing::at(h.x, h.z, Asker::Walker, Hint::at(h.y)).y;
         h.vy -= 18.0 * dt;
         h.y += h.vy * dt;
         if h.y < gy {

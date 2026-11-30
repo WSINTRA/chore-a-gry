@@ -142,15 +142,18 @@ pub(super) fn car_surf(kind: CarKind) -> CarSurf {
     }
 }
 
-/// Where a car stands and how it is turned: one left at the kerb as the simulation found the road
-/// under its four wheels (`Car::rest`: two up on the flags, a wreck down on its rims), any other
-/// on the slope under it.
+/// Where a car stands and how it is turned: on the slope of the carriageway under its middle,
+/// lifted and tipped by the kerbs under its tyres (`Car::lift`: two up on the flags, a wheel
+/// up a verge's kerb; a wreck at the kerb down on its rims). One left at the kerb and one
+/// driven stand by the same rule: it does not move when somebody starts it.
 pub(crate) fn car_frame(c: &Car) -> (V3, UnitQuaternion<f32>) {
-    if let Some(r) = c.rest {
-        return (v3(c.x, r.y, c.z), rot_y(c.h) * rot_z(r.roll) * rot_x(-r.pitch));
+    let f = c.footing();
+    let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &f.normal()).unwrap_or_else(UnitQuaternion::identity);
+    let lift = c.lift();
+    if lift == Default::default() {
+        return (v3(c.x, f.road(), c.z), tilt * rot_y(c.h) * rot_z(c.roll));
     }
-    let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &c.footing().normal()).unwrap_or_else(UnitQuaternion::identity);
-    (v3(c.x, c.footing().y, c.z), tilt * rot_y(c.h) * rot_z(c.roll))
+    (v3(c.x, f.road() + lift.up, c.z), tilt * rot_y(c.h) * rot_z(c.roll + lift.roll) * rot_x(-lift.pitch))
 }
 
 /// The model's place under `car_frame`: a quarter turn (its +x ahead), and a wreck that has been

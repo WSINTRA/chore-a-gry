@@ -137,7 +137,7 @@ const GOLDEN: &[(&str, &str, u64)] = &[
     ("viaduct", "pavements",
         0xc9bebc2b13bde74e),
     ("viaduct", "structures",
-        0x9cc0d666dc61e1f0),
+        0x40814bd20b879b67),
     ("viaduct", "areas",
         0x17a45db42af604a8),
     ("viaduct", "country",
