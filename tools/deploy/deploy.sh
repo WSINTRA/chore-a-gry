@@ -49,6 +49,6 @@ find "$STAGE" -type f \( -name '*.html' -o -name '*.js' -o -name '*.mjs' -o -nam
 done
 
 # up: all but the page, then the page
-rsync -a --delete --chmod=D2755,F644 --exclude '/index.html' --exclude '/index.html.gz' "$STAGE/" "$HOST:$DEST/"
-rsync -a --chmod=F644 "$STAGE/index.html" "$STAGE/index.html.gz" "$HOST:$DEST/"
+rsync -a --delete --exclude '/index.html' --exclude '/index.html.gz' "$STAGE/" "$HOST:$DEST/"
+rsync -a "$STAGE/index.html" "$STAGE/index.html.gz" "$HOST:$DEST/"
 echo "deployed $(du -sh "$STAGE" | cut -f1) to https://$HOST/"
