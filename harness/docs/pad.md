@@ -10,6 +10,34 @@ does not know where its input came from. What the keys cannot give goes through 
 
 Chrome only lists a pad once one of its buttons has been pressed with the page open.
 
+## A pad that is not standard: setting it up
+
+Some pads report their buttons and sticks at raw indices that are not the W3C standard ones — an
+Xbox-style pad over Bluetooth on macOS is the common case, but PlayStation and generic pads do it
+too. Read as standard, the wrong things happen: X comes out as Y (a roll), the car drives itself
+(a stick axis read as a trigger), the camera leans (a trigger axis read as the right stick), the
+d-pad and the stick clicks are dead. The game does not guess these layouts. Instead the player
+teaches it the pad once, in **Set up controller** (`executor-wasm/padsetup.js`):
+
+- The button is in the pad settings on the title screen and the pause menu (shown whenever a pad is
+  connected), and in the pad's menu order. When a pad connects whose mapping is not "standard" and
+  which has no saved setup, a toast says so.
+- The wizard asks for each control in turn — the face and shoulder buttons, the triggers, View /
+  Menu, the stick clicks, each stick pushed right and up, and the d-pad's four directions. For each
+  it watches which raw button or axis answers, and waits for it to be let go. Skip / Back / Cancel
+  are there too (Esc cancels); it can be driven by mouse or keyboard as well as the pad.
+- The answers are kept as a map by the pad's id in localStorage (`chore-a-gry-padmap-v1`). A
+  trigger records its rest and full travel, a stick its axis and sign, the d-pad either four buttons
+  or a hat switch's axis and direction values. `normalize` (gamepad.js) reads the map through
+  `getPadMap` and puts the pad back to standard. A pad with no map is passed through as it is, so
+  nothing is guessed and nothing drives itself. Set it up again any time to overwrite.
+
+`?padraw=1` shows a live readout of the raw indices a pad reports (top left), to see a layout; the
+id, the mapping and whether a setup is saved are also in Copy debug info. The stand-in pad can
+present a scrambled raw layout (`pad connect bt`); scenario `gamepad-calibrate` opens the wizard
+(`pad setup`), answers every prompt, and proves that after: nothing drives itself at rest, X gets in
+and out, RT drives, the d-pad goes up and down a board, L3 runs. `pad resetmap` forgets the setup.
+
 ## Layout
 
 On foot:
@@ -120,7 +148,9 @@ none: the stand-in pad is the runner's step `pad` (below), not a game command.
 
 | Step | Meaning |
 | --- | --- |
-| `pad connect\|disconnect` | the stand-in pad (`hwTest.pad`: `navigator.getGamepads` gives it) comes or goes, with its event |
+| `pad connect [bt]\|disconnect` | the stand-in pad (`hwTest.pad`: `navigator.getGamepads` gives it) comes or goes, with its event; `bt` gives it a scrambled raw layout (not the standard one) |
+| `pad setup` | opens the Set up controller wizard (`padsetup.js`) for the connected pad |
+| `pad resetmap` | forgets the saved setup for the connected pad |
 | `pad <button> down\|up` | hold or let go a button: `a b x y lb rb lt rt view start l3 r3 up down left right` |
 | `pad tap <button>` | a press (held for three looks at the pad) |
 | `pad hold <b+b> <s>` | hold buttons for a time |
@@ -132,11 +162,14 @@ Scenario `gamepad`: walking part way and all the way, looking round, the prompt'
 driven on the right trigger and the stick, braked on the left, out, the keyboard taking the prompt
 back, a board's list on the d-pad and A, the pause menu, rumble from a shot. Under the harness the
 game's clock runs on while the pause menu is up (as it does for the keyboard's), so the steps can wait.
+Scenario `gamepad-calibrate`: a scrambled raw pad, the Set up controller wizard answered control by
+control, then no phantom throttle, X in and out, RT drives, the d-pad on a board, L3 runs.
 
 ## Snapshot fields
 
 The page adds these (`gp.state()`), not the game: `pad_connected`, `pad_id`, `pad_mapping`,
-`pad_last` (`pad` or `keys`: which the prompts are for), `pad_playing` (started from the pad),
+`pad_remap` (a saved controller setup is being applied), `pad_setup` (the wizard is open),
+`pad_setup_step` / `pad_setup_total` (the wizard's progress), `pad_last` (`pad` or `keys`: which the prompts are for), `pad_playing` (started from the pad),
 `pad_fwd` and `pad_strafe` (the axes handed to the game), `pad_list` (`work`, `choices`, `menu` or
 none) and `pad_focus` (the row, or the menu item's id: `go`, `more`, `padlook` ...), `pad_prompt`
 (the button or key the use prompt shows), `pad_hint` (the board's hint as shown), `pad_rumble`

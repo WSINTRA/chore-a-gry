@@ -280,6 +280,22 @@ body.pad #go[data-pad]::before { content:attr(data-pad); display:inline-flex; al
 #padset input { accent-color:var(--sign); width:140px; }
 #padset button { font:inherit; font-size:15px; color:var(--cream); background:rgba(var(--dusk),.62); border:1px solid rgba(244,234,210,.45); border-radius:4px; padding:3px 10px; cursor:pointer; }
 #menu #padset .pfocus { outline:3px solid var(--cream); outline-offset:3px; }
+/* ?padraw=1: the raw indices the pad reports (gamepad.js), to recognize a layout not yet remapped */
+#padraw { position:fixed; left:8px; top:8px; z-index:99; max-width:440px; font:11px/1.5 Menlo,monospace; color:#7CFC00; background:rgba(0,0,0,.82); padding:6px 8px; border-radius:4px; white-space:pre-wrap; pointer-events:none; }
+/* "Set up controller": shown whenever a pad is connected, even if the keys are what is being used */
+#padsetupbtn { display:none; font:inherit; font-size:15px; color:var(--cream); background:rgba(var(--dusk),.62); border:1px solid rgba(244,234,210,.45); border-radius:4px; padding:3px 10px; margin:10px 0 0; cursor:pointer; }
+body.padon #padsetupbtn { display:inline-block; }
+#menu #padsetupbtn.pfocus { outline:3px solid var(--cream); outline-offset:3px; }
+/* the calibration wizard (padsetup.js): a panel over the menu, one control asked for at a time */
+#padsetup { position:fixed; inset:0; z-index:60; display:flex; align-items:center; justify-content:center; background:rgba(6,8,18,.72); }
+#padsetup .psbox { max-width:520px; width:calc(100% - 48px); background:rgba(var(--dusk),.97); border:1px solid rgba(244,234,210,.4); border-radius:10px; padding:22px 26px; color:var(--cream); text-align:center; }
+#padsetup h2 { margin:0 0 6px; font-size:22px; }
+#padsetup .psid { margin:0 0 4px; font-size:12px; opacity:.7; word-break:break-all; }
+#padsetup .pscount { margin:0 0 10px; font-size:13px; opacity:.8; }
+#padsetup .psprompt { margin:0 0 12px; font-size:21px; font-weight:700; min-height:2.4em; }
+#padsetup .pshint { margin:0 0 16px; font-size:13px; opacity:.8; }
+#padsetup .psbtns { margin:0; display:flex; gap:10px; justify-content:center; }
+#padsetup button { font:inherit; font-size:15px; color:var(--cream); background:rgba(244,234,210,.12); border:1px solid rgba(244,234,210,.45); border-radius:4px; padding:4px 14px; cursor:pointer; }
 /* the graphics preset (quality.js), under the controls on the title screen and the pause menu */
 #gfxset { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; margin:10px 0 0; font-size:14px; }
 #gfxset button { font:inherit; font-size:15px; color:var(--cream); background:rgba(var(--dusk),.62); border:1px solid rgba(244,234,210,.45); border-radius:4px; padding:3px 10px; cursor:pointer; }

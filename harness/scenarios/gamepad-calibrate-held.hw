@@ -1,0 +1,23 @@
+time 15
+hud on
+pad connect bt
+# open the wizard while A is held (as when A activates the menu button): it must not deadlock
+pad a down
+wait 0.2
+pad setup
+expect pad_setup == true
+expect pad_setup_step == 0
+pad a up
+wait 0.25
+# now a fresh press of A answers the first prompt
+pad a down
+wait 0.2
+pad a up
+wait 0.2
+expect pad_setup_step == 1
+pad b down
+wait 0.2
+pad b up
+wait 0.2
+expect pad_setup_step == 2
+pad disconnect

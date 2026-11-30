@@ -72,9 +72,10 @@ pad tap a
 until job_stages >= 1 4
 expect at_board == false
 shot job-taken
-# the pause menu: Menu brings it up; down to the look speed, right raises it; on down past invert
-# and rumble to More controls, A opens them, B shuts them; down to Graphics; down to the beta's row (Copy debug
-# info, Credits: A opens the credits, B shuts them and the menu stays), down round to RESUME, A
+# the pause menu: Menu brings it up; down to the look speed, right raises it; on down past invert,
+# rumble and Set up controller to More controls, A opens them, B shuts them; down to Graphics; down
+# to the beta's row (Copy debug info, Credits: A opens the credits, B shuts them and the menu stays),
+# down round to RESUME, A
 pad tap start
 expect menu_open == true
 expect pad_list == menu
@@ -84,6 +85,7 @@ expect pad_focus == padlook
 pad tap right
 expect pad_look == 1.1
 shot pause-pad
+pad tap down
 pad tap down
 pad tap down
 pad tap down

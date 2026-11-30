@@ -1,0 +1,142 @@
+# Setting up a controller that reports a raw, non-standard layout (executor-wasm/padsetup.js).
+# The stand-in pad is given the scrambled GIP Bluetooth layout (`pad connect bt`); before setup X
+# does not get in. The wizard is opened (`pad setup`) and each control is pressed in the order it
+# asks; the learned map is saved. After: no phantom throttle, X gets in and out, the right trigger
+# drives, the d-pad works a board, L3 runs.
+time 30
+hud on
+pad connect bt
+expect pad_connected == true
+expect pad_remap == false
+# before setup: X (raw 3) is read as Y, so it does not get in the car
+tp -71.6 16 0
+wait 1
+pad tap x
+wait 1.5
+expect in_car == false
+# open the wizard and answer each prompt with the raw control it asks for
+pad setup
+expect pad_setup == true
+pad a down
+wait 0.2
+pad a up
+wait 0.2
+pad b down
+wait 0.2
+pad b up
+wait 0.2
+pad x down
+wait 0.2
+pad x up
+wait 0.2
+pad y down
+wait 0.2
+pad y up
+wait 0.2
+pad lb down
+wait 0.2
+pad lb up
+wait 0.2
+pad rb down
+wait 0.2
+pad rb up
+wait 0.2
+pad trigger lt 1
+wait 0.25
+pad trigger lt 0
+wait 0.2
+pad trigger rt 1
+wait 0.25
+pad trigger rt 0
+wait 0.2
+pad view down
+wait 0.2
+pad view up
+wait 0.2
+pad start down
+wait 0.2
+pad start up
+wait 0.2
+pad l3 down
+wait 0.2
+pad l3 up
+wait 0.2
+pad r3 down
+wait 0.2
+pad r3 up
+wait 0.2
+pad stick left 1 0
+wait 0.25
+pad stick left 0 0
+wait 0.2
+pad stick left 0 -1
+wait 0.25
+pad stick left 0 0
+wait 0.2
+pad stick right 1 0
+wait 0.25
+pad stick right 0 0
+wait 0.2
+pad stick right 0 -1
+wait 0.25
+pad stick right 0 0
+wait 0.2
+pad up down
+wait 0.25
+pad up up
+wait 0.2
+pad down down
+wait 0.25
+pad down up
+wait 0.2
+pad left down
+wait 0.25
+pad left up
+wait 0.2
+pad right down
+wait 0.25
+pad right up
+wait 0.2
+# the wizard finished and saved the map
+expect pad_setup == false
+expect pad_remap == true
+# now X gets in; at rest the car does not drive itself; RT drives; X gets out
+tp -71.6 16 0
+wait 1
+expect prompt ~ vehicle
+expect pad_prompt == X
+pad tap x
+until in_car == true 8
+wait 1
+expect car_kmh < 2
+pad trigger rt 0.6
+wait 1.5
+expect car_kmh > 5
+pad trigger rt 0
+wait 0.5
+pad tap x
+until in_car == false 6
+wait 0.5
+# run on L3 while walking
+tp -80 0 0
+wait 0.6
+pad stick left 0 -1
+pad tap l3
+wait 1.4
+expect speed > 5
+pad stick left 0 0
+wait 0.4
+# the work board: d-pad up and down, A takes the job
+job board camp
+wait 2
+expect at_board == true
+pad tap down
+expect pad_list == work
+expect pad_focus == 1
+pad tap up
+expect pad_focus == 0
+pad tap a
+until job_stages >= 1 4
+expect at_board == false
+pad disconnect
+expect pad_connected == false

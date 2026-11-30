@@ -10,6 +10,7 @@
 // scenario step `pad`).
 
 import * as quality from './quality.js'
+import { getPadMap, isOpen as padSetupOpen, openSetup, setupState, clearPadMap } from './padsetup.js'
 
 // the standard mapping's buttons
 const BTN = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, view: 8, start: 9, l3: 10, r3: 11, up: 12, down: 13, left: 14, right: 15 }
@@ -35,6 +36,64 @@ const settings = { look: 1, invert: false, rumble: true }
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')) } catch (e) { /* none saved */ }
 if (new URLSearchParams(location.search).get('rumble') === '0') settings.rumble = false
 const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)) } catch (e) { /* private mode */ } }
+
+const params = new URLSearchParams(location.search)
+
+// ------------------------------------------------------------------ a pad that is not standard
+// Some pads report their buttons and sticks at raw indices that are not the standard ones (an
+// Xbox-style pad over Bluetooth on macOS, a PlayStation or generic pad). The player teaches the
+// game such a pad once in "Set up controller" (padsetup.js); the learned map is kept by the pad's
+// id. normalize puts a mapped pad back to standard; a pad with no map is passed through as it is,
+// so nothing is guessed and nothing drives itself. ?padraw=1 shows the raw indices a pad reports.
+function applyMap(g, m) {
+  const ob = g.buttons, oa = g.axes
+  const cap = (p, v) => ({ pressed: p, touched: p, value: v })
+  const rb = (i) => (i === undefined || i === null ? cap(false, 0) : (ob[i] || cap(false, 0)))
+  const trig = (t) => {
+    if (!t) return cap(false, 0)
+    if (t.button !== undefined) { const b = rb(t.button); return cap(b.value > 0.1, b.value) }
+    const v = oa[t.axis] ?? t.rest
+    const k = Math.max(0, Math.min(1, (v - t.rest) / ((t.full - t.rest) || 1)))
+    return cap(k > 0.1, k)
+  }
+  const axis = (s) => (s && oa[s.axis] !== undefined ? oa[s.axis] * s.sign : 0)
+  const dp = { up: false, down: false, left: false, right: false }
+  if (m.hat) {
+    const v = oa[m.hat.axis]
+    const near = (t) => t !== undefined && Math.abs(v - t) < 0.12
+    dp.up = near(m.hat.up); dp.down = near(m.hat.down); dp.left = near(m.hat.left); dp.right = near(m.hat.right)
+  } else if (m.dpad) {
+    dp.up = rb(m.dpad.up).pressed; dp.down = rb(m.dpad.down).pressed; dp.left = rb(m.dpad.left).pressed; dp.right = rb(m.dpad.right).pressed
+  }
+  const on = (x) => cap(x, x ? 1 : 0)
+  return {
+    id: g.id, index: g.index, connected: g.connected, timestamp: g.timestamp, mapping: 'standard',
+    vibrationActuator: g.vibrationActuator, hapticActuators: g.hapticActuators,
+    buttons: [
+      rb(m.buttons.a), rb(m.buttons.b), rb(m.buttons.x), rb(m.buttons.y),
+      rb(m.buttons.lb), rb(m.buttons.rb), trig(m.triggers.lt), trig(m.triggers.rt),
+      rb(m.buttons.view), rb(m.buttons.start), rb(m.buttons.l3), rb(m.buttons.r3),
+      on(dp.up), on(dp.down), on(dp.left), on(dp.right), cap(false, 0),
+    ],
+    axes: [axis(m.sticks.lx), axis(m.sticks.ly), axis(m.sticks.rx), axis(m.sticks.ry)],
+  }
+}
+function normalize(g) {
+  if (!g) return g
+  const m = getPadMap(g.id)
+  return m ? applyMap(g, m) : g
+}
+// ?padraw=1: a live readout of the raw indices, to see a layout that is not set up
+let rawEl = null
+function padRaw() {
+  if (params.get('padraw') !== '1') return
+  if (!rawEl) { rawEl = document.createElement('div'); rawEl.id = 'padraw'; document.body.append(rawEl) }
+  const g = current()
+  if (!g) { rawEl.textContent = 'no pad'; return }
+  const btns = g.buttons.map((b, i) => (b.pressed ? i : -1)).filter((i) => i >= 0)
+  const axes = g.axes.map((v, i) => (Math.abs(v) > 0.05 ? i + ':' + v.toFixed(2) : '')).filter(Boolean)
+  rawEl.textContent = g.id + '\nmapping ' + (g.mapping || '(none)') + ' · set up ' + (getPadMap(g.id) ? 'yes' : 'no') + '\nbuttons [' + btns.join(' ') + ']  axes [' + axes.join(' ') + ']'
+}
 
 const $ = (id) => document.getElementById(id)
 const shown = (e) => !!e && e.checkVisibility() && e.getBoundingClientRect().width > 1
@@ -93,9 +152,10 @@ function zero() {
 // One look at the pad: called every animation frame and again as the game reads its keys, so a
 // press is never missed and the game sees the pad as it is that frame
 function poll() {
-  const g = current()
+  const raw = current()
   stub.afterRead()
-  if (!g) { zero(); pad.held = new Set(); return }
+  if (!raw) { zero(); pad.held = new Set(); return }
+  const g = normalize(raw)
   const b = (i) => g.buttons[i] || { pressed: false, value: 0 }
   const lt = trigger(b(BTN.lt).value), rt = trigger(b(BTN.rt).value)
   pad.ltOn = lt > (pad.ltOn ? TUNE.trigOff : TUNE.trigOn)
@@ -113,6 +173,7 @@ function poll() {
   const dev = window.__devMenu
   if (dev && down('l3') && down('r3') && (hit('l3') || hit('r3'))) { dev.toggle('pad'); zero(); pad.sprint = false; pad.held = now; return }
   if (dev && dev.isOpen()) { zero(); devMenu(dev, hit, down, ls) }
+  else if (padSetupOpen()) { zero() }
   else if (menuOpen()) { zero(); menu(hit, down, ls) }
   else if (ctx.started()) game(hit, down, ls, rs, lt, rt, g)
   else zero()
@@ -228,7 +289,7 @@ const menuOpen = () => { const m = $('menu'); return !!m && m.style.display !== 
 // Export save. Not Send feedback, a new
 // window a pad's button may not open, nor Import save and the reset, which ask by confirm())
 // (and last, the full-screen button in the corner, mobile.js: up from PLAY)
-const menuItems = () => ['go', 'moresum', 'padlook', 'padinvert', 'padrumble', 'quality', 'bcopy', 'bcredits', 'bexport', 'fsmenu'].map((id) => (id === 'moresum' ? $('more') && $('more').querySelector('summary') : $(id))).filter(shown)
+const menuItems = () => ['go', 'moresum', 'padlook', 'padinvert', 'padrumble', 'padsetupbtn', 'quality', 'bcopy', 'bcredits', 'bexport', 'fsmenu'].map((id) => (id === 'moresum' ? $('more') && $('more').querySelector('summary') : $(id))).filter(shown)
   .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
 
 function menu(hit, down, ls) {
@@ -351,35 +412,69 @@ const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt
 
 // ------------------------------------------------------------------ the harness's stand-in pad
 // `hwTest.pad(op, ...)`: navigator.getGamepads gives a pad whose buttons and sticks the scenario
-// sets (`pad` steps, harness/lib/steps.mjs). A tap holds a button for three looks.
+// sets (`pad` steps, harness/lib/steps.mjs). A tap holds a button for three looks. `connect bt`
+// gives the pad the raw GIP Bluetooth layout (normalize must put it back to standard); the steps
+// still name the standard buttons, and the stub writes them at the raw indices.
+const BT_BTN = { a: 0, b: 1, x: 3, y: 4, lb: 6, rb: 7, view: 10, start: 11, l3: 13, r3: 14 }
+const BT_HAT = { up: -1, down: 0.143, left: 0.714, right: -0.429 }
 const stub = {
-  pad: null, taps: new Map(),
+  pad: null, taps: new Map(), layout: 'standard',
   make() {
+    const rumble = { type: 'dual-rumble', playEffect: () => Promise.resolve('complete'), reset: () => Promise.resolve('complete') }
+    if (this.layout === 'bt') {
+      return {
+        id: 'Xbox Wireless Controller (Vendor: 045e Product: 02fd)', index: 0, connected: true, mapping: '', timestamp: 0,
+        axes: [0, 0, 0, -1, -1, 0, 0, 0, 0, 1], buttons: Array.from({ length: 16 }, () => ({ pressed: false, touched: false, value: 0 })),
+        vibrationActuator: rumble,
+      }
+    }
     return {
       id: 'Harness pad (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 0,
       axes: [0, 0, 0, 0], buttons: NAMES.map(() => ({ pressed: false, touched: false, value: 0 })),
-      vibrationActuator: { type: 'dual-rumble', playEffect: () => Promise.resolve('complete'), reset: () => Promise.resolve('complete') },
+      vibrationActuator: rumble,
     }
   },
   install() {
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [this.pad && this.pad.connected ? this.pad : null, null, null, null] })
   },
-  set(name, v) { const i = BTN[name]; if (i === undefined || !this.pad) throw new Error('no pad button ' + name); const b = this.pad.buttons[i]; b.value = v; b.pressed = v > 0.5; b.touched = v > 0 },
+  set(name, v) {
+    if (!this.pad) throw new Error('no pad button ' + name)
+    if (this.layout === 'bt') {
+      if (name === 'lt' || name === 'rt') { this.pad.axes[name === 'lt' ? 4 : 3] = v * 2 - 1; return }
+      if (name in BT_HAT) { this.pad.axes[9] = v > 0.5 ? BT_HAT[name] : 1; return }
+      const i = BT_BTN[name]; if (i === undefined) throw new Error('no pad button ' + name)
+      const b = this.pad.buttons[i]; b.value = v; b.pressed = v > 0.5; b.touched = v > 0; return
+    }
+    const i = BTN[name]; if (i === undefined) throw new Error('no pad button ' + name)
+    const b = this.pad.buttons[i]; b.value = v; b.pressed = v > 0.5; b.touched = v > 0
+  },
   afterRead() {
     for (const [n, left] of this.taps) { if (left <= 1) { this.taps.delete(n); this.set(n, 0) } else this.taps.set(n, left - 1) }
   },
   op(op, a, b, c) {
     if (op === 'connect') {
+      this.layout = a === 'bt' ? 'bt' : 'standard'
       this.pad = this.make(); this.install()
       dispatchEvent(Object.assign(new Event('gamepadconnected'), { gamepad: this.pad }))
     } else if (op === 'disconnect') {
       if (this.pad) { this.pad.connected = false; dispatchEvent(Object.assign(new Event('gamepaddisconnected'), { gamepad: this.pad })) }
+    } else if (op === 'setup') { openSetup()
+    } else if (op === 'resetmap') { clearPadMap(this.pad && this.pad.id)
     } else if (!this.pad) throw new Error('pad: connect it first')
     else if (op === 'down' || op === 'up') this.set(a, op === 'down' ? 1 : 0)
     else if (op === 'tap') { this.set(a, 1); this.taps.set(a, 3) }
-    else if (op === 'stick') { const k = a === 'right' ? 2 : 0; this.pad.axes[k] = Number(b) || 0; this.pad.axes[k + 1] = Number(c) || 0 }
+    else if (op === 'stick') {
+      const x = Number(b) || 0, y = Number(c) || 0
+      if (this.layout === 'bt') { if (a === 'right') { this.pad.axes[2] = x; this.pad.axes[5] = y } else { this.pad.axes[0] = x; this.pad.axes[1] = y } }
+      else { const k = a === 'right' ? 2 : 0; this.pad.axes[k] = x; this.pad.axes[k + 1] = y }
+    }
     else if (op === 'trigger') this.set(a, Math.max(0, Math.min(1, Number(b) || 0)))
-    else if (op === 'release') { for (const n of NAMES) this.set(n, 0); this.pad.axes.fill(0); this.taps.clear() }
+    else if (op === 'release') {
+      for (const n of NAMES) this.set(n, 0)
+      if (this.layout === 'bt') { this.pad.axes[0] = 0; this.pad.axes[1] = 0; this.pad.axes[2] = 0; this.pad.axes[5] = 0; this.pad.axes[3] = -1; this.pad.axes[4] = -1; this.pad.axes[9] = 1 }
+      else this.pad.axes.fill(0)
+      this.taps.clear()
+    }
     else throw new Error('pad: no op ' + op)
     if (this.pad) this.pad.timestamp = performance.now()
   },
@@ -399,7 +494,8 @@ export const gp = {
     const go = $('go')
     if (go) go.dataset.pad = 'A'
     settingsUi()
-    ;(function frame() { try { poll(); decorate(); labelGo() } catch (e) { console.error('pad', e) } requestAnimationFrame(frame) })()
+    window.__padDebug = () => { const g = current(); return g ? { id: g.id, mapping: g.mapping, remap: !!getPadMap(g.id) } : null }
+    ;(function frame() { try { poll(); decorate(); labelGo(); padRaw() } catch (e) { console.error('pad', e) } requestAnimationFrame(frame) })()
   },
   // the game's frame asks for its keys first: look at the pad then
   keys() { poll(); return pad.keys },
@@ -431,7 +527,8 @@ export const gp = {
     const pk = shown($('prompt')) ? $('prompt').querySelector('kbd') : null
     const hint = $('workhint')
     return {
-      pad_connected: pad.connected, pad_id: pad.id, pad_mapping: pad.mapping, pad_last: pad.last, pad_playing: pad.playing,
+      pad_connected: pad.connected, pad_id: pad.id, pad_mapping: pad.mapping, pad_remap: !!getPadMap(pad.id), pad_last: pad.last, pad_playing: pad.playing,
+      ...setupState(),
       pad_fwd: +pad.fwd.toFixed(2), pad_strafe: +pad.strafe.toFixed(2), pad_list: pad.list, pad_focus: pad.list === 'menu' ? (menuItems()[pad.menuFocus] || {}).id || 'more' : pad.focus,
       pad_prompt: pk ? (pad.last === 'pad' && pk.dataset.pad ? pk.dataset.pad : pk.textContent) : '',
       pad_hint: shown(hint) ? hint.innerText.replace(/\s+/g, ' ').trim() : '',
@@ -452,6 +549,8 @@ function settingsUi() {
   if (look) look.addEventListener('input', () => { settings.look = Math.max(0.3, Math.min(2.5, Number(look.value) || 1)); saveSettings(); show() })
   if (inv) inv.addEventListener('click', (e) => { e.stopPropagation(); settings.invert = !settings.invert; saveSettings(); show() })
   if (rum) rum.addEventListener('click', (e) => { e.stopPropagation(); settings.rumble = !settings.rumble; saveSettings(); show(); if (settings.rumble) rumble(0.5, 0.5, 150) })
+  const cal = $('padsetupbtn')
+  if (cal) cal.addEventListener('click', (e) => { e.stopPropagation(); openSetup() })
   // (a click on the settings is not a click to play: main.js plays on any click on the menu)
   const set = $('padset')
   if (set) set.addEventListener('click', (ev) => ev.stopPropagation())
@@ -463,6 +562,7 @@ addEventListener('gamepadconnected', (e) => {
   const g = e.gamepad
   pad.connected = true; pad.index = g.index; pad.id = g.id; pad.mapping = g.mapping
   document.body.classList.add('padon')
+  if (g.mapping !== 'standard' && !getPadMap(g.id) && window.hw) window.hw.toast('CONTROLLER NOT RECOGNIZED — SET IT UP IN THE MENU')
 })
 addEventListener('gamepaddisconnected', (e) => {
   if (e.gamepad && e.gamepad.index !== pad.index) return

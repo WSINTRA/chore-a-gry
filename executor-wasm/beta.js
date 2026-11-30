@@ -263,6 +263,8 @@ export function debugText() {
   L.push(`Screen: window ${innerWidth}x${innerHeight}, screen ${screen.width}x${screen.height}, pixel ratio ${devicePixelRatio}${window.__cagRealDpr && window.__cagRealDpr !== devicePixelRatio ? ` (the screen's own ${window.__cagRealDpr}, capped for the game)` : ''}`)
   // the device, the render scale, full screen (mobile.js)
   for (const l of mobileLines()) L.push(l)
+  const pd = window.__padDebug && window.__padDebug()
+  if (pd) L.push(`Pad: ${pd.id} (mapping ${pd.mapping || 'none'}, set up ${pd.remap ? 'yes' : 'no'})`)
   const perf = window.hwTest && window.hwTest.perfStats && window.hwTest.perfStats()
   if (perf) L.push(`Frames (the overlay, ${perf.frames} frames): mean ${perf.mean} fps, 1% low ${perf.low} fps, worst of the last 10 s ${perf.worst10} ms, over 50 ms ${perf.over50}, over 100 ms ${perf.over100}${perf.hitches.length ? `; last hitches: ${perf.hitches.join('; ')}` : ''}`)
   else L.push('Frames: not counted (press the key left of 1, ` or §, to put the frame-time overlay up, play a minute, then copy this again)')

@@ -74,7 +74,7 @@ export async function inputStep(g, st) {
         await g.call('pad', op, ...r.slice(0, n))
         if (r[n] !== undefined) { await g.wait(Number(r[n])); await g.call('pad', op, r[0], 0, 0) }
       } else if (r[0] === 'down' || r[0] === 'up') await g.call('pad', r[0], op)
-      else await g.call('pad', op)
+      else await g.call('pad', op, ...r)
       return true
     }
   }
