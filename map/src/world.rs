@@ -282,6 +282,11 @@ pub enum PropKind {
     /// cut clean (assets/props.py `tether`): the rope lies along the prop's facing, and a man
     /// examining it takes its end up in his hand (`core/src/act.rs`).
     Tether,
+    /// Off the building site, worth nicking (`core/src/site/loot.rs`; built in code,
+    /// `models::cylinder_parts`, `models::cable_drum_parts`): a copper hot-water cylinder for
+    /// a house being plumbed, and a drum of cable for its wiring. Carried, put down, weighed in.
+    Cylinder,
+    CableDrum,
 }
 
 impl PropKind {
@@ -304,6 +309,8 @@ impl PropKind {
             PropKind::Patrin => (0.1, 0.95),
             PropKind::Campfire => (0.5, 0.3),
             PropKind::Tether => (0.05, 0.35),
+            PropKind::Cylinder => (0.24, 0.95),
+            PropKind::CableDrum => (0.3, 0.32),
         }
     }
 }

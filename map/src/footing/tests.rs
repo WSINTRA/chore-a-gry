@@ -107,7 +107,8 @@ mod was {
         }
         let gy = ground_y(x, z);
         match town::road_top(x, z) {
-            (Surface::Off, top) => (gy + site_rise(x, z)).max(top.unwrap_or(f32::MIN)),
+            // (off every site, the slab of a house going up on the building site)
+            (Surface::Off, top) => (if site_rise(x, z) > 0.0 { gy + site_rise(x, z) } else { gy.max(town::site_floor(x, z).unwrap_or(f32::MIN)) }).max(top.unwrap_or(f32::MIN)),
             (_, Some(top)) => top,
             (_, None) => gy,
         }
@@ -122,7 +123,7 @@ mod was {
                 best = (t, 1);
             }
         }
-        if let Some(t) = town::spire_level(x, z, reach) {
+        for t in [town::spire_level(x, z, reach), town::site_level(x, z, reach)].into_iter().flatten() {
             if t > best.0 {
                 best = (t, 1);
             }
@@ -208,7 +209,7 @@ fn check(t: &mut Tally, w: Option<&World>, x: f32, z: f32, k: usize) {
     for reach in [floor + 0.25, floor + 9.0, floor + 40.0, gy + 0.1, floor - 1.4, floor - 1.6] {
         let under = was::floor_from(x, z, reach);
         let f = at(x, z, Asker::Walker, Hint::reach(reach));
-        t.worst[2].see(f.y, town::spire_level(x, z, reach).map_or(under, |l| under.max(l)), x, z);
+        t.worst[2].see(f.y, [town::spire_level(x, z, reach), town::site_level(x, z, reach)].into_iter().flatten().fold(under, f32::max), x, z);
         assert_eq!(f.kind == Kind::Pier, was::pier(x, z, reach).is_some() && f.level == Level::Ground, "the pier at {x}, {z} from {reach}");
         t.worst[3].see(at(x, z, Asker::Feet, Hint::reach(reach)).y, was::surface_y(x, z, reach), x, z);
     }

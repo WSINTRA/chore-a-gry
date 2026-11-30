@@ -3,6 +3,7 @@ bs_dockcrane
 bs_prison
 bs_shelter cut glass
 car_bus
+car_dumper
 car_hatch
 car_jeep
 car_mini
@@ -79,6 +80,7 @@ prop_board
 prop_cabinet
 prop_cone
 prop_cooker
+prop_excavator
 prop_folk
 prop_fridge
 prop_lamp
@@ -124,6 +126,8 @@ bs_shelter_n
 bs_shelter_r
 car_bus_n
 car_bus_r
+car_dumper_n
+car_dumper_r
 car_hatch_n
 car_hatch_r
 car_jeep_n
@@ -240,6 +244,8 @@ prop_cone_n
 prop_cone_r
 prop_cooker_n
 prop_cooker_r
+prop_excavator_n
+prop_excavator_r
 prop_folk_n
 prop_folk_r
 prop_fridge_n

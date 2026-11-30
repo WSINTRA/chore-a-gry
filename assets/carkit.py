@@ -500,6 +500,11 @@ class CarKit(hwm.Kit):
         self.decals = []
         self.marks = {}     # name -> [points]: lamp positions and the like, written to the .json
         self.info = {}      # anything else for the .json
+        # A script whose parts turn about other axes than the upright, or hang one off another
+        # (assets/plant.py: a skip that tips, an excavator's arm), poses its previews itself:
+        # pose_fn(part, the view's pose) -> a 4x4 matrix for that part, or None for the usual
+        # turn about z through its pivot.
+        self.pose_fn = None
 
     def _add(self, name, bm, mat, loc=(0, 0, 0), rot=(0, 0, 0), smooth=True):
         ob = super()._add(name, bm, mat, loc, rot, smooth)
@@ -1261,7 +1266,10 @@ class CarKit(hwm.Kit):
             for vi, pn in vert_part.items():
                 base = pn[:-6] if pn.endswith("_paint") else pn
                 co = rest[vi]
-                if base in ps:
+                m4 = self.pose_fn(base, ps) if self.pose_fn else None
+                if m4 is not None:
+                    co = m4 @ co
+                elif base in ps:
                     pv = self.pivots.get(pn, Vector((0, 0, 0)))
                     co = pv + Matrix.Rotation(math.radians(ps[base]), 3, "Z") @ (co - pv)
                 me.vertices[vi].co = co
@@ -1315,7 +1323,10 @@ class CarKit(hwm.Kit):
         def pose(ps):
             for ob, part, m0 in rest:
                 base = part[:-6] if part.endswith("_paint") else part
-                if base in ps:
+                m4 = self.pose_fn(base, ps) if self.pose_fn else None
+                if m4 is not None:
+                    ob.matrix_world = m4 @ m0
+                elif base in ps:
                     pv = self.pivots.get(part, Vector((0, 0, 0)))
                     ob.matrix_world = Matrix.Translation(pv) @ Matrix.Rotation(math.radians(ps[base]), 4, "Z") @ Matrix.Translation(-pv) @ m0
                 else:

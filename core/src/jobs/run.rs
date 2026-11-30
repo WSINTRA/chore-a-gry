@@ -58,6 +58,10 @@ impl Sim {
             }
             job.car = Some(id);
         }
+        // LABOUR HOOK (`labour.rs`): one of the building site's dumpers
+        if job.kind == JobKind::Labour {
+            self.labour_begin(&mut job);
+        }
         if let Some(t) = job.stages[0].timer {
             job.timer = Some(t);
             job.timer_total = t;
@@ -149,7 +153,7 @@ impl Sim {
                 notes.push(format!("{:.1}s in hand", left));
                 job.pay + (left * 3.0) as i64
             }
-            JobKind::Fetch | JobKind::Gry | JobKind::Fair => (job.pay as f32 * c) as i64,
+            JobKind::Fetch | JobKind::Gry | JobKind::Fair | JobKind::Labour => (job.pay as f32 * c) as i64,
             JobKind::Hay | JobKind::Story => job.pay,
         };
         if matches!(job.kind, JobKind::Fair | JobKind::Gry) {
@@ -235,6 +239,11 @@ impl Sim {
                 .into());
             }
         }
+        // LABOUR HOOK (`labour.rs`): the dumper wrecked with the load on (the rest goes by
+        // hand), or its skip tipped with the load aboard
+        if let Some(why) = self.labour_tick(job) {
+            return Tick::Fail(why);
+        }
         let car_i = job.car.and_then(|id| self.car_index(id));
         if job.car.is_some() {
             match car_i {
@@ -272,7 +281,7 @@ impl Sim {
                     return Tick::Fail(match job.kind {
                         JobKind::Lift | JobKind::Match => format!("{} got out and walked", job.giver),
                         JobKind::Fair => "No dealer will look at a cob in that state".into(),
-                        JobKind::Tarmac => "Half the load is on the road".into(),
+                        JobKind::Tarmac | JobKind::Labour => "Half the load is on the road".into(),
                         JobKind::Boot => "The stock is smashed to bits".into(),
                         _ => "You have wrecked it".into(),
                     });

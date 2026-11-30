@@ -398,7 +398,8 @@ const KEYNAMES = {
   KeyZ: 'z',
   // the fight (core/src/fight.rs): square up, slip, shove, put a gun away; the right button is the rear hand
   KeyQ: 'q', KeyC: 'c', KeyV: 'v', KeyG: 'g',
-  // stealth (core/src/stealth.rs): T throws a bolt where you look (C, the slip, crouches when your hands are down)
+  // stealth (core/src/stealth.rs): T throws a bolt where you look (C, the slip, crouches when your hands are down);
+  // up on a site dumper it is the tip lever (core/src/plant.rs)
   KeyT: 't',
 }
 // keyboard code -> bit, once the game's table is in

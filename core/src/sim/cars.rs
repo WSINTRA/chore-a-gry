@@ -42,8 +42,13 @@ pub enum CarKind {
     Pickup,
     /// A farm trailer (assets/trailer.py, `sim/trailer.rs`): nobody gets on it and it has no
     /// engine (`Car::unhitched` is always set on it); shoved about by what runs into it, towed
-    /// by a tractor backed up to its drawbar. Last, so nothing before it renumbers.
+    /// by a tractor backed up to its drawbar. After the pickup, so nothing before it renumbers.
     Trailer,
+    /// The building site's forward-tip dumper (assets/plant.py, `sim/dumper.rs`): never in the
+    /// traffic or at a kerb, stood where the site keeps them (`plant.rs`). Its paint is baked in
+    /// (`Car::color` is not used); its skip tips (`Car::tip`). Last, so nothing before it
+    /// renumbers.
+    Dumper,
 }
 
 /// The trap's axle sits this far behind the middle of the whole turnout (horse and cart).
@@ -111,20 +116,21 @@ impl CarKind {
             CarKind::Quad => super::quad::SPEC,
             CarKind::Pickup => super::pickup::SPEC,
             CarKind::Trailer => super::trailer::SPEC,
+            CarKind::Dumper => super::dumper::SPEC,
         }
     }
     pub fn is_cop(self) -> bool {
         matches!(self, CarKind::Police | CarKind::Swat)
     }
     /// Sat on in the open and climbed up onto from either side, with no door: the trap, the
-    /// tractor and the quad.
+    /// tractor, the quad and the dumper.
     pub fn climbed(self) -> bool {
-        matches!(self, CarKind::Trap | CarKind::Tractor | CarKind::Quad)
+        matches!(self, CarKind::Trap | CarKind::Tractor | CarKind::Quad | CarKind::Dumper)
     }
     /// Has an ordinary car's engine note and a radio in its dash (the trap has a horse, the bike,
-    /// the tractor and the quad engines of their own and no radio, the trailer nothing).
+    /// the tractor, the quad and the dumper engines of their own and no radio, the trailer nothing).
     pub fn motor_car(self) -> bool {
-        !matches!(self, CarKind::Trap | CarKind::Moto | CarKind::Tractor | CarKind::Quad | CarKind::Trailer)
+        !matches!(self, CarKind::Trap | CarKind::Moto | CarKind::Tractor | CarKind::Quad | CarKind::Trailer | CarKind::Dumper)
     }
 }
 
@@ -309,8 +315,11 @@ pub struct Car {
     pub(crate) rider: Option<Look>,
     // --- the farm's vehicles only (`sim/tractor.rs`, `sim/trailer.rs`) ---
     /// Which of its model's optional parts it has, as bits (`tractor::CAB`, `trailer::LOAD`,
-    /// `trailer::STOCK`, `trailer::HITCHED`).
+    /// `trailer::STOCK`, `trailer::HITCHED`); on a dumper, `dumper::TIPPED`.
     pub(crate) trim: u8,
+    // --- the site's dumper only (`sim/dumper.rs`) ---
+    /// How far over its skip is: 0 down, 1 tipped right over.
+    pub(crate) tip: f32,
 }
 
 impl Car {
@@ -407,6 +416,7 @@ pub fn door_local(kind: CarKind, side: f32) -> (f32, f32) {
         // (FARM HOOK: beside the tractor's footplate, beside the quad's footwell)
         CarKind::Tractor => (side * super::tractor::STEP.0, super::tractor::STEP.1),
         CarKind::Quad => (side * super::quad::STEP.0, super::quad::STEP.1),
+        CarKind::Dumper => (side * super::dumper::STEP.0, super::dumper::STEP.1),
         _ => (side * (sp.w / 2.0 + 0.45), seat_local(kind).1 - 0.42),
     }
 }
@@ -1023,13 +1033,16 @@ impl Sim {
             c.soft = (moto || c.driver == Driver::Player || after_him) && super::moto::soft_ground(c.x, c.z);
             let max = if c.soft && !moto { max * super::moto::soft_car(c.kind) } else { max };
             // (FARM HOOK: the tractor and the quad go their own ways: `sim/tractor.rs`, `sim/quad.rs`)
-            let farm = matches!(c.kind, CarKind::Tractor | CarKind::Quad);
+            // (and the site's dumper: `sim/dumper.rs`)
+            let farm = matches!(c.kind, CarKind::Tractor | CarKind::Quad | CarKind::Dumper);
             if moto {
                 (vf, vl) = super::moto::ride(c, th, vf, vl, on_sand, dt);
             } else if c.kind == CarKind::Tractor {
                 (vf, vl) = super::tractor::drive(c, th, vf, vl, on_sand, dt);
             } else if c.kind == CarKind::Quad {
                 (vf, vl) = super::quad::ride(c, th, vf, vl, on_sand, dt);
+            } else if c.kind == CarKind::Dumper {
+                (vf, vl) = super::dumper::drive(c, th, vf, vl, on_sand, dt);
             } else if trap {
                 // A horse has paces, not a throttle: it walks off, settles into a road trot, and
                 // canters for as long as its wind lasts when pushed. Reins held in (the handbrake

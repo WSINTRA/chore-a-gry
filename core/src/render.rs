@@ -55,6 +55,8 @@ mod people;
 pub(crate) use people::*;
 /// The traffic signals' and the level crossings' lamps, and the crossings' booms.
 mod signals;
+/// The building site's watchman's dog.
+mod sitegfx;
 mod stealthgfx;
 mod strays;
 /// The match on a pub's outdoor screen (`garden.rs`).
@@ -222,6 +224,8 @@ const POSING: &[(&str, &[(Pass, Pose)])] = &[
     ("vardergfx", vardergfx::POSES),
     // Player: after the player's and the effects' (the funnel hangs on his figure as posed)
     ("eggs", eggs::POSES),
+    // Around: after the animals and the guards' dogs, as the watchman's dog is one of them
+    ("sitegfx", sitegfx::POSES),
 ];
 
 /// The renderer's own posing.
@@ -331,6 +335,14 @@ pub struct Render {
     /// by the app before `sync`, `Feature::pose`).
     eggs: eggs::EggsGfx,
     pub(crate) eggs_show: crate::eggs::Show,
+    /// The building site's watchman's dog (`render/sitegfx.rs`), and where the feature says it
+    /// is this frame (set by the app before `sync`, `Feature::pose`).
+    site: sitegfx::SiteGfx,
+    pub(crate) site_dog: Option<crate::site::DogView>,
+    /// What he carries when it is not a bale (one of the building site's things: `site/loot.rs`,
+    /// set by the app before `sync`), and its node in his arms (`render/people.rs`).
+    pub(crate) carry_kind: Option<PropKind>,
+    swag: Option<(PropKind, H)>,
     humans: HashMap<u32, HumanGfx>,
     player: HumanGfx,
     /// PLAY-AS HOOK: whom `player` is drawn as (`Player::look`), and the others built so far,
@@ -591,6 +603,10 @@ impl Render {
             varder_show: Default::default(),
             eggs: Default::default(),
             eggs_show: Default::default(),
+            site: Default::default(),
+            site_dog: None,
+            carry_kind: None,
+            swag: None,
             humans: HashMap::new(),
             cam: V3::zeros(),
             player,
@@ -637,6 +653,8 @@ impl Render {
                 PropKind::Butt => parts_surfaces(mats, crate::models::butt_parts()),
                 PropKind::Patrin => parts_surfaces(mats, crate::models::patrin_parts()),
                 PropKind::Campfire => parts_surfaces(mats, crate::models::campfire_parts()),
+                PropKind::Cylinder => parts_surfaces(mats, crate::models::cylinder_parts()),
+                PropKind::CableDrum => parts_surfaces(mats, crate::models::cable_drum_parts()),
                 // (the stake is the town's, by his cob's spot on The Green: the prop is the rope
                 // knotted to it, `sync_rope`)
                 PropKind::Tether => vec![],
@@ -988,7 +1006,7 @@ mod tests {
     #[test]
     fn posing_runs_in_the_order_registered() {
         let names: Vec<&str> = POSING.iter().map(|p| p.0).collect();
-        assert_eq!(names, ["render", "doors", "stealthgfx", "strays", "far", "fightgfx", "telly", "clocks", "signals", "motos", "vardergfx", "eggs"]);
+        assert_eq!(names, ["render", "doors", "stealthgfx", "strays", "far", "fightgfx", "telly", "clocks", "signals", "motos", "vardergfx", "eggs", "sitegfx"]);
         // and each pass a list poses in is one `sync` runs
         assert!(POSING.iter().flat_map(|p| p.1).all(|(pass, _)| Pass::ALL.contains(pass)));
     }

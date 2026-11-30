@@ -1498,11 +1498,11 @@ fn feet_stand_on_the_roads_as_they_are_drawn() {
     use crate::grid::{cell_of, road_x, road_z, CELL};
     use crate::math::V3;
     use crate::roads::{Class, Surface};
-    use crate::tex::{T_COBBLE, T_GRASS, T_PAVE, T_SCAR, T_TARMAC};
+    use crate::tex::{T_BINDER, T_COBBLE, T_GRASS, T_PAVE, T_SCAR, T_TARMAC};
     use crate::world::ground_y;
     use std::collections::{BTreeMap, HashMap};
     use std::rc::Rc;
-    const WALKED: [usize; 5] = [T_TARMAC, T_PAVE, T_GRASS, T_SCAR, T_COBBLE];
+    const WALKED: [usize; 6] = [T_TARMAC, T_BINDER, T_PAVE, T_GRASS, T_SCAR, T_COBBLE];
     let n = crate::roads::net();
     let gr = crate::roads::ground::ground();
     let (x0, z0, x1, z1) = n.nodes.iter().fold((f32::MAX, f32::MAX, f32::MIN, f32::MIN), |b, nd| (b.0.min(nd.x), b.1.min(nd.z), b.2.max(nd.x), b.3.max(nd.z)));
@@ -1612,12 +1612,12 @@ fn feet_stand_on_the_roads_as_they_are_drawn() {
                         (T_PAVE, _) => "corner paving, head, end",
                         (T_GRASS, Surface::Verge) => "kerbed verge",
                         (T_GRASS, _) => "island, corner verge",
-                        (T_TARMAC, Surface::Carriageway) => "carriageway",
-                        (T_TARMAC, _) => "junction",
+                        (T_TARMAC | T_BINDER, Surface::Carriageway) => "carriageway",
+                        (T_TARMAC | T_BINDER, _) => "junction",
                         _ => "worn path, alley",
                     };
                     // (a vehicle, on the carriageway where it is what shows)
-                    if [T_TARMAC, T_COBBLE].contains(t) && (q.y - drawn).abs() < 0.005 {
+                    if [T_TARMAC, T_BINDER, T_COBBLE].contains(t) && (q.y - drawn).abs() < 0.005 {
                         let off = footing::at(x, z, Asker::Wheel, Hint::NONE).y - drawn;
                         wheels.0 += 1;
                         if off.abs() < 0.01 {
@@ -1737,7 +1737,7 @@ fn an_unadopted_road_is_built_bare_with_its_ironwork_proud() {
 fn the_ground_never_comes_up_through_a_carriageway() {
     use crate::grid::{cell_of, road_x, road_z, CELL};
     use crate::math::V3;
-    use crate::tex::{T_COBBLE, T_CONCRETE, T_TARMAC};
+    use crate::tex::{T_BINDER, T_COBBLE, T_CONCRETE, T_TARMAC};
     use crate::world::ground_y;
     use std::collections::{BTreeMap, HashMap};
     use std::rc::Rc;
@@ -1770,7 +1770,7 @@ fn the_ground_never_comes_up_through_a_carriageway() {
                     continue;
                 }
                 let k = l.tris.len();
-                l.tris.push(([T_TARMAC, T_COBBLE].contains(t), q));
+                l.tris.push(([T_TARMAC, T_BINDER, T_COBBLE].contains(t), q));
                 let (lx, hx) = (q.iter().map(|v| v.x).fold(f32::MAX, f32::min), q.iter().map(|v| v.x).fold(f32::MIN, f32::max));
                 let (lz, hz) = (q.iter().map(|v| v.z).fold(f32::MAX, f32::min), q.iter().map(|v| v.z).fold(f32::MIN, f32::max));
                 for j in (lz / 2.0).floor() as i32..=(hz / 2.0).floor() as i32 {

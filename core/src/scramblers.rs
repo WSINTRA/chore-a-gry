@@ -4,7 +4,9 @@
 //! while it is light. They heckle Ladjo as he comes by (and ask for a go when he has a bike: lines
 //! said in passing, the `barks` scene `story/scenes/scramblers.txt`). One knocked off (shot,
 //! rammed, or pulled off by Ladjo with F) gets up and comes for him, and the bike is there for the
-//! taking; his mates ride at Ladjo shouting. Otherwise a bike is rare: a handful are left about
+//! taking; his mates ride at Ladjo shouting. They are on the building site too, on the stripped
+//! ground beside the end of its road and over the heaps of topsoil there, once the works have
+//! shut for the day (`town::site_spots::rec`, `site::works_open`). Otherwise a bike is rare: a handful are left about
 //! the town (`DUMPS`: behind the lock-ups, on waste ground, in a back lane), none in the traffic.
 //!
 //! A ridden bike is a vehicle as any other (it is stolen, it raises heat, the police chase it);
@@ -112,23 +114,34 @@ pub struct Rec {
     pub rx: f32,
     pub rz: f32,
     pub riders: u8,
+    /// The building site's stripped ground: ridden only while the works are shut.
+    pub site: bool,
 }
 
-/// The recs, found on the map by name.
+/// How many of the lads ride the building site's stripped ground.
+const SITE_RIDERS: u8 = 2;
+
+/// The recs, found on the map by name; and, last, the building site's stripped ground (where
+/// the map says: `town::site_spots::rec`), under its field's name.
 pub fn recs() -> &'static [Rec] {
     static R: OnceLock<Vec<Rec>> = OnceLock::new();
     R.get_or_init(|| {
         let lay = &crate::roads::net().layout;
-        RECS.iter()
+        let mut v: Vec<Rec> = RECS
+            .iter()
             .filter_map(|(name, n)| {
                 let a = lay.areas.iter().find(|a| a.name == *name)?;
                 let k = a.poly.len().max(1) as f32;
                 let (x, z) = (a.poly.iter().map(|p| p[0]).sum::<f32>() / k, a.poly.iter().map(|p| p[1]).sum::<f32>() / k);
                 // the loop well inside the rec's edge: about a third of its size each way
                 let (rx, rz) = ((a.bb.2 - a.bb.0) * 0.30, (a.bb.3 - a.bb.1) * 0.30);
-                Some(Rec { name, x, z, rx, rz, riders: *n })
+                Some(Rec { name, x, z, rx, rz, riders: *n, site: false })
             })
-            .collect()
+            .collect();
+        if let (Some((c, half)), Some(a)) = (crate::town::site_spots::rec(), lay.areas.iter().find(|a| a.kind == "newbuild")) {
+            v.push(Rec { name: a.name.as_str(), x: c[0], z: c[1], rx: half[0], rz: half[1], riders: SITE_RIDERS, site: true });
+        }
+        v
     })
 }
 
@@ -445,7 +458,8 @@ impl Sim {
                 }
                 continue;
             }
-            if d > COME_ON || !day || self.story.stand_down {
+            // (the building site's ground only once its works have shut)
+            if d > COME_ON || !day || self.story.stand_down || (r.site && crate::site::works_open(self.hour)) {
                 continue;
             }
             // each on the loop, spread round it, and (near to) out of his sight

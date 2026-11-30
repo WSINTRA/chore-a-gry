@@ -1,10 +1,12 @@
 //! A volume builder's estate going up on its `newbuild` area (Duck Pond Meadow, Harker
-//! Properties', on Whinney Ings: `harness/tasks/building-site.md`). A name on its area, as the
+//! Properties', on Whinney Ings: `harness/tasks/building-site/`). A name on its area, as the
 //! fair and the atching-place are: the place stands at the gate, the area is the site, and its
 //! estate roads are `unadopted` roads of the network.
 //!
-//! So far the site is the area's bare ground (`graph::ground_tex`) and its roads; the builder and
-//! the far stand-in are stubs for the houses, the hoarding, the compound and the rest (NB4-NB6).
+//! The site itself (its houses at every stage, the hoarding, the compound, the sales front) is
+//! `town/newbuild.rs`, built tile by tile over the whole area from `graph::areas`, and its far
+//! stand-ins tile by tile from `far::far_tile`, so this kind's own builder and stand-in, which
+//! are asked for the one tile the place's point is in, have nothing left to do.
 use super::*;
 use crate::roads::{layout::Place, Net, P};
 

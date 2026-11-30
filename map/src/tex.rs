@@ -20,6 +20,7 @@ pub(crate) mod decals;
 mod fronts;
 pub(crate) mod garage;
 mod limestone;
+pub(crate) mod newbuild;
 pub(crate) mod hedge;
 mod superstore;
 mod works;
@@ -29,6 +30,11 @@ pub(crate) type C3 = [f32; 3];
 
 pub fn hx(hex: u32) -> C3 {
     [((hex >> 16) & 255) as f32 / 255.0, ((hex >> 8) & 255) as f32 / 255.0, (hex & 255) as f32 / 255.0]
+}
+/// A colour darkened (or lightened) by `k`, as 0xRRGGBB.
+pub(crate) fn shade(hex: u32, k: f32) -> u32 {
+    let c = mul(hx(hex), k);
+    ((c[0].clamp(0.0, 1.0) * 255.0) as u32) << 16 | ((c[1].clamp(0.0, 1.0) * 255.0) as u32) << 8 | (c[2].clamp(0.0, 1.0) * 255.0) as u32
 }
 pub(crate) fn mul(a: C3, k: f32) -> C3 {
     [a[0] * k, a[1] * k, a[2] * k]
@@ -1320,16 +1326,20 @@ macro_rules! textures {
 }
 
 textures! {
+    "aircrete" T_AIRCRETE: Gen(newbuild::aircrete_tile), S.rough(0.95).tile(1.76, 1.72);
     "allot" T_ALLOT: Gen(allot::allot_atlas), S;
     "atlas1" T_ATLAS1: Gen(atlas1), S.rough(0.88);
     "atlas2" T_ATLAS2: Gen(atlas2), S.rough(0.88);
     "atlas3" T_ATLAS3: Gen(fronts::atlas3), S.rough(0.88);
     "bank" T_BANK: Gen(bank_tile), S.tile(5.0, 5.0).flat();
+    "binder" T_BINDER: Gen(newbuild::binder_tile), S.rough(0.95).tile(4.0, 4.0).ground().flat();
     "block" T_BLOCK: photo!("concrete_blocks", 0.9, 0.9, concrete_tile), S.tile(4.0, 4.0);
+    "board" T_BOARD: Gen(newbuild::board_tile), S.rough(0.9).tile(3.9, 0.9);
     "bracken" T_BRACKEN: Gen(bracken_tile), S.tile(5.0, 5.0).flat();
     "brick" T_BRICK: photo!("brick_estate", 1.4, 1.4, || brick_tile(&BRICK_RED, 41)), S.tile(1.8, 1.8);
     "brick_buff" T_BRICK_BUFF: Gen(|| brick_tile(&BRICK_BUFF, 45)), S.rough(0.9).tile(1.8, 1.8);
     "brick_eb" T_BRICK_EB: photo!("brick_english", 1.25, 1.25, || brick_tile(&BRICK_SOOT, 47)), S.tile(1.8, 1.8);
+    "brick_new" T_BRICK_NEW: Gen(newbuild::brick_new_tile), S.rough(0.9).tile(1.8, 1.8);
     "burnt" T_BURNT: Gen(decals::burnt_tile), S;
     "clad" T_CLAD: Gen(clad_tile), S.tile(2.0, 2.0);
     "cobble" T_COBBLE: photo!("setts", 2.0, 2.0, cobble_tile), S.tile(2.0, 2.0).ground().flat();
@@ -1349,6 +1359,8 @@ textures! {
     "grass" T_GRASS: Gen(grass), S.tile(5.0, 5.0).flat().grass(1.0);
     "hedge" T_HEDGE: Gen(hedge_tile), S.tile(2.0, 2.0);
     "hedgerow" T_HEDGEROW: Gen(hedge::hedge_atlas), S;
+    "heras" T_HERAS: Gen(newbuild::heras_tile), S.rough(0.45).tile(3.5, 2.0);
+    "hoarding" T_HOARDING: Gen(newbuild::hoarding_atlas), S.rough(0.6);
     "holder" T_HOLDER: Gen(works::holder_tile), S.tile(3.0, 1.5);
     "horse_bay" T_HORSE_BAY: File, S;
     "horse_black" T_HORSE_BLACK: File, S;
@@ -1366,9 +1378,11 @@ textures! {
     "hound_brindle" T_STRAY_BRINDLE: File, S;
     "hound_collie" T_COLLIE: File, S;
     "hound_grey" T_STRAY_GREY: File, S;
+    "interlock" T_INTERLOCK: Gen(newbuild::interlock_tile), S.rough(0.9).tile(2.4, 2.4);
     "limestone" T_LIMESTONE: Gen(limestone::limestone_tile), S.tile(4.0, 4.0);
     "limestone_top" T_LIMESTONE_TOP: Gen(limestone::limestone_top_tile), S.tile(4.0, 4.0);
     "moor" T_MOOR: Gen(moor_tile), S.tile(7.0, 7.0).country(1);
+    "osb" T_OSB: Gen(newbuild::osb_tile), S.rough(0.85).tile(2.44, 1.22);
     "panel" T_PANEL: photo!("concrete_panels", 4.0, 4.0, concrete_tile), S.tile(4.0, 4.0);
     "pantile" T_PANTILE: photo!("pantile", 2.2, 2.2, || roof_tile(false)), S.tile(2.4, 2.4);
     "pave" T_PAVE: Gen(paving), S.rough(0.82).tile(2.4, 2.4).ground().flat();
@@ -1390,7 +1404,9 @@ textures! {
     "softtrees" T_SOFTTREES: Gen(softtrees::atlas), S.rough(0.7);
     "soil" T_SOIL: Gen(allot::soil_tile), S.tile(2.5, 2.5).flat();
     "stone" T_STONE: Gen(stone_tile), S.tile(2.4, 1.2);
+    "subsoil" T_SUBSOIL: Gen(newbuild::subsoil_tile), S.rough(0.92).tile(10.0, 10.0).ground().flat();
     "tarmac" T_TARMAC: Gen(tarmac), S.rough(0.9).tile(6.0, 6.0).ground().flat();
+    "topsoil" T_TOPSOIL: Gen(newbuild::topsoil_tile), S.rough(0.97).tile(3.0, 3.0);
     "tower" T_TOWER: Gen(works::tower_tile), S.tile(8.0, 8.0);
     "water" T_WATER: Gen(water_tile), S.rough(0.08).tile(16.0, 16.0).flat();
     "wetsand" T_WETSAND: Gen(wet_sand_tile), S.tile(8.0, 8.0).flat();
@@ -2440,16 +2456,20 @@ mod tests {
     /// `TEX_GOLDEN=1 cargo test -p chore_map --release every_texture_slot -- --nocapture`
     /// and copy the table it prints; say what changed and why in the commit message, not here.
     const GOLDEN: &[(&str, u64)] = &[
+        ("aircrete", 0x9a5dbbf27847368b),
         ("allot", 0xe85dc9ebd5aced5b),
         ("atlas1", 0x4542a4e69e237746),
         ("atlas2", 0x69f1187253f32f0e),
         ("atlas3", 0xc8e2f583ded575b6),
         ("bank", 0xa0150cdd212bec9d),
+        ("binder", 0x1ee72e085b4afc0a),
         ("block", 0xed57756a669d0ef4), // photo: concrete_blocks
+        ("board", 0x4edb2e5ad0a6102d),
         ("bracken", 0x8b1ddf65ac5cec14),
         ("brick", 0x99e4419942944959), // photo: brick_estate
         ("brick_buff", 0x60c96f997534a1b0),
         ("brick_eb", 0x25a6187bd6a8ae5b), // photo: brick_english
+        ("brick_new", 0xb2fe5509947ea2ff),
         ("burnt", 0x2c80a2b020ce6cc3),
         ("clad", 0xf3f07c6dbab9b24e),
         ("cobble", 0x693bf040653067dd), // photo: setts
@@ -2469,10 +2489,14 @@ mod tests {
         ("grass", 0x044efecd7deffd0c),
         ("hedge", 0xf05e63cc5a292eee),
         ("hedgerow", 0xe8772287af090794),
+        ("heras", 0xca21b27b06c66e47),
+        ("hoarding", 0x737e84cb3e609a36),
         ("holder", 0x39afe6bef16eeb42),
+        ("interlock", 0xda92ff6471c6626f),
         ("limestone", 0x47b0730df9e262ec),
         ("limestone_top", 0x49e74ebd4bd476f6),
         ("moor", 0x494cb17c5b236593),
+        ("osb", 0x32425644cced0a8f),
         ("panel", 0xf95c74ef0ec5dcfe), // photo: concrete_panels
         ("pantile", 0xf55b6c180ea33396), // photo: pantile
         ("pave", 0x930d13be411bf70a),
@@ -2491,7 +2515,9 @@ mod tests {
         ("softtrees", 0xb8a4b34e4170c610),
         ("soil", 0xb3932a6c6e0a7db6),
         ("stone", 0xb7f96c2a551c56ca),
+        ("subsoil", 0xd1c98aa6d0e385f2),
         ("tarmac", 0xfcb55505d9d49d6e),
+        ("topsoil", 0x3ade658f7f9231c9),
         ("tower", 0xed558d873acd0c0d),
         ("water", 0xe6e9faede0034cd1),
         ("wetsand", 0x05ad29633981ee80),

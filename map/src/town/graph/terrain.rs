@@ -20,8 +20,10 @@ pub(in crate::town) fn ground_tex(n: &Net, p: P) -> usize {
             "docks" | "quay" | "prison" | "works" | "lot" | "market" | "station" => T_CONCRETE,
             "carpark" => T_TARMAC,
             "pitch" => T_GRASS,
-            // a building site: its topsoil stripped to bare ground (NB3: the subsoil texture)
-            "newbuild" => T_BANK,
+            // a building site: its topsoil stripped to the clay under it, and heaped (the heaps
+            // are the layout's `rise` lines on it)
+            "newbuild" if lay.rises.iter().map(|r| r.at(p)).sum::<f32>() > 0.35 => T_TOPSOIL,
+            "newbuild" => T_SUBSOIL,
             _ => T_GRASS,
         },
         Use2::District(d) => match lay.districts[d as usize].pattern {

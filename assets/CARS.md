@@ -139,6 +139,49 @@ finds a key by its first mention, and the part list comes first.
   and a dark back window; steel wheels on tall tyres (0.34). 16036 triangles; parts, pivots,
   marks and paint exactly as the eight cars' (it is in the table below).
 
+## The building site's plant (`assets/plant.py`)
+
+Two machines of no real make for Duck Pond Meadow (`harness/tasks/building-site/`, NB7), on the
+same kit (`carkit.CarKit.finish`) and the farm's pieces (`farm_parts.py`). No maker's name, badge,
+decal or livery, and nobody's colours: each is one faded colour all over, baked in (no `_paint`
+part, nothing tinted), site-worn and muddy. Bake each with `harness/remote.sh blender run
+assets/plant.py kind=dumper|excavator` (`quick=1` for unbaked previews; under a minute each), then
+`tools/maps`.
+
+- **`car_dumper`**, a forward-tip site dumper, a vehicle (`CarKind::Dumper`, after the farm's, so
+  nothing renumbers; `core/src/sim/dumper.rs`, `core/src/plant.rs`, `harness/docs/plant.md`): a
+  ladder chassis on four chunky lugged wheels the same (radius 0.42, axles at x 0.60 and -1.00,
+  half track 0.62), a tapered skip over the front axle, the engine under a cover at the back with
+  its exhaust stack, an open seat and a wheel on a pedestal between them, a hoop roll bar behind
+  the seat with an amber beacon on its corner, steps, pedals, the tip and gear levers. Faded
+  orange-red; the chassis and the bar dark grey. 6844 triangles, a 1024 atlas; 3.63 m long, 1.54
+  wide, 2.23 to the top of the bar.
+  - Parts: `body`, the four wheels (the game steers the **back** pair, the other way to a car's
+    front ones: `render/farmgfx.rs` `steers_behind`), `steer` (the steering wheel, about the
+    column: `steer_axis`), and `skip`, pivoted on the cross tube under its front (1.12, 0.74, 0):
+    it tips forward about the file z axis with a negative angle, as a wheel rolls forward, by
+    `tip_deg` (62) at the most.
+  - `marks`: `driver_seat`, `bars` (the hands on the wheel's rim), `pegs` (the footplate under the
+    feet), `exhaust`; no lamps.
+- **`prop_excavator`**, a 360 tracked excavator, scenery (`PropModel::Excavator`, placed and posed
+  by `map/src/town/plant.rs` `excavator`): steel tracks with their pads, rollers and end wheels
+  (2.98 m long, 2.15 over the tracks), a blade on the ground in front, the slew ring; the house
+  with its engine cover, grilles, counterweight, tank, handrail, exhaust and air intake, and a
+  glazed cab at the front left with its seat and levers; a cranked boom 3.6 m between its pins, a
+  dipper 1.9 m, a toothed bucket. Blue-grey; the undercarriage and the bucket dark grey. 4768
+  triangles, a 1024 atlas.
+  - Parts, each hung on the one before by its pivot: `body` (the undercarriage), `house` and
+    `glass` (the cab's panes: see-through in the game) slewing about +y through (0, 0.9, 0),
+    `boom` pitching about the file z axis through its foot pin (0.70, 1.45, 0.15), `dipper` about
+    the pin at the boom's end (4.30, 1.45, 0.15), `bucket` about the pin at the dipper's end
+    (6.20, 1.45, 0.15). It is built with the arm stretched out level (the three pins on one
+    line), so a part's angle is its turn from that, positive upwards.
+  - The `.json` (not read by the game: `plant.rs` has the numbers) gives `poses`, the two the
+    game uses, in degrees, the boom's found by the script so that the bucket's lowest point is
+    on the ground (`parked`: 17, -135, 94) or half a metre into it (`dug_in`: 8.3, -80, 9.7), and
+    `rams`: the lugs the three hydraulic rams run between, each in its own part's frame. The
+    rams are not in the model (their length is the pose's): the game draws them.
+
 ## File format
 
 `HWM2`, exactly as written by `hwm.Kit.finish()` and read by `map/src/meshgen.rs` `parse_hwm`: u32 mesh

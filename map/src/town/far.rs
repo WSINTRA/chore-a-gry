@@ -145,12 +145,14 @@ pub fn far_ground_graph(p: &mut Parts, ci: i32, cj: i32, sink: f32) {
             }
         }
     }
-    let (tu, tv) = tile_m(T_TARMAC);
     for e in n.edges_in(x0, z0, x0 + CELL, z0 + CELL) {
         let ed = &n.edges[e as usize];
         if matches!(ed.class, Class::Alley | Class::Path | Class::Track) {
             continue;
         }
+        // (an unadopted road in its binder course, as the tile lays it)
+        let t = if ed.unadopted { T_BINDER } else { T_TARMAC };
+        let (tu, tv) = tile_m(t);
         let half = ed.class.half();
         let m = ed.pts.len();
         let mut k = 0;
@@ -161,7 +163,7 @@ pub fn far_ground_graph(p: &mut Parts, ci: i32, cj: i32, sink: f32) {
                 let l = mul(left(unit(sub(b, a))), half);
                 let (ya, yb) = (gr.ys[e as usize][k] - sink - ground::far_drop(a[0], a[1]) + 0.25, gr.ys[e as usize][k2] - sink - ground::far_drop(b[0], b[1]) + 0.25);
                 let v = [v3(a[0] + l[0], ya, a[1] + l[1]), v3(a[0] - l[0], ya, a[1] - l[1]), v3(b[0] - l[0], yb, b[1] - l[1]), v3(b[0] + l[0], yb, b[1] + l[1])];
-                p.tex(T_TARMAC).quad(v, v.map(|q| (q.x / tu, q.z / tv)));
+                p.tex(t).quad(v, v.map(|q| (q.x / tu, q.z / tv)));
             }
             k = k2;
         }
@@ -188,7 +190,7 @@ fn place_far(out: &mut FarCell, pl: &roads::layout::Place) {
 /// The roof of a stand-in house (`far_tile`): the real roof's pitch (`rise` over half the depth,
 /// ridge along the frontage, hipped or gabled) on a box `w` by `d` drawn half a metre in from the
 /// real walls, its eaves at `ye`, so that it stays inside the real roof.
-fn far_roof(g: &mut crate::meshgen::Geo, f: &F, w: f32, d: f32, ye: f32, rise: f32, hip: bool) {
+pub(super) fn far_roof(g: &mut crate::meshgen::Geo, f: &F, w: f32, d: f32, ye: f32, rise: f32, hip: bool) {
     let half = d * 0.5;
     let t = half - 0.5;
     let yr = ye + rise * t / half;
@@ -281,6 +283,8 @@ pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
     for pl in n.layout.places.iter().filter(|p| p.half == 0.0 && inside(x0, z0, [p.x, p.z])) {
         place_far(&mut out, pl);
     }
+    // a building site's houses, cabins and hoarding, tile by tile as it is built (`town/newbuild.rs`)
+    super::newbuild::far(&mut out, x0, z0);
     // Mallone's warehouse on the staithe and its two cranes (`town/docks.rs`), drawn only where
     // the real tile is not: the warehouse is hollow
     if let Some((ox, oz, gy)) = crate::docks::origin().filter(|o| inside(x0, z0, [o.0, o.1])) {

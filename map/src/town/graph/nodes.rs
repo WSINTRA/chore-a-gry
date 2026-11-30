@@ -47,6 +47,8 @@ pub(super) fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
         let a = k as f32 * TAU / steps as f32;
         [c[0] + a.cos() * r, c[1] + a.sin() * r]
     };
+    // (where only unadopted roads meet or end, their binder course: `Edge::unadopted`)
+    let road_tex = if !nd.out.is_empty() && nd.out.iter().all(|&(e, _)| n.edges[e as usize].unadopted) { T_BINDER } else { T_TARMAC };
     layers::mark(g, Layer::Carriageway);
     match nd.kind {
         NodeKind::Roundabout => {
@@ -129,7 +131,7 @@ pub(super) fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
         NodeKind::Head => {
             let steps = 16;
             let rim: Vec<P> = (0..steps).map(|k| ring(nd.r, k, steps)).collect();
-            g.fan(T_TARMAC, c, &rim, y + SKIN, true);
+            g.fan(road_tex, c, &rim, y + SKIN, true);
             if let [(_, d, cl)] = arms[..] {
                 let (e, at_b) = nd.out[0];
                 let ed = &n.edges[e as usize];
@@ -268,7 +270,7 @@ pub(super) fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
                 (p, if r == RINGS { y } else { y.max(ground_y(p[0], p[1])) } + SKIN)
             };
             // (where paths meet on a hill, the worn ground of their scars)
-            let mid_tex = if arms.iter().all(|a| a.2 == Class::Path) && hill_cover(c).is_some() { T_SCAR } else { T_TARMAC };
+            let mid_tex = if arms.iter().all(|a| a.2 == Class::Path) && hill_cover(c).is_some() { T_SCAR } else { road_tex };
             for k in 0..rim.len() {
                 let (a, b) = (rim[k], rim[(k + 1) % rim.len()]);
                 if dist(a.0, b.0) < 0.01 {

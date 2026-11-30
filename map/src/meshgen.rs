@@ -483,6 +483,7 @@ shipped! {
     "bs_prison",
     "bs_shelter",
     "car_bus": S.car().rough(0.6),
+    "car_dumper": S.car().rough(0.75),
     "car_hatch": S.car().rough(0.6),
     "car_jeep": S.car().rough(0.6),
     "car_mini": S.car().rough(0.6),
@@ -545,6 +546,7 @@ shipped! {
     "prop_cabinet",
     "prop_cone",
     "prop_cooker",
+    "prop_excavator": S.rough(0.7),
     "prop_folk",
     "prop_fridge",
     "prop_lamp",
@@ -605,6 +607,8 @@ const M_TRACTOR: usize = model_id("car_tractor");
 const M_QUAD: usize = model_id("car_quad");
 const M_PICKUP: usize = model_id("car_pickup");
 const M_TRAILER: usize = model_id("car_trailer");
+const M_DUMPER: usize = model_id("car_dumper");
+const T_DUMPER: usize = crate::tex::id("car_dumper");
 const M_FOLK_PROP: usize = model_id("prop_folk");
 
 /// The vehicles, in the order of `sim::CarKind` (the trap is `cart_models`).
@@ -620,8 +624,11 @@ pub(crate) const CAR_TRACTOR: usize = 11;
 pub(crate) const CAR_QUAD: usize = 12;
 pub(crate) const CAR_PICKUP: usize = 13;
 pub(crate) const CAR_TRAILER: usize = 14;
+/// `CarKind::Dumper as usize`: the building site's dumper (assets/plant.py) comes after the
+/// farm's vehicles.
+pub(crate) const CAR_DUMPER: usize = 15;
 /// Slots of the vehicles' delivery notes, indexed by `CarKind as usize` (the trap's is empty).
-const CAR_SLOTS: usize = CAR_TRAILER + 1;
+const CAR_SLOTS: usize = CAR_DUMPER + 1;
 /// The vehicles' models, in the order of `sim::CarKind`.
 const CAR_FILES: [&str; CAR_COUNT] = ["car_sedan", "car_sports", "car_van", "car_police", "car_swat", "car_hatch", "car_mini", "car_jeep"];
 const M_CARS: [usize; CAR_COUNT] = model_ids(CAR_FILES);
@@ -637,6 +644,7 @@ fn car_file(i: usize) -> Option<usize> {
         CAR_QUAD => Some(M_QUAD),
         CAR_PICKUP => Some(M_PICKUP),
         CAR_TRAILER => Some(M_TRAILER),
+        CAR_DUMPER => Some(M_DUMPER),
         _ => None,
     }
 }
@@ -695,8 +703,12 @@ pub enum PropModel {
     /// `stake`, and `rope` and `rope_end`, the pieces its rope is drawn with (each from its own
     /// origin along +z), the rope's end cut clean.
     Tether,
+    /// The building site's 360 tracked excavator (assets/plant.py `kind=excavator`): parts
+    /// `body` (the undercarriage), `house` and `glass` (the cab's panes), `boom`, `dipper`,
+    /// `bucket`, each hung on the one before by its pivot; placed and posed by `town/plant.rs`.
+    Excavator,
 }
-const PROP_KINDS: usize = PropModel::Tether as usize + 1;
+const PROP_KINDS: usize = PropModel::Excavator as usize + 1;
 /// The props' files, in the order of `PropModel`.
 const PROP_FILES: [&str; PROP_KINDS] = [
     "prop_fridge",
@@ -728,6 +740,7 @@ const PROP_FILES: [&str; PROP_KINDS] = [
     "bs_prison",
     "prop_prisongate",
     "prop_tether",
+    "prop_excavator",
 ];
 const M_PROP: [usize; PROP_KINDS] = model_ids(PROP_FILES);
 const PROP_TEX: [usize; PROP_KINDS] = crate::tex::ids(PROP_FILES);
@@ -794,6 +807,7 @@ pub fn car_tex(i: usize) -> usize {
         CAR_QUAD => crate::tex::T_QUAD,
         CAR_PICKUP => crate::tex::T_PICKUP,
         CAR_TRAILER => crate::tex::T_TRAILER,
+        CAR_DUMPER => T_DUMPER,
         _ => CAR_TEX[i],
     }
 }
@@ -908,6 +922,7 @@ static CAR_JSON: [&str; CAR_SLOTS] = [
     include_str!("../../game/assets/car_quad.json"),
     include_str!("../../game/assets/car_pickup.json"),
     include_str!("../../game/assets/car_trailer.json"),
+    include_str!("../../game/assets/car_dumper.json"),
 ];
 
 /// The delivery notes of vehicle `i` (`CarKind as usize`), if its `.json` is to hand and sound.

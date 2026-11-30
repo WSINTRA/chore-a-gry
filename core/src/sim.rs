@@ -22,6 +22,8 @@ pub(crate) mod graph;
 pub(crate) mod parking;
 /// MOTO: how the scrambler goes (`CarKind::Moto`).
 pub mod moto;
+/// PLANT: how the building site's dumper goes, and its skip (`CarKind::Dumper`).
+pub mod dumper;
 /// FARM: how the farm's pickup goes (`CarKind::Pickup`).
 pub mod pickup;
 /// FARM: how the farm's quad goes (`CarKind::Quad`).
@@ -777,6 +779,7 @@ impl Sim {
                         CarKind::Moto => "Get off the bike",
                         CarKind::Tractor => "Get down off the tractor",
                         CarKind::Quad => "Get off the quad",
+                        CarKind::Dumper => "Get down off the dumper",
                         _ => "Exit vehicle",
                     };
                 }
@@ -791,6 +794,7 @@ impl Sim {
                         CarKind::Moto => "Get on the bike",
                         CarKind::Tractor => "Get up on the tractor",
                         CarKind::Quad => "Get on the quad",
+                        CarKind::Dumper => "Get up on the dumper",
                         _ => "Enter vehicle",
                     };
                 }

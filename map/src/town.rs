@@ -54,6 +54,7 @@ mod camp;
 mod clocks;
 pub mod softclocks;
 pub mod mushrooms;
+mod newbuild;
 mod docks;
 mod drystone;
 mod far;
@@ -65,6 +66,8 @@ pub(crate) mod hedge;
 pub mod graph;
 mod layers;
 mod places;
+mod plant;
+pub use plant::{dumper_spots, DumperSpot};
 pub use places::market_stall;
 mod pubs;
 /// The beer garden's plan (`garden.rs` reads it).
@@ -96,6 +99,9 @@ pub use crate::roads::sites::STADIUM_HALF;
 /// What each kind of named place is (`places::KINDS`).
 pub(crate) use places::place_kind;
 pub(crate) use places::spire_level;
+pub(crate) use newbuild::{floor_at as site_floor, level_under as site_level};
+/// Where the game's own things stand on the building site (`core/src/site.rs`).
+pub use newbuild::spots as site_spots;
 pub use places::{pier_z, PIER_END, PIER_HEAD, PIER_Y};
 pub(crate) use places::{pier_deck, PIER_LANDING_HALF};
 use places::{At, Bays, SiteKit};

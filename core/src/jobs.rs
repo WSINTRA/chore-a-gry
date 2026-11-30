@@ -21,6 +21,7 @@ use crate::math::hash;
 
 mod catalog;
 pub use catalog::*;
+mod labour;
 mod run;
 
 /// Where you stand to look for work at the wagon.
@@ -61,7 +62,8 @@ pub(crate) const REGULARS: [(&str, &str); 4] = [("maureen", "Maureen"), ("tommy"
 
 /// The regular at board `k` (its index in `boards()`): their cast id.
 pub(crate) fn regular(k: usize) -> Option<&'static str> {
-    let b = boards().get(k)?;
+    // (the building site's board is the builder's: none of the regulars posts there)
+    let b = boards().get(k).filter(|b| !b.site)?;
     Some(if b.camp { REGULARS[0].0 } else { REGULARS[1 + k % 3].0 })
 }
 
@@ -385,10 +387,13 @@ impl Sim {
     }
 
     fn board_put(&mut self, b: &Board) {
-        let id = self.id();
+        // (the building site's board has two ids of its own, beside the site's people's
+        // (`site.rs`): it takes none of the simulation's, so that the town is the same with
+        // it as it was without)
+        let id = if b.site { labour::BOARD_IDS.0 } else { self.id() };
         self.pickups.push(Pickup { id, kind: PickKind::Ammo, x: b.x, z: b.z, ttl: -1.0, amount: 0, tag: 2 });
         if !b.camp {
-            let id = self.id();
+            let id = if b.site { labour::BOARD_IDS.1 } else { self.id() };
             // it faces the pavement, where whoever reads it stands
             let (x, z) = (b.x + b.face.0 * 0.9, b.z + b.face.1 * 0.9);
             self.props.push(Prop { id, kind: PropKind::Board, color: 0, x, y: footing::at(x, z, Asker::Walker, Hint::NONE).y, z, yaw: (-b.face.0).atan2(-b.face.1), ..Default::default() });
@@ -639,6 +644,7 @@ impl Sim {
                     JobKind::Match => format!("{} has to be at {} for kick-off \u{b7} {}", j.giver, j.place, km),
                     JobKind::Fair => format!("{} wants a cob driven to {} and shown \u{b7} {}", j.giver, j.place, km),
                     JobKind::Story => j.label.clone(),
+                    JobKind::Labour => format!("Blocks by dumper from the compound to three plots on {}, against the clock", j.place),
                 };
                 let pay = if j.kind == JobKind::Boot { format!("{} \u{2192} {}", money(j.stake), money(j.estimate())) } else { format!("~{}", money(j.estimate())) };
                 let lock = if o.locked { format!("For a {}", TIERS[j.kind.min_tier()].0.to_lowercase()) } else { String::new() };
@@ -1230,7 +1236,8 @@ mod tests {
             count += 1;
         }
         assert!(count >= 9, "only {} boards in the town", count);
-        assert_eq!(boards().len(), count + 1);
+        // (and the wagon's, and the building site's: `labour.rs`)
+        assert_eq!(boards().len(), count + 2);
         let near = boards().iter().filter(|b| !b.camp).map(|b| (b.x + 70.4).hypot(b.z - 14.5)).fold(f32::MAX, f32::min);
         assert!(near < 200.0, "nearest board to the start is {} m off", near);
     }
@@ -1576,7 +1583,7 @@ mod overview {
     #[ignore]
     fn jobs_overview() {
         for (k, b) in boards().iter().enumerate() {
-            println!("board {:2} {:28} stand {:6.1},{:6.1} {:?}", k, b.name, b.stand().0, b.stand().1, board_kinds(k, 0).map(|k| k.key()));
+            println!("board {:2} {:28} stand {:6.1},{:6.1} {:?}", k, b.name, b.stand().0, b.stand().1, board_kinds(k, 0).iter().map(|k| k.key()).collect::<Vec<_>>());
         }
         for origin in [CAMP_BOARD, (-166.0, 351.0)] {
             for kind in KINDS {

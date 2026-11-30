@@ -35,6 +35,7 @@ pub mod gesture;
 pub mod jobs;
 pub mod js;
 mod json;
+mod plant;
 pub mod prejudice;
 mod radio;
 pub mod ragdoll;
@@ -45,6 +46,8 @@ pub mod ride;
 pub mod scramblers;
 pub mod signals;
 pub mod sim;
+/// The building site's people and its hours: workmen, the sales negotiator, the night watchman.
+mod site;
 pub mod stealth;
 pub mod story;
 pub mod strays;

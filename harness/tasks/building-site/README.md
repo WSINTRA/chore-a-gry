@@ -97,3 +97,5 @@ test):
    Is the 360 drivable too?
 6. Is there a gate onto the Coast Road for plant, or is Garth Road the only way in?
 7. Keep a few sheep in a corner of Phase 2 for the joke, or clear them all?
+8. Harker's slogan (none is printed on the hoarding yet), and whether the hoarding carries a
+   "Rural Living" line over the old stopping ground: both are the author's to write.
