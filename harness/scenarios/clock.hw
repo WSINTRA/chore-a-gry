@@ -32,7 +32,8 @@ expect hour >= 2
 expect story_day == mon
 shot 06-small-hours
 until story_day == tue 15
-# (out of the varder and down its steps first: director/bed.rs)
+# (the day turns at five, as he nods off; then the dip, and out of the varder and down its steps: director/bed.rs)
+until story_bed == wake 10
 until story_control == false 10
 wait 0.5
 expect hour >= 7
