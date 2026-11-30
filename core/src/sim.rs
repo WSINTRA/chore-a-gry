@@ -271,7 +271,7 @@ impl Sim {
             tiles_each_step: 1,
             tiles_at: (0.0, 0.0),
             rescues: Rescues::default(),
-            cam: Cam { yaw: -PI / 2.0, pitch: 0.28, pos: v3(-65.0, 3.0, 14.5), target: v3(-70.4, 1.6, 14.5), dist: 5.2, idle: 9.0, shake: 0.0, fov: 58f32.to_radians(), lift: 0.0 },
+            cam: Cam { yaw: -PI / 2.0, pitch: 0.28, pos: v3(-65.0, 3.0, 14.5), target: v3(-70.4, 1.6, 14.5), dist: 5.2, idle: 9.0, shake: 0.0, fov: 58f32.to_radians(), lift: 0.0, framing: Default::default() },
             fx: vec![],
             prompt: "",
             district: String::new(),

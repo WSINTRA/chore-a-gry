@@ -178,7 +178,7 @@ impl Render {
         let pts = if c.unhitched {
             g.horse_points.clone()
         } else {
-            let anim = HorseAnim { x: hx, z: hz, level, heading: horse_h, speed: c.fwd().abs(), stride: c.stride, t: time, harness: true, turn: c.yaw_rate, feed: false };
+            let anim = HorseAnim { x: hx, z: hz, level, heading: horse_h, speed: c.fwd().abs(), stride: c.stride, stride_m: crate::sim::horse_stride(c.fwd()), t: time, harness: true, turn: c.yaw_rate, feed: false };
             animate_horse(scene, &mut g.horse, &anim, dt)
         };
         g.horse_points = pts.clone();
@@ -215,6 +215,10 @@ impl Render {
             hands = Some(hand_world(&gait, &h.0));
         }
         self.sync_reins(scene, c.id, hands, &pts);
+        // (for the probe: the reins are drawn from where the driver's hands were meant to be)
+        if let (Some(d), Some(h)) = (self.traps.get_mut(&c.id).and_then(|g| g.driver.as_mut()), hands) {
+            d.hands_at.held = h.map(Some);
+        }
         (hip, self.traps[&c.id].cart_h, rider)
     }
 
@@ -253,7 +257,7 @@ impl Render {
             }
             let g = self.horses.get_mut(&h.id).unwrap();
             scene.node(g.rig.root).set_visibility(true);
-            let anim = HorseAnim { x: h.x, z: h.z, level: footing::Level::Ground, heading: h.h, speed: h.speed, stride: h.stride, t: self.time, harness: false, turn: 0.0, feed: h.feed.is_some() && h.speed < 0.15 };
+            let anim = HorseAnim { x: h.x, z: h.z, level: footing::Level::Ground, heading: h.h, speed: h.speed, stride: h.stride, stride_m: crate::sim::horse_stride(h.speed), t: self.time, harness: false, turn: 0.0, feed: h.feed.is_some() && h.speed < 0.15 };
             animate_horse(scene, g, &anim, dt);
         }
         let gone: Vec<u32> = self.horses.keys().filter(|k| !seen.contains(k)).copied().collect();

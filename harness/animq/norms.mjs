@@ -150,6 +150,8 @@ export const POSE = {
   intersect_max_cm: most(1.5, 7, 'chosen', null, 'a forearm or shin inside the body or its pair'),
   intersect_frames_pct: most(0, 25, 'chosen'),
   head_yaw_max_deg: most(80, 110, 'human', 'joint-limits'),
+  hand_off_cm: most(2, 10, 'chosen', null, 'a hand where posing meant it to be: on the reins, the bars, a handle, the gun'),
+  prop_gap_cm: most(2, 10, 'chosen', null, 'a hand on the thing it holds, as that is drawn'),
 }
 
 export const CAMERA = {

@@ -28,7 +28,11 @@ export function decodeFigure(layout, nums, at = 0) {
   const Q = { pelvis: qmul(rootQ, q.pelvis), chest: qmul(rootQ, q.chest), head: qmul(rootQ, q.head) }
   const fwd = rot(rootQ, [0, 0, 1])
   const g = get('ground')
-  return { root, rootQ, scale, yaw: Math.atan2(fwd[0], fwd[2]), L, P, q, Q, ground: { heel_l: g[0], ball_l: g[1], heel_r: g[2], ball_r: g[3] }, shown: get('shown')[0] > 0.5 }
+  // the hands (a build before the probe gave them: none): where posing meant each to be and
+  // how strongly, and where the thing each holds is drawn, in the root's space as `L` is
+  const gw = get('goal_w'), hd = get('held')
+  const hands = gw && hd ? { goal: { l: get('goal_l'), r: get('goal_r') }, w: { l: gw[0], r: gw[1] }, held: { l: hd[0] > 0.5 ? get('held_l') : null, r: hd[1] > 0.5 ? get('held_r') : null } } : null
+  return { root, rootQ, scale, yaw: Math.atan2(fwd[0], fwd[2]), L, P, q, Q, ground: { heel_l: g[0], ball_l: g[1], heel_r: g[2], ball_r: g[3] }, shown: get('shown')[0] > 0.5, hands }
 }
 
 // The harness's frames (`page.mjs`: each `{ i, keys, aq, s }`) to a track of the player, of one
@@ -89,6 +93,25 @@ export function horseTracks(frames) {
   }
   const dt = frames.find((f) => f.aq)?.aq.dt ?? 1 / 60
   return [...by.entries()].map(([id, fr]) => ({ id, dt, frames: fr }))
+}
+
+// loose horses and dogs (`aq.a`): by kind and id, each frame as a horse in the shafts' is
+// (`{ x, z, speed, hooves: [{ p, ground }] }`, the speed from how far its root went)
+export const ANIMALS = { 1: 'horse', 2: 'coursing dog', 3: 'stray', 4: 'guard dog' }
+export function animalTracks(frames) {
+  const by = new Map()
+  const dt = frames.find((f) => f.aq)?.aq.dt ?? 1 / 60
+  for (const f of frames) {
+    if (!f.aq || !f.aq.a) continue
+    for (const a of f.aq.a) {
+      const key = `${a[0]}:${a[1]}`
+      const hooves = [0, 1, 2, 3].map((k) => ({ p: a.slice(4 + k * 4, 7 + k * 4), ground: a[7 + k * 4] }))
+      if (!by.has(key)) by.set(key, { kind: ANIMALS[a[0]] ?? String(a[0]), id: a[1], dt, frames: [] })
+      const fr = by.get(key).frames, was = fr[fr.length - 1]
+      fr.push({ i: f.i, x: a[2], z: a[3], speed: was && f.i > was.i ? Math.hypot(a[2] - was.x, a[3] - was.z) / ((f.i - was.i) * dt) : 0, hooves })
+    }
+  }
+  return [...by.values()]
 }
 
 // ---------------------------------------------------------------- one frame's derived numbers
@@ -572,6 +595,30 @@ export function validity(D, a = 0, b = D.n) {
   }
 }
 
+// Hands over [a, b): how far each wrist is from where posing meant it to be, while it meant
+// it altogether (a goal's weight of 0.99 and over: on the reins, the bars, a handle, the gun at
+// the aim), and from the thing it holds as that is drawn; centimetres at the figure's own size,
+// the worst and the mean; and the share of the hands' frames that had a goal. Null where the
+// build's probe gives no hands, or no hand had a goal.
+export function hands(D, a = 0, b = D.n) {
+  const off = [], gap = []
+  let seen = 0
+  for (let i = a; i < b; i++) {
+    const F = D.fr[i], h = F.hands
+    if (!h) continue
+    seen++
+    for (const s of SIDES) {
+      const wrist = F.L[`wrist_${s}`]
+      if (h.w[s] >= 0.99) off.push(len(sub(wrist, h.goal[s])) * F.scale * 100)
+      if (h.held[s]) gap.push(len(sub(wrist, h.held[s])) * F.scale * 100)
+    }
+  }
+  return {
+    hand_off_cm: round(max(off)), hand_off_mean_cm: round(mean(off)), prop_gap_cm: round(max(gap)), prop_gap_mean_cm: round(mean(gap)),
+    hands_meant_pct: seen ? round(100 * off.length / (2 * seen), 1) : null, hands_holding_pct: seen ? round(100 * gap.length / (2 * seen), 1) : null,
+  }
+}
+
 // ---------------------------------------------------------------- the camera
 
 // A world point on the screen of a camera at `pos` looking at `target` with the vertical field
@@ -594,7 +641,7 @@ export const CENTRE = { x: 0.5, y0: -0.8, y1: 0.45 }
 export function framing(frames, track, a = 0, b = track.frames.length) {
   const by = new Map(frames.map((f) => [f.i, f]))
   const xs = [], ys = [], tall = [], dist = []
-  let out = 0, off = 0, n = 0
+  let out = 0, off = 0, n = 0, hid = 0, told = 0
   for (let k = a; k < b; k++) {
     const F = track.frames[k], f = by.get(F.i)
     if (!f || !f.aq.cam) continue
@@ -602,6 +649,8 @@ export function framing(frames, track, a = 0, b = track.frames.length) {
     const hips = project(cam, F.P.pelvis), head = project(cam, add(F.P.neck, [0, 0.2 * F.scale, 0])), feet = project(cam, mul(add(F.P.heel_l, F.P.heel_r), 0.5))
     n++
     xs.push(hips.x); ys.push(hips.y); tall.push(Math.hypot(head.y - feet.y, (head.x - feet.x) * 16 / 9) / 2); dist.push(len(sub(F.P.pelvis, cam.slice(0, 3))))
+    // (the probe says whether anything solid is between the camera and his chest, where it does)
+    if (cam.length > 7) { told++; if (cam[7] > 0.5) hid++ }
     const offNow = [hips, head].some((p) => p.z <= 0.05 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1)
     if (offNow) off++
     if (offNow || Math.abs(hips.x) > CENTRE.x || hips.y < CENTRE.y0 || hips.y > CENTRE.y1) out++
@@ -609,6 +658,7 @@ export function framing(frames, track, a = 0, b = track.frames.length) {
   return {
     screen_x: round(mean(xs)), screen_y: round(mean(ys)), screen_x_range: round(range(xs)), screen_y_range: round(range(ys)),
     out_of_centre_pct: round(100 * out / Math.max(1, n), 1), off_screen_pct: round(100 * off / Math.max(1, n), 1),
+    occluded_pct: told ? round(100 * hid / told, 1) : null,
     height_on_screen: round(mean(tall)), height_min: round(min(tall)), cam_dist_m: round(mean(dist)), cam_dist_max_m: round(max(dist)), frames: n,
   }
 }

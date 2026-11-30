@@ -35,6 +35,13 @@ fn pose(a: Act) -> StrayPose {
 }
 
 impl StraysGfx {
+    /// The rigs of the strays posed part by part, by id (for the movement-quality probe).
+    pub(super) fn rigs(&self) -> Vec<(u32, &Rig)> {
+        let mut v: Vec<(u32, &Rig)> = self.dogs.iter().filter_map(|(id, g)| g.rig.as_ref().map(|r| (*id, r))).collect();
+        v.sort_by_key(|x| x.0);
+        v
+    }
+
     pub(super) fn sync(&mut self, scene: &mut Scene, sim: &Sim, mats: &Mats, surf: &RigSurf, cam: V3, time: f32, dt: f32) {
         let mut seen = std::collections::HashSet::new();
         for d in sim.strays.dogs() {

@@ -33,6 +33,11 @@ fn leaf(scene: &mut Scene, mats: &Mats, w: f32, h: f32, t: f32, hex: u32, handle
 }
 
 impl StealthGfx {
+    /// The guard dogs' rigs (for the movement-quality probe).
+    pub(super) fn dogs(&self) -> &[Rig] {
+        &self.dogs
+    }
+
     pub fn sync(&mut self, scene: &mut Scene, sim: &Sim, mats: &Mats, hound: &RigSurf, hound_mat: &Mat, time: f32, dt: f32) {
         let Some((_, _, floor)) = docks::origin() else { return };
         let (ox, oz, _) = docks::origin().unwrap();

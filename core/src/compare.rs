@@ -1,0 +1,74 @@
+//! Switches to compare in play: each change to how something moves, or to how the camera frames
+//! it, that is not a pose blend (those are `render::blend::on`, `?blend=0`) can be turned off
+//! by its name, and then moves as it did before the change. On unless turned off.
+//!
+//! The command `rule <name> 0|1` (harness/docs/blend.md), the page's `?<name>=0`, the dev
+//! menu's switches; the snapshot's `rules_off` lists the ones off. A new one is a line in `Rule`
+//! and `NAMES`, read where the change is made (`compare::on(Rule::...)`), and a switch in
+//! `executor-wasm/dev.js` and `main.js`.
+use std::cell::Cell;
+
+/// What can be turned off.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Rule {
+    /// A hoof that is down stays where it came down (`beasts/hooves.rs`).
+    Plant,
+    /// A sharp turn on foot is made at a body's pace, the head and shoulders ahead of the hips
+    /// (`sim/moves.rs`, `turn_to`; `render/people.rs`).
+    Turn,
+    /// The follow camera frames him by rule: a lead the way he goes, down and in for a crouch,
+    /// a hop not followed, closer behind a motor that stands (`sim/camera.rs`).
+    Camera,
+}
+
+/// Each by the name the command, the page and the snapshot use.
+const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera)];
+
+thread_local! {
+    /// A bit for each that is off.
+    static OFF: Cell<u32> = const { Cell::new(0) };
+}
+
+/// Whether a change is in force (it is, unless it has been turned off).
+pub(crate) fn on(r: Rule) -> bool {
+    OFF.with(|o| o.get()) & (1 << r as u32) == 0
+}
+
+/// Turns one on or off.
+pub(crate) fn set(r: Rule, on: bool) {
+    OFF.with(|o| o.set(if on { o.get() & !(1 << r as u32) } else { o.get() | 1 << r as u32 }));
+}
+
+/// Turns the one called `name` on or off; false if there is none.
+pub(crate) fn set_named(name: &str, on: bool) -> bool {
+    match NAMES.iter().find(|(n, _)| *n == name) {
+        Some((_, r)) => {
+            set(*r, on);
+            true
+        }
+        None => false,
+    }
+}
+
+/// The names of those that are off, with a space between ("" when none is).
+pub(crate) fn off_names() -> String {
+    NAMES.iter().filter(|(_, r)| !on(*r)).map(|(n, _)| *n).collect::<Vec<_>>().join(" ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_rule_is_on_until_it_is_turned_off_by_its_name() {
+        for (name, r) in NAMES {
+            assert!(on(*r) && off_names().is_empty());
+            assert!(set_named(name, false));
+            assert!(!on(*r));
+            assert_eq!(off_names(), *name);
+            assert!(set_named(name, true) && on(*r));
+        }
+        assert!(!set_named("nothing", false));
+        assert!(off_names().is_empty());
+    }
+}

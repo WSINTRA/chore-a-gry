@@ -376,8 +376,10 @@ pub(crate) struct Inertia {
     /// step (`None`: not known yet)
     at: Option<V3>,
     at_v: Option<V3>,
-    /// the figure was last drawn as a ragdoll: blend out of that pose (`after_ragdoll`)
+    /// the figure was last drawn as a ragdoll: blend out of that pose (`after_ragdoll`), from
+    /// where it lay (the frame its body made on the ground, in the world)
     from_rag: bool,
+    lying: Option<(V3, Q)>,
     /// blends started so far (for the tests and the harness)
     pub(crate) blends: u32,
     /// the joint that started the last blend
@@ -421,6 +423,7 @@ impl Inertia {
         self.chans.clear();
         self.dur = 0.0;
         self.from_rag = false;
+        self.lying = None;
         self.at = None;
         self.at_v = None;
     }
@@ -432,11 +435,16 @@ impl Inertia {
 
     /// The figure has just been drawn as a ragdoll (root at the world's origin, the parts on it
     /// in the world): keep that pose, so that the first frame drawn standing again blends out of
-    /// it rather than jumping.
-    pub(crate) fn after_ragdoll(&mut self, scene: &Scene, joints: &[Joint], now: f32) {
+    /// it rather than jumping. `lying`: where a root would be that had the body as it lies (in
+    /// the world: under its feet, turned as its trunk is). The blend out begins with the root
+    /// there and brings it upright, so that the figure comes up as one piece, each limb keeping
+    /// its turn against the trunk (blended one by one about a root already upright the parts
+    /// went through poses no body has: the hips up before the legs were under them).
+    pub(crate) fn after_ragdoll(&mut self, scene: &Scene, joints: &[Joint], now: f32, lying: (V3, Q)) {
         let b = PoseBuf::capture(scene, joints);
         self.chans = b.rot.iter().zip(&b.pos).map(|(q, p)| Chan::new(*q, *p)).collect();
         self.from_rag = true;
+        self.lying = Some(lying);
         self.frame = None;
         self.at = None;
         self.last = now;
@@ -480,18 +488,20 @@ impl Inertia {
             .collect();
         let rooted = joints.iter().position(|j| j.h == root);
         if self.from_rag && self.chans.len() == joints.len() {
-            // out of a ragdoll: what hung from its root (at the origin, unscaled) carried into the
-            // space of the root as it is now, the root itself from where it is now
+            // out of a ragdoll: the root from where the body lay (`after_ragdoll`), and what hung
+            // from the ragdoll's root (at the origin, unscaled) carried into that root's space
             self.from_rag = false;
             if let Some(r) = rooted.and_then(|r| scene.get(joints[r].h)) {
-                let (rp, rq, rs) = (r.pos, r.rot, r.scale.x.max(1e-3));
+                let rs = r.scale.x.max(1e-3);
+                let (lp, lq) = self.lying.take().unwrap_or((r.pos, r.rot));
                 for (i, j) in joints.iter().enumerate() {
                     let c = &mut self.chans[i];
                     if j.h == root {
                         *c = Chan::new(now[i].1, now[i].0);
+                        (c.out_p, c.out) = local(s.frame, at, lp, lq);
                     } else if j.on_root {
-                        c.out = rq.inverse() * c.out;
-                        c.out_p = rq.inverse() * (c.out_p - rp) / rs;
+                        c.out = lq.inverse() * c.out;
+                        c.out_p = lq.inverse() * (c.out_p - lp) / rs;
                     }
                     c.out_v = Q::identity();
                     c.tgt = now[i].1;
@@ -984,6 +994,53 @@ mod tests {
         settle(&mut inert, &mut scene, &joints, root, 40, Mask::NONE);
         assert_eq!(scene.get(root).unwrap().pos.x, 50.0);
         assert_eq!(inert.blends, 1);
+    }
+
+    #[test]
+    fn out_of_a_ragdoll_the_figure_comes_up_as_one_piece_from_where_it_lay() {
+        let mut scene = Scene::new();
+        let (root, joints) = figure(&mut scene);
+        let mut inert = Inertia::default();
+        // lying on its back: the ragdoll's root at the origin, the parts in the world as a root
+        // lying there would have them (the leg a little bent against it)
+        let lying = (v3(3.0, 0.1, 1.0), rot_x(-1.5));
+        let (leg, arm) = (rot_x(0.2), rot_y(0.3));
+        for k in 0..3 {
+            scene.node(root).set_position(V3::zeros()).set_rotation(Q::identity());
+            scene.node(joints[1].h).set_position(lying.0 + lying.1 * v3(0.1, 0.9, 0.0)).set_rotation(lying.1 * leg);
+            scene.node(joints[2].h).set_position(lying.0 + lying.1 * v3(0.2, 1.4, 0.0)).set_rotation(lying.1 * arm);
+            inert.after_ragdoll(&scene, &joints, k as f32 / 60.0, lying);
+        }
+        // then stood up at (3, 0, 2), the limbs straight
+        let at = v3(3.0, 0.0, 2.0);
+        let (mut k, mut tipped) = (3, 0.0f32);
+        loop {
+            scene.node(root).set_position(at).set_rotation(Q::identity());
+            scene.node(joints[1].h).set_position(v3(0.1, 0.9, 0.0)).set_rotation(Q::identity());
+            scene.node(joints[2].h).set_position(v3(0.2, 1.4, 0.0)).set_rotation(Q::identity());
+            inert.settle(&mut scene, &joints, root, Settle { now: k as f32 / 60.0, dt: 1.0 / 60.0, fast: Mask::NONE, force: false, frame: None, at, watch: true });
+            let (r, l, a) = (scene.get(root).unwrap(), scene.get(joints[1].h).unwrap(), scene.get(joints[2].h).unwrap());
+            if k == 3 {
+                // the first frame: as it lay
+                assert!((r.pos - lying.0).norm() < 1e-3 && r.rot.angle_to(&lying.1) < 1e-3, "the root begins where the body lay: {:?}", r.pos);
+                assert!(l.rot.angle_to(&leg) < 1e-3 && a.rot.angle_to(&arm) < 1e-3);
+            }
+            // every frame: the limbs no further from the trunk than they lay, where they hang
+            assert!(l.rot.angle() <= 0.2 + 1e-3 && a.rot.angle() <= 0.3 + 1e-3, "frame {k}: the leg {} and the arm {} against the root", l.rot.angle(), a.rot.angle());
+            assert!((l.pos - v3(0.1, 0.9, 0.0)).norm() < 1e-3);
+            tipped = tipped.max(r.rot.angle());
+            if !inert.blending() {
+                break;
+            }
+            k += 1;
+            assert!(k < 70, "the blend ends");
+        }
+        assert!(tipped > 1.4, "the root itself came upright");
+        assert_eq!(inert.blends, 1);
+        // (0.75 s: 45 frames)
+        assert!((40..=50).contains(&(k - 3)), "{} frames", k - 3);
+        let (r, l) = (scene.get(root).unwrap(), scene.get(joints[1].h).unwrap());
+        assert!((r.pos - at).norm() < 1e-4 && r.rot.angle() < 1e-4 && l.rot.angle() < 1e-4, "as posed once it is over");
     }
 
     #[test]

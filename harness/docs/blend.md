@@ -12,7 +12,9 @@ gun drawn and put away (tweens), and whatever jumps getting into and out of a ca
 and off a bike, up from a knock-down, into and out of a fight, a gesture, a jump or a roll
 (inertialization). Plain standing, walking and running are never blended: the gait is drawn as it
 is posed, however fast it moves a joint; on foot he is drawn where the simulation has him and
-facing as it does (his travel is not something to blend: the root's place is blended only as
+facing as it does (a sharp turn is the simulation's own, made at a body's pace, with his head
+and shoulders ahead of his hips on a spring that is at rest whenever he is not turning: `rule
+turn`; his travel is not something to blend: the root's place is blended only as
 far as the pose moves it, his hips going down to sit); and outside a blend's time nothing is
 changed at all. The tests in `core/src/app/tests/feel.rs` hold that, at the harness's fixed step
 and with frames as ragged as a browser's (which is where blending his travel left him metres
@@ -20,9 +22,20 @@ behind the camera's aim), with the walk's and the run's swing pinned to what the
 there was any blending; scenario `feel` checks it in the browser, stepping by the wall clock
 (`#@ query step=real`).
 
+Up from a knock-down the blend begins with the figure's root where the body lay and brings it
+upright over three quarters of a second, each limb keeping its turn against the trunk (not each
+part on its own about a root already stood up, which took the hips up before the legs were
+under them); out of a ragdoll and out of a roll his soles are kept on the ground until that
+blend is over (`people::feet_up`).
+
 `?blend=0` in the page's address (or the dev menu's "Pose blending" switch, or the command
 `blend 0`) turns all of it off, to compare in play: every pose is then drawn as it is posed, as
 before there was any blending.
+
+Changes to how something moves that are not blends have a switch each, by name
+(`core/src/compare.rs`: `plant`, `turn`, `camera`): `?plant=0` in the page's address, the dev menu's switch
+of that name or the command `rule plant 0` turns that one off, and it moves as it did before the change; the
+snapshot's `rules_off` lists the ones off.
 
 To compare two builds frame by frame (the player's joints, his root as drawn and as simulated,
 his feet and head, the camera, and the people near him, over standing, walking, running,
@@ -44,6 +57,7 @@ ragdoll's pose.
 | --- | --- |
 | `snap reset` | start the snap measure again (the `snap_*` fields, and `drawn_off`, `drawn_turn`, `screen_edge`) |
 | `blend 0\|1` | the pose blending off (every pose drawn as it is posed) or on again |
+| `rule <name> 0\|1` | a change to how something moves off (it moves as it did before the change) or on again: `plant` (a hoof that is down stays where it came down, `core/src/beasts/hooves.rs`), `turn` (a sharp turn on foot is made at a body's pace, at most 520 degrees a second, his head and shoulders ahead of his hips; let go of part way, it is finished: `core/src/sim/moves.rs`, `turn_to`), `camera` (the follow camera frames him by rule: it looks ahead of him the way he goes, comes down and in for a crouch, does not go up with a hop, and sits closer behind a motor that stands: `core/src/sim/camera.rs`) |
 
 ## Snapshot fields
 
@@ -55,7 +69,8 @@ thigh_l shin_l upper_l fore_l ... head`), `snap_over` (frames with a turn over 2
 blends the player's figure has started since the game began) and `blend_cause` (the joint that
 started the last: a joint's name, or `root_at` for where the root is), `blend_held` (joint-frames
 of the player's held to 22 degrees in a frame while a blend was under way), `blend_on` (false
-after `blend 0`); `drawn_off` (the furthest the player on foot has been drawn from where the
+after `blend 0`), `rules_off` (the names of the rules turned off by `rule`, with a space between:
+"" when none is); `drawn_off` (the furthest the player on foot has been drawn from where the
 simulation has him since `snap reset`, metres over the ground: 0 but for the hips going back
 in a crouch and a roll's turn), `drawn_turn` (the most his drawn heading has been off the
 simulation's, degrees), `screen_edge` (the furthest his head has been from the middle of the

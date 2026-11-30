@@ -48,19 +48,19 @@ category is the mean of its checks there; a headline score is the mean over the 
 | Snappiness | too fast | `snaps` (frames with a joint turning 25 degrees or more), `ang_vel_peak_dps` and its joint, `root_turn_peak_dps`, `start_acc_dps2`; also kept: `ang_acc_*`, `jerk_rms_dps3` |
 | Responsiveness | too slow | per transition: `latency_s` (input to the first visible change), `t90_s` (to nine tenths of the way, two-sided: instant is a snap), `tail_s` (the last tenth: a long soft tail is over-damping), and `t90_s vs baseline` |
 | Transition shape | a move, not a lerp | per transition: `start_kick` (1: sets off at full speed), `peak_at` (where its speed peaks: 0.5 a bell, 0 a spring), `shaped` (anticipation, overshoot and settle, or an arc off the straight line), `curve` |
-| Pose validity | a body could do it | `limit_frames_pct`, `limit_worst_deg` and its joint, `intersect_max_cm` (a forearm in the trunk or head, shins or feet through each other), `head_yaw_max_deg`; also `arm_locked_pct` (an arm at full stretch: a hand target out of reach) |
-| Camera framing | the follow camera keeps him in the picture | `off_screen_pct`, `out_of_centre_pct`, `height_min`, `screen_x`, `screen_y`, `cam_dist_m` |
-| Others | the same checks on people near him, drivers, horses in the shafts | per person: the foot and gait checks walking, limits and intersections; `hoof_slide_cm_per_step`, `hoof_sink_cm` |
+| Pose validity | a body could do it | `limit_frames_pct`, `limit_worst_deg` and its joint, `intersect_max_cm` (a forearm in the trunk or head, shins or feet through each other), `head_yaw_max_deg`, `hand_off_cm` (the furthest a wrist is from where posing meant the hand to be, while it means it altogether: on the reins, the bars, a handle, the gun at the aim), `prop_gap_cm` (the furthest a wrist is from the thing in the hand as that is drawn: the reins); also `arm_locked_pct` (an arm at full stretch: a hand target out of reach), `hands_meant_pct`, `hands_holding_pct` (how much of the time a hand had a goal, held something) |
+| Camera framing | the follow camera keeps him in the picture | `off_screen_pct`, `out_of_centre_pct`, `height_min`, `screen_x`, `screen_y`, `cam_dist_m`, `occluded_pct` (the share of frames with something solid of the world between the camera and his chest: reported, no band) |
+| Others | the same checks on people near him, drivers, horses in the shafts | per person: the foot and gait checks walking, limits and intersections; per driver also `hand_off_cm`, `prop_gap_cm`; `hoof_slide_cm_per_step`, `hoof_sink_cm`; loose horses and dogs near him, for the record (`measures.others.animals`: the same two of their feet, no check) |
 
 A foot is down when its sole is within 3 cm of the surface and it is not swinging through
 (travelling, a foot going forward against the hips is in its swing however low it skims).
 Latency counts frames from the one the key is read in: one frame (0.017 s) is the least there
 can be.
 
-Not measured yet: whether a hand is where it was meant to be (the hand targets are inside the
-posing; `arm_locked_pct` only catches a target out of reach), self-intersection with what he
-carries, the eyes, loose horses and the dogs (only a horse in the shafts keeps its hoof points).
-`harness/tasks/animation.md` has tasks for the first two.
+Not measured yet: self-intersection with what he carries, the eyes; of the things held only
+the reins say where they are drawn (the bale hangs from his hands, the gun is in one: no gap to
+measure; a door's handle, the bars and a wheel are what the hand's goal is worked out from, so
+`hand_off_cm` is their gap too).
 
 ## The suite
 
@@ -69,9 +69,19 @@ through dropped frames, ragged frame times and 30 frames a second, turns on the 
 run, jumps), `stance` (crouch, crouch-walk, run from a crouch, rolls, sit), `hands` (draw, aim,
 holster, strafe, a gesture), `story` (the actions `examine peer kindle lift setdown bed rise`),
 `combat` (guard, jab, cross, slip, hit, knock-downs), `vehicles` (car, trap, riding along),
-`bike` (the three mounts, riding), `bed` (bedtime at the varder) and `others` (townspeople, a
-trap going by). Each batch runs on a fresh page. A movement's script is played inside the page on
-exact frames (`animq/page.mjs`). A movement a build does not have is reported as missing, not
+`bike` (the three mounts, riding), `bed` (bedtime at the varder), `camera` (a run along a
+building's wall, the camera behind him and then looking across at the wall; a run down a slope)
+and `others` (townspeople, a trap going by). Each batch runs on a fresh page. A movement's script is played inside the page on
+exact frames (`animq/page.mjs`). The knock-down is the first of `combat`, before any sparring:
+after it the men sparred with are still after him, and a get-up measured there is the fight he
+gets up into.
+
+Two runs of one build are the same frame for frame (but for the idle sway, which goes by the
+clock since the page opened) in every movement except these, whose numbers move by themselves
+and say little in a comparison of two builds: `be-hit`, `npc-knockdown`, `guard-punch` (how the
+fight goes), `ride-along`, `trap-traffic` (which trap comes by, and how fast), and `jump`,
+`run-jump`, `sprint-ragged`, `sprint-slow` (where in his stride he is when they begin). Run
+those again (`--only`) before reading anything into them. A movement a build does not have is reported as missing, not
 failed.
 
 ## Baselines
@@ -98,9 +108,14 @@ else worse ("do no harm").
 (the frame's step of game time), `layout` (what the numbers of a figure are, `name:count ...`:
 the root in the world, its turn and size, then in the root's own space the turns of the pelvis,
 chest and head and the points of the body, the ground under the soles), `cam` (the camera's
-place, what it looks at, its field of view), `p` (the player: x y z heading speed phase and
+place, what it looks at, its field of view, and 1 while something solid of the world is between
+it and his chest), `p` (the player: x y z heading speed phase and
 speed upward as the simulation has them, then his figure), `n` (the people within 30 m, at most
 four: id, x y z heading speed phase, 1 dead + 2 ragdoll + 4 aiming, the figure), `d` (drivers
 near him: the vehicle's id, x, z, speed, the figure), `h` (horses in the shafts: the trap's id,
-x, z, speed, each hoof's sole and the ground under it). Read only: the probe is given the
+x, z, speed, each hoof's sole and the ground under it), `a` (loose horses and dogs near him:
+1 a loose horse, 2 a coursing dog, 3 a stray, 4 a guard dog; its id, where its root is drawn
+(x, z), each foot's sole and the ground drawn under it). A figure's numbers end with its hands
+(`goal_l goal_r goal_w held_l held_r held`): where posing meant each to be and how strongly,
+where the thing each holds is drawn and whether it holds one. Read only: the probe is given the
 scene after all the posing.

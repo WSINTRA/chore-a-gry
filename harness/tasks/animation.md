@@ -54,7 +54,20 @@ One pipeline, each stage in one obvious place under `core/src/render/pose/`:
   events only (a seat, a mount, a get-up). What came back with it is the gait's own fault,
   which the filter had hidden: the sprint's shin turns over 25 degrees a frame on 39 frames
   (AN6). **The author's "he runs like Mr Soft".**
-- [ ] **AN3 Turning: the head leads, the hips turn at a body's pace.** Two wrong answers so
+- [x] **AN3 Turning: the head leads, the hips turn at a body's pace.** Done (behind `rule
+  turn`: `?turn=0` is the plain lerp again). The simulation's own turn (`sim/moves.rs`,
+  `turn_to`) is the old follow held to 520 degrees a second and to gathering speed over a
+  twelfth of a second: steering round a bend or in a circle is the old follow to the bit, only
+  a sharp turn is slowed; let go of part way, it is finished. He is drawn facing as the
+  simulation has him, as before. His head and shoulders go ahead of his hips into the turn
+  (where his heading will be in 0.2 s, 25 degrees at most, on a spring that is at rest whenever
+  he is not turning), and while they do his head does not also look back to where the camera
+  looks. `turn-spot`, `turn-run`: `root_turn_peak_dps` 2,008 and 2,052 to 521,
+  `heading_off_max_deg` 0, `t90_s` 0.25 (a quarter turn) and 0.38 (about), `start_kick` 1 to
+  0.34, `latency_s` 0.017, `snaps` 2 to 0. The step: on the keys he is always walking as he
+  turns, so the gait steps; a turn stood still (aiming, squared up) is not this task's and is
+  as it was. Under the sprint's own pose (`render/moves.rs`) the shoulders' share is lost: AN10.
+  Two wrong answers so
   far. Before the merges and again now, a turn is a plain lerp: 90% of a quarter turn in 0.17 s,
   the whole body at 2,008 degrees a second (`turn-spot` `root_turn_peak_dps`; people peak near
   200 to 270), sliding the feet 3.5 m in all. With the merges the drawn heading followed on a
@@ -66,7 +79,7 @@ One pipeline, each stage in one obvious place under `core/src/render/pose/`:
   `render/people.rs` (`pose_head`, the trunk's twist). Measure: `turn-spot` and `turn-run`:
   `root_turn_peak_dps` at most 540, `heading_off_max_deg` at most 25, `t90_s` 0.1 to 0.4,
   `start_kick` at most 0.4; `latency_s` at most 0.067 (the controls are not held up). Size 3.
-- [ ] **AN4 Getting up through the ground.** After a knock-down the figure's feet are 17 cm
+- [x] **AN4 Getting up through the ground.** After a knock-down the figure's feet are 17 cm
   under the ground as it comes out of the ragdoll (`knockdown` `penetration_cm` 16.7; 0.1
   before the merges), a roll ends 13 cm under and a roll at a run 11 (`roll` 12.5, `run-roll`
   10.6; 2.4 and 1.0 before): the blend out of the last pose carries the root's old height. The
@@ -74,7 +87,38 @@ One pipeline, each stage in one obvious place under `core/src/render/pose/`:
   `render/blend.rs` (`after_ragdoll`), `render/moves.rs`. Measure: `knockdown`, `roll`,
   `run-roll` `penetration_cm` at most 1; `knockdown` "get up" `tail_s` at most 0.3,
   `limit_worst_deg` 0. Size 2. Parallel with AN3, AN5, AN15, AN16.
-- [ ] **AN5 The probe sees hands and what they hold.** The harness cannot yet say whether a
+  Done but for the last measure. The blend out of a ragdoll begins with the root where the
+  body lay and brings it upright, the limbs keeping their turn against the trunk (it blended
+  each part about a root already upright: the hips were up before the legs were under them);
+  while he comes up out of a ragdoll or a roll, and as the roll opens, his soles are kept on
+  the ground (`people::feet_up`); all of it within `blend::on`. `penetration_cm`: `knockdown`
+  29.2 to 0.8, `roll` 12.5 to 0.2, `run-roll` 10.6 to 0.4; "get up" `tail_s` 0.12, `t90_s` 0.57.
+  `limit_worst_deg` is not 0 (29) and cannot be from here: what is left is the ragdoll's own
+  lying pose in the first third of a second of the get-up (legs 59 and 70 degrees out to the
+  side: the Verlet ragdoll, `ragdoll.rs`, has no joint limits), dying away with the blend; the
+  blend itself no longer adds any (it took a hip from 0 to 68 degrees behind the trunk in the
+  middle of the get-up). A ragdoll that lies within its joints is a task of its own. The body
+  is a hand off the ground for a moment as it tips up. The suite plays the knock-down first on
+  its page now: it was played after the sparring, with its men still after him, and the tail
+  and limits measured were the fight he got up into (`tail_s` 1.4 in one run, 0.1 in the next).
+- [x] **AN5 The probe sees hands and what they hold.** Done; nothing is posed differently (the
+  feel record is byte for byte the build's before, 37 movements frame for frame, the told
+  goldens untouched). Posing keeps where it meant each hand to be and how strongly
+  (`HumanGfx::hands_at`, from `pose_limbs`), and where the reins it holds are drawn
+  (`sync_reins`); the probe gives them with each figure (`goal_l goal_r goal_w held_l held_r
+  held`) and, as `a`, the feet of loose horses, coursing dogs, strays and guard dogs, read off
+  their rigs as drawn (`Rig::soles`: nothing kept). The harness has `hand_off_cm` and
+  `prop_gap_cm` as Pose validity checks (at most 2 cm; for drivers too) and the animals' feet
+  by the horse's measure, for the record. What they say on this build: a hand is on its goal
+  to under a centimetre wherever it is at rest on one (the gun 0.8, a driver's reins 0, the
+  bars riding 3.9), and far off it where posing means a hand somewhere the arm has not got to
+  or cannot reach: 47 cm as he sits down on the trap (and the reins, drawn from where his
+  hands are meant, hang 47 cm from them meanwhile), 56 getting into a car, 19 to 90 in the bike
+  mounts (AN17), 25 and 33 in `examine` and `kindle`, 23 in a punch. Those are the checks'
+  findings, not fixed here. Of the things held only the reins say where they are drawn (the
+  bale hangs from the hands and the gun is in one: no gap to measure; a handle, the bars and a
+  wheel are what the goal is worked out from).
+  The harness cannot yet say whether a
   hand is on the bars, the reins, the door handle or the bale: the targets are inside
   `pose_limbs`. Posing keeps the hand targets it used this frame beside the figure (an additive
   field, read by the probe; no posing changes), the probe gives them and the things held, and
@@ -83,7 +127,26 @@ One pipeline, each stage in one obvious place under `core/src/render/pose/`:
   the shafts do. Files: `render/animq.rs`, one field in `render/people.rs` (`HumanGfx`),
   `render/traps.rs`, `harness/animq/`. Measure: the new checks exist, with unit tests; the
   told goldens change only by the `aq` layout. Size 4.
-- [ ] **AN15 The camera frames him by rule.** The follow camera is fixed to the simulation's
+- [x] **AN15 The camera frames him by rule.** Done but for the bike at speed (behind `rule
+  camera`: `?camera=0` fixes it to him as it was). Each rule is an offset of what the camera
+  looks at from where he is, none a lag behind him (`sim/camera.rs`, `Framing`): it looks 0.1 s
+  of his travel ahead of him, 0.8 m at most (fixed to him to a millimetre at a steady run);
+  crouched, 0.4 m lower from 1 m closer; in a jump it does not go up until he is 1.3 m up, and
+  comes to where he lands; what it looks at is never more than 1.1 m from him, and less by as
+  much as the camera is pushed in on him, when it also looks lower (with no room for it at all
+  it is as it was). Behind a motor it is three
+  quarters as far while that stands or crawls and where it always was from 12 m/s. The probe
+  says whether anything solid is between the camera and his chest (`occluded_pct`: 0 in every
+  movement); the suite has a `camera` batch, `wall-run` and `slope-run` (`goto alongside`,
+  `goto slope`). Every movement: `out_of_centre_pct` 0, `off_screen_pct` 0, `height_min` at
+  least 0.17 (the car and the trap 0.13 to 0.17, the bike mounts 0.14 to 0.17 and 0.18), but
+  `bike-ride` 0.10: at speed the camera is where it was, and bringing it a third closer to make
+  him a sixth of the picture is a change to how riding feels that wants deciding in play, not
+  by a band. `wall-run` is what the new batch found: turned to the wall side, the camera a
+  metre from him, he was off the picture a tenth of the time with the camera as it was (the
+  look over his shoulder was the same half metre from a metre away); now 0. In every movement
+  the simulation and the drawn figure are the reference's: only the camera moved.
+  The follow camera is fixed to the simulation's
   point with no dead zone, no lead and one distance for every stance; the harness's framing is
   only as good as the root's place (AN1, done). Give it the conventions of `docs/animation/research/
   techniques.md` section 12: a lead in the direction of travel that grows with speed, closer
@@ -97,6 +160,17 @@ One pipeline, each stage in one obvious place under `core/src/render/pose/`:
   treatment as the feet (AN7) on `beasts::animate_horse`, which already knows each hoof's
   point. Files: `beasts.rs`. Measure: `hoof_slide_cm_per_step` at most 3, `hoof_sink_cm` at
   most 1.5. Size 4. Independent of the rest.
+  Done (`core/src/beasts/hooves.rs`, behind `rule plant`: `?plant=0` swings the legs as before).
+  A hoof that comes down is a point in the world until it lifts: the leg is turned to it from a
+  pivot that gives a little, on the ground that is drawn there (`Asker::Feet`: the pavement, not
+  the land under it, which is where the 5 cm of sink was); the stance is cut to what the leg can
+  reach of the stride (the swing takes the rest); a hoof leaves the ground straight up and comes
+  straight down onto its spot; out of reach after a change of pace it takes a step; a horse that
+  stops stands on the hooves that were down. `trap-traffic` at a trot: `hoof_slide_cm_per_step`
+  17 to 22 (three runs) to 0.3 to 0.9, `hoof_sink_cm` 4.9 to 6.5 to 0; `ride-along`, with its
+  stops and starts, 19 to 24 to 1.8. Loose horses are posed by the same code. What to look at
+  in play: the trot's stance is shorter than it was (a third of the stride, not 0.44: the legs
+  are no longer than they are) and a stopped horse is not stood square.
 
 ## The locomotion model (in order: each builds on the one before)
 

@@ -15,6 +15,8 @@ pub mod bus;
 /// The busker's tune, heard near him in the market place.
 mod busker;
 mod clocks;
+/// Switches to compare a change to how something moves with how it moved before (`rule`).
+mod compare;
 pub mod crowd;
 /// The time of day moving on by itself (`App::day`).
 pub mod daytime;

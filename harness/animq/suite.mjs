@@ -131,6 +131,13 @@ export const BATCHES = {
     action('rise', 6.0, 'Story action: rise (out and stretch)', 'main'),
   ],
   combat: [
+    // (first, on the fresh page: after the sparring below its men are still after him, and the
+    // get-up measured was the fight he got up into)
+    {
+      id: 'knockdown', title: 'Knocked down and getting up',
+      steps: script([['mark', 'knock'], ['cmd', 'knock 3 0 2'], ['until', 'ragdoll', '==', 'true', 2], ['until', 'ragdoll', '==', 'false', 12], ['mark', 'up'], ['wait', 2.2]]),
+      transitions: [{ name: 'get up', at: 'up', to: 2.2, kind: 'pose' }], ragdoll: true,
+    },
     {
       id: 'guard-punch', title: 'Square up, jab, cross, slip, stand down',
       steps: script([['cmd', 'box spar brawler 1'], ['wait', 0.3], ['mark', 'guard'], ['cmd', 'box lock'], ['cmd', 'box foe near 9'], ['wait', 1.2], ['mark', 'jab'], ...press('fire', 0.1), ['wait', 0.9], ['mark', 'cross'], ...press('alt', 0.1), ['wait', 1.0], ['mark', 'slip'], ['tap', 'c'], ['wait', 0.9], ['cmd', 'box foe near 3'], ['mark', 'stand-down'], ['tap', 'q'], ['wait', 1.6]]),
@@ -142,11 +149,6 @@ export const BATCHES = {
       id: 'npc-knockdown', title: 'A man put down, and getting up',
       steps: script([['cmd', 'box spar brawler 1'], ['wait', 0.3], ['cmd', 'box lock'], ['cmd', 'box foe near 6'], ['wait', 0.8], ['mark', 'ko'], ['cmd', 'box ko back'], ['wait', 0.6], ['cmd', 'box foe up 1.5'], ['wait', 3.4]]),
       fast: true, others: 'fighters',
-    },
-    {
-      id: 'knockdown', title: 'Knocked down and getting up',
-      steps: script([['mark', 'knock'], ['cmd', 'knock 3 0 2'], ['until', 'ragdoll', '==', 'true', 2], ['until', 'ragdoll', '==', 'false', 12], ['mark', 'up'], ['wait', 2.2]]),
-      transitions: [{ name: 'get up', at: 'up', to: 2.2, kind: 'pose' }], ragdoll: true,
     },
   ],
   vehicles: [
@@ -183,6 +185,21 @@ export const BATCHES = {
       id: 'bedtime', title: 'Bedtime: to the varder, in, the night, out and a stretch', needs: 'main', camera: false,
       steps: script([['down', 'w'], ['until', 'story_offer', '==', 'bed', 8], ['up', 'w'], ['wait', 0.4], ['mark', 'bed'], ['tap', 'f'], ['until', 'story_bed', '==', 'up', 3], ['until', 'story_inside', '==', 'true', 12], ['mark', 'inside'], ['until', 'story_day', '==', 'tue', 10], ['until', 'story_bed', '==', 'wake', 3], ['mark', 'wake'], ['until', 'story_control', '==', 'false', 14], ['mark', 'free'], ['wait', 0.5], ...press('w', 1.0), ['wait', 1.0]], [['cmd', 'story reset'], ['cmd', 'story days mon'], ['cmd', 'time 19'], ['wait', 2], ['cmd', 'tp -48.6 -55.4 1.5708']]),
       spans: [['bed', 'inside', 'to bed'], ['wake', 'free', 'getting up']],
+    },
+  ],
+  // The follow camera where something could come between it and him, or the ground falls away
+  // (`goto alongside`, `goto slope`: harness/docs/moves.md): along a building's wall with the
+  // camera behind him and then turned to look across at the wall, and down a slope.
+  camera: [
+    {
+      id: 'wall-run', title: 'Run along a wall, the camera behind and then from the side',
+      steps: script([['down', 'w'], ['wait', 1.6], ['mark', 'side'], ['lookby', 1.2, 0.28], ['wait', 1.4], ['mark', 'stop'], ['up', 'w'], ['wait', 1.2]], [['cmd', 'tp -40 -30 0'], ['wait', 0.3], ['cmd', 'goto alongside 1.2'], ['wait', 0.5]]),
+      transitions: [{ name: 'stop', at: 'stop', to: 1.2, kind: 'speed' }],
+    },
+    {
+      id: 'slope-run', title: 'Run down a slope, and stop',
+      steps: script([['down', 'w'], ['wait', 2.6], ['mark', 'stop'], ['up', 'w'], ['wait', 1.2]], [['cmd', 'tp -40 -30 0'], ['wait', 0.3], ['cmd', 'goto slope 2.5'], ['wait', 0.5]]),
+      transitions: [{ name: 'stop', at: 'stop', to: 1.2, kind: 'speed' }],
     },
   ],
   others: [

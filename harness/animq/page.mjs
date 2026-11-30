@@ -11,6 +11,7 @@
 //   ['mouse', dx, dy]                  the mouse, in pixels
 //   ['pad', op, ...args]               the stand-in controller (hwTest.pad)
 //   ['here', dx, dz, heading]          stands him that far (metres) from where he is, facing `heading`
+//   ['lookby', yaw, pitch]             turns the camera by `yaw` (radians) from where it looks, to `pitch`
 //   ['mark', name]                     names this frame for the measures
 //   ['until', field, op, value, secs]  waits for a snapshot field (at most `secs`); a timeout
 //                                      is kept in `timeouts` and the script goes on
@@ -44,7 +45,7 @@ export async function install(page) {
         if (!r.layout) r.layout = a.layout
         const keep = {}
         for (const k of KEEP) if (snap[k] !== undefined) keep[k] = snap[k]
-        r.frames.push({ i: r.i, keys: a.keys, dt: a.dt, cam: a.cam, p: a.p, n: a.n, d: a.d, h: a.h, s: keep })
+        r.frames.push({ i: r.i, keys: a.keys, dt: a.dt, cam: a.cam, p: a.p, n: a.n, d: a.d, h: a.h, a: a.a, s: keep })
       }
       // the script's steps for this frame
       for (;;) {
@@ -65,6 +66,7 @@ export async function install(page) {
         else if (op === 'pad') window.hwTest.pad(...a)
         else if (op === 'release') { window.hwTest.releaseAll(); try { window.hwTest.pad('release') } catch (e) { /* no pad */ } }
         else if (op === 'here') window.hwTest.cmd(`tp ${(snap.x + a[0]).toFixed(2)} ${(snap.z + a[1]).toFixed(2)} ${a[2]}`)
+        else if (op === 'lookby') window.hwTest.cmd(`look ${(snap.cam_yaw + a[0]).toFixed(4)} ${a[1]}`)
         else if (op === 'mark') r.marks[a[0]] = r.i
         else if (op === 'until') r.until = { field: a[0], op: a[1], value: a[2], left: Math.round((a[3] ?? 10) * 60) }
       }
@@ -78,6 +80,6 @@ export async function install(page) {
 // marks (name to frame) and the waits that timed out.
 export async function record(page, steps) {
   const r = await page.evaluate((steps) => window.__aq.start(steps), steps)
-  const frames = r.frames.map((f) => ({ i: f.i, keys: f.keys, s: f.s, aq: { dt: f.dt, layout: r.layout, cam: f.cam, p: f.p, n: f.n, d: f.d, h: f.h } }))
+  const frames = r.frames.map((f) => ({ i: f.i, keys: f.keys, s: f.s, aq: { dt: f.dt, layout: r.layout, cam: f.cam, p: f.p, n: f.n, d: f.d, h: f.h, a: f.a } }))
   return { frames, marks: r.marks, timeouts: r.timeouts, length: r.length }
 }
