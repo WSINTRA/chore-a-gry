@@ -1,0 +1,124 @@
+# The trailer's edit decision list (read by edit.mjs, cut by assemble.mjs).
+#
+#   card <name> card|title|end "<text>" ["<line 2>" "<address>"] [size px]   a card (extras.mjs)
+#   pic <shot|card:<name>|black> <in s> <length s> [push 1.05] [zoom 1.4 cx 0.5 cy 0.5]
+#       [speed 0.5] [fadein s] [fadeout s]
+#                                       the pictures back to back, in order: a shot of shots.txt
+#                                       from its in point (`push`: a slow push in; `zoom`: a closer
+#                                       framing about cx, cy; `speed` under 1 slows it further)
+#   cap <at s> <length s> "<text>"      a caption over the picture (_word_ in italics: Romanes)
+#   music "<file under assets/music>" <from s> <to s> <at s> [gain dB] [fadein s] [fadeout s]
+#   voice <take> <at s> [gain dB]       a recorded take (voice/takes), whole, never trimmed
+#   sfx <name> <at s> [gain dB] [len s] one of the game's own sounds (extras.mjs)
+#
+# The music: The Boot That Kicks In Your Face, 69.5 bpm, a beat 0.8638 s. Its body comes in at
+# 6.93 s, so the cuts fall on 6.93 + n x 0.8638 up to the jump at 44.073 into the last six beats
+# of its quiet middle (74.31), which brings its return (79.49) in at 49.253 for the climax.
+
+# ------------------------------------------------------------------ cards
+card one-town card "One town."
+card one-man card "One man."
+card one-horse card "One horse."
+card quiet card "He wants|a quiet life." size 100
+card ideas card "Skelby has|other ideas." size 100
+card horsepower card "One horsepower." size 96
+card title title "CHORE-A-GRY"
+card end end "CHORE-A-GRY" "Free to play in your browser" "choreagry.com"
+
+# ------------------------------------------------------------------ the picture
+# the hook (0 - 6.93): before any title, under the music's quiet intro
+pic gallop 0.3 1.75                       # the cob and trap at a canter into the low sun, slowed
+pic plate-01 19.0 1.72                    # Ladjo alone at the prison gate, dawn
+pic plate-01 27.5 1.73                    # close: "Home."
+pic aerial-dawn 0 1.73 push 1.05          # Skelby from the air, first light
+
+# the world (6.93 - 17.30): the music's first hit on the first card; three cards
+pic card:one-town 0 1.728 push 1.04
+pic front-morning 0.5 1.727 push 1.04     # the Vertical Pier from the sands
+pic card:one-man 0 1.728 push 1.04
+pic plate-06-fair 14.6 1.727 push 1.05    # Ladjo at the fair, the wagons behind
+pic card:one-horse 0 1.728 push 1.04
+pic cob-green 1 1.728 zoom 1.4 cx 1 cy 0.9   # the cob grazing by the varder
+
+# the lesson (17.30 - 25.93)
+pic trap-heat 0.2 1.727                   # on the trap through the estate, the HUD in
+pic plate-04 14.0 3.455                   # Abraham at the allotments: "First lesson..."
+pic plate-04 5.0 1.728                    # the two of them and the kettle: "We're us."
+pic plate-04 27.0 1.728                   # Abraham: "We just don't travel light."
+
+# the trouble (25.93 - 44.07)
+pic card:quiet 0 1.727 push 1.04
+pic plate-03 0.5 1.728                    # Garbo crossing to lean on the trap
+pic card:ideas 0 2.591 push 1.04          # over the music's own break
+pic plate-09 18.0 2.592                   # Mallone in the warehouse: "You could've been working for me..."
+pic plate-09 8.0 2.591                    # Mallone and his lads
+pic plate-09 27.6 1.727                   # Ladjo: "kek."
+pic plate-09 34.5 2.592                   # Garbo: "It's no, Mr Mallone."
+pic trap-police 1.0 1.727                 # the trap on Garth Road, the police coming
+pic motors-night 0.3 0.864                # flat out down the High Street at night, the HUD in
+
+# the breath (44.07 - 49.25): the music drops to its quiet middle
+pic ride-van 6.0 2.59 zoom 1.45 cx 0.38 cy 0.42   # Sophi at the wheel: "don't thump anybody"
+pic plate-05 10.5 2.59                    # Ladjo on The Green: "Only Mallone's."
+
+# the climax (49.25 - 62.21): the music's return; the cuts get shorter, two beats, one, half
+pic plate-05 32.0 1.728                   # the burning trap goes up on The Green
+pic gallop 1.0 1.727
+pic box-fair 1.5 1.728                    # a bout at the fair, slowed
+pic sports-front 0.3 0.864                # the hot hatch at dusk
+pic dumper 4.2 0.864                      # the building site's dumper tips its skip
+pic quad 0.2 0.864
+pic moto 2.3 0.864                        # off a scrambler into a tree
+pic motors-night 1.0 0.432
+pic plate-05 25.0 0.432                   # Ladjo, close
+pic card:horsepower 0 1.728 push 1.05
+pic gallop 4.0 1.733                      # the trap through the puddle, slowed
+
+# a hard cut to silence, the title, the button, the end card
+pic black 0 0.5
+pic card:title 0 3.0 push 1.03
+pic ride-trap-3 0 5.29                    # a lift: "I'm going my road, mind, not yours."
+pic card:end 0 4.4 fadeout 0.3
+
+# ------------------------------------------------------------------ the sound
+music "The Darkest Night/04 The Boot That Kicks In Your Face.opus" 0 44.073 0 gain -6
+music "The Darkest Night/04 The Boot That Kicks In Your Face.opus" 74.31 79.49 44.073 gain -4
+music "The Darkest Night/04 The Boot That Kicks In Your Face.opus" 79.49 92.453 49.253 gain -4
+music "The Darkest Night/04 The Boot That Kicks In Your Face.opus" 195.23 199.63 71.0 gain -6 fadeout 1.5
+
+voice 01-out.c1 1.85 gain 2                 # the constable: "Hang on, pal. Where are you off to?"
+voice 01-out.l2 4.15 gain 2                 # Ladjo: "Home."
+voice 04-the-old-man.w1 19.3 gain 2         # Abraham: "First lesson. dik. Look."
+voice 04-the-old-man.o15 22.6 gain 2        # Abraham: "We're us. We just don't travel light."
+voice 09-the-exchange.x4 32.1 gain 2        # Mallone: "You could've been working for me, you know. Nice car. Nice house. Instead of all that."
+voice 09-the-exchange.x6 38.2 gain 2        # Ladjo: "kek."
+voice 09-the-exchange.x8 39.1 gain 2        # Garbo: "It's no, Mr Mallone."
+voice 06-market-day.r4 44.25 gain 2         # Sophi: "And don't thump anybody. dadus says you thump people."
+voice 06-market-day.r5 47.6 gain 2          # Ladjo: "Only Mallone's."
+voice ride-along.g1-trapman 65.85 gain 2    # the man on the trap: "Now then, Ladjo. Shove up, there's room. I'm going my road, mind, not yours."
+
+sfx trot 0 gain -4 len 1.75
+sfx clop 15.568 gain 4
+sfx trot 17.296 gain -10 len 1.7
+sfx siren 41.3 gain 0 len 2.8
+sfx rev 43.209 gain -4 len 0.86
+sfx boom 49.253 gain 0
+sfx canter 50.98 gain -4 len 1.7
+sfx punch 53.1 gain 2
+sfx punch 53.75 gain 2
+sfx rev 54.432 gain -4 len 0.86
+sfx crash 57.4 gain 0
+sfx boom 62.713 gain 2
+sfx trot 67.0 gain -10 len 4.0
+
+# ------------------------------------------------------------------ captions (the lines as the scripts have them)
+cap 1.85 2.1 "Hang on, pal. Where are you off to?"
+cap 4.15 0.9 "Home."
+cap 19.3 2.2 "First lesson. _dik_. Look."
+cap 22.6 2.5 "We're us. We just don't travel light."
+cap 32.1 5.9 "You could've been working for me, you know. Nice car. Nice house. Instead of all that."
+cap 38.2 0.8 "_kek_."
+cap 39.1 1.8 "It's no, Mr Mallone."
+cap 44.25 3.2 "And don't thump anybody. _dadus_ says you thump people."
+cap 47.6 1.5 "Only Mallone's."
+cap 65.85 5.1 "Now then, Ladjo. Shove up, there's room. I'm going my road, mind, not yours."
