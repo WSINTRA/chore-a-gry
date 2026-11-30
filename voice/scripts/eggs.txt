@@ -1,11 +1,11 @@
 VOICE SCRIPT: eggs "The man by the yard" (act 1, beat 3)
 Made by the story pipeline from story/scenes/eggs.txt. Do not edit: edit the scene and run the pipeline.
 Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
-1 takes, 0 recorded.
+1 takes, 1 recorded.
 
 take     eggs.salvador
 speaker  The man by the yard (yardman)
 line     knew Salvador did the Salvia and Dhali did the Marley, you get me, now we get melting clocks and a corrupt landed gentry
 note     said straight, and meant: a man telling him something he has thought about
-file     voice/takes/eggs.salvador.wav  (not recorded yet)
+file     voice/takes/eggs.salvador.opus  (recorded)
 

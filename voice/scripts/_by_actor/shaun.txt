@@ -1,32 +1,32 @@
 VOICE: shaun (parts: Shaun)
 Made by the story pipeline. Do not edit.
-4 takes, 0 recorded.
+4 takes, 4 recorded.
 
 take     scramblers.heckle-shaun
 scene    scramblers "The lads on the recs"
 speaker  Shaun (shaun)
 line     Race us, Ladjo! Oh no, you can't, you've got no wheels, have you.
 note     sixteen, cap pushed up; deadpan, pleased with himself
-file     voice/takes/scramblers.heckle-shaun.wav  (not recorded yet)
+file     voice/takes/scramblers.heckle-shaun.opus  (recorded)
 
 take     scramblers.gizza-shaun
 scene    scramblers "The lads on the recs"
 speaker  Shaun (shaun)
 line     Gizza shot, man! Just to the goalposts and back!
 note     half joking
-file     voice/takes/scramblers.gizza-shaun.wav  (not recorded yet)
+file     voice/takes/scramblers.gizza-shaun.opus  (recorded)
 
 take     scramblers.angry-shaun
 scene    scramblers "The lads on the recs"
 speaker  Shaun (shaun)
 line     What d'you do that for? We weren't doing nowt!
 note     genuinely aggrieved
-file     voice/takes/scramblers.angry-shaun.wav  (not recorded yet)
+file     voice/takes/scramblers.angry-shaun.opus  (recorded)
 
 take     scramblers.nicked-shaun
 scene    scramblers "The lads on the recs"
 speaker  Shaun (shaun)
 line     He's nicked it! He's only gone and nicked it!
 note     disbelief, half admiring
-file     voice/takes/scramblers.nicked-shaun.wav  (not recorded yet)
+file     voice/takes/scramblers.nicked-shaun.opus  (recorded)
 

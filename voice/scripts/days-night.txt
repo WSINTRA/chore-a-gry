@@ -1,12 +1,12 @@
 VOICE SCRIPT: days-night "The small hours" (act 1, beat 4)  [DRAFT: lines not final]
 Made by the story pipeline from story/scenes/days-night.txt. Do not edit: edit the scene and run the pipeline.
 Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
-1 takes, 0 recorded.
+1 takes, 1 recorded.
 
 take     days-night.dozed
 speaker  The Puro, years on (narrator)
 line     He never did get to his bed that night. Woke at the varder all the same, with the cob looking at him like he'd something to answer for.
 romanes  varder = VAR-der (wagon)
 note     old Abraham, fond; a man who knew where he'd been
-file     voice/takes/days-night.dozed.wav  (not recorded yet)
+file     voice/takes/days-night.dozed.opus  (recorded)
 

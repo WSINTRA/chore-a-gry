@@ -1,41 +1,41 @@
 VOICE SCRIPT: ride-along "Getting up beside them" (act 1, beat 3)  [DRAFT: lines not final]
 Made by the story pipeline from story/scenes/ride-along.txt. Do not edit: edit the scene and run the pipeline.
 Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
-6 takes, 0 recorded.
+6 takes, 6 recorded.
 
 take     ride-along.g1-trapman
 speaker  The man on the trap (trapman)
 line     Now then, Ladjo. Shove up, there's room. I'm going my road, mind, not yours.
 note     a horseman of the town, sixties; already shifting along the seat
-file     voice/takes/ride-along.g1-trapman.wav  (not recorded yet)
+file     voice/takes/ride-along.g1-trapman.opus  (recorded)
 
 take     ride-along.g2-trapman
 speaker  The man on the trap (trapman)
 line     Get yourself up. She doesn't mind two, this one, as long as nobody touches the reins.
 note     dry; proud of his mare
-file     voice/takes/ride-along.g2-trapman.wav  (not recorded yet)
+file     voice/takes/ride-along.g2-trapman.opus  (recorded)
 
 take     ride-along.g3-trapman
 speaker  The man on the trap (trapman)
 line     Ladjo! Out and walking already? Hop up, man, before she sets off without you.
 note     pleased to see him; the cob shifting her feet
-file     voice/takes/ride-along.g3-trapman.wav  (not recorded yet)
+file     voice/takes/ride-along.g3-trapman.opus  (recorded)
 
 take     ride-along.g1-trapwoman
 speaker  The woman on the trap (trapwoman)
 line     Up you come, pet. I'm not going out of me way, mind.
 note     fifties, a scarf over her hair; shuffling along to make room
-file     voice/takes/ride-along.g1-trapwoman.wav  (not recorded yet)
+file     voice/takes/ride-along.g1-trapwoman.opus  (recorded)
 
 take     ride-along.g2-trapwoman
 speaker  The woman on the trap (trapwoman)
 line     Mind me shopping. And keep your hands off them reins, she's particular.
 note     brisk, not unfriendly
-file     voice/takes/ride-along.g2-trapwoman.wav  (not recorded yet)
+file     voice/takes/ride-along.g2-trapwoman.opus  (recorded)
 
 take     ride-along.g3-trapwoman
 speaker  The woman on the trap (trapwoman)
 line     Ladjo. Sit still and say nowt, and you can come as far as I'm going.
 note     dry; a nod for a hello
-file     voice/takes/ride-along.g3-trapwoman.wav  (not recorded yet)
+file     voice/takes/ride-along.g3-trapwoman.opus  (recorded)
 
