@@ -232,8 +232,8 @@ body.fset #sobj { visibility:hidden; }
 #more { margin-top:10px; }
 #more summary { cursor:pointer; font-size:15px; letter-spacing:.06em; padding:4px 0; width:max-content; }
 #more .keys { margin-top:6px; font-size:15px; }
-#menu .credits { margin:16px 0 0; font-size:13px; line-height:1.45; opacity:.88; }
-#menu .credits a { color:var(--sign); }
+#menu .credits, #menu .source { margin:16px 0 0; font-size:13px; line-height:1.45; opacity:.88; }
+#menu .credits a, #menu .source a { color:var(--sign); }
 #reset { margin-top:10px; font:inherit; font-size:13px; color:var(--cream); opacity:.8; background:none; border:0; padding:2px 0; text-decoration:underline; cursor:pointer; }
 #menu :focus-visible { outline:3px solid var(--cream); outline-offset:3px; }
 #go:focus-visible { outline:3px solid var(--cream); outline-offset:4px; }

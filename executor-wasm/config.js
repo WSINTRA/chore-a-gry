@@ -8,7 +8,7 @@ export const BETA = 1
 
 // Where "Send feedback" goes: a web form's address ("https://...") or an email address
 // ("mailto:someone@example.com"). Empty: the link is shown greyed out with "not set yet".
-export const FEEDBACK = ''
+export const FEEDBACK = 'mailto:will@formasimplex.com'
 
 // The developer's menu (executor-wasm/dev.js: jump to any story scene or stage, the testing
 // switches, dev saves). Leave it false here: turn it on for one visit with `?dev=1` in the page's

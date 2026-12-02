@@ -19,9 +19,11 @@ what a browser gives the game and what the game uses of it: `node harness/browse
   (https://creativecommons.org/publicdomain/zero/1.0/). Recorded in `CREDITS.md` and `game/assets/CREDITS.txt` (the credits screen). The code, the story
   and the art keep their terms. The blocker is cleared; the one item of the audit still open is
   the copied angloromani.com word list, before the repository is made public (below).
-- [ ] **B2 Fill in `executor-wasm/config.js` (author).** `FEEDBACK`: where "Send feedback" goes,
-  a form's address or `mailto:` (empty, the link is greyed out with "not set yet"). `BETA`: the
-  beta's number (1). The build stamps the commit and its date beside it.
+- [x] **B2 Fill in `executor-wasm/config.js` (done here, 2026-12-01).** `FEEDBACK`:
+  `mailto:will@formasimplex.com` — "Send feedback" opens the player's mail app, the build's version
+  in the subject (no blank tab). The title screen also says the game is open source (MIT), pull
+  requests welcome at https://github.com/WSINTRA/chore-a-gry. `BETA`: the beta's number (1). The
+  build stamps the commit and its date beside it. Checked by `browsers.mjs pages`.
 - [ ] **B3 The representation read-through (author, then a Romani reader).** `docs/STORY.md` rule
   6: "Before release, have Romani readers and speakers review the script, the voices and the
   history." For a beta: the author reads every scene a tester can reach against rules 1-5, and, ideally, someone from the Romani community reads the script and

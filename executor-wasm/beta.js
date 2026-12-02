@@ -210,7 +210,7 @@ export function unsupported(r) {
   </div>`
   document.body.append(page)
   // (the version may come in after the page is up: the check does not wait for it)
-  versionReady.then(() => { page.querySelector('.uver').textContent = version.text })
+  versionReady.then(() => { page.querySelector('.uver').textContent = version.text; hookFeedback(page.querySelector('[data-do=feedback]')) })
   hookFeedback(page.querySelector('[data-do=feedback]'))
   page.querySelector('[data-do=copy]').addEventListener('click', (e) => copyDebug(e.currentTarget))
   const rl = page.querySelector('[data-do=reload]')
@@ -227,10 +227,11 @@ function stopped(why, detail) { unsupported({ why, detail: String(detail).split(
 function hookFeedback(a) {
   if (!a) return
   if (FEEDBACK) {
-    a.href = FEEDBACK.startsWith('mailto:') ? `${FEEDBACK}${FEEDBACK.includes('?') ? '&' : '?'}subject=${encodeURIComponent('Chore-A-Gry ' + version.text)}` : FEEDBACK
-    a.target = '_blank'
-    a.rel = 'noopener'
-  } else {
+    const mail = FEEDBACK.startsWith('mailto:')
+    a.href = mail ? `${FEEDBACK}${FEEDBACK.includes('?') ? '&' : '?'}subject=${encodeURIComponent('Chore-A-Gry ' + version.text)}` : FEEDBACK
+    // a web form opens in a new tab; a mailto goes to the player's mail app (no blank tab)
+    if (!mail) { a.target = '_blank'; a.rel = 'noopener' }
+  } else if (!a.classList.contains('unset')) {
     a.href = '#'
     a.classList.add('unset')
     a.title = 'The feedback address is not set yet (executor-wasm/config.js, FEEDBACK)'
@@ -420,10 +421,11 @@ function drawMenu() {
       else if (d === 'export') exportSave()
       else if (d === 'import') importSave()
     })
-    hookFeedback(box.querySelector('[data-do=feedback]'))
     // the old credits link opens the screen in place of the bare file
     for (const a of document.querySelectorAll('#menu .credits a')) a.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); credits() })
   }
+  // (again on each draw: the subject takes the build's version, which may arrive after the first)
+  hookFeedback(box.querySelector('[data-do=feedback]'))
   box.querySelector('.bver').textContent = version.text
   const n = box.querySelector('.bnote')
   n.textContent = saveNote ? 'Your ' + saveNote.replace(/^the /, '') + '.' : ''

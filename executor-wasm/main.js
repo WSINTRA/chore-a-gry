@@ -1835,9 +1835,9 @@ async function start() {
 // (a real tap on a phone goes full screen by this same gesture, before anything is awaited: mobile.js)
 $('menu').addEventListener('click', (e) => { mobile.playTap(e); start().catch(() => { /* cannot run: beta.js's page says why */ }) })
 // The title screen: a click anywhere on it plays (PLAY is the button the keyboard reaches first),
-// but not one on "More controls", the credits link or the reset
+// but not one on "More controls", the credits or source links or the reset
 ;(function titleScreen() {
-  for (const e of [$('more'), ...document.querySelectorAll('#menu .credits a')]) if (e) e.addEventListener('click', (ev) => ev.stopPropagation())
+  for (const e of [$('more'), ...document.querySelectorAll('#menu .credits a, #menu .source a')]) if (e) e.addEventListener('click', (ev) => ev.stopPropagation())
 })()
 $('reset').addEventListener('click', (e) => {
   e.stopPropagation()
