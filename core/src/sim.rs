@@ -72,6 +72,9 @@ mod posing;
 pub use posing::Posing;
 /// The back door for the harness's commands and the tests.
 mod rig;
+/// A feature's own people and vehicles: the handle it holds them by.
+mod mine;
+pub(crate) use mine::Mine;
 /// What a feature asks of the people, the vehicles and him that are not its own.
 mod verbs;
 #[cfg(test)]

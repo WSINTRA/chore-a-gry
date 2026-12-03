@@ -7,7 +7,7 @@
 //! light of him. (His likeness to Abraham is deliberate and unexplained: leave it so.)
 use crate::feature::StoryView;
 use crate::look::{CastId, Look};
-use crate::sim::{Cue, HKind, Known, Sim};
+use crate::sim::{Cue, HKind, Human, Known, Mine, Sim};
 
 /// His name in `story/cast.txt`, and his line's key in the `barks` scene `eggs`.
 pub(crate) const WHO: &str = "yardman";
@@ -33,7 +33,7 @@ pub(crate) fn spot() -> Option<(f32, f32, f32)> {
 #[derive(Default)]
 pub(crate) struct YardMan {
     /// Him, among the simulation's people.
-    id: Option<u32>,
+    who: Option<Mine<Human>>,
     /// He has said it this visit; and, asked for, it has not been heard to start yet.
     spoken: bool,
     asking: f32,
@@ -46,23 +46,24 @@ impl YardMan {
         let Some((x, z, h)) = spot() else { return };
         let (px, pz) = (sim.him().x, sim.him().z);
         let d = (x - px).hypot(z - pz);
-        let there = self.id.is_some_and(|id| sim.people().iter().any(|m| m.id == id && !m.remove));
+        let there = self.who.is_some_and(|who| sim.people().iter().any(|m| m.id == who.id() && !m.remove));
         if !there {
-            self.id = None;
+            self.who = None;
             if d < NEAR.0 && sim.world.cells.contains_key(&crate::grid::cell_of(x, z)) {
-                let i = sim.spawn_human(HKind::Ped, x, z);
-                let m = &mut sim.humans[i];
-                m.look = Look::Cast(CastId::Yardman);
-                m.heading = h;
-                m.actor = true;
-                self.id = Some(m.id);
+                let who = sim.bring_person(HKind::Ped, x, z);
+                if let Some(m) = sim.mine(who) {
+                    m.look = Look::Cast(CastId::Yardman);
+                    m.heading = h;
+                    m.actor = true;
+                }
+                self.who = Some(who);
             }
             return;
         }
-        let Some(m) = sim.humans.iter_mut().find(|m| Some(m.id) == self.id) else { return };
+        let Some(m) = self.who.and_then(|who| sim.mine(who)) else { return };
         if d > NEAR.1 {
             m.remove = true;
-            self.id = None;
+            self.who = None;
             return;
         }
         if m.dead || m.rag.is_some() {
@@ -125,7 +126,7 @@ mod tests {
         let mut d = Director::new("");
         s.stand(x + h.sin() * 30.0, z + h.cos() * 30.0, 0.0);
         y.tick(&mut s, &d);
-        let id = y.id.expect("he is there");
+        let id = y.who.expect("he is there").id();
         let m = s.humans.iter().find(|m| m.id == id).unwrap();
         assert!(m.actor && m.look == Look::Cast(CastId::Yardman));
         assert!(!s.world.inside_solid(x, z, 0.2), "he stands in a wall");
