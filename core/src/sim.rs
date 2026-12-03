@@ -39,7 +39,7 @@ pub mod carry;
 pub use carry::{case_at, gear_at, Capsule, Give};
 /// CUES: what a director outside the simulation asks of it (the story).
 mod cue;
-pub use cue::{Cue, HorseCue, JobCue, Reply, TownCue};
+pub(crate) use cue::{Cue, DriverCue, FightCue, HorseCue, JobCue, Reply, TownCue};
 mod way;
 mod rescue;
 pub use rescue::Rescues;

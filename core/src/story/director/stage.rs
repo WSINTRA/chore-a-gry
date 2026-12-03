@@ -315,14 +315,8 @@ impl Director {
     /// point is the chase's spot) and the wake from black covers it: no second move, no second
     /// fade.
     pub(super) fn chase_again(&mut self, sim: &mut Sim, from: (f32, f32, f32, Option<CarKind>)) {
-        sim.gang_call_off();
-        let gone: Vec<u32> = sim.cars.iter().filter(|c| sim.gang.motor(c.id) != 0 && c.driver != Driver::Player).map(|c| c.id).collect();
-        sim.cars.retain(|c| !gone.contains(&c.id));
-        let lads: Vec<u32> = sim.humans.iter().filter(|hm| !hm.actor && sim.boxing.fighter(hm.id).is_some_and(|f| f.gang)).map(|hm| hm.id).collect();
-        for id in &lads {
-            sim.boxing.set_fighter(*id, None);
-        }
-        sim.humans.retain(|hm| !lads.contains(&hm.id));
+        sim.cue(Cue::Fight(FightCue::CallOff));
+        sim.cue(Cue::Fight(FightCue::Disband));
         let (x, z, h) = chase_spot(from);
         let woke = sim.down_fade() > 0.0;
         if sim.player.car.is_some() || (sim.player.x - x).hypot(sim.player.z - z) > 0.5 {
@@ -410,7 +404,7 @@ impl Director {
                 (Some((x, z, _)), Some(man)) => {
                     let name = story().cast(cast).map_or("", |k| k.name.as_str());
                     let place = story().scenes[self.run.as_ref().unwrap().sc].place(mark).map_or(String::new(), |p| p.name.clone());
-                    sim.bout_with(man.id, x, z, &place, crate::boxing::Style::from_key(style).unwrap_or(crate::boxing::Style::Boxer), name);
+                    sim.cue(Cue::Fight(FightCue::Bout { man: man.id, at: (x, z), place: &place, style: crate::boxing::Style::from_key(style).unwrap_or(crate::boxing::Style::Boxer), name, again: false }));
                     Phase::Bout { man, lost: 0.0 }
                 }
                 (_, man) => {
@@ -422,7 +416,7 @@ impl Director {
             },
             Verb::Chase { cars, mark, r } => match self.mark(mark) {
                 Some((x, z, _)) => {
-                    sim.gang_chase(*cars);
+                    sim.cue(Cue::Fight(FightCue::Chase(*cars)));
                     self.story_job(sim, st, (x, z), *r, Mode::Drive, None, 0.6);
                     let car = sim.player_car().map(|i| sim.cars[i].kind);
                     Phase::Chase { retry: 0.0, from: (sim.player.x, sim.player.z, sim.player.heading, car) }
@@ -483,24 +477,13 @@ impl Director {
         for (cast, style) in who {
             let Some(a) = self.take_actor(cast) else { continue };
             let name = story().cast(cast).map_or("", |k| k.name.as_str());
-            sim.make_hostile(a.id, crate::boxing::Style::from_key(style).unwrap_or(crate::boxing::Style::Brawler), name);
-            if let Some(f) = sim.boxing.fighter_mut(a.id) {
-                f.story = true;
-            }
             // (a story's men are not the gang's own lot: off his ground they do not walk away)
-            if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
-                h.actor = false;
-                let mut perf = crate::gesture::Perform::default();
-                perf.face = crate::face::EXPRESSIONS.iter().position(|e| *e == "angry").unwrap_or(0) as u8;
-                sim.acting.set_perf(h.id, perf);
-            }
+            sim.cue(Cue::Fight(FightCue::Hostile { man: a.id, style: crate::boxing::Style::from_key(style).unwrap_or(crate::boxing::Style::Brawler), name }));
             men.push(a);
         }
-        sim.boxing.me.downs = 0;
-        sim.boxing.fists = true;
         // (the scene's set piece: the fight camera looks towards its backdrop)
         let backdrop = story().scenes[self.run.as_ref().unwrap().sc].backdrop.as_ref().map(|b| b.0.clone());
-        sim.boxing.backdrop = backdrop.and_then(|m| self.mark(&m)).map(|(x, z, _)| (x, z));
+        sim.cue(Cue::Fight(FightCue::Fists { backdrop: backdrop.and_then(|m| self.mark(&m)).map(|(x, z, _)| (x, z)) }));
         Phase::Fight { men, lost: 0.0 }
     }
 
@@ -528,7 +511,7 @@ impl Director {
                     sim.player.z = c.z;
                 }
                 sim.player.car = Some(vid);
-                if !sim.driven_start(vid, (x, z), look) {
+                if !sim.cue(Cue::Driver(DriverCue::Start { car: vid, to: (x, z), look })).yes() {
                     self.errors.push(format!("passenger: no way by road to {}", mark));
                 }
                 let mut talk = None;
@@ -824,16 +807,8 @@ impl Director {
             lost += dt;
             if lost > 5.0 && sim.player.rag.is_none() {
                 lost = 0.0;
-                for a in &men {
-                    if let Some(f) = sim.humans.iter_mut().find(|h| h.id == a.id).and_then(|h| sim.boxing.fighter_mut(h.id)) {
-                        if !f.out {
-                            f.leave = false;
-                            f.hostile = true;
-                            f.calm = 0.0;
-                        }
-                    }
-                }
-                sim.boxing.me.downs = 0;
+                let ids: Vec<u32> = men.iter().map(|a| a.id).collect();
+                sim.cue(Cue::Fight(FightCue::Again(&ids)));
                 sim.cue(Cue::Show(Fx::Toast("THEY'RE NOT DONE WITH YOU".into())));
             }
         }
@@ -851,8 +826,7 @@ impl Director {
                 let Verb::Bout { cast, style, mark } = &st.verb else { return (Phase::Bout { man, lost }, true) };
                 if let Some((x, z, _)) = self.mark(mark) {
                     let name = story().cast(cast).map_or("", |k| k.name.as_str());
-                    sim.boxing.me.daze = 0.0;
-                    sim.bout_with(man.id, x, z, "", crate::boxing::Style::from_key(style).unwrap_or(crate::boxing::Style::Boxer), name);
+                    sim.cue(Cue::Fight(FightCue::Bout { man: man.id, at: (x, z), place: "", style: crate::boxing::Style::from_key(style).unwrap_or(crate::boxing::Style::Boxer), name, again: true }));
                 }
                 lost = 0.0;
             }
@@ -872,7 +846,7 @@ impl Director {
             // stand about while he is down; once he is on his feet again the chase is set
             // up again from its start, with fresh motors after him
             if retry == 0.0 {
-                sim.gang_call_off();
+                sim.cue(Cue::Fight(FightCue::CallOff));
             }
             // gone down, he wakes where the chase is set up again (`Sim::respawn` reads
             // the stage's retry point), so `chase_again` has nothing to move

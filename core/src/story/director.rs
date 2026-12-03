@@ -8,7 +8,7 @@ use crate::footing::{self, Asker, Hint};
 use super::data::*;
 use super::places;
 use crate::jobs::{JobKind, Mode};
-use crate::sim::{gait_rate, CarKind, Cue, Driver, Fx, HKind, HorseCue, Input, JobCue, Sim, TownCue};
+use crate::sim::{gait_rate, CarKind, Cue, Driver, DriverCue, FightCue, Fx, HKind, HorseCue, Input, JobCue, Sim, TownCue};
 use crate::math::lerp_angle;
 use crate::world::ground_y;
 use std::collections::{BTreeMap, BTreeSet};
@@ -601,7 +601,7 @@ impl Director {
         if let Some(run) = self.run.take() {
             sim.cue(Cue::Town(TownCue::Kerbs(vec![])));
             sim.cue(Cue::Town(TownCue::Shut(vec![])));
-            sim.boxing.backdrop = None;
+            sim.cue(Cue::Fight(FightCue::NoBackdrop));
             self.leave_behind(sim, &run, linger);
             if sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story) {
                 sim.cue(Cue::Job(JobCue::Cancel));
@@ -961,7 +961,7 @@ impl Director {
     fn send_off(&mut self, sim: &mut Sim, a: Actor) {
         let id = a.id;
         self.give_actor(sim, a);
-        sim.boxing_release(id);
+        sim.cue(Cue::Fight(FightCue::Release(id)));
         let (px, pz) = (sim.player.x, sim.player.z);
         let Some(h) = sim.humans.iter_mut().find(|h| h.id == id) else { return };
         if let Some(rd) = h.rag.as_mut() {
@@ -1003,13 +1003,13 @@ impl Director {
                 }
             }
             Phase::Bout { man, .. } => {
-                sim.end_bout();
-                sim.boxing_release(man.id);
+                sim.cue(Cue::Fight(FightCue::EndBout));
+                sim.cue(Cue::Fight(FightCue::Release(man.id)));
                 self.give_actor(sim, man);
             }
             Phase::Cut(_) => self.open_cut_set(sim),
             Phase::Chase { .. } => {
-                sim.gang_call_off();
+                sim.cue(Cue::Fight(FightCue::CallOff));
                 if sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story) {
                     sim.cue(Cue::Job(JobCue::Cancel));
                 }
@@ -1017,7 +1017,7 @@ impl Director {
             Phase::Ride { mut driver, look, .. } => {
                 // the driver gets down at her own door
                 let car = sim.driven_car().map(|d| d.0);
-                sim.driven_end();
+                sim.cue(Cue::Driver(DriverCue::End));
                 if let Some(c) = car.and_then(|id| sim.cars.iter().find(|c| c.id == id)) {
                     let d = crate::sim::door_local(c.kind, 1.0);
                     let (x, z) = c.local(d.0, d.1);

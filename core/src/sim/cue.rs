@@ -20,13 +20,13 @@ use super::*;
 
 impl Sim {
     /// Asks this of the simulation, now. The reply is what the cue says it is (most have none).
-    pub fn cue(&mut self, c: Cue<'_>) -> Reply {
+    pub(crate) fn cue(&mut self, c: Cue<'_>) -> Reply {
         apply(self, c)
     }
 }
 
 /// What may be asked.
-pub enum Cue<'a> {
+pub(crate) enum Cue<'a> {
     // ---- what he is shown and told
     /// Something to see or hear: a toast, a sound, flames, smoke (`Fx`).
     Show(Fx),
@@ -51,10 +51,54 @@ pub enum Cue<'a> {
     Town(TownCue<'a>),
     /// The horses on the greens (`HorseCue`).
     Horse(HorseCue<'a>),
+
+    // ---- fights, Mallone's lot, and a driver for him
+    /// A fair fight, a street fight, a chase (`FightCue`).
+    Fight(FightCue<'a>),
+    /// Somebody else at the wheel with him beside them (`DriverCue`).
+    Driver(DriverCue),
+}
+
+/// What is asked of the fights and of Mallone's lot (`fight.rs`, `gang.rs`).
+pub(crate) enum FightCue<'a> {
+    /// A fair fight with one of the scene's people at a point, the ring named for its `place`;
+    /// `again`: one he lost, taken again now he has his breath back.
+    Bout { man: u32, at: (f32, f32), place: &'a str, style: crate::boxing::Style, name: &'static str, again: bool },
+    /// The fair fight under way is over, whoever had it.
+    EndBout,
+    /// One of the scene's people comes at him in the street: the story's own man (off his
+    /// ground he does not walk away), with an angry face.
+    Hostile { man: u32, style: crate::boxing::Style, name: &'static str },
+    /// A street fight begins: his fists up, his times down counted from nothing, and the fight
+    /// camera looking towards the scene's backdrop if it has one.
+    Fists { backdrop: Option<(f32, f32)> },
+    /// No backdrop for the fight camera any more (the scene is over).
+    NoBackdrop,
+    /// These men, who had left him on the floor, come at him again (those of them not out).
+    Again(&'a [u32]),
+    /// This one is done with him: nobody is squared up to him.
+    Release(u32),
+    /// So many of Mallone's motors are sent after him.
+    Chase(u32),
+    /// And they are called off.
+    CallOff,
+    /// His motors (but one the player is driving) and his lads go, at once.
+    Disband,
+}
+
+/// What is asked for a ride beside a driver (`driven.rs`).
+pub(crate) enum DriverCue {
+    /// Somebody of this look drives this vehicle, with him in it, to a point by road. Replies
+    /// whether there is a way there.
+    Start { car: u32, to: (f32, f32), look: Look },
+    /// The ride is over.
+    End,
+    /// Her face at the wheel this frame.
+    Perf(crate::gesture::Perform),
 }
 
 /// What a scene asks of the town round it.
-pub enum TownCue<'a> {
+pub(crate) enum TownCue<'a> {
     /// The town's answer to him while a scene runs: the police and Mallone's lookouts stood
     /// down, him shielded (no hurt, no arrest, no hospital), and where he is put back if he
     /// goes down. All off: the town as ever. (`Asked`, the first three.)
@@ -77,7 +121,7 @@ pub enum TownCue<'a> {
 }
 
 /// What is asked of the horses (`animals.rs`).
-pub enum HorseCue<'a> {
+pub(crate) enum HorseCue<'a> {
     /// The cob and Maureen's mare are away from their tethers on The Green, or back.
     Away { cob: bool, mare: bool },
     /// The cob is put where the story has him, at once (the picture has changed).
@@ -89,7 +133,7 @@ pub enum HorseCue<'a> {
 }
 
 /// What is asked about the jobs (`jobs.rs`).
-pub enum JobCue<'a> {
+pub(crate) enum JobCue<'a> {
     /// One of the town's own begun, from its seed.
     Start(crate::jobs::JobKind, u32),
     /// The scene's own: be at a point (within `r`, on foot or driving, in `car` if it names
@@ -107,7 +151,7 @@ pub enum JobCue<'a> {
 
 /// What a cue answers.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Reply {
+pub(crate) enum Reply {
     /// Nothing to say.
     Done,
     /// Whether it could be done.
@@ -116,7 +160,7 @@ pub enum Reply {
 
 impl Reply {
     /// It was done (a cue that says it may not be).
-    pub fn yes(self) -> bool {
+    pub(crate) fn yes(self) -> bool {
         self == Reply::Yes(true)
     }
 }
@@ -135,6 +179,75 @@ fn apply(s: &mut Sim, c: Cue) -> Reply {
         Cue::Job(j) => job(s, j),
         Cue::Town(t) => town(s, t),
         Cue::Horse(h) => return horse(s, h),
+        Cue::Fight(f) => fight(s, f),
+        Cue::Driver(d) => return driver(s, d),
+    }
+    Reply::Done
+}
+
+fn fight(s: &mut Sim, c: FightCue) {
+    match c {
+        FightCue::Bout { man, at, place, style, name, again } => {
+            if again {
+                s.boxing.me.daze = 0.0;
+            }
+            s.bout_with(man, at.0, at.1, place, style, name);
+        }
+        FightCue::EndBout => s.end_bout(),
+        FightCue::Hostile { man, style, name } => {
+            s.make_hostile(man, style, name);
+            if let Some(f) = s.boxing.fighter_mut(man) {
+                f.story = true;
+            }
+            if let Some(h) = s.humans.iter_mut().find(|h| h.id == man) {
+                h.actor = false;
+                let mut perf = crate::gesture::Perform::default();
+                perf.face = crate::face::EXPRESSIONS.iter().position(|e| *e == "angry").unwrap_or(0) as u8;
+                s.acting.set_perf(h.id, perf);
+            }
+        }
+        FightCue::Fists { backdrop } => {
+            s.boxing.me.downs = 0;
+            s.boxing.fists = true;
+            s.boxing.backdrop = backdrop;
+        }
+        FightCue::NoBackdrop => s.boxing.backdrop = None,
+        FightCue::Again(men) => {
+            for &id in men {
+                if let Some(f) = s.humans.iter().find(|h| h.id == id).and_then(|h| s.boxing.fighter_mut(h.id)) {
+                    if !f.out {
+                        f.leave = false;
+                        f.hostile = true;
+                        f.calm = 0.0;
+                    }
+                }
+            }
+            s.boxing.me.downs = 0;
+        }
+        FightCue::Release(id) => s.boxing_release(id),
+        FightCue::Chase(cars) => s.gang_chase(cars),
+        FightCue::CallOff => s.gang_call_off(),
+        FightCue::Disband => {
+            let gone: Vec<u32> = s.cars.iter().filter(|c| s.gang.motor(c.id) != 0 && c.driver != Driver::Player).map(|c| c.id).collect();
+            s.cars.retain(|c| !gone.contains(&c.id));
+            let lads: Vec<u32> = s.humans.iter().filter(|h| !h.actor && s.boxing.fighter(h.id).is_some_and(|f| f.gang)).map(|h| h.id).collect();
+            for id in &lads {
+                s.boxing.set_fighter(*id, None);
+            }
+            s.humans.retain(|h| !lads.contains(&h.id));
+        }
+    }
+}
+
+fn driver(s: &mut Sim, c: DriverCue) -> Reply {
+    match c {
+        DriverCue::Start { car, to, look } => return Reply::Yes(s.driven_start(car, to, look)),
+        DriverCue::End => s.driven_end(),
+        DriverCue::Perf(p) => {
+            if let Some(dv) = s.driven.as_mut() {
+                dv.perf = p;
+            }
+        }
     }
     Reply::Done
 }

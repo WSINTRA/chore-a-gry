@@ -292,13 +292,7 @@ impl Director {
             self.pass_stage(sim);
         }
         // a chase played out leaves Mallone's motors and lads behind: they go
-        let gone: Vec<u32> = sim.cars.iter().filter(|c| sim.gang.motor(c.id) != 0 && c.driver != Driver::Player).map(|c| c.id).collect();
-        sim.cars.retain(|c| !gone.contains(&c.id));
-        let lads: Vec<u32> = sim.humans.iter().filter(|h| !h.actor && sim.boxing.fighter(h.id).is_some_and(|f| f.gang)).map(|h| h.id).collect();
-        for id in &lads {
-            sim.boxing.set_fighter(*id, None);
-        }
-        sim.humans.retain(|h| !lads.contains(&h.id));
+        sim.cue(Cue::Fight(FightCue::Disband));
         // the stage he lands on: on the scene's vehicle for a ride, in a motor for a drive or a
         // chase (as the scenarios and the playthrough take one)
         let Some(run) = self.run.as_ref() else { return };
