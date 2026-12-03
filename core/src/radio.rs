@@ -4,6 +4,7 @@
 //! he is to a pub's open door, which is where he hears it on foot.
 use crate::feature::{Cx, Feature};
 use crate::js;
+use crate::sim::Known;
 
 pub(crate) struct Radio;
 
@@ -18,9 +19,9 @@ impl Feature for Radio {
 
     fn frame(&mut self, cx: &mut Cx) {
         let s = &*cx.sim;
-        let p = &s.player;
+        let p = s.him();
         // (no radio on a bike)
-        let motor = s.player_car().map(|i| &s.cars[i]).filter(|c| c.kind.motor_car());
+        let motor = s.his_car().filter(|c| c.kind.motor_car());
         // on in anything with an engine; on foot (or on the trap) it is only what comes out of a
         // pub's open door, from late morning to closing time
         let near = if motor.is_none() && *cx.hour >= 11.0 && *cx.hour < 23.3 {

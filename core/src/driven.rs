@@ -12,9 +12,8 @@
 //! up (`Driven::next`, `arrived`), `Sim::mount` whether somebody is taking him somewhere in it
 //! (`Mount::Driven`), the renderer who is at the wheel (`look`, `perf`). The story starts and
 //! ends it by a cue (`DriverCue`) and asks how it goes with `car` and `done`.
-use crate::footing::{self, Asker, Hint};
 use crate::roads;
-use crate::sim::{Ai, Driven, Driver, DriverCue, Known, Look, Phase, Reply, Sim, Step};
+use crate::sim::{Ai, Car, Driven, Driver, DriverCue, Known, Look, Phase, Reply, Sim, Step};
 
 /// The quickest way along roads that carry traffic from junction `a` to junction `b`.
 fn route(a: u32, b: u32) -> Vec<u32> {
@@ -79,8 +78,9 @@ pub(crate) fn cue(s: &mut Sim, c: DriverCue) -> Reply {
 /// (a story scene starts this behind a cut), since nobody does a three-point turn in traffic.
 pub fn start(s: &mut Sim, car: u32, to: (f32, f32), look: Look) -> bool {
     let n = roads::net();
-    let Some(ci) = s.car_index(car) else { return false };
-    let (cx, cz, ch) = (s.cars[ci].x, s.cars[ci].z, s.cars[ci].h);
+    // (the scene's vehicle is the ride's own from here until it is over)
+    let Some(mine) = s.take_on::<Car>(car) else { return false };
+    let Some((cx, cz, ch)) = s.car(car).map(|c| (c.x, c.z, c.h)) else { return false };
     let (Some(here), Some(there)) = (n.nearest_where(cx, cz, 80.0, |_, e| e.class.traffic()), n.nearest_where(to.0, to.1, 80.0, |_, e| e.class.traffic())) else { return false };
     let ed = &n.edges[here.edge as usize];
     let dd = &n.edges[there.edge as usize];
@@ -127,33 +127,35 @@ pub fn start(s: &mut Sim, car: u32, to: (f32, f32), look: Look) -> bool {
     if fwd != fwd0 {
         // turned round where it stands, onto the other lane
         let (p, hd) = n.lane(here.edge, here.s, ed.a == path[0]);
-        let c = &mut s.cars[ci];
-        c.x = p[0];
-        c.z = p[1];
-        c.h = hd;
-        c.vx = 0.0;
-        c.vz = 0.0;
+        if let Some(c) = s.mine(mine) {
+            c.x = p[0];
+            c.z = p[1];
+            c.h = hd;
+            c.vx = 0.0;
+            c.vz = 0.0;
+        }
     }
     let next = path.get(2).copied().unwrap_or(path[1]);
     let at = dd.at(there.s).0;
     let stop = (at[0], at[1]);
     // (one at a time: whoever was taking him somewhere before is not now)
-    for c in s.cars.iter_mut() {
+    while let Some(c) = held(s) {
         c.driven = None;
     }
-    let c = &mut s.cars[ci];
-    c.driver = Driver::Ai;
-    c.hb = false;
-    c.ai = Some(Ai { fi: path[0] as i32, ti: path[1] as i32, ni: next as i32, ..Default::default() });
-    c.driven = Some(Box::new(Driven { to, stop, look, path, arrived: false, t: 0.0, perf: Default::default() }));
-    s.player.car = Some(car);
+    if let Some(c) = s.mine(mine) {
+        c.driver = Driver::Ai;
+        c.hb = false;
+        c.ai = Some(Ai { fi: path[0] as i32, ti: path[1] as i32, ni: next as i32, ..Default::default() });
+        c.driven = Some(Box::new(Driven { to, stop, look, path, arrived: false, t: 0.0, perf: Default::default() }));
+    }
+    s.ride_in(car);
     true
 }
 
 /// The ride goes on (the step: `STEPS`): it has got there, or is put there, or is over
 /// with the vehicle wrecked or alight.
 fn update(s: &mut Sim, dt: f32) {
-    let Some(c) = s.cars.iter_mut().find(|c| c.driven.is_some()) else { return };
+    let Some(c) = held(s) else { return };
     if c.wreck || c.burn >= 0.0 {
         c.driven = None;
         return;
@@ -175,6 +177,14 @@ fn update(s: &mut Sim, dt: f32) {
     }
 }
 
+/// The vehicle he is being driven in, to change: the ride's own while it lasts (it was taken
+/// on at `start`; which one it is, is the mark on it, `Car::driven`).
+fn held(s: &mut Sim) -> Option<&mut Car> {
+    let (id, _) = car(s)?;
+    let mine = s.take_on::<Car>(id)?;
+    s.mine(mine)
+}
+
 /// The vehicle the player is being driven in, and who is at its wheel.
 pub fn car(s: &dyn Known) -> Option<(u32, Look)> {
     s.cars().iter().find_map(|c| c.driven.as_ref().map(|d| (c.id, d.look)))
@@ -187,26 +197,22 @@ pub fn done(s: &dyn Known) -> bool {
 
 /// What the driver is doing with her face (she speaks in the ride's dialogue).
 pub(crate) fn face(s: &mut Sim, perf: crate::gesture::Perform) {
-    if let Some(d) = s.cars.iter_mut().find_map(|c| c.driven.as_deref_mut()) {
+    if let Some(d) = held(s).and_then(|c| c.driven.as_deref_mut()) {
         d.perf = perf;
     }
 }
 
 /// The ride is over: the vehicle is parked and the player gets down on the nearside.
 pub fn end(s: &mut Sim) {
-    let Some(c) = s.cars.iter_mut().find(|c| c.driven.is_some()) else { return };
+    let Some(c) = held(s) else { return };
     c.driven = None;
     c.driver = Driver::None;
     c.ai = None;
     c.throttle = 0.0;
     c.hb = true;
-    let (x, z) = c.local(-(c.kind.spec().w * 0.5 + 0.7), 0.3);
-    if s.player.car == Some(c.id) {
-        s.player.car = None;
-        s.player.x = x;
-        s.player.z = z;
-        s.player.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
-        s.player.speed = 0.0;
+    let (id, (x, z)) = (c.id, c.local(-(c.kind.spec().w * 0.5 + 0.7), 0.3));
+    if s.him().car == Some(id) {
+        s.alight(x, z);
     }
 }
 

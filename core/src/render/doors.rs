@@ -56,10 +56,10 @@ impl Doors {
         if self.cells.is_empty() {
             return;
         }
-        let p = &sim.player;
+        let p = sim.posing().him;
         let near = |c: V3| {
             let close = |x: f32, z: f32| (x - c.x).powi(2) + (z - c.z).powi(2) < REACH * REACH;
-            close(p.x, p.z) || sim.humans.iter().any(|h| !h.dead && close(h.x, h.z))
+            close(p.x, p.z) || sim.posing().people.iter().any(|h| !h.dead && close(h.x, h.z))
         };
         for leaf in self.cells.values_mut().flatten() {
             let want = if near(leaf.sense) { 1.0 } else { 0.0 };

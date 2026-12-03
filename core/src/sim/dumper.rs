@@ -70,6 +70,23 @@ pub(crate) fn tip(c: &mut Car, dt: f32) {
     c.tip = if c.trim & TIPPED != 0 && !c.wreck { (c.tip + dt / TIP_UP).min(1.0) } else { (c.tip - dt / TIP_DOWN).max(0.0) };
 }
 
+impl Sim {
+    /// The tip lever of the dumper he is on is worked: the skip wanted over, or back. False if
+    /// he is not on one that still goes.
+    pub(crate) fn tip_lever(&mut self) -> bool {
+        let Some(i) = self.player_car().filter(|i| self.cars[*i].kind == CarKind::Dumper && !self.cars[*i].wreck) else { return false };
+        self.cars[i].trim ^= TIPPED;
+        true
+    }
+
+    /// One step of every dumper's skip (`tip`).
+    pub(crate) fn work_skips(&mut self, dt: f32) {
+        for c in self.cars.iter_mut().filter(|c| c.kind == CarKind::Dumper) {
+            tip(c, dt);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

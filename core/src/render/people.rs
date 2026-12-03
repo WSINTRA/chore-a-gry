@@ -1634,7 +1634,7 @@ const SNAP_NEAR: f32 = 30.0;
 /// The player's joints moving fast on purpose: his punches, slips and blows taken, and the whole
 /// of him in a roll.
 fn player_fast(sim: &Sim) -> blend::Mask {
-    if matches!(sim.player.moves.state, crate::sim::moves::Move::Roll | crate::sim::moves::Move::RollOut) {
+    if matches!(sim.posing().him.moves.state, crate::sim::moves::Move::Roll | crate::sim::moves::Move::RollOut) {
         return blend::Mask::ALL;
     }
     fight_fast(Some(&crate::fight::of(sim).me).filter(|_| crate::fight::of(sim).fists))
@@ -1667,7 +1667,7 @@ impl Render {
         // humans
         let cam = sim.cam.pos;
         let mut seen: HashSet<u32> = HashSet::new();
-        for h in &sim.humans {
+        for h in sim.posing().people {
             seen.insert(h.id);
             if !self.humans.contains_key(&h.id) {
                 let (hs, size) = self.look_surf(h.look);
@@ -1685,7 +1685,7 @@ impl Render {
                 Some(rd) => {
                     self.folk.hide_pint(scene, h.id);
                     // (whatever they carried is not drawn while they fall)
-                    super::folk::hold_folk(scene, g, &mut Gait::on_foot(h.x, h.y, h.z, h.heading, 0.0, 0.0), h, (sim.player.x, sim.player.z), dt);
+                    super::folk::hold_folk(scene, g, &mut Gait::on_foot(h.x, h.y, h.z, h.heading, 0.0, 0.0), h, (sim.posing().him.x, sim.posing().him.z), dt);
                     match rd.script.as_ref().filter(|_| !h.dead) {
                         // BOXING HOOK: put down by fists, drawn as a pose
                         Some(f) => {
@@ -1715,15 +1715,15 @@ impl Render {
                         gait.boxing = Some(b);
                         gait.grip = [crate::gesture::H_FIST; 2];
                         gait.hands = Some((b.hands, b.w));
-                    } else if gait.near && gait.perf.look.is_none() && !h.actor && !h.dead && h.speed < 2.0 && sim.player.car.is_none() {
+                    } else if gait.near && gait.perf.look.is_none() && !h.actor && !h.dead && h.speed < 2.0 && sim.posing().him.car.is_none() {
                         // somebody in the street looks at the player as he comes close
-                        let d = (sim.player.x - h.x).hypot(sim.player.z - h.z);
+                        let d = (sim.posing().him.x - h.x).hypot(sim.posing().him.z - h.z);
                         if d < 4.5 && (h.id % 3 != 0 || d < 2.5) {
-                            gait.perf.look = Some([sim.player.x, sim.player.y + 1.62, sim.player.z]);
+                            gait.perf.look = Some([sim.posing().him.x, sim.posing().him.y + 1.62, sim.posing().him.z]);
                         }
                     }
                     // the townsfolk's things in their hands, the busker's guitar and nod, a drinker's pint
-                    super::folk::hold_folk(scene, g, &mut gait, h, (sim.player.x, sim.player.z), dt);
+                    super::folk::hold_folk(scene, g, &mut gait, h, (sim.posing().him.x, sim.posing().him.z), dt);
                     self.folk.hold_pint(scene, &self.mats, g, &mut gait, h, dt);
                     if !h.dead {
                         guard_follow(g, &mut gait, dt);
@@ -1769,7 +1769,7 @@ impl Render {
                     let (hs, size) = self.look_surf(r.look);
                     self.rider = Some((r.look, build_human(scene, &hs, size).with_hunch(r.look.hunch())));
                 }
-                let car = r.car.and_then(|id| sim.cars.iter().find(|c| c.id == id));
+                let car = r.car.and_then(|id| sim.posing().vehicles.iter().find(|c| c.id == id));
                 let g = &mut self.rider.as_mut().unwrap().1;
                 let mut gait = Gait::on_foot(r.x, footing::at(r.x, r.z, Asker::Feet, Hint::NONE).y, r.z, r.heading, r.phase, r.speed);
                 gait.t = self.time + 5.0;
@@ -1871,10 +1871,10 @@ impl Render {
 
     /// The player, wherever he is (`seats`: where the cars step found him sitting).
     pub(super) fn sync_player(&mut self, scene: &mut Scene, sim: &Sim, seats: Seats, board: Option<BoardView>, load: &LoadView, dt: f32) {
-        self.play_look(scene, sim.player.look);
+        self.play_look(scene, sim.posing().him.look);
         let Seats { seat, in_car, passenger, ride } = seats;
         // player: on foot, getting in or out of something, sat on the trap, or at the wheel of a car
-        let p = &sim.player;
+        let p = sim.posing().him;
         let mut player_hands: Option<(u32, [V3; 2])> = None;
         let carrying = load.carrying && p.car.is_none() && p.rag.is_none() && board.is_none();
         let mut hands_at = None;
@@ -1892,7 +1892,7 @@ impl Render {
             let hands = rein_hands(self.time);
             gait.hands = Some(hands);
             gait.grip = [crate::gesture::H_REINS; 2];
-            gait.perf = Perform { gesture: 0, pose: 0, ..sim.player.perf };
+            gait.perf = Perform { gesture: 0, pose: 0, ..sim.posing().him.perf };
             gait.near = self.cam_near(hip);
             pose_human(scene, &mut self.player, &gait, dt);
             player_hands = Some((id, hand_world(&gait, &hands.0)));
@@ -1906,37 +1906,37 @@ impl Render {
             gait.t = self.time;
             gait.look = (wrap_angle_euclid(sim.cam.yaw - h).clamp(-1.3, 1.3), 0.0);
             gait.hands = Some(([v3(0.12, HIP_Y + 0.1, 0.24), v3(-0.12, HIP_Y + 0.1, 0.24)], [1.0, 1.0]));
-            gait.perf = Perform { gesture: 0, pose: 0, hands: [0; 2], ..sim.player.perf };
+            gait.perf = Perform { gesture: 0, pose: 0, hands: [0; 2], ..sim.posing().him.perf };
             gait.near = self.cam_near(hip);
             pose_human(scene, &mut self.player, &gait, dt);
         } else if let Some((frame, kind)) = passenger {
             // DRIVEN HOOK: in the passenger seat, hands in his lap, looking where the camera looks
             let mut gait = seated_gait(passenger_local(kind), None, frame, self.time);
-            let heading = sim.cars.iter().find(|c| Some(c.id) == p.car).map_or(p.heading, |c| c.h);
+            let heading = sim.posing().vehicles.iter().find(|c| Some(c.id) == p.car).map_or(p.heading, |c| c.h);
             gait.look = (wrap_angle_euclid(sim.cam.yaw - heading).clamp(-1.2, 1.2), 0.0);
             // (his face as the story has it: he talks on the way)
-            gait.perf = Perform { gesture: 0, pose: 0, hands: [0; 2], ..sim.player.perf };
+            gait.perf = Perform { gesture: 0, pose: 0, hands: [0; 2], ..sim.posing().him.perf };
             gait.near = self.cam_near(frame.0);
             pose_human(scene, &mut self.player, &gait, dt);
         } else if let Some((frame, kind, steer)) = in_car {
             // at the wheel: in the seat, hands on the wheel, glancing where the camera looks
             // (astride a bike, hands on the grips: `render/motos.rs`)
-            let pitch = sim.player_car().map_or(0.0, |i| sim.cars[i].pitch);
+            let pitch = sim.his_car().map_or(0.0, |c| c.pitch);
             let mut gait = match kind {
                 CarKind::Moto => self.player_on_moto(frame, steer, pitch).unwrap_or_else(|| seated_gait(seat_local(kind), Some(steer), frame, self.time)),
                 // (FARM HOOK: up on the tractor, astride the quad: `render/farmgfx.rs`)
                 CarKind::Tractor | CarKind::Quad | CarKind::Dumper => self.farm_rider(kind, frame, steer),
                 _ => seated_gait(seat_local(kind), Some(steer), frame, self.time),
             };
-            let heading = sim.cars.iter().find(|c| Some(c.id) == p.car).map_or(p.heading, |c| c.h);
+            let heading = sim.posing().vehicles.iter().find(|c| Some(c.id) == p.car).map_or(p.heading, |c| c.h);
             gait.look = (wrap_angle_euclid(sim.cam.yaw - heading).clamp(-1.2, 1.2), 0.0);
             gait.grip = [crate::gesture::H_REINS; 2];
-            gait.perf = Perform { gesture: 0, pose: 0, ..sim.player.perf };
+            gait.perf = Perform { gesture: 0, pose: 0, ..sim.posing().him.perf };
             gait.near = self.cam_near(frame.0);
             pose_human(scene, &mut self.player, &gait, dt);
         } else if let Some(mut gait) = board.filter(|b| b.moto.is_some() && b.stage != BoardStage::Approach && p.rag.is_none() && p.car.is_none()).and_then(|b| self.player_mount(sim, &b)) {
             // getting on or off a bike, past the walk round to it (`render/motos.rs`)
-            gait.perf = Perform { gesture: 0, pose: 0, hands: [0; 2], ..sim.player.perf };
+            gait.perf = Perform { gesture: 0, pose: 0, hands: [0; 2], ..sim.posing().him.perf };
             gait.near = self.cam_near(v3(p.x, p.y, p.z));
             pose_human(scene, &mut self.player, &gait, dt);
         } else if p.car.is_none() {
@@ -1984,7 +1984,7 @@ impl Render {
     /// The player on his feet: walking, aiming, crouched, acting what a scene has him do, getting
     /// in or out of something (`board`), carrying the bale, boxing. Says where his hands are now.
     fn player_on_foot(&mut self, scene: &mut Scene, sim: &Sim, board: Option<BoardView>, carrying: bool, dt: f32) -> Option<[V3; 2]> {
-        let p = &sim.player;
+        let p = sim.posing().him;
         // the camera looks down on the player, so the line of fire drops by its pitch
         let elev = (0.04 - sim.cam.pitch).clamp(-1.0, 0.6);
         let mut gait = Gait::on_foot(p.x, p.y.max(footing::at(p.x, p.z, Asker::Feet, Hint::at(p.y)).y), p.z, p.heading, p.phase, p.speed);

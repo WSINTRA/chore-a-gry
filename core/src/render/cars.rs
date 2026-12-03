@@ -579,7 +579,7 @@ impl Render {
     /// the drivers in traffic. Says where the player sits, if he is in one.
     pub(super) fn sync_cars(&mut self, scene: &mut Scene, sim: &Sim, lamps_on: bool, board: Option<BoardView>, rider: &Option<crate::jobs::RiderView>, load: &LoadView, dt: f32) -> Seats {
         // cars
-        let mut seen: HashSet<u32> = HashSet::with_capacity(sim.cars.len());
+        let mut seen: HashSet<u32> = HashSet::with_capacity(sim.posing().vehicles.len());
         let flash = (self.time * 6.0) as i32 % 2 == 0;
         let mut seat: Option<(V3, f32, u32)> = None;
         // what he is on: at the wheel or the reins of it, or sat beside whoever is
@@ -592,7 +592,7 @@ impl Render {
         let open = doors_in_use(sim, &board, rider);
         let lit = Lights { sim, flash, lamps_on };
         let cam = sim.cam.pos;
-        for c in &sim.cars {
+        for c in sim.posing().vehicles {
             // (the bikes are posed by `render/motos.rs`)
             if c.kind == CarKind::Moto {
                 continue;
@@ -611,7 +611,7 @@ impl Render {
             }
             let near = (c.x - cam.x).hypot(c.z - cam.z);
             let was = self.cars.get(&c.id).map(|g| g.detail);
-            let detail = near < if was == Some(true) { DETAIL_VIEW + 12.0 } else { DETAIL_VIEW } || farmgfx::whole_always(c.kind) || c.driver == Driver::Player || sim.player.car == Some(c.id) || open.iter().any(|o| o.0 == c.id);
+            let detail = near < if was == Some(true) { DETAIL_VIEW + 12.0 } else { DETAIL_VIEW } || farmgfx::whole_always(c.kind) || c.driver == Driver::Player || sim.posing().him.car == Some(c.id) || open.iter().any(|o| o.0 == c.id);
             self.rebuild_car(scene, c, detail);
             // asleep at the kerb and already in its place: nothing on it moves
             let still = c.asleep && self.show.is_none() && !open.iter().any(|o| o.0 == c.id);
@@ -744,7 +744,7 @@ fn doors_in_use(sim: &Sim, board: &Option<BoardView>, rider: &Option<crate::jobs
         open.push((car, 0, k));
     }
     // (STORY HOOK: a cut scene's bus at a stop)
-    for c in sim.cars.iter().filter(|c| c.door > 0.0) {
+    for c in sim.posing().vehicles.iter().filter(|c| c.door > 0.0) {
         open.push((c.id, 0, c.door));
     }
     open

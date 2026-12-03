@@ -549,10 +549,13 @@ pub(crate) fn hear(s: &mut Sim, ev: &Event) {
 /// The fights as the step asks for them in its middle (`sim::Fighting`, `app::systems`).
 pub(crate) struct Hands;
 
+/// His keys pressed for him while the harness or a test lets him fight by himself (`box
+/// auto`; `app::systems::KEYS`).
+pub(crate) fn keys(s: &mut Sim, inp: &Input) -> Input {
+    with(s, |b, s| b.box_auto(s, inp))
+}
+
 impl Fighting for Hands {
-    fn keys(&self, s: &mut Sim, inp: &Input) -> Input {
-        with(s, |b, s| b.box_auto(s, inp))
-    }
     fn hands(&self, s: &mut Sim, inp: &Input, dt: f32) -> bool {
         with(s, |b, s| {
             b.box_weapon_keys(s, inp);
@@ -967,6 +970,13 @@ impl Boxing {
         f.held = (f.held - dt).max(0.0);
         let (mut vx, mut vz) = (0.0f32, 0.0f32);
         let (ux, uz) = (dx / d, dz / d);
+        // the punch coming at him, taken in as a man takes it in (the rule `react`,
+        // `boxing/mind.rs`): he sees it whatever he is doing, rocked on his heels by the last
+        // one too, and answers it when he can
+        if f.token && !hold && compare::on(Rule::React) {
+            let geom = self.geom(sim, h, d);
+            mind::watch(&mut f, &self.me, &mut sim.rngs.fight, &geom, dt);
+        }
         if f.stagger > 0.0 || f.stumble > 0.0 || f.rise > 0.25 {
             f.block = false;
         } else if f.held > 0.0 {
@@ -1086,13 +1096,9 @@ impl Boxing {
             vz *= 0.35;
         }
         f.block = f.block_t > 0.0 || (f.resting && d < 2.2);
-        // his head (`boxing/mind.rs`): the punch coming at him, taken in as a man takes it in
-        // (the rule `react`), and what he does when he has thought
+        // his head (`boxing/mind.rs`): what he does when he has thought
         let react = compare::on(Rule::React);
         let geom = self.geom(sim, h, d);
-        if react {
-            mind::watch(f, &self.me, &mut sim.rngs.fight, &geom, dt);
-        }
         f.think -= dt;
         if f.think <= 0.0 {
             f.think = st.think * sim.rngs.fight.range(0.8, 1.3) * if f.tired() { 1.4 } else { 1.0 };
@@ -1113,7 +1119,7 @@ impl Boxing {
     /// the way round the player into its view), and whether another man's punch has just landed.
     fn geom(&self, sim: &Sim, h: &Human, d: f32) -> Geom {
         let t = &TUNE.react;
-        let p = &sim.player;
+        let p = sim.him();
         let in_front = wrap_angle((p.x - h.x).atan2(p.z - h.z) - h.heading).abs() <= TUNE.reach.arc;
         // the way the camera looks, level, and how far off it he and the player are
         let cam = &sim.cam;
@@ -1186,7 +1192,7 @@ impl Boxing {
         b.me.up = on_foot && b.fists && (b.lock || b.up_t > 0.0 || b.me.mv.is_some());
         if b.keys_clock(dt) {
             // (the save remembers that he has been shown the keys)
-            sim.jobs.dirty = true;
+            sim.progress.stale();
         }
     }
 
@@ -1425,7 +1431,7 @@ impl Boxing {
 
     /// The venue the player is standing at, if a fight can be had there now.
     pub(crate) fn bout_offer(&mut self, sim: &mut Sim) -> Option<usize> {
-        if self.bout.is_some() || !self.on_foot(sim) || sim.heat.level > 0 || self.street_t > 0.0 || sim.jobs.active.is_some() {
+        if self.bout.is_some() || !self.on_foot(sim) || sim.heat.level > 0 || self.street_t > 0.0 || crate::jobs::on(sim).is_some() {
             return None;
         }
         let (px, pz) = (sim.player.x, sim.player.z);
@@ -1619,8 +1625,8 @@ impl Boxing {
                         self.result = "won";
                         if !b.story {
                             sim.player.cash += b.purse;
-                            sim.jobs.rep += 3;
-                            sim.jobs.dirty = true;
+                            sim.progress.rep += 3;
+                            sim.progress.stale();
                             self.tell(sim, Event::FairWon);
                             sim.show(Fx::Big("OUT".into(), format!("The purse is yours: \u{a3}{}. Your name goes round", b.purse)));
                             sim.show(Fx::Sound { name: "discover", vol: 1.0 });
@@ -2359,7 +2365,7 @@ pub(crate) type Aimed = Option<(Stood, f32, bool)>;
 /// man who slips goes where he was.
 pub(crate) fn stood_him(s: &Sim, t: f32) -> Stood {
     let b = of(s);
-    let p = &s.player;
+    let p = s.him();
     let pose = Some(&b.me).filter(|_| b.fists).and_then(|f| crate::boxing::pose(&unslipped(f), t));
     let y = p.y.max(footing::at(p.x, p.z, Asker::Feet, Hint::at(p.y)).y);
     // (he is drawn at full size, with the whole of the hunch: `render::people`)
@@ -2396,9 +2402,9 @@ pub(crate) fn aim_of_him(s: &Sim, t: f32, kept: &mut Aimed) -> Option<Aim> {
     let done = b.me.mv_done;
     if !done || kept.is_some_and(|k| !k.2) {
         let reach = mv.spec().reach;
-        let p = &s.player;
+        let p = s.him();
         let now = man_in_front(b, s, reach + AIM_FADE.0).map(|i| {
-            let h = &s.humans[i];
+            let h = &s.people()[i];
             let (d, off) = ((h.x - p.x).hypot(h.z - p.z), wrap_angle((h.x - p.x).atan2(h.z - p.z) - p.heading).abs());
             (stood_man(s, h, t + h.id as f32), aim_w(reach, d, off), done)
         });
@@ -2423,7 +2429,7 @@ pub(crate) fn aim_of_man(s: &Sim, h: &Human, t: f32, kept: &mut Aimed) -> Option
         return None;
     };
     if !done {
-        let p = &s.player;
+        let p = s.him();
         let (d, off) = ((p.x - h.x).hypot(p.z - h.z), wrap_angle((p.x - h.x).atan2(p.z - h.z) - h.heading).abs());
         let w = if b.on_foot(s) { aim_w(mv.spec().reach, d, off) } else { 0.0 };
         *kept = (w > 0.0).then(|| (stood_him(s, t), w, false));
@@ -2776,7 +2782,7 @@ mod tests {
     fn a_fair_fight_is_counted_and_pays_a_purse() {
         let mut s = sim();
         s.hour = 14.0;
-        let (cash, rep) = (s.player.cash, s.jobs.rep);
+        let (cash, rep) = (s.player.cash, s.progress.rep);
         with(&mut s, |b, s| b.start_bout(s, -30.0, -43.0, "The Green", Style::Coward, "Dobber", 15, false));
         assert!(of(&s).watchers() >= 8, "a ring of onlookers: {}", of(&s).watchers());
         mine(&mut s).auto = true;
@@ -2796,7 +2802,7 @@ mod tests {
         assert_eq!(of(&s).result, "won", "the player's corner beats the first man on the bill (last: {})", of(&s).last);
         assert!(counted >= 9, "he was counted out: the count reached {counted}");
         assert_eq!(s.player.cash, cash + 15);
-        assert!(s.jobs.rep > rep, "standing gained");
+        assert!(s.progress.rep > rep, "standing gained");
         assert!(!s.humans.iter().any(|h| h.dead), "nobody died of it");
         assert_eq!(s.heat.level, 0, "a fair fight is nobody's business but theirs");
         // the ring breaks up

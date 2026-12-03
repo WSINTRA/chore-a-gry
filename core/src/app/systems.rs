@@ -7,10 +7,10 @@
 //! for the use key a `fn(&mut Sim) -> Option<&'static str>` in a `PROMPTS` list; a new feature
 //! adds its lists to `STEPS` or `PROMPTS` below, at the end, and does not edit `Sim::step`.
 //! Phases run in order and, within one, the systems in the order of these lists.
-use crate::sim::{Handed, Hear, Kept, Phase, Prompt, Reply, Sim, Solid, Step, Stood, Systems, Use};
+use crate::sim::{Handed, Hear, Kept, Keys, Phase, Prompt, Reply, Sim, Solid, Step, Stood, Systems, Use};
 
 /// The whole game's systems.
-pub(crate) static ALL: Systems = Systems { steps: STEPS, prompts: PROMPTS, uses: USES, hears: HEARS, cue, weigh: crate::prejudice::weigh, kept: KEPT, stood: STOOD, solid: SOLID, hunt: crate::gang::hunt, fight: &crate::fight::Hands };
+pub(crate) static ALL: Systems = Systems { steps: STEPS, prompts: PROMPTS, uses: USES, hears: HEARS, cue, weigh: crate::prejudice::weigh, kept: KEPT, stood: STOOD, solid: SOLID, hunt: crate::gang::hunt, fight: &crate::fight::Hands, keys: KEYS, sought: crate::jobs::sought };
 
 /// The systems of the simulation's step (`Sim::step`), each file's own list, in registration
 /// order. The step runs the phases in order (`sim::Phase::ALL`) and, within a phase, the systems
@@ -72,7 +72,30 @@ fn cue(s: &mut Sim, c: Handed) -> Reply {
 
 /// Who is told what happens in the middle of a step (`sim::Event`, `Sim::tell`): each, at
 /// once, in this order. A new one goes at the end.
-const HEARS: &[Hear] = &[crate::ride::hear, crate::scramblers::hear, crate::record::hear, crate::gang::hear, crate::prejudice::hear, crate::strays::hear, crate::stealth::hear, crate::fight::hear, crate::animals::hear];
+const HEARS: &[Hear] = &[
+    crate::ride::hear,
+    crate::scramblers::hear,
+    crate::record::hear,
+    crate::gang::hear,
+    crate::prejudice::hear,
+    crate::strays::hear,
+    crate::stealth::hear,
+    crate::fight::hear,
+    // (before the animals: a tile's noticeboard takes its ids before the tile's horses and
+    // sheep, as it always has; and after the record, which counts an arrest before the job
+    // he was on is lost)
+    crate::jobs::hear,
+    crate::animals::hear,
+];
+
+/// Who has a say in his keys before he is stepped (`sim::Keys`): each, in this order, is
+/// handed the keys as the one before left them. A new one goes at the end.
+const KEYS: &[Keys] = &[
+    // a board's list has the number keys
+    crate::jobs::keys,
+    // the harness and the tests let him fight by himself
+    crate::fight::keys,
+];
 
 /// Who else stands about beside the simulation's people and vehicles (`sim::Stood`): what
 /// the traffic waits for and what is watched for coming and going in view. A new one goes at

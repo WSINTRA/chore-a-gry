@@ -83,10 +83,10 @@ fn a_failed_stage_is_set_up_again_and_a_finished_one_moves_on() {
     assert!(d.start(&mut sim.cued(), id, true), "{:?}", d.errors);
     skip_to(&mut d, &mut sim, "job");
     let (sid, n) = (field(&d, "story_stage_id"), num(&d, "story_n"));
-    let story_job = |sim: &Sim| sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story);
+    let story_job = |sim: &Sim| crate::jobs::on(sim).is_some_and(|j| j.kind == JobKind::Story);
     assert!(story_job(&sim), "a job stage sets a story job going");
     // fail it, and walk off, so that the job set up again is not done at once
-    sim.job_cancel();
+    crate::jobs::with(&mut sim, |j, s| j.job_cancel(s));
     sim.player.x += 120.0;
     sim.player.y = ground_y(sim.player.x, sim.player.z);
     assert!(!story_job(&sim));
@@ -95,7 +95,7 @@ fn a_failed_stage_is_set_up_again_and_a_finished_one_moves_on() {
     assert!(!story_job(&sim), "set up again too soon");
     // retry
     run(&mut d, &mut sim, 1.5);
-    assert!(story_job(&sim), "the stage's job was not set up again: last {:?}, {}", sim.jobs.last, d.snapshot());
+    assert!(story_job(&sim), "the stage's job was not set up again: last {:?}, {}", crate::jobs::of(&sim).last, d.snapshot());
     assert_eq!((field(&d, "story_stage_id"), num(&d, "story_n")), (sid.clone(), n), "a retry is the same stage, not counted");
     // finish it: there, and on through the stage
     let mut moved = false;
@@ -124,9 +124,9 @@ fn stopping_and_resetting_the_story() {
     d.st.done.insert("01-out".into());
     assert!(d.start(&mut sim.cued(), "04-the-old-man", true));
     skip_to(&mut d, &mut sim, "job");
-    assert!(d.active() && sim.jobs.active.is_some());
+    assert!(d.active() && crate::jobs::of(&sim).active.is_some());
     d.stop(&mut sim.cued());
-    assert!(!d.active() && sim.jobs.active.is_none(), "the scene's job goes with it");
+    assert!(!d.active() && crate::jobs::of(&sim).active.is_none(), "the scene's job goes with it");
     assert_eq!((field(&d, "story_scene"), field(&d, "story_mode"), num(&d, "story_stage")), (String::new(), "none".into(), -1));
     assert!(!d.st.done.contains("04-the-old-man") && d.st.done.contains("01-out"));
     d.reset(&mut sim.cued());
@@ -147,7 +147,7 @@ fn a_ride_stage_whose_vehicle_has_gone_gets_it_back_and_does_not_fail_over_and_o
     d.update(&mut sim.cued(), DT);
     let cart = d.vehicle("cart").expect("03-graft has a cart");
     sim.cars.retain(|c| c.id != cart);
-    sim.jobs.rep = 40;
+    sim.progress.rep = 40;
     // (he is looking at the cart's mark as the stage begins)
     let mark = d.mark("kerbgreen").unwrap();
     look(&mut sim, (mark.0 + 12.0, mark.1 + 12.0), (mark.0, mark.1));
@@ -169,15 +169,15 @@ fn a_ride_stage_whose_vehicle_has_gone_gets_it_back_and_does_not_fail_over_and_o
     };
     watch(&mut d, &mut sim, (mark.0 + 12.0, mark.1 + 12.0), (mark.0, mark.1), 4.0);
     assert!(!sim.cars.iter().any(|c| c.is_trap() && (c.x - mark.0).hypot(c.z - mark.1) < 2.0), "the cart popped back onto its mark in view");
-    assert!(!sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story), "the ride was set up without its cart");
+    assert!(!crate::jobs::on(&sim).is_some_and(|j| j.kind == JobKind::Story), "the ride was set up without its cart");
     // he looks away: it is put back, and the stage is set up on it
     watch(&mut d, &mut sim, (mark.0 + 300.0, mark.1 + 300.0), (mark.0 + 600.0, mark.1 + 600.0), 3.0);
-    let job_car = sim.jobs.active.as_ref().filter(|j| j.kind == JobKind::Story).and_then(|j| j.car);
-    let first = sim.jobs.active.as_ref().map(|j| j.stages[0].text.clone()).unwrap_or_default();
+    let job_car = crate::jobs::on(&sim).filter(|j| j.kind == JobKind::Story).and_then(|j| j.car);
+    let first = crate::jobs::on(&sim).map(|j| j.stages[0].text.clone()).unwrap_or_default();
     assert_eq!(first, "Get up on the trap", "the ride does not ask him to get on the trap first");
-    assert!(job_car.is_some_and(|c| sim.cars.iter().any(|v| v.id == c && !v.wreck)), "the ride's job is not running on a live vehicle: last {:?}", sim.jobs.last);
-    assert_ne!(sim.jobs.last, "failed:story");
-    assert_eq!(sim.jobs.rep, 40, "the stage failed {} times", (40 - sim.jobs.rep) / 2);
+    assert!(job_car.is_some_and(|c| sim.cars.iter().any(|v| v.id == c && !v.wreck)), "the ride's job is not running on a live vehicle: last {:?}", crate::jobs::of(&sim).last);
+    assert_ne!(crate::jobs::of(&sim).last, "failed:story");
+    assert_eq!(sim.progress.rep, 40, "the stage failed {} times", (40 - sim.progress.rep) / 2);
     assert_eq!(field(&d, "story_stage_id"), "shops");
 }
 
@@ -330,8 +330,8 @@ fn a_wrecked_getaway_goes_down_and_retries_the_stage_with_the_police_stood_down(
     assert!(!sim.player.dead);
     assert!((sim.player.x - start.0).hypot(sim.player.z - start.1) < 1.0, "not back where the stage began");
     assert_eq!(field(&d, "story_stage_id"), "away", "the stage moved on");
-    let job_car = sim.jobs.active.as_ref().filter(|j| j.kind == JobKind::Story).and_then(|j| j.car);
-    assert!(job_car.is_some_and(|c| c != van && sim.cars.iter().any(|v| v.id == c && !v.wreck && v.burn < 0.0)), "the stage is not set up again on a sound van: {:?}", sim.jobs.last);
+    let job_car = crate::jobs::on(&sim).filter(|j| j.kind == JobKind::Story).and_then(|j| j.car);
+    assert!(job_car.is_some_and(|c| c != van && sim.cars.iter().any(|v| v.id == c && !v.wreck && v.burn < 0.0)), "the stage is not set up again on a sound van: {:?}", crate::jobs::of(&sim).last);
     assert!(sim.player.cash <= paid, "cash went up after going down");
     assert!(d.errors.is_empty(), "{:?}", d.errors);
 }
@@ -390,20 +390,20 @@ fn a_lost_chase_is_set_up_again_from_its_start() {
     sim.player.x = fx;
     sim.player.z = fz;
     sim.player.dead = true;
-    sim.job_fail("You were in no state to finish it");
+    crate::jobs::with(&mut sim, |j, s| j.job_fail(s, "You were in no state to finish it"));
     d.update(&mut sim.cued(), DT);
     assert!(crate::gang::of(&sim).forced.is_none(), "his motors are not called off when he goes down");
     for _ in 0..120 {
         d.update(&mut sim.cued(), DT);
     }
-    assert!(sim.jobs.active.is_none(), "set up again while he is down");
+    assert!(crate::jobs::of(&sim).active.is_none(), "set up again while he is down");
     assert!((sim.player.x - fx).hypot(sim.player.z - fz) < 1.0, "moved while he is down");
     // up again: set up from its start
     sim.player.dead = false;
     sim.player.car = None;
     d.update(&mut sim.cued(), DT);
     assert_eq!((field(&d, "story_stage_id"), num(&d, "story_n"), field(&d, "story_mode")), ("chase".into(), n, "chase".into()));
-    assert!(sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story), "the chase's job is not running again");
+    assert!(crate::jobs::on(&sim).is_some_and(|j| j.kind == JobKind::Story), "the chase's job is not running again");
     assert!(crate::gang::of(&sim).forced.is_some(), "no motors after him again");
     assert!((sim.player.x - from.0).hypot(sim.player.z - from.1) < 40.0, "not put back where the chase began: {:.0},{:.0} not {:.0},{:.0}", sim.player.x, sim.player.z, from.0, from.1);
     let i = sim.player_car().expect("not put back in a motor");
@@ -459,7 +459,7 @@ fn a_chase_lost_by_going_down_wakes_once_behind_one_fade_and_runs_again() {
             fade = v;
             peak = peak.max(v);
         }
-        if again.is_none() && !sim.player.dead && sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story) {
+        if again.is_none() && !sim.player.dead && crate::jobs::on(&sim).is_some_and(|j| j.kind == JobKind::Story) {
             again = Some(f);
         }
     }
@@ -1861,7 +1861,7 @@ fn an_effect_changes_the_storys_state_by_one_set_of_rules() {
 
     let mut sim = Sim::new(20261);
     let mut d = Director::default();
-    let (cash, rep) = (sim.player.cash, sim.jobs.rep);
+    let (cash, rep) = (sim.player.cash, sim.progress.rep);
     for (e, _) in &fx {
         d.apply(&mut sim.cued(), e);
     }
@@ -1870,7 +1870,7 @@ fn an_effect_changes_the_storys_state_by_one_set_of_rules() {
         want.apply(e, || pages);
     }
     assert_eq!(d.st, want);
-    assert_eq!((sim.player.cash - cash, sim.jobs.rep - rep), (40, 2));
+    assert_eq!((sim.player.cash - cash, sim.progress.rep - rep), (40, 2));
     assert_eq!(sim.shown().iter().filter(|f| matches!(f, Fx::Toast(t) if t.starts_with(NEW_WORD))).count(), 1, "a word learnt is told him, once");
     assert_eq!(d.labels.len(), 1, "a word met is shown over the thing");
 }

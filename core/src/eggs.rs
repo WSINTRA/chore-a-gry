@@ -17,7 +17,7 @@
 //! as), `Cue::Bark` (a line in passing). None of the three is saved: a game loaded is
 //! Ladjo's, under ordinary trees.
 use crate::feature::{Cx, Feature, StoryView};
-use crate::sim::{Input, Sim};
+use crate::sim::{Input, Known, Sim};
 
 pub(crate) mod genie;
 pub(crate) mod mushroom;
@@ -46,8 +46,8 @@ pub struct Drawn {
 
 /// On his feet, with his hands free for an egg (and no cut scene or conversation on).
 fn on_foot(s: &Sim) -> bool {
-    let p = &s.player;
-    !p.dead && s.mount() == crate::sim::Mount::Foot && p.rag.is_none() && !s.asked.shield
+    let p = s.him();
+    !p.dead && s.mount() == crate::sim::Mount::Foot && !p.down && !s.asked.shield
 }
 
 /// The feature: the three eggs.
@@ -83,7 +83,7 @@ impl Feature for Eggs {
         let n = |i: usize, d: f32| args.get(i).and_then(|a| a.parse().ok()).unwrap_or(d);
         match args.first().copied() {
             Some("mushroom") => {
-                if let Some(p) = self.mushroom.search(cx.sim.player.x, cx.sim.player.z) {
+                if let Some(p) = self.mushroom.search(cx.sim.him().x, cx.sim.him().z) {
                     cx.sim.stand(p[0], p[1] + n(1, 1.0), std::f32::consts::PI);
                 }
             }
@@ -114,7 +114,7 @@ impl Feature for Eggs {
     }
 
     fn snapshot(&self, sim: &Sim, _story: &dyn StoryView) -> String {
-        let (px, pz) = (sim.player.x, sim.player.z);
+        let (px, pz) = (sim.him().x, sim.him().z);
         let bag_d = self.genie.bag().map_or(-1.0, |(x, z)| (x - px).hypot(z - pz));
         let yard_d = yardman::spot().map_or(-1.0, |(x, z, _)| (x - px).hypot(z - pz));
         format!(

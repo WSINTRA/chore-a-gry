@@ -235,7 +235,7 @@ fn his_trap(s: &dyn Known) -> Option<&crate::sim::Car> {
 /// Nobody is after him and he is in nothing: no police, none of Mallone's, no fight, no job,
 /// no cut scene or conversation.
 fn at_peace(s: &dyn Known) -> bool {
-    !s.him().dead && s.wanted() == 0 && crate::gang::of(s).level() == 0 && crate::fight::of(s).bout.is_none() && crate::fight::of(s).street_t <= 0.0 && s.job().is_none() && !s.shielded()
+    !s.him().dead && s.wanted() == 0 && crate::gang::of(s).level() == 0 && crate::fight::of(s).bout.is_none() && crate::fight::of(s).street_t <= 0.0 && crate::jobs::on(s).is_none() && !s.shielded()
 }
 
 impl RideOn {

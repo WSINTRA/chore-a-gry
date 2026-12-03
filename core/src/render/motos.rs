@@ -382,7 +382,7 @@ impl Render {
         let mut seat = None;
         let mount = sim.mount();
         m.board = None;
-        for c in sim.cars.iter().filter(|c| c.is_moto()) {
+        for c in sim.posing().vehicles.iter().filter(|c| c.is_moto()) {
             let near = (c.x - cam.x).hypot(c.z - cam.z);
             if near > VIEW && c.driver != Driver::Player {
                 continue;
@@ -495,9 +495,9 @@ impl Render {
         let (mt, u) = b.moto?;
         let s = self.motos.surf.as_ref()?;
         let (id, fb, fu) = self.motos.board.filter(|x| x.0 == b.car)?;
-        let c = sim.cars.iter().find(|c| c.id == id)?;
+        let c = sim.posing().vehicles.iter().find(|c| c.id == id)?;
         let lock = self.motos.bikes.get(&id).map_or(0.0, |g| g.lock);
-        Some(mount_gait(s, fb, fu, mt, b.leaving, b.side, u, crate::math::wrap_angle(sim.player.heading - c.h), lock, self.time))
+        Some(mount_gait(s, fb, fu, mt, b.leaving, b.side, u, crate::math::wrap_angle(sim.posing().him.heading - c.h), lock, self.time))
     }
 }
 

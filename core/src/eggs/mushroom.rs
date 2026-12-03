@@ -6,7 +6,7 @@
 //! night's sleep, which moves the clock on, ends it too. While it lasts there are no mushrooms
 //! to be found. Dream logic: nothing is eaten, nothing is said of it but a toast.
 use crate::roads::P;
-use crate::sim::{Fx, Sim};
+use crate::sim::{Fx, Known, Sim};
 use crate::town::mushrooms::spots;
 
 /// How long the clock trees last, in hours of the game's clock (`App::hour`): six minutes of
@@ -62,12 +62,12 @@ impl Mushroom {
 
     /// One within reach, to be picked.
     pub(crate) fn offered(&self, sim: &Sim) -> bool {
-        !self.soft() && self.nearest(sim.player.x, sim.player.z).is_some_and(|n| n.1 < REACH)
+        !self.soft() && self.nearest(sim.him().x, sim.him().z).is_some_and(|n| n.1 < REACH)
     }
 
     /// He picks it: the soft hour comes over the trees.
     pub(crate) fn pick(&mut self, sim: &mut Sim) {
-        let Some((p, _)) = self.nearest(sim.player.x, sim.player.z) else { return };
+        let Some((p, _)) = self.nearest(sim.him().x, sim.him().z) else { return };
         self.picked.push(key(p));
         self.left = LASTS_HOURS;
         self.last = None;
@@ -75,7 +75,7 @@ impl Mushroom {
         if sim.finds & FOUND == 0 {
             sim.finds |= FOUND;
             sim.show(Fx::Toast("TIME'S GONE SOFT ALL OVER".into()));
-            sim.jobs.dirty = true;
+            sim.progress.stale();
         }
     }
 

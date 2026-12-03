@@ -17,7 +17,7 @@
 use crate::feature::{Cx, Feature, StoryView};
 use crate::grid::cell_of;
 use crate::math::wrap_angle;
-use crate::sim::{door_local, dumper, quad, tractor, trailer, Car, CarKind, Driver, Fx, Sim};
+use crate::sim::{Car, CarKind, Driver, Fx, Known, Sim, door_local, dumper, quad, tractor, trailer};
 use crate::town::{FarmKit, FarmKitSpot};
 
 /// A farm's vehicles are looked to when he is this near it, metres.
@@ -159,7 +159,7 @@ impl Farmyard {
     /// The farms near him: each vehicle put on its spot when the ground there is made, forgotten
     /// when it has gone with its ground, and written off once he has taken or wrecked it.
     fn stand_kit(&mut self, sim: &mut Sim, hour: f32) {
-        let (px, pz) = (sim.player.x, sim.player.z);
+        let (px, pz) = (sim.him().x, sim.him().z);
         let mut took: Vec<CarKind> = vec![];
         for y in self.yards.iter_mut().filter(|y| (y.x - px).hypot(y.z - pz) < NEAR) {
             for s in y.slots.iter_mut().filter(|s| !s.gone) {
@@ -318,9 +318,9 @@ impl Farmyard {
 
     /// The harness's `farm ...` (harness/docs/farm.md).
     fn run(&mut self, sim: &mut Sim, hour: f32, args: &[&str]) {
-        let (px, pz, ph) = (sim.player.x, sim.player.z, sim.player.heading);
+        let (px, pz, ph) = (sim.him().x, sim.him().z, sim.him().heading);
         let nearest = |sim: &Sim, kind: CarKind, k: usize| {
-            let mut by: Vec<(f32, u32)> = sim.cars.iter().filter(|c| c.kind == kind && !c.wreck && c.driver == Driver::None).map(|c| ((c.x - px).hypot(c.z - pz), c.id)).collect();
+            let mut by: Vec<(f32, u32)> = sim.cars().iter().filter(|c| c.kind == kind && !c.wreck && c.driver == Driver::None).map(|c| ((c.x - px).hypot(c.z - pz), c.id)).collect();
             by.sort_by(|a, b| a.0.total_cmp(&b.0));
             by.get(k).map(|b| b.1)
         };
@@ -379,16 +379,16 @@ impl Farmyard {
 
     /// The snapshot fields (harness/docs/farm.md).
     fn fields(&self, sim: &Sim) -> String {
-        let (px, pz) = (sim.player.x, sim.player.z);
+        let (px, pz) = (sim.him().x, sim.him().z);
         let yard = self.yards.iter().map(|y| (y, (y.x - px).hypot(y.z - pz))).min_by(|a, b| a.1.total_cmp(&b.1));
         let here = yard.filter(|y| y.1 < 300.0);
-        let about = |kind: CarKind| sim.cars.iter().filter(|c| c.kind == kind && !c.wreck && (c.x - px).hypot(c.z - pz) < 250.0).count();
-        let mine = sim.player_car().map(|i| &sim.cars[i]).filter(|c| !word_of(c.kind).is_empty());
+        let about = |kind: CarKind| sim.cars().iter().filter(|c| c.kind == kind && !c.wreck && (c.x - px).hypot(c.z - pz) < 250.0).count();
+        let mine = sim.his_car().filter(|c| !word_of(c.kind).is_empty());
         let tow = self.tow.and_then(|w| Some((&sim.cars[sim.car_index(w.tractor)?], &sim.cars[sim.car_index(w.trailer)?])));
         // (the nearest trailer's ring from the pin of the tractor he is on)
         let gap = match (tow, mine.and_then(trailer::pin_at)) {
             (Some(_), _) => 0.0,
-            (None, Some(pin)) => sim.cars.iter().filter(|c| c.kind == CarKind::Trailer).map(|c| trailer::ring_at(c)).map(|r| (r.0 - pin.0).hypot(r.1 - pin.1)).fold(-1.0f32, |m, d| if m < 0.0 || d < m { d } else { m }),
+            (None, Some(pin)) => sim.cars().iter().filter(|c| c.kind == CarKind::Trailer).map(|c| trailer::ring_at(c)).map(|r| (r.0 - pin.0).hypot(r.1 - pin.1)).fold(-1.0f32, |m, d| if m < 0.0 || d < m { d } else { m }),
             _ => -1.0,
         };
         format!(
@@ -475,7 +475,7 @@ impl Feature for Farmyard {
     /// The tractor's diesel and the quad's single, when he is on one.
     fn frame(&mut self, cx: &mut Cx) {
         let s = &*cx.sim;
-        let (which, pace, throttle) = engine(s.player_car().map(|i| &s.cars[i]).filter(|c| !c.wreck));
+        let (which, pace, throttle) = engine(s.his_car().filter(|c| !c.wreck));
         crate::js::farm_engine(which as f32, pace, throttle);
     }
 }

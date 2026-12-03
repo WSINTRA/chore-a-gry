@@ -46,16 +46,24 @@ pub(crate) struct Systems {
     /// Who has the fighting with fists (`Fighting`): his hands when no gun is in them, and
     /// anybody squared up to him.
     pub(crate) fight: &'static dyn Fighting,
+    /// Who has his keys before he is stepped (`Keys`): each in this order is handed them as
+    /// the one before left them.
+    pub(crate) keys: &'static [Keys],
+    /// The vehicle he has been set to get into, if any (the one a job wants him in): F takes
+    /// it over another as near.
+    pub(crate) sought: fn(&Sim) -> Option<u32>,
 }
+
+/// Somebody with a say in his keys as he is about to be stepped: the keys as they are, or
+/// some taken from him (a list open in front of him has the number keys), or pressed for him
+/// (the harness and the tests let him fight by himself).
+pub(crate) type Keys = fn(&mut Sim, &Input) -> Input;
 
 /// The fighting with fists, as the step meets it in its middle: what his keys and his feet
 /// are for while his hands are up, and who of the people is a fighter's to move. One answer
 /// each, by whoever the shell listed (`Systems::fight`); what the fights are told (a slip, a
 /// man taken back by a scene) goes by `Event` like the rest.
 pub(crate) trait Fighting: Sync {
-    /// The keys as he is about to be stepped: as they are, or pressed for him (the harness
-    /// and the tests let him fight by himself).
-    fn keys(&self, s: &mut Sim, inp: &Input) -> Input;
     /// What the keys ask of his hands this step, on foot or not: a gun drawn only if he has
     /// one, squaring up, his guard, a punch. Whether the fire button is his fists' and not a
     /// gun's.
@@ -117,8 +125,8 @@ pub(crate) enum Event {
     /// whether it killed them. Not while a scene has the police stood down, nor once he is
     /// dead himself.
     Harmed { id: u32, police: bool, how: Harm, dead: bool },
-    /// He is nicked.
-    Nicked,
+    /// He is out of the game for a while: nicked, or in no state to go on.
+    Out { nicked: bool },
     /// A vehicle he wrecked goes up (`cop`: one of the police's).
     Wrecked { cop: bool },
     /// The police's interest in him rises, from this level to that.
@@ -190,6 +198,13 @@ impl Sim {
             (stood.each)(self, &mut |id, x, z| all.push((id, x, z)));
             all
         })
+    }
+
+    /// His keys as he is about to be stepped, after everybody with a say in them
+    /// (`Systems::keys`).
+    pub(super) fn keys_for(&mut self, inp: &Input) -> Input {
+        let keys = self.systems.keys;
+        keys.iter().fold(*inp, |pin, k| k(self, &pin))
     }
 
     /// F on foot: whether one of the listed takes it (`Systems::uses`), the first that does.

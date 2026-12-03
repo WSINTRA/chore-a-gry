@@ -288,7 +288,7 @@ impl Far {
     /// Brings the distant map up to date with where the player is and which cells are loaded.
     /// `moved`: cells were loaded or dropped this frame.
     pub(super) fn sync(&mut self, scene: &mut Scene, mats: &Mats, sim: &Sim, moved: bool, lamps_on: bool) {
-        let (x, z) = (sim.player.x, sim.player.z);
+        let (x, z) = (sim.posing().him.x, sim.posing().him.z);
         let jumped = self.at.is_none_or(|(ax, az)| (x - ax).hypot(z - az) > FAR_JUMP);
         self.at = Some((x, z));
         let tile = far_tile_for(self.tile, crate::grid::cell_of(x, z));

@@ -63,10 +63,11 @@ pub(crate) fn think(f: &mut Fighter, me: &Fighter, rng: &mut Rng, g: &Geom, reac
     }
 }
 
-/// Every step of his turn (the rule `react`): the other man's punch, from the step it starts
-/// within its reach of him and in front of him, is taken in once, after a time drawn for his
-/// style (longer tired, longer rocked), and answered then by his `slip` and `block` chances;
-/// if it has landed by then, or gone, it was too quick. A second jab inside two seconds has a
+/// Every step of his turn (the rule `react`), whatever he is doing: the other man's punch,
+/// from the step it starts within its reach of him and in front of him, is taken in once,
+/// after a time drawn for his style (longer tired, longer rocked), and answered then by his
+/// `slip` and `block` chances, or on the first step after that he is free to; if it has
+/// landed by then, or gone, it was too quick. A second jab inside two seconds has a
 /// boxer hold his guard up for a while: a jab is too quick to answer one at a time.
 pub(crate) fn watch(f: &mut Fighter, me: &Fighter, rng: &mut Rng, g: &Geom, dt: f32) {
     let on_its_way = me.mv.filter(|_| !me.mv_done);
@@ -88,19 +89,22 @@ pub(crate) fn watch(f: &mut Fighter, me: &Fighter, rng: &mut Rng, g: &Geom, dt: 
             }
             let (lo, hi) = t.delay(f.style);
             let slow = if f.tired() { t.tired } else { 1.0 } * if f.daze > 0.5 { t.dazed } else { 1.0 };
-            f.mind.seen = Some(rng.range(lo, hi) * slow);
+            // (from when it started, if he has only now looked up)
+            f.mind.seen = Some((rng.range(lo, hi) * slow - me.mv_t).max(0.0));
         }
     }
     if let Some(left) = f.mind.seen {
         let left = left - dt;
         if left > 0.0 {
             f.mind.seen = Some(left);
-        } else {
+        } else if f.free() {
             f.mind.seen = None;
-            if f.free() {
-                let r = rng.f();
-                answer(f, mv, rng, r);
-            }
+            let r = rng.f();
+            answer(f, mv, rng, r);
+        } else {
+            // he has seen it and cannot move yet (rocked, stepping back, his own hand out):
+            // the first step he can, if it is still on its way
+            f.mind.seen = Some(0.0);
         }
     }
 }
@@ -274,6 +278,39 @@ mod tests {
                 assert_eq!(f.block_t > 0.5, up && k == 1, "{style:?} after jab {}", k + 1);
             }
         }
+    }
+
+    /// Rocked by the last blow while the next is on its way, he has still seen it: the time he
+    /// needs runs from when it started, and he answers on the first step he can move, if it
+    /// has not landed. (Else a man hit clean could answer nothing that followed: each blow
+    /// left him no time for the next, to the floor.)
+    #[test]
+    fn he_sees_the_next_one_while_he_is_rocked_by_the_last() {
+        let mut rng = Rng::named(2, "mind3");
+        let mut answered = 0;
+        for _ in 0..200 {
+            let mut me = Fighter::hostile(Style::Ladjo);
+            let mut f = Fighter::hostile(Style::Boxer);
+            f.stagger = 0.2;
+            assert!(me.throw(Move::Hook));
+            let mut landed = false;
+            for k in 0..40 {
+                // (staggered, he is not looked at for the first few steps of it either)
+                if k >= 3 {
+                    watch(&mut f, &me, &mut rng, &geom(1.0), DT);
+                }
+                assert!(f.free() || (f.slip == 0 && f.block_t == 0.0) || f.stagger <= 0.0, "nothing while he cannot move");
+                f.tick(DT);
+                if me.tick(DT).is_some() {
+                    landed = true;
+                    break;
+                }
+            }
+            assert!(landed);
+            answered += (f.slip != 0 || f.block_t > 0.0) as usize;
+        }
+        // (a boxer slips half and guards a third of what he answers)
+        assert!(answered > 140, "a hook is slow enough to answer once he has his feet: {answered} of 200");
     }
 
     /// With the rule on he starts no punch from out of the camera's view (he goes round), nor

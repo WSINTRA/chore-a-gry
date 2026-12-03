@@ -24,7 +24,7 @@
 use crate::footing::{self, Asker, Hint};
 use crate::math::v3;
 use crate::ragdoll::Ragdoll;
-use crate::sim::{door_local, passenger_local, Board, CarKind, Cue, Driver, Event, Fx, Guest, How, Mount, Phase, Sim, Step};
+use crate::sim::{Board, CarKind, Cue, Driver, Event, Fx, Guest, How, Known, Mount, Phase, Sim, Step, door_local, passenger_local};
 
 /// At this pace or slower (a walk, m/s) he hops down where he is; faster, the driver pulls up.
 pub(crate) const HOP: f32 = 2.6;
@@ -149,7 +149,7 @@ pub fn view(s: &Sim, id: u32) -> Option<f32> {
     if let Some(b) = s.player.board.as_ref().filter(|b| b.how == How::Beside && b.car == id) {
         return Some(if b.leaving { 9.0 } else { b.total });
     }
-    under_way(s).filter(|r| r.car == id && s.player.car == Some(id)).map(|r| r.t + 1.0)
+    under_way(s).filter(|r| r.car == id && s.him().car == Some(id)).map(|r| r.t + 1.0)
 }
 
 /// He gets off: `how` as `Rides::last`. Slowly he climbs down at the nearside step (the
@@ -160,12 +160,12 @@ pub(crate) fn off(s: &mut Sim, how: &'static str) {
     rides(s).last = how;
     guest(s, r.car, None);
     let Some(i) = s.car_index(r.car) else {
-        if s.player.car == Some(r.car) {
+        if s.him().car == Some(r.car) {
             s.player.car = None;
         }
         return;
     };
-    if s.player.car != Some(r.car) {
+    if s.him().car != Some(r.car) {
         return;
     }
     let c = &s.cars[i];
@@ -213,12 +213,12 @@ fn update(s: &mut Sim, dt: f32) {
         let r = rides(s);
         r.on = None;
         r.last = "out";
-        if s.player.car == Some(car) {
+        if s.him().car == Some(car) {
             s.player.car = None;
         }
         return;
     };
-    if s.player.car != Some(car) {
+    if s.him().car != Some(car) {
         // something else took him out of the seat (a cut, a jump, a knock-down): whatever
         // did it let go of the trap, and its driver takes the reins again and drives on
         let r = rides(s);
@@ -268,7 +268,7 @@ pub(crate) fn snapshot(s: &Sim) -> String {
         r.is_some(),
         c.is_some_and(|c| c.driver == Driver::Ai && c.ai.is_some()),
         r.map_or(0.0, |r| r.m),
-        (0..s.cars.len()).any(|i| s.halts_for_guest(i)),
+        (0..s.cars().len()).any(|i| s.halts_for_guest(i)),
         last,
         bark,
         rides,
@@ -286,8 +286,8 @@ pub(crate) fn forget(s: &mut Sim) {
 /// Harness: `ride meet`: him stood by the nearside step of the nearest trap with a driver,
 /// a little ahead of it, facing it, so that F asks for a ride.
 pub(crate) fn meet(s: &mut Sim) {
-    let (px, pz) = (s.player.x, s.player.z);
-    let best = (0..s.cars.len()).filter(|&i| s.cars[i].gives_rides()).min_by(|&a, &b| (s.cars[a].x - px).hypot(s.cars[a].z - pz).total_cmp(&(s.cars[b].x - px).hypot(s.cars[b].z - pz)));
+    let (px, pz) = (s.him().x, s.him().z);
+    let best = (0..s.cars().len()).filter(|&i| s.cars[i].gives_rides()).min_by(|&a, &b| (s.cars[a].x - px).hypot(s.cars[a].z - pz).total_cmp(&(s.cars[b].x - px).hypot(s.cars[b].z - pz)));
     let Some(i) = best else { return };
     let c = &s.cars[i];
     let d = door_local(CarKind::Trap, -1.0);

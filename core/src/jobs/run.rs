@@ -54,7 +54,7 @@ fn shed_scrap(sim: &mut Sim, job: &mut Job, car_i: Option<usize>, dmg: f32, dt: 
                 sim.props.push(Prop { id, kind: fell, color: 0, x: x - h.sin() * 3.6, y: footing::at(x, z, Asker::Walker, Hint::NONE).y + 1.0, z: z - h.cos() * 3.6, vy: 2.0, vx: -h.sin() * 3.0, vz: -h.cos() * 3.0, spin: 5.0, state: 1, ..Default::default() });
             }
             sim.show(Fx::Sound { name: "clank", vol: 0.9 });
-            sim.toast("A LOT FELL OFF THE BACK");
+            toast(sim, "A LOT FELL OFF THE BACK");
         }
     }
 }
@@ -65,9 +65,9 @@ fn shed_scrap(sim: &mut Sim, job: &mut Job, car_i: Option<usize>, dmg: f32, dt: 
 fn stage_reached(sim: &Sim, job: &Job) -> (Option<(usize, f32)>, bool, bool) {
     let heat = sim.heat.level;
     let mut blocked = false;
-    let pcar = sim.player.car;
+    let pcar = sim.him().car;
     let dcar = sim.mount().drives();
-    let (px, pz) = (sim.player.x, sim.player.z);
+    let (px, pz) = (sim.him().x, sim.him().z);
     let clean = job.stages[job.stage].clean;
     let mut hit = None;
     // a lift: the stage is not done until whoever it is has walked over and got in
@@ -78,7 +78,7 @@ fn stage_reached(sim: &Sim, job: &Job) -> (Option<(usize, f32)>, bool, bool) {
         if t.done || (t.act == Act::Bale && job.carrying) {
             continue;
         }
-        let (tx, tz) = sim.target_pos(job, t);
+        let (tx, tz) = target_pos(sim, job, t);
         let d = (tx - px).hypot(tz - pz);
         let ok = match t.mode {
             // (a story's place reached in anything: pulled up by it counts, the vehicle being
@@ -86,7 +86,7 @@ fn stage_reached(sim: &Sim, job: &Job) -> (Option<(usize, f32)>, bool, bool) {
             Mode::Any if job.kind == JobKind::Story && pcar.is_some() => d < t.r + STORY_PULL_UP,
             Mode::Any => d < t.r,
             Mode::Foot => pcar.is_none() && d < t.r,
-            Mode::Drive => dcar.is_some() && (job.car.is_none() || dcar == job.car) && d < t.r && (!t.stop || sim.player.speed < 2.5),
+            Mode::Drive => dcar.is_some() && (job.car.is_none() || dcar == job.car) && d < t.r && (!t.stop || sim.him().speed < 2.5),
             Mode::Enter => job.car.is_some() && pcar == job.car,
         };
         if ok && pickup_stage {
@@ -110,20 +110,19 @@ fn stage_reached(sim: &Sim, job: &Job) -> (Option<(usize, f32)>, bool, bool) {
 fn leave_stage(sim: &mut Sim, job: &mut Job) -> Tick {
     match (job.kind, job.stage) {
         (JobKind::Hay, 0) => {
-            job.car = sim.player.car;
+            job.car = sim.him().car;
             if let Some(c) = sim.player_car() {
                 sim.cars[c].job = true;
             }
         }
-        (JobKind::Lift | JobKind::Match, 0) => sim.toast(format!("{} IS IN", job.giver.to_uppercase())),
-        (JobKind::Fair, 0) => sim.toast("WALK ON: W TROTS, SPACE HOLDS HIM TO A WALK"),
-        (JobKind::Stall, 0) => sim.toast("YOUR PITCH. STAND TO IT AND THEY WILL COME"),
-        (JobKind::Fetch, 0) => sim.toast("GOT IT. NOW TAKE IT HOME"),
-        (JobKind::Gry, 0) => sim.toast("THERE'S THE LAD. WALK ON: W TROTS, SPACE HOLDS HIM TO A WALK"),
+        (JobKind::Lift | JobKind::Match, 0) => toast(sim, format!("{} IS IN", job.giver.to_uppercase())),
+        (JobKind::Fair, 0) => toast(sim, "WALK ON: W TROTS, SPACE HOLDS HIM TO A WALK"),
+        (JobKind::Stall, 0) => toast(sim, "YOUR PITCH. STAND TO IT AND THEY WILL COME"),
+        (JobKind::Fetch, 0) => toast(sim, "GOT IT. NOW TAKE IT HOME"),
+        (JobKind::Gry, 0) => toast(sim, "THERE'S THE LAD. WALK ON: W TROTS, SPACE HOLDS HIM TO A WALK"),
         _ => {}
     }
     job.stage += 1;
-    sim.jobs.track = (0, 0.0);
     if job.stage >= job.stages.len() {
         return Tick::Done;
     }
@@ -135,25 +134,25 @@ fn leave_stage(sim: &mut Sim, job: &mut Job) -> Tick {
     Tick::Go
 }
 
-impl Sim {
+impl Jobs {
     /// Starts a job. `origin` defaults to where the player stands.
-    pub fn job_start(&mut self, kind: JobKind, seed: u32, origin: Option<(f32, f32)>) -> bool {
-        let o = origin.unwrap_or((self.player.x, self.player.z));
-        let Some(job) = build_job(kind, seed, o, self.tier()) else { return false };
-        self.job_begin(job, None);
+    pub(crate) fn job_start(&mut self, sim: &mut Sim, kind: JobKind, seed: u32, origin: Option<(f32, f32)>) -> bool {
+        let o = origin.unwrap_or((sim.him().x, sim.him().z));
+        let Some(job) = build_job(kind, seed, o, tier(sim)) else { return false };
+        self.job_begin(sim, job, None);
         true
     }
 
-    pub(super) fn job_begin(&mut self, mut job: Job, board: Option<&Board>) {
-        self.job_cancel();
-        self.player.cash -= job.stake;
+    pub(super) fn job_begin(&mut self, sim: &mut Sim, mut job: Job, board: Option<&Board>) {
+        self.job_cancel(sim);
+        sim.pay(-job.stake);
         if job.kind.needs_van() {
             // your own van or 4x4 if it is to hand (or whatever van you are sat in); else a lend of one
-            let pid = self.mount().drives();
-            let (px, pz) = (self.player.x, self.player.z);
+            let pid = sim.mount().drives();
+            let (px, pz) = (sim.him().x, sim.him().z);
             // (a scrap round off the back of a trap is the old way of doing it; hot tarmac is not)
             let rag_and_bone = job.kind == JobKind::Scrap;
-            let mine = self.cars.iter().filter(|c| !c.wreck && c.burn < 0.0 && !c.broken() && (matches!(c.kind, CarKind::Van | CarKind::Jeep) || (rag_and_bone && c.is_trap() && Some(c.id) == pid)) && (Some(c.id) == pid || (self.jobs.own_of(c.id) > 0 && (c.x - px).hypot(c.z - pz) < 70.0)))
+            let mine = sim.cars().iter().filter(|c| !c.wreck && c.burn < 0.0 && !c.broken() && (matches!(c.kind, CarKind::Van | CarKind::Jeep) || (rag_and_bone && c.is_trap() && Some(c.id) == pid)) && (Some(c.id) == pid || (c.own > 0 && (c.x - px).hypot(c.z - pz) < 70.0)))
                 .min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz)))
                 .map(|c| c.id);
             let id = match mine {
@@ -162,19 +161,19 @@ impl Sim {
                     let (x, z, h) = match board {
                         Some(b) if b.camp => (-73.2, -43.0, 0.0),
                         Some(b) => (b.x, b.z + 2.3, std::f32::consts::FRAC_PI_2),
-                        None => (px + self.player.heading.sin() * 5.0, pz + self.player.heading.cos() * 5.0, self.player.heading + 1.2),
+                        None => (px + sim.him().heading.sin() * 5.0, pz + sim.him().heading.cos() * 5.0, sim.him().heading + 1.2),
                     };
-                    for c in self.cars.iter_mut() {
-                        if c.driver == Driver::None && self.jobs.own_of(c.id) == 0 && (c.x - x).abs() < 5.5 && (c.z - z).abs() < 5.5 {
+                    for c in sim.cars.iter_mut() {
+                        if c.driver == Driver::None && c.own == 0 && (c.x - x).abs() < 5.5 && (c.z - z).abs() < 5.5 {
                             c.dead = true;
                         }
                     }
-                    self.cars.retain(|c| !c.dead);
+                    sim.cars.retain(|c| !c.dead);
                     job.lent = true;
-                    self.spawn_car(CarKind::Van, x, z, h, 0xe8e6de)
+                    sim.spawn_car(CarKind::Van, x, z, h, 0xe8e6de)
                 }
             };
-            if let Some(c) = self.cars.iter_mut().find(|c| c.id == id) {
+            if let Some(c) = sim.cars.iter_mut().find(|c| c.id == id) {
                 c.job = true;
                 c.pristine = false;
             }
@@ -182,14 +181,14 @@ impl Sim {
         }
         // LABOUR HOOK (`labour.rs`): one of the building site's dumpers
         if job.kind == JobKind::Labour {
-            super::labour::begin(self, &mut job);
+            super::labour::begin(sim, &mut job);
         }
         if let Some(t) = job.stages[0].timer {
             job.timer = Some(t);
             job.timer_total = t;
         }
-        self.jobs.fresh_start();
-        self.show(Fx::Sound { name: "pickup", vol: 1.0 });
+        self.fresh_start();
+        sim.show(Fx::Sound { name: "pickup", vol: 1.0 });
         let line = match (job.kind, job.lent) {
             (_, true) => format!("{}: A VAN LENT FOR 30% OF THE TAKE", job.kind.title().to_uppercase()),
             (JobKind::Boot, _) => format!("{}: \u{a3}{} OF STOCK IN THE BACK", job.kind.title().to_uppercase(), job.stake),
@@ -197,63 +196,65 @@ impl Sim {
         };
         // (a story stage's target is not a job taken on: the scene's objective says what it is)
         if job.kind != JobKind::Story {
-            self.toast(line);
+            toast(sim, line);
         }
-        self.jobs.take_on(job);
+        self.take_on(job);
     }
 
-    pub(super) fn job_cleanup(&mut self, job: &Job) {
+    pub(super) fn job_cleanup(&mut self, sim: &mut Sim, job: &Job) {
         let ids: Vec<u32> = job.props.iter().map(|p| p.id).filter(|id| *id != 0).collect();
-        self.props.retain(|p| !ids.contains(&p.id));
-        self.pickups.retain(|p| p.tag != 1);
+        sim.props.retain(|p| !ids.contains(&p.id));
+        sim.pickups.retain(|p| p.tag != 1);
         if let Some(r) = job.rider.as_ref().filter(|r| r.state == RiderState::Seated) {
             // whoever was given the lift is stood on the kerb by the nearside door
-            if let Some(i) = self.player_car() {
-                let d = door_local(self.cars[i].kind, -1.0);
-                let (x, z) = self.cars[i].local(d.0 - 0.3, d.1);
-                let h = self.spawn_human(crate::sim::HKind::Ped, x, z);
-                self.humans[h].look = r.look;
-                self.humans[h].heading = self.cars[i].h - PI / 2.0;
+            if let Some(i) = sim.player_car() {
+                let d = door_local(sim.cars[i].kind, -1.0);
+                let (x, z) = sim.cars[i].local(d.0 - 0.3, d.1);
+                let h = sim.spawn_human(crate::sim::HKind::Ped, x, z);
+                sim.humans[h].look = r.look;
+                sim.humans[h].heading = sim.cars[i].h - PI / 2.0;
             }
         }
         if let Some(id) = job.car {
-            if let Some(c) = self.cars.iter_mut().find(|c| c.id == id) {
+            if let Some(c) = sim.cars.iter_mut().find(|c| c.id == id) {
                 c.job = false;
             }
         }
-        self.jobs.offers_key.0 = i32::MAX;
-        self.jobs.dirty = true;
+        self.offers_key.0 = i32::MAX;
+        sim.progress.stale();
     }
 
     /// Drops the current job without penalty beyond a lost stake (harness and internal use).
-    pub fn job_cancel(&mut self) {
-        if let Some(job) = self.jobs.active.take() {
-            self.job_cleanup(&job);
-            self.jobs.last = format!("cancelled:{}", job.kind.key());
+    pub(crate) fn job_cancel(&mut self, sim: &mut Sim) {
+        if let Some(job) = self.active.take() {
+            self.job_cleanup(sim, &job);
+            self.last = format!("cancelled:{}", job.kind.key());
         }
     }
 
     /// Fails the current job from outside the job update (death, arrest).
-    pub(crate) fn job_fail(&mut self, why: &str) {
-        if let Some(job) = self.jobs.active.take() {
-            self.job_lost(job, why.to_string());
+    pub(crate) fn job_fail(&mut self, sim: &mut Sim, why: &str) {
+        if let Some(job) = self.active.take() {
+            self.job_lost(sim, job, why.to_string());
         }
     }
 
-    pub(super) fn job_lost(&mut self, job: Job, why: String) {
-        self.job_cleanup(&job);
-        self.jobs.lost(job.kind.key(), job.earned);
+    pub(super) fn job_lost(&mut self, sim: &mut Sim, job: Job, why: String) {
+        self.job_cleanup(sim, &job);
+        // (his name suffers)
+        sim.progress.rep = (sim.progress.rep - 2).max(0);
+        self.lost(job.kind.key(), job.earned);
         let sub = if job.stake > 0 { format!("{} \u{b7} \u{a3}{} of stock gone", why, job.stake) } else { why };
-        self.jobs.banner("JOB LOST".into(), sub, false, 6.0);
-        self.show(Fx::Sound { name: "evade", vol: 1.0 });
+        self.banner("JOB LOST".into(), sub, false, 6.0);
+        sim.show(Fx::Sound { name: "evade", vol: 1.0 });
     }
 
-    pub(super) fn job_paid(&mut self, job: Job) {
+    pub(super) fn job_paid(&mut self, sim: &mut Sim, job: Job) {
         if job.kind == JobKind::Story {
             // STORY HOOK: a story stage reached: no pay, no count; the director moves the story on
-            self.jobs.last = "done:story".into();
-            self.show(Fx::Sound { name: "click", vol: 1.0 });
-            self.job_cleanup(&job);
+            self.last = "done:story".into();
+            sim.show(Fx::Sound { name: "click", vol: 1.0 });
+            self.job_cleanup(sim, &job);
             return;
         }
         let c = job.cond.unwrap_or(100.0).clamp(0.0, 100.0) / 100.0;
@@ -283,13 +284,13 @@ impl Sim {
             // tether: he gets down, and the trap stands where he pulled up until nobody can see
             // it (`job_leave`): nothing vanishes in front of him
             if let Some(id) = job.car {
-                if self.player.car == Some(id) {
-                    self.exit_car();
+                if sim.him().car == Some(id) {
+                    sim.exit_car();
                 }
-                if let Some(c) = self.cars.iter_mut().find(|c| c.id == id) {
+                if let Some(c) = sim.cars.iter_mut().find(|c| c.id == id) {
                     c.hb = true;
                     c.throttle = 0.0;
-                    self.jobs.left.push((id, job.kind == JobKind::Gry));
+                    self.left.push((id, job.kind == JobKind::Gry));
                 }
             }
         }
@@ -305,48 +306,31 @@ impl Sim {
         if job.cond.is_some() && c < 0.9 && job.kind != JobKind::Boot {
             notes.push(format!("{} {:.0}%", job.cond_label.to_lowercase(), c * 100.0));
         }
-        let before = self.tier();
-        self.player.cash += pay;
-        self.jobs.paid(job.kind.key(), job.rep, pay + job.earned);
+        let before = tier(sim);
+        sim.pay(pay);
+        sim.progress.rep += job.rep;
+        sim.progress.done += 1;
+        self.paid(job.kind.key(), pay + job.earned);
         // (honest work done and paid: whoever keeps count is told)
-        self.tell(crate::sim::Event::Paid(job.kind.key()));
+        sim.tell(crate::sim::Event::Paid(job.kind.key()));
         notes.insert(0, format!("{} \u{b7} name +{}", job.kind.title(), job.rep));
-        let after = self.tier();
+        let after = tier(sim);
         if after > before {
             notes.push(format!("they have you down as a {} now", TIERS[after].0.to_uppercase()));
         }
-        self.jobs.banner(format!("KUSHTI  +\u{a3}{}", pay + job.earned), notes.join(" \u{b7} "), true, 7.0);
-        self.show(Fx::Sound { name: "discover", vol: 1.0 });
-        self.job_cleanup(&job);
+        self.banner(format!("KUSHTI  +\u{a3}{}", pay + job.earned), notes.join(" \u{b7} "), true, 7.0);
+        sim.show(Fx::Sound { name: "discover", vol: 1.0 });
+        self.job_cleanup(sim, &job);
     }
 
-    pub(super) fn target_pos(&self, job: &Job, t: &Target) -> (f32, f32) {
-        if t.follow_car || t.mode == Mode::Enter {
-            if let Some(i) = job.car.and_then(|id| self.car_index(id)) {
-                return (self.cars[i].x, self.cars[i].z);
-            }
-        }
-        (t.x, t.z)
-    }
-
-    /// Nearest target of the current stage still to do: (index, x, z, distance).
-    pub(super) fn job_nearest(&self, job: &Job) -> Option<(usize, f32, f32, f32)> {
-        let st = job.cur()?;
-        let (px, pz) = (self.player.x, self.player.z);
-        st.targets.iter().enumerate().filter(|(_, t)| !t.done && !(t.act == Act::Bale && job.carrying)).map(|(i, t)| {
-            let (x, z) = self.target_pos(job, t);
-            (i, x, z, (x - px).hypot(z - pz))
-        }).min_by(|a, b| a.3.total_cmp(&b.3))
-    }
-
-    pub(super) fn job_tick(&mut self, job: &mut Job, inp: &Input, dt: f32) -> Tick {
+    pub(super) fn job_tick(&mut self, sim: &mut Sim, job: &mut Job, inp: &Input, dt: f32) -> Tick {
         job.time += dt;
         if inp.cancel {
-            if self.jobs.cancel_t > 0.0 {
+            if self.cancel_t > 0.0 {
                 return Tick::Fail("You jacked it in".into());
             }
-            self.jobs.cancel_t = 3.0;
-            self.toast("PRESS X AGAIN TO JACK THE JOB IN");
+            self.cancel_t = 3.0;
+            toast(sim, "PRESS X AGAIN TO JACK THE JOB IN");
         }
         if let Some(t) = job.timer.as_mut() {
             *t -= dt;
@@ -363,44 +347,44 @@ impl Sim {
         }
         // LABOUR HOOK (`labour.rs`): the dumper wrecked with the load on (the rest goes by
         // hand), or its skip tipped with the load aboard
-        if let Some(why) = super::labour::tick(self, job) {
+        if let Some(why) = super::labour::tick(sim, job) {
             return Tick::Fail(why);
         }
-        let car_i = job.car.and_then(|id| self.car_index(id));
+        let car_i = job.car.and_then(|id| sim.car_index(id));
         if job.car.is_some() {
             match car_i {
                 None => return Tick::Fail("The motor is gone".into()),
-                Some(i) if self.cars[i].wreck || self.cars[i].burn >= 0.0 => return Tick::Fail("The motor is a write-off".into()),
-                Some(i) if self.cars[i].broken() => return Tick::Fail("The trap has shed a wheel".into()),
+                Some(i) if sim.cars[i].wreck || sim.cars[i].burn >= 0.0 => return Tick::Fail("The motor is a write-off".into()),
+                Some(i) if sim.cars[i].broken() => return Tick::Fail("The trap has shed a wheel".into()),
                 _ => {}
             }
         }
         // knocks: damage to the job's vehicle, or to whatever is being driven
         let mut dmg = 0.0f32;
-        match car_i.or(self.mount().drives().and_then(|id| self.car_index(id))) {
+        match car_i.or(sim.mount().drives().and_then(|id| sim.car_index(id))) {
             Some(i) => {
-                let c = &self.cars[i];
-                if self.jobs.track.0 == c.id {
-                    dmg = (self.jobs.track.1 - c.hp).max(0.0);
+                let c = &sim.cars[i];
+                if self.track.0 == c.id {
+                    dmg = (self.track.1 - c.hp).max(0.0);
                 }
-                self.jobs.track = (c.id, c.hp);
+                self.track = (c.id, c.hp);
             }
-            None => self.jobs.track = (0, 0.0),
+            None => self.track = (0, 0.0),
         }
         if job.lent {
             job.car_dmg += dmg;
         }
-        let heat = self.heat.level;
-        let soft = if self.jobs.upgrades & UP_SPRINGS != 0 { 0.5 } else { 1.0 };
+        let heat = sim.heat.level;
+        let soft = if sim.progress.upgrades & UP_SPRINGS != 0 { 0.5 } else { 1.0 };
         if let Some(why) = cargo_wear(job, dmg, soft, heat, dt) {
             return Tick::Fail(why);
         }
-        shed_scrap(self, job, car_i, dmg, dt);
+        shed_scrap(sim, job, car_i, dmg, dt);
 
         // targets of the current stage
-        let (hit, blocked, pulled_up) = stage_reached(self, job);
+        let (hit, blocked, pulled_up) = stage_reached(sim, job);
         job.blocked = blocked;
-        self.rider_tick(job, pulled_up, dt);
+        rider_tick(sim, job, pulled_up, dt);
         match hit {
             None => {
                 job.dwell_t = 0.0;
@@ -415,124 +399,28 @@ impl Sim {
                 if job.dwell_t >= dwell {
                     job.dwell_t = 0.0;
                     job.dwell_i = usize::MAX;
-                    self.target_done(job, ti);
+                    target_done(sim, job, ti);
                 }
             }
         }
         if job.stages[job.stage].targets.iter().all(|t| t.done) {
-            return leave_stage(self, job);
+            // (the next stage's knocks are counted from where its vehicle stands then)
+            self.track = (0, 0.0);
+            return leave_stage(sim, job);
         }
         Tick::Go
     }
 
-    /// Moves the passenger: waiting, round the motor to the nearside front door once it has
-    /// pulled up, a hand to the door, in and across onto the seat, and from then on sat in it.
-    pub(super) fn rider_tick(&mut self, job: &mut Job, pulled_up: bool, dt: f32) {
-        let Some(r) = job.rider.as_mut() else { return };
-        let Some(i) = self.mount().drives().and_then(|id| self.car_index(id)) else {
-            if r.state != RiderState::Seated {
-                r.state = RiderState::Wait;
-                r.speed = 0.0;
-            }
-            return;
-        };
-        let kind = self.cars[i].kind;
-        if r.state == RiderState::Wait {
-            // the job was taken from the driving seat: they are stood on the kerb side of the
-            // motor, not in it
-            let sp = kind.spec();
-            let (lr, lf) = self.cars[i].to_local(r.x, r.z);
-            if lr.abs() < sp.w / 2.0 + 0.5 && lf.abs() < sp.len / 2.0 + 0.5 {
-                let (mut x, mut z) = self.cars[i].local(-(sp.w / 2.0 + 2.4), sp.len / 2.0 + 0.4);
-                self.world.collide_circle(&mut x, &mut z, 0.35);
-                (r.x, r.z) = (x, z);
-            }
-        }
-        let c = &self.cars[i];
-        // a trap has no door: they climb up at the nearside step
-        let (door, seat) = (door_local(kind, -1.0), seat_local(kind));
-        let seat = (-seat.0, seat.1);
-        let sp = kind.spec();
-        let (clear, end) = (door.0.abs() + 0.12, sp.len / 2.0 + 0.6);
-        match r.state {
-            RiderState::Wait => {
-                r.speed = 0.0;
-                // looks towards the motor while they wait
-                r.heading = lerp_angle(r.heading, (c.x - r.x).atan2(c.z - r.z), 4.0 * dt);
-                if pulled_up {
-                    r.state = RiderState::Walk;
-                }
-            }
-            RiderState::Walk => {
-                if !pulled_up {
-                    r.state = RiderState::Wait;
-                    return;
-                }
-                let (lr, lf) = c.to_local(r.x, r.z);
-                let e = if lf >= 0.0 { 1.0 } else { -1.0 };
-                // on the off side: round the nearer end of the motor first
-                let wp = if -lr >= clear - 0.2 {
-                    door
-                } else if lf.abs() >= end - 0.2 {
-                    (-clear, e * end)
-                } else {
-                    (clear.max(lr), e * end)
-                };
-                let (wx, wz) = c.local(wp.0, wp.1);
-                let (dx, dz) = (wx - r.x, wz - r.z);
-                let d = dx.hypot(dz);
-                r.speed = 2.6;
-                let step = (r.speed * dt).min(d);
-                if d > 1e-3 {
-                    r.x += dx / d * step;
-                    r.z += dz / d * step;
-                    r.heading = lerp_angle(r.heading, dx.atan2(dz), 12.0 * dt);
-                }
-                r.phase += r.speed * dt * gait_rate(r.speed);
-                if wp == door && d < 0.12 {
-                    r.state = RiderState::Reach;
-                    r.t = 0.0;
-                    r.speed = 0.0;
-                    self.show(Fx::Sound { name: if kind == CarKind::Trap { "creak" } else { "latch" }, vol: 0.6 });
-                }
-            }
-            RiderState::Reach => {
-                r.t += dt;
-                (r.x, r.z) = c.local(door.0, door.1);
-                r.heading = lerp_angle(r.heading, c.h - PI / 2.0 + 0.5, 16.0 * dt);
-                if r.t >= RIDER_REACH {
-                    r.state = RiderState::In;
-                    r.t = 0.0;
-                }
-            }
-            RiderState::In => {
-                r.t += dt;
-                let k = (r.t / RIDER_IN).min(1.0);
-                let k = k * k * (3.0 - 2.0 * k);
-                (r.x, r.z) = c.local(door.0 + (seat.0 - door.0) * k, door.1 + (seat.1 - door.1) * k);
-                r.heading = lerp_angle(r.heading, c.h, 9.0 * dt);
-                if r.t >= RIDER_IN {
-                    r.state = RiderState::Seated;
-                    self.show(Fx::Sound { name: "door", vol: 0.8 });
-                }
-            }
-            RiderState::Seated => {
-                (r.x, r.z) = c.local(seat.0, seat.1);
-                r.heading = c.h;
-            }
-        }
-    }
-
     /// For the renderer: the passenger of a lift, if there is one to draw.
-    pub(crate) fn rider_view(&self) -> Option<RiderView> {
-        let job = self.jobs.active.as_ref()?;
+    pub(crate) fn rider_view(&self, sim: &Sim) -> Option<RiderView> {
+        let job = self.active.as_ref()?;
         let r = job.rider.as_ref()?;
         let k = match r.state {
             RiderState::Reach => r.t / RIDER_REACH,
             RiderState::In => r.t / RIDER_IN,
             _ => 0.0,
         };
-        let car = if matches!(r.state, RiderState::Wait | RiderState::Walk) { None } else { self.player.car };
+        let car = if matches!(r.state, RiderState::Wait | RiderState::Walk) { None } else { sim.him().car };
         if r.state == RiderState::Seated && car.is_none() {
             // the driver has got out: they wait in the motor, which the player's seat no longer names
             return None;
@@ -542,182 +430,73 @@ impl Sim {
 
     /// For the renderer: what the job has loaded onto a vehicle and whether the player has a bale
     /// in his arms.
-    pub fn load_view(&self) -> LoadView {
-        match self.jobs.active.as_ref() {
-            Some(job) => LoadView { car: job.car.or(if job.load.is_empty() { None } else { self.player.car }), load: job.load.clone(), carrying: job.carrying || self.player.carry },
-            None => LoadView { carrying: self.player.carry, ..LoadView::default() },
-        }
-    }
-
-    pub(super) fn target_done(&mut self, job: &mut Job, ti: usize) {
-        let st = job.stage;
-        job.stages[st].targets[ti].done = true;
-        let t = job.stages[st].targets[ti].clone();
-        match t.act {
-            Act::None => {}
-            Act::Item => {
-                job.items += 1;
-                if let Some(pi) = t.prop {
-                    let id = job.props[pi].id;
-                    job.props[pi].gone = true;
-                    job.load.push(job.props[pi].kind);
-                    self.props.retain(|p| p.id != id);
-                }
-                self.show(Fx::Sound { name: "clank", vol: 0.8 });
-            }
-            Act::Drop => {
-                let frac = job.timer.unwrap_or(0.0) / job.timer_total.max(1.0);
-                let tip = (job.pay as f32 * frac.clamp(0.0, 1.0)) as i64;
-                self.player.cash += job.pay + tip;
-                job.earned += job.pay + tip;
-                job.items += 1;
-                self.toast(match (job.kind, tip > 0) {
-                    (JobKind::Stall, true) => format!("SOLD  +\u{a3}{} AND \u{a3}{} OVER THE ODDS", job.pay, tip),
-                    (JobKind::Stall, false) => format!("SOLD  +\u{a3}{}", job.pay),
-                    (_, true) => format!("STILL HOT  +\u{a3}{} AND \u{a3}{} TIP", job.pay, tip),
-                    _ => format!("SUPPER DELIVERED  +\u{a3}{}", job.pay),
-                });
-                self.show(Fx::Sound { name: "pickup", vol: 1.0 });
-            }
-            Act::Bale => {
-                job.carrying = true;
-                if let Some(pi) = t.prop {
-                    let id = job.props[pi].id;
-                    job.props[pi].gone = true;
-                    self.props.retain(|p| p.id != id);
-                }
-                let mut stow = Target::at(t.x, t.z, 4.2, Mode::Foot).act(Act::Stow);
-                stow.follow_car = true;
-                job.stages[st].targets.push(stow);
-                self.show(Fx::Sound { name: "thud", vol: 0.6 });
-            }
-            Act::Stow => {
-                job.carrying = false;
-                job.items += 1;
-                job.load.push(PropKind::Bale);
-                self.show(Fx::Sound { name: "door", vol: 0.8 });
-            }
-        }
-    }
-
-    /// Keeps the job's props, markers and vehicle present in the loaded world.
-    pub(super) fn job_sync(&mut self, job: &mut Job) {
-        let (px, pz) = (self.player.x, self.player.z);
-        for k in 0..job.props.len() {
-            let jp = &job.props[k];
-            if jp.gone || (jp.id != 0 && self.props.iter().any(|p| p.id == jp.id)) || !self.world.cells.contains_key(&cell_of(jp.x, jp.z)) {
-                continue;
-            }
-            let id = self.id();
-            self.props.push(Prop { id, kind: jp.kind, color: jp.color, x: jp.x, y: footing::at(jp.x, jp.z, Asker::Walker, Hint::NONE).y, z: jp.z, yaw: jp.yaw, ..Default::default() });
-            job.props[k].id = id;
-        }
-        if matches!(job.kind, JobKind::Fetch | JobKind::Gry | JobKind::Fair) && job.car.is_none() {
-            let t = &job.stages[0].targets[0];
-            let (x, z) = (t.x, t.z);
-            if (x - px).hypot(z - pz) < 250.0 && self.world.cells.contains_key(&cell_of(x, z)) {
-                for c in self.cars.iter_mut() {
-                    if c.driver == Driver::None && (c.x - x).abs() < 5.5 && (c.z - z).abs() < 5.5 {
-                        c.dead = true;
-                    }
-                }
-                self.cars.retain(|c| !c.dead);
-                let h = job.fetch_h.unwrap_or((hash(job.seed as i32, 3, 5) % 628) as f32 / 100.0);
-                let trap = job.fetch.0 == CarKind::Trap;
-                let id = self.spawn_car(job.fetch.0, x, z, h, if trap { 0 } else { crate::sim::CAR_COLORS[job.fetch.1] });
-                let c = self.cars.iter_mut().find(|c| c.id == id).unwrap();
-                c.job = true;
-                c.pristine = false;
-                if !trap {
-                    c.hp *= 0.7;
-                }
-                job.car = Some(id);
-            }
-        }
-        // markers: a glowing diamond over every place still to visit
-        let mut want: Vec<(f32, f32, f32)> = vec![];
-        if let Some(st) = job.cur() {
-            for t in st.targets.iter().filter(|t| !t.done && !t.follow_car && !(t.act == Act::Bale && job.carrying)) {
-                let (x, z) = self.target_pos(job, t);
-                if t.mode == Mode::Enter && self.player.car == job.car && job.car.is_some() {
-                    continue;
-                }
-                if t.hid.is_some() && (x - px).hypot(z - pz) > 45.0 {
-                    continue;
-                }
-                // the ring on the ground is the place to stop in or walk into
-                want.push((x, z, if t.mode == Mode::Enter { 0.0 } else { t.r }));
-            }
-        }
-        self.pickups.retain(|p| p.tag != 1 || want.iter().any(|w| (w.0 - p.x).abs() < 0.3 && (w.1 - p.z).abs() < 0.3));
-        for (x, z, r) in want {
-            if !self.pickups.iter().any(|p| p.tag == 1 && (p.x - x).abs() < 0.3 && (p.z - z).abs() < 0.3) && self.world.cells.contains_key(&cell_of(x, z)) {
-                let id = self.id();
-                self.pickups.push(Pickup { id, kind: PickKind::Ammo, x, z, ttl: -1.0, amount: (r * 10.0) as i64, tag: 1 });
-            }
+    pub(crate) fn load_view(&self, sim: &Sim) -> LoadView {
+        match self.active.as_ref() {
+            Some(job) => LoadView { car: job.car.or(if job.load.is_empty() { None } else { sim.him().car }), load: job.load.clone(), carrying: job.carrying || sim.him().carry },
+            None => LoadView { carrying: sim.him().carry, ..LoadView::default() },
         }
     }
 
     /// What finished jobs gave back goes once it is out of sight (and nobody is sat in it); the
     /// cob is back on his tether (animals.rs) only after that.
-    pub(crate) fn job_leave(&mut self) {
-        if self.jobs.left.is_empty() {
+    pub(crate) fn job_leave(&mut self, sim: &mut Sim) {
+        if self.left.is_empty() {
             return;
         }
-        let pcar = self.player.car;
-        let board = self.player.board.as_ref().map(|b| b.car);
-        let mut left = std::mem::take(&mut self.jobs.left);
+        let pcar = sim.him().car;
+        let board = sim.player.board.as_ref().map(|b| b.car);
+        let mut left = std::mem::take(&mut self.left);
         let mut gone = vec![];
-        left.retain(|&(id, _)| match self.cars.iter().find(|c| c.id == id) {
+        left.retain(|&(id, _)| match sim.cars().iter().find(|c| c.id == id) {
             None => false,
-            Some(c) if Some(id) == pcar || Some(id) == board || c.driver != Driver::None || self.in_sight(c.x, c.z, 3.0) => true,
+            Some(c) if Some(id) == pcar || Some(id) == board || c.driver != Driver::None || sim.in_sight(c.x, c.z, 3.0) => true,
             Some(_) => {
                 gone.push(id);
                 false
             }
         });
-        self.jobs.left = left;
-        self.cars.retain(|c| !gone.contains(&c.id));
+        self.left = left;
+        sim.cars.retain(|c| !gone.contains(&c.id));
     }
 
     /// The picture changes (a fade to black, a jump): what jobs left about goes at once.
-    pub(crate) fn job_leave_now(&mut self) {
-        let pcar = self.player.car;
-        let ids: Vec<u32> = std::mem::take(&mut self.jobs.left).into_iter().map(|l| l.0).filter(|id| Some(*id) != pcar).collect();
-        self.cars.retain(|c| !ids.contains(&c.id));
+    pub(crate) fn job_leave_now(&mut self, sim: &mut Sim) {
+        let pcar = sim.him().car;
+        let ids: Vec<u32> = std::mem::take(&mut self.left).into_iter().map(|l| l.0).filter(|id| Some(*id) != pcar).collect();
+        sim.cars.retain(|c| !ids.contains(&c.id));
     }
 
-    pub fn update_jobs(&mut self, inp: &Input, dt: f32) {
-        self.job_leave();
-        self.jobs.clocks((self.player.cash, self.discovered.len()), dt);
-        let cell = cell_of(self.player.x, self.player.z);
-        self.jobs.boards_near(cell, self.player.x, self.player.z);
+    pub(crate) fn update_jobs(&mut self, sim: &mut Sim, inp: &Input, dt: f32) {
+        self.job_leave(sim);
+        self.clocks(dt);
+        let cell = cell_of(sim.him().x, sim.him().z);
+        self.boards_near(cell, sim.him().x, sim.him().z);
         // (not while a story scene is on: it has work of its own for him)
-        if !self.asked.stand_down && self.jobs.hint_due(dt) {
-            self.toast("LOOKING FOR WORK? TRY THE WAGON ON THE GREEN");
+        if !sim.asked.stand_down && self.hint_due(sim.progress.done == 0, dt) {
+            toast(sim, "LOOKING FOR WORK? TRY THE WAGON ON THE GREEN");
         }
-        let sync = self.jobs.sync_due(dt);
-        if let Some(mut job) = self.jobs.active.take() {
-            self.jobs.at_board = None;
-            match self.job_tick(&mut job, inp, dt) {
+        let sync = self.sync_due(dt);
+        if let Some(mut job) = self.active.take() {
+            self.at_board = None;
+            match self.job_tick(sim, &mut job, inp, dt) {
                 Tick::Go => {
                     if sync {
-                        self.job_sync(&mut job);
+                        job_sync(sim, &mut job);
                     }
-                    self.jobs.active = Some(job);
+                    self.active = Some(job);
                 }
-                Tick::Done => self.job_paid(job),
-                Tick::Fail(why) => self.job_lost(job, why),
+                Tick::Done => self.job_paid(sim, job),
+                Tick::Fail(why) => self.job_lost(sim, job, why),
             }
-        } else if !self.player.dead {
-            self.board_tick(inp);
+        } else if !sim.him().dead {
+            self.board_tick(sim, inp);
         }
     }
 
     /// STORY HOOK: starts a story stage as a job of one target (`story::Director`): the marker,
     /// the panel and the map ring are the jobs' own. `car`: the vehicle to be in (Drive mode).
     #[allow(clippy::too_many_arguments)]
-    pub fn job_story(&mut self, title: &str, text: &str, x: f32, z: f32, r: f32, mode: Mode, car: Option<u32>, dwell: f32) {
+    pub(crate) fn job_story(&mut self, sim: &mut Sim, title: &str, text: &str, x: f32, z: f32, r: f32, mode: Mode, car: Option<u32>, dwell: f32) {
         let mut job = Job::new(JobKind::Story, 0, (x, z));
         job.label = title.to_string();
         job.giver = title.to_string();
@@ -725,13 +504,239 @@ impl Sim {
         job.rep = 0;
         // a stage on the scene's vehicle with him not on it: first, get up on it (the marker on
         // the trap, not on the far end of the ride: he walks to it)
-        if let Some(c) = car.filter(|c| self.player.car != Some(*c)).and_then(|c| self.cars.iter().find(|v| v.id == c)) {
+        if let Some(c) = car.filter(|c| sim.him().car != Some(*c)).and_then(|c| sim.cars().iter().find(|v| v.id == c)) {
             let get = if c.is_trap() { "Get up on the trap" } else { "Get in the motor" };
             job.stages.push(Stage::new(get, vec![Target::at(c.x, c.z, 0.0, Mode::Enter)]));
         }
         let mut t = Target::at(x, z, r, mode).dwell(dwell);
         t.stop = mode == Mode::Drive;
         job.stages.push(Stage::new(text, vec![t]));
-        self.job_begin(job, None);
+        self.job_begin(sim, job, None);
+    }
+}
+
+pub(super) fn target_pos(sim: &Sim, job: &Job, t: &Target) -> (f32, f32) {
+    if t.follow_car || t.mode == Mode::Enter {
+        if let Some(i) = job.car.and_then(|id| sim.car_index(id)) {
+            return (sim.cars[i].x, sim.cars[i].z);
+        }
+    }
+    (t.x, t.z)
+}
+
+/// Nearest target of the current stage still to do: (index, x, z, distance).
+pub(super) fn job_nearest(sim: &Sim, job: &Job) -> Option<(usize, f32, f32, f32)> {
+    let st = job.cur()?;
+    let (px, pz) = (sim.him().x, sim.him().z);
+    st.targets.iter().enumerate().filter(|(_, t)| !t.done && !(t.act == Act::Bale && job.carrying)).map(|(i, t)| {
+        let (x, z) = target_pos(sim, job, t);
+        (i, x, z, (x - px).hypot(z - pz))
+    }).min_by(|a, b| a.3.total_cmp(&b.3))
+}
+
+/// Moves the passenger: waiting, round the motor to the nearside front door once it has
+/// pulled up, a hand to the door, in and across onto the seat, and from then on sat in it.
+pub(super) fn rider_tick(sim: &mut Sim, job: &mut Job, pulled_up: bool, dt: f32) {
+    let Some(r) = job.rider.as_mut() else { return };
+    let Some(i) = sim.mount().drives().and_then(|id| sim.car_index(id)) else {
+        if r.state != RiderState::Seated {
+            r.state = RiderState::Wait;
+            r.speed = 0.0;
+        }
+        return;
+    };
+    let kind = sim.cars[i].kind;
+    if r.state == RiderState::Wait {
+        // the job was taken from the driving seat: they are stood on the kerb side of the
+        // motor, not in it
+        let sp = kind.spec();
+        let (lr, lf) = sim.cars[i].to_local(r.x, r.z);
+        if lr.abs() < sp.w / 2.0 + 0.5 && lf.abs() < sp.len / 2.0 + 0.5 {
+            let (mut x, mut z) = sim.cars[i].local(-(sp.w / 2.0 + 2.4), sp.len / 2.0 + 0.4);
+            sim.world.collide_circle(&mut x, &mut z, 0.35);
+            (r.x, r.z) = (x, z);
+        }
+    }
+    let c = &sim.cars[i];
+    // a trap has no door: they climb up at the nearside step
+    let (door, seat) = (door_local(kind, -1.0), seat_local(kind));
+    let seat = (-seat.0, seat.1);
+    let sp = kind.spec();
+    let (clear, end) = (door.0.abs() + 0.12, sp.len / 2.0 + 0.6);
+    match r.state {
+        RiderState::Wait => {
+            r.speed = 0.0;
+            // looks towards the motor while they wait
+            r.heading = lerp_angle(r.heading, (c.x - r.x).atan2(c.z - r.z), 4.0 * dt);
+            if pulled_up {
+                r.state = RiderState::Walk;
+            }
+        }
+        RiderState::Walk => {
+            if !pulled_up {
+                r.state = RiderState::Wait;
+                return;
+            }
+            let (lr, lf) = c.to_local(r.x, r.z);
+            let e = if lf >= 0.0 { 1.0 } else { -1.0 };
+            // on the off side: round the nearer end of the motor first
+            let wp = if -lr >= clear - 0.2 {
+                door
+            } else if lf.abs() >= end - 0.2 {
+                (-clear, e * end)
+            } else {
+                (clear.max(lr), e * end)
+            };
+            let (wx, wz) = c.local(wp.0, wp.1);
+            let (dx, dz) = (wx - r.x, wz - r.z);
+            let d = dx.hypot(dz);
+            r.speed = 2.6;
+            let step = (r.speed * dt).min(d);
+            if d > 1e-3 {
+                r.x += dx / d * step;
+                r.z += dz / d * step;
+                r.heading = lerp_angle(r.heading, dx.atan2(dz), 12.0 * dt);
+            }
+            r.phase += r.speed * dt * gait_rate(r.speed);
+            if wp == door && d < 0.12 {
+                r.state = RiderState::Reach;
+                r.t = 0.0;
+                r.speed = 0.0;
+                sim.show(Fx::Sound { name: if kind == CarKind::Trap { "creak" } else { "latch" }, vol: 0.6 });
+            }
+        }
+        RiderState::Reach => {
+            r.t += dt;
+            (r.x, r.z) = c.local(door.0, door.1);
+            r.heading = lerp_angle(r.heading, c.h - PI / 2.0 + 0.5, 16.0 * dt);
+            if r.t >= RIDER_REACH {
+                r.state = RiderState::In;
+                r.t = 0.0;
+            }
+        }
+        RiderState::In => {
+            r.t += dt;
+            let k = (r.t / RIDER_IN).min(1.0);
+            let k = k * k * (3.0 - 2.0 * k);
+            (r.x, r.z) = c.local(door.0 + (seat.0 - door.0) * k, door.1 + (seat.1 - door.1) * k);
+            r.heading = lerp_angle(r.heading, c.h, 9.0 * dt);
+            if r.t >= RIDER_IN {
+                r.state = RiderState::Seated;
+                sim.show(Fx::Sound { name: "door", vol: 0.8 });
+            }
+        }
+        RiderState::Seated => {
+            (r.x, r.z) = c.local(seat.0, seat.1);
+            r.heading = c.h;
+        }
+    }
+}
+
+pub(super) fn target_done(sim: &mut Sim, job: &mut Job, ti: usize) {
+    let st = job.stage;
+    job.stages[st].targets[ti].done = true;
+    let t = job.stages[st].targets[ti].clone();
+    match t.act {
+        Act::None => {}
+        Act::Item => {
+            job.items += 1;
+            if let Some(pi) = t.prop {
+                let id = job.props[pi].id;
+                job.props[pi].gone = true;
+                job.load.push(job.props[pi].kind);
+                sim.props.retain(|p| p.id != id);
+            }
+            sim.show(Fx::Sound { name: "clank", vol: 0.8 });
+        }
+        Act::Drop => {
+            let frac = job.timer.unwrap_or(0.0) / job.timer_total.max(1.0);
+            let tip = (job.pay as f32 * frac.clamp(0.0, 1.0)) as i64;
+            sim.pay(job.pay + tip);
+            job.earned += job.pay + tip;
+            job.items += 1;
+            toast(sim, match (job.kind, tip > 0) {
+                (JobKind::Stall, true) => format!("SOLD  +\u{a3}{} AND \u{a3}{} OVER THE ODDS", job.pay, tip),
+                (JobKind::Stall, false) => format!("SOLD  +\u{a3}{}", job.pay),
+                (_, true) => format!("STILL HOT  +\u{a3}{} AND \u{a3}{} TIP", job.pay, tip),
+                _ => format!("SUPPER DELIVERED  +\u{a3}{}", job.pay),
+            });
+            sim.show(Fx::Sound { name: "pickup", vol: 1.0 });
+        }
+        Act::Bale => {
+            job.carrying = true;
+            if let Some(pi) = t.prop {
+                let id = job.props[pi].id;
+                job.props[pi].gone = true;
+                sim.props.retain(|p| p.id != id);
+            }
+            let mut stow = Target::at(t.x, t.z, 4.2, Mode::Foot).act(Act::Stow);
+            stow.follow_car = true;
+            job.stages[st].targets.push(stow);
+            sim.show(Fx::Sound { name: "thud", vol: 0.6 });
+        }
+        Act::Stow => {
+            job.carrying = false;
+            job.items += 1;
+            job.load.push(PropKind::Bale);
+            sim.show(Fx::Sound { name: "door", vol: 0.8 });
+        }
+    }
+}
+
+/// Keeps the job's props, markers and vehicle present in the loaded world.
+pub(super) fn job_sync(sim: &mut Sim, job: &mut Job) {
+    let (px, pz) = (sim.him().x, sim.him().z);
+    for k in 0..job.props.len() {
+        let jp = &job.props[k];
+        if jp.gone || (jp.id != 0 && sim.props.iter().any(|p| p.id == jp.id)) || !sim.world.cells.contains_key(&cell_of(jp.x, jp.z)) {
+            continue;
+        }
+        let id = sim.id();
+        sim.props.push(Prop { id, kind: jp.kind, color: jp.color, x: jp.x, y: footing::at(jp.x, jp.z, Asker::Walker, Hint::NONE).y, z: jp.z, yaw: jp.yaw, ..Default::default() });
+        job.props[k].id = id;
+    }
+    if matches!(job.kind, JobKind::Fetch | JobKind::Gry | JobKind::Fair) && job.car.is_none() {
+        let t = &job.stages[0].targets[0];
+        let (x, z) = (t.x, t.z);
+        if (x - px).hypot(z - pz) < 250.0 && sim.world.cells.contains_key(&cell_of(x, z)) {
+            for c in sim.cars.iter_mut() {
+                if c.driver == Driver::None && (c.x - x).abs() < 5.5 && (c.z - z).abs() < 5.5 {
+                    c.dead = true;
+                }
+            }
+            sim.cars.retain(|c| !c.dead);
+            let h = job.fetch_h.unwrap_or((hash(job.seed as i32, 3, 5) % 628) as f32 / 100.0);
+            let trap = job.fetch.0 == CarKind::Trap;
+            let id = sim.spawn_car(job.fetch.0, x, z, h, if trap { 0 } else { crate::sim::CAR_COLORS[job.fetch.1] });
+            let c = sim.cars.iter_mut().find(|c| c.id == id).unwrap();
+            c.job = true;
+            c.pristine = false;
+            if !trap {
+                c.hp *= 0.7;
+            }
+            job.car = Some(id);
+        }
+    }
+    // markers: a glowing diamond over every place still to visit
+    let mut want: Vec<(f32, f32, f32)> = vec![];
+    if let Some(st) = job.cur() {
+        for t in st.targets.iter().filter(|t| !t.done && !t.follow_car && !(t.act == Act::Bale && job.carrying)) {
+            let (x, z) = target_pos(sim, job, t);
+            if t.mode == Mode::Enter && sim.him().car == job.car && job.car.is_some() {
+                continue;
+            }
+            if t.hid.is_some() && (x - px).hypot(z - pz) > 45.0 {
+                continue;
+            }
+            // the ring on the ground is the place to stop in or walk into
+            want.push((x, z, if t.mode == Mode::Enter { 0.0 } else { t.r }));
+        }
+    }
+    sim.pickups.retain(|p| p.tag != 1 || want.iter().any(|w| (w.0 - p.x).abs() < 0.3 && (w.1 - p.z).abs() < 0.3));
+    for (x, z, r) in want {
+        if !sim.pickups.iter().any(|p| p.tag == 1 && (p.x - x).abs() < 0.3 && (p.z - z).abs() < 0.3) && sim.world.cells.contains_key(&cell_of(x, z)) {
+            let id = sim.id();
+            sim.pickups.push(Pickup { id, kind: PickKind::Ammo, x, z, ttl: -1.0, amount: (r * 10.0) as i64, tag: 1 });
+        }
     }
 }
