@@ -74,6 +74,32 @@ pub fn horse_stride(v: f32) -> f32 {
     }
 }
 
+/// What the player's cob has in him beyond a trot: how fast his canter is, m/s, how many seconds
+/// his wind lasts at it (and fed, `jobs::KIT_FEED`), and how many it takes to come back (and in a
+/// new harness, `jobs::KIT_HARNESS`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Wind {
+    pub(crate) canter: f32,
+    pub(crate) lasts: f32,
+    pub(crate) lasts_fed: f32,
+    pub(crate) back: f32,
+    pub(crate) back_harness: f32,
+}
+
+/// As it was, and still is for everybody else's horse (the traffic's traps, a driver in a
+/// fright): a canter of 35 km/h for nine seconds, sixteen to get his wind back.
+pub(crate) const WIND_WAS: Wind = Wind { canter: TRAP_CANTER, lasts: 9.0, lasts_fed: 13.0, back: 16.0, back_harness: 10.0 };
+
+/// The player's cob (`compare::Rule::Wind`, `harness/tasks/moor-ride.md`): a canter worth
+/// asking for on a long road, 40 km/h for twenty seconds, ten to get his wind back; what is
+/// bought for him helps in the proportions it always did.
+pub(crate) const WIND: Wind = Wind { canter: 11.2, lasts: 20.0, lasts_fed: 29.0, back: 10.0, back_harness: 6.25 };
+
+/// The wind of a trap's horse: the player's by the rule, anyone else's as it was.
+pub(crate) fn wind_of(mine: bool) -> Wind {
+    if mine && crate::compare::on(crate::compare::Rule::Wind) { WIND } else { WIND_WAS }
+}
+
 /// 0 = standing, 1 = walk, 2 = trot, 3 = canter.
 pub(crate) fn horse_gait(v: f32) -> u8 {
     let v = v.abs();
@@ -457,24 +483,25 @@ fn trap_paces(c: &mut Car, th: f32, vf: f32, vl: f32, on_sand: bool, kit: u8, dt
     let canter = (c.push && !c.blown) || bolting;
     let mine = c.driver == Driver::Player;
     let kit = if mine { kit } else { 0 };
+    let w = wind_of(mine);
     if vf > TRAP_TROT + 0.8 && !bolting {
-        c.wind = (c.wind - dt / if kit & crate::jobs::KIT_FEED != 0 { 13.0 } else { 9.0 }).max(0.0);
+        c.wind = (c.wind - dt / if kit & crate::jobs::KIT_FEED != 0 { w.lasts_fed } else { w.lasts }).max(0.0);
         if c.wind <= 0.0 {
             c.blown = true;
         }
     } else {
-        c.wind = (c.wind + dt / if kit & crate::jobs::KIT_HARNESS != 0 { 10.0 } else { 16.0 }).min(1.0);
+        c.wind = (c.wind + dt / if kit & crate::jobs::KIT_HARNESS != 0 { w.back_harness } else { w.back }).min(1.0);
         if c.wind > 0.4 {
             c.blown = false;
         }
     }
-    let hold = if c.hp < sp.hp * 0.4 && kit & crate::jobs::KIT_WHEEL == 0 { TRAP_TROT * 0.75 } else { TRAP_CANTER } * if on_sand { 0.8 } else { 1.0 };
+    let hold = if c.hp < sp.hp * 0.4 && kit & crate::jobs::KIT_WHEEL == 0 { TRAP_TROT * 0.75 } else { w.canter } * if on_sand { 0.8 } else { 1.0 };
     let (tgt, rate) = if c.broken() {
         (0.0, 8.0)
     } else if bolting {
         (TRAP_CANTER * 0.95, 4.5)
     } else if th > 0.0 {
-        let g = if c.hb { TRAP_WALK } else if canter { TRAP_CANTER } else { TRAP_TROT };
+        let g = if c.hb { TRAP_WALK } else if canter { w.canter } else { TRAP_TROT };
         let g = if c.pace > 0.0 { g.min(c.pace.max(1.0)) } else { g };
         (g.min(hold), if vf > g { 3.0 } else { sp.acc })
     } else if th < 0.0 {

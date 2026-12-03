@@ -19,10 +19,13 @@ pub(crate) enum Rule {
     /// The follow camera frames him by rule: a lead the way he goes, down and in for a crouch,
     /// a hop not followed, closer behind a motor that stands (`sim/camera.rs`).
     Camera,
+    /// The player's cob canters faster and for longer, and gets his wind back sooner
+    /// (`sim/cars.rs`, `WIND`); the HUD's breath bar is the horse's while he drives one.
+    Wind,
 }
 
 /// Each by the name the command, the page and the snapshot use.
-const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera)];
+const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind)];
 
 thread_local! {
     /// A bit for each that is off.

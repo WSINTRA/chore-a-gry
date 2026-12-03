@@ -1269,11 +1269,12 @@ mod tests {
         let v = drive(&mut s, Input { fwd: 1.0, ..Default::default() }, 6.0);
         assert!((v - TRAP_TROT).abs() < 0.3, "trot is {} m/s", v);
         assert_eq!(horse_gait(v), 2);
-        // pushed: a canter of about 35 km/h, for as long as its wind lasts
+        // pushed: a canter of about 40 km/h (`WIND`), for as long as its wind lasts
+        let w = wind_of(true);
         let v = drive(&mut s, Input { fwd: 1.0, sprint: true, ..Default::default() }, 4.0);
-        assert!(v > 8.5 && v <= TRAP_CANTER + 0.1, "canter is {} m/s", v);
+        assert!(v > 8.5 && v <= w.canter + 0.1, "canter is {} m/s", v);
         assert_eq!(horse_gait(v), 3);
-        let v = drive(&mut s, Input { fwd: 1.0, sprint: true, ..Default::default() }, 12.0);
+        let v = drive(&mut s, Input { fwd: 1.0, sprint: true, ..Default::default() }, w.lasts - 1.5);
         assert!(v < TRAP_TROT + 0.5, "still cantering when blown: {} m/s", v);
         // reins held in: a walk
         let v = drive(&mut s, Input { fwd: 1.0, jump: true, ..Default::default() }, 4.0);
@@ -1284,7 +1285,7 @@ mod tests {
         assert!(v.abs() < 0.1, "still moving at {} m/s", v);
         assert_eq!(horse_gait(v), 0);
         // never quicker than a car, and the stride count has been kept
-        assert!(TRAP_CANTER < CarKind::Mini.spec().max);
+        assert!(w.canter < CarKind::Mini.spec().max);
         assert!(s.cars[0].stride > 20.0 && s.cars[0].odo > 60.0);
     }
 

@@ -33,7 +33,7 @@ blend is over (`people::feet_up`).
 before there was any blending.
 
 Changes to how something moves that are not blends have a switch each, by name
-(`core/src/compare.rs`: `plant`, `turn`, `camera`): `?plant=0` in the page's address, the dev menu's switch
+(`core/src/compare.rs`: `plant`, `turn`, `camera`, `wind`): `?plant=0` in the page's address, the dev menu's switch
 of that name or the command `rule plant 0` turns that one off, and it moves as it did before the change; the
 snapshot's `rules_off` lists the ones off.
 
@@ -57,7 +57,7 @@ ragdoll's pose.
 | --- | --- |
 | `snap reset` | start the snap measure again (the `snap_*` fields, and `drawn_off`, `drawn_turn`, `screen_edge`) |
 | `blend 0\|1` | the pose blending off (every pose drawn as it is posed) or on again |
-| `rule <name> 0\|1` | a change to how something moves off (it moves as it did before the change) or on again: `plant` (a hoof that is down stays where it came down, `core/src/beasts/hooves.rs`), `turn` (a sharp turn on foot is made at a body's pace, at most 520 degrees a second, his head and shoulders ahead of his hips; let go of part way, it is finished: `core/src/sim/moves.rs`, `turn_to`), `camera` (the follow camera frames him by rule: it looks ahead of him the way he goes, comes down and in for a crouch, does not go up with a hop, and sits closer behind a motor that stands: `core/src/sim/camera.rs`) |
+| `rule <name> 0\|1` | a change to how something moves off (it moves as it did before the change) or on again: `plant` (a hoof that is down stays where it came down, `core/src/beasts/hooves.rs`), `turn` (a sharp turn on foot is made at a body's pace, at most 520 degrees a second, his head and shoulders ahead of his hips; let go of part way, it is finished: `core/src/sim/moves.rs`, `turn_to`), `camera` (the follow camera frames him by rule: it looks ahead of him the way he goes, comes down and in for a crouch, does not go up with a hop, and sits closer behind a motor that stands: `core/src/sim/camera.rs`), `wind` (the player's cob canters at 11.2 m/s for 20 s and gets his wind back in 10 s, and the HUD's breath bar is the horse's while he drives one; off, 9.7 m/s for 9 s, 16 s to come back and no bar, as before: `core/src/sim/cars.rs`, `WIND`; `harness/tasks/moor-ride.md`) |
 
 ## Snapshot fields
 

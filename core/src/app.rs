@@ -353,8 +353,16 @@ impl App {
             o,
             "],\"street\":{},\"stamina\":{:.3},\"blown\":{},\"clock\":{},\"dayhint\":{}}}",
             crate::json::string(world::street_at(p.x, p.z).unwrap_or("")),
-            if p.car.is_some() { 1.0 } else { p.moves.stamina },
-            p.moves.blown,
+            // (with the reins of a trap, the cob's wind: `compare::Rule::Wind`)
+            match (s.player_car().map(|i| &s.cars[i]), p.car.is_some()) {
+                (Some(c), _) if c.kind == sim::CarKind::Trap && c.driver == Driver::Player && crate::compare::on(crate::compare::Rule::Wind) => c.wind,
+                (_, true) => 1.0,
+                _ => p.moves.stamina,
+            },
+            match s.player_car().map(|i| &s.cars[i]) {
+                Some(c) if c.kind == sim::CarKind::Trap && c.driver == Driver::Player && crate::compare::on(crate::compare::Rule::Wind) => c.blown,
+                _ => p.moves.blown,
+            },
             // the time of day, as his watch has it, and what the evening or the small hours want
             // of him (`daytime.rs`, `days.rs`); neither in a conversation (its choices want the room)
             crate::json::string(&if self.story.control { String::new() } else { crate::daytime::clock_text(self.hour) }),

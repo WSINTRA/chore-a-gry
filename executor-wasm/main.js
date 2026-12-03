@@ -791,6 +791,7 @@ window.hw = {
     el.hp.style.width = Math.max(0, h.hp) + '%'
     el.ar.style.width = Math.max(0, h.armor) + '%'
     // the moves: breath for sprinting, shown only while it is not full; red while he is blown
+    // (with the reins of a trap it is the cob's wind for the canter: core/src/compare.rs, `wind`)
     if (el.st) {
       const st = h.stamina, blown = h.blown
       el.st.style.opacity = st < 0.995 ? 1 : 0
