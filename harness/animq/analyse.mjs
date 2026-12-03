@@ -187,7 +187,7 @@ export function analyse(m, rec, base = null) {
     const worst = vals.map((x) => x.v).sort((x, y) => y.limit_worst_deg - x.limit_worst_deg)[0], deep = vals.map((x) => x.v).sort((x, y) => y.intersect_max_cm - x.intersect_max_cm)[0]
     const v = {
       limit_frames_pct: round(vals.reduce((t, x) => t + x.w * x.v.limit_frames_pct, 0) / tot, 1), limit_worst_deg: worst.limit_worst_deg, limit_worst_joint: worst.limit_worst_joint,
-      intersect_max_cm: deep.intersect_max_cm, intersect_what: deep.intersect_what, intersect_frames_pct: round(vals.reduce((t, x) => t + x.w * x.v.intersect_frames_pct, 0) / tot, 1),
+      intersect_max_cm: deep.intersect_max_cm, intersect_what: deep.intersect_what, intersect_at: deep.intersect_at, intersect_frames_pct: round(vals.reduce((t, x) => t + x.w * x.v.intersect_frames_pct, 0) / tot, 1),
       arm_locked_pct: round(vals.reduce((t, x) => t + x.w * x.v.arm_locked_pct, 0) / tot, 1), head_yaw_max_deg: Math.max(...vals.map((x) => x.v.head_yaw_max_deg ?? 0)),
     }
     measures.pose = v
@@ -258,7 +258,7 @@ export function analyse(m, rec, base = null) {
           checks.push(...sub)
         }
         const v = M.validity(d), dyn = M.dynamics(d)
-        e.pose = { limit_worst_deg: v.limit_worst_deg, limit_worst_joint: v.limit_worst_joint, intersect_max_cm: v.intersect_max_cm, intersect_what: v.intersect_what }
+        e.pose = { limit_worst_deg: v.limit_worst_deg, limit_worst_joint: v.limit_worst_joint, intersect_max_cm: v.intersect_max_cm, intersect_what: v.intersect_what, intersect_at: v.intersect_at }
         e.dynamics = { ang_vel_peak_dps: dyn.ang_vel_peak_dps, snaps: dyn.snaps, joint: dyn.ang_vel_peak_joint }
         const down = t.frames.some((F) => F.sim.flags & 3)
         if (!down) {

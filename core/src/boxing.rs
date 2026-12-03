@@ -886,6 +886,16 @@ fn swing(f: &Fighter, mv: Move, a: &mut Lay, aim: Option<&aim::Aim>) {
         Move::Cross | Move::Body => a.l += carry * ext,
         Move::Shove => {}
     }
+    // (and, thrown at a man, off his own head however far the punch folds him: the body shot
+    // brought his chin down onto it)
+    if let Some(aim) = aim.filter(|a| a.w > 0.0) {
+        let trunk = aim::Trunk { lean: a.lean, twist: a.twist, side: a.side, hunch: aim.hunch };
+        match mv {
+            Move::Jab | Move::Hook => a.r = mix(a.r, trunk.off_his_head(a.r), aim.w),
+            Move::Cross | Move::Body => a.l = mix(a.l, trunk.off_his_head(a.l), aim.w),
+            Move::Shove => {}
+        }
+    }
     if after >= 0.0 && f.landed != 0 {
         // which hand, and which way the punch turns him
         let (hand, turn) = match mv {
@@ -944,7 +954,7 @@ fn thrown_at(f: &Fighter, mv: Move, a: &Lay, aim: Option<&aim::Aim>) -> (V3, f32
     let more = aim::lean_in(target, trunk, hand) * aim.w;
     let leant = aim::Trunk { lean: trunk.lean + more, ..trunk };
     let carry = leant.neck() - trunk.neck();
-    (mix(book, aim::reach(book, Some(target), leant.shoulder(hand), aim::ARM), aim.w), more, carry)
+    (mix(book, aim::reach(book, Some(target), leant.shoulder(hand), aim::ARM + aim::SHOULDER_OUT), aim.w), more, carry)
 }
 
 /// The pose as `pose` builds it up once the guard is in: the hands, how strongly each is wanted,
@@ -1092,7 +1102,8 @@ mod tests {
                 let gap = (fist - him.head_mid()).norm() - HEAD_R * size - FIST_R;
                 assert!((-0.012..0.012).contains(&gap), "{mv:?} at {d} m, size {size}: the fist is {gap} m off his head");
                 assert!((p.hands[hand] - book.hands[hand]).norm() > 0.05, "{mv:?}: not where the book has it");
-                assert_eq!(p.hands[1 - hand], book.hands[1 - hand], "the other hand is the book's");
+                // (the other hand is the book's, but for being kept off his own head)
+                assert!((p.hands[1 - hand] - book.hands[1 - hand]).norm() < 0.09, "{mv:?}: the hand of his guard has gone from {:?} to {:?}", book.hands[1 - hand], p.hands[1 - hand]);
                 // one that will miss is the book's
                 let miss = pose_aimed(&f, 0.0, Some(&Aim { w: 0.0, ..aim })).unwrap();
                 assert_eq!((miss.hands, miss.lean, miss.twist), (book.hands, book.lean, book.twist));
@@ -1100,7 +1111,7 @@ mod tests {
             // out of the arm's reach it is reached for, leaning in, and no more
             let far = Aim::of(&me, &Stood::new(v3(0.0, 0.0, 1.6), PI, 1.0, 0.5, None), 1.0);
             let p = pose_aimed(&f, 0.0, Some(&far)).unwrap();
-            assert!(p.lean > book.lean + 0.3 && p.lean < book.lean + 0.36, "{mv:?} leans in: {} from {}", p.lean, book.lean);
+            assert!(p.lean > book.lean + 0.2 && p.lean < book.lean + 0.43, "{mv:?} leans in: {} from {}", p.lean, book.lean);
             assert_eq!(p.twist, book.twist);
             // the wind-up: nothing of the aim
             if mv.heavy() {

@@ -21,6 +21,12 @@ use nalgebra::{UnitQuaternion, Vector3};
 /// about the middle of the palm. (The probe measures against the same: `render/animq.rs`.)
 pub(crate) const HEAD_MID: (f32, f32, f32) = (0.0, 0.12, 0.012);
 pub(crate) const HEAD_R: f32 = 0.105;
+/// His own head to the hand of his guard: how far up from the foot of the neck it goes, and
+/// how near its middle line a hand may come, metres (the harness has a head of 8.5 cm and a
+/// wrist of 3, `harness/animq/measure.mjs`; and the neck worked out here is up to 5 cm from
+/// the one drawn when he is leant right in).
+const HEAD_UP: f32 = 0.16;
+const HAND_OFF: f32 = 0.17;
 pub(crate) const TRUNK_R: f32 = 0.12;
 pub(crate) const RIBS_UP: f32 = 0.55;
 pub(crate) const FIST_R: f32 = 0.045;
@@ -32,7 +38,14 @@ const CHIN_DOWN: f32 = 0.35;
 pub(crate) const ARM: f32 = (ELBOW + HAND) * 0.985;
 /// The most a man leans in behind a punch to reach with it, radians, and how far a radian of
 /// lean carries his shoulder, metres (about: the shoulder's height over the hips).
-const LEAN_IN: f32 = 0.35;
+const LEAN_IN: f32 = 0.42;
+/// Still this short of him with the whole lean, metres, he leans in all the same; this short,
+/// half as far.
+const SHORT: (f32, f32) = (0.06, 0.18);
+/// How far out the shoulder worked out here may be, leant and turned right in behind a punch,
+/// from the one drawn, metres: the hand is asked for that much past the arm's reach from it,
+/// and the arm drawn goes as far as it has (it was stopping short of a man it could touch).
+pub(crate) const SHOULDER_OUT: f32 = 0.03;
 const LEAN_CARRIES: f32 = 0.4;
 
 /// The back's four pieces where they turn (the figure's own space, at rest), how a lean, a
@@ -100,6 +113,25 @@ impl Trunk {
         self.on_chest(p3(NECK))
     }
 
+    /// A hand of his guard kept off his own head (the figure's own space): the head as a rod
+    /// up from the foot of the neck, `HEAD_UP` long, and no hand (its goal is where the wrist
+    /// is drawn) within `HAND_OFF` of it; one that is, is put out to that, the way it already
+    /// lies from it (forward, if it is in the middle of it). A punch that folds him over his
+    /// hips brings his head down onto the hand the book holds by his chin.
+    pub(crate) fn off_his_head(&self, hand: V3) -> V3 {
+        let neck = self.neck();
+        let on = neck + v3(0.0, (hand.y - neck.y).clamp(0.0, HEAD_UP), 0.0);
+        let out = hand - on;
+        let d = out.norm();
+        if d >= HAND_OFF {
+            hand
+        } else if d < 1e-3 {
+            hand + v3(0.0, 0.0, HAND_OFF)
+        } else {
+            hand + out / d * (HAND_OFF - d)
+        }
+    }
+
     /// The shoulder (0 his left, 1 his right) in the figure's own space.
     pub(crate) fn shoulder(&self, k: usize) -> V3 {
         let sx = if k == 0 { 1.0 } else { -1.0 };
@@ -148,6 +180,12 @@ impl Stood {
         // a blow taken: `render/people.rs`, `pose_head`)
         let head = rx(p.lean) * ry(p.twist) * rz(-p.side) * ry(p.head.0 + p.snap.0 - 0.8 * p.twist) * rx(-p.head.1 - p.snap.1 - 0.8 * p.lean) * rz(p.snap.2);
         Stood { at, heading, size, trunk, crouch: p.crouch, stance: p.stance, head }
+    }
+
+    /// Him with his knees and feet as they were when he stood as `was`: a blow has his head
+    /// and shoulders at once, his legs a moment later.
+    pub(crate) fn on_the_knees_of(self, was: &Stood) -> Stood {
+        Stood { crouch: was.crouch, stance: was.stance, ..self }
     }
 
     /// A point of his own space (feet at the origin, before his knees let him down) in the world.
@@ -205,15 +243,18 @@ impl Aim {
 }
 
 /// How much further forward a man leans to get a fist to `target` (his figure's own space)
-/// from the shoulder `k` of a trunk held as `trunk`: nothing if the arm reaches, and no more
-/// than a man leans in behind a punch.
+/// from the shoulder `k` of a trunk held as `trunk`: nothing if the arm reaches, no more than
+/// a man leans in behind a punch, and less than that for a man it would still not reach.
 pub(crate) fn lean_in(target: V3, trunk: Trunk, k: usize) -> f32 {
     let mut more = 0.0f32;
     for _ in 0..3 {
         let short = (target - Trunk { lean: trunk.lean + more, ..trunk }.shoulder(k)).norm() - FIST_R - ARM;
         more = (more + short / LEAN_CARRIES).clamp(0.0, LEAN_IN);
     }
-    more
+    // (a man it would still not reach is not thrown at with the whole of his weight: half the
+    // lean for one well short)
+    let short = (target - Trunk { lean: trunk.lean + more, ..trunk }.shoulder(k)).norm() - FIST_R - ARM - SHOULDER_OUT;
+    more * (1.0 - 0.5 * crate::math::smooth01(((short - SHORT.0) / (SHORT.1 - SHORT.0)).clamp(0.0, 1.0)))
 }
 
 /// Where a punch's hand ends (the middle of the palm, the figure's own space): with nobody to
@@ -305,7 +346,7 @@ mod tests {
         assert!(more > 0.05 && more < LEAN_IN, "leans in {more}");
         let reached = (near - Trunk { lean: more, ..t }.shoulder(0)).norm() - FIST_R - ARM;
         assert!(reached.abs() < 0.02, "and then reaches it: {reached}");
-        assert_eq!(lean_in(far, t, 0), LEAN_IN);
+        assert_eq!(lean_in(far, t, 0), LEAN_IN * 0.5, "half of it for one he cannot reach");
         // a lean carries the shoulder forward, a twist takes the left one back
         assert!(Trunk { lean: 0.3, ..t }.shoulder(0).z > sh.z + 0.08);
         assert!(Trunk { twist: 0.5, ..t }.shoulder(0).z < sh.z - 0.05);

@@ -2051,9 +2051,10 @@ impl Boxing {
         }
     }
 
-    /// `box foe wind|daze|guard|near|block|up <f>`: the man the player is squared up to.
-    /// `near <s> <d>`, with a distance, stands him `d` metres in front of the player and holds
-    /// him there for the `s` seconds (without one: a step in front, his feet his own).
+    /// `box foe wind|daze|guard|near|block|up <f>`, `box foe throw <move>`: the man the player
+    /// is squared up to. `near <s> <d>`, with a distance, stands him `d` metres in front of the
+    /// player and holds him there for the `s` seconds (without one: a step in front, his feet
+    /// his own); `throw jab|cross|hook|body|shove` has him throw that now, if he can.
     fn box_foe(&mut self, sim: &mut Sim, args: &[&str]) {
         let a = |i: usize| args.get(i).copied().unwrap_or("");
         let num = |i: usize, d: f32| a(i).parse::<f32>().unwrap_or(d);
@@ -2070,6 +2071,12 @@ impl Boxing {
                     f.queue = None;
                     f.follow = None;
                     f.held = if a(3).is_empty() { 0.0 } else { num(2, 2.0) };
+                }
+                // that punch, now (for looking at one taken: which he throws is else his dice's)
+                "throw" => {
+                    if let Some(mv) = [Move::Jab, Move::Cross, Move::Hook, Move::Body, Move::Shove].into_iter().find(|m| m.spec().name == a(2)) {
+                        f.throw(mv);
+                    }
                 }
                 // his guard held up for a while (for looking at a blocked punch)
                 "block" => {
@@ -2408,10 +2415,12 @@ pub(crate) fn aim_of_him(s: &Sim, t: f32, kept: &mut Aimed) -> Option<Aim> {
             let (d, off) = ((h.x - p.x).hypot(h.z - p.z), wrap_angle((h.x - p.x).atan2(h.z - p.z) - p.heading).abs());
             (stood_man(s, h, t + h.id as f32), aim_w(reach, d, off), done)
         });
-        // (at its moment he is looked at once more, as the blow has him; how much of it was
+        // (at its moment he is looked at once more, as the blow has him: his head and his
+        // shoulders go with it at once, his knees are eased to where it puts them
+        // (`render::people::settle_figure`) and are still where they were; how much of it was
         // going to him is as it was)
         *kept = match (now, *kept) {
-            (Some(n), Some(k)) if done => Some((n.0, k.1, true)),
+            (Some(n), Some(k)) if done => Some((n.0.on_the_knees_of(&k.0), k.1, true)),
             (None, Some(k)) if done => Some((k.0, k.1, true)),
             _ => now,
         };
@@ -2434,7 +2443,7 @@ pub(crate) fn aim_of_man(s: &Sim, h: &Human, t: f32, kept: &mut Aimed) -> Option
         let w = if b.on_foot(s) { aim_w(mv.spec().reach, d, off) } else { 0.0 };
         *kept = (w > 0.0).then(|| (stood_him(s, t), w, false));
     } else if let Some(k) = kept.as_mut().filter(|k| !k.2) {
-        *k = (stood_him(s, t), k.1, true);
+        *k = (stood_him(s, t).on_the_knees_of(&k.0), k.1, true);
     }
     let (him, w, _) = (*kept)?;
     Some(Aim::of(&stood_man(s, h, t + h.id as f32), &him, w))

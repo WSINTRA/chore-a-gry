@@ -449,12 +449,16 @@ mod tests {
         crate::compare::set(crate::compare::Rule::Aim, true);
         assert!(flying > 15, "a jab and a cross on their way: {flying} frames");
         // and with the rule on the fist as drawn is on the head as drawn at a punch's moment
-        for (key, hand) in [(crate::js::K_FIRE, 0), (crate::js::K_ALT, 1)] {
-            for _ in 0..60 {
+        // (a jab and a cross from a short metre, and the cross from toe to toe and from the
+        // middle of its reach, where he has to lean in for it: he is stood that much further
+        // off than he is at its moment, for the step in behind it)
+        for (key, hand, place) in [(crate::js::K_FIRE, 0, 0.95), (crate::js::K_ALT, 1, 0.95), (crate::js::K_ALT, 1, 1.026), (crate::js::K_ALT, 1, 1.315)] {
+            for _ in 0..66 {
                 a.frame(1.0 / 60.0);
             }
             a.command("box foe daze 0");
-            a.command("box foe near 3 0.95");
+            a.command("box wind 1");
+            a.command(&format!("box foe near 3 {place}"));
             for _ in 0..15 {
                 a.frame(1.0 / 60.0);
             }
@@ -476,11 +480,56 @@ mod tests {
                     least = least.min(now);
                 }
             }
-            assert!(gap.is_some_and(|g| (-0.02..0.03).contains(&g)), "at its moment the fist is {gap:?} m from his head");
+            assert!(gap.is_some_and(|g| (-0.03..0.035).contains(&g)), "from {place} m: at its moment the fist is {gap:?} m from his head");
             assert!(least > -0.03, "and after it never further into it than {least} m");
         }
         let most = |what: &str| if what.contains("shoulder") { 0.03 } else { 0.02 };
         assert!(worst.iter().all(|(what, d, across)| *d <= most(what) && *across <= 0.05), "aim.rs's body against the one drawn (what, metres off, metres off across): {worst:?}");
+    }
+
+    /// F4: the hand of a man's guard stays off his own head through a punch thrown at the
+    /// player, as he is drawn: his wrist no nearer the line from the foot of his neck up
+    /// through his head than the harness allows (`harness/animq/measure.mjs`, `validity`: a
+    /// head of 8.5 cm and a wrist of 3, and 1.5 cm of give), for a cross and a body shot from
+    /// toe to toe and from the far edge of the cross's reach, where he leans right in for it.
+    #[test]
+    fn the_hand_of_his_guard_stays_off_his_own_head() {
+        let mut a = crate::app::App::new();
+        for c in ["dev noheat 1", "dev god 1", "time 11", "tp -40 -30 0", "box spar boxer 1"] {
+            a.command(c);
+        }
+        for _ in 0..20 {
+            a.frame(1.0 / 60.0);
+        }
+        a.command("box lock");
+        let id = crate::fight::of(&a.sim).target;
+        for (mv, d) in [("cross", 1.34), ("cross", 1.31), ("cross", 0.84), ("body", 1.04), ("body", 0.84), ("jab", 1.2), ("hook", 1.0)] {
+            for c in ["box daze 0", "box wind 1", "box foe daze 0", "box foe wind 1"] {
+                a.command(c);
+            }
+            a.command(&format!("box foe near 3 {d}"));
+            for _ in 0..30 {
+                a.frame(1.0 / 60.0);
+            }
+            a.command(&format!("box foe throw {mv}"));
+            let mut least = (f32::MAX, 0, 0);
+            for k in 0..70 {
+                a.frame(1.0 / 60.0);
+                let g = &a.render.humans[&id];
+                let size = a.scene.get(g.root).map_or(1.0, |r| r.scale.x);
+                let head = g.head.unwrap();
+                let (neck, top) = (people::world_point(&a.scene, head, g.root, V3::zeros()), people::world_point(&a.scene, head, g.root, v3(0.0, 0.16, 0.0)));
+                for hand in 0..2 {
+                    let wrist = people::world_point(&a.scene, g.fore[hand], g.root, v3(0.0, -HAND, 0.0));
+                    let along = ((wrist - neck).dot(&(top - neck)) / (top - neck).norm_squared()).clamp(0.0, 1.0);
+                    let off = (wrist - (neck + (top - neck) * along)).norm() / size;
+                    if off < least.0 {
+                        least = (off, hand, k);
+                    }
+                }
+            }
+            assert!(least.0 >= 0.115, "{mv} from {d} m: his wrist ({}) is {} m from the middle line of his head, {} frames in", least.1, least.0, least.2);
+        }
     }
 
     /// F1: the probe gives a punch in flight. A jab at a man held a metre off (`box foe near

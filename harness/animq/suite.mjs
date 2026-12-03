@@ -51,6 +51,14 @@ const sparRange = () => Object.entries(PUNCHES).flatMap(([name, [keys, reach, st
     ['mark', `${name}-${where}`], ...keys.map((k) => ['down', k]), ['wait', 0.1], ...keys.map((k) => ['up', k]), ['wait', 1.1],
   ]))
 
+// each of an opponent's punches taken, from a metre and from toe to toe: the man held there
+// (`box foe near <s> <d>`) and told which to throw (`box foe throw <move>`), both men fresh for
+// each, so the same punches are thrown whatever his dice or his head would have had him do
+const sparTaken = () => [['mid', 1.0], ['near', TOE_TO_TOE]].flatMap(([where, d]) => ['jab', 'cross', 'hook', 'body'].flatMap((name) => [
+  ['cmd', 'box daze 0'], ['cmd', 'box wind 1'], ['cmd', 'box foe daze 0'], ['cmd', 'box foe wind 1'], ['cmd', `box foe near 3 ${d}`], ['wait', 0.4],
+  ['mark', `${name}-${where}`], ['cmd', `box foe throw ${name}`], ['wait', 1.3],
+]))
+
 export const SETUP = ['hud off', 'dev noheat 1', 'dev god 1', 'time 11']
 
 export const BATCHES = {
@@ -190,6 +198,11 @@ export const BATCHES = {
     {
       id: 'spar-range', title: 'A jab, a cross, a hook and a body shot from the near edge, the middle and the far edge of its reach',
       steps: script([['cmd', 'box spar brawler 1'], ['wait', 0.3], ['cmd', 'box lock'], ['cmd', 'box foe near 3 1.2'], ['wait', 1.0], ...sparRange()], SPAR),
+      fast: true, others: 'fighters', punches: true,
+    },
+    {
+      id: 'spar-taken', title: 'A jab, a cross, a hook and a body shot taken, from a metre and from toe to toe',
+      steps: script([['cmd', 'box spar boxer 1'], ['wait', 0.3], ['cmd', 'box lock'], ['cmd', 'box foe near 3 1.0'], ['wait', 1.0], ...sparTaken()], SPAR),
       fast: true, others: 'fighters', punches: true,
     },
     // (F3) presses made while he cannot act on them: a cross 6 frames before a jab's hand is

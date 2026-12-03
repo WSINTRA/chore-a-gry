@@ -560,7 +560,7 @@ export const LIMITS = {
 export function validity(D, a = 0, b = D.n) {
   const over = {}
   let bad = 0, worst = 0, worstJoint = null
-  let pen = 0, penFrames = 0, penWhat = null, locked = 0
+  let pen = 0, penFrames = 0, penWhat = null, penAt = null, locked = 0
   const frames = Math.max(0, b - a)
   for (let i = a; i < b; i++) {
     const A = D.ang[i], F = D.fr[i], sc = F.scale
@@ -583,13 +583,13 @@ export function validity(D, a = 0, b = D.n) {
     checks.push(['shins crossed', segSeg(F.P.knee_l, F.P.ankle_l, F.P.knee_r, F.P.ankle_r), 0.04 + 0.04])
     checks.push(['feet crossed', segSeg(F.P.heel_l, F.P.toe_l, F.P.heel_r, F.P.toe_r), 0.035 + 0.035])
     let framePen = 0
-    for (const [what, d, r] of checks) { const p = r * sc - d; if (p > framePen) { framePen = p; if (p > pen) { pen = p; penWhat = what } } }
+    for (const [what, d, r] of checks) { const p = r * sc - d; if (p > framePen) { framePen = p; if (p > pen) { pen = p; penWhat = what; penAt = i } } }
     if (framePen > 0.02) penFrames++
   }
   const head = D.ang.slice(a, b)
   return {
     limit_frames_pct: round(100 * bad / Math.max(1, frames), 1), limit_worst_deg: round(worst, 1), limit_worst_joint: worstJoint, limits_over: Object.fromEntries(Object.entries(over).map(([k, v]) => [k, round(v, 1)])),
-    intersect_max_cm: round(pen * 100, 1), intersect_frames_pct: round(100 * penFrames / Math.max(1, frames), 1), intersect_what: penWhat,
+    intersect_max_cm: round(pen * 100, 1), intersect_frames_pct: round(100 * penFrames / Math.max(1, frames), 1), intersect_what: penWhat, intersect_at: penAt === null ? null : (D.fr[penAt].i ?? penAt),
     arm_locked_pct: round(100 * locked / Math.max(1, frames * 2), 1),
     head_yaw_max_deg: round(max(head.map((x) => Math.abs(x.neck_yaw))), 1), head_pitch_max_deg: round(max(head.map((x) => Math.abs(x.neck_pitch))), 1),
   }

@@ -169,7 +169,7 @@ the knot):
   holds the two together to 2 cm), `Aim` (his chin and lower ribs in the thrower's space, and
   how much of the punch goes to him: all inside the reach test's range and arc, fading to the
   book's line over 0.25 m and 0.4 rad past it), `reach` and `lean_in` (he leans in up to 0.35
-  rad to get there; the hand of his guard goes with his head). `boxing::pose_aimed` beside
+  rad, since 0.42, to get there; the hand of his guard goes with his head). `boxing::pose_aimed` beside
   `pose` (which is `pose_aimed` with no aim: the simulation's callers are as they were);
   `fight::aim_of_him` / `aim_of_man` give the aim to the two hooks, following the man up to the
   punch's moment and keeping where he was from then (kept on the drawn figure: the fist stays
@@ -182,15 +182,30 @@ the knot):
   inside the head by more than 0.1 cm (`fist_gap_min_cm`). Overall 86 -> 89. With `aim=0` every
   movement measures as before F4. `boxing` 15/15, `fair-fight` 11/11 (`box_landed` 4,
   `box_taken` 0, two knockouts, `won` 15.8 s after `round`, as the baseline: the simulation
-  does not read the aimed pose), `fight-feel` 17/17, `smoke` 8/8. No golden moved. Not met: the
-  cross is 4.2 cm off at the near edge and 5.2 in the middle (4 asked): in the middle the arm
-  is straight and the lean used up, at the near edge the body `aim.rs` works out and the one
-  drawn differ by up to 2 cm (the weight going from foot to foot stood still is not worked
-  out). Worse: the man's own lead hand is 1.9 cm into his head in `npc-knockdown` (0 before;
-  1.5 allowed), `neck_yaw` past its limit by 13.2 degrees in `spar-range` (11 before: the head
-  holds level against the deeper lean). To know: a man who has slipped is aimed at where he
-  was, not where his head went (the miss keeps its line); a body shot's fist is on his ribs at
-  its moment and he then folds over it (`fist_gap_min_cm` -13, as before F4). As it was
+  does not read the aimed pose), `fight-feel` 17/17, `smoke` 8/8. No golden moved. After the merge
+  of main (the same day; `fight.json` retaken with the three rules off, which measures as the
+  first one did but for `spar-follow`, and gains `spar-taken`): the three things left open
+  above are closed. (1) The cross, 4.2 / 5.2 cm at the near edge and the middle: at a punch's
+  moment the man is looked at once more, as the blow has him, and that had his knees where the
+  blow puts them while they are drawn easing there (his head 3.8 cm lower in `aim.rs` than
+  drawn): he is now taken on the knees he had (`Stood::on_the_knees_of`); and in the middle
+  the shoulder worked out, leant and turned right in, is 3 cm behind the one drawn, so the arm
+  stopped short of a man it could touch: the hand is asked 3 cm past the worked-out reach
+  (`SHOULDER_OUT`) and the lean in is up to 0.42 rad. Cross 2.0 / 1.9 cm; every punch at the
+  near edge and the middle within 2 (`hand_off_cm` 2.3, 5 allowed). (2) A man's own lead hand
+  in his head: two punches, neither the one guessed. The body shot at any range: the book's
+  own pose (5.5 cm with `aim=0` too, `spar-taken`; it was not in the first baseline because
+  `be-hit`'s boxer threw none), the hand held by the chin and the head folded down onto it.
+  And the cross from the far edge (`be-hit`, 1.31 m): F4's lean in, the head going further
+  than the hand. With `aim` on the hand of his guard is now kept 17 cm off the line up through
+  his head (`Trunk::off_his_head`), and a man he would still not reach with the whole lean is
+  leant at with half of it. `spar-taken`: 5.2 -> 0; `be-hit`: 0.5 and 2.6 (2.9 with `aim=0`);
+  `npc-knockdown` 0; a test in `render/animq.rs` holds it as drawn. (3) `neck_yaw` in
+  `spar-range` is 14 degrees past its limit (11 before F4): the head held level against the
+  deeper lean; not changed. To know: a man who has slipped is aimed at where he was, not where
+  his head went (the miss keeps its line); a body shot's fist is on his ribs at its moment and
+  he then folds over it (`fist_gap_min_cm` -12, as before F4); the far edge is F8's (jab 24,
+  cross 33 cm). As it was
   written: A punch's hand goal is a fixed point in the thrower's own
   space (`boxing::swing`: jab `(0.03, 1.46, 0.98)`, cross `(0, 1.45, 1.02)`, hook's end
   `(-0.12, 1.46, 0.62)`, body `(-0.02, 1.02, 0.92)`) wherever the other man is and however tall.
@@ -233,12 +248,22 @@ the knot):
   to 0.28: a cross is on him 0.28 s after it starts and a slip is safe from 0.04 s in, so
   with 0.20 to 0.28 a boxer slipped 22% of crosses (437 of 2,000), not the 40 to 55% asked,
   and `fight-feel` failed (no punch was blocked in its minute); 0.17 is still past a jab
-  (0.16 s). The other styles' times are as written. To know: animq `be-hit` is another fight
-  with the rule on (the boxer comes round into view before he throws, so other punches are
-  thrown than in the baseline's 6 s) and scores 93 -> 82: the player's head turned further
-  by the blows taken (`head_yaw_max_deg` 72 -> 106, the same with `aim=0`), the boxer's own
-  lead hand 5.9 cm into his head in one punch (2.9 with `aim=0`: F4's aim at a man stood very
-  close). As it was written: He decides at his next "think" (0.2 to 0.5 s apart),
+  (0.16 s). The other styles' times are as written. After the merge of main: `fight-feel` failed 5 runs of 6 with the rule on (6 of 6 with
+  `react=0`): `watch` was called from `fighter_turn`, which is not run while a man is
+  staggered or stepping back from a blow, so a man hit clean started his time to take the
+  next punch in when he had his feet again and was always too late, each blow leaving him
+  nothing for the next, to the floor. `watch` now runs every step of his turn whatever he is
+  doing, his time counts from when the punch started, and an answer due while he cannot move
+  is given on the first step he can (a unit test holds it). `fight-feel` 6 of 6, twice.
+  To know: `fight-feel`'s `until box_last ~ blocked` is met by `you-blocked` as well (the
+  player's own guard), which is how some of its runs passed before. Animq `be-hit` is another
+  fight with the rule on (in the baseline's 6 s the two boxers throw six crosses from 1.3 m; with the rule on five,
+  and a hook from 1.09 m that lands) and scores 93 -> 84 for it: the player's head turned by
+  the hook (`head_yaw_max_deg` 72 -> 106 on the frames after it lands: the book's reaction to a
+  hook, the same with `aim=0`, and 116 in `spar-taken` with every rule off). What a punch
+  taken looks like is measured by `spar-taken`, where the man is told which to throw (`box foe
+  throw <move>`): there the rules on are better than off (83 -> 87; `head_yaw_max_deg` 116 ->
+  101, a man's hand in his own head 5.2 cm -> 0). As it was written: He decides at his next "think" (0.2 to 0.5 s apart),
   and if the player's punch is then on its way, dice decide a slip or a guard at once: so he
   can answer a jab a frame after it starts, or stand through a slow hook he never "thought"
   during. People need about 0.2 s for one expected thing and 0.4 s to choose (report 4.1).
