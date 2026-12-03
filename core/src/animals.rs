@@ -417,23 +417,27 @@ impl Sim {
         self.courses.retain(|c| cells.contains_key(&c.cell));
         self.tether_boxes();
         let (px, pz) = (self.player.x, self.player.z);
-        let on_foot = self.player.car.is_none() && self.player.rag.is_none() && !self.player.dead;
+        self.update_horses(dt);
+        self.update_sheep(dt);
+        let rng = &mut self.rngs.animals;
+        for c in self.courses.iter_mut() {
+            // nothing happens until somebody is near enough to see it
+            if (c.spot.x - px).hypot(c.spot.z - pz) < 260.0 || c.phase != CoursePhase::Wait {
+                c.step(rng, dt);
+            }
+        }
+        self.update_strays(dt);
+    }
+
+    /// The horses: off and back on their tethers unseen, led, fed, roaming, and kept clear of
+    /// each other and the player.
+    fn update_horses(&mut self, dt: f32) {
+        let (px, pz) = (self.player.x, self.player.z);
         // the player's cob is not on its tether while somebody has made off with it; he goes, or
         // comes back, only while nobody can see the tether (never in front of the player)
         // (and Maureen's mare likewise, while the story has her away: `mare.gone`)
         let chored = self.gry_chored();
-        // the second cob bought at the wagon's yard (G7, `jobs::KIT_COB`): tethered beside his
-        // own, put there while nobody can see the spot
-        if self.jobs.kit & crate::jobs::KIT_COB != 0 {
-            if let Some((cell, home)) = self.horses.iter().find(|h| h.spot.home).map(|h| (h.cell, h.spot)) {
-                let (x, z) = (home.x - 2.6, home.z + 1.6);
-                if !self.horses.iter().any(|h| (h.spot.x - x).abs() < 0.1 && (h.spot.z - z).abs() < 0.1) && !self.in_sight(x, z, 1.5) {
-                    let spot = crate::world::HorseSpot { x, z, yaw: home.yaw + 0.5, coat: 1, marks: crate::coats::Marks::NONE, scale: 0.92, roam: 0.0, home: false, mare: false };
-                    let id = self.id();
-                    self.horses.push(Horse { id, cell, spot, x, z, h: spot.yaw, speed: 0.0, stride: 0.0, alert: false, away: false, led: None, feed: None, t: 5.0, tx: x, tz: z, going: false, hurry: false });
-                }
-            }
-        }
+        self.second_cob();
         let gone = (chored, self.jobs.mare_away);
         // (hay put down for a horse: `feed`)
         let bales: Vec<(f32, f32)> = if self.horses.iter().any(|h| h.feed.is_some()) { self.props.iter().filter(|p| p.kind == crate::world::PropKind::Bale && p.state == 0).map(|p| (p.x, p.z)).collect() } else { vec![] };
@@ -499,98 +503,29 @@ impl Sim {
                 h.speed = 0.0;
                 continue;
             }
-            // kept to the middle of its block (a field fills one), or, for a horse put out by a
-            // place in the next block or put to stand somewhere (the cobs in Raven Gill Intake,
-            // put out with the camp 65 m off on the top of the ridge, roaming a few metres), to
-            // its own ground round where it was put: else it walks off to the camp
-            let (bx, bz) = block_center(h.cell.0, h.cell.1);
-            let ((cx, cz), half) = if h.spot.roam > 6.0 && (h.spot.x - bx).abs() <= 27.5 && (h.spot.z - bz).abs() <= 27.5 { ((bx, bz), 27.5) } else { ((h.spot.x, h.spot.z), h.spot.roam + 1.0) };
-            let keep = |v: f32, c: f32| v.clamp(c - half, c + half);
-            // a motor coming close sends it trotting off
-            let near = self.cars.iter().filter(|c| c.speed() > 2.0 && !c.is_trap()).map(|c| (c.x, c.z, (c.x - h.x).hypot(c.z - h.z))).filter(|c| c.2 < 9.0).min_by(|a, b| a.2.total_cmp(&b.2));
-            if let Some((ox, oz, d)) = near {
-                if !h.hurry {
-                    let (ax, az) = ((h.x - ox) / d.max(0.1), (h.z - oz) / d.max(0.1));
-                    h.tx = keep(h.x + ax * 12.0, cx);
-                    h.tz = keep(h.z + az * 12.0, cz);
-                    h.going = true;
-                    h.hurry = true;
-                }
-            }
-            if h.going {
-                let (dx, dz) = (h.tx - h.x, h.tz - h.z);
-                let d = dx.hypot(dz);
-                let err = wrap_angle(dx.atan2(dz) - h.h);
-                h.h += err.clamp(-1.5 * dt, 1.5 * dt);
-                let top: f32 = if err.abs() > 0.6 { 0.5 } else if h.hurry { 3.6 } else { 1.3 };
-                h.speed += (top.min(0.4 + d * 1.2) - h.speed).clamp(-3.0 * dt, 1.5 * dt);
-                if d < 0.5 {
-                    h.going = false;
-                    h.hurry = false;
-                    h.t = rng.range(7.0, 20.0);
-                }
-            } else {
-                h.speed = (h.speed - 3.0 * dt).max(0.0);
-                h.t -= dt;
-                if h.t <= 0.0 && !h.alert {
-                    let (a, r) = (rng.range(0.0, 2.0 * PI), rng.range(2.5, h.spot.roam.max(3.0)));
-                    h.tx = keep(h.spot.x + a.cos() * r, cx);
-                    h.tz = keep(h.spot.z + a.sin() * r, cz);
-                    // (never to graze up against a hedge or a wall: try again in a moment)
-                    h.going = !self.world.blocked(h.tx, h.tz, 1.6);
-                    if !h.going {
-                        h.t = 1.5;
-                    }
-                }
-            }
-            // STORY HOOK: not into a scene's people or its camera (`Sim::keep_clear`): a horse
-            // that comes near turns and walks off; one that is in the way is eased out of it
-            for &(kx, kz, kr) in &self.keep_clear {
-                let (cx2, cz2) = (h.x - kx, h.z - kz);
-                for f in [1.25f32, 0.3, -0.8] {
-                    let (qx, qz) = (h.x + h.h.sin() * f * h.spot.scale, h.z + h.h.cos() * f * h.spot.scale);
-                    let (dx, dz) = (qx - kx, qz - kz);
-                    let d = dx.hypot(dz);
-                    if d < kr + 1.2 && !(h.going && (h.tx - kx).hypot(h.tz - kz) > kr + 4.0) {
-                        let l = cx2.hypot(cz2).max(0.1);
-                        h.tx = keep(h.x + cx2 / l * 6.0, cx);
-                        h.tz = keep(h.z + cz2 / l * 6.0, cz);
-                        h.going = true;
-                    }
-                    if d < kr && d > 1e-3 {
-                        let push = ((kr - d) * 4.0 * dt).min(kr - d);
-                        h.x += dx / d * push;
-                        h.z += dz / d * push;
-                    }
-                }
-            }
-            h.x += h.h.sin() * h.speed * dt;
-            h.z += h.h.cos() * h.speed * dt;
-            h.stride += h.speed * dt / horse_stride(h.speed);
-            // never into a hedge, a wall or a fence: nose, middle and rump pushed out of them
-            for off in [1.0f32, 0.0, -0.9] {
-                let (ox, oz) = (h.x + h.h.sin() * off * h.spot.scale, h.z + h.h.cos() * off * h.spot.scale);
-                let (mut qx, mut qz) = (ox, oz);
-                if self.world.collide_circle(&mut qx, &mut qz, 0.45).is_some() {
-                    h.x += qx - ox;
-                    h.z += qz - oz;
-                    if !h.hurry {
-                        h.going = false;
-                    }
-                }
-            }
-            // round trees and posts, never through them
-            if let Some(c) = self.world.cells.get(&h.cell) {
-                for t in c.colliders.iter().filter(|t| t.max_x - t.min_x < 1.0 && t.max_z - t.min_z < 1.0) {
-                    let (dx, dz) = (h.x - (t.min_x + t.max_x) * 0.5, h.z - (t.min_z + t.max_z) * 0.5);
-                    let d = dx.hypot(dz);
-                    if d < 1.4 && d > 0.01 {
-                        h.x += dx / d * (1.4 - d);
-                        h.z += dz / d * (1.4 - d);
-                    }
+            horse_roam(h, dt, rng, &self.cars, &self.world, &self.keep_clear);
+        }
+        self.horses_keep_clear(dt);
+    }
+
+    /// The second cob bought at the wagon's yard (G7, `jobs::KIT_COB`): tethered beside his
+    /// own, put there while nobody can see the spot.
+    fn second_cob(&mut self) {
+        if self.jobs.kit & crate::jobs::KIT_COB != 0 {
+            if let Some((cell, home)) = self.horses.iter().find(|h| h.spot.home).map(|h| (h.cell, h.spot)) {
+                let (x, z) = (home.x - 2.6, home.z + 1.6);
+                if !self.horses.iter().any(|h| (h.spot.x - x).abs() < 0.1 && (h.spot.z - z).abs() < 0.1) && !self.in_sight(x, z, 1.5) {
+                    let spot = crate::world::HorseSpot { x, z, yaw: home.yaw + 0.5, coat: 1, marks: crate::coats::Marks::NONE, scale: 0.92, roam: 0.0, home: false, mare: false };
+                    let id = self.id();
+                    self.horses.push(Horse { id, cell, spot, x, z, h: spot.yaw, speed: 0.0, stride: 0.0, alert: false, away: false, led: None, feed: None, t: 5.0, tx: x, tz: z, going: false, hurry: false });
                 }
             }
         }
+    }
+
+    /// Loose horses keep clear of each other, and nobody walks through one.
+    fn horses_keep_clear(&mut self, dt: f32) {
+        let on_foot = self.player.car.is_none() && self.player.rag.is_none() && !self.player.dead;
         // loose horses keep clear of each other
         for a in 0..self.horses.len() {
             for b in (a + 1)..self.horses.len() {
@@ -624,16 +559,8 @@ impl Sim {
                 }
             }
         }
-        self.update_sheep(dt);
-        let rng = &mut self.rngs.animals;
-        for c in self.courses.iter_mut() {
-            // nothing happens until somebody is near enough to see it
-            if (c.spot.x - px).hypot(c.spot.z - pz) < 260.0 || c.phase != CoursePhase::Wait {
-                c.step(rng, dt);
-            }
-        }
-        self.update_strays(dt);
     }
+
 
     fn update_sheep(&mut self, dt: f32) {
         let (px, pz) = (self.player.x, self.player.z);
@@ -917,6 +844,103 @@ impl Sim {
             }
         }
         v.into_iter().min_by(|a, b| (a.0 - px).hypot(a.1 - pz).total_cmp(&(b.0 - px).hypot(b.1 - pz)))
+    }
+}
+
+/// A loose horse on its own ground: off at a trot from a motor coming close, else wandering
+/// and grazing; clear of a scene's people (`keep_clear`), and never through a hedge, a wall, a
+/// tree or a post.
+fn horse_roam(h: &mut Horse, dt: f32, rng: &mut Rng, cars: &[crate::sim::Car], world: &World, keep_clear: &[(f32, f32, f32)]) {
+    // kept to the middle of its block (a field fills one), or, for a horse put out by a
+    // place in the next block or put to stand somewhere (the cobs in Raven Gill Intake,
+    // put out with the camp 65 m off on the top of the ridge, roaming a few metres), to
+    // its own ground round where it was put: else it walks off to the camp
+    let (bx, bz) = block_center(h.cell.0, h.cell.1);
+    let ((cx, cz), half) = if h.spot.roam > 6.0 && (h.spot.x - bx).abs() <= 27.5 && (h.spot.z - bz).abs() <= 27.5 { ((bx, bz), 27.5) } else { ((h.spot.x, h.spot.z), h.spot.roam + 1.0) };
+    let keep = |v: f32, c: f32| v.clamp(c - half, c + half);
+    // a motor coming close sends it trotting off
+    let near = cars.iter().filter(|c| c.speed() > 2.0 && !c.is_trap()).map(|c| (c.x, c.z, (c.x - h.x).hypot(c.z - h.z))).filter(|c| c.2 < 9.0).min_by(|a, b| a.2.total_cmp(&b.2));
+    if let Some((ox, oz, d)) = near {
+        if !h.hurry {
+            let (ax, az) = ((h.x - ox) / d.max(0.1), (h.z - oz) / d.max(0.1));
+            h.tx = keep(h.x + ax * 12.0, cx);
+            h.tz = keep(h.z + az * 12.0, cz);
+            h.going = true;
+            h.hurry = true;
+        }
+    }
+    if h.going {
+        let (dx, dz) = (h.tx - h.x, h.tz - h.z);
+        let d = dx.hypot(dz);
+        let err = wrap_angle(dx.atan2(dz) - h.h);
+        h.h += err.clamp(-1.5 * dt, 1.5 * dt);
+        let top: f32 = if err.abs() > 0.6 { 0.5 } else if h.hurry { 3.6 } else { 1.3 };
+        h.speed += (top.min(0.4 + d * 1.2) - h.speed).clamp(-3.0 * dt, 1.5 * dt);
+        if d < 0.5 {
+            h.going = false;
+            h.hurry = false;
+            h.t = rng.range(7.0, 20.0);
+        }
+    } else {
+        h.speed = (h.speed - 3.0 * dt).max(0.0);
+        h.t -= dt;
+        if h.t <= 0.0 && !h.alert {
+            let (a, r) = (rng.range(0.0, 2.0 * PI), rng.range(2.5, h.spot.roam.max(3.0)));
+            h.tx = keep(h.spot.x + a.cos() * r, cx);
+            h.tz = keep(h.spot.z + a.sin() * r, cz);
+            // (never to graze up against a hedge or a wall: try again in a moment)
+            h.going = !world.blocked(h.tx, h.tz, 1.6);
+            if !h.going {
+                h.t = 1.5;
+            }
+        }
+    }
+    // STORY HOOK: not into a scene's people or its camera (`Sim::keep_clear`): a horse
+    // that comes near turns and walks off; one that is in the way is eased out of it
+    for &(kx, kz, kr) in keep_clear {
+        let (cx2, cz2) = (h.x - kx, h.z - kz);
+        for f in [1.25f32, 0.3, -0.8] {
+            let (qx, qz) = (h.x + h.h.sin() * f * h.spot.scale, h.z + h.h.cos() * f * h.spot.scale);
+            let (dx, dz) = (qx - kx, qz - kz);
+            let d = dx.hypot(dz);
+            if d < kr + 1.2 && !(h.going && (h.tx - kx).hypot(h.tz - kz) > kr + 4.0) {
+                let l = cx2.hypot(cz2).max(0.1);
+                h.tx = keep(h.x + cx2 / l * 6.0, cx);
+                h.tz = keep(h.z + cz2 / l * 6.0, cz);
+                h.going = true;
+            }
+            if d < kr && d > 1e-3 {
+                let push = ((kr - d) * 4.0 * dt).min(kr - d);
+                h.x += dx / d * push;
+                h.z += dz / d * push;
+            }
+        }
+    }
+    h.x += h.h.sin() * h.speed * dt;
+    h.z += h.h.cos() * h.speed * dt;
+    h.stride += h.speed * dt / horse_stride(h.speed);
+    // never into a hedge, a wall or a fence: nose, middle and rump pushed out of them
+    for off in [1.0f32, 0.0, -0.9] {
+        let (ox, oz) = (h.x + h.h.sin() * off * h.spot.scale, h.z + h.h.cos() * off * h.spot.scale);
+        let (mut qx, mut qz) = (ox, oz);
+        if world.collide_circle(&mut qx, &mut qz, 0.45).is_some() {
+            h.x += qx - ox;
+            h.z += qz - oz;
+            if !h.hurry {
+                h.going = false;
+            }
+        }
+    }
+    // round trees and posts, never through them
+    if let Some(c) = world.cells.get(&h.cell) {
+        for t in c.colliders.iter().filter(|t| t.max_x - t.min_x < 1.0 && t.max_z - t.min_z < 1.0) {
+            let (dx, dz) = (h.x - (t.min_x + t.max_x) * 0.5, h.z - (t.min_z + t.max_z) * 0.5);
+            let d = dx.hypot(dz);
+            if d < 1.4 && d > 0.01 {
+                h.x += dx / d * (1.4 - d);
+                h.z += dz / d * (1.4 - d);
+            }
+        }
     }
 }
 
