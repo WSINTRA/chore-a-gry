@@ -153,10 +153,6 @@ pub struct Jobs {
     pub(crate) boards: Vec<(f32, f32, bool)>,
     boards_cell: (i32, i32),
     hint_t: f32,
-    /// STORY HOOK: the story has the cob away from his tether (`story::Director`, flag `cob.gone`).
-    pub(crate) cob_away: bool,
-    /// STORY HOOK: the story has Maureen's mare away from her tether on The Green (`mare.gone`).
-    pub(crate) mare_away: bool,
     /// Vehicles a finished job has given back (the cob and trap brought home, the cob sold at
     /// the fair): each stands where it was left until nobody can see it, then goes
     /// (`Sim::job_leave`). `true`: it is the player's cob, who is not on his tether meanwhile.
@@ -185,8 +181,6 @@ impl Default for Jobs {
             boards: vec![],
             boards_cell: (i32::MAX, 0),
             hint_t: 6.0,
-            cob_away: false,
-            mare_away: false,
             left: vec![],
         }
     }
@@ -329,7 +323,7 @@ impl Sim {
     /// tether by the wagon.
     pub fn gry_chored(&self) -> bool {
         // (and while the trap he came home in still stands about: he is in its shafts)
-        self.jobs.cob_away || self.jobs.active.as_ref().map_or(false, |j| j.kind == JobKind::Gry) || self.jobs.left.iter().any(|l| l.1)
+        self.jobs.active.as_ref().map_or(false, |j| j.kind == JobKind::Gry) || self.jobs.left.iter().any(|l| l.1)
     }
 
     fn toast(&mut self, s: impl Into<String>) {
