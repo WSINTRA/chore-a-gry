@@ -25,7 +25,7 @@
 //! (`app::features::all`) and steps it after the simulation (`after_story`). Its people have ids of
 //! their own (`ID_BASE` up) and take none of the simulation's dice, so the traffic and the
 //! pavements are the same with them as without. The dog is posed by `render/sitegfx.rs`.
-use crate::crowd::{Act, Kit, Spot, Stay};
+use crate::sim::crowd::{Act, Kit, Spot, Stay};
 use crate::feature::{Cx, Feature, StoryView};
 use crate::footing::{self, Asker, Hint};
 use crate::grid::cell_of;

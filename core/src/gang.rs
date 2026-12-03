@@ -9,7 +9,7 @@
 //! question 3).
 use crate::footing::{self, Asker, Hint};
 use crate::boxing::{Fighter, Style};
-use crate::crowd::{Act, Spot, Stay};
+use crate::sim::crowd::{Act, Spot, Stay};
 use crate::roads::P;
 use crate::sim::{Ai, CarKind, Driver, Event, Fx, GangCue, HKind, Kept, Known, Look, Phase, Reply, Sim, Step, CAR_COLORS};
 use crate::world::*;
@@ -600,7 +600,7 @@ impl Gang {
                 h.look = if hash(ti as i32, ci as i32, 912) % 2 == 0 { Look::town(8, 0) } else { Look::town(0, 2) }.taller(ci as u32 % 3);
                 h.heading = c.2;
                 h.y = footing::at(c.0, c.1, Asker::Walker, Hint::NONE).y;
-                sim.crowd.set_stay(h.id, Some(Stay { cell: cell_of(c.0, c.1), idx: u16::MAX - 1, spot: Spot { x: c.0, z: c.1, face: c.2, act: Act::Lean, r: 1.0, when: 15, kit: crate::crowd::Kit::Plain }, to: (c.0, c.1), t: 2.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
+                sim.crowd.set_stay(h.id, Some(Stay { cell: cell_of(c.0, c.1), idx: u16::MAX - 1, spot: Spot { x: c.0, z: c.1, face: c.2, act: Act::Lean, r: 1.0, when: 15, kit: crate::sim::crowd::Kit::Plain }, to: (c.0, c.1), t: 2.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
                 let id = h.id;
                 self.lookouts.push(Lookout { turf: ti, corner: ci, id, call: 0.0, cd: 0.0, los_t: 0.0, sees: false });
                 self.corner_cd.insert((ti, ci), 90.0);
@@ -933,7 +933,7 @@ impl Gang {
                 hm.look = Look::town(8, 0);
                 hm.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
                 hm.heading = (px - x).atan2(pz - z);
-                sim.crowd.set_stay(hm.id, Some(Stay { cell: cell_of(x, z), idx: u16::MAX - 1, spot: Spot { x, z, face: hm.heading, act: Act::Stand, r: 1.0, when: 15, kit: crate::crowd::Kit::Plain }, to: (x, z), t: 2.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
+                sim.crowd.set_stay(hm.id, Some(Stay { cell: cell_of(x, z), idx: u16::MAX - 1, spot: Spot { x, z, face: hm.heading, act: Act::Stand, r: 1.0, when: 15, kit: crate::sim::crowd::Kit::Plain }, to: (x, z), t: 2.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
                 let id = hm.id;
                 self.lookouts.push(Lookout { turf, corner: usize::MAX, id, call: 0.0, cd: 0.0, los_t: 0.0, sees: false });
             }

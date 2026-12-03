@@ -16,7 +16,7 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   shots 11, 16 the fire. Not fixed (town, others own): The Ship Launch has no pub building.
 - [x] **P22 05: a constable watches the trap burn; the cob stands by the fire though Maureen "has
   him".** `gpu-1/05-crossing-over` 0:11-1:31 (`ev/e000113.jpg`, `e000343.jpg`, `e000393.jpg`).
-  Likely `core/src/crowd.rs` (police at story set pieces), `story/scenes/05-crossing-over.txt` (the
+  Likely `core/src/sim/crowd.rs` (police at story set pieces), `story/scenes/05-crossing-over.txt` (the
   cob). Fixed when: neither is in the burning shots.
   **Done.** Causes: the constable was no policeman (cops 0 all run) but a townsperson whose random
   look had bit 30 set, `sim::NAMED_LOOK`, so `render::ped_model` drew him as one of the story's

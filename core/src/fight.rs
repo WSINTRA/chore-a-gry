@@ -13,7 +13,7 @@ use crate::boxing::contact::resolve;
 use crate::boxing::tune::TUNE;
 use crate::boxing::{Fighter, Hit, Move, Style, RISE};
 use crate::ragdoll::fall::{self, Fall};
-use crate::crowd::{Act, Spot, Stay};
+use crate::sim::crowd::{Act, Spot, Stay};
 use crate::math::{V3, v3};
 use crate::sim::{Event, FightCue, Fx, HKind, Human, Input, Kept, Look, Phase, Prompt, Reply, Sim, Step, Use};
 use crate::math::lerp_angle;
@@ -1200,7 +1200,7 @@ impl Sim {
             let (x, z, face) = place(k, total);
             let h = &mut self.humans[i];
             let old = self.crowd.take_stay(h.id);
-            self.crowd.set_stay(h.id, Some(Stay { cell, idx: u16::MAX, spot: Spot { x, z, face, act: Act::Stand, r: 1.5, when: 15, kit: crate::crowd::Kit::Plain }, to: (x, z), t: 3.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
+            self.crowd.set_stay(h.id, Some(Stay { cell, idx: u16::MAX, spot: Spot { x, z, face, act: Act::Stand, r: 1.5, when: 15, kit: crate::sim::crowd::Kit::Plain }, to: (x, z), t: 3.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
             self.boxing.watchers.push(Watcher { id: h.id, old });
             k += 1;
         }
@@ -1211,7 +1211,7 @@ impl Sim {
             let i = self.spawn_human(HKind::Ped, sx, sz);
             let h = &mut self.humans[i];
             h.y = footing::at(sx, sz, Asker::Walker, Hint::NONE).y;
-            self.crowd.set_stay(h.id, Some(Stay { cell, idx: u16::MAX, spot: Spot { x, z, face, act: Act::Stand, r: 1.5, when: 15, kit: crate::crowd::Kit::Plain }, to: (x, z), t: 3.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
+            self.crowd.set_stay(h.id, Some(Stay { cell, idx: u16::MAX, spot: Spot { x, z, face, act: Act::Stand, r: 1.5, when: 15, kit: crate::sim::crowd::Kit::Plain }, to: (x, z), t: 3.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
             self.boxing.watchers.push(Watcher { id: h.id, old: None });
             k += 1;
         }

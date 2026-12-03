@@ -26,7 +26,7 @@ videos and sheets on the build machine (`eggbox/cag-work/pt/harness/out/playthro
   ((-595, -581)): `humans_in_walls` 1 the whole time; 67:57-69:08, 07's `decide` on The Green
   ((-64, -48)), 71 s. The frames do not show who (`frames/t05141.jpg` is the fade; the count has no
   position). Med. Likely a market trader or a scene's cast put on a spot inside a stall or a
-  wall (`core/src/crowd.rs` `place_spots`, `world::inside_solid`; the cast's marks in
+  wall (`core/src/sim/crowd.rs` `place_spots`, `world::inside_solid`; the cast's marks in
   `story/scenes/08-the-ordeal.txt`, `07-the-approach.txt`). Fixed when: `humans_in_walls` stays 0
   through 07 and 08 (and a snapshot field saying where the one inside is would make it findable).
   **Done.** `in_wall` names who and where. Brenda (08) was in her stall's table and Abraham (07)

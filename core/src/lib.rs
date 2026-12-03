@@ -17,7 +17,6 @@ mod carrying;
 mod clocks;
 /// Switches to compare a change to how something moves with how it moved before (`rule`).
 mod compare;
-pub mod crowd;
 /// The time of day moving on by itself (`App::day`).
 pub mod daytime;
 mod dev;
@@ -35,6 +34,8 @@ pub mod gesture;
 pub mod jobs;
 pub mod js;
 mod json;
+/// The match on the pubs' outdoor screens: worked out from the time, under the simulation.
+mod matchday;
 mod moveset;
 mod plant;
 mod puppets;

@@ -250,11 +250,11 @@ impl Render {
     pub(super) fn sync_cases(&mut self, scene: &mut Scene, sim: &Sim) {
         let mut seen = vec![];
         for h in &sim.humans {
-            let Some(st) = sim.crowd.stay(h.id).filter(|s| s.spot.act == crate::crowd::Act::Busk) else { continue };
+            let Some(st) = sim.crowd.stay(h.id).filter(|s| s.spot.act == crate::sim::crowd::Act::Busk) else { continue };
             seen.push(h.id);
             if !self.folk.cases.contains_key(&h.id) {
                 let node = mesh_node(scene, self.folk_part("case"), true);
-                let (x, z, face) = crate::crowd::busk_case(&st.spot);
+                let (x, z, face) = crate::sim::crowd::busk_case(&st.spot);
                 set(scene, node, v3(x, footing::at(x, z, Asker::Feet, Hint::NONE).y, z), rot_y(face));
                 self.folk.cases.insert(h.id, node);
             }

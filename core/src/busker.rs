@@ -26,7 +26,7 @@ pub(crate) fn heard(s: &Sim) -> Option<(f32, f32, f32)> {
         .humans
         .iter()
         .filter(|h| !h.dead && h.rag.is_none() && h.gesture == crate::gesture::STRUM && h.speed < 0.1)
-        .filter(|h| s.crowd.stay(h.id).is_some_and(|st| st.spot.act == crate::crowd::Act::Busk))
+        .filter(|h| s.crowd.stay(h.id).is_some_and(|st| st.spot.act == crate::sim::crowd::Act::Busk))
         .map(|h| ((h.x - px).hypot(h.z - pz), h.x, h.z))
         .min_by(|a, b| a.0.total_cmp(&b.0))?;
     Some((d, loudness(d), cam_pan(s, x, z)))
@@ -45,10 +45,10 @@ pub(crate) fn cam_pan(s: &Sim, x: f32, z: f32) -> f32 {
 }
 
 /// The busker's place in the market place (`crowd::place_spots`).
-pub(crate) fn spot() -> Option<crate::crowd::Spot> {
+pub(crate) fn spot() -> Option<crate::sim::crowd::Spot> {
     let m = crate::roads::net().layout.place("Market Place")?;
     let (ci, cj) = crate::grid::cell_of(m.x, m.z);
-    crate::crowd::spots(ci, cj).into_iter().find(|s| s.act == crate::crowd::Act::Busk)
+    crate::sim::crowd::spots(ci, cj).into_iter().find(|s| s.act == crate::sim::crowd::Act::Busk)
 }
 
 impl Feature for Busker {

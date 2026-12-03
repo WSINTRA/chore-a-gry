@@ -39,6 +39,8 @@ pub mod carry;
 pub use carry::{case_at, gear_at, Capsule, Give};
 /// The town bus: traffic on a route, with stops.
 pub mod bus;
+/// The people at places: who stands, sits, queues or drinks where, by the part of the day.
+pub mod crowd;
 /// CUES: what a director outside the simulation asks of it (the story).
 mod cue;
 mod hunt;
@@ -186,7 +188,7 @@ pub struct Sim {
     /// Hour of the day, 0-24 (the application sets it; it decides who is about, `crowd.rs`).
     pub(crate) hour: f32,
     /// The people at places: the blocks filled, and who stays where (`crowd.rs`).
-    pub(crate) crowd: crate::crowd::Crowd,
+    pub(crate) crowd: crate::sim::crowd::Crowd,
     /// STORY HOOK: how a story scene has the townspeople act (`gesture.rs`).
     pub(crate) acting: crate::gesture::Acting,
     /// BOXING HOOK: fists, fair fights, street fights (`fight.rs`).
