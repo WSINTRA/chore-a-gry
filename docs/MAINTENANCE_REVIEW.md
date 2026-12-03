@@ -1592,6 +1592,117 @@ parallel with the other ∥ tasks of its batch (separate files).
       `ride-along`, `moor-ride`, `ride-on`, `humps`, `warehouse` (7/7: its `fps > 50` limit
       held this time), the fourteen other `job-*` and all twenty-one `story-*` (49
       scenarios).
+  - **(j) the people, the vehicles and him: the design** (2026-12-03, on `d90f51d6`, before any
+    code; the rule is the author's, option B: *a feature keeps direct hold of the people and
+    vehicles it itself brings in; everything else it reads by question and changes by a verb*).
+    - **The count, and what holds it.** `tools/maint/direct.py` counts, file by file, the
+      places outside `sim/` (tests apart) that name `.humans`, `.cars` or `.player` on anything
+      but `self` (the renderer's own figures have those names): **1,049 in 42 files** (the
+      1,056 in 47 of "What is left" was another pattern: it took the director's
+      `known.cars()`-style reads and missed some of the renderer's). The tool keeps a line a
+      file in `tools/maint/direct.txt` and stops `run_all.sh` if a file has more than its
+      line; a line that has fallen is lowered. The fields go `pub(in crate::sim)` when the
+      file is empty.
+    - **The survey: what the 1,049 are doing** (sorted by a script, by what follows the
+      field and whether it is written; the split of own and others' is by reading):
+
+      | what the place does | places | where most are | it becomes |
+      |---|---|---|---|
+      | *where he is*: `player.x`, `.z`, `.y`, `.heading` read | 244 | every feature (scramblers 28, strays 28, stealth 21, gang 18) | `Known::him()` (there already) |
+      | *how he stands*: `.car`, `.dead`, `.rag`, `.board`, `.speed`, `.cash`, `.carry`, `.look` read | 95 | jobs 27, stealth 11, prejudice 10 | `him()` (`car`, `dead`, `down`, `boarding`, `cash`, `look`); `mount()`, `board_view()` for how he is getting on |
+      | his moves read (crouched, swimming) | 6 | stealth | two more fields of `Him` (`crouch`, `swim`): what an onlooker sees |
+      | him whole, `&player`, off the renderer | 10 | the shell's snapshot and HUD (`app.rs`), `photo.rs`, `radio.rs` | `him()` where it is place and state; the posing view (below) for the snapshot |
+      | every vehicle looked through (`cars.iter()`, `.len()`) | 61 | scramblers 9, app 7, strays 6 | `Known::cars()` (there already) |
+      | everybody looked through | 41 | gang 7, puppets 5, site 5, stealth 5 | `Known::people()` |
+      | one vehicle read by its place in the list (`cars[i]`) | 124 | scramblers 36, farmyard 19, gang 19, jobs 16, ride 15 | `his_car()` where `i` is `player_car()` (about 30); `car(id)`; the feature's own by its `Mine` |
+      | one person read by place | 17 | prejudice 6, site 5 | `person(id)`; its own by `Mine` |
+      | the renderer: him whole to pose, every frame | 13 (and 44 of the reads above) | `render/people.rs` | **left open, and said so**: the posing view (below) |
+      | *he is put, sat, set down, thrown*: `player.x`/`.car`/`.board`/`.rag` written | 55 | stealth 16, ride 13, driven 6, scramblers 5, animals 4, app 4, jobs 4 | verbs (below); the harness's commands by the rig |
+      | his purse written | 6 | jobs 4, prejudice 2 | `Sim::pay` |
+      | his health and kit written | 5 | dev 2, stealth 2, prejudice 1 | `Sim::mend` |
+      | whom he is played as, his gesture | 4 | the Genie 2, puppets 2 | `Sim::played_as`; the rig |
+      | his crouch written | 2 | stealth | `Sim::crouch` |
+      | people and vehicles brought in or taken out (`push`, `retain`, `dead`, `remove`) | 12 | jobs 4, gang 3, site 3 | `Sim::bring`/`send_off` of a `Mine`; `Sim::clear_cars(ids)` for others' |
+      | one vehicle changed | 49 | jobs 13, driven 6, farmyard 6, scramblers 6, ride 5, gang 4, prejudice 4 | about half its own (`Mine`); the rest verbs (below) |
+      | one person changed | 33 | prejudice 11, gang 6, site 4 | nearly all its own (`Mine`); puppets and the pram walker by the rig |
+      | the harness's commands | 87 | `app/commands.rs` | the rig |
+      | the fight, the movement harness | 185 | `fight.rs` 177, `render/animq.rs` 8 | not touched here (another branch) |
+
+      Reads are 611 of the 777 that are neither the harness's nor the fight's; the 441 of
+      the first, second, fifth and sixth rows are answered by questions `Known` has
+      already, and most of the 141 by place. **No new question is
+      proposed**: the survey found none asked by several callers that the six do not answer
+      (the nearest trap with its own driver is asked for by three, `animals.rs`,
+      `app/photo.rs` and `ride.rs`, each with a different answer wanted of it: left as a
+      scan of `cars()`). `Him` grows by what stealth reads of his moves.
+    - **Answers.** `him()` is a copy (`Him`), as built. `people()`, `cars()`, `person(id)`,
+      `car(id)`, `his_car()` answer with the simulation's records to read (`&Human`, `&Car`),
+      as (c2a) built them and said why: what a person or a vehicle is, is not hidden; where
+      it is kept is. A copy of a `Car` for every vehicle a feature scans would cost in the
+      step; a small copy per question would be forty questions. They stay references.
+    - **The verbs** (`sim/verbs.rs`, `impl Sim`; each in the caller's terms and hiding which
+      fields it takes; a cue that means the same calls the same verb):
+
+      | verb | hides | callers now |
+      |---|---|---|
+      | `pay(n)` | his purse, in or out | jobs 4, prejudice 2, `Cue::Pay` |
+      | `mend()` | his health whole | dev 2, stealth, prejudice, `HimCue::Mend` |
+      | `played_as(look)` | whom he is drawn as, with no change of what he carries (the Genie) | the Genie 2 |
+      | `crouch(on)` | his moves' crouch | stealth 2 |
+      | `nudge_him(x, z)` | kept out of something solid that is a feature's: a horse, a sheep | animals 2 (4 writes) |
+      | `stand_him(x, z, h)` | on his feet at a point out of whatever he was in (the vehicle left braked, his fall and his boarding ended) | stealth's store room; `HimCue::Teleport` over it |
+      | `sit_him(car, Seat)` | him in a seat he does not drive from: beside a driver, driven by somebody | ride `up`, driven `start`, `HimCue::Aboard`/`Beside` |
+      | `set_him_down(car, How)` | out of that seat: stepping down, or thrown at speed | ride `off` (both ways), driven `end` |
+      | `throw_him(knock)` | off what he rides, over the bars | scramblers |
+      | `guest(car, state)` | `Car::guest` | ride 5 |
+      | `tip(car)` | the dumper's skip | plant 2 |
+      | `mend_car(id)`, `clear_cars(ids)` | a vehicle's health; vehicles taken out of the world | jobs' garage 1; jobs 4, gang 2 |
+
+      The seat verbs are bodies that are in the features' files today and are the
+      simulation's own workings of him (`Board`, `Ragdoll`, `kx`): they move in whole, as
+      `bus.rs` did, and the feature says what it wants. Which of them are one verb with a
+      mode and which two is settled when each is moved (no behaviour may change: the
+      eleven places that put him on his feet differ in whether his fall is ended, the
+      brake set, his pace stilled, the camera turned, the tiles made; a verb takes only
+      the callers whose effects are the same, and the rest of the eleven are the harness's
+      commands, by the rig). The trailer's tow (`farmyard.rs`: 25 places on two vehicles
+      neither of which it brought in) is vehicle mechanics over `sim/trailer.rs`: it moves
+      beside it as one verb (`Sim::tow`), like the seats.
+    - **A feature's own: one mechanism, `sim::Mine<T>`** (`sim/mine.rs`). The call that
+      brings somebody or something in answers with the handle, and the handle is the right
+      to change that one and no other:
+      `bring(kind, x, z) -> Mine<Human>`, `bring_car(kind, x, z, h, colour) -> Mine<Car>`,
+      `take_on::<T>(id) -> Option<Mine<T>>` (somebody already about is made the feature's:
+      the constable's car, a man the story hands over; one greppable word for it),
+      `mine(m) -> Option<&mut T>`, `walk(m, vx, vz, dt)` (a person moved against the walls:
+      `move_human`, for which three features take the person out of the list and put them
+      back), `send_off(m)`. `Mine` is `Copy`, says its `id()` (for `person(id)`, the fights'
+      table, a snapshot) and cannot be made outside `sim/`. A feature keeps a `Mine<Human>`
+      where it kept a `u32`. It is found by id as now (the same scan the features do
+      themselves at about 60 places); no table is kept.
+      Users, in order: `site` (the watchman, the hands), `eggs/yardman`, `prejudice` (the
+      constable, the shopkeeper), `jobs/run` (the fare, the vans), `stealth` (the guards,
+      the van), `scramblers` (the bikes, a thrown rider), `gang` (the lads, the lookouts,
+      the motors), then the fight.
+    - **Left open on purpose: the posing view.** The renderer reads everything of every
+      person and vehicle every frame, and all of him (his moves, his fall, his boarding,
+      his gesture): a question each would be the record again, slower. `Sim::posing() ->
+      Posing { him: &Player, people: &[Human], cars: &[Car] }` (`sim/posing.rs`), read-only,
+      for `render/` and the shell's snapshot, HUD and photo mode, which tell the page the
+      same things. Not on `Known`: the story cannot reach it. About 90 places.
+    - **The back door: `sim::Rig`** (`sim/rig.rs`): `sim.rig()` hands the harness all three
+      to change as it likes (`him`, `folk`, `motors`), for `app/commands.rs` (87), the
+      features' own harness commands (`gang`, `prejudice`, `stealth`, `scramblers`,
+      `farmyard`, `plant`, `jobs`' `job goto`: some dozens of places), `puppets.rs`,
+      `carrying.rs`, `dev.rs`'s god mode, the start position from the page (`app.rs`), and
+      the tests outside `sim/`. One word to look for; nothing in play goes through it.
+    - **Order**, a commit each, the smallest consumers first: the ratchet; the readers that
+      need nothing new (the files of one to eight places); the posing view (`render/`, the
+      snapshot); the rig (`commands.rs`, `puppets`, `carrying`, `dev`); `pay`, `mend`,
+      `played_as`, `nudge_him` with the features that need only those; `Mine` with `site`
+      and the yard man, then a feature a commit upward by size; the seat verbs with `ride`,
+      `driven`, `scramblers`; the fight last, by whoever has it. The step's time is taken
+      after the first readers and after `Mine`.
   - **What is left**, in order (no knot; the simulation names no feature):
     1. (c2-c4 for the features) `humans`, `cars`, `player` private to the core: a feature
        keeps direct hold of the people and vehicles it brings in; everything else it reads
