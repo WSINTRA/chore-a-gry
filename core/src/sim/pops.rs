@@ -25,14 +25,13 @@ const JUMP: f32 = 5.0;
 /// How long after a cut what comes on is still part of the new picture (s): the crowd's, the
 /// strays' and the kerb cars' turns come round every 0.6 s at most.
 const SETTLE: f32 = 0.7;
-const KINDS: [&str; 6] = ["car", "prop", "horse", "sheep", "dog", "person"];
 
 #[derive(Default)]
 pub(crate) struct Pops {
     /// Every thing of each kind about last step, and where it was.
-    all: [HashMap<u32, (f32, f32)>; 6],
+    all: Vec<HashMap<u32, (f32, f32)>>,
     /// Those of them within `NEAR` of the camera and in sight last step.
-    seen: [Vec<u32>; 6],
+    seen: Vec<Vec<u32>>,
     /// Where the camera was last step (none before the first).
     cam: Option<(V3, V3)>,
     /// Where he was last step.
@@ -107,16 +106,23 @@ impl Sim {
         (x - pos.x).hypot(z - pos.z) < NEAR + 20.0 && self.in_sight(x, z, 1.0)
     }
 
-    /// Everything of each kind about now, with its place (`KINDS` order): what is drawn of it.
-    fn pop_things(&self) -> [Vec<(u32, f32, f32)>; 6] {
-        [
-            self.cars.iter().filter(|c| !c.dead).map(|c| (c.id, c.x, c.z)).collect(),
-            self.props.iter().map(|p| (p.id, p.x, p.z)).collect(),
-            self.horses.iter().filter(|h| !h.away).map(|h| (h.id, h.x, h.z)).collect(),
-            self.sheep.iter().map(|s| (s.id, s.x, s.z)).collect(),
-            self.others(),
-            self.humans.iter().filter(|h| !h.remove).map(|h| (h.id, h.x, h.z)).collect(),
-        ]
+    /// Everything of each kind about now, with its place: what is drawn of it. The vehicles,
+    /// the props, everybody else's who stands about (`Systems::stood`: a kind each), and last
+    /// the people.
+    fn pop_things(&self) -> Vec<Vec<(u32, f32, f32)>> {
+        let mut all = vec![self.cars.iter().filter(|c| !c.dead).map(|c| (c.id, c.x, c.z)).collect(), self.props.iter().map(|p| (p.id, p.x, p.z)).collect()];
+        all.extend(self.others());
+        all.push(self.humans.iter().filter(|h| !h.remove).map(|h| (h.id, h.x, h.z)).collect());
+        all
+    }
+
+    /// What the things of list `k` of `pop_things` are called.
+    fn pop_kind(&self, k: usize) -> &'static str {
+        match k {
+            0 => "car",
+            1 => "prop",
+            k => self.systems.stood.get(k - 2).map_or("person", |s| s.kind),
+        }
     }
 
     /// Counts what came, went or jumped near the camera in sight since the last step (`Pops`).
@@ -137,11 +143,14 @@ impl Sim {
         // new picture come on with their own next turn, within `SETTLE`)
         let cut = cut || self.time - self.pops.cut_t < SETTLE;
         let things = self.pop_things();
+        self.pops.all.resize_with(things.len(), Default::default);
+        self.pops.seen.resize_with(things.len(), Default::default);
+        let people = things.len() - 1;
         let (px, pz) = (self.player.x, self.player.z);
         let cars: Vec<(f32, f32)> = self.cars.iter().map(|c| (c.x, c.z)).collect();
         let near_cam = |x: f32, z: f32| (x - pos.x).hypot(z - pos.z) < NEAR;
         // (his, or a car's: see above)
-        let own = |k: usize, x: f32, z: f32| (x - px).hypot(z - pz) < 4.0 || (k == 5 && cars.iter().any(|c| (c.0 - x).hypot(c.1 - z) < 4.0));
+        let own = |k: usize, x: f32, z: f32| (x - px).hypot(z - pz) < 4.0 || (k == people && cars.iter().any(|c| (c.0 - x).hypot(c.1 - z) < 4.0));
         let mut found: Vec<String> = vec![];
         for (k, now) in things.iter().enumerate() {
             let map: HashMap<u32, (f32, f32)> = now.iter().map(|&(id, x, z)| (id, (x, z))).collect();
@@ -149,14 +158,14 @@ impl Sim {
                 for id in &self.pops.seen[k] {
                     let Some(&(x0, z0)) = self.pops.all[k].get(id) else { continue };
                     match map.get(id) {
-                        None if !own(k, x0, z0) => found.push(format!("{} out {:.0} m ({:.0}, {:.0})", KINDS[k], (x0 - pos.x).hypot(z0 - pos.z), x0, z0)),
-                        Some(&(x, z)) if (x - x0).hypot(z - z0) > JUMP && !own(k, x, z) && !own(k, x0, z0) => found.push(format!("{} jumped {:.0} m ({:.0}, {:.0})", KINDS[k], (x - x0).hypot(z - z0), x, z)),
+                        None if !own(k, x0, z0) => found.push(format!("{} out {:.0} m ({:.0}, {:.0})", self.pop_kind(k), (x0 - pos.x).hypot(z0 - pos.z), x0, z0)),
+                        Some(&(x, z)) if (x - x0).hypot(z - z0) > JUMP && !own(k, x, z) && !own(k, x0, z0) => found.push(format!("{} jumped {:.0} m ({:.0}, {:.0})", self.pop_kind(k), (x - x0).hypot(z - z0), x, z)),
                         _ => {}
                     }
                 }
                 for &(id, x, z) in now {
                     if !self.pops.all[k].contains_key(&id) && near_cam(x, z) && !own(k, x, z) && self.in_sight(x, z, 1.0) {
-                        found.push(format!("{} in {:.0} m ({:.0}, {:.0})", KINDS[k], (x - pos.x).hypot(z - pos.z), x, z));
+                        found.push(format!("{} in {:.0} m ({:.0}, {:.0})", self.pop_kind(k), (x - pos.x).hypot(z - pos.z), x, z));
                     }
                 }
             }
@@ -287,8 +296,8 @@ mod tests {
             let (mut crossed, mut cell) = (0, crate::grid::cell_of(pts[0][0], pts[0][1]));
             let (mut pops, mut last) = (0, String::new());
             // of every kind, how many came or went in all, and the nearest the camera any did
-            let mut prev: Option<[HashMap<u32, (f32, f32)>; 6]> = None;
-            let mut churn = [(0usize, f32::MAX); 6];
+            let mut prev: Option<Vec<HashMap<u32, (f32, f32)>>> = None;
+            let mut churn = vec![(0usize, f32::MAX); s.pop_things().len()];
             go(&mut s, &pts, speed, |s| {
                 let c = crate::grid::cell_of(s.player.x, s.player.z);
                 if c != cell {
@@ -300,10 +309,10 @@ mod tests {
                     last = s.pops.last.clone();
                     eprintln!("  {what}: {last}");
                 }
-                let now = s.pop_things().map(|v| v.into_iter().map(|t| (t.0, (t.1, t.2))).collect::<HashMap<_, _>>());
+                let now: Vec<HashMap<u32, (f32, f32)>> = s.pop_things().into_iter().map(|v| v.into_iter().map(|t| (t.0, (t.1, t.2))).collect()).collect();
                 if let Some(p) = &prev {
                     let cam = s.cam.pos;
-                    for k in 0..6 {
+                    for k in 0..now.len() {
                         let moved = p[k].iter().filter(|t| !now[k].contains_key(t.0)).chain(now[k].iter().filter(|t| !p[k].contains_key(t.0)));
                         for (_, &(x, z)) in moved {
                             churn[k].0 += 1;
@@ -313,7 +322,7 @@ mod tests {
                 }
                 prev = Some(now);
             });
-            let churn: Vec<String> = churn.iter().zip(KINDS).filter(|c| c.0 .0 > 0).map(|(c, k)| format!("{k} {} (nearest {:.0} m)", c.0, c.1)).collect();
+            let churn: Vec<String> = churn.iter().enumerate().filter(|c| c.1 .0 > 0).map(|(k, c)| format!("{} {} (nearest {:.0} m)", s.pop_kind(k), c.0, c.1)).collect();
             eprintln!("{what}: {} points, {crossed} tile edges crossed, {pops} pops, people {}; came or went: {}", pts.len(), s.pops.people, churn.join(", "));
             assert!(crossed >= 1, "{what} crossed no tile's edge");
             if pops > 0 {
@@ -349,12 +358,12 @@ mod tests {
         assert_eq!(s.pops.n, n0 + 2, "a bin taken away in front of him was not seen");
         // a horse jumped 10 m, there in front of him
         let (x, z) = ahead(&s, 40.0);
-        if let Some(h) = s.horses.first_mut() {
+        if let Some(h) = crate::animals::mine(&mut s).horses.first_mut() {
             (h.x, h.z, h.away) = (x, z, false);
         }
         step(&mut s);
         let n1 = s.pops.n;
-        if let Some(h) = s.horses.first_mut() {
+        if let Some(h) = crate::animals::mine(&mut s).horses.first_mut() {
             h.x += 10.0;
             step(&mut s);
             assert_eq!(s.pops.n, n1 + 1, "a horse jumping 10 m in front of him was not seen");
@@ -376,9 +385,9 @@ mod tests {
     fn the_horses_on_the_green_stay_while_he_is_about() {
         let mut s = Sim::new(9);
         s.hour = 19.5;
-        let (hx, hz) = s.horses.iter().find(|h| h.spot.home).map(|h| (h.spot.x, h.spot.z)).expect("no cob on The Green");
+        let (hx, hz) = crate::animals::of(&s).horses.iter().find(|h| h.spot.home).map(|h| (h.spot.x, h.spot.z)).expect("no cob on The Green");
         let green = move |s: &Sim| -> Vec<u32> {
-            let mut v: Vec<u32> = s.horses.iter().filter(|h| !h.away && (h.x - hx).hypot(h.z - hz) < 40.0).map(|h| h.id).collect();
+            let mut v: Vec<u32> = crate::animals::of(s).horses.iter().filter(|h| !h.away && (h.x - hx).hypot(h.z - hz) < 40.0).map(|h| h.id).collect();
             v.sort();
             v
         };

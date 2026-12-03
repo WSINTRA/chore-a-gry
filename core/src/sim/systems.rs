@@ -33,7 +33,8 @@ pub(crate) struct Systems {
     /// in this order.
     pub(crate) kept: &'static [Kept],
     /// Who else stands about that is neither a person nor a vehicle of the simulation's
-    /// (`Stood`: the stray dogs): each says where its own are, in this order.
+    /// (`Stood`: the horses, the sheep, the stray dogs): each says where its own are, in this
+    /// order.
     pub(crate) stood: &'static [Stood],
     /// What else he cannot walk through beside the map's own and the vehicles (`Solid`: the
     /// warehouse's store room door): each, in this order.
@@ -76,8 +77,15 @@ pub(crate) trait Fighting: Sync {
 /// of a circle of this radius is pushed out of it.
 pub(crate) type Solid = fn(&Sim, &mut f32, &mut f32, f32);
 
-/// Somebody who says where each of their own stands now: its id and place, one call each.
-pub(crate) type Stood = fn(&Sim, &mut dyn FnMut(u32, f32, f32));
+/// Somebody whose own stand about in the town beside the simulation's people and vehicles.
+pub(crate) struct Stood {
+    /// What one of them is called where something comes or goes in view (`pops`).
+    pub(crate) kind: &'static str,
+    /// Whether the traffic's driver waits for one in its way, as for a person.
+    pub(crate) halts: bool,
+    /// Where each stands now: its id and place, one call each.
+    pub(crate) each: fn(&Sim, &mut dyn FnMut(u32, f32, f32)),
+}
 
 /// Something of a feature's that is saved with the game: `key=value` in the save, after
 /// the simulation's own and the story's. A new one goes at the end (`Systems::kept`).
@@ -137,6 +145,9 @@ pub(crate) enum Event {
     LeftOnFloor,
     /// Somebody (by id) is taken back by a scene from a fight or a ride (`CastCue::Mine`).
     CastTaken(u32),
+    /// A tile of the map (its cell) has come in, or come in again: what lives on it can be
+    /// brought to life.
+    Fresh((i32, i32)),
     /// Squared up to a man he rolled or ducked: a slip (1 to his left, 2 to his right, 3 a
     /// duck).
     Slipped(u8),
@@ -153,12 +164,12 @@ impl Sim {
         }
     }
 
-    /// Whether anybody else's (`Systems::stood`) stands where `check` says: what a driver
-    /// waits for beside the people.
+    /// Whether anybody else's that a driver waits for (`Stood::halts`) stands where `check`
+    /// says.
     pub(super) fn others_in(&self, check: impl Fn(f32, f32) -> bool) -> bool {
         let mut any = false;
-        for stood in self.systems.stood {
-            stood(self, &mut |_, x, z| any = any || check(x, z));
+        for stood in self.systems.stood.iter().filter(|s| s.halts) {
+            (stood.each)(self, &mut |_, x, z| any = any || check(x, z));
         }
         any
     }
@@ -171,13 +182,14 @@ impl Sim {
         }
     }
 
-    /// Everybody else's (`Systems::stood`) about now: id and place, in the list's order.
-    pub(super) fn others(&self) -> Vec<(u32, f32, f32)> {
-        let mut all = vec![];
-        for stood in self.systems.stood {
-            stood(self, &mut |id, x, z| all.push((id, x, z)));
-        }
-        all
+    /// Everybody else's (`Systems::stood`) about now, a list for each lister in the list's
+    /// order: id and place.
+    pub(super) fn others(&self) -> impl Iterator<Item = Vec<(u32, f32, f32)>> + '_ {
+        self.systems.stood.iter().map(|stood| {
+            let mut all = vec![];
+            (stood.each)(self, &mut |id, x, z| all.push((id, x, z)));
+            all
+        })
     }
 
     /// F on foot: whether one of the listed takes it (`Systems::uses`), the first that does.

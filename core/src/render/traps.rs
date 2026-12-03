@@ -242,7 +242,7 @@ impl Render {
     pub(super) fn sync_animals(&mut self, scene: &mut Scene, sim: &Sim, dt: f32) {
         let (px, pz) = (sim.cam.pos.x, sim.cam.pos.z);
         let mut seen: HashSet<u32> = HashSet::new();
-        for h in &sim.horses {
+        for h in &crate::animals::of(sim).horses {
             seen.insert(h.id);
             let near = (h.x - px).hypot(h.z - pz) < HORSE_VIEW && !h.away;
             if !near {
@@ -269,7 +269,7 @@ impl Render {
 
         seen.clear();
         let (cx, cz) = (sim.player.x, sim.player.z);
-        for s in &sim.sheep {
+        for s in &crate::animals::of(sim).sheep {
             seen.insert(s.id);
             let d = (s.x - px).hypot(s.z - pz);
             if d > SHEEP_VIEW {
@@ -306,7 +306,7 @@ impl Render {
         }
 
         seen.clear();
-        for c in &sim.courses {
+        for c in &crate::animals::of(sim).courses {
             seen.insert(c.id);
             if !self.courses.contains_key(&c.id) {
                 let dog = build_rig(scene, &self.mats.tex[crate::tex::T_HOUND], &self.hound_surf, true);

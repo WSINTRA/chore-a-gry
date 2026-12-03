@@ -535,7 +535,7 @@ pub(super) fn off_vehicles(sim: &dyn Known, to: (f32, f32), from: (f32, f32)) ->
     }
     // nor in a tethered horse (one on The Green by Maureen's mark): out of its body, away from it
     // (the loose ones keep out of the way of the scene's people themselves: `Sim::keep_clear`)
-    for hs in sim.horses().iter().filter(|h| !h.away && h.spot.roam <= 0.0) {
+    for hs in crate::animals::of(sim).horses.iter().filter(|h| !h.away && h.spot.roam <= 0.0) {
         for f in [1.25f32, 0.3, -0.8] {
             let (qx, qz) = (hs.x + hs.h.sin() * f * hs.spot.scale, hs.z + hs.h.cos() * f * hs.spot.scale);
             let (dx, dz) = (p.0 - qx, p.1 - qz);

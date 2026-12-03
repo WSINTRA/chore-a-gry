@@ -1371,10 +1371,10 @@ mod tests {
         assert_ne!(s.jobs.active.as_ref().unwrap().car, Some(id));
         // someone's chored the gry: the cob is off its tether until it is driven home
         let mut s = Sim::new(32);
-        assert!(s.horses.iter().any(|h| h.spot.home && !h.away));
+        assert!(crate::animals::of(&s).horses.iter().any(|h| h.spot.home && !h.away));
         assert!(s.job_start(JobKind::Gry, 1, Some(CAMP_BOARD)));
         run(&mut s, 0.2);
-        assert!(s.horses.iter().any(|h| h.spot.home && h.away), "the cob is still on the green");
+        assert!(crate::animals::of(&s).horses.iter().any(|h| h.spot.home && h.away), "the cob is still on the green");
         s.job_goto();
         run(&mut s, 0.5);
         let car = s.jobs.active.as_ref().unwrap().car.expect("the trap has been put out");
@@ -1397,8 +1397,8 @@ mod tests {
         s.job_leave();
         assert!(s.cars.iter().all(|c| c.id != car), "the trap is still about");
         assert!(!s.gry_chored());
-        s.settle_cob();
-        assert!(s.horses.iter().any(|h| h.spot.home && !h.away), "the cob is not back on its tether");
+        crate::animals::with(&mut s, |a, s| a.settle_cob(s));
+        assert!(crate::animals::of(&s).horses.iter().any(|h| h.spot.home && !h.away), "the cob is not back on its tether");
         // the wagon hands it out every third job
         assert_eq!(board_kinds(0, 2)[2], JobKind::Gry);
         assert_eq!(board_kinds(0, 0)[2], JobKind::Moor);

@@ -109,8 +109,6 @@ pub trait Known {
     fn jobs(&self) -> &crate::jobs::Jobs;
     /// Where to stand at the nearest job board to him.
     fn nearest_board(&self) -> (f32, f32);
-    /// The horses on the greens and in the pastures.
-    fn horses(&self) -> &[crate::animals::Horse];
 }
 
 impl Known for Sim {
@@ -185,8 +183,5 @@ impl Known for Sim {
     }
     fn nearest_board(&self) -> (f32, f32) {
         Sim::nearest_board(self)
-    }
-    fn horses(&self) -> &[crate::animals::Horse] {
-        &self.horses
     }
 }

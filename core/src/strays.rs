@@ -18,7 +18,7 @@
 use crate::math::{hash, wrap_angle, Rng};
 use crate::roads::layout::Pattern;
 use crate::roads::{self, add, left, mul, on_carriageway, Class, P};
-use crate::sim::{Driver, Event, Fx, Known, Phase, Reply, Sim, Step};
+use crate::sim::{Driver, Event, Fx, Known, Phase, Reply, Sim, Step, Stood};
 use std::collections::VecDeque;
 use std::sync::OnceLock;
 
@@ -1348,11 +1348,15 @@ fn clear(st: &mut Strays, sim: &Sim, pts: &[(f32, f32)], r: f32, all: bool) {
 
 /// Where each dog stands (`app::systems::STOOD`): what the traffic's driver waits for
 /// (`car_ai`'s look ahead), and what is watched for coming and going in view.
-pub(crate) fn stood(sim: &Sim, each: &mut dyn FnMut(u32, f32, f32)) {
-    for d in of(sim).dogs() {
-        each(d.id, d.x, d.z);
-    }
-}
+pub(crate) const STOOD: Stood = Stood {
+    kind: "dog",
+    halts: true,
+    each: |sim, each| {
+        for d in of(sim).dogs() {
+            each(d.id, d.x, d.z);
+        }
+    },
+};
 
 /// Harness (`strays ...`, harness/docs/animals.md).
 fn command(st: &mut Strays, sim: &mut Sim, args: &[&str]) {

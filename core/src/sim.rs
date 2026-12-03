@@ -161,9 +161,6 @@ pub struct Sim {
     /// Jobs and progression (see jobs.rs).
     pub(crate) jobs: crate::jobs::Jobs,
     /// Horses on greens and in pastures, and the coursing fields (see animals.rs).
-    pub(crate) horses: Vec<crate::animals::Horse>,
-    pub(crate) sheep: Vec<crate::animals::Sheep>,
-    pub(crate) courses: Vec<crate::animals::Course>,
     /// The level crossings closed for a train (`signals.rs`); the signals run on `time` alone.
     pub(crate) closings: crate::roads::signals::Closings,
     next_id: u32,
@@ -279,9 +276,6 @@ impl Sim {
             district: String::new(),
             discovered: Default::default(),
             jobs: Default::default(),
-            horses: vec![],
-            sheep: vec![],
-            courses: vec![],
             closings: Default::default(),
             next_id: 1,
             closed: vec![],
@@ -399,7 +393,7 @@ impl Sim {
         let fresh = std::mem::take(&mut self.world.fresh);
         for k in fresh {
             self.board_spawn(k);
-            self.animals_absorb(k);
+            self.tell(Event::Fresh(k));
             self.parking.absorb(k);
             let (parked, picks, props) = match self.world.cells.get(&k) {
                 Some(c) => (c.parked.clone(), c.pickups.clone(), c.props.clone()),
@@ -428,63 +422,6 @@ impl Sim {
                 self.pickups.push(Pickup { id, kind, x, z, ttl: -1.0, amount: 0, tag: 0 });
             }
         }
-    }
-
-    /// Snapshot fields for the harness: horses, traps, getting in and out, coursing.
-    pub fn animals_snapshot(&self) -> String {
-        let car = self.player_car().map(|i| &self.cars[i]);
-        let trap = car.filter(|c| c.is_trap());
-        let boarding = match self.player.board.as_ref().map(|b| b.stage().0) {
-            None => "",
-            Some(BoardStage::Approach) => "approach",
-            Some(BoardStage::Reach) => "reach",
-            Some(BoardStage::In) => "in",
-            Some(BoardStage::Out) => "out",
-            Some(BoardStage::Clear) => "clear",
-        };
-        let (px, pz) = (self.player.x, self.player.z);
-        let near_trap = self.cars.iter().filter(|c| c.is_trap() && c.driver == Driver::Ai).map(|c| (c.x - px).hypot(c.z - pz)).fold(-1.0f32, |m, d| if m < 0.0 || d < m { d } else { m });
-        let near_horse = self.horses.iter().filter(|h| !h.away).map(|h| (h.x - px).hypot(h.z - pz)).fold(-1.0f32, |m, d| if m < 0.0 || d < m { d } else { m });
-        let c = self.nearest_course().map(|i| &self.courses[i]);
-        let near_sheep = self.sheep.iter().map(|s| (s.x - px).hypot(s.z - pz)).fold(-1.0f32, |m, d| if m < 0.0 || d < m { d } else { m });
-        // sheep within 150 m standing on a road, a pavement, paving or anything but grass
-        let off = self.sheep.iter().filter(|s| (s.x - px).hypot(s.z - pz) < 150.0 && crate::town::hard_ground(s.x, s.z)).count();
-        let sheep = format!(
-            ",\"sheep\":{},\"sheep_dist\":{:.0},\"sheep_walking\":{},\"sheep_alert\":{},\"sheep_off\":{}",
-            self.sheep.len(),
-            near_sheep,
-            self.sheep.iter().filter(|s| s.speed > 0.2).count(),
-            self.sheep.iter().filter(|s| s.alert).count(),
-            off,
-        );
-        sheep + &format!(
-            ",\"bus_dist\":{:.0},\"bus_wait\":{:.1},\"bus_stop\":\"{}\",\"on_trap\":{},\"gait\":{},\
-                \"wind\":{:.2},\"bolting\":{},\"car_broken\":{},\"boarding\":\"{}\",\"traps\":{},\
-                \"trap_dist\":{:.0},\"horses\":{},\"horses_loose\":{},\"horse_dist\":{:.0},\"horses_near\":{},\
-                \"trap_pops\":{},\"course\":\"{}\",\"course_runs\":{},\"course_gap\":{:.1},\"hare_out\":{},\
-                \"dog_kmh\":{:.0}",
-            self.bus().map_or(-1.0, |b| (b.x - px).hypot(b.z - pz)),
-            self.bus().and_then(|b| b.ai.as_ref()).map_or(0.0, |a| a.wait),
-            self.bus().filter(|b| b.speed() < 0.6).and_then(|b| b.ai.as_ref()).filter(|a| a.wait > 0.0).and_then(|a| a.bus).and_then(crate::sim::bus::bus_stop_at).map_or("", |s| s.name),
-            trap.is_some(),
-            trap.map_or(-1, |c| horse_gait(c.fwd()) as i32),
-            trap.map_or(0.0, |c| c.wind),
-            trap.map_or(false, |c| c.bolt > 0.0),
-            car.map_or(false, |c| c.broken()),
-            boarding,
-            self.cars.iter().filter(|c| c.is_trap() && c.driver == Driver::Ai).count(),
-            near_trap,
-            self.horses.len(),
-            self.horses.iter().filter(|h| h.spot.roam > 0.0).count(),
-            near_horse,
-            self.horses.iter().filter(|h| !h.away && (h.x - px).hypot(h.z - pz) < 100.0).count(),
-            self.pops.traps.n,
-            c.map_or("", |c| c.phase.key()),
-            c.map_or(0, |c| c.runs),
-            c.map_or(0.0, |c| c.closest),
-            c.map_or(false, |c| c.hare_out),
-            c.map_or(0.0, |c| c.dog.speed * 3.6),
-        )
     }
 
     // ---------------- population ----------------

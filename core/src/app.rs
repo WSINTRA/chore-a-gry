@@ -111,7 +111,7 @@ pub const SNAPSHOT_KEYS: &[&str] = &[
     // App::animq_snapshot: the movement-quality probe (`render/animq.rs`, harness/docs/animq.md)
     "aq",
     "snap_max", "snap_joint", "snap_over", "snap_frames", "snap_now", "snap_npc", "snap_npc_joint", "snap_npc_over", "blends", "blend_cause", "blend_held", "blend_on", "drawn_off", "drawn_turn", "screen_edge", "rules_off",
-    // Sim::animals_snapshot
+    // animals::Animals::snapshot
     "bus_dist", "bus_wait", "bus_stop", "on_trap", "gait", "wind", "bolting", "car_broken", "boarding", "traps",
     "trap_dist", "horses", "horses_loose", "horse_dist", "horses_near", "trap_pops", "course", "course_runs",
     "course_gap", "hare_out", "dog_kmh", "riding", "ride_ai", "ride_m", "ride_hold", "ride_last", "ride_bark",
@@ -268,7 +268,7 @@ impl App {
             crate::daytime::lamps_on(self.hour),
             self.ground_snapshot() + &self.animq_snapshot(),
             self.blend_snapshot(),
-            s.animals_snapshot() + &crate::ride::snapshot(s),
+            crate::animals::of(s).snapshot(s) + &crate::ride::snapshot(s),
             // the features' fields
             self.features.iter().map(|f| f.snapshot(s, &self.story)).collect::<String>(),
         );

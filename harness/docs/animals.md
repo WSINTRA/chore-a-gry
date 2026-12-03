@@ -1,6 +1,6 @@
 # Horses, sheep, stray dogs, traps, coursing and the bus
 
-`core/src/animals.rs`, `core/src/strays.rs`, `core/src/sim/bus.rs`; `Sim::animals_snapshot` in `core/src/sim.rs`. Part of the harness's reference: `harness/README.md`.
+`core/src/animals.rs`, `core/src/strays.rs`, `core/src/sim/bus.rs`; `Animals::snapshot` in `core/src/animals.rs`. Part of the harness's reference: `harness/README.md`.
 
 ## Commands
 
@@ -34,7 +34,7 @@ The bus (`core/src/sim/bus.rs`): `bus_dist` (metres to the 12 Circular, -1 when 
 `bus_wait` (seconds it has stood at the stop it is at, 0 when moving) and `bus_stop` (the name of
 the stop it is standing at, `""` when it is not).
 
-Horses, traps and coursing (`Sim::animals_snapshot`, `core/src/sim.rs`): `on_trap` (on a horse
+Horses, traps and coursing (`Animals::snapshot`, `core/src/animals.rs`): `on_trap` (on a horse
 and trap: driving it, or `riding` beside its driver), `gait` (0 standing, 1 walk, 2 trot, 3 canter; -1 when not on a trap), `wind` (0..1, what the
 horse has left for cantering), `bolting`, `car_broken` (the trap has shed a wheel), `boarding`
 (`approach reach in out clear`, empty when not getting in or out; test it with `~`, an empty string
@@ -62,7 +62,7 @@ the driver pulled up, `hop` at a walk, `jump` off at speed, `thrown` the trap cr
 driver left it, `police`, `out` something else took him out of the seat; `""` before any),
 `ride_bark` (the key of the last greeting asked for) and `rides` (rides taken).
 
-Sheep (`Sim::animals_snapshot`): `sheep` (sheep loaded), `sheep_dist` (metres to the nearest, -1 =
+Sheep (`Animals::snapshot`): `sheep` (sheep loaded), `sheep_dist` (metres to the nearest, -1 =
 none), `sheep_walking` (walking or trotting now), `sheep_alert` (heads up watching somebody), and
 `sheep_off`: sheep within 150 m of the player standing on hard ground (a road, pavement or verge,
 paving laid over the land, anything but grass, pasture or moor: `town::hard_ground`). It should

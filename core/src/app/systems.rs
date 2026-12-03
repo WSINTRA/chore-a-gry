@@ -72,12 +72,12 @@ fn cue(s: &mut Sim, c: Handed) -> Reply {
 
 /// Who is told what happens in the middle of a step (`sim::Event`, `Sim::tell`): each, at
 /// once, in this order. A new one goes at the end.
-const HEARS: &[Hear] = &[crate::ride::hear, crate::scramblers::hear, crate::record::hear, crate::gang::hear, crate::prejudice::hear, crate::strays::hear, crate::stealth::hear, crate::fight::hear];
+const HEARS: &[Hear] = &[crate::ride::hear, crate::scramblers::hear, crate::record::hear, crate::gang::hear, crate::prejudice::hear, crate::strays::hear, crate::stealth::hear, crate::fight::hear, crate::animals::hear];
 
 /// Who else stands about beside the simulation's people and vehicles (`sim::Stood`): what
 /// the traffic waits for and what is watched for coming and going in view. A new one goes at
 /// the end.
-const STOOD: &[Stood] = &[crate::strays::stood];
+const STOOD: &[Stood] = &[crate::animals::HORSES, crate::animals::SHEEP, crate::strays::STOOD];
 
 /// What else is solid to him beside the map's own and the vehicles (`sim::Solid`). A new
 /// one goes at the end.

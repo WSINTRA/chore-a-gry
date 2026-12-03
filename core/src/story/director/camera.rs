@@ -112,7 +112,7 @@ pub(crate) fn clear_view(sim: &dyn Known, eye: [f32; 3], at: [f32; 3], people: &
             return false;
         }
     }
-    for hs in sim.horses().iter().filter(|h| !h.away) {
+    for hs in crate::animals::of(sim).horses.iter().filter(|h| !h.away) {
         if (hs.x - eye[0]).abs() > reach || (hs.z - eye[2]).abs() > reach {
             continue;
         }
