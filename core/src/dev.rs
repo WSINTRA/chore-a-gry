@@ -125,7 +125,7 @@ mod tests {
         cmd(&mut d, &mut s, "dev god 1");
         cmd(&mut d, &mut s, "dev noheat 1");
         cmd(&mut d, &mut s, "dev copgrass 0");
-        story.update(&mut s, 1.0 / 60.0);
+        story.update(&mut s.cued(), 1.0 / 60.0);
         assert!(s.story.unhurt && s.story.no_police && s.story.cops_fly_grass, "{:?}", s.story);
         assert_eq!(d.snapshot(&s, &story), ",\"dev_god\":true,\"dev_noheat\":true");
         s.story = Default::default();

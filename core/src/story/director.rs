@@ -7,7 +7,7 @@
 use super::data::*;
 use super::places;
 use crate::jobs::{JobKind, Mode};
-use crate::sim::{CarCue, CarKind, CarRole, CastCue, Cue, Driver, DriverCue, FightCue, Fx, HKind, HimCue, HorseCue, Input, JobCue, PropCue, Put, Sim, Still, TownCue};
+use crate::sim::{CarCue, CarKind, CarRole, CastCue, Cue, Cued, Driver, DriverCue, FightCue, Fx, HKind, HimCue, HorseCue, Input, JobCue, PropCue, Put, Sim, Still, TownCue};
 use crate::math::lerp_angle;
 use crate::world::ground_y;
 use std::collections::{BTreeMap, BTreeSet};
@@ -436,13 +436,13 @@ impl Director {
 
     /// Starts a scene from its beginning. `jump`: put the player on its start mark (the harness,
     /// a reload, the first scene); otherwise he is wherever the last scene left him.
-    pub fn start(&mut self, sim: &mut Sim, id: &str, jump: bool) -> bool {
+    pub fn start(&mut self, sim: &mut Cued, id: &str, jump: bool) -> bool {
         self.start_at(sim, id, jump, false)
     }
 
     /// `blind`: the picture is black (`dip.rs`): the scene follows on with Ladjo where he is,
     /// but everything is put out at once, as on a jump.
-    pub(super) fn start_at(&mut self, sim: &mut Sim, id: &str, jump: bool, blind: bool) -> bool {
+    pub(super) fn start_at(&mut self, sim: &mut Cued, id: &str, jump: bool, blind: bool) -> bool {
         let Some(si) = story().scene_index(id) else {
             self.errors.push(format!("no scene {}", id));
             return false;
@@ -582,7 +582,7 @@ impl Director {
 
     /// Ends whatever scene is running without finishing it: its people and vehicles go, its
     /// job is dropped, the camera comes back.
-    pub fn stop(&mut self, sim: &mut Sim) {
+    pub fn stop(&mut self, sim: &mut Cued) {
         self.dip = None;
         self.back = None;
         self.end_run(sim, false);
@@ -592,7 +592,7 @@ impl Director {
 
     /// Ends the scene; `linger`: what is in view of its people, props and vehicles stays until
     /// it is not (a scene that has played out, not one stopped or jumped from).
-    fn end_run(&mut self, sim: &mut Sim, linger: bool) {
+    fn end_run(&mut self, sim: &mut Cued, linger: bool) {
         if let Some(run) = self.run.as_mut() {
             let ph = std::mem::replace(&mut run.phase, Phase::Enter);
             self.leave_phase(sim, ph);
@@ -618,7 +618,7 @@ impl Director {
     }
 
     /// Forgets the whole story (harness `story reset`).
-    pub fn reset(&mut self, sim: &mut Sim) {
+    pub fn reset(&mut self, sim: &mut Cued) {
         self.stop(sim);
         for (k, id, _) in std::mem::take(&mut self.leftovers) {
             clear(sim, k, id);
@@ -630,7 +630,7 @@ impl Director {
         sim.cue(Cue::StoryMoved);
     }
 
-    fn finish_scene(&mut self, sim: &mut Sim) {
+    fn finish_scene(&mut self, sim: &mut Cued) {
         let Some(run) = self.run.as_ref() else { return };
         let sc = &story().scenes[run.sc];
         let fx = sc.done.clone();
@@ -683,7 +683,7 @@ impl Director {
         }
     }
 
-    fn learn(&mut self, sim: &mut Sim, w: &str, level: u8) {
+    fn learn(&mut self, sim: &mut Cued, w: &str, level: u8) {
         if self.st.hear(w, level) {
             sim.cue(Cue::StoryMoved);
             if level == KNOWN {
@@ -693,7 +693,7 @@ impl Director {
     }
 
     /// A word he has just learnt is told him.
-    fn new_word(&self, sim: &mut Sim, w: &str) {
+    fn new_word(&self, sim: &mut Cued, w: &str) {
         if let Some(word) = story().word(w) {
             sim.cue(Cue::Show(Fx::Toast(format!("{}{}, {}", NEW_WORD, word.spelling.to_uppercase(), word.meaning.to_uppercase()))));
             sim.cue(Cue::Show(Fx::Sound { name: "discover", vol: 0.8 }));
@@ -702,7 +702,7 @@ impl Director {
 
     /// An effect: what it does to the story's state (`State::apply`, the rules) and, here, what
     /// it does besides to the world and the scene being played.
-    pub fn apply(&mut self, sim: &mut Sim, e: &Effect) {
+    pub fn apply(&mut self, sim: &mut Cued, e: &Effect) {
         let news = matches!(e, Effect::Learn(w) if !self.st.known(w));
         if self.st.apply(e, || sim.record.pages().len()) {
             self.apply_outside(sim, e, news);
@@ -712,7 +712,7 @@ impl Director {
 
     /// The part of an effect that is not the story's state (`news`: a word it taught was not
     /// known before).
-    fn apply_outside(&mut self, sim: &mut Sim, e: &Effect, news: bool) {
+    fn apply_outside(&mut self, sim: &mut Cued, e: &Effect, news: bool) {
         match e {
             // (the story's state alone: `State::apply` has done them, and does not send them here)
             Effect::Flag(_) | Effect::Unflag(_) | Effect::Unlock(_) | Effect::Standing(..) | Effect::Item(..) | Effect::Hear(_) | Effect::Gazette => {}
@@ -811,7 +811,7 @@ impl Director {
     }
 
     /// BOXING HOOK: the flames and smoke of whatever is burning.
-    fn burn(&mut self, sim: &mut Sim, dt: f32) {
+    fn burn(&mut self, sim: &mut Cued, dt: f32) {
         // a scene's camp fire and brazier are alight: small flames and pale smoke off them
         if let Some(run) = self.run.as_ref() {
             let tick = (self.time / 0.11).floor() != ((self.time - dt) / 0.11).floor();
@@ -898,7 +898,7 @@ impl Director {
     }
 
     /// Gives one back: stood where they are now, the director's again.
-    fn give_actor(&mut self, sim: &mut Sim, mut a: Actor) {
+    fn give_actor(&mut self, sim: &mut Cued, mut a: Actor) {
         if let Some(at) = sim.humans.iter().find(|h| h.id == a.id).map(|h| (h.x, h.z)) {
             sim.cue(Cue::Cast(a.id, CastCue::Mine));
             a.to = at;
@@ -914,7 +914,7 @@ impl Director {
     /// floor stays down a good while (whatever the scene says next is said over him), then gets
     /// up; and he, or one still on his feet, walks off from Ladjo the way that is clear, slowly,
     /// as a man who has had enough does. Not squared up to any more, and not facing up to him.
-    fn send_off(&mut self, sim: &mut Sim, a: Actor) {
+    fn send_off(&mut self, sim: &mut Cued, a: Actor) {
         let id = a.id;
         self.give_actor(sim, a);
         sim.cue(Cue::Fight(FightCue::Release(id)));
@@ -946,7 +946,7 @@ impl Director {
     }
 
     /// What a stage leaves behind when it is over (done, skipped or the scene stopped).
-    fn leave_phase(&mut self, sim: &mut Sim, ph: Phase) {
+    fn leave_phase(&mut self, sim: &mut Cued, ph: Phase) {
         match ph {
             // (an action left half done, by `story skip`: what it leaves is left)
             Phase::Act(mut a) => self.act_finish(sim, &mut a),
@@ -1095,7 +1095,7 @@ impl Director {
     // ------------------------------------------------------------------ the harness
 
     /// `story goto`: put the player (and what he is driving) at what the stage wants.
-    pub fn goto(&mut self, sim: &mut Sim) {
+    pub fn goto(&mut self, sim: &mut Cued) {
         if self.run.is_none() {
             // (no scene on: where `story want` points, in the week before the fair)
             if let Some((x, z)) = self.days.want_at {
@@ -1134,7 +1134,7 @@ impl Director {
     }
 
     /// `story skip`: the current stage is done (its effects apply; a cut scene plays out).
-    pub fn skip(&mut self, sim: &mut Sim) {
+    pub fn skip(&mut self, sim: &mut Cued) {
         if matches!(self.run.as_ref().map(|r| &r.phase), Some(Phase::Cut(_))) {
             self.skip_key = true;
             let dt = 0.0;
@@ -1167,7 +1167,7 @@ impl Director {
     }
 
     /// `story mount <vehicle>`: sit the player on one of the scene's vehicles.
-    pub fn mount(&mut self, sim: &mut Sim, id: &str) {
+    pub fn mount(&mut self, sim: &mut Cued, id: &str) {
         let Some(vid) = self.vehicle(id) else { return };
         let Some((x, z)) = sim.cars.iter().find(|c| c.id == vid).map(|c| (c.x, c.z)) else { return };
         let h = sim.player.heading;
@@ -1383,7 +1383,7 @@ pub(crate) fn look_of(who: &str) -> Option<crate::look::CastId> {
     }
 }
 
-fn teleport(sim: &mut Sim, x: f32, z: f32, h: f32) {
+fn teleport(sim: &mut Cued, x: f32, z: f32, h: f32) {
     sim.cue(Cue::Him(HimCue::Teleport { x, z, h }));
 }
 

@@ -209,7 +209,7 @@ impl Director {
     /// `keep` (a dev save loaded back mid-scene): the story as it stands is kept, as it was when
     /// that stage began, and only the world is set up again: the scene started and the stages
     /// before it played out, their effects on the story's state let go again.
-    pub fn jump(&mut self, sim: &mut Sim, id: &str, stage: Option<&str>, keep: bool) -> bool {
+    pub fn jump(&mut self, sim: &mut Cued, id: &str, stage: Option<&str>, keep: bool) -> bool {
         let Some(si) = story().scene_index(id) else {
             self.errors.push(format!("story jump: no scene {id}"));
             return false;
@@ -274,7 +274,7 @@ impl Director {
     }
 
     /// Plays the scene's stages out at once until stage `target` is next.
-    fn fast_forward(&mut self, sim: &mut Sim, target: usize) {
+    fn fast_forward(&mut self, sim: &mut Cued, target: usize) {
         for _ in 0..600 {
             let Some(run) = self.run.as_ref() else { break };
             if run.stage >= story().scenes[run.sc].stages.len() {
@@ -312,7 +312,7 @@ impl Director {
 
     /// The stage under way played out at once: a conversation to its end (the first answer to
     /// every question), Ladjo where it would leave him, then done as `story skip` does it.
-    fn pass_stage(&mut self, sim: &mut Sim) {
+    fn pass_stage(&mut self, sim: &mut Cued) {
         let Some(run) = self.run.as_ref() else { return };
         let st = &story().scenes[run.sc].stages[run.stage];
         if matches!(run.phase, Phase::Approach { .. }) {
@@ -350,7 +350,7 @@ impl Director {
     }
 
     /// A conversation under way (or the one over a ride) played to its end at once.
-    fn talk_out(&mut self, sim: &mut Sim) {
+    fn talk_out(&mut self, sim: &mut Cued) {
         let Some(run) = self.run.as_ref() else { return };
         let sc = &story().scenes[run.sc];
         let mut t = match &run.phase {
@@ -381,7 +381,7 @@ impl Director {
     }
 
     /// `story tp <mark>`: Ladjo on one of the scene's marks (out of anything he is in).
-    pub fn tp_mark(&mut self, sim: &mut Sim, mark: &str) {
+    pub fn tp_mark(&mut self, sim: &mut Cued, mark: &str) {
         match self.mark(mark) {
             Some((x, z, h)) => teleport(sim, x, z, h),
             None => self.errors.push(format!("story tp: no mark {mark} in the scene under way")),
@@ -484,13 +484,13 @@ mod tests {
         d.hour = 12.0;
         let s = story();
         for sc in s.scenes.iter().filter(|sc| !sc.barks) {
-            assert!(d.jump(&mut sim, &sc.id, None, false), "{}: {:?}", sc.id, d.errors);
+            assert!(d.jump(&mut sim.cued(), &sc.id, None, false), "{}: {:?}", sc.id, d.errors);
             assert!(d.needs_met(sc), "{}: needs not met by the jump: {:?} {:?}", sc.id, sc.needs.iter().map(|n| format!("{:?}", n.0)).collect::<Vec<_>>(), d.st.flags);
             assert_eq!(d.scene_id(), Some(sc.id.as_str()));
             assert_eq!(d.run.as_ref().unwrap().stage, 0, "{}", sc.id);
             let (path, _, _) = crate::story::gen::default_path(sc);
             for (k, st) in sc.stages.iter().enumerate() {
-                assert!(d.jump(&mut sim, &sc.id, Some(&st.id), false), "{} {}: {:?}", sc.id, st.id, d.errors);
+                assert!(d.jump(&mut sim.cued(), &sc.id, Some(&st.id), false), "{} {}: {:?}", sc.id, st.id, d.errors);
                 let run = d.run.as_ref().unwrap_or_else(|| panic!("{} {}: no scene under way", sc.id, st.id));
                 assert_eq!(run.sc, s.scene_index(&sc.id).unwrap());
                 // every stage on the scenario's way is reached (one it passes over, or one with
@@ -500,10 +500,10 @@ mod tests {
                     assert!(matches!(run.phase, Phase::Enter), "{} {}: begun already", sc.id, st.id);
                 }
                 // a frame on: it begins without trouble
-                d.update(&mut sim, 1.0 / 30.0);
+                d.update(&mut sim.cued(), 1.0 / 30.0);
                 assert!(d.errors.is_empty(), "{} {}: {:?}", sc.id, st.id, d.errors);
             }
-            d.update(&mut sim, 1.0 / 30.0);
+            d.update(&mut sim.cued(), 1.0 / 30.0);
             assert!(d.errors.is_empty(), "{}: {:?}", sc.id, d.errors);
         }
     }
@@ -518,7 +518,7 @@ mod tests {
         let sc = story().scene("04-the-old-man").unwrap();
         let (path, _, _) = crate::story::gen::default_path(sc);
         let k = path[path.len() / 2];
-        assert!(d.jump(&mut sim, &sc.id, Some(&sc.stages[k].id), false), "{:?}", d.errors);
+        assert!(d.jump(&mut sim.cued(), &sc.id, Some(&sc.stages[k].id), false), "{:?}", d.errors);
         let run = d.run.as_ref().unwrap();
         assert_eq!(run.stage, k);
         assert_eq!(run.n as usize, path.iter().position(|i| *i == k).unwrap(), "stages done");

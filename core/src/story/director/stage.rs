@@ -55,7 +55,7 @@ const TAKE_HOLD: f32 = 4.0;
 
 impl Director {
     /// One frame of the story, after the simulation has stepped.
-    pub fn update(&mut self, sim: &mut Sim, dt: f32) {
+    pub fn update(&mut self, sim: &mut Cued, dt: f32) {
         self.time += dt;
         self.veil = (self.veil - dt).max(0.0);
         // the flag `cob.gone` keeps the cob off his tether on The Green (as the gry job does),
@@ -154,7 +154,7 @@ impl Director {
     /// police and Mallone's lookouts are stood down, except in a stage built on them (`escape`);
     /// a cut scene or a conversation shields him (no hurt, no arrest, no hospital); and going
     /// down he is put back where the stage began. Outside a scene, nothing: the town as ever.
-    pub(super) fn hold(&self, sim: &mut Sim) {
+    pub(super) fn hold(&self, sim: &mut Cued) {
         // (the scene's three; what else is asked of the town is not the story's to change)
         let (stand_down, shield, retry) = match self.run.as_ref() {
             Some(run) => (!matches!(run.phase, Phase::Escape), self.control, run.retry),
@@ -179,7 +179,7 @@ impl Director {
     }
 
     /// Runs the current stage. Returns true when it ended (so the next can begin at once).
-    pub(super) fn step(&mut self, sim: &mut Sim, dt: f32) -> bool {
+    pub(super) fn step(&mut self, sim: &mut Cued, dt: f32) -> bool {
         let Some(run) = self.run.as_mut() else { return false };
         let sc = &story().scenes[run.sc];
         if run.stage >= sc.stages.len() {
@@ -272,7 +272,7 @@ impl Director {
     /// rather than failing "the motor is gone" every time it is retried. Not in front of him:
     /// while he can see the mark (or the wreck on it) it is `Err`, and the stage waits.
     /// (`Ok(None)`: the scene has no such vehicle, and any will do.)
-    pub(super) fn ready_vehicle(&mut self, sim: &mut Sim, id: &str) -> Result<Option<u32>, ()> {
+    pub(super) fn ready_vehicle(&mut self, sim: &mut Cued, id: &str) -> Result<Option<u32>, ()> {
         let Some(old) = self.vehicle(id) else { return Ok(None) };
         if sim.cars.iter().any(|c| c.id == old && !c.wreck && c.burn < 0.0 && !c.broken()) {
             return Ok(Some(old));
@@ -306,7 +306,7 @@ impl Director {
     /// (`enter`). Gone down, he has already been put there by `Sim::respawn` (the stage's retry
     /// point is the chase's spot) and the wake from black covers it: no second move, no second
     /// fade.
-    pub(super) fn chase_again(&mut self, sim: &mut Sim, from: (f32, f32, f32, Option<CarKind>)) {
+    pub(super) fn chase_again(&mut self, sim: &mut Cued, from: (f32, f32, f32, Option<CarKind>)) {
         sim.cue(Cue::Fight(FightCue::CallOff));
         sim.cue(Cue::Fight(FightCue::Disband));
         let (x, z, h) = chase_spot(from);
@@ -328,7 +328,7 @@ impl Director {
         }
     }
 
-    pub(super) fn story_job(&self, sim: &mut Sim, st: &StageDef, (x, z): (f32, f32), r: f32, mode: Mode, car: Option<u32>, dwell: f32) {
+    pub(super) fn story_job(&self, sim: &mut Cued, st: &StageDef, (x, z): (f32, f32), r: f32, mode: Mode, car: Option<u32>, dwell: f32) {
         let sc = &story().scenes[self.run.as_ref().unwrap().sc];
         let text = match (&st.verb, st.text.is_empty()) {
             (Verb::Talk { cast, .. }, true) => format!("Talk to {}", story().cast(cast).map_or(cast.as_str(), |k| k.name.as_str())),
@@ -338,7 +338,7 @@ impl Director {
     }
 
     /// Sets a stage going; returns its phase.
-    pub(super) fn enter(&mut self, sim: &mut Sim, st: &StageDef) -> Phase {
+    pub(super) fn enter(&mut self, sim: &mut Cued, st: &StageDef) -> Phase {
         let job = |kind: &str| Phase::Job { kind: kind.to_string(), retry: 0.0 };
         match &st.verb {
             Verb::Go { mark, r } => match self.mark(mark) {
@@ -435,7 +435,7 @@ impl Director {
     }
 
     /// Sets the cut scene `cut` going (`enter`).
-    fn enter_cut(&mut self, sim: &mut Sim, cut: &str) -> Phase {
+    fn enter_cut(&mut self, sim: &mut Cued, cut: &str) -> Phase {
         let sc = &story().scenes[self.run.as_ref().unwrap().sc];
         match sc.cuts.iter().position(|c| &c.id == cut) {
             Some(ci) => {
@@ -460,7 +460,7 @@ impl Director {
     }
 
     /// Sets a fight going with the scene's men `who` (each with his style) (`enter`).
-    fn enter_fight(&mut self, sim: &mut Sim, who: &[(String, String)]) -> Phase {
+    fn enter_fight(&mut self, sim: &mut Cued, who: &[(String, String)]) -> Phase {
         // BOXING HOOK: the scene's men are Mallone's and come at him (fight.rs runs them)
         let mut men = vec![];
         for (cast, style) in who {
@@ -478,7 +478,7 @@ impl Director {
 
     /// Sets a ride going as a passenger in `vehicle`, driven by `driver` to `mark`, with a
     /// `dialogue` on the way if there is one (`enter`).
-    fn enter_passenger(&mut self, sim: &mut Sim, vehicle: &str, driver: &str, mark: &str, dialogue: &Option<String>) -> Phase {
+    fn enter_passenger(&mut self, sim: &mut Cued, vehicle: &str, driver: &str, mark: &str, dialogue: &Option<String>) -> Phase {
         // (a townsperson, not the police, at the wheel)
         let look = story().cast(driver).map_or(crate::look::Look::Town(5), |k| match k.look {
             Look::Wears(l) if !matches!(l, crate::look::Look::Bobby(_) | crate::look::Look::Armed(_)) => l,
@@ -512,7 +512,7 @@ impl Director {
         }
     }
 
-    pub(super) fn talk(&mut self, sim: &mut Sim, st: &StageDef, control: bool) -> Phase {
+    pub(super) fn talk(&mut self, sim: &mut Cued, st: &StageDef, control: bool) -> Phase {
         let sc = &story().scenes[self.run.as_ref().unwrap().sc];
         let id = match &st.verb {
             Verb::Talk { dialogue, .. } | Verb::Say { dialogue } | Verb::Narrate { dialogue } => dialogue,
@@ -528,7 +528,7 @@ impl Director {
     }
 
     /// Moves a conversation on to its next line or choice that applies. Returns false at the end.
-    pub(super) fn talk_next(&mut self, sim: &mut Sim, sc: &Scene, t: &mut Talk, advance: bool) -> bool {
+    pub(super) fn talk_next(&mut self, sim: &mut Cued, sc: &Scene, t: &mut Talk, advance: bool) -> bool {
         let d = &sc.dialogues[t.dlg];
         if advance {
             t.item += 1;
@@ -565,7 +565,7 @@ impl Director {
     }
 
     /// One frame of a stage under way. Returns the phase and whether the stage is done.
-    pub(super) fn tick(&mut self, sim: &mut Sim, st: &StageDef, phase: Phase, dt: f32) -> (Phase, bool) {
+    pub(super) fn tick(&mut self, sim: &mut Cued, st: &StageDef, phase: Phase, dt: f32) -> (Phase, bool) {
         match phase {
             Phase::Job { kind, retry } => match self.tick_job(sim, st, kind, retry, dt) {
                 // there: and now what he does there, if the stage has him do something
@@ -624,7 +624,7 @@ impl Director {
 
     /// A stage waiting on a job (`Phase::Job`): he gets down at a stage done on foot; a job failed
     /// or dropped is set up again.
-    fn tick_job(&mut self, sim: &mut Sim, st: &StageDef, kind: String, mut retry: f32, dt: f32) -> (Phase, bool) {
+    fn tick_job(&mut self, sim: &mut Cued, st: &StageDef, kind: String, mut retry: f32, dt: f32) -> (Phase, bool) {
         // a stage done on foot (fetch, deliver), and he has pulled up at it on a trap or
         // in a motor: he gets down
         let foot = match &st.verb {
@@ -656,7 +656,7 @@ impl Director {
 
     /// Walking up to someone to talk (`Phase::Approach`): the marker follows them, and the talk
     /// begins when he is close (and down off whatever he came in).
-    fn tick_approach(&mut self, sim: &mut Sim, st: &StageDef, mut down: bool) -> (Phase, bool) {
+    fn tick_approach(&mut self, sim: &mut Cued, st: &StageDef, mut down: bool) -> (Phase, bool) {
         let Verb::Talk { cast, .. } = &st.verb else { return (Phase::Approach { down }, true) };
         let pos = self.actor_pos(sim, cast);
         // the marker follows them if they move
@@ -685,7 +685,7 @@ impl Director {
 
     /// A dialogue under way (`Phase::Talk`): a choice made, the next line on its time or on a key,
     /// the camera, and he turns to whom he is talking with.
-    fn tick_talk(&mut self, sim: &mut Sim, mut t: Talk, dt: f32) -> (Phase, bool) {
+    fn tick_talk(&mut self, sim: &mut Cued, mut t: Talk, dt: f32) -> (Phase, bool) {
         let sc = &story().scenes[self.run.as_ref().unwrap().sc];
         self.control = t.control;
         if let Some(ci) = t.choosing {
@@ -732,7 +732,7 @@ impl Director {
 
     /// A cut scene under way (`Phase::Cut`): skipped, or on along its timeline, and held at its end
     /// for a take still playing.
-    fn tick_cut(&mut self, sim: &mut Sim, mut c: Box<CutRun>, dt: f32) -> (Phase, bool) {
+    fn tick_cut(&mut self, sim: &mut Cued, mut c: Box<CutRun>, dt: f32) -> (Phase, bool) {
         let sc = &story().scenes[self.run.as_ref().unwrap().sc];
         self.control = true;
         let cut = &sc.cuts[c.cut];
@@ -766,7 +766,7 @@ impl Director {
 
     /// A fight with the scene's people (`Phase::Fight`): done when every one of them has had
     /// enough; if they left him on the floor they come again.
-    fn tick_fight(&mut self, sim: &mut Sim, men: Vec<Actor>, mut lost: f32, dt: f32) -> (Phase, bool) {
+    fn tick_fight(&mut self, sim: &mut Cued, men: Vec<Actor>, mut lost: f32, dt: f32) -> (Phase, bool) {
         // done when every one of them has had enough (on the floor for good, or run)
         let (px, pz) = (sim.player.x, sim.player.z);
         let state = |id: u32| sim.humans.iter().find(|h| h.id == id).map(|h| (sim.boxing.fighter(h.id).map_or((true, false), |f| (f.out, f.leave)), (h.x - px).hypot(h.z - pz)));
@@ -789,7 +789,7 @@ impl Director {
     }
 
     /// A fair fight (`Phase::Bout`): won, or lost and taken again when he has his breath back.
-    fn tick_bout(&mut self, sim: &mut Sim, st: &StageDef, man: Actor, mut lost: f32, dt: f32) -> (Phase, bool) {
+    fn tick_bout(&mut self, sim: &mut Cued, st: &StageDef, man: Actor, mut lost: f32, dt: f32) -> (Phase, bool) {
         let r = sim.boxing.result;
         let over = sim.boxing.bout.is_none();
         if r == "lost" && over {
@@ -809,7 +809,7 @@ impl Director {
 
     /// Mallone's motors after him (`Phase::Chase`): a lost chase is called off and set up again
     /// from where it began.
-    fn tick_chase(&mut self, sim: &mut Sim, st: &StageDef, mut retry: f32, from: (f32, f32, f32, Option<CarKind>), dt: f32) -> (Phase, bool) {
+    fn tick_chase(&mut self, sim: &mut Cued, st: &StageDef, mut retry: f32, from: (f32, f32, f32, Option<CarKind>), dt: f32) -> (Phase, bool) {
         let running = sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story);
         if !running {
             if sim.jobs.last == "done:story" {

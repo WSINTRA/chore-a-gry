@@ -19,10 +19,10 @@ pub use crate::roads::named as places;
 
 pub use director::Director;
 
-use crate::sim::{Cue, Sim};
+use crate::sim::{Cue, Cued, Sim};
 
 /// A harness command `story ...` (see harness/docs/story.md). Returns false when it is not one.
-pub fn command(d: &mut Director, sim: &mut Sim, args: &[&str]) -> bool {
+pub fn command(d: &mut Director, sim: &mut Cued, args: &[&str]) -> bool {
     let a = |i: usize| args.get(i).copied().unwrap_or("");
     match a(0) {
         "start" => {
@@ -130,7 +130,7 @@ impl crate::feature::Feature for Scenes {
 
     fn command(&mut self, cx: &mut crate::feature::Cx, _line: &str, args: &[&str]) {
         let (story, sim, _) = cx.director();
-        command(story, sim, args);
+        command(story, &mut sim.cued(), args);
     }
 
     fn snapshot_keys(&self) -> &'static [&'static str] {
@@ -344,7 +344,7 @@ cut look
     fn play(scene: &str, max_s: f32) -> (Director, crate::sim::Sim, Vec<String>) {
         let mut sim = crate::sim::Sim::new(20261);
         let mut d = Director::default();
-        assert!(d.start(&mut sim, scene, true), "{:?}", d.errors);
+        assert!(d.start(&mut sim.cued(), scene, true), "{:?}", d.errors);
         let dt = 1.0 / 30.0;
         let mut seen: Vec<String> = vec![];
         let mut t = 0.0;
@@ -363,14 +363,14 @@ cut look
                 "talk" => inp.use_pressed = (t * 2.0) as i32 % 2 == 0,
                 "job" | "approach" => {
                     if (t * 4.0) as i32 % 8 == 0 {
-                        d.goto(&mut sim);
+                        d.goto(&mut sim.cued());
                     }
                 }
                 _ => {}
             }
             d.input(&mut inp, pressed);
             sim.step(&inp, dt);
-            d.update(&mut sim, dt);
+            d.update(&mut sim.cued(), dt);
             // a gry job: on to the trap and home
             if sim.jobs.active.as_ref().is_some_and(|j| j.kind == crate::jobs::JobKind::Gry) && (t * 4.0) as i32 % 8 == 0 {
                 if sim.player.car.is_none() {

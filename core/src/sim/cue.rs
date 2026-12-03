@@ -18,10 +18,29 @@
 //! what the simulation already has (`Fx`, `CarKind`, `HKind`, a look, a job's kind).
 use super::*;
 
+/// The simulation as a director has it: read as `&Sim`, changed only by `cue`.
+pub struct Cued<'a> {
+    sim: &'a mut Sim,
+}
+
+impl std::ops::Deref for Cued<'_> {
+    type Target = Sim;
+    fn deref(&self) -> &Sim {
+        self.sim
+    }
+}
+
 impl Sim {
+    /// The simulation for a director: to read, and to cue.
+    pub fn cued(&mut self) -> Cued<'_> {
+        Cued { sim: self }
+    }
+}
+
+impl Cued<'_> {
     /// Asks this of the simulation, now. The reply is what the cue says it is (most have none).
     pub(crate) fn cue(&mut self, c: Cue<'_>) -> Reply {
-        apply(self, c)
+        apply(self.sim, c)
     }
 }
 

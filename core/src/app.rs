@@ -410,7 +410,7 @@ impl App {
         let mut story = crate::story::Director::new(&saved);
         story.autostart = saved.is_empty() && js::dbg(6) > 0.5;
         if let Some(id) = story.st.scene.clone() {
-            story.start(&mut sim, &id, true);
+            story.start(&mut sim.cued(), &id, true);
         }
         if js::dbg(0) > 0.5 {
             sim.player.x = js::dbg(1);
@@ -524,7 +524,7 @@ impl App {
             let take = self.story.speaking_take().unwrap_or_else(|| std::mem::take(&mut self.story.voice.0));
             let pos = if take.is_empty() { -1.0 } else { js::voice_pos(&take) };
             self.story.voice = (take, pos);
-            self.story.update(&mut self.sim, dt);
+            self.story.update(&mut self.sim.cued(), dt);
         }
         // the time of day moves on, unless the page is not in play (paused, a menu, loading),
         // the world is held, or the story holds it (`Director::holds_clock`); a scene's hour set

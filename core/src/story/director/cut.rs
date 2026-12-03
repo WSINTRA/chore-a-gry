@@ -54,7 +54,7 @@ const DOOR_SECS: f32 = 0.7;
 
 /// Puts the vehicles a timeline drives where they are at its time now, moving as they would be
 /// (their wheels turn with it), with Ladjo in his seat if he is aboard; and their doors.
-pub(super) fn cut_vehicles(sim: &mut Sim, c: &CutRun) {
+pub(super) fn cut_vehicles(sim: &mut Cued, c: &CutRun) {
     for d in &c.drives {
         let k = ((c.t - d.t0) / d.secs).clamp(0.0, 1.0);
         // how far along, and the speed as a share of the average: steady, or braking evenly
@@ -84,7 +84,7 @@ pub(super) fn fade_at(f: &(f32, f32, f32, f32), t: f32) -> f32 {
 impl Director {
     /// Plays a timeline on to time `to`: every event up to then happens (with its sound when
     /// `live`), and the people move.
-    pub(super) fn cut_advance(&mut self, sim: &mut Sim, sc: &Scene, c: &mut CutRun, to: f32, live: bool) {
+    pub(super) fn cut_advance(&mut self, sim: &mut Cued, sc: &Scene, c: &mut CutRun, to: f32, live: bool) {
         let cut = &sc.cuts[c.cut];
         let to = to.min(cut.end + 0.01);
         while c.next < cut.events.len() && cut.events[c.next].t <= to {
@@ -202,7 +202,7 @@ impl Director {
 
     /// An event of a timeline that is one of the cast's doing (`cut_advance`): where he goes,
     /// which way he faces and looks, his pose, gesture, expression and hands.
-    fn cast_event(&mut self, sim: &mut Sim, ev: &Ev) {
+    fn cast_event(&mut self, sim: &mut Cued, ev: &Ev) {
         match ev {
             Ev::Move { cast, mark, speed } => {
                 if let (Some((x, z, _)), Some(run)) = (self.mark(mark), self.run.as_mut()) {
@@ -263,7 +263,7 @@ impl Director {
     }
 
     /// `story seek <t>`: the cut scene from its beginning to `t`, then held there.
-    pub fn seek(&mut self, sim: &mut Sim, t: f32) {
+    pub fn seek(&mut self, sim: &mut Cued, t: f32) {
         if !matches!(self.run.as_ref().map(|r| &r.phase), Some(Phase::Cut(_))) {
             return;
         }
@@ -297,7 +297,7 @@ impl Director {
     }
 
     /// Moves the scene's people by `secs` in small steps (fast-forwarding a timeline).
-    pub(super) fn sim_actors(&mut self, sim: &mut Sim, secs: f32) {
+    pub(super) fn sim_actors(&mut self, sim: &mut Cued, secs: f32) {
         let mut left = secs;
         while left > 1e-4 {
             let d = left.min(1.0 / 30.0);
@@ -409,7 +409,7 @@ impl Director {
 
     /// Every frame: where each of the scene's people looks, their expression, their mouth if
     /// they are speaking, their hands. (How it is drawn: `face.rs`, `gesture.rs`.)
-    pub(super) fn perform(&mut self, sim: &mut Sim) {
+    pub(super) fn perform(&mut self, sim: &mut Cued) {
         let Some(run) = self.run.as_ref() else { return };
         let speak = self.speaking().filter(|(l, _)| l.speaker != "narrator");
         let speaker = speak.map(|(l, _)| l.speaker.as_str());
@@ -504,13 +504,13 @@ impl Director {
         }
     }
 
-    pub(super) fn fast_forward_actors(&mut self, sim: &mut Sim) {
+    pub(super) fn fast_forward_actors(&mut self, sim: &mut Cued) {
         self.sim_actors(sim, 30.0);
     }
 
     /// Walks each of the scene's people towards where they are wanted, and stands them as they
     /// should be once they are there.
-    pub(super) fn move_actors(&mut self, sim: &mut Sim, dt: f32) {
+    pub(super) fn move_actors(&mut self, sim: &mut Cued, dt: f32) {
         // nobody stands in a vehicle: a mark under one (a trap parked where they lean, the horse
         // itself) is a step clear of its side (up on a trap's box excepted)
         if let Some(run) = self.run.as_mut() {
@@ -579,7 +579,7 @@ impl Director {
 
     /// Somebody sat on a bale has one under them: if the scene put none there, one is put down
     /// now (while the camera is the scene's, or out of sight: it does not appear in front of him).
-    fn seat_bale(&mut self, sim: &mut Sim, (x, z): (f32, f32), heading: f32) {
+    fn seat_bale(&mut self, sim: &mut Cued, (x, z): (f32, f32), heading: f32) {
         if sim.props.iter().any(|p| p.kind == crate::world::PropKind::Bale && (p.x - x).hypot(p.z - z) < 0.8) {
             return;
         }

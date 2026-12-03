@@ -54,7 +54,7 @@ const LIT: &str = "lit:";
 
 impl Director {
     /// He has got where the stage wanted him: the action begins (`Phase::Act`).
-    pub(super) fn act_begin(&mut self, sim: &mut Sim, st: &StageDef) -> Option<Phase> {
+    pub(super) fn act_begin(&mut self, sim: &mut Cued, st: &StageDef) -> Option<Phase> {
         let (action, mark, _) = st.act.as_ref()?;
         let g = gesture_code(action);
         let (tx, tz, _) = self.mark(mark)?;
@@ -116,7 +116,7 @@ impl Director {
 
     /// One frame of an action: the last step, the turn, the gesture, what it leaves; skipped,
     /// all of it at once.
-    pub(super) fn tick_act(&mut self, sim: &mut Sim, mut a: Box<ActRun>, dt: f32) -> (Phase, bool) {
+    pub(super) fn tick_act(&mut self, sim: &mut Cued, mut a: Box<ActRun>, dt: f32) -> (Phase, bool) {
         self.control = true;
         if self.skip_key {
             self.act_finish(sim, &mut a);
@@ -205,7 +205,7 @@ impl Director {
 
     /// The moments of an action: the match struck and the fire catching, the bale off the
     /// ground and on it, and their sounds.
-    fn act_moments(&mut self, sim: &mut Sim, a: &mut ActRun, dt: f32) {
+    fn act_moments(&mut self, sim: &mut Cued, a: &mut ActRun, dt: f32) {
         let (t0, t) = (a.t - dt, a.t);
         let at = |m: f32| t0 < m && t >= m;
         match a.g {
@@ -233,7 +233,7 @@ impl Director {
 
     /// What the action leaves: the fire lit (and kept going), the bale in his arms, the bale on
     /// the ground (a tethered horse by it goes to it and eats).
-    fn act_leave(&mut self, sim: &mut Sim, a: &mut ActRun) {
+    fn act_leave(&mut self, sim: &mut Cued, a: &mut ActRun) {
         a.left = true;
         match a.g {
             KINDLE => {
@@ -271,7 +271,7 @@ impl Director {
 
     /// The action done, or skipped: whatever it leaves is left, he is where it left him and his
     /// gesture is his own again.
-    pub(super) fn act_finish(&mut self, sim: &mut Sim, a: &mut ActRun) {
+    pub(super) fn act_finish(&mut self, sim: &mut Cued, a: &mut ActRun) {
         if !a.left && matches!(a.g, KINDLE | LIFT | SETDOWN) {
             self.act_leave(sim, a);
         }
@@ -298,7 +298,7 @@ impl Director {
     }
 
     /// A stage with an action passed over (`story skip`): what it leaves is left all the same.
-    pub(super) fn act_skipped(&mut self, sim: &mut Sim, st: &StageDef) {
+    pub(super) fn act_skipped(&mut self, sim: &mut Cued, st: &StageDef) {
         if let Some(Phase::Act(mut a)) = self.act_begin(sim, st) {
             a.t = 0.0;
             self.act_finish(sim, &mut a);
@@ -335,7 +335,7 @@ impl Director {
     /// Every frame: the fires `kindle` lit, kept going wherever the story is (each a flag in the
     /// save, so they are alight again after a reload): small flames growing into a fire over
     /// the first seconds, wood smoke, the crackle of it near.
-    pub(super) fn kept_fires(&mut self, sim: &mut Sim, dt: f32) {
+    pub(super) fn kept_fires(&mut self, sim: &mut Cued, dt: f32) {
         // (each flag found where its scene's mark is, once)
         let flags: Vec<String> = self.st.flags.iter().filter(|f| f.starts_with(LIT)).cloned().collect();
         self.lit.retain(|f| flags.contains(&f.0));
@@ -457,22 +457,22 @@ mod tests {
     fn stage_with(action: &str) -> (Director, Sim, StageDef) {
         let mut sim = Sim::new(20281);
         let mut d = Director::default();
-        assert!(d.start(&mut sim, SCENE, true), "{:?}", d.errors);
-        d.update(&mut sim, DT);
+        assert!(d.start(&mut sim.cued(), SCENE, true), "{:?}", d.errors);
+        d.update(&mut sim.cued(), DT);
         let st = story().scene(SCENE).unwrap().stages.iter().find(|s| s.act.as_ref().is_some_and(|a| a.0 == action)).unwrap_or_else(|| panic!("no stage of {SCENE} has `act {action}`")).clone();
         let (x, z, _) = d.mark(&st.act.as_ref().unwrap().1).expect("the action's mark");
-        teleport(&mut sim, x + 1.6, z + 0.9, 0.3);
+        teleport(&mut sim.cued(), x + 1.6, z + 0.9, 0.3);
         (d, sim, st)
     }
 
     /// The action played from its beginning to its end, `each` frame looked at; as it ended,
     /// and how long it took.
     fn play(d: &mut Director, sim: &mut Sim, st: &StageDef, mut each: impl FnMut(&Director, &Sim, &ActRun)) -> (Box<ActRun>, f32) {
-        let Some(Phase::Act(mut a)) = d.act_begin(sim, st) else { panic!("{:?} does not begin", st.act) };
+        let Some(Phase::Act(mut a)) = d.act_begin(&mut sim.cued(), st) else { panic!("{:?} does not begin", st.act) };
         let len = once(a.g).expect("an action is a gesture played once");
         for f in 1..=((9.0 + len) / DT) as usize {
             d.time += DT;
-            let (ph, done) = d.tick_act(sim, a, DT);
+            let (ph, done) = d.tick_act(&mut sim.cued(), a, DT);
             let Phase::Act(b) = ph else { panic!("{:?} left its phase", st.act) };
             a = b;
             let p = &sim.player;
@@ -540,7 +540,7 @@ mod tests {
         sim.fx.clear();
         for _ in 0..60 {
             d.time += DT;
-            d.kept_fires(&mut sim, DT);
+            d.kept_fires(&mut sim.cued(), DT);
         }
         let hearth = |f: &Fx| matches!(f, Fx::Hearth { p, k } if (p.x - a.at.0).hypot(p.z - a.at.1) < 0.4 && (0.0..=1.0).contains(k));
         assert!(sim.fx.iter().any(hearth), "no flames at the hearth");
@@ -572,11 +572,11 @@ mod tests {
             // Space, on the way up to it
             let (mut d, mut sim, st) = stage_with(action);
             sim.player.carry = carrying;
-            let Some(Phase::Act(b)) = d.act_begin(&mut sim, &st) else { panic!() };
-            let (ph, _) = d.tick_act(&mut sim, b, DT);
+            let Some(Phase::Act(b)) = d.act_begin(&mut sim.cued(), &st) else { panic!() };
+            let (ph, _) = d.tick_act(&mut sim.cued(), b, DT);
             d.skip_key = true;
             let Phase::Act(b) = ph else { panic!() };
-            let (ph, done) = d.tick_act(&mut sim, b, DT);
+            let (ph, done) = d.tick_act(&mut sim.cued(), b, DT);
             let Phase::Act(b) = ph else { panic!() };
             assert!(done, "{action}: Space ends it");
             assert_eq!(left(&d, &sim, &b), played, "{action}, skipped with Space");
@@ -585,7 +585,7 @@ mod tests {
             // the stage passed over
             let (mut d, mut sim, st) = stage_with(action);
             sim.player.carry = carrying;
-            d.act_skipped(&mut sim, &st);
+            d.act_skipped(&mut sim.cued(), &st);
             assert_eq!(left(&d, &sim, &a), played, "{action}, its stage passed over");
         }
     }
@@ -601,7 +601,7 @@ mod tests {
         let (a, _) = play(&mut d, &mut sim, &st, |_, _, _| {});
         assert!(a.g == BED && d.bed.inside, "bed leaves him inside");
         st.act = Some(("rise".into(), mark, 0));
-        let Some(Phase::Act(b)) = d.act_begin(&mut sim, &st) else { panic!("rise does not begin") };
+        let Some(Phase::Act(b)) = d.act_begin(&mut sim.cued(), &st) else { panic!("rise does not begin") };
         assert!(b.g == RISE && b.t == 0.0 && !d.bed.inside && (sim.player.x, sim.player.z) == b.stand, "rise begins where he comes out, at once");
         let (b, took) = play(&mut d, &mut sim, &st, |_, _, _| {});
         assert!(!d.bed.inside && (took - once(RISE).unwrap()).abs() < 2.0 * DT, "rise is its gesture long: {took} s");
