@@ -1171,7 +1171,7 @@ impl Sim {
                             self.cars[ci].vx *= 0.96;
                             self.cars[ci].vz *= 0.96;
                             self.snd("thud", hx, hz, 1.0);
-                            self.hurt_human(hi, (relv - 3.0) * 7.0, by_player, vx * 0.9 + nx * 3.0, vz * 0.9 + nz * 3.0, crate::record::Harm::Motor);
+                            self.hurt_human(hi, (relv - 3.0) * 7.0, by_player, vx * 0.9 + nx * 3.0, vz * 0.9 + nz * 3.0, Harm::Motor);
                             self.knock_human(hi, 1.6 + relv * 0.08);
                         } else if relv <= 5.0 && self.humans[hi].kind == HKind::Ped && self.humans[hi].panic <= 0.0 && relv > 1.0 {
                             self.humans[hi].panic = 3.0;

@@ -233,7 +233,7 @@ impl Director {
         if keep {
             self.stop(sim);
         } else {
-            let b = before(si, sim.record().pages().len());
+            let b = before(si, crate::record::of(&**sim).pages().len());
             // (forgets the scene under way and the story with it; Ladjo himself again)
             self.reset(sim);
             self.st = b.st;

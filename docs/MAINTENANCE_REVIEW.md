@@ -1141,6 +1141,7 @@ parallel with the other ∥ tasks of its batch (separate files).
     | (b3) `driven` | 54 | 339 (26) | 717 (73) | **13** | 18 |
     | (c1) `fx`: `Sim::show` | 54 | 343 (27) | 616 (75) | 13 | 18 |
     | (c2a) `sim::Known`; `Cued` is its questions | 54 | 343 (27) | 616 (64) | 13 | 18 |
+    | (d1) `record` out of `Sim` | 53 | 345 (27) | 615 (64) | **12** | 17 |
 
     Score 6.9 → 7.2 at the last commit (dependencies and encapsulation; 7.1 before the docs that named `bus.rs` were mended). Fields: `systems` in; `force_trap`,
     `trap_seen`, `trap_max`, `trap_cam`, `trap_pops` out (`Pops::traps`; `force_trap` a
@@ -1257,6 +1258,22 @@ parallel with the other ∥ tasks of its batch (separate files).
       The tool does not count the trait's 26 methods among `Sim`'s 343.
       **Not done here**: the features (`fight.rs`, `gang.rs`, `stealth.rs` and the rest)
       still name `humans`, `cars` and `player`; those fields stay `pub(crate)`.
+  - **(d) the typed fields, as built**, smallest first, a commit each:
+    - **(d1) `record`** (1 field; written at 7 places in `sim/`, `fight.rs` and
+      `jobs/run.rs`, saved by `gang.rs`): the run record is `record.rs`'s own, kept with
+      the world (`sim::Parts`), and **`record` has left the knot (13 to 12)**. The
+      simulation says what happened and does not know who counts it: five more of
+      `sim::Event` (`Harmed`, `Nicked`, `Wrecked`, `Wanted`, `Paid`) at the same places the
+      field was written, heard by `record::hear` (third of `app::systems::HEARS`).
+      `Harm` (what hurt somebody) is the simulation's, where `hurt_human` takes it. Others
+      read it with `record::of(&dyn Known)` (the story's four places; `Known::record()` is
+      gone and `Known::parts()` is there for this), and only `record.rs` can write it.
+      **A feature can add to the save**: `sim::Kept` (`key`, `save`, `load`), listed in
+      `app::systems::KEPT` and written after the simulation's own (`Sim::kept_save`,
+      `kept_load`): `rr=` is the first, in the place in the line it had. (`finds` can
+      follow it there: `fd=`.) `Parts` stays for this kind of state, as the design said:
+      an event is heard from `&mut Sim` at any time, so what hears it is kept where
+      `&mut Sim` reaches.
   - **What is left**, in order:
     2. (c2-c4) `humans` (27 files), `cars` (39), `player` (59): the reads by question and
        the handles by id of the design above; `Cued` narrowed from "all of `Sim`" to that

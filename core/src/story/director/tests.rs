@@ -1865,7 +1865,7 @@ fn an_effect_changes_the_storys_state_by_one_set_of_rules() {
     for (e, _) in &fx {
         d.apply(&mut sim.cued(), e);
     }
-    let (mut want, pages) = (State::default(), sim.record.pages().len());
+    let (mut want, pages) = (State::default(), crate::record::of(&sim).pages().len());
     for (e, _) in &fx {
         want.apply(e, || pages);
     }

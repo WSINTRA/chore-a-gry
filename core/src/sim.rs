@@ -53,7 +53,7 @@ pub(crate) use rngs::Rngs;
 mod parts;
 /// The systems the simulation is handed to run.
 mod systems;
-pub(crate) use systems::{Event, Hear, Systems};
+pub(crate) use systems::{Event, Hear, Kept, Systems};
 /// POPS: what comes or goes near the camera in view (the harness's `pops`).
 pub(crate) mod pops;
 mod shown;
@@ -198,8 +198,6 @@ pub struct Sim {
     pub(crate) gang: crate::gang::Gang,
     /// PREJUDICE HOOK: stop and search, shopkeepers, the Gazette (`prejudice.rs`).
     pub(crate) prej: crate::prejudice::Prejudice,
-    /// RECORD HOOK: what he did with his summer, for the Gazette and Abraham (`record.rs`).
-    pub(crate) record: crate::record::RunRecord,
     /// The secrets he has found, one bit each (`clocks::FOUND_CLOCKS`); saved as `fd=`.
     pub(crate) finds: u32,
     /// What the features whose systems run inside the step keep with the world, each its
@@ -309,7 +307,6 @@ impl Sim {
             boxing: Default::default(),
             gang: Default::default(),
             prej: Default::default(),
-            record: Default::default(),
             finds: 0,
             parts: Default::default(),
             stealth: Default::default(),

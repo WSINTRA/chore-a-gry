@@ -158,11 +158,11 @@ fn the_record_is_saved_with_the_game() {
     assert_eq!(back.save(), s);
     // through the game's own save
     let mut sim = Sim::new(3);
-    sim.record = r.clone();
+    *mine(&mut sim) = r.clone();
     let saved = format!("v1;cash=5;{}", sim.extra_save());
     let mut other = Sim::new(3);
     other.extra_load(&saved);
-    assert_eq!(other.record.save(), s);
+    assert_eq!(of(&other).save(), s);
     assert_eq!(RunRecord::load("").pages(), RunRecord::default().pages());
     // a save from before a key was dropped (`nk`) loads, the key ignored
     let old = RunRecord::load("ch:2,nk:3,jb:1");
@@ -176,32 +176,32 @@ fn the_simulation_counts_what_he_does() {
     let id = s.humans[i].id;
     // hurt, hurt again (one man), then killed: one killed by the gun, nobody left counted as hurt
     s.hurt_human(i, 10.0, true, 0.0, 0.0, Harm::Motor);
-    assert_eq!((s.record.hurt[Harm::Motor as usize], s.record.killed_total()), (1, 0));
+    assert_eq!((of(&s).hurt[Harm::Motor as usize], of(&s).killed_total()), (1, 0));
     s.hurt_human(i, 10.0, true, 0.0, 0.0, Harm::Fists);
-    assert_eq!(s.record.hurt_total(), 1, "the same man twice is one man");
+    assert_eq!(of(&s).hurt_total(), 1, "the same man twice is one man");
     s.hurt_human(i, 500.0, true, 0.0, 0.0, Harm::Gun);
-    assert_eq!((s.record.hurt_total(), s.record.killed[Harm::Gun as usize]), (0, 1));
+    assert_eq!((of(&s).hurt_total(), of(&s).killed[Harm::Gun as usize]), (0, 1));
     assert_eq!(s.humans.iter().find(|h| h.id == id).map(|h| h.dead), Some(true));
     // somebody else's harm is not his
     if let Some(j) = s.humans.iter().position(|h| h.kind == HKind::Ped && !h.dead) {
         s.hurt_human(j, 10.0, false, 0.0, 0.0, Harm::Motor);
     }
-    assert_eq!(s.record.hurt_total() + s.record.killed_total(), 1);
+    assert_eq!(of(&s).hurt_total() + of(&s).killed_total(), 1);
     // the police after him: one chase however high it goes; nicked
     // (the shooting brought them already: begin again with no heat)
-    assert!(s.record.chases >= 1);
+    assert!(of(&s).chases >= 1);
     s.heat = Default::default();
-    s.record.chases = 0;
-    s.record.top_heat = 0;
+    mine(&mut s).chases = 0;
+    mine(&mut s).top_heat = 0;
     s.crime(1.0, 1);
     s.crime(200.0, 3);
-    assert_eq!(s.record.chases, 1, "one chase");
-    assert!(s.record.top_heat >= 3, "as high as it went: {}", s.record.top_heat);
+    assert_eq!(of(&s).chases, 1, "one chase");
+    assert!(of(&s).top_heat >= 3, "as high as it went: {}", of(&s).top_heat);
     s.end_run(true);
-    assert_eq!(s.record.arrests, 1);
+    assert_eq!(of(&s).arrests, 1);
     // honest work and the horses
-    s.record.job("chippy");
-    s.record.job("hay");
-    s.record.job("story");
-    assert_eq!((s.record.jobs, s.record.horses), (2, 1));
+    mine(&mut s).job("chippy");
+    mine(&mut s).job("hay");
+    mine(&mut s).job("story");
+    assert_eq!((of(&s).jobs, of(&s).horses), (2, 1));
 }

@@ -105,7 +105,7 @@ impl Director {
                     // RECORD HOOK: an answer is the line its page's template chose
                     let key = match &e.ev {
                         Ev::Line { key } => Some(key.as_str()),
-                        Ev::Answer { n } => sim.record().pages().get(n.wrapping_sub(1)).map(|p| p.answer),
+                        Ev::Answer { n } => crate::record::of(&**sim).pages().get(n.wrapping_sub(1)).map(|p| p.answer),
                         _ => None,
                     };
                     if let Some(l) = key.and_then(|key| sc.line_by_key(key)) {
@@ -144,7 +144,7 @@ impl Director {
                 Ev::Title { a, b, secs, paper } => c.title = Some((a.clone(), b.clone(), e.t + secs, *paper)),
                 // RECORD HOOK: the Gazette's page for this run
                 Ev::Gazette { n, secs } => {
-                    if let Some(p) = sim.record().pages().get(n.wrapping_sub(1)) {
+                    if let Some(p) = crate::record::of(&**sim).pages().get(n.wrapping_sub(1)) {
                         c.title = Some((p.headline.clone(), p.standfirst.clone(), e.t + secs, true));
                     }
                 }

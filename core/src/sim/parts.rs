@@ -22,7 +22,7 @@ use std::collections::HashMap;
 
 /// What the features keep with the world (`Sim::parts`).
 #[derive(Default)]
-pub(crate) struct Parts {
+pub struct Parts {
     of: HashMap<TypeId, Box<dyn Any>>,
     /// The types taken out (`lend`) and not yet put back.
     out: Vec<TypeId>,

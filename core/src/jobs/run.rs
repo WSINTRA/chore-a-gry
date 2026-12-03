@@ -308,8 +308,8 @@ impl Sim {
         let before = self.tier();
         self.player.cash += pay;
         self.jobs.paid(job.kind.key(), job.rep, pay + job.earned);
-        // RECORD HOOK: honest work done, and the horses' share of it
-        self.record.job(job.kind.key());
+        // (honest work done and paid: whoever keeps count is told)
+        self.tell(crate::sim::Event::Paid(job.kind.key()));
         notes.insert(0, format!("{} \u{b7} name +{}", job.kind.title(), job.rep));
         let after = self.tier();
         if after > before {

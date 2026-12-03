@@ -7,10 +7,10 @@
 //! for the use key a `fn(&mut Sim) -> Option<&'static str>` in a `PROMPTS` list; a new feature
 //! adds its lists to `STEPS` or `PROMPTS` below, at the end, and does not edit `Sim::step`.
 //! Phases run in order and, within one, the systems in the order of these lists.
-use crate::sim::{Hear, Phase, Prompt, Step, Systems};
+use crate::sim::{Hear, Kept, Phase, Prompt, Step, Systems};
 
 /// The whole game's systems.
-pub(crate) static ALL: Systems = Systems { steps: STEPS, prompts: PROMPTS, hears: HEARS, driver: crate::driven::cue };
+pub(crate) static ALL: Systems = Systems { steps: STEPS, prompts: PROMPTS, hears: HEARS, driver: crate::driven::cue, kept: KEPT };
 
 /// The systems of the simulation's step (`Sim::step`), each file's own list, in registration
 /// order. The step runs the phases in order (`sim::Phase::ALL`) and, within a phase, the systems
@@ -45,4 +45,8 @@ const PROMPTS: &[&[Prompt]] = &[
 
 /// Who is told what happens in the middle of a step (`sim::Event`, `Sim::tell`): each, at
 /// once, in this order. A new one goes at the end.
-const HEARS: &[Hear] = &[crate::ride::hear, crate::scramblers::hear];
+const HEARS: &[Hear] = &[crate::ride::hear, crate::scramblers::hear, crate::record::hear];
+
+/// What the features save with the game (`sim::Kept`, `Sim::kept_save`): each, in this
+/// order, after the simulation's own. A new one goes at the end.
+const KEPT: &[Kept] = &[crate::record::KEPT];

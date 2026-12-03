@@ -2134,8 +2134,8 @@ fn on_a_man(s: &mut Sim, i: usize, mut vf: Box<Fighter>, innocent: bool, hit: &L
             _ => s.crime(18.0, 2),
         }
         s.prej.mayhem += 1;
-        // RECORD HOOK: somebody who had done nothing to him, hurt with his fists
-        s.record.harm(id, kind != HKind::Ped, crate::record::Harm::Fists, false);
+        // (somebody who had done nothing to him, hurt with his fists: whoever keeps count is told)
+        s.tell(crate::sim::Event::Harmed { id, police: kind != HKind::Ped, how: crate::sim::Harm::Fists, dead: false });
         s.scare(px, pz, 9.0);
     }
     s.boxing.set_fighter(id, Some(vf));

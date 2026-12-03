@@ -7,24 +7,51 @@
 //! Abraham's answer is rueful, never a whitewash; what the paper gets wrong is the reason it
 //! gives (his people), and that is what he answers.
 //!
-//! The record is counted in the simulation (`RECORD HOOK`: people hurt and killed and by what,
-//! police chases, arrests, cars wrecked, jobs and horse jobs done) and copied from the story's
-//! flags (the fight on The Green, the fair, Mallone's van, the viaduct). It is saved with the
-//! game (`rr=` in `Sim::extra_save`). Satire on the paper, never on Ladjo's people: no slur is
+//! The record is counted from what the simulation says has happened (`hear`, of `sim::Event`:
+//! people hurt and killed and by what, police chases, arrests, cars wrecked, jobs and horse
+//! jobs done) and copied from the story's flags (the fight on The Green, the fair, Mallone's
+//! van, the viaduct). It is this file's own: the simulation keeps it with the world
+//! (`sim::Parts`) and has no field or method for it; anything else reads it with `of`. It is
+//! saved with the game (`KEPT`: `rr=` in the save). Satire on the paper, never on Ladjo's people: no slur is
 //! in any headline (the test reads them against `story/rules.txt`).
+use crate::sim::{Event, Harm, Kept, Known, Sim};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-/// What hurt somebody.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Harm {
-    Fists = 0,
-    /// Run down by a vehicle he was driving.
-    Motor = 1,
-    Gun = 2,
-    /// An explosion: a rocket, a car going up.
-    Blast = 3,
+/// The record of this run, to read (nothing has happened yet: an empty one).
+pub(crate) fn of(s: &dyn Known) -> &RunRecord {
+    static EMPTY: std::sync::OnceLock<RunRecord> = std::sync::OnceLock::new();
+    s.parts().get::<RunRecord>().unwrap_or_else(|| EMPTY.get_or_init(RunRecord::default))
 }
+
+/// The record of this run, to write: this file's, the feature's commands' and the tests'.
+pub(crate) fn mine(s: &mut Sim) -> &mut RunRecord {
+    s.parts.own()
+}
+
+/// What the simulation says has happened that the record counts (`app::systems::HEARS`).
+pub(crate) fn hear(s: &mut Sim, ev: &Event) {
+    match *ev {
+        Event::Harmed { id, police, how, dead } => mine(s).harm(id, police, how, dead),
+        Event::Nicked => {
+            let r = mine(s);
+            r.arrests += 1;
+            r.dirty = true;
+        }
+        Event::Wrecked { cop } => {
+            let r = mine(s);
+            r.wrecks += 1;
+            r.cop_wrecks += cop as u32;
+            r.dirty = true;
+        }
+        Event::Wanted { from, to } => mine(s).heat(from, to),
+        Event::Paid(key) => mine(s).job(key),
+        _ => {}
+    }
+}
+
+/// The record in a save (`app::systems::KEPT`).
+pub(crate) const KEPT: Kept = Kept { key: "rr", save: |s| Some(of(s).save()), load: |s, v| *mine(s) = RunRecord::load(v) };
 
 /// The most front pages the Gazette prints for a run, and the fewest.
 pub const MAX_PAGES: usize = 6;
@@ -415,7 +442,7 @@ impl crate::feature::Feature for Record {
 
     /// `record reset`, `record demo peaceful|mixed|chaotic`, `record set <key> <n>`.
     fn command(&mut self, cx: &mut crate::feature::Cx, _line: &str, args: &[&str]) {
-        let r = &mut cx.sim.record;
+        let r = mine(cx.sim);
         match args {
             ["reset"] => *r = RunRecord { dirty: true, ..Default::default() },
             ["demo", kind] => {
@@ -435,10 +462,10 @@ impl crate::feature::Feature for Record {
     }
 
     fn snapshot(&self, sim: &crate::sim::Sim, _story: &dyn crate::feature::StoryView) -> String {
-        let pages = sim.record.pages();
+        let pages = of(sim).pages();
         format!(
             ",\"record\":{},\"gazette_n\":{},\"gazette_pages\":{},\"gazette_answers\":{}",
-            crate::json::string(&sim.record.save()),
+            crate::json::string(&of(sim).save()),
             pages.len(),
             crate::json::string(&pages.iter().map(|p| p.headline.as_str()).collect::<Vec<_>>().join(" / ")),
             crate::json::string(&pages.iter().map(|p| p.answer).collect::<Vec<_>>().join(" ")),
@@ -450,7 +477,8 @@ impl crate::feature::Feature for Record {
     /// something changed.
     fn after_story(&mut self, cx: &mut crate::feature::Cx) {
         let (st, sim) = cx.split();
-        let r = &mut sim.record;
+        let (losses, searches) = (sim.boxing.losses, sim.prej.searches);
+        let r = mine(sim);
         let on = |f: &str| st.flag(f);
         let was = (r.green, r.fair, r.van, r.viaduct);
         r.green |= on("crossing.fought");
@@ -458,9 +486,9 @@ impl crate::feature::Feature for Record {
         r.van |= on("warehouse.out");
         r.viaduct |= on("mallone.beaten");
         if !r.fair {
-            r.fair_lost = r.fair_lost.max(sim.boxing.losses);
+            r.fair_lost = r.fair_lost.max(losses);
         }
-        r.searches = r.searches.max(sim.prej.searches);
+        r.searches = r.searches.max(searches);
         if was != (r.green, r.fair, r.van, r.viaduct) {
             r.dirty = true;
         }

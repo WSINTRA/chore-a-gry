@@ -96,6 +96,11 @@ pub trait Known {
     /// The same of the road from one junction to the next, as the traffic names them.
     fn closed_between_to(&self, a: i32, b: i32, trap: bool) -> bool;
 
+    // ---- what the features keep with the world
+    /// The features' own things (`sim::Parts`): each read by its own file, which alone can
+    /// name its type, and asked there (`record::of`).
+    fn parts(&self) -> &parts::Parts;
+
     // ---- what the features still keep in the simulation: read whole, and each goes from
     // here when its feature's state leaves `Sim` (M34)
     /// The job he is on.
@@ -110,8 +115,6 @@ pub trait Known {
     fn police_broke_it_up(&self) -> bool;
     /// Mallone's organisation.
     fn gang(&self) -> &crate::gang::Gang;
-    /// What he did with his summer.
-    fn record(&self) -> &crate::record::RunRecord;
     /// The horses on the greens and in the pastures.
     fn horses(&self) -> &[crate::animals::Horse];
 }
@@ -176,6 +179,10 @@ impl Known for Sim {
         Sim::closed_between_to(self, a, b, trap)
     }
 
+    fn parts(&self) -> &parts::Parts {
+        &self.parts
+    }
+
     fn job(&self) -> Option<&crate::jobs::Job> {
         self.jobs.active.as_ref()
     }
@@ -193,9 +200,6 @@ impl Known for Sim {
     }
     fn gang(&self) -> &crate::gang::Gang {
         &self.gang
-    }
-    fn record(&self) -> &crate::record::RunRecord {
-        &self.record
     }
     fn horses(&self) -> &[crate::animals::Horse] {
         &self.horses

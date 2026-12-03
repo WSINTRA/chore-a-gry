@@ -704,7 +704,7 @@ impl Director {
     /// it does besides to the world and the scene being played.
     pub fn apply(&mut self, sim: &mut Cued, e: &Effect) {
         let news = matches!(e, Effect::Learn(w) if !self.st.known(w));
-        if self.st.apply(e, || sim.record().pages().len()) {
+        if self.st.apply(e, || crate::record::of(&**sim).pages().len()) {
             self.apply_outside(sim, e, news);
         }
         sim.cue(Cue::StoryMoved);
