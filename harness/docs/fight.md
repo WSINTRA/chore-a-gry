@@ -10,7 +10,7 @@
 | `box venue [name]` / `box bout [style] [name]` | stand in the ring of a fair-fight venue (the Fair Field, `behind <pub>`; the nearest without a name) / and start the fight on the bill there (or with a style) |
 | `box auto on\|off` / `box edge <f>` | the player fights by himself (walks in, jab, cross, hook, body, guard up for what he sees coming) / what his punches are worth, as a factor |
 | `box lock` / `box ko [back\|front\|left\|right]` / `box gun 0\|1` / `box wind <f>` / `box daze <f>` / `box foe wind\|daze\|guard <f>` | square up to the nearest / put the man he is squared up to on the floor (the way a blow would: back off a straight punch, front off a body shot, to his left or right off a hook) / give or take a gun / set his own or his man's wind, head (0 clear .. 1 down) or guard |
-| `box foe near [s]` / `box foe block [s]` / `box foe up [s]` | (for looking at the moves) the man he is squared up to stood a step in front of him, facing him, throwing nothing and reading nothing for `s` seconds / holding his guard up for `s` seconds / getting up off the floor in `s` seconds |
+| `box foe near [s] [d]` / `box foe block [s]` / `box foe up [s]` | (for looking at the moves) the man he is squared up to stood a step in front of him, facing him, throwing nothing and reading nothing for `s` seconds (his feet are his own: he comes to his own distance); with a distance `d`, stood `d` metres off (middle to middle) and held there for the `s` seconds, turning to face him and no more / holding his guard up for `s` seconds / getting up off the floor in `s` seconds |
 | `box ped [look]` | a passer-by (`ped`'s looks) a step in front of him, facing him, and him squared up to them: somebody who was never in it, to be hit |
 
 ## Snapshot fields

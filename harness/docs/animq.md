@@ -50,6 +50,9 @@ category is the mean of its checks there; a headline score is the mean over the 
 | Transition shape | a move, not a lerp | per transition: `start_kick` (1: sets off at full speed), `peak_at` (where its speed peaks: 0.5 a bell, 0 a spring), `shaped` (anticipation, overshoot and settle, or an arc off the straight line), `curve` |
 | Pose validity | a body could do it | `limit_frames_pct`, `limit_worst_deg` and its joint, `intersect_max_cm` (a forearm in the trunk or head, shins or feet through each other), `head_yaw_max_deg`, `hand_off_cm` (the furthest a wrist is from where posing meant the hand to be, while it means it altogether: on the reins, the bars, a handle, the gun at the aim), `prop_gap_cm` (the furthest a wrist is from the thing in the hand as that is drawn: the reins); also `arm_locked_pct` (an arm at full stretch: a hand target out of reach), `hands_meant_pct`, `hands_holding_pct` (how much of the time a hand had a goal, held something) |
 | Camera framing | the follow camera keeps him in the picture | `off_screen_pct`, `out_of_centre_pct`, `height_min`, `screen_x`, `screen_y`, `cam_dist_m`, `occluded_pct` (the share of frames with something solid of the world between the camera and his chest: reported, no band) |
+| Punches | at a punch's moment the fist is on the man it hit | `measures.punches`, one a punch thrown by him or by a man near him: `who` (0: him), `at`, `move`, `mark` (the mark it was thrown after), `landed` (1 it counted, 2 on a guard, 0 neither), `d_m` (their middles apart at its moment), `fist_gap_cm` (from the fist as drawn, a ball of 4.5 cm about the palm's middle, to his surface: his head a ball about the point the probe gives, his trunk a rod from hips to the top of the back; under 0 the fist is inside him), `fist_gap_min_cm` (the least over that frame and the six after). Checks only in a movement of his punches (`spar-range`): `<mark>: counted`, `<mark>: fist_gap_cm` (in Pose validity) |
+| Follows | a punch pressed while he could not throw it (`spar-follow`: a cross as a jab comes back, a jab as a slip ends) | `measures.follows.<name>`: `thrown` (1 or 0), `pressed_before_free` (frames), `latency_s` (from the first frame he was free to the punch in flight); checks `<name>: thrown`, `<name>: latency_s` (in Responsiveness) |
+| Squared up | his feet while he moves about a man he is squared up to | `measures.squared.<part>`: the foot contact measures over each part (`in and out`, `round to his left`, ... and the same behind a guard); checks `<part>: slide_cm_per_step`, `<part>: slide_pct` against a steady gait's bands; `measures.feet` has the worst of the parts |
 | Others | the same checks on people near him, drivers, horses in the shafts | per person: the foot and gait checks walking, limits and intersections; per driver also `hand_off_cm`, `prop_gap_cm`; `hoof_slide_cm_per_step`, `hoof_sink_cm`; loose horses and dogs near him, for the record (`measures.others.animals`: the same two of their feet, no check) |
 
 A foot is down when its sole is within 3 cm of the surface and it is not swinging through
@@ -68,7 +71,11 @@ measure; a door's handle, the bars and a wheel are what the hand's goal is worke
 through dropped frames, ragged frame times and 30 frames a second, turns on the spot and at a
 run, jumps), `stance` (crouch, crouch-walk, run from a crouch, rolls, sit), `hands` (draw, aim,
 holster, strafe, a gesture), `story` (the actions `examine peer kindle lift setdown bed rise`),
-`combat` (guard, jab, cross, slip, hit, knock-downs), `vehicles` (car, trap, riding along),
+`combat` (guard, jab, cross, slip, hit, knock-downs; then, each a fresh fight with a man held
+where he is put, `spar-footwork`: squared up, in, out and round him each way, and again behind
+a guard; `spar-range`: a jab, a cross, a hook and a body shot each from the near edge, the
+middle and the far edge of its reach; `spar-follow`: presses made 6 frames before he is free),
+`vehicles` (car, trap, riding along),
 `bike` (the three mounts, riding), `bed` (bedtime at the varder), `camera` (a run along a
 building's wall, the camera behind him and then looking across at the wall; a run down a slope)
 and `others` (townspeople, a trap going by). Each batch runs on a fresh page. A movement's script is played inside the page on
@@ -95,7 +102,10 @@ failed.
 `animq/baselines/93a66e1.json` is the build before the animation merges of 2026-11-27 (blend
 facility, bedtime), `0cf9068.json` the build with them (kept as the warning: the same overall
 score, the figure drawn up to 17.8 m from where he was), `main.json` main after the feel fix
-(463b768); each is that build with the probe added. `reference.json` is the run new runs are
+(463b768); each is that build with the probe added. `fight.json` is the fights' own (task F1 of `harness/tasks/fight.md`):
+the `combat` batch on the build that first had the punches' probe and the two `spar` movements,
+nothing in play changed; the fight tasks compare with it (`--against animq/baselines/fight.json`).
+`reference.json` is the run new runs are
 compared with by default (`--against`): main of 2026-12-03 (`ea1aaf22`), the first taken with
 the page's frames held between movements (two whole runs of that build, the same in every
 number); when a task lands, the main of that day. To take one: `node anim-quality.mjs --name x
@@ -122,7 +132,13 @@ four: id, x y z heading speed phase, 1 dead + 2 ragdoll + 4 aiming, the figure),
 near him: the vehicle's id, x, z, speed, the figure), `h` (horses in the shafts: the trap's id,
 x, z, speed, each hoof's sole and the ground under it), `a` (loose horses and dogs near him:
 1 a loose horse, 2 a coursing dog, 3 a stray, 4 a guard dog; its id, where its root is drawn
-(x, z), each foot's sole and the ground drawn under it). A figure's numbers end with its hands
+(x, z), each foot's sole and the ground drawn under it), `f` (the punches in flight, his and
+those of the men near him who are after him: who throws it (0: him, else the man's id), whom at
+(0: him, a man's id, -1 nobody), which (1 jab, 2 cross, 3 hook, 4 body, 5 shove), how far to its
+moment (1 at it and after), 1 on the frame its moment came (and while the picture is held on
+it), what became of it (0 nothing yet, missed or slipped; 1 it landed; 2 on a guard), then the
+point it is thrown at in the world, the middle of the other man's head or his lower ribs as he
+is drawn, and how far his surface is from that point). A figure's numbers end with its hands
 (`goal_l goal_r goal_w held_l held_r held`): where posing meant each to be and how strongly,
 where the thing each holds is drawn and whether it holds one. Read only: the probe is given the
 scene after all the posing.

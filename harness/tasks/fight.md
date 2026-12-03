@@ -61,12 +61,29 @@ the knot):
 | `be-hit` | `head_yaw_max_deg` 119.9; `limit_worst_deg` 34.9 (neck); `snaps` 3 (task AN18 in `animation.md`) |
 | `npc-knockdown` | `intersect_max_cm` 6.7 (feet crossed); `snaps` 5 |
 | a punch (AN5's note) | `hand_off_cm` 23 |
-| every combat movement | foot slide not measured (`feet` has `penetration_cm` only); fist to target not measured |
+| every combat movement | foot slide not measured (`feet` has `penetration_cm` only); fist to target not measured (until F1: the rows below) |
+| `spar-range` `fist_gap_cm` at a punch's moment (F1, `animq/baselines/fight.json`; near edge 0.79 m / middle / far edge of its reach, middle to middle) | jab 10.8 / 11.7 / 29.2; cross 13.7 / 13.3 / 36.9; hook 9.4 / 18.5 / 30.0; body -12.7 (inside him) / 1.8 / 20.2. All twelve count. `hand_off_cm` 23.5, `snaps` 27, `intersect_max_cm` 0.9 |
+| `spar-footwork` squared up, `slide_cm_per_step` / `slide_pct` (F1) | in and out 23.6 / 66; round to his left 108 / 107; to his right 110 / 108; behind a guard: in and out 41.6 / 67; left 113 / 115; right 115 / 118 (a steady gait's band: at most 2 cm, 5%) |
+| `spar-follow` (F1, for F3) | a cross pressed 8 frames before a jab's hand is back: thrown, `latency_s` 0.033 from the first free frame; a jab pressed 6 frames before a slip is over: not thrown |
+| scenarios (F1) | `boxing` 15/15, `fair-fight` 11/11 (`box auto`, `box edge 2.5`: `won` 15.8 s of the game's clock after the `round` state, 4 landed, 0 taken), `fight-feel` 17/17, `smoke` 8/8 |
 | code | jab lands at 9 frames, cross 16, hook 18 (× pace 0.92 to 1.28); reach 1.14 to 1.38 m middle to middle; hit pause 2 / 3 / 4 frames; slip safe 0.04 to 0.36 s of 0.44 |
 
 ## The tasks
 
-- [ ] **F1 A baseline for fights, and two measures the harness lacks.** Nothing in the game
+- [x] **F1 A baseline for fights, and two measures the harness lacks.** Done 2026-12-03. The
+  probe's `f` (a punch in flight: who, whom at, which, how far to its moment, the frame it lands,
+  what became of it, the point thrown at as drawn and how far his surface is from it);
+  `measure.mjs` `punches` (`fist_gap_cm`), `analyse.mjs` `squared` (a steady gait's foot checks
+  over each part of the footwork) and `follows`; `combat` gains `spar-footwork`, `spar-range` and
+  (for F3, a movement of its own so that the four old ones stay as the reference has them, not
+  an addition to `guard-punch`) `spar-follow`, last in the batch. `box foe near <s> <d>` puts him
+  `d` off and holds him there (`Fighter::held`, the harness's alone: `near` without a distance
+  never held him still, he walked to his own range, so two lines of `fighter_update` read it).
+  Measured: the four old movements exactly as `reference.json` (92 / 87 / 93 / 93, no check
+  moved); two runs of the batch the same in every measure; the numbers are in the table above
+  (far edge 20 to 37 cm short, as expected; a body shot from toe to toe 12.7 cm inside him;
+  squared up, the feet slide all the way: over 100 cm a step round him). No golden moved.
+  As it was written: Nothing in the game
   changes. (a) The probe (`core/src/render/animq.rs`) gives, for the player and for the fighters
   near him, the punch in flight, whether this is the frame it lands and what became of it, and
   the point it was thrown at (the other man's head or ribs as drawn). `harness/animq/measure.mjs`

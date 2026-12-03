@@ -300,6 +300,9 @@ pub struct Fighter {
     pub(crate) placed: bool,
     /// On the floor last step (so that getting up is noticed).
     pub(crate) was_down: bool,
+    /// The harness has him stand where it put him for this long, seconds (`box foe near <s>
+    /// <d>`): no footwork, nothing thrown.
+    pub(crate) held: f32,
 }
 
 impl Fighter {
@@ -366,6 +369,7 @@ impl Fighter {
             turn_cd: 0.0,
             placed: false,
             was_down: false,
+            held: 0.0,
         }
     }
 

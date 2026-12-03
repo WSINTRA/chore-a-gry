@@ -619,6 +619,61 @@ export function hands(D, a = 0, b = D.n) {
   }
 }
 
+// ---------------------------------------------------------------- punches
+
+/// The probe's numbers for the moves (`aq.f`), and a fist's radius about the middle of the
+/// palm (metres at full size): the wrist the probe gives is the palm's middle.
+export const MOVES = [null, 'jab', 'cross', 'hook', 'body', 'shove']
+export const FIST_R = 0.045
+
+// The punches thrown in the harness's frames (`aq.f`, the probe's records of a punch in
+// flight): each `{ who (0 the player, else a man's id), at, move, from (the frame it was first
+// seen), land (the frame of its moment, null if it never came), landed (0 it reached nobody or
+// was slipped, 1 it counted, 2 on a guard), d_m (the two men's middles apart at its moment),
+// fist_gap_cm (at its moment, from the fist as drawn to the surface of the man it was thrown
+// at: his head as a ball about the point the probe gives, his trunk as a rod from his hips to
+// the top of his back; under 0 the fist is inside him), fist_gap_min_cm (the least over that
+// frame and the six after: the picture held, the fist following through) }`. The lead hand
+// throws the jab and the hook, the rear the cross and the body shot; a shove is the nearer.
+export function punches(frames) {
+  const out = [], open = new Map()
+  let layout = null
+  for (const f of frames) {
+    const list = f.aq?.f
+    if (!list) continue
+    layout ??= parseLayout(f.aq.layout)
+    const figure = (who) => {
+      if (who === 0) return f.aq.p ? { sim: [f.aq.p[0], f.aq.p[2]], ...decodeFigure(layout, f.aq.p, 7) } : null
+      const n = (f.aq.n ?? []).find((n) => n[0] === who)
+      return n ? { sim: [n[1], n[3]], ...decodeFigure(layout, n, 8) } : null
+    }
+    const seen = new Set()
+    for (const [who, at, mv, u, lands, landed, x, y, z, r] of list) {
+      seen.add(who)
+      let p = open.get(who)
+      if (!p || p.mv !== mv || u < p.u) { p = { who, at, mv, move: MOVES[mv] ?? String(mv), from: f.i, to: f.i, land: null, landed: 0, d_m: null, fist_gap_cm: null, fist_gap_min_cm: null }; open.set(who, p); out.push(p) }
+      p.u = u; p.to = f.i
+      const A = figure(who), V = at >= 0 ? figure(at) : null
+      if (!A || at < 0) continue
+      const fist = (s) => A.P[`wrist_${s}`]
+      // the surface: his head about the point given, or his trunk (a punch to the body)
+      const gap = (s) => {
+        const body = mv >= 4 && V ? ptSeg(fist(s), V.P.pelvis, V.P.chest) : len(sub(fist(s), [x, y, z]))
+        return (body - r - FIST_R * A.scale) * 100
+      }
+      const now = mv === 5 ? Math.min(gap('l'), gap('r')) : gap(mv === 1 || mv === 3 ? 'l' : 'r')
+      if (lands > 0.5 && p.land === null) {
+        p.land = f.i; p.landed = landed; p.fist_gap_cm = round(now, 1)
+        if (V) p.d_m = round(Math.hypot(A.sim[0] - V.sim[0], A.sim[1] - V.sim[1]), 3)
+      }
+      if (p.land !== null && f.i - p.land <= 6) p.fist_gap_min_cm = round(Math.min(p.fist_gap_min_cm ?? Infinity, now), 1)
+    }
+    for (const who of [...open.keys()]) if (!seen.has(who)) open.delete(who)
+  }
+  for (const p of out) { delete p.u; delete p.mv }
+  return out
+}
+
 // ---------------------------------------------------------------- the camera
 
 // A world point on the screen of a camera at `pos` looking at `target` with the vertical field

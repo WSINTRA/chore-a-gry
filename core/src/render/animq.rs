@@ -109,6 +109,61 @@ fn figure(scene: &Scene, g: &HumanGfx, o: &mut String) {
     put(o, &[h.held[0].is_some() as u8 as f32, h.held[1].is_some() as u8 as f32]);
 }
 
+/// A man's head as a ball, for how near a fist came to it: its middle in the head's own frame
+/// (the neck's joint at the origin) and its radius, metres at full size; and his trunk as a
+/// rod from the hips to the top of the back, this thick, with his lower ribs this far up it.
+const HEAD_MID: (f32, f32, f32) = (0.0, 0.12, 0.012);
+const HEAD_R: f32 = 0.105;
+const TRUNK_R: f32 = 0.12;
+const RIBS_UP: f32 = 0.55;
+
+/// Where a punch at this figure is thrown, as he is drawn, in the world: the middle of his
+/// head (`high`) or his lower ribs on the line of his back, and how far from that point his
+/// surface is (at his own size).
+fn aim_at(scene: &Scene, g: &HumanGfx, high: bool) -> (V3, f32) {
+    let size = scene.get(g.root).map_or(1.0, |r| r.scale.x);
+    if high {
+        let p = match g.head {
+            Some(h) => people::world_point(scene, h, g.root, v3(HEAD_MID.0, HEAD_MID.1, HEAD_MID.2)),
+            None => people::world_point(scene, g.body, g.root, v3(NECK.0 + HEAD_MID.0, NECK.1 + HEAD_MID.1, NECK.2 + HEAD_MID.2)),
+        };
+        return (p, HEAD_R * size);
+    }
+    let hips = people::world_point(scene, g.body, g.root, v3(0.0, HIP_Y, 0.0));
+    let top = match g.trunk.as_ref() {
+        Some(t) => people::world_point(scene, t.back[3], g.root, V3::zeros()),
+        None => people::world_point(scene, g.body, g.root, v3(0.0, SHOULDER_Y, 0.0)),
+    };
+    (hips + (top - hips) * RIBS_UP, TRUNK_R * size)
+}
+
+/// One punch in flight (`aq.f`): who throws it (0 the player, else the man's id), whom at (0
+/// the player, a man's id, -1 nobody), which (1 jab, 2 cross, 3 hook, 4 body, 5 shove), how far
+/// to its moment (1 at it and after), 1 on the frame its moment came, what became of it
+/// (`Fighter::landed`: 0 nothing yet, or it missed or was slipped; 1 it landed; 2 on a guard),
+/// then the point it is thrown at in the world and how far that man's surface is from the
+/// point (`aim_at`; zeros when at nobody).
+fn punch(o: &mut String, who: u32, at: Option<(u32, (V3, f32))>, f: &crate::boxing::Fighter) {
+    use crate::boxing::Move;
+    let Some(mv) = f.mv else { return };
+    let sp = mv.spec();
+    let which = match mv {
+        Move::Jab => 1,
+        Move::Cross => 2,
+        Move::Hook => 3,
+        Move::Body => 4,
+        Move::Shove => 5,
+    };
+    // (its moment came in the step just made: the punch's clock has gone no further past it
+    // than one step takes it, at the harness's 1/60 s)
+    let lands = f.mv_done && (f.mv_t - sp.hit) * f.mv_slow < 1.0 / 60.0 + 1e-4;
+    let _ = write!(o, "[{},{},", who, at.map_or(-1, |a| a.0 as i64));
+    let (p, r) = at.map_or((V3::zeros(), 0.0), |a| a.1);
+    put(o, &[which as f32, (f.mv_t / sp.hit).min(1.0), lands as u8 as f32, f.landed as f32, p.x, p.y, p.z, r]);
+    o.pop();
+    o.push_str("],");
+}
+
 /// One animal's numbers: its kind (1 a loose horse, 2 a coursing dog, 3 a stray, 4 a guard
 /// dog), its id, where its root is drawn (x, z), then each foot's sole x y z and the ground
 /// drawn under it (near hind, near fore, off hind, off fore).
@@ -133,7 +188,8 @@ impl Render {
     /// 1 dead, 2 a ragdoll, 4 aiming, then the figure), whoever drives a trap or a motor near
     /// him (`d`: the vehicle's id, x, z, speed, then the figure), the horses in the shafts
     /// (`h`: the trap's id, x, z, speed, each hoof's sole x y z and the ground under it) and
-    /// the loose horses and the dogs near him (`a`: `animal`).
+    /// the loose horses and the dogs near him (`a`: `animal`), and the punches in flight (`f`:
+    /// `punch`).
     pub(crate) fn animq(&self, scene: &Scene, sim: &Sim) -> String {
         let mut o = String::with_capacity(4096);
         let c = &sim.cam;
@@ -222,6 +278,22 @@ impl Render {
         if o.ends_with(',') {
             o.pop();
         }
+        // the punches in flight: his at the man he is squared up to, and theirs at him
+        o.push_str("],\"f\":[");
+        let fights = crate::fight::of(sim);
+        let high = |f: &crate::boxing::Fighter| f.mv.is_some_and(|m| m.spec().high);
+        if fights.fists {
+            let at = Some(fights.target).filter(|_| fights.lock).and_then(|id| self.humans.get(&id).map(|g| (id, aim_at(scene, g, high(&fights.me)))));
+            punch(&mut o, 0, at, &fights.me);
+        }
+        for (_, h) in near.iter().take(MOST) {
+            if let Some(f) = fights.fighter(h.id).filter(|f| f.hostile) {
+                punch(&mut o, h.id, Some((0, aim_at(scene, &self.player, high(f)))), f);
+            }
+        }
+        if o.ends_with(',') {
+            o.pop();
+        }
         o.push_str("]}");
         o
     }
@@ -306,6 +378,63 @@ mod tests {
         // (the wall is on his right, 1.2 m off: 4 m that way is inside the building)
         a.sim.cam.pos = v3(x - h.cos() * 4.0, y + 1.5, z + h.sin() * 4.0);
         assert_eq!(hidden(&a), 1.0, "from inside the building the wall is between them");
+    }
+
+    /// F1: the probe gives a punch in flight. A jab at a man held a metre off (`box foe near
+    /// <s> <d>`: he stays there) has one record a frame while the hand is out, his own (0) at
+    /// that man, its moment marked on one step, landed, and the point it is thrown at is the
+    /// middle of the man's head as he is drawn; with nobody throwing there is none.
+    #[test]
+    fn the_probe_gives_a_punch_in_flight_and_where_it_is_thrown() {
+        let mut a = crate::app::App::new();
+        for c in ["dev noheat 1", "dev god 1", "time 11", "tp -40 -30 0", "box spar brawler 1"] {
+            a.command(c);
+        }
+        for _ in 0..20 {
+            a.frame(1.0 / 60.0);
+        }
+        a.command("box lock");
+        a.command("box foe near 5 1.0");
+        let punches = |a: &crate::app::App| -> Vec<Vec<f32>> {
+            let json = a.render.animq(&a.scene, &a.sim);
+            let f = json.split("\"f\":[").nth(1).unwrap().trim_end_matches("]}");
+            f.split("],").filter(|r| !r.is_empty()).map(|r| r.trim_matches(|c| c == '[' || c == ']').split(',').map(|x| x.parse().unwrap()).collect()).collect()
+        };
+        for _ in 0..30 {
+            a.frame(1.0 / 60.0);
+        }
+        assert!(punches(&a).is_empty(), "nobody is throwing anything");
+        let id = crate::fight::of(&a.sim).target;
+        let man = a.sim.humans.iter().find(|h| h.id == id).map(|h| (h.x, h.z)).unwrap();
+        let d = (man.0 - a.sim.player.x).hypot(man.1 - a.sim.player.z);
+        assert!((d - 1.0).abs() < 0.05, "held where he was put: {d:.2} m off");
+        a.keys = crate::js::K_FIRE;
+        let (mut seen, mut moments, mut landed) = (0, 0, 0.0);
+        for k in 0..40 {
+            if crate::fight::of(&a.sim).hitstop > 0.0 {
+                // (the picture is held on the blow: the same step shown again)
+                crate::fight::mine(&mut a.sim).hitstop = 0.0;
+            }
+            a.frame(1.0 / 60.0);
+            if k == 1 {
+                a.keys = 0;
+            }
+            let p = punches(&a);
+            let Some(r) = p.iter().find(|r| r[0] == 0.0) else { continue };
+            assert_eq!(r.len(), 10);
+            seen += 1;
+            assert_eq!((r[1], r[2]), (id as f32, 1.0), "his jab, at the man he is squared up to");
+            if r[4] == 1.0 {
+                moments += 1;
+                landed = r[5];
+                // the point: over where the man stands, at the height of a head, a head's size
+                let h = a.sim.humans.iter().find(|h| h.id == id).unwrap();
+                assert!((r[6] - h.x).hypot(r[8] - h.z) < 0.25 && (1.5..1.8).contains(&(r[7] - h.y)), "thrown at his head: {r:?} (he is at {} {} {})", h.x, h.y, h.z);
+                assert!((0.09..0.13).contains(&r[9]));
+            }
+        }
+        assert!(seen > 10, "a record a frame while the hand is out: {seen}");
+        assert_eq!((moments, landed), (1, 1.0), "its moment once, and it landed");
     }
 
     /// One figure's numbers by name, from the probe's text for it (after `skip` numbers of

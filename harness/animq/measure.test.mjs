@@ -311,3 +311,69 @@ test('a horse in the shafts: hooves that slide and sink', () => {
   const h = M.hooves(M.horseTracks(fr)[0])
   near(h.hoof_sink_cm, 2, 0.01); assert.ok(h.hoof_slide_cm_per_step > 20, `slid ${h.hoof_slide_cm_per_step}`)
 })
+
+test('punches: the fist against the man it was thrown at, at its moment', () => {
+  // he stands at the origin facing +z and throws a jab (the lead, left, hand) at a man 1 m off
+  // who faces him: the arm out level in front of his shoulder, so the palm's middle is 0.59 m
+  // ahead; the probe says the head is a ball of 10 cm about a point 0.75 m ahead at that height
+  const out = { arm: [Math.PI / 2, 0], elbow: [0, 0.2] }
+  const fist = M.decodeFigure(LAYOUT, figure(out)).P.wrist_l
+  near(fist[2], 0.59, 1e-6)
+  const head = [fist[0], fist[1], 0.75]
+  const man = [5, 0, 0, 1, Math.PI, 0, 0, 0, ...figure({ root: [0, 0, 1], yaw: Math.PI })]
+  const fr = frames(30, (i) => (i >= 5 && i < 25 ? out : {})).map((f, i) => {
+    f.aq.n = [man]
+    // in flight from frame 5, its moment on frame 10 and held there a frame (the hit pause)
+    f.aq.f = i >= 5 && i < 25 ? [[0, 5, 1, Math.min(1, (i - 4) / 6), i === 10 || i === 11 ? 1 : 0, i >= 10 ? 1 : 0, ...head, 0.1]] : []
+    return f
+  })
+  const [p, ...more] = M.punches(fr)
+  assert.equal(more.length, 0, 'one punch, however many frames its moment is shown for')
+  assert.deepEqual([p.who, p.at, p.move, p.from, p.land, p.landed], [0, 5, 'jab', 5, 10, 1])
+  near(p.d_m, 1, 1e-6)
+  near(p.fist_gap_cm, (0.75 - 0.59 - 0.1 - M.FIST_R) * 100, 0.06, 'short of his face by what is left of the gap')
+  near(p.fist_gap_min_cm, p.fist_gap_cm, 1e-9)
+  // a body shot is measured to his trunk: the rear hand out low, the trunk a rod of 12 cm
+  const low = { arm: [0, 1.0], elbow: [0.2, 0.6] }
+  const hand = M.decodeFigure(LAYOUT, figure(low)).P.wrist_r
+  const body = frames(12, () => low).map((f, i) => { f.aq.n = [man]; f.aq.f = [[0, 5, 4, 1, i === 3 ? 1 : 0, 1, 0, 1.1, 1, 0.12]]; return f })
+  const [b] = M.punches(body)
+  near(b.fist_gap_cm, (V.ptSeg(hand, [0, HIP, 1], [0, HIP + 0.56, 1]) - 0.12 - M.FIST_R) * 100, 0.06)
+  // one thrown at nobody has no gap; a second punch is a second record
+  const two = frames(20, () => out).map((f, i) => { f.aq.f = [[0, -1, 1, i < 10 ? i / 10 : (i - 10) / 10, 0, 0, 0, 0, 0, 0]]; return f })
+  const ps = M.punches(two)
+  assert.equal(ps.length, 2); assert.equal(ps[0].fist_gap_cm, null); assert.equal(ps[1].from, 10)
+  // in a movement of his punches each is a check under the mark it was thrown after
+  const r = analyse({ id: 'x', title: 'x', batch: 'combat', punches: true, fast: true }, { frames: fr, marks: { begin: 0, 'jab-mid': 4, end: 29 }, timeouts: [] })
+  const c = (id) => r.checks.find((c) => c.cat === 'pose' && c.id === id)
+  assert.equal(c('jab-mid: counted').score, 100)
+  near(c('jab-mid: fist_gap_cm').value, 1.5, 0.06); assert.equal(c('jab-mid: fist_gap_cm').score, 100)
+  assert.equal(r.measures.punches[0].mark, 'jab-mid')
+  assert.equal(N.score(25, N.POSE.fist_gap_cm), 0); assert.equal(N.score(-9, N.POSE.fist_gap_cm), 0)
+})
+
+test('squared up: the feet of each part of his footwork', () => {
+  // dragged sideways a metre a second for a second with his feet still under him: all slide
+  const fr = frames(90, (i) => { const x = Math.min(60, Math.max(0, i - 10)) / 60; return { root: [x, 0, 0], sim: { x, speed: i > 10 && i <= 70 ? 1 : 0 } } })
+  const r = analyse({ id: 'x', title: 'x', batch: 'combat', squared: [['go', 'stop', 'round']] }, { frames: fr, marks: { begin: 0, go: 10, stop: 70, end: 89 }, timeouts: [] })
+  near(r.measures.squared.round.slide_pct, 100, 2)
+  const c = r.checks.find((c) => c.id === 'round: slide_pct')
+  assert.equal(c.cat, 'feet'); assert.equal(c.score, 0)
+  near(r.measures.feet.slide_pct, r.measures.squared.round.slide_pct, 1e-9)
+})
+
+test('follows: a punch pressed before he was free, thrown or not, and how long after', () => {
+  const out = { arm: [Math.PI / 2, 0], elbow: [0, 0.2] }
+  // a jab over frames 5 to 24, a cross from frame 25 (pressed at 20); nothing after a slip
+  const fr = frames(80, () => out).map((f, i) => {
+    f.aq.f = i >= 5 && i < 25 ? [[0, -1, 1, (i - 4) / 20, 0, 0, 0, 0, 0, 0]] : i >= 25 && i < 50 ? [[0, -1, 2, (i - 24) / 25, 0, 0, 0, 0, 0, 0]] : []
+    return f
+  })
+  const m = { id: 'x', title: 'x', batch: 'combat', fast: true, follows: [{ name: 'a', move: 'cross', press: 'pc', end: 'slip' }, { name: 'b', move: 'jab', press: 'pj', end: 'end', free: 'over' }] }
+  const r = analyse(m, { frames: fr, marks: { begin: 0, pc: 20, slip: 55, pj: 60, over: 66, end: 79 }, timeouts: [] })
+  assert.deepEqual(r.measures.follows.a, { thrown: 1, pressed_before_free: 5, latency_s: 0.017 })
+  assert.deepEqual(r.measures.follows.b, { thrown: 0, pressed_before_free: 6, latency_s: null })
+  const c = (id) => r.checks.find((c) => c.cat === 'response' && c.id === id)
+  assert.equal(c('a: thrown').score, 100); assert.equal(c('a: latency_s').score, 100)
+  assert.equal(c('b: thrown').score, 0); assert.equal(c('b: latency_s'), undefined)
+})

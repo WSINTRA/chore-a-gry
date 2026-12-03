@@ -917,10 +917,14 @@ impl Boxing {
         let hold = sim.player.rag.is_some() || sim.player.dead || sim.player.car.is_some() || bout.is_some_and(|b| b.2 != BoutStage::Round);
         f.up = d < 14.0;
         f.block_t = (f.block_t - dt).max(0.0);
+        f.held = (f.held - dt).max(0.0);
         let (mut vx, mut vz) = (0.0f32, 0.0f32);
         let (ux, uz) = (dx / d, dz / d);
         if f.stagger > 0.0 || f.stumble > 0.0 || f.rise > 0.25 {
             f.block = false;
+        } else if f.held > 0.0 {
+            // the harness has him stand where it put him (`box foe near <s> <d>`)
+            f.block = f.block_t > 0.0;
         } else if hold {
             // he waits: a step back from a man on the floor
             f.block = false;
@@ -1962,6 +1966,8 @@ impl Boxing {
     }
 
     /// `box foe wind|daze|guard|near|block|up <f>`: the man the player is squared up to.
+    /// `near <s> <d>`, with a distance, stands him `d` metres in front of the player and holds
+    /// him there for the `s` seconds (without one: a step in front, his feet his own).
     fn box_foe(&mut self, sim: &mut Sim, args: &[&str]) {
         let a = |i: usize| args.get(i).copied().unwrap_or("");
         let num = |i: usize, d: f32| a(i).parse::<f32>().unwrap_or(d);
@@ -1977,6 +1983,7 @@ impl Boxing {
                     f.mv = None;
                     f.queue = None;
                     f.follow = None;
+                    f.held = if a(3).is_empty() { 0.0 } else { num(2, 2.0) };
                 }
                 // his guard held up for a while (for looking at a blocked punch)
                 "block" => {
@@ -1995,9 +2002,10 @@ impl Boxing {
         if a(1) == "near" {
             if let Some(i) = self.human_index(sim, self.target) {
                 let (px, pz, ph) = (sim.player.x, sim.player.z, sim.player.heading);
+                let d = num(3, 1.15);
                 let h = &mut sim.humans[i];
-                h.x = px + ph.sin() * 1.15;
-                h.z = pz + ph.cos() * 1.15;
+                h.x = px + ph.sin() * d;
+                h.z = pz + ph.cos() * d;
                 h.heading = ph + PI;
                 h.kx = 0.0;
                 h.kz = 0.0;

@@ -71,7 +71,19 @@ export function analyse(m, rec, base = null) {
 
   // ---- foot contact
   if (m.ground !== false) {
-    if (m.steady) {
+    if (m.squared) {
+      // squared up to a man: each part of his footwork by the measures of a steady gait's feet
+      measures.squared = {}
+      for (const [from, to, name] of m.squared) {
+        const [a, b] = [at(rec, track, from), at(rec, track, to)]
+        if (a === null || b === null || b - a < 20) continue
+        const fc = (measures.squared[name] = M.footContact(D, a, b))
+        for (const k of ['slide_cm_per_step', 'slide_pct']) checks.push(check('feet', `${name}: ${k}`, fc[k], N.FEET.steady[k]))
+      }
+      const worst = (k) => { const x = Object.values(measures.squared).map((f) => f[k]).filter((x) => x !== null); return x.length ? Math.max(...x) : null }
+      measures.feet = { slide_cm_per_step: worst('slide_cm_per_step'), slide_pct: worst('slide_pct'), penetration_cm: worst('penetration_cm') }
+      checks.push(check('feet', 'penetration_cm', measures.feet.penetration_cm, N.FEET.steady.penetration_cm))
+    } else if (m.steady) {
       const [a, b] = [at(rec, track, m.steady[0]), at(rec, track, m.steady[1])]
       if (a !== null && b !== null && b - a > 30) {
         measures.feet = feetChecks(D, a, b, 'steady', checks)
@@ -191,6 +203,33 @@ export function analyse(m, rec, base = null) {
     Object.assign(v, hand)
     if (hand.hand_off_cm !== null) checks.push(check('pose', 'hand_off_cm', hand.hand_off_cm, N.POSE.hand_off_cm))
     if (hand.prop_gap_cm !== null) checks.push(check('pose', 'prop_gap_cm', hand.prop_gap_cm, N.POSE.prop_gap_cm))
+  }
+
+  // ---- punches: his and the men's near him, each under the mark it was thrown after; where
+  // the movement is of his punches (`punches`), whether each counted and the fist was on the man
+  const thrown = M.punches(rec.frames)
+  if (thrown.length) {
+    const marks = Object.entries(rec.marks).filter(([k]) => !/[=<>!]/.test(k)).sort((x, y) => x[1] - y[1])
+    for (const p of thrown) p.mark = marks.filter(([, i]) => i <= p.from).pop()?.[0] ?? null
+    measures.punches = thrown
+    // a press made while he could not act on it (`follows`): was it thrown, and how long after
+    // he was free (the frame after his last punch's last, or the mark `free`)
+    for (const w of m.follows ?? []) {
+      const [a, b] = [rec.marks[w.press], rec.marks[w.end]]  // (frames of the game, as a punch's `from`)
+      const mine = thrown.filter((p) => p.who === 0)
+      const p = mine.find((p) => p.move === w.move && p.from >= a && p.from <= b)
+      const before = mine.filter((q) => p && q.from < p.from).pop()
+      const free = w.free ? rec.marks[w.free] : before ? before.to + 1 : null
+      const r = ((measures.follows ??= {})[w.name] = { thrown: p ? 1 : 0, pressed_before_free: free === null ? null : free - a, latency_s: p && free !== null ? round((Math.max(0, p.from - free) + 1) / 60, 3) : null })
+      checks.push(check('response', `${w.name}: thrown`, r.thrown, N.POSE.counted))
+      if (r.latency_s !== null) checks.push(check('response', `${w.name}: latency_s`, r.latency_s, N.RESPONSE.latency_s))
+    }
+    if (m.punches) {
+      for (const p of thrown.filter((p) => p.who === 0)) {
+        checks.push(check('pose', `${p.mark}: counted`, p.landed === 1 ? 1 : 0, N.POSE.counted, { note: p.d_m === null ? null : `${p.d_m} m apart` }))
+        if (p.landed === 1) checks.push(check('pose', `${p.mark}: fist_gap_cm`, p.fist_gap_cm, N.POSE.fist_gap_cm, { note: `${p.d_m} m apart` }))
+      }
+    }
   }
 
   // ---- the follow camera
