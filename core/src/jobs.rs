@@ -758,10 +758,6 @@ impl Jobs {
                             (x, z, b.map_or((0.0, 1.0), |b| b.face))
                         }
                     };
-                    if let Some(i) = sim.player_car() {
-                        sim.rig().vehicles[i].driver = Driver::None;
-                        sim.rig().vehicles[i].hb = true;
-                    }
                     sim.stand(x, z, f.0.atan2(f.1));
                 }
                 "timer" => {
