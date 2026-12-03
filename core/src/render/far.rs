@@ -460,8 +460,8 @@ mod tests {
         let line = crate::grid::road_z(-4);
         assert_eq!(line, -560.0);
         let mut step = |r: &mut Render, scene: &mut Scene, x: f32, z: f32| {
-            s.player.x = x;
-            s.player.z = z;
+            s.rig().him.x = x;
+            s.rig().him.z = z;
             r.far.sync(scene, &r.mats, &s, false, false);
         };
         for k in 0..60 {
@@ -511,8 +511,8 @@ mod tests {
         // Whinney Lane up Garth Road and on along the High Street to the east: 33 m/s at 60 fps
         let route = [(-74.0f32, 300.0f32), (-74.0, -560.0), (400.0, -560.0)];
         let (mut worst, mut frames_building, mut recentred) = (0usize, 0, 0);
-        s.player.x = route[0].0;
-        s.player.z = route[0].1;
+        s.rig().him.x = route[0].0;
+        s.rig().him.z = route[0].1;
         r.far.sync(&mut scene, &r.mats, &s, false, false);
         // the start: the whole square at once
         assert!(r.far.todo.is_empty() && r.far.next.is_empty() && r.far.chunks.len() >= 36);
@@ -523,8 +523,8 @@ mod tests {
             let n = ((b.0 - a.0).hypot(b.1 - a.1) / (33.3 / 60.0)) as usize;
             for i in 1..=n {
                 let t = i as f32 / n as f32;
-                s.player.x = a.0 + (b.0 - a.0) * t;
-                s.player.z = a.1 + (b.1 - a.1) * t;
+                s.rig().him.x = a.0 + (b.0 - a.0) * t;
+                s.rig().him.z = a.1 + (b.1 - a.1) * t;
                 let builds = r.far.builds;
                 r.far.sync(&mut scene, &r.mats, &s, false, false);
                 worst = worst.max(uploaded(&mut scene));
@@ -549,9 +549,9 @@ mod tests {
         let tile = r.far.tile.unwrap();
         let mid = mid_of(tile);
         // (the cell just past the middle's corner)
-        s.player.x = mid.0 as f32 * crate::grid::CELL - 240.0 + 1.0;
-        s.player.z = mid.1 as f32 * crate::grid::CELL - 240.0 + 1.0;
-        assert_eq!(crate::grid::cell_of(s.player.x, s.player.z), mid);
+        s.rig().him.x = mid.0 as f32 * crate::grid::CELL - 240.0 + 1.0;
+        s.rig().him.z = mid.1 as f32 * crate::grid::CELL - 240.0 + 1.0;
+        assert_eq!(crate::grid::cell_of(s.him().x, s.him().z), mid);
         let mut whole_scene = Scene::new();
         let mut whole = Render::new(&mut whole_scene);
         whole.far.sync(&mut whole_scene, &whole.mats, &s, false, false);

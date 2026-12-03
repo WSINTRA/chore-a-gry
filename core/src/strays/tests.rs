@@ -9,8 +9,8 @@ const DT: f32 = 1.0 / 30.0;
 fn at_haunt(near: (f32, f32)) -> (Sim, usize) {
     let mut s = Sim::new(8);
     let (k, h) = haunts().iter().enumerate().min_by(|a, b| (a.1.x - near.0).hypot(a.1.z - near.1).total_cmp(&(b.1.x - near.0).hypot(b.1.z - near.1))).unwrap();
-    s.player.x = h.x;
-    s.player.z = h.z;
+    s.rig().him.x = h.x;
+    s.rig().him.z = h.z;
     let (x, z, hd) = viewpoint(&s).unwrap();
     s.stand(x, z, hd);
     s.world.ensure(x, z, 10_000);
@@ -69,8 +69,8 @@ fn they_trot_the_back_streets_sniff_sit_and_lie_never_on_the_road_or_in_a_wall_o
         let ids: Vec<(u32, f32, f32)> = of(&s).dogs().map(|d| (d.id, d.x, d.z)).collect();
         assert!(!ids.is_empty(), "no pack came on by {near:?}");
         // he stands back and watches (well out of their way); the town's traffic goes by
-        s.player.x += 70.0;
-        s.player.z += 70.0;
+        s.rig().him.x += 70.0;
+        s.rig().him.z += 70.0;
         let mut was_road = vec![false; 0];
         let mut went = 0.0f32;
         for k in 0..(150.0 / DT) as usize {
@@ -101,14 +101,14 @@ fn they_trot_the_back_streets_sniff_sit_and_lie_never_on_the_road_or_in_a_wall_o
 fn they_bark_at_him_keep_off_scatter_when_he_runs_at_them_and_come_back() {
     let (mut s, _) = at_haunt((-250.0, -700.0));
     let (lx, lz) = {
-        let d = &of(&s).packs.iter().min_by(|a, b| (a.dogs[0].x - s.player.x).hypot(a.dogs[0].z - s.player.z).total_cmp(&(b.dogs[0].x - s.player.x).hypot(b.dogs[0].z - s.player.z))).unwrap().dogs[0];
+        let d = &of(&s).packs.iter().min_by(|a, b| (a.dogs[0].x - s.him().x).hypot(a.dogs[0].z - s.him().z).total_cmp(&(b.dogs[0].x - s.him().x).hypot(b.dogs[0].z - s.him().z))).unwrap().dogs[0];
         (d.x, d.z)
     };
     // he walks up to within five metres of the leader: barked at, kept off
-    let (dx, dz) = (s.player.x - lx, s.player.z - lz);
+    let (dx, dz) = (s.him().x - lx, s.him().z - lz);
     let l = dx.hypot(dz);
-    s.player.x = lx + dx / l * 5.0;
-    s.player.z = lz + dz / l * 5.0;
+    s.rig().him.x = lx + dx / l * 5.0;
+    s.rig().him.z = lz + dz / l * 5.0;
     let (mut barking, mut closest) = (0, 99.0f32);
     let b0 = of(&s).barks;
     for k in 0..(5.0 / DT) as usize {
@@ -116,7 +116,7 @@ fn they_bark_at_him_keep_off_scatter_when_he_runs_at_them_and_come_back() {
         check(&s, "barking");
         barking = barking.max(of(&s).dogs().filter(|d| d.act == Act::Bark).count());
         if k > 45 {
-            closest = closest.min(of(&s).dogs().map(|d| (d.x - s.player.x).hypot(d.z - s.player.z)).fold(99.0, f32::min));
+            closest = closest.min(of(&s).dogs().map(|d| (d.x - s.him().x).hypot(d.z - s.him().z)).fold(99.0, f32::min));
         }
     }
     assert!(barking >= 1, "nobody barked");
@@ -129,10 +129,10 @@ fn they_bark_at_him_keep_off_scatter_when_he_runs_at_them_and_come_back() {
     let mut top = 0.0f32;
     for _ in 0..(1.2 / DT) as usize {
         let d = of(&s).dogs().find(|d| d.id == id).unwrap();
-        let (dx, dz) = (d.x - s.player.x, d.z - s.player.z);
+        let (dx, dz) = (d.x - s.him().x, d.z - s.him().z);
         let l = dx.hypot(dz).max(0.1);
-        s.player.x += dx / l * 7.5 * DT;
-        s.player.z += dz / l * 7.5 * DT;
+        s.rig().him.x += dx / l * 7.5 * DT;
+        s.rig().him.z += dz / l * 7.5 * DT;
         s.step(&Input::default(), DT);
         check(&s, "scattering");
         top = top.max(of(&s).dogs().map(|d| d.speed).fold(0.0, f32::max));
@@ -140,7 +140,7 @@ fn they_bark_at_him_keep_off_scatter_when_he_runs_at_them_and_come_back() {
     assert!(of(&s).packs.iter().any(|p| p.scatters > 0), "they did not scatter");
     assert!(top > 5.0, "they only made {top:.1} m/s");
     // he walks off: they settle and come back to their street
-    s.player.x += 60.0;
+    s.rig().him.x += 60.0;
     let mut back = false;
     for _ in 0..(40.0 / DT) as usize {
         s.step(&Input::default(), DT);
@@ -160,22 +160,22 @@ fn they_chase_a_trap_going_by_and_give_up_and_the_horse_never_bolts() {
         // the pack beside a road with traffic, and him well back
         let Some(i) = (0..of(&s).packs.len()).find(|i| roads::net().nearest_where(of(&s).packs[*i].dogs[0].x, of(&s).packs[*i].dogs[0].z, 14.0, |_, ed| ed.class.traffic()).is_some()) else { continue };
         let (lx, lz) = (of(&s).packs[i].dogs[0].x, of(&s).packs[i].dogs[0].z);
-        s.player.x = lx + 60.0;
-        s.player.z = lz + 60.0;
-        let before = s.cars.len();
+        s.rig().him.x = lx + 60.0;
+        s.rig().him.z = lz + 60.0;
+        let before = s.cars().len();
         // (the nearest pack to him is this one)
-        s.player.x = lx + 30.0;
+        s.rig().him.x = lx + 30.0;
         with(&mut s, |st, s| command(st, s, &["trap", "30"]));
-        if s.cars.len() == before {
+        if s.cars().len() == before {
             continue;
         }
-        let trap = s.cars.last().unwrap().id;
+        let trap = s.cars().last().unwrap().id;
         let mut chasing = 0;
         for _ in 0..(25.0 / DT) as usize {
             s.step(&Input::default(), DT);
             check(&s, "chasing");
             chasing = chasing.max(of(&s).dogs().filter(|d| d.act == Act::Chase).count());
-            if let Some(c) = s.cars.iter().find(|c| c.id == trap) {
+            if let Some(c) = s.cars().iter().find(|c| c.id == trap) {
                 assert_eq!(c.bolt, 0.0, "the horse bolted");
                 assert!(c.hp >= 80.0 - 1e-3, "the trap was knocked");
             }
@@ -202,7 +202,7 @@ fn traffic_brakes_for_a_dog_in_the_road_and_never_runs_one_over() {
     let s0 = e.s.clamp(ed.ta + 30.0, ed.len - ed.tb - 5.0);
     let (p, hd) = n.lane(e.edge, s0, true);
     let (q, _) = n.lane(e.edge, s0 - 25.0, true);
-    s.player.x = p[0] + 50.0;
+    s.rig().him.x = p[0] + 50.0;
     for d in mine(&mut s).packs[i].dogs.iter_mut() {
         (d.x, d.z) = (p[0], p[1]);
         d.act = Act::Sit;
@@ -231,7 +231,7 @@ fn traffic_brakes_for_a_dog_in_the_road_and_never_runs_one_over() {
         for d in of(&s).dogs() {
             assert_eq!(d.hit, 0, "a dog under the car");
         }
-        if let Some(c) = s.cars.iter().find(|c| c.id == id) {
+        if let Some(c) = s.cars().iter().find(|c| c.id == id) {
             slowest = slowest.min(c.speed());
         }
     }
@@ -263,7 +263,7 @@ fn the_story_director_clears_strays_from_a_cut_scenes_set() {
         let mut d = Director::default();
         assert!(d.start(&mut sim.cued(), id, true), "{:?}", d.errors);
         // a pack right where he stands as the scene opens
-        let (px, pz) = (sim.player.x, sim.player.z);
+        let (px, pz) = (sim.him().x, sim.him().z);
         let k = haunts().iter().enumerate().min_by(|a, b| (a.1.x - px).hypot(a.1.z - pz).total_cmp(&(b.1.x - px).hypot(b.1.z - pz))).unwrap().0;
         let mut st = sim.parts.lend::<Strays>();
         if let Some(mut p) = pack_at(&sim, &mut st, k, true) {
@@ -298,8 +298,8 @@ fn they_take_nothing_from_the_traffic_or_the_people() {
         let mut s = Sim::new(8);
         mine(&mut s).off = off;
         let h = haunts()[0];
-        s.player.x = h.x;
-        s.player.z = h.z;
+        s.rig().him.x = h.x;
+        s.rig().him.z = h.z;
         let (x, z, hd) = viewpoint(&s).unwrap();
         s.stand(x, z, hd);
         s.world.ensure(x, z, 10_000);
@@ -307,8 +307,8 @@ fn they_take_nothing_from_the_traffic_or_the_people() {
         for _ in 0..(20.0 / DT) as usize {
             s.step(&Input::default(), DT);
         }
-        let people: Vec<(u32, i32, i32)> = s.humans.iter().map(|h| (h.id, (h.x * 100.0) as i32, (h.z * 100.0) as i32)).collect();
-        let cars: Vec<u32> = s.cars.iter().map(|c| c.id).collect();
+        let people: Vec<(u32, i32, i32)> = s.people().iter().map(|h| (h.id, (h.x * 100.0) as i32, (h.z * 100.0) as i32)).collect();
+        let cars: Vec<u32> = s.cars().iter().map(|c| c.id).collect();
         ((s.rngs.traffic.0, s.rngs.peds.0, s.rngs.police.0), s.id(), people, cars, of(&s).dogs().count())
     };
     let (with, without) = (run(false), run(true));
@@ -327,8 +327,8 @@ fn soak_every_haunt() {
     for (k, h) in haunts().iter().enumerate() {
         let (mut s, _) = at_haunt((h.x, h.z));
         s.hour = 10.0 + k as f32 * 0.4;
-        s.player.x += 70.0;
-        s.player.z += 70.0;
+        s.rig().him.x += 70.0;
+        s.rig().him.z += 70.0;
         for f in 0..(120.0 / DT) as usize {
             s.step(&Input::default(), DT);
             check(&s, &format!("haunt {k} at {:.1} s", f as f32 * DT));
@@ -352,8 +352,8 @@ fn debug_trace() {
     s.hour = hk.map_or(13.0, |k| 10.0 + k as f32 * 0.4);
     let h = haunts()[k];
     println!("haunt {k} e {} {:?} at {:.0},{:.0} dogs {}", h.e, roads::net().edges[h.e as usize].class, h.x, h.z, h.dogs);
-    s.player.x += 70.0;
-    s.player.z += 70.0;
+    s.rig().him.x += 70.0;
+    s.rig().him.z += 70.0;
     let secs: f32 = std::env::var("SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(60.0);
     for f in 0..(secs / DT) as usize {
         s.step(&Input::default(), DT);

@@ -421,8 +421,8 @@ mod tests {
         assert!(out && opened > 1.0 && shut, "out {out} opened {opened} shut {shut}");
         assert!(!d.in_bed() && !d.control && d.camera.is_none(), "{}", d.snapshot());
         let (dx, dz) = h.plan(varder::FOOT_DOWN, 0.0);
-        assert!((sim.player.x - dx).hypot(sim.player.z - dz) < 0.3 && (sim.player.heading - Home::OUT).abs() < 0.1);
-        assert_eq!(sim.player.perf.gesture, 0);
+        assert!((sim.him().x - dx).hypot(sim.him().z - dz) < 0.3 && (sim.him().heading - Home::OUT).abs() < 0.1);
+        assert_eq!(sim.posing().him.perf.gesture, 0);
         assert!(!d.varder_show(&sim).lamp);
         assert!(field(&d, "story_door").starts_with("0.00") && field(&d, "story_inside") == "false");
     }
@@ -460,7 +460,7 @@ mod tests {
         d.hour = 20.0;
         let s = d.varder_show(&sim);
         assert!(!s.lamp && s.marker.is_none());
-        sim.player.perf.gesture = crate::gesture::PEER;
+        sim.rig().him.perf.gesture = crate::gesture::PEER;
         assert_eq!(d.varder_show(&sim).door, 0.0);
     }
 

@@ -36,12 +36,12 @@ const DT: f32 = 1.0 / 60.0;
 /// A game with him stood at a point of the site, the ground round him made, nobody else about.
 fn at(x: f32, z: f32, h: f32) -> Sim {
     let mut s = Sim::new(9);
-    s.cars.clear();
-    s.humans.clear();
+    s.rig().vehicles.clear();
+    s.rig().people.clear();
     s.spawn_t = 1.0e9;
     s.stand(x, z, h);
-    s.cars.clear();
-    s.humans.clear();
+    s.rig().vehicles.clear();
+    s.rig().people.clear();
     s
 }
 
@@ -130,23 +130,23 @@ fn the_workmen_by_day_nobody_in_the_evening_the_watchman_at_night() {
     let f = site.fields(&s);
     assert!(f.contains("\"site_open\":true") && f.contains("\"site_selling\":true") && f.contains("\"site_duty\":false"), "{f}");
     assert!(f.contains(&format!("\"site_workmen\":{}", plan.hands.len())) && f.contains("\"site_negotiator\":true") && f.contains("\"site_watch\":\"\""), "{f}");
-    assert!(s.humans.iter().filter(|h| h.id > ID_BASE).all(|h| s.crowd.stay(h.id).is_some()));
+    assert!(s.people().iter().filter(|h| h.id > ID_BASE).all(|h| s.crowd.stay(h.id).is_some()));
     // they stay at their places
     run(&mut s, &mut site, 11.0, 20.0);
     for h in &plan.hands {
-        assert!(s.humans.iter().any(|q| (q.x - h.spot.x).hypot(q.z - h.spot.z) < h.spot.walk + 1.5), "nobody at {:.1}, {:.1}", h.spot.x, h.spot.z);
+        assert!(s.people().iter().any(|q| (q.x - h.spot.x).hypot(q.z - h.spot.z) < h.spot.walk + 1.5), "nobody at {:.1}, {:.1}", h.spot.x, h.spot.z);
     }
     // (a jump is a new picture: the turn of the hour is seen to at once)
     site.now = true;
     run(&mut s, &mut site, 17.5, 1.0);
     let f = site.fields(&s);
     assert!(f.contains("\"site_workmen\":0") && f.contains("\"site_negotiator\":false") && f.contains("\"site_watch\":\"\"") && f.contains("\"site_dog\":false"), "{f}");
-    assert!(!s.humans.iter().any(|h| h.id > ID_BASE), "somebody still on the site");
+    assert!(!s.people().iter().any(|h| h.id > ID_BASE), "somebody still on the site");
     site.now = true;
     run(&mut s, &mut site, 23.0, 1.0);
     let f = site.fields(&s);
     assert!(f.contains("\"site_workmen\":0") && f.contains("\"site_duty\":true") && f.contains("\"site_dog\":true") && !f.contains("\"site_watch\":\"\""), "{f}");
-    assert_eq!(s.humans.iter().filter(|h| h.id > ID_BASE).count(), 1);
+    assert_eq!(s.people().iter().filter(|h| h.id > ID_BASE).count(), 1);
     for k in SNAPSHOT_KEYS {
         assert!(f.contains(&format!("\"{k}\":")), "{k} is not in the snapshot");
     }
@@ -162,21 +162,21 @@ fn the_watchman_walks_his_round_and_minds_nobody() {
     let (a, b) = (plan.round[5], plan.round[6]);
     let h = (b[0] - a[0]).atan2(b[1] - a[1]);
     let mut s = at(a[0], a[1], h);
-    s.player.heading = h;
+    s.rig().him.heading = h;
     let mut site = Site::default();
     run(&mut s, &mut site, 23.0, 0.1);
     site.run(&mut s, &["watch", "7"]);
     let id = site.watch.as_ref().unwrap().who.id();
-    let start = s.humans.iter().find(|q| q.id == id).map(|q| (q.x, q.z)).unwrap();
+    let start = s.people().iter().find(|q| q.id == id).map(|q| (q.x, q.z)).unwrap();
     run(&mut s, &mut site, 23.0, 20.0);
     assert!(site.on_site);
     assert_eq!(s.heat.level, 0, "the police were called");
     let w = site.watch.as_ref().unwrap();
-    let g = s.humans.iter().find(|q| q.id == w.who.id()).unwrap();
+    let g = s.people().iter().find(|q| q.id == w.who.id()).unwrap();
     assert!((g.x - start.0).hypot(g.z - start.1) > 8.0, "the watchman is not walking his round");
     assert!(crate::fight::of(&s).fighter(w.who.id()).is_none(), "the watchman squared up to him");
     let d = site.dog.unwrap();
-    let g = s.humans.iter().find(|q| q.id == w.who.id()).unwrap();
+    let g = s.people().iter().find(|q| q.id == w.who.id()).unwrap();
     assert!((d.x - g.x).hypot(d.z - g.z) < 2.0, "the dog is off his heel");
 }
 

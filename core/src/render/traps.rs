@@ -405,10 +405,10 @@ mod tests {
         for (what, (p, dir), level) in [("on a street", (p, dir), Level::Ground), ("on the bypass's bridge", bridge, Level::Upper)] {
             let heading = dir[0].atan2(dir[1]);
             let mut s = Sim::new(27);
-            s.cars.clear();
+            s.rig().vehicles.clear();
             let id = s.spawn_car(CarKind::Trap, p[0], p[1], heading, 0);
-            s.cars.iter_mut().find(|c| c.id == id).unwrap().upper = level == Level::Upper;
-            let c = s.cars.iter().find(|c| c.id == id).unwrap();
+            s.rig().vehicles.iter_mut().find(|c| c.id == id).unwrap().upper = level == Level::Upper;
+            let c = s.cars().iter().find(|c| c.id == id).unwrap();
             let mut scene = Scene::new();
             let mut r = Render::new(&mut scene);
             for f in 0..90 {

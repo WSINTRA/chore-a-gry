@@ -132,7 +132,7 @@ mod tests {
             s.step(&inp, 1.0 / 30.0);
         }
         let drinkers = |s: &Sim| -> Vec<(u32, u8, f32, f32, Option<u32>)> {
-            s.humans
+            s.people()
                 .iter()
                 .filter(|h| s.crowd.stay(h.id).is_some_and(|q| matches!(q.spot.act, crate::sim::crowd::Act::Drink | crate::sim::crowd::Act::DrinkSat)))
                 .filter(|h| !h.dead)

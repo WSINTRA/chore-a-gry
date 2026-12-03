@@ -285,12 +285,12 @@ fn state_hash(a: &App) -> u64 {
         }
     };
     eat(without_fps(&a.snapshot_json()).as_bytes());
-    for c in &a.sim.cars {
+    for c in a.sim.cars() {
         for v in [c.x, c.z, c.h] {
             eat(&v.to_bits().to_le_bytes());
         }
     }
-    for p in &a.sim.humans {
+    for p in a.sim.people() {
         for v in [p.x, p.z] {
             eat(&v.to_bits().to_le_bytes());
         }
@@ -434,7 +434,7 @@ fn police_come_to_a_reported_crime_whatever_the_town_state() {
         a.command("heat 2 45");
         let f = (0..60 * 45).find(|_| {
             a.frame(FIXED_DT);
-            a.sim.humans.iter().any(|h| h.kind != HKind::Ped)
+            a.sim.people().iter().any(|h| h.kind != HKind::Ped)
         });
         match f {
             Some(f) => worst = worst.max(f),
@@ -510,9 +510,9 @@ fn replay_fight(scen: &str, run: u32) -> Result<f32, String> {
                 }
                 if !ok(&a) {
                     let s = &a.sim;
-                    let (px, pz) = (s.player.x, s.player.z);
+                    let (px, pz) = (s.him().x, s.him().z);
                     let men: Vec<String> = s
-                        .humans
+                        .people()
                         .iter()
                         .filter_map(|h| crate::fight::of(s).fighter(h.id).filter(|f| f.story).map(|f| (h, f)))
                         .map(|(h, f)| format!("{:?} out {} leave {} downs {} daze {:.2} wind {:.2} {} m off{}", f.style, f.out, f.leave, f.downs, f.daze, f.stamina, (h.x - px).hypot(h.z - pz) as i32, if h.rag.is_some() { ", down" } else { "" }))

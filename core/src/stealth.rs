@@ -1474,22 +1474,22 @@ mod tests {
     #[test]
     fn a_reset_takes_the_warehouses_guards_and_leaves_the_others_posted() {
         let mut s = Sim::new(5);
-        s.humans.clear();
+        s.rig().people.clear();
         let (x, z) = docks::world(-30.0, 0.0);
         let w = s.spawn_human(HKind::Ped, x, z);
-        s.humans[w].posted = true;
-        let watchman = s.humans[w].id;
+        s.rig().people[w].posted = true;
+        let watchman = s.people()[w].id;
         let g = with(&mut s, |st, s| st.post_guard(s, -19.0, -6.0, 0.0, usize::MAX));
         let guard = of(&s).guards[g].man.id();
-        assert!(s.humans.iter().any(|h| h.id == guard && h.posted), "the guard is not posted");
+        assert!(s.people().iter().any(|h| h.id == guard && h.posted), "the guard is not posted");
         with(&mut s, |st, s| st.clear(s));
         assert!(of(&s).guards.is_empty());
-        assert!(s.humans.iter().all(|h| h.id != guard), "the warehouse's guard is still about");
-        assert!(s.humans.iter().any(|h| h.id == watchman && h.posted), "the reset took somebody who was not the warehouse's");
+        assert!(s.people().iter().all(|h| h.id != guard), "the warehouse's guard is still about");
+        assert!(s.people().iter().any(|h| h.id == watchman && h.posted), "the reset took somebody who was not the warehouse's");
         // and its patrols set out again, which reset first, leave him too
         with(&mut s, |st, s| st.patrols(s));
         assert!(!of(&s).guards.is_empty());
-        assert!(s.humans.iter().any(|h| h.id == watchman && h.posted), "setting the patrols out took him");
+        assert!(s.people().iter().any(|h| h.id == watchman && h.posted), "setting the patrols out took him");
     }
 
     fn seen(dist: f32, light: f32, crouch: bool) -> Seen {
@@ -1569,9 +1569,9 @@ mod tests {
     fn sim_at_docks() -> Sim {
         let mut s = Sim::new(5);
         let (x, z) = docks::world(-10.0, -6.0);
-        s.player.x = x;
-        s.player.z = z;
-        s.player.y = ground_y(x, z);
+        s.rig().him.x = x;
+        s.rig().him.z = z;
+        s.rig().him.y = ground_y(x, z);
         s.world.ensure(x, z, 10_000);
         s.absorb_fresh_cells();
         s
@@ -1600,7 +1600,7 @@ mod tests {
         s.hour = 23.0;
         with(&mut s, |st, s| st.post_guard(s, -19.0, -11.2, std::f32::consts::FRAC_PI_2, usize::MAX));
         with(&mut s, |st, s| st.command(s, &["at", "-10", "-11.2", "-1.57"]));
-        s.player.moves.crouch = true;
+        s.rig().him.moves.crouch = true;
         run(&mut s, 2.0);
         assert!(of(&s).light < 0.35, "the north aisle is lit {}", of(&s).light);
         assert!(of(&s).guards[0].sus < 0.05, "crouched in the dark he was seen: {}", of(&s).guards[0].sus);
@@ -1618,7 +1618,7 @@ mod tests {
         run(&mut s, 0.5);
         assert_eq!(of(&s).guards[0].state, Aware::Investigating);
         run(&mut s, 5.0);
-        let h = s.humans.iter().find(|h| h.id == of(&s).guards[0].man.id()).unwrap();
+        let h = s.people().iter().find(|h| h.id == of(&s).guards[0].man.id()).unwrap();
         assert!((h.x - x).hypot(h.z - z) < 3.0, "the guard did not go to the noise");
     }
 
@@ -1627,7 +1627,7 @@ mod tests {
         let mut s = sim_at_docks();
         with(&mut s, |st, s| st.hold_him(s));
         assert!(of(&s).locked && of(&s).captive);
-        assert_eq!(docks::room_at(s.player.x, s.player.z), Some(docks::Room::Store));
+        assert_eq!(docks::room_at(s.him().x, s.him().z), Some(docks::Room::Store));
         // the locked door holds him
         let r = docks::store_door();
         let (mut x, mut z) = ((r.0 + r.2) * 0.5, (r.1 + r.3) * 0.5);
@@ -1638,8 +1638,8 @@ mod tests {
         run(&mut s, 0.2);
         assert_eq!(of(&s).item.as_deref(), Some("key"));
         let (dx, dz) = docks::world(docks::EAST_X + 0.9, (docks::STORE_DOOR.0 + docks::STORE_DOOR.1) * 0.5);
-        s.player.x = dx;
-        s.player.z = dz;
+        s.rig().him.x = dx;
+        s.rig().him.z = dz;
         assert!(with(&mut s, |st, s| st.use_key(s)));
         run(&mut s, 2.0);
         assert!(!of(&s).locked, "the key did not open the door");

@@ -114,7 +114,7 @@ mod tests {
         m.pick(&mut s);
         assert!(m.soft() && !m.offered(&s) && m.picked == vec![key(p)]);
         assert!(s.shown().iter().any(|f| matches!(f, Fx::Toast(t) if t == "TIME'S GONE SOFT ALL OVER")) && s.finds & FOUND != 0);
-        assert_eq!(m.near_d(s.player.x, s.player.z), -1.0);
+        assert_eq!(m.near_d(s.him().x, s.him().z), -1.0);
         // the clock running: an hour gone, two left; over midnight too
         m.tick(22.0);
         m.tick(23.0);

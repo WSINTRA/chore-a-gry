@@ -681,7 +681,7 @@ mod tests {
         assert_eq!(d.today(), Some(2), "not Wednesday after nodding off");
         assert!((d.hour - WAKE).abs() < 0.05, "woke at {}", d.hour);
         let bed = d.bed().unwrap();
-        assert!((sim.player.x - bed.0).hypot(sim.player.z - bed.1) < 1.0, "not at the varder");
+        assert!((sim.him().x - bed.0).hypot(sim.him().z - bed.1) < 1.0, "not at the varder");
         // (out of the varder and down its steps first: `bed.rs`)
         clocked_until(&mut d, &mut sim, fast, 8.0, "up and out", |d| !d.in_bed());
         clocked(&mut d, &mut sim, fast, 0.2);
@@ -733,12 +733,12 @@ mod tests {
         // the job ends at half past five: he nods off then
         let (mut sim, mut d) = before_five("mon");
         assert!(crate::jobs::with(&mut sim, |j, s| j.job_start(s, JobKind::Hay, 1, None)), "no hay job");
-        let at = (sim.player.x, sim.player.z);
+        let at = (sim.him().x, sim.him().z);
         clocked_until(&mut d, &mut sim, fast, 2.0, "five on a job", |d| d.hour >= DOZE);
         clocked(&mut d, &mut sim, fast, 0.5);
         the_next_day_is_offered(&d, 0, "on a job");
         assert!(d.dip.is_none() && crate::jobs::of(&sim).active.is_some(), "the job was cut short at five");
-        assert!((sim.player.x - at.0).hypot(sim.player.z - at.1) < 1.0, "he was moved off his job");
+        assert!((sim.him().x - at.0).hypot(sim.him().z - at.1) < 1.0, "he was moved off his job");
         assert_eq!(field(&d, "story_offer"), "", "something offered him in the middle of a job");
         crate::jobs::with(&mut sim, |j, s| j.job_cancel(s));
         clocked_until(&mut d, &mut sim, fast, 2.0, "nodding off once the job is over", |d| d.dip.is_some());
@@ -746,7 +746,7 @@ mod tests {
         assert!((d.hour - WAKE).abs() < 0.05, "woke at {}", d.hour);
         the_next_day_is_offered(&d, 0, "after the doze");
         let bed = d.bed().unwrap();
-        assert!((sim.player.x - bed.0).hypot(sim.player.z - bed.1) < 1.0, "not at the varder");
+        assert!((sim.him().x - bed.0).hypot(sim.him().z - bed.1) < 1.0, "not at the varder");
         // the job ends at nine: no doze, Tuesday all the same, and Tuesday's night brings Wednesday
         let (mut sim, mut d) = before_five("mon");
         assert!(crate::jobs::with(&mut sim, |j, s| j.job_start(s, JobKind::Hay, 1, None)));
@@ -782,13 +782,13 @@ mod tests {
             let (mut sim, mut d) = before_five("tue");
             match how {
                 "in a motor" => {
-                    let (x, z, h) = (sim.player.x, sim.player.z, sim.player.heading);
+                    let (x, z, h) = (sim.him().x, sim.him().z, sim.him().heading);
                     sim.spawn_car(CarKind::Hatch, x + 3.0, z, h, 0);
                     sim.mount_nearest();
-                    assert!(sim.player.car.is_some());
+                    assert!(sim.him().car.is_some());
                 }
                 "wanted" => sim.heat.level = 2,
-                "down" => sim.player.dead = true,
+                "down" => sim.rig().him.dead = true,
                 _ => {}
             }
             clocked_until(&mut d, &mut sim, fast, 2.0, how, |d| d.hour >= DOZE);
@@ -796,14 +796,15 @@ mod tests {
             the_next_day_is_offered(&d, 1, how);
             if matches!(how, "wanted" | "down") {
                 assert!(d.dip.is_none(), "{how}: he nodded off");
-                (sim.heat.level, sim.player.dead) = (0, false);
+                sim.heat.level = 0;
+                sim.rig().him.dead = false;
             }
             clocked_until(&mut d, &mut sim, fast, 3.0, how, |d| d.dip.is_some());
             clocked_until(&mut d, &mut sim, fast, 14.0, how, |d| d.dip.is_none() && !d.in_bed());
             assert!((d.hour - WAKE).abs() < 0.3, "{how}: up at {}", d.hour);
             the_next_day_is_offered(&d, 1, how);
             let bed = d.bed().unwrap();
-            assert!(sim.player.car.is_none() && (sim.player.x - bed.0).hypot(sim.player.z - bed.1) < 3.0, "{how}: not on his feet at the varder");
+            assert!(sim.him().car.is_none() && (sim.him().x - bed.0).hypot(sim.him().z - bed.1) < 3.0, "{how}: not on his feet at the varder");
             assert!(d.errors.is_empty(), "{how}: {:?}", d.errors);
         }
     }

@@ -474,7 +474,7 @@ mod tests {
             let (ph, done) = d.tick_act(&mut sim.cued(), a, DT);
             let Phase::Act(b) = ph else { panic!("{:?} left its phase", st.act) };
             a = b;
-            let p = &sim.player;
+            let p = &sim.posing().him;
             assert!(d.control, "the controls are the scene's while he does it");
             assert!(p.x.is_finite() && p.y.is_finite() && p.z.is_finite() && p.heading.is_finite(), "{:?}: he is nowhere", st.act);
             assert!((p.x - a.stand.0).hypot(p.z - a.stand.1) < 4.0, "{:?}: he walks off from it", st.act);
@@ -492,7 +492,7 @@ mod tests {
 
     /// What an action leaves behind it, to compare one way of doing it with another.
     fn left(d: &Director, sim: &Sim, a: &ActRun) -> (Vec<String>, bool, bool, usize) {
-        (d.st.flags.iter().cloned().collect(), sim.player.carry, bale_at(sim, a.at), d.lit.len())
+        (d.st.flags.iter().cloned().collect(), sim.him().carry, bale_at(sim, a.at), d.lit.len())
     }
 
     /// Each action a stage can have: he walks the last step, turns to the thing and does it,
@@ -506,7 +506,7 @@ mod tests {
             let len = once(a.g).unwrap();
             assert_eq!(a.g, gesture_code(action), "{action}");
             assert!(took >= len && took < len + 8.5, "{action}: {took} s for a gesture of {len} s");
-            let p = &sim.player;
+            let p = &sim.posing().him;
             assert!((p.x, p.z) == a.stand && p.heading == a.heading && p.speed == 0.0, "{action}: he ends at {:?} facing {}, not {:?} facing {}", (p.x, p.z), p.heading, a.stand, a.heading);
             // the thing is ahead of him, as far as his hands go to it
             let (fx, fz) = (a.heading.sin(), a.heading.cos());
@@ -528,7 +528,7 @@ mod tests {
             let (mut d, mut sim, st) = stage_with(action);
             let (flags, props) = (d.st.flags.clone(), sim.props.len());
             play(&mut d, &mut sim, &st, |_, _, _| {});
-            assert!(d.st.flags == flags && sim.props.len() == props && !sim.player.carry && d.lit.is_empty(), "{action} leaves something");
+            assert!(d.st.flags == flags && sim.props.len() == props && !sim.him().carry && d.lit.is_empty(), "{action} leaves something");
         }
 
         let (mut d, mut sim, st) = stage_with("kindle");
@@ -546,13 +546,13 @@ mod tests {
 
         let (mut d, mut sim, st) = stage_with("lift");
         let hay = d.mark(&st.act.as_ref().unwrap().1).map(|m| (m.0, m.1)).unwrap();
-        assert!(bale_at(&sim, hay) && !sim.player.carry, "the scene puts a bale out to lift");
-        let (a, _) = play(&mut d, &mut sim, &st, |_, sim, a| assert_eq!((sim.player.carry, bale_at(sim, a.at)), (a.t >= LIFT_GRAB, a.t < LIFT_GRAB), "the bale, {} s in", a.t));
-        assert!(sim.player.carry && !bale_at(&sim, a.at));
+        assert!(bale_at(&sim, hay) && !sim.him().carry, "the scene puts a bale out to lift");
+        let (a, _) = play(&mut d, &mut sim, &st, |_, sim, a| assert_eq!((sim.him().carry, bale_at(sim, a.at)), (a.t >= LIFT_GRAB, a.t < LIFT_GRAB), "the bale, {} s in", a.t));
+        assert!(sim.him().carry && !bale_at(&sim, a.at));
 
         let (mut d, mut sim, st) = stage_with("setdown");
-        sim.player.carry = true;
-        let (a, _) = play(&mut d, &mut sim, &st, |_, sim, a| assert_eq!((sim.player.carry, bale_at(sim, a.at)), (a.t < SETDOWN_LET, a.t >= SETDOWN_LET), "the bale, {} s in", a.t));
+        sim.rig().him.carry = true;
+        let (a, _) = play(&mut d, &mut sim, &st, |_, sim, a| assert_eq!((sim.him().carry, bale_at(sim, a.at)), (a.t < SETDOWN_LET, a.t >= SETDOWN_LET), "the bale, {} s in", a.t));
         let bale = sim.props.iter().find(|p| p.kind == PropKind::Bale && (p.x, p.z) == a.at).expect("the bale where he set it down");
         assert!(bale.keep && bale.y.is_finite() && d.run.as_ref().unwrap().props.contains(&bale.id), "the bale is the scene's, and stays");
     }
@@ -564,13 +564,13 @@ mod tests {
         for action in ["kindle", "lift", "setdown"] {
             let carrying = action == "setdown";
             let (mut d, mut sim, st) = stage_with(action);
-            sim.player.carry = carrying;
+            sim.rig().him.carry = carrying;
             let (a, _) = play(&mut d, &mut sim, &st, |_, _, _| {});
             let played = left(&d, &sim, &a);
 
             // Space, on the way up to it
             let (mut d, mut sim, st) = stage_with(action);
-            sim.player.carry = carrying;
+            sim.rig().him.carry = carrying;
             let Some(Phase::Act(b)) = d.act_begin(&mut sim.cued(), &st) else { panic!() };
             let (ph, _) = d.tick_act(&mut sim.cued(), b, DT);
             d.skip_key = true;
@@ -579,11 +579,11 @@ mod tests {
             let Phase::Act(b) = ph else { panic!() };
             assert!(done, "{action}: Space ends it");
             assert_eq!(left(&d, &sim, &b), played, "{action}, skipped with Space");
-            assert!((sim.player.x, sim.player.z) == b.stand && sim.player.perf.gesture == 0, "{action}: skipped, he is where it is done from");
+            assert!((sim.him().x, sim.him().z) == b.stand && sim.posing().him.perf.gesture == 0, "{action}: skipped, he is where it is done from");
 
             // the stage passed over
             let (mut d, mut sim, st) = stage_with(action);
-            sim.player.carry = carrying;
+            sim.rig().him.carry = carrying;
             d.act_skipped(&mut sim.cued(), &st);
             assert_eq!(left(&d, &sim, &a), played, "{action}, its stage passed over");
         }
@@ -601,9 +601,9 @@ mod tests {
         assert!(a.g == BED && d.bed.inside, "bed leaves him inside");
         st.act = Some(("rise".into(), mark, 0));
         let Some(Phase::Act(b)) = d.act_begin(&mut sim.cued(), &st) else { panic!("rise does not begin") };
-        assert!(b.g == RISE && b.t == 0.0 && !d.bed.inside && (sim.player.x, sim.player.z) == b.stand, "rise begins where he comes out, at once");
+        assert!(b.g == RISE && b.t == 0.0 && !d.bed.inside && (sim.him().x, sim.him().z) == b.stand, "rise begins where he comes out, at once");
         let (b, took) = play(&mut d, &mut sim, &st, |_, _, _| {});
         assert!(!d.bed.inside && (took - once(RISE).unwrap()).abs() < 2.0 * DT, "rise is its gesture long: {took} s");
-        assert_eq!(sim.player.heading, b.heading);
+        assert_eq!(sim.him().heading, b.heading);
     }
 }

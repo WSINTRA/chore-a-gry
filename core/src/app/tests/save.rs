@@ -38,7 +38,7 @@ fn standing(a: &mut App) -> String {
 /// whether it is tuned.
 fn by_the_green(a: &App) -> String {
     let slots = [(-75.0f32, -22.0f32), (-75.0, -34.0), (-75.0, -52.0)];
-    let at = |s: &(f32, f32)| a.sim.cars.iter().find(|c| (c.x - s.0).hypot(c.z - s.1) < 0.5).map_or("-".to_string(), |c| format!("{:?}{}", c.kind, if c.boost > 0.0 { "+" } else { "" }));
+    let at = |s: &(f32, f32)| a.sim.cars().iter().find(|c| (c.x - s.0).hypot(c.z - s.1) < 0.5).map_or("-".to_string(), |c| format!("{:?}{}", c.kind, if c.boost > 0.0 { "+" } else { "" }));
     slots.iter().map(at).collect::<Vec<_>>().join(" ")
 }
 

@@ -150,9 +150,9 @@ fn play_with(mode: &str, cmds: &[&str], at: &str, script: &[Seg], people: bool) 
             last_dt = dt;
             st += dt;
             t += dt;
-            let p = &a.sim.player;
+            let p = &a.sim.posing().him;
             let near = |h: &&crate::sim::Human| people && !h.dead && h.rag.is_none() && (h.x - p.x).hypot(h.z - p.z) < 45.0;
-            let people = a.sim.humans.iter().filter(near).filter_map(|h| Some((h.id, V3::new(h.x, h.y, h.z), h.heading, h.speed, a.render.drawn(&a.scene, Some(h.id))?))).collect();
+            let people = a.sim.people().iter().filter(near).filter_map(|h| Some((h.id, V3::new(h.x, h.y, h.z), h.heading, h.speed, a.render.drawn(&a.scene, Some(h.id))?))).collect();
             let (blends, held) = blends(&a);
             out.push(Frame {
                 seg: s.name, k, t, dt, at: V3::new(p.x, p.y, p.z), heading: p.heading, speed: p.speed,
@@ -407,7 +407,7 @@ fn up_from_a_knock_down_and_out_of_a_roll_his_feet_stay_out_of_the_ground() {
         for k in 0..1500 {
             let dt = step(mode, &mut rng);
             a.frame(dt);
-            let p = &a.sim.player;
+            let p = &a.sim.posing().him;
             if p.rag.is_some() {
                 down = true;
                 before = blends(&a).0;
@@ -677,12 +677,12 @@ fn camera_record() {
                         let dt = step(mode, &mut rng);
                         a.frame(dt);
                         st += dt;
-                        let (p, c) = (&a.sim.player, &a.sim.cam);
+                        let (p, c) = (&a.sim.posing().him, &a.sim.cam);
                         writeln!(rows, "{seg},{k},{dt:.5},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.5},{:.5},{:.5},{:.4},{:.4}", p.x, p.y, p.z, c.pos.x, c.pos.y, c.pos.z, c.target.x, c.target.y, c.target.z, c.fov, c.yaw, c.pitch, c.dist, c.lift).unwrap();
                         k += 1;
                     }
                 }
-                assert!(a.sim.player.car.is_some(), "{kind} at {name}: he is not driving");
+                assert!(a.sim.him().car.is_some(), "{kind} at {name}: he is not driving");
                 std::fs::write(format!("{out}/drive-{kind}-{name}-{mode}.csv"), rows).unwrap();
             }
         }

@@ -1049,9 +1049,9 @@ mod tests {
     use crate::sim::Input;
 
     fn at(s: &mut Sim, x: f32, z: f32) {
-        s.player.x = x;
-        s.player.z = z;
-        s.player.y = ground_y(x, z);
+        s.rig().him.x = x;
+        s.rig().him.z = z;
+        s.rig().him.y = ground_y(x, z);
         s.world.ensure(x, z, 10_000);
         s.absorb_fresh_cells();
     }
@@ -1097,7 +1097,7 @@ mod tests {
         for _ in 0..(20 * 30) {
             s.step(&Input::default(), 1.0 / 30.0);
             mine(&mut s).unseen = 100.0;
-            s.humans.clear();
+            s.rig().people.clear();
         }
         assert!(of(&s).threat < before && of(&s).threat > before - 1.0, "twenty seconds on it, unseen: {} from {}", of(&s).threat, before);
     }
@@ -1130,7 +1130,7 @@ mod tests {
         assert!(of(&s).backing, "off his ground they let him go");
         assert_eq!(of(&s).lads(&s), 0, "the lads have turned back");
         assert!(of(&s).motors_out(&s).is_empty(), "and the motors are just motors again");
-        assert!(!s.player.dead);
+        assert!(!s.him().dead);
     }
 
     #[test]
@@ -1146,7 +1146,7 @@ mod tests {
         }
         assert!(of(&s).lads(&s) > 0);
         s.crime(0.0, 1);
-        let (x, z) = (s.player.x, s.player.z);
+        let (x, z) = (s.him().x, s.him().z);
         s.spawn_human(HKind::Cop, x + 12.0, z);
         run(&mut s, 2.0);
         assert!(of(&s).backing && of(&s).lads(&s) == 0, "the police are here: Mallone's lot melt away");
@@ -1161,13 +1161,13 @@ mod tests {
         let ed = &n.edges[e as usize];
         let (p, hd) = n.lane(e, ed.len * 0.5, true);
         at(&mut s, p[0], p[1]);
-        s.cars.clear();
+        s.rig().vehicles.clear();
         // (nothing else on the road, and no traffic made only to be cleared away: what the town's
         // traffic draws from the dice is not this test's business)
         s.spawn_t = 1.0e9;
         let id = s.spawn_car(CarKind::Sedan, p[0], p[1], hd, 0);
         s.mount_nearest();
-        let hp = s.cars.iter().find(|c| c.id == id).unwrap().hp;
+        let hp = s.cars().iter().find(|c| c.id == id).unwrap().hp;
         chase(&mut s, 2);
         let mut most = 0;
         let mut nearest = f32::MAX;
@@ -1178,7 +1178,7 @@ mod tests {
         for k in 0..(60 * 30) {
             // (he holds the road by steering for the lane ahead)
             if let Some(i) = s.player_car() {
-                let c = &s.cars[i];
+                let c = &s.cars()[i];
                 if let Some(hit) = n.nearest_where(c.x, c.z, 60.0, |_, e| e.class.traffic()) {
                     let ed = &n.edges[hit.edge as usize];
                     let fwd = { let d = ed.at(hit.s).1; d[0] * c.h.sin() + d[1] * c.h.cos() >= 0.0 };
@@ -1188,21 +1188,21 @@ mod tests {
                 }
                 inp.fwd = if c.speed() < 11.0 { 0.6 } else { 0.0 };
             }
-            let hp0 = s.cars.iter().find(|c| c.id == id).map_or(0.0, |c| c.hp);
+            let hp0 = s.cars().iter().find(|c| c.id == id).map_or(0.0, |c| c.hp);
             s.step(&inp, 1.0 / 30.0);
             // (nothing else on the road)
-            let his: Vec<u32> = s.cars.iter().filter(|c| of(&s).motor(c.id) > 0).map(|c| c.id).collect();
-            s.cars.retain(|c| c.id == id || his.contains(&c.id));
-            crate::fight::with(&mut s, |b, s| s.humans.retain(|h| b.fighter(h.id).is_some()));
+            let his: Vec<u32> = s.cars().iter().filter(|c| of(&s).motor(c.id) > 0).map(|c| c.id).collect();
+            s.rig().vehicles.retain(|c| c.id == id || his.contains(&c.id));
+            crate::fight::with(&mut s, |b, s| s.rig().people.retain(|h| b.fighter(h.id).is_some()));
             let cars = of(&s).motors_out(&s);
-            let (hp1, me) = s.cars.iter().find(|c| c.id == id).map_or((0.0, (0.0, 0.0)), |c| (c.hp, (c.x, c.z)));
-            if cars.iter().any(|i| (s.cars[*i].x - me.0).hypot(s.cars[*i].z - me.1) < 6.5) {
+            let (hp1, me) = s.cars().iter().find(|c| c.id == id).map_or((0.0, (0.0, 0.0)), |c| (c.hp, (c.x, c.z)));
+            if cars.iter().any(|i| (s.cars()[*i].x - me.0).hypot(s.cars()[*i].z - me.1) < 6.5) {
                 touched += (hp0 - hp1).max(0.0);
             }
             most = most.max(cars.len());
             if k > 150 {
                 for i in cars {
-                    nearest = nearest.min((s.cars[i].x - s.player.x).hypot(s.cars[i].z - s.player.z));
+                    nearest = nearest.min((s.cars()[i].x - s.him().x).hypot(s.cars()[i].z - s.him().z));
                 }
             }
         }
@@ -1220,12 +1220,12 @@ mod tests {
         // sat in a car in the middle of Howe Bank, where no junction is 30 to 120 m off
         with(&mut s, |g, s| g.command(s, &["goto", "howe"]));
         run(&mut s, 2.0);
-        let (px, pz, h) = (s.player.x, s.player.z, s.player.heading);
+        let (px, pz, h) = (s.him().x, s.him().z, s.him().heading);
         s.spawn_car(CarKind::Sedan, px + h.sin() * 5.0, pz + h.cos() * 5.0, h + 1.2, 0);
         s.mount_nearest();
         run(&mut s, 1.0);
-        assert!(s.player.car.is_some());
-        let (px, pz) = (s.player.x, s.player.z);
+        assert!(s.him().car.is_some());
+        let (px, pz) = (s.him().x, s.him().z);
         let n = crate::roads::net();
         let mut close = 0;
         n.nodes_near(px, pz, 120.0, |k| {
@@ -1241,14 +1241,14 @@ mod tests {
             let cars = of(&s).motors_out(&s);
             most = most.max(cars.len());
             for i in cars {
-                nearest = nearest.min((s.cars[i].x - s.player.x).hypot(s.cars[i].z - s.player.z));
+                nearest = nearest.min((s.cars()[i].x - s.him().x).hypot(s.cars()[i].z - s.him().z));
             }
-            if s.player.car.is_none() {
+            if s.him().car.is_none() {
                 break;
             }
         }
         assert!(most >= 2, "two of his motors came: {most}");
         assert!(nearest < 25.0, "and got up with him: the nearest was {nearest} m off");
-        assert!(s.player.car.is_none(), "and the lads had him out of the seat");
+        assert!(s.him().car.is_none(), "and the lads had him out of the seat");
     }
 }

@@ -653,15 +653,15 @@ mod tests {
 
     fn sim() -> Sim {
         let mut s = Sim::new(11);
-        s.humans.clear();
-        s.cars.clear();
-        s.player.x = -30.0;
-        s.player.z = -45.0;
-        s.player.y = ground_y(-30.0, -45.0);
+        s.rig().people.clear();
+        s.rig().vehicles.clear();
+        s.rig().him.x = -30.0;
+        s.rig().him.z = -45.0;
+        s.rig().him.y = ground_y(-30.0, -45.0);
         // (one step, so that the new patch's bonus is paid before anything is counted)
         s.step(&Input::default(), 1.0 / 60.0);
-        s.humans.clear();
-        s.cars.clear();
+        s.rig().people.clear();
+        s.rig().vehicles.clear();
         s.take_shown();
         s
     }
@@ -678,19 +678,19 @@ mod tests {
     fn a_search_costs_time_and_finds_a_gun_and_walking_off_is_an_offence() {
         let mut s = sim();
         crate::fight::mine(&mut s).has_gun = true;
-        s.player.cash = 80;
+        s.rig().him.cash = 80;
         with(&mut s, |p, s| p.search_begin(s, None));
         let mut searched = false;
         for _ in 0..(20 * 60) {
             s.step(&Input::default(), 1.0 / 60.0);
-            s.humans.retain(|h| h.actor);
+            s.rig().people.retain(|h| h.actor);
             searched |= of(&s).search.as_ref().is_some_and(|q| q.stage == SearchStage::Search);
         }
         assert!(searched, "the constable got to him and searched him");
         assert_eq!(of(&s).searches, 1);
         assert!(of(&s).clock > 0.3, "it cost him time: {} h", of(&s).clock);
         assert!(!crate::fight::of(&s).has_gun && crate::fight::of(&s).fists && of(&s).found == 1, "the gun was found and taken");
-        assert_eq!(s.player.cash, 30);
+        assert_eq!(s.him().cash, 30);
         assert_eq!(s.heat.level, 0, "standing for it is no crime");
         assert!(of(&s).search.is_none() && of(&s).search_cd > 60.0, "and it is over, for a while");
         // the next time he walks away from it
@@ -722,22 +722,22 @@ mod tests {
         mine(&mut s).estate = 0;
         // at the door: somebody comes out, and F buys
         let sh = &shops()[k];
-        s.player.x = sh.x + sh.face.sin() * 2.0;
-        s.player.z = sh.z + sh.face.cos() * 2.0;
-        s.world.ensure(s.player.x, s.player.z, 10_000);
+        s.rig().him.x = sh.x + sh.face.sin() * 2.0;
+        s.rig().him.z = sh.z + sh.face.cos() * 2.0;
+        s.world.ensure(s.him().x, s.him().z, 10_000);
         s.absorb_fresh_cells();
-        s.player.cash = 10;
-        s.player.hp = 60.0;
+        s.rig().him.cash = 10;
+        s.rig().him.hp = 60.0;
         for _ in 0..30 {
             s.step(&Input::default(), 1.0 / 60.0);
         }
         assert_eq!(of(&s).shop, Some(k));
-        assert!(s.humans.iter().any(|h| h.actor), "the shopkeeper is at the door");
+        assert!(s.people().iter().any(|h| h.actor), "the shopkeeper is at the door");
         let mut inp = Input::default();
         inp.use_pressed = true;
         s.step(&inp, 1.0 / 60.0);
-        assert_eq!((of(&s).served, s.player.cash, s.player.hp), (1, 8, 100.0));
-        assert!(s.player.car.is_none(), "F at the door buys; it does not go looking for a car");
+        assert_eq!((of(&s).served, s.him().cash, s.posing().him.hp), (1, 8, 100.0));
+        assert!(s.him().car.is_none(), "F at the door buys; it does not go looking for a car");
     }
 
     #[test]
