@@ -555,7 +555,7 @@ fn him(s: &mut Sim, c: HimCue) {
             s.player.z = z;
             s.player.heading = heading;
         }
-        HimCue::Face(h) => s.player.heading = h,
+        HimCue::Face(h) => s.face_him(h),
         HimCue::Stop => s.player.speed = 0.0,
         HimCue::Halt => {
             s.player.moves.vx = 0.0;

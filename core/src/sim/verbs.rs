@@ -33,6 +33,42 @@ impl Sim {
         self.player.z = z;
     }
 
+    /// He is turned to face a heading.
+    pub(crate) fn face_him(&mut self, h: f32) {
+        self.player.heading = h;
+    }
+
+    /// He crouches, or stands up out of it.
+    pub(crate) fn crouch(&mut self, on: bool) {
+        self.player.moves.crouch = on;
+    }
+
+    /// Whatever he had to shoot with is spent: not a round left for anything.
+    pub(crate) fn disarm(&mut self) {
+        self.player.ammo = [0; 4];
+    }
+
+    /// He is put on his feet at a point facing a heading, out of whatever he was in or on (left
+    /// with nobody at its wheel), his fall and his getting on ended, the camera looking the way
+    /// he does and the town there made (a room he is shut in; a scene's `HimCue::Teleport`
+    /// brakes what he left, stills him and turns the camera to face him).
+    pub(crate) fn stand_him(&mut self, x: f32, z: f32, h: f32) {
+        if let Some(i) = self.player_car() {
+            self.cars[i].driver = Driver::None;
+        }
+        let p = &mut self.player;
+        p.car = None;
+        p.rag = None;
+        p.board = None;
+        p.x = x;
+        p.z = z;
+        p.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
+        p.heading = h;
+        self.cam.yaw = h;
+        self.world.ensure(x, z, 10_000);
+        self.absorb_fresh_cells();
+    }
+
     /// He is sat in a vehicle that somebody else drives, where he is: nothing else of him moves.
     pub(crate) fn ride_in(&mut self, car: u32) {
         self.player.car = Some(car);

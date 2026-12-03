@@ -11,6 +11,5 @@ farmyard.rs 24
 jobs/run.rs 30
 ride.rs 34
 gang.rs 39
-stealth.rs 40
 scramblers.rs 48
 fight.rs 177

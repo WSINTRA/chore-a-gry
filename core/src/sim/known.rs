@@ -39,6 +39,14 @@ pub struct Him {
     /// How long he has been in it, seconds.
     pub(crate) gesture_t: f32,
     pub(crate) cash: i64,
+    /// Crouched, sneaking along low.
+    pub(crate) crouch: bool,
+    /// In water too deep to stand in, swimming.
+    pub(crate) swim: bool,
+    /// Off the ground: a jump, a drop.
+    pub(crate) air: bool,
+    /// How hard his last landing was, 0 to 1.
+    pub(crate) impact: f32,
 }
 
 /// The camera the picture is taken from.
@@ -107,7 +115,7 @@ pub trait Known {
 impl Known for Sim {
     fn him(&self) -> Him {
         let p = &self.player;
-        Him { x: p.x, y: p.y, z: p.z, heading: p.heading, speed: p.speed, dead: p.dead, down: p.rag.is_some(), car: p.car, boarding: p.board.is_some(), carry: p.carry, look: p.look, gesture: p.perf.gesture, gesture_t: p.perf.gesture_t, cash: p.cash }
+        Him { x: p.x, y: p.y, z: p.z, heading: p.heading, speed: p.speed, dead: p.dead, down: p.rag.is_some(), car: p.car, boarding: p.board.is_some(), carry: p.carry, look: p.look, gesture: p.perf.gesture, gesture_t: p.perf.gesture_t, cash: p.cash, crouch: p.moves.crouch, swim: p.moves.swim, air: p.moves.state == moves::Move::Air, impact: p.moves.impact }
     }
     fn mount(&self) -> Mount {
         Sim::mount(self)
