@@ -41,6 +41,7 @@ pub(crate) fn hear(s: &mut Sim, ev: &Event) {
     match *ev {
         Event::SatBeside(i) => up(s, i),
         Event::GuestUse => use_key(s),
+        _ => {}
     }
 }
 

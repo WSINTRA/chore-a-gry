@@ -111,8 +111,10 @@ pub(crate) trait Feature {
     fn input(&mut self, _cx: &mut Cx, _inp: &mut crate::sim::Input) {}
 
     /// Every frame, before the scene is posed: what a feature whose state is its own hands the
-    /// renderer (and hears back from it).
-    fn pose(&mut self, _render: &mut crate::render::Render) {}
+    /// renderer (and hears back from it). The renderer itself (`render::Render`), as `Any`: this
+    /// file does not know its type, so that nothing which uses a `Feature` depends on the
+    /// renderer, which reads every feature (as `StoryView::any` for the story).
+    fn pose(&mut self, _render: &mut dyn std::any::Any) {}
 }
 
 /// The page's panels being written, by name (`fight`, `job` ...: `hw.panel`); several features may

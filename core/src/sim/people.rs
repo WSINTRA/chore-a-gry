@@ -605,7 +605,7 @@ impl Sim {
         }
         let (kind, id) = (self.cars[i].kind, self.cars[i].id);
         let (r0, f0) = self.cars[i].to_local(px, pz);
-        // MOTO HOOK: a bike is got on its own ways (`How::Bike`: `sim/moto/mount.rs`)
+        // a bike is got on its own ways (`How::Bike`: `sim/moto/mount.rs`)
         if kind == CarKind::Moto && !ride {
             moto::board_on(self, i, r0, f0);
             return;
@@ -728,7 +728,7 @@ impl Sim {
             }
             return;
         }
-        // MOTO HOOK: off a bike with a leg over, or a hop (`How::Bike`: `sim/moto/mount.rs`)
+        // off a bike with a leg over, or a hop (`How::Bike`: `sim/moto/mount.rs`)
         if kind == CarKind::Moto {
             moto::board_off(self, i, sp);
             return;

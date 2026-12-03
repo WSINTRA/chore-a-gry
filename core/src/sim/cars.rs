@@ -590,10 +590,10 @@ impl Sim {
     }
 
     pub(crate) fn hurt_car(&mut self, i: usize, dmg: f32, by_player: bool) {
-        // SCRAMBLERS HOOK: a lad on a bike that he hits (shot, rammed) comes off it (a knock off
-        // anything else throws him only when it is hard: `scramblers.rs`)
+        // somebody on a bike that he hits (shot, rammed) comes off it (a knock off anything
+        // else throws its rider only when it is hard: whoever put the rider on it says)
         if self.cars[i].is_moto() && self.cars[i].driver == Driver::Ai && dmg > 1.0 && by_player {
-            crate::scramblers::rider_off(self, i, true, by_player);
+            self.tell(Event::RiderOff { car: i, thrown: true, by_player });
         }
         let bail;
         {
@@ -649,9 +649,9 @@ impl Sim {
 
     /// AI occupants leave the car.
     pub(super) fn bail_out(&mut self, i: usize, panic: bool) {
-        // SCRAMBLERS HOOK: one of the lads gets off his bike as himself, and is not pleased
+        // a bike's rider is one of somebody's people: he gets off it as himself (theirs to do)
         if self.cars[i].is_moto() && self.cars[i].rider.is_some() {
-            crate::scramblers::rider_off(self, i, false, false);
+            self.tell(Event::RiderOff { car: i, thrown: false, by_player: false });
             return;
         }
         let (x, z, h, cop, swat, n) = {

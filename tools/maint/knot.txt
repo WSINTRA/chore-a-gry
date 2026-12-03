@@ -1,13 +1,9 @@
 # The modules in the large dependency cycle (the knot the simulation is in), a line each.
 # tools/maint/knot.py stops the run if another joins. Lines only ever come out of this file.
 animals
-beasts
 bus
-busker
-clocks
 crowd
 driven
-eggs
 feature
 fight
 fx
@@ -18,11 +14,7 @@ jobs
 plant
 prejudice
 record
-render
-ride
-scramblers
 signals
 sim
-site
 stealth
 strays

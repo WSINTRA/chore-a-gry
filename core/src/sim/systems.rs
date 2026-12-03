@@ -32,6 +32,10 @@ pub(crate) enum Event {
     SatBeside(usize),
     /// The use key, sat beside a driver (`Mount::Riding`).
     GuestUse,
+    /// The rider of the bike at this index (`Car::rider`: one of somebody's people, not the
+    /// traffic's) comes off it: knocked off by a hit (`thrown`), or pulled off it; and whether
+    /// it was his doing.
+    RiderOff { car: usize, thrown: bool, by_player: bool },
 }
 
 /// Somebody told of an `Event`.

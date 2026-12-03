@@ -18,14 +18,15 @@
 //! What is kept of them (`Scram`: the lads out, the bikes left about, who is angry, the
 //! counts) is this file's own, and its code is methods of `Scram` that are handed the
 //! simulation, not methods of the simulation: `with` takes it out of the simulation's keeping
-//! (`sim::Parts`) for as long as they run. The simulation calls in at one place, `rider_off`
-//! (a lad's bike hit by him or taken with F: `sim/cars.rs`); the bike itself, and how he gets
+//! (`sim::Parts`) for as long as they run. The simulation does not call in here: it says when
+//! a bike's rider comes off it (`sim::Event::RiderOff`: hit by him, or pulled off with F), which
+//! `hear` is listed to be told (`app::systems::HEARS`); the bike itself, and how he gets
 //! on and off one, are the simulation's (`sim/moto.rs`, `sim/moto/mount.rs`).
 use crate::footing::{self, Asker, Hint};
 use crate::boxing::Style;
 use crate::look::{CastId, Look};
 use crate::math::{hash, wrap_angle};
-use crate::sim::{moto, CarKind, Driver, Fx, HKind, Phase, Sim, Step};
+use crate::sim::{moto, CarKind, Driver, Event, Fx, HKind, Phase, Sim, Step};
 use std::sync::OnceLock;
 
 /// The scramblers' system: after the cars have moved and the people have been stepped.
@@ -41,11 +42,13 @@ fn with<R>(s: &mut Sim, f: impl FnOnce(&mut Scram, &mut Sim) -> R) -> R {
     r
 }
 
-/// One of the lads comes off bike `i` (the simulation's own call in: a lad's bike hit by him,
-/// `hurt_car`; a lad pulled off it, `bail_out`). `thrown`: knocked off it; `by_player`: his
-/// doing.
-pub(crate) fn rider_off(s: &mut Sim, i: usize, thrown: bool, by_player: bool) {
-    with(s, |st, s| st.rider_off(s, i, thrown, by_player));
+/// What the simulation says in the middle of its step that is the lads'
+/// (`app::systems::HEARS`): one of them comes off bike `car` (his bike hit by him, `hurt_car`;
+/// pulled off it, `bail_out`). `thrown`: knocked off it; `by_player`: his doing.
+pub(crate) fn hear(s: &mut Sim, ev: &Event) {
+    if let Event::RiderOff { car, thrown, by_player } = *ev {
+        with(s, |st, s| st.rider_off(s, car, thrown, by_player));
+    }
 }
 
 /// The recs the lads ride on (`map/data/network.txt` areas, by name) and how many of them.

@@ -45,4 +45,4 @@ const PROMPTS: &[&[Prompt]] = &[
 
 /// Who is told what happens in the middle of a step (`sim::Event`, `Sim::tell`): each, at
 /// once, in this order. A new one goes at the end.
-const HEARS: &[Hear] = &[crate::ride::hear];
+const HEARS: &[Hear] = &[crate::ride::hear, crate::scramblers::hear];

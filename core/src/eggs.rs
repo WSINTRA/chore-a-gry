@@ -160,7 +160,8 @@ impl Feature for Eggs {
         }
     }
 
-    fn pose(&mut self, render: &mut crate::render::Render) {
+    fn pose(&mut self, render: &mut dyn std::any::Any) {
+        let Some(render) = render.downcast_mut::<crate::render::Render>() else { return };
         render.eggs_show = self.show();
         self.drawn = render.eggs_drawn();
     }
