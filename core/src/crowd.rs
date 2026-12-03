@@ -776,7 +776,7 @@ impl Sim {
                         }
                         // the match on the screen they are watching, if it is on
                         let watching = crate::garden::on(self.hour) && crate::garden::screens().iter().any(|sc| (sc.x - s.x).hypot(sc.z - s.z) < crate::garden::RANGE);
-                        h.gesture = if watching { crate::garden::gesture_for(&self.telly(), h.id) } else { crate::gesture::PINT };
+                        h.gesture = if watching { crate::garden::gesture_for(&crate::garden::showing(self), h.id) } else { crate::gesture::PINT };
                     }
                 }
                 Act::Stand | Act::Queue | Act::Sit | Act::Lean => {

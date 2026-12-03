@@ -237,20 +237,28 @@ pub(crate) fn heard(s: &Sim) -> Option<(f32, f32, f32)> {
     Some((d, (1.0 - d / RANGE).clamp(0.0, 1.0).powf(1.6), pan))
 }
 
-/// The screens' part of the simulation: a goal asked for by the harness.
-#[derive(Default)]
-pub(crate) struct State {
-    pub(crate) forced: Option<f32>,
+/// What the screens show now: the match at the simulation's time, with the goal asked for of
+/// it, if one was (`sim::Asked::goal`).
+pub(crate) fn showing(s: &Sim) -> Telly {
+    telly(s.time, s.asked.goal)
 }
 
-impl Sim {
-    /// What the screens show now.
-    pub(crate) fn telly(&self) -> Telly {
-        telly(self.time, self.garden.forced)
+/// The beer garden's feature, and the one thing of the match that is not the clock's: a goal
+/// the harness asked for (`garden goal`), and when. It is kept here; the simulation, whose
+/// drinkers cheer it, is told of it as one more thing asked of the town (`hand`), as the dev
+/// menu's switches are.
+#[derive(Default)]
+pub(crate) struct Garden {
+    forced: Option<f32>,
+}
+
+impl Garden {
+    /// Tells the simulation of the goal asked for (`sim::Asked::goal`): when it is asked, and
+    /// before every step.
+    fn hand(&self, sim: &mut Sim) {
+        sim.asked.goal = self.forced;
     }
 }
-
-pub(crate) struct Garden;
 
 impl Feature for Garden {
     fn name(&self) -> &'static str {
@@ -266,7 +274,8 @@ impl Feature for Garden {
     /// the home side now.
     fn command(&mut self, cx: &mut Cx, _line: &str, args: &[&str]) {
         if args.first() == Some(&"goal") {
-            cx.sim.garden.forced = Some(cx.sim.time);
+            self.forced = Some(cx.sim.time);
+            self.hand(cx.sim);
             return;
         }
         let n = |i: usize, d: f32| args.get(i).and_then(|a| a.parse().ok()).unwrap_or(d);
@@ -279,13 +288,17 @@ impl Feature for Garden {
         }
     }
 
+    fn input(&mut self, cx: &mut Cx, _inp: &mut crate::sim::Input) {
+        self.hand(cx.sim);
+    }
+
     fn snapshot_keys(&self) -> &'static [&'static str] {
         &["garden_d", "garden_vol", "garden_pan", "garden_on", "garden_score", "garden_goals", "garden_drinkers", "garden_cheer"]
     }
 
     fn snapshot(&self, sim: &Sim, _story: &dyn crate::feature::StoryView) -> String {
         let (d, v, p) = heard(sim).unwrap_or((-1.0, 0.0, 0.0));
-        let tv = sim.telly();
+        let tv = showing(sim);
         let drink = |h: &&crate::sim::Human| sim.crowd.stay(h.id).is_some_and(|s| matches!(s.spot.act, crate::crowd::Act::Drink | crate::crowd::Act::DrinkSat));
         let drinkers = sim.humans.iter().filter(drink).count();
         let cheer = sim.humans.iter().filter(drink).filter(|h| h.gesture == crate::gesture::CHEER || h.gesture == crate::gesture::GROAN).count();
@@ -303,7 +316,7 @@ impl Feature for Garden {
 
     fn frame(&mut self, cx: &mut Cx) {
         let (_, v, p) = heard(cx.sim).unwrap_or((-1.0, 0.0, 0.0));
-        let tv = cx.sim.telly();
+        let tv = showing(cx.sim);
         crate::js::panel("garden", &format!("{{\"vol\":{v:.3},\"pan\":{p:.2},\"goals\":{},\"since\":{:.2}}}", tv.goals, tv.since_goal.min(999.0)));
     }
 }
@@ -396,7 +409,7 @@ mod tests {
             assert!(lx > GARDEN.0 - 0.5 && lx < GARDEN.2 + 0.5 && lz > GARDEN.1 - 1.5 && lz < GARDEN.3 + 0.5, "a drinker out of the garden at {lx:.1}, {lz:.1}");
         }
         // a goal: a cheer or a groan from those for a side
-        s.garden.forced = Some(s.time);
+        s.asked.goal = Some(s.time);
         for _ in 0..30 {
             s.step(&inp, 1.0 / 30.0);
         }

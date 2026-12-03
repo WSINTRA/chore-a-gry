@@ -160,7 +160,7 @@ impl TellyGfx {
             self.screens.resize_with(list.len(), || None);
         }
         let on = crate::garden::on(sim.hour);
-        let tv = sim.telly();
+        let tv = crate::garden::showing(sim);
         let glow = |g: Geo| vec![(g.build(), mats.glow.clone())];
         for (i, sc) in list.iter().enumerate() {
             let near = on && (sc.x - cam.x).hypot(sc.z - cam.z) < NEAR;

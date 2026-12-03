@@ -15,7 +15,7 @@ pub(crate) fn all() -> Features {
     vec![
         Box::new(crate::radio::Radio),
         Box::new(crate::busker::Busker),
-        Box::new(crate::garden::Garden),
+        Box::new(crate::garden::Garden::default()),
         Box::new(crate::jobs::Work),
         Box::new(crate::fight::Fists),
         Box::new(crate::gang::Mallone),
