@@ -7,7 +7,9 @@
 //! poses. Hooks in `sim.rs` are marked `BOXING HOOK`.
 use crate::footing::{self, Asker, Hint};
 use crate::boxing::contact::{land, Side};
-pub(crate) use crate::boxing::contact::{resolve, Outcome};
+pub(crate) use crate::boxing::contact::Outcome;
+#[cfg(test)]
+use crate::boxing::contact::resolve;
 use crate::boxing::tune::TUNE;
 use crate::boxing::{Fighter, Hit, Move, Style, RISE};
 use crate::ragdoll::fall::{self, Fall};
