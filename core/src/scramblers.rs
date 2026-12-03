@@ -363,7 +363,7 @@ impl Sim {
 
     /// He comes off the bike he is riding: over the bars into a heap, the bike down on its side.
     pub(crate) fn throw_player(&mut self, i: usize, knock: f32) {
-        if self.story.shield {
+        if self.asked.shield {
             return;
         }
         let c = &mut self.cars[i];
@@ -443,7 +443,7 @@ impl Sim {
 
     /// A lad asks to say a line (one at a time, not too often: `story/director/days.rs` says it).
     fn bark(&mut self, who: &'static str, say: Say) {
-        if who.is_empty() || self.scram.bark_cd > 0.0 || self.story.stand_down {
+        if who.is_empty() || self.scram.bark_cd > 0.0 || self.asked.stand_down {
             return;
         }
         let key = say.key(who);
@@ -555,7 +555,7 @@ impl Sim {
                 continue;
             }
             // (the building site's ground only once its works have shut)
-            if d > COME_ON || !day || self.story.stand_down || (r.site && crate::site::works_open(self.hour)) {
+            if d > COME_ON || !day || self.asked.stand_down || (r.site && crate::site::works_open(self.hour)) {
                 continue;
             }
             // each on the loop, spread round it, and (near to) out of his sight
@@ -714,7 +714,7 @@ impl Sim {
             }
         }
         for (id, who) in hostile {
-            if !self.story.stand_down {
+            if !self.asked.stand_down {
                 self.make_hostile(id, Style::Brawler, "a lad off his bike");
             }
             self.scram.bark_cd = 0.0;

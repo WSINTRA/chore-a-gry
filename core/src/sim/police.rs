@@ -16,12 +16,13 @@ pub struct Heat {
     pub(crate) busting: bool,
 }
 
-/// STORY HOOK: what is asked, from outside the simulation, of the town's answer to him. The
-/// first three a story scene under way asks, set by the director every frame
-/// (`Director::hold`); the last three whoever holds the developer's switches (`dev.rs`, which
+/// STORY HOOK: what is asked, from outside the simulation, of the town's answer to him, and
+/// stays asked until it is taken back (a cue, `sim/cue.rs`, is asked once). The first three
+/// a story scene under way asks, by a cue from the director every frame (`TownCue::Hold`,
+/// `Director::hold`); the last three whoever holds the developer's switches (`dev.rs`, which
 /// keeps them and hands them in here). All off, the police are as they always are.
 #[derive(Default, Clone, Copy, Debug)]
-pub struct StoryHold {
+pub struct Asked {
     /// The police (and Mallone's lookouts) are stood down: no heat is raised, any there was is
     /// let go. A scene's own stages bring them in (`escape`, `chase`).
     pub(crate) stand_down: bool,
@@ -58,9 +59,9 @@ pub(crate) struct Heli {
 
 impl Sim {
     pub fn crime(&mut self, pts: f32, min_level: u8) {
-        // STORY HOOK: stood down for a scene's beats (`StoryHold`)
-        // (nor with no police asked for: `StoryHold::no_police`)
-        if self.player.dead || self.story.stand_down || self.story.no_police {
+        // STORY HOOK: stood down for a scene's beats (`Asked`)
+        // (nor with no police asked for: `Asked::no_police`)
+        if self.player.dead || self.asked.stand_down || self.asked.no_police {
             return;
         }
         // PREJUDICE HOOK: the same act counts for more when it is him

@@ -9,7 +9,6 @@
 //! Space skips either. And the varder as the town shows it (`varder_show`): the doors, him
 //! inside, the lamp lit in its windows once the evening has come in the days before the fair,
 //! with a small marker at the foot of the steps (`render/varder.rs`).
-use crate::footing::{self, Asker, Hint};
 use super::*;
 use crate::gesture::{BED, RISE};
 use crate::varder::{self, Home};
@@ -98,21 +97,21 @@ impl Director {
     /// The morning (or whenever he wakes there): he comes out of the varder, down its steps, and
     /// stretches; then play is his. For anything that has put him to bed under a dip of its own
     /// (the clock's dozing off) as well as the night (`days.rs` `night`): call it at black.
-    pub(crate) fn wake_at_varder(&mut self, sim: &mut Sim) {
+    pub(crate) fn wake_at_varder(&mut self, sim: &mut Cued) {
         self.bed.inside = false;
         let Some(h) = varder::home() else { return };
         let (x, z) = h.plan(varder::FOOT_DOWN, 0.0);
         teleport(sim, x, z, Home::OUT);
         // (play's camera behind him, looking out over the green, for when it is his)
-        sim.cam.yaw = PLAY_YAW;
-        sim.player.perf = crate::gesture::Perform { gesture: RISE, gesture_t: 0.0, ..Default::default() };
+        sim.cue(Cue::CameraYaw(PLAY_YAW));
+        sim.cue(Cue::Him(HimCue::Perf(crate::gesture::Perform { gesture: RISE, gesture_t: 0.0, ..Default::default() })));
         self.acted = true;
         self.bed.run = Some(BedRun::new(Part::Wake, 0.0));
     }
 
     /// At black after the night's dip: the going to bed is over; he is at the foot of the steps
     /// (where a scene following on from the night finds him, `night`).
-    pub(super) fn bed_end(&mut self, sim: &mut Sim) {
+    pub(super) fn bed_end(&mut self, sim: &mut Cued) {
         if self.bed.run.take().is_some() || self.bed.inside {
             self.bed.inside = false;
             if let Some(h) = varder::home() {
@@ -121,27 +120,27 @@ impl Director {
             }
         }
         if matches!(sim.player.perf.gesture, BED | RISE) {
-            sim.player.perf = Default::default();
+            sim.cue(Cue::Him(HimCue::Perf(Default::default())));
         }
     }
 
     /// Whatever of it is under way stops (a scene begins or ends, the story is stopped): he is
     /// drawn again where he stands.
-    pub(super) fn bed_clear(&mut self, sim: &mut Sim) {
+    pub(super) fn bed_clear(&mut self, sim: &mut Cued) {
         if self.bed.run.take().is_some() && matches!(sim.player.perf.gesture, BED | RISE) {
-            sim.player.perf = Default::default();
+            sim.cue(Cue::Him(HimCue::Perf(Default::default())));
         }
         self.bed.inside = false;
     }
 
     /// Each frame with no scene playing while he goes to bed or gets up (instead of the days'
     /// own: nothing is offered meanwhile).
-    pub(super) fn bed_tick(&mut self, sim: &mut Sim, dt: f32) {
+    pub(super) fn bed_tick(&mut self, sim: &mut Cued, dt: f32) {
         let Some(mut b) = self.bed.run.take() else { return };
         let Some(h) = varder::home() else { return };
         self.control = true;
         self.days.at = None;
-        sim.prompt = "";
+        sim.cue(Cue::Prompt(""));
         self.acted = true;
         let foot = h.plan(varder::FOOT_UP, 0.0);
         if b.cam0.is_none() {
@@ -197,18 +196,9 @@ impl Director {
         // his body: the walk up, or the action under way (held at its end, shut in, for the night)
         if b.t >= 0.0 {
             let (g, len) = if b.part == Part::Wake { (RISE, crate::gesture::once(RISE).unwrap_or(3.0)) } else { (BED, crate::gesture::once(BED).unwrap_or(3.0)) };
-            let p = &mut sim.player;
             let (sx, sz) = if g == RISE { h.plan(varder::FOOT_DOWN, 0.0) } else { foot };
-            p.x = sx;
-            p.z = sz;
-            p.y = footing::at(sx, sz, Asker::Walker, Hint::NONE).y;
-            p.vy = 0.0;
-            p.heading = if g == RISE { Home::OUT } else { Home::UP };
-            p.speed = 0.0;
-            p.moves.vx = 0.0;
-            p.moves.vz = 0.0;
-            p.moves.state = crate::sim::moves::Move::Ground;
-            p.perf = crate::gesture::Perform { gesture: g, gesture_t: if b.part == Part::Night { len } else { b.t.min(len) }, ..Default::default() };
+            sim.cue(Cue::Him(HimCue::Step { x: sx, z: sz, heading: if g == RISE { Home::OUT } else { Home::UP }, speed: 0.0, dt: 0.0, still: Still::Abed }));
+            sim.cue(Cue::Him(HimCue::Perf(crate::gesture::Perform { gesture: g, gesture_t: if b.part == Part::Night { len } else { b.t.min(len) }, ..Default::default() })));
         }
         self.camera = Some(self.bed_camera(sim, &h, &b));
         self.bed.run = Some(b);
@@ -217,26 +207,25 @@ impl Director {
     /// The last steps to the foot of the steps, slowing into it, and the turn to them. The
     /// steps stand between the shafts, which rest on the grass in front of them: from beside the
     /// wagon he goes round their ends (`IN_FRONT`) and up between them.
-    fn walk_to_foot(&mut self, sim: &mut Sim, b: &mut BedRun, foot: (f32, f32), dt: f32) {
+    fn walk_to_foot(&mut self, sim: &mut Cued, b: &mut BedRun, foot: (f32, f32), dt: f32) {
         let Some(h) = varder::home() else { return };
-        let p = &mut sim.player;
+        let p = &sim.player;
         if p.car.is_some() || p.board.is_some() || (p.x - foot.0).hypot(p.z - foot.1) > FAR {
             teleport(sim, foot.0, foot.1, Home::UP);
             b.t = 0.0;
             return;
         }
+        let (px, pz, ph) = (p.x, p.z, p.heading);
         if b.pos.is_none() {
             // (where he is in the wagon's own plan: beside the shafts, or between them)
-            let (mx, my) = (p.x - h.ox, h.oz - p.z);
+            let (mx, my) = (px - h.ox, h.oz - pz);
             let between = my.abs() < SHAFTS.0 && mx > varder::TREADS[3].0;
             if !between && mx < SHAFTS.1 {
                 b.via = Some(h.plan(IN_FRONT, 0.0));
             }
         }
-        p.moves.vx = 0.0;
-        p.moves.vz = 0.0;
         b.walked += dt;
-        let (x, z) = *b.pos.get_or_insert((p.x, p.z));
+        let (x, z) = *b.pos.get_or_insert((px, pz));
         let to = b.via.unwrap_or(foot);
         let (dx, dz) = (to.0 - x, to.1 - z);
         let d = dx.hypot(dz);
@@ -244,6 +233,8 @@ impl Director {
             // (round the shafts' ends: on in between them)
             b.via = None;
         }
+        // (where this frame's step has him, facing, at what pace, his legs moved over how long)
+        let (at, heading, speed, stride);
         if d > 0.03 && b.walked < 8.0 {
             let want = if b.via.is_some() { STEP_V } else { STEP_V.min(0.3 + d * 1.8) };
             b.v += (want - b.v).clamp(-4.0 * dt, 3.0 * dt);
@@ -251,35 +242,31 @@ impl Director {
             let (nx, nz) = (x + dx / d * step, z + dz / d * step);
             b.pos = Some((nx, nz));
             let face = if b.via.is_some() { dx.atan2(dz) } else { lerp_angle(Home::UP, dx.atan2(dz), crate::math::smooth(d, 0.15, 0.6)) };
-            p.heading = lerp_angle(p.heading, face, (7.0 * dt).min(1.0));
-            p.speed = b.v;
-            p.phase += b.v * dt * gait_rate(b.v);
-            (p.x, p.z) = (nx, nz);
+            heading = lerp_angle(ph, face, (7.0 * dt).min(1.0));
+            (at, speed, stride) = ((nx, nz), b.v, dt);
         } else {
-            (p.x, p.z) = foot;
             b.pos = Some(foot);
-            p.speed = 0.0;
-            p.heading = lerp_angle(p.heading, Home::UP, (6.0 * dt).min(1.0));
-            if wrap(Home::UP - p.heading).abs() < 0.07 {
-                p.heading = Home::UP;
+            let mut hd = lerp_angle(ph, Home::UP, (6.0 * dt).min(1.0));
+            if wrap(Home::UP - hd).abs() < 0.07 {
+                hd = Home::UP;
                 b.t = 0.0;
             }
+            heading = hd;
+            (at, speed, stride) = (foot, 0.0, 0.0);
         }
-        p.y = footing::at(p.x, p.z, Asker::Walker, Hint::NONE).y;
-        p.vy = 0.0;
+        sim.cue(Cue::Him(HimCue::Step { x: at.0, z: at.1, heading, speed, dt: stride, still: Still::MovesFall }));
     }
 
     /// Up and out: he is at the foot of the steps facing the green, the doors shut, and play is
     /// his (play's own camera behind him).
-    fn wake_done(&mut self, sim: &mut Sim) {
+    fn wake_done(&mut self, sim: &mut Cued) {
         self.bed.run = None;
         if let Some(h) = varder::home() {
             let (x, z) = h.plan(varder::FOOT_DOWN, 0.0);
-            let (p, y) = (&mut sim.player, footing::at(x, z, Asker::Walker, Hint::NONE).y);
-            (p.x, p.z, p.y, p.heading, p.speed) = (x, z, y, Home::OUT, 0.0);
-            sim.cam.yaw = PLAY_YAW;
+            sim.cue(Cue::Him(HimCue::Step { x, z, heading: Home::OUT, speed: 0.0, dt: 0.0, still: Still::No }));
+            sim.cue(Cue::CameraYaw(PLAY_YAW));
         }
-        sim.player.perf = Default::default();
+        sim.cue(Cue::Him(HimCue::Perf(Default::default())));
         self.camera = None;
         self.control = false;
     }
@@ -368,7 +355,7 @@ mod tests {
         let mut sim = Sim::new(20271);
         let mut d = Director::default();
         d.hour = 18.0;
-        d.set_day(&mut sim, "mon");
+        d.set_day(&mut sim.cued(), "mon");
         d.hour = 18.0;
         (d, sim)
     }
@@ -377,7 +364,7 @@ mod tests {
         let dt = 1.0 / 60.0;
         for _ in 0..(secs / dt) as usize {
             sim.step(&Input::default(), dt);
-            d.update(sim, dt);
+            d.update(&mut sim.cued(), dt);
             f(d, sim);
         }
     }
@@ -393,7 +380,7 @@ mod tests {
         let h = varder::home().unwrap();
         // the evening: the lamp lit, the marker out at the foot of the steps from across the green
         let (fx, fz) = h.plan(varder::FOOT_UP, 0.0);
-        teleport(&mut sim, fx + 20.0, fz, 0.0);
+        teleport(&mut sim.cued(), fx + 20.0, fz, 0.0);
         frames(&mut d, &mut sim, 0.2, |_, _| {});
         let s = d.varder_show(&sim);
         assert!(s.lamp && s.marker.is_some() && s.door == 0.0 && !s.hidden, "{s:?}");
@@ -403,7 +390,7 @@ mod tests {
         assert!(!s.lamp && s.marker.is_none(), "{s:?}");
         d.hour = 18.0;
         // F by the steps
-        teleport(&mut sim, fx + 1.2, fz + 0.9, 1.0);
+        teleport(&mut sim.cued(), fx + 1.2, fz + 0.9, 1.0);
         frames(&mut d, &mut sim, 0.2, |_, _| {});
         assert_eq!(d.days.at, Some(Offer::Bed), "{}", d.snapshot());
         assert!(d.varder_show(&sim).marker.is_none(), "the marker over the prompt");
@@ -447,13 +434,13 @@ mod tests {
         let (mut d, mut sim) = days_on();
         let h = varder::home().unwrap();
         let (fx, fz) = h.plan(varder::FOOT_UP, 0.0);
-        teleport(&mut sim, fx + 1.0, fz, 1.0);
+        teleport(&mut sim.cued(), fx + 1.0, fz, 1.0);
         d.sleep();
         frames(&mut d, &mut sim, 0.5, |_, _| {});
         d.skip_key = true;
         let dt = 1.0 / 60.0;
         sim.step(&Input::default(), dt);
-        d.update(&mut sim, dt);
+        d.update(&mut sim.cued(), dt);
         d.skip_key = false;
         assert!(d.dip.is_some(), "no dip on Space");
         frames(&mut d, &mut sim, 3.0, |_, _| {});
@@ -461,7 +448,7 @@ mod tests {
         frames(&mut d, &mut sim, 1.0, |_, _| {});
         assert!(d.in_bed(), "not getting up");
         d.skip_key = true;
-        d.update(&mut sim, dt);
+        d.update(&mut sim.cued(), dt);
         assert!(!d.in_bed() && !d.varder_show(&sim).hidden && d.varder_show(&sim).door == 0.0);
     }
 

@@ -1109,7 +1109,7 @@ impl Sim {
         // lasts longer; a new harness, it comes back quicker; a better wheel, a knocked trap
         // does not go lame
         let kit = self.jobs.kit;
-        let cops_bog = !self.story.cops_fly_grass;
+        let cops_bog = !self.asked.cops_fly_grass;
         {
             let c = &mut self.cars[i];
             let sp = c.kind.spec();
@@ -1129,7 +1129,7 @@ impl Sim {
             let moto = c.kind == CarKind::Moto;
             // (grass, fields and the moor: a bike barely notices, a car bogs down; only what can
             // be off the road is asked, his own and the police after him: the traffic keeps to it)
-            // (`StoryHold::cops_fly_grass` lets them fly over it as they did)
+            // (`Asked::cops_fly_grass` lets them fly over it as they did)
             let after_him = cops_bog && c.kind.is_cop() && c.ai.as_ref().is_some_and(|a| a.chase);
             c.soft = (moto || c.driver == Driver::Player || after_him) && super::moto::soft_ground(c.x, c.z);
             let max = if c.soft && !moto { max * super::moto::soft_car(c.kind) } else { max };

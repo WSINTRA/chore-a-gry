@@ -74,7 +74,7 @@ impl YardMan {
         if d > AGAIN {
             self.spoken = false;
         }
-        let on_foot = sim.player.car.is_none() && !sim.player.dead && !sim.story.shield;
+        let on_foot = sim.player.car.is_none() && !sim.player.dead && !sim.asked.shield;
         if d < SPEAK && on_foot && !self.spoken {
             // asked for until it is heard to begin (the director says nothing over a scene's
             // own line)
@@ -141,7 +141,7 @@ mod tests {
         y.tick(&mut s, &d);
         assert_eq!(s.bark_ask, Some((WHO, LINE)));
         // the director says it: heard, counted once
-        d.update(&mut s, 1.0 / 60.0);
+        d.update(&mut s.cued(), 1.0 / 60.0);
         assert!(crate::feature::StoryView::snapshot(&d).contains("\"story_bark\":\"salvador\""), "the line plays");
         for _ in 0..200 {
             y.tick(&mut s, &d);
@@ -151,7 +151,7 @@ mod tests {
         // away and back: again
         s.stand(x + h.sin() * 40.0, z + h.cos() * 40.0, 0.0);
         for _ in 0..600 {
-            d.update(&mut s, 1.0 / 60.0);
+            d.update(&mut s.cued(), 1.0 / 60.0);
             y.tick(&mut s, &d);
         }
         s.stand(x + h.sin() * 2.0, z + h.cos() * 2.0, 0.0);

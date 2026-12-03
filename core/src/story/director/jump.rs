@@ -13,7 +13,6 @@
 //! stages before it out at once: each entered as the director enters it (its `start` effects,
 //! its people and props), a conversation played to its end, a cut scene skipped to its end (its
 //! moves and effects done), and Ladjo put where it would leave him (`story goto`).
-use crate::footing::{self, Asker, Hint};
 use super::*;
 
 /// A day of the calendar: (the day, `DAYS` index or `DAYS.len()` once they have run out; its
@@ -210,7 +209,7 @@ impl Director {
     /// `keep` (a dev save loaded back mid-scene): the story as it stands is kept, as it was when
     /// that stage began, and only the world is set up again: the scene started and the stages
     /// before it played out, their effects on the story's state let go again.
-    pub fn jump(&mut self, sim: &mut Sim, id: &str, stage: Option<&str>, keep: bool) -> bool {
+    pub fn jump(&mut self, sim: &mut Cued, id: &str, stage: Option<&str>, keep: bool) -> bool {
         let Some(si) = story().scene_index(id) else {
             self.errors.push(format!("story jump: no scene {id}"));
             return false;
@@ -238,15 +237,14 @@ impl Director {
             // (forgets the scene under way and the story with it; Ladjo himself again)
             self.reset(sim);
             self.st = b.st;
-            sim.player.cash = b.cash;
-            sim.jobs.rep = b.rep;
+            sim.cue(Cue::Purse { cash: b.cash, rep: b.rep });
         }
         self.days = Days::default();
-        sim.player.hp = 100.0;
+        sim.cue(Cue::Him(HimCue::Mend));
         if sim.jobs.active.is_some() {
-            sim.job_cancel();
+            sim.cue(Cue::Job(JobCue::Cancel));
         }
-        sim.jobs.last.clear();
+        sim.cue(Cue::Job(JobCue::Forget));
         // an errand with no hour of its own is begun in the morning of its hours
         if let (None, Some((from, to))) = (sc.hour, sc.hours) {
             self.out.push(Out::Hour(WAKE.clamp(from, to)));
@@ -259,25 +257,24 @@ impl Director {
         }
         // (what playing the stages out said and played is not heard: the jump is a new picture)
         self.out.retain(|o| !matches!(o, Out::Voice(_) | Out::Sound(_)));
-        sim.fx.retain(|f| !matches!(f, Fx::Toast(_) | Fx::Sound { .. } | Fx::Big(..)));
+        sim.cue(Cue::Hush);
         if let Some((st, cash, rep)) = kept {
             let scene = self.st.scene.take();
             self.st = st;
             self.st.scene = scene;
-            sim.player.cash = cash;
-            sim.jobs.rep = rep;
+            sim.cue(Cue::Purse { cash, rep });
         }
         let clock = std::mem::take(&mut self.clock);
         if clock != 0.0 {
             self.out.push(Out::Clock(clock));
         }
         self.settle = true;
-        sim.jobs.dirty = true;
+        sim.cue(Cue::StoryMoved);
         true
     }
 
     /// Plays the scene's stages out at once until stage `target` is next.
-    fn fast_forward(&mut self, sim: &mut Sim, target: usize) {
+    fn fast_forward(&mut self, sim: &mut Cued, target: usize) {
         for _ in 0..600 {
             let Some(run) = self.run.as_ref() else { break };
             if run.stage >= story().scenes[run.sc].stages.len() {
@@ -294,13 +291,7 @@ impl Director {
             self.pass_stage(sim);
         }
         // a chase played out leaves Mallone's motors and lads behind: they go
-        let gone: Vec<u32> = sim.cars.iter().filter(|c| sim.gang.motor(c.id) != 0 && c.driver != Driver::Player).map(|c| c.id).collect();
-        sim.cars.retain(|c| !gone.contains(&c.id));
-        let lads: Vec<u32> = sim.humans.iter().filter(|h| !h.actor && sim.boxing.fighter(h.id).is_some_and(|f| f.gang)).map(|h| h.id).collect();
-        for id in &lads {
-            sim.boxing.set_fighter(*id, None);
-        }
-        sim.humans.retain(|h| !lads.contains(&h.id));
+        sim.cue(Cue::Fight(FightCue::Disband));
         // the stage he lands on: on the scene's vehicle for a ride, in a motor for a drive or a
         // chase (as the scenarios and the playthrough take one)
         let Some(run) = self.run.as_ref() else { return };
@@ -310,8 +301,8 @@ impl Director {
             Verb::Drive { .. } | Verb::Chase { .. } if sim.player.car.is_none() => {
                 let (x, z, h) = (sim.player.x, sim.player.z, sim.player.heading);
                 let col = crate::sim::CAR_COLORS[(sim.cars.len() * 5 + 3) % 12];
-                sim.spawn_car(CarKind::Hatch, x + h.cos() * 2.6, z - h.sin() * 2.6, h, col);
-                sim.mount_nearest();
+                sim.cue(Cue::NewCar { kind: CarKind::Hatch, at: (x + h.cos() * 2.6, z - h.sin() * 2.6), yaw: h, colour: col, role: CarRole::Plain });
+                sim.cue(Cue::Him(HimCue::Mount));
             }
             _ => {}
         }
@@ -321,12 +312,12 @@ impl Director {
 
     /// The stage under way played out at once: a conversation to its end (the first answer to
     /// every question), Ladjo where it would leave him, then done as `story skip` does it.
-    fn pass_stage(&mut self, sim: &mut Sim) {
+    fn pass_stage(&mut self, sim: &mut Cued) {
         let Some(run) = self.run.as_ref() else { return };
         let st = &story().scenes[run.sc].stages[run.stage];
         if matches!(run.phase, Phase::Approach { .. }) {
             if sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story) {
-                sim.job_cancel();
+                sim.cue(Cue::Job(JobCue::Cancel));
             }
             let ph = self.talk(sim, st, true);
             if let Some(run) = self.run.as_mut() {
@@ -341,11 +332,7 @@ impl Director {
                 if let (Some((x, z, _)), Some(run)) = (self.mark(mark), self.run.as_mut()) {
                     if let Some(a) = run.actors.iter_mut().find(|a| &a.cast == cast) {
                         a.to = (x, z);
-                        if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
-                            h.x = x;
-                            h.z = z;
-                            h.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
-                        }
+                        sim.cue(Cue::Cast(a.id, CastCue::Put { x, z, h: None, on: Put::Ground }));
                     }
                 }
             }
@@ -357,13 +344,13 @@ impl Director {
         }
         self.skip(sim);
         if matches!(st.verb, Verb::Job { .. }) && sim.jobs.active.is_some() {
-            sim.job_cancel();
+            sim.cue(Cue::Job(JobCue::Cancel));
         }
-        sim.jobs.last.clear();
+        sim.cue(Cue::Job(JobCue::Forget));
     }
 
     /// A conversation under way (or the one over a ride) played to its end at once.
-    fn talk_out(&mut self, sim: &mut Sim) {
+    fn talk_out(&mut self, sim: &mut Cued) {
         let Some(run) = self.run.as_ref() else { return };
         let sc = &story().scenes[run.sc];
         let mut t = match &run.phase {
@@ -394,7 +381,7 @@ impl Director {
     }
 
     /// `story tp <mark>`: Ladjo on one of the scene's marks (out of anything he is in).
-    pub fn tp_mark(&mut self, sim: &mut Sim, mark: &str) {
+    pub fn tp_mark(&mut self, sim: &mut Cued, mark: &str) {
         match self.mark(mark) {
             Some((x, z, h)) => teleport(sim, x, z, h),
             None => self.errors.push(format!("story tp: no mark {mark} in the scene under way")),
@@ -497,13 +484,13 @@ mod tests {
         d.hour = 12.0;
         let s = story();
         for sc in s.scenes.iter().filter(|sc| !sc.barks) {
-            assert!(d.jump(&mut sim, &sc.id, None, false), "{}: {:?}", sc.id, d.errors);
+            assert!(d.jump(&mut sim.cued(), &sc.id, None, false), "{}: {:?}", sc.id, d.errors);
             assert!(d.needs_met(sc), "{}: needs not met by the jump: {:?} {:?}", sc.id, sc.needs.iter().map(|n| format!("{:?}", n.0)).collect::<Vec<_>>(), d.st.flags);
             assert_eq!(d.scene_id(), Some(sc.id.as_str()));
             assert_eq!(d.run.as_ref().unwrap().stage, 0, "{}", sc.id);
             let (path, _, _) = crate::story::gen::default_path(sc);
             for (k, st) in sc.stages.iter().enumerate() {
-                assert!(d.jump(&mut sim, &sc.id, Some(&st.id), false), "{} {}: {:?}", sc.id, st.id, d.errors);
+                assert!(d.jump(&mut sim.cued(), &sc.id, Some(&st.id), false), "{} {}: {:?}", sc.id, st.id, d.errors);
                 let run = d.run.as_ref().unwrap_or_else(|| panic!("{} {}: no scene under way", sc.id, st.id));
                 assert_eq!(run.sc, s.scene_index(&sc.id).unwrap());
                 // every stage on the scenario's way is reached (one it passes over, or one with
@@ -513,10 +500,10 @@ mod tests {
                     assert!(matches!(run.phase, Phase::Enter), "{} {}: begun already", sc.id, st.id);
                 }
                 // a frame on: it begins without trouble
-                d.update(&mut sim, 1.0 / 30.0);
+                d.update(&mut sim.cued(), 1.0 / 30.0);
                 assert!(d.errors.is_empty(), "{} {}: {:?}", sc.id, st.id, d.errors);
             }
-            d.update(&mut sim, 1.0 / 30.0);
+            d.update(&mut sim.cued(), 1.0 / 30.0);
             assert!(d.errors.is_empty(), "{}: {:?}", sc.id, d.errors);
         }
     }
@@ -531,7 +518,7 @@ mod tests {
         let sc = story().scene("04-the-old-man").unwrap();
         let (path, _, _) = crate::story::gen::default_path(sc);
         let k = path[path.len() / 2];
-        assert!(d.jump(&mut sim, &sc.id, Some(&sc.stages[k].id), false), "{:?}", d.errors);
+        assert!(d.jump(&mut sim.cued(), &sc.id, Some(&sc.stages[k].id), false), "{:?}", d.errors);
         let run = d.run.as_ref().unwrap();
         assert_eq!(run.stage, k);
         assert_eq!(run.n as usize, path.iter().position(|i| *i == k).unwrap(), "stages done");

@@ -13,7 +13,7 @@
 //! Towing: a tractor backed up to a trailer's drawbar (the pin within `trailer::REACH` of the
 //! ring, no faster than it backs) picks it up, and it follows (`trailer::follow`) until he drops it: the
 //! handbrake held for a second at a standstill. The state of all this is here, not in `Sim`:
-//! the shell holds it (`feature::all`) and steps it after the simulation (`after_story`).
+//! the shell holds it (`app::features::all`) and steps it after the simulation (`after_story`).
 use crate::feature::{Cx, Feature, StoryView};
 use crate::grid::cell_of;
 use crate::math::wrap_angle;
@@ -191,7 +191,7 @@ impl Farmyard {
     /// He has taken one of a farm's vehicles: seen, by day.
     fn took(&mut self, sim: &mut Sim, kind: CarKind, hour: f32) {
         self.taken += 1;
-        if (UP_FROM..UP_TILL).contains(&hour) && !sim.story.stand_down {
+        if (UP_FROM..UP_TILL).contains(&hour) && !sim.asked.stand_down {
             self.thefts += 1;
             sim.crime(10.0, 1);
             sim.fx.push(Fx::Toast(format!("THE FARMER SAW YOU TAKE THE {}", word_of(kind).to_uppercase())));

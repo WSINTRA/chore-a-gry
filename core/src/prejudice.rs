@@ -59,7 +59,7 @@ pub fn shops() -> &'static Vec<Shop> {
         let n = crate::roads::net();
         let mut v = vec![];
         for p in n.layout.places.iter().filter(|p| p.kind == "shops" || p.kind == "supermarket") {
-            let Some(sp) = crate::story::places::find(&p.name) else { continue };
+            let Some(sp) = crate::roads::named::find(&p.name) else { continue };
             // his own estate's shops know him; the parade on Howe Bank is Mallone's estate
             let base = if p.name.contains("Whinney") { 1 } else if p.kind == "supermarket" { 0 } else { -2 };
             let (x, z) = sp.front(1.6, 0.6);
@@ -75,7 +75,7 @@ pub fn billboards() -> &'static Vec<(f32, f32, f32)> {
     B.get_or_init(|| {
         let mut v = vec![];
         for name in ["Skelby Bus Station", "Whinney Garth Shops", "Savemore Supermarket", "Skelby Market Place", "Howe Bank Parade", "The Drovers Arms"] {
-            if let Some(sp) = crate::story::places::find(name) {
+            if let Some(sp) = crate::roads::named::find(name) {
                 let (x, z) = sp.front(-7.5, 0.5);
                 v.push((x, z, (-sp.fx).atan2(-sp.fz)));
             }

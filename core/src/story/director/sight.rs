@@ -5,7 +5,6 @@
 //! someone in view is a walk, finished out of sight. A cut scene or a jump changes the picture
 //! anyway, so everything waiting is put out then. (`Sim::in_sight`, animals.rs, says what may be
 //! in the picture.)
-use crate::footing::{self, Asker, Hint};
 use super::*;
 
 /// Something of the scene still to be put out: its index in the scene's cast, props or vehicles.
@@ -41,11 +40,17 @@ fn left_size(k: Left) -> f32 {
     }
 }
 
-pub(super) fn clear(sim: &mut Sim, k: Left, id: u32) {
+pub(super) fn clear(sim: &mut Cued, k: Left, id: u32) {
     match k {
-        Left::Human => sim.humans.retain(|h| h.id != id),
-        Left::Prop => sim.props.retain(|p| p.id != id),
-        Left::Car => sim.cars.retain(|c| c.id != id || !(c.driver == Driver::None || c.held)),
+        Left::Human => {
+            sim.cue(Cue::Town(TownCue::PeopleGone(&[id])));
+        }
+        Left::Prop => {
+            sim.cue(Cue::Prop(PropCue::Take(id)));
+        }
+        Left::Car => {
+            sim.cue(Cue::Car(id, CarCue::Clear));
+        }
     }
 }
 
@@ -65,14 +70,17 @@ fn out_of_sight(sim: &Sim, x: f32, z: f32) -> (f32, f32) {
 
 /// Puts one of the scene's people out: on their mark, walking to it from `from`, or (`adopt`)
 /// someone the last scene left standing about, who walks over to it.
-pub(super) fn put_cast(run: &mut Run, sim: &mut Sim, k: usize, adopt: Option<u32>, from: Option<(f32, f32)>) {
+pub(super) fn put_cast(run: &mut Run, sim: &mut Cued, k: usize, adopt: Option<u32>, from: Option<(f32, f32)>) {
     let sc = &story().scenes[run.sc];
     let p = &sc.cast[k];
     let Some(&(x, z, h)) = run.marks.get(&p.mark) else { return };
     let Some(kc) = story().cast(&p.cast) else { return };
     let hd = face_heading(run, sim, &p.face, (x, z), h);
-    let i = match adopt.and_then(|id| sim.humans.iter().position(|q| q.id == id)) {
-        Some(i) => i,
+    let id = match adopt.filter(|id| sim.humans.iter().any(|q| q.id == *id)) {
+        Some(id) => {
+            sim.cue(Cue::Cast(id, CastCue::Adopt));
+            id
+        }
         None => {
             let (kind, look) = match kc.look {
                 Look::Wears(l @ crate::look::Look::Bobby(_)) => (HKind::Cop, l),
@@ -81,27 +89,19 @@ pub(super) fn put_cast(run: &mut Run, sim: &mut Sim, k: usize, adopt: Option<u32
                 _ => (HKind::Ped, crate::look::Look::Town(0)),
             };
             let (sx, sz) = from.unwrap_or((x, z));
-            let i = sim.spawn_human(kind, sx, sz);
-            let hm = &mut sim.humans[i];
-            hm.look = look;
-            hm.heading = if from.is_some() { (x - sx).atan2(z - sz) } else { hd };
-            hm.y = footing::at(sx, sz, Asker::Walker, Hint::NONE).y;
-            i
+            sim.cue(Cue::NewCast { kind, look, at: (sx, sz), heading: if from.is_some() { (x - sx).atan2(z - sz) } else { hd } }).id()
         }
     };
-    let hm = &mut sim.humans[i];
-    hm.actor = true;
-    let there = (hm.x - x).hypot(hm.z - z) < 0.1;
+    let there = sim.humans.iter().find(|q| q.id == id).is_some_and(|hm| (hm.x - x).hypot(hm.z - z) < 0.1);
     if there {
-        hm.pose = p.pose.code();
-        hm.gesture = gesture_code(&p.gesture);
+        sim.cue(Cue::Cast(id, CastCue::Pose { pose: p.pose.code(), gesture: gesture_code(&p.gesture) }));
     }
     // (a held gesture is already taken up when the scene opens)
-    run.actors.push(Actor { pose: p.pose, gesture: gesture_code(&p.gesture), base: gesture_code(&p.gesture), gesture_t: 10.0, expr: expr_code(&p.expr), hands: [hand_code(&p.hand); 2], ..Actor::new(&p.cast, hm.id, (x, z), p.face.clone()) });
+    run.actors.push(Actor { pose: p.pose, gesture: gesture_code(&p.gesture), base: gesture_code(&p.gesture), gesture_t: 10.0, expr: expr_code(&p.expr), hands: [hand_code(&p.hand); 2], ..Actor::new(&p.cast, id, (x, z), p.face.clone()) });
 }
 
 /// Puts one of the scene's props down on its mark.
-pub(super) fn put_prop(run: &mut Run, sim: &mut Sim, k: usize) {
+pub(super) fn put_prop(run: &mut Run, sim: &mut Cued, k: usize) {
     let pr = &story().scenes[run.sc].props[k];
     let Some(&(x, z, h)) = run.marks.get(&pr.mark) else { return };
     use crate::world::PropKind as K;
@@ -123,9 +123,8 @@ pub(super) fn put_prop(run: &mut Run, sim: &mut Sim, k: usize) {
         _ => K::Bale,
     };
     let yaw = face_heading(run, sim, &pr.face, (x, z), h);
-    let id = sim.id();
     // (kept while its block is not loaded: the scene takes it away when it is done)
-    sim.props.push(crate::sim::Prop { id, kind, color: 0, x, y: footing::at(x, z, Asker::Walker, Hint::NONE).y, z, yaw, keep: true, ..Default::default() });
+    let id = sim.cue(Cue::Prop(PropCue::Put { kind, at: (x, z), yaw })).id();
     run.props.push(id);
 }
 
@@ -151,7 +150,7 @@ fn vehicle_kind(kind: &str) -> CarKind {
 /// A car left at the kerb nobody has touched (`sim/parking.rs`, asleep) is the town's, never the
 /// scene's (P27: a van two wheels up on the flags by the shops was taken for Sophi's, and she
 /// drove off along the pavement in it).
-pub(super) fn adopt_vehicle(run: &mut Run, sim: &mut Sim, k: usize) -> bool {
+pub(super) fn adopt_vehicle(run: &mut Run, sim: &mut Cued, k: usize) -> bool {
     let v = &story().scenes[run.sc].vehicles[k];
     let Some(&(x, z, _)) = run.marks.get(&v.mark) else { return false };
     let kind = vehicle_kind(&v.kind);
@@ -163,10 +162,7 @@ pub(super) fn adopt_vehicle(run: &mut Run, sim: &mut Sim, k: usize) -> bool {
     if run.vehicles.iter().any(|q| q.1 == id) {
         return false;
     }
-    if let Some(c) = sim.cars.iter_mut().find(|c| c.id == id) {
-        c.job = true;
-        c.pristine = false;
-    }
+    sim.cue(Cue::Car(id, CarCue::Adopt));
     match run.vehicles.iter_mut().find(|q| q.0 == v.id) {
         Some(q) => q.1 = id,
         None => run.vehicles.push((v.id.clone(), id)),
@@ -177,12 +173,12 @@ pub(super) fn adopt_vehicle(run: &mut Run, sim: &mut Sim, k: usize) -> bool {
 /// Puts one of the scene's vehicles on its mark (the kerb cleared for it). A `bus` is the town's
 /// bus (`bus.rs`: the 12, a midibus in Arrayva's livery) with its driver at the wheel, held for
 /// the scene: nobody else gets in, and it goes only where a cut scene drives it (`drive`).
-pub(super) fn put_vehicle(run: &mut Run, sim: &mut Sim, k: usize) {
+pub(super) fn put_vehicle(run: &mut Run, sim: &mut Cued, k: usize) {
     put_vehicle_at(run, sim, k, None);
 }
 
 /// The same, on a point facing a heading instead of on its mark.
-fn put_vehicle_at(run: &mut Run, sim: &mut Sim, k: usize, at: Option<(f32, f32, f32)>) {
+fn put_vehicle_at(run: &mut Run, sim: &mut Cued, k: usize, at: Option<(f32, f32, f32)>) {
     let v = &story().scenes[run.sc].vehicles[k];
     let Some(&(mx, mz, mh)) = run.marks.get(&v.mark) else { return };
     let (x, z) = at.map_or((mx, mz), |a| (a.0, a.1));
@@ -197,22 +193,12 @@ fn put_vehicle_at(run: &mut Run, sim: &mut Sim, k: usize, at: Option<(f32, f32, 
     let kind = vehicle_kind(&v.kind);
     use CarKind::*;
     let bus = v.kind == "bus";
-    sim.world.ensure(x, z, 10_000);
-    sim.absorb_fresh_cells();
+    sim.cue(Cue::Ground(x, z));
     // clear the kerb for it
-    sim.cars.retain(|c| !(c.driver == Driver::None && sim.jobs.own_of(c.id) == 0 && !c.job && (c.x - x).abs() < 5.0 && (c.z - z).abs() < 5.0));
+    sim.cue(Cue::Town(TownCue::Kerb(x, z)));
     let yaw = at.map_or_else(|| face_heading(run, sim, &v.face, (x, z), mh), |a| a.2);
     let colour = if kind == Trap { v.colour } else if bus { crate::bus::BUS_COLOR } else { crate::sim::CAR_COLORS[(v.colour as usize) % 12] };
-    let id = sim.spawn_car(kind, x, z, yaw, colour);
-    if let Some(c) = sim.cars.iter_mut().find(|c| c.id == id) {
-        c.pristine = false;
-        c.job = true;
-        c.unhitched = v.unhitched;
-        if bus {
-            c.driver = Driver::Ai;
-            c.held = true;
-        }
-    }
+    let id = sim.cue(Cue::NewCar { kind, at: (x, z), yaw, colour, role: CarRole::Scene { unhitched: v.unhitched, bus } }).id();
     match run.vehicles.iter_mut().find(|q| q.0 == v.id) {
         Some(q) => q.1 = id,
         None => run.vehicles.push((v.id.clone(), id)),
@@ -222,7 +208,7 @@ fn put_vehicle_at(run: &mut Run, sim: &mut Sim, k: usize, at: Option<(f32, f32, 
 impl Director {
     /// Each frame: what a finished scene left is cleared once out of sight; what the scene is
     /// still to put out goes out once its mark is; a `put` of someone in view is finished.
-    pub(super) fn unseen(&mut self, sim: &mut Sim) {
+    pub(super) fn unseen(&mut self, sim: &mut Cued) {
         let mut gone = vec![];
         self.leftovers.retain(|&(k, id, _)| match left_at(sim, k, id) {
             None => false,
@@ -254,7 +240,7 @@ impl Director {
         let puts = std::mem::take(&mut run.puts);
         for (cast, x, z) in puts {
             let Some(a) = run.actors.iter().find(|a| a.cast == cast) else { continue };
-            let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) else { continue };
+            let Some(h) = sim.humans.iter().find(|h| h.id == a.id) else { continue };
             if (h.x - x).hypot(h.z - z) < 0.1 {
                 continue;
             }
@@ -262,10 +248,8 @@ impl Director {
             let seen = (h.x, h.z);
             if sim.in_sight(seen.0, seen.1, 1.0) || sim.in_sight(x, z, 1.0) {
                 run.puts.push((cast, x, z));
-            } else if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
-                h.x = x;
-                h.z = z;
-                h.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
+            } else {
+                sim.cue(Cue::Cast(a.id, CastCue::Put { x, z, h: None, on: Put::Ground }));
             }
         }
         self.run = Some(run);
@@ -273,7 +257,7 @@ impl Director {
 
     /// The picture changes (a cut scene, a jump): everything still waiting is put out, every
     /// `put` is done, and the cob is where the story says.
-    pub(super) fn flush(&mut self, sim: &mut Sim) {
+    pub(super) fn flush(&mut self, sim: &mut Cued) {
         self.settle = true;
         self.restore_cast(sim, true);
         let Some(mut run) = self.run.take() else { return };
@@ -283,18 +267,14 @@ impl Director {
         }
         for (cast, x, z) in std::mem::take(&mut run.puts) {
             let Some(a) = run.actors.iter().find(|a| a.cast == cast) else { continue };
-            if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
-                h.x = x;
-                h.z = z;
-                h.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
-            }
+            sim.cue(Cue::Cast(a.id, CastCue::Put { x, z, h: None, on: Put::Ground }));
         }
         self.run = Some(run);
     }
 
     /// A stage needs one of the scene's people who has not been put out yet (their mark has been
     /// in view all along): they walk in from somewhere out of sight.
-    pub(super) fn call_in(&mut self, sim: &mut Sim, cast: &str) {
+    pub(super) fn call_in(&mut self, sim: &mut Cued, cast: &str) {
         let Some(run) = self.run.as_mut() else { return };
         let sc = &story().scenes[run.sc];
         let Some(i) = run.waiting.iter().position(|w| matches!(w, Waiting::Cast(k) if sc.cast[*k].cast == cast)) else { return };
@@ -306,7 +286,7 @@ impl Director {
 
     /// A cut scene drives one of the scene's vehicles: one not out yet (a bus comes on only now,
     /// or one still waiting) is put out on `at` (or its own mark). Its car, if it has one.
-    pub(super) fn bring_vehicle(&mut self, sim: &mut Sim, id: &str, at: Option<(f32, f32, f32)>) -> Option<u32> {
+    pub(super) fn bring_vehicle(&mut self, sim: &mut Cued, id: &str, at: Option<(f32, f32, f32)>) -> Option<u32> {
         let have = self.vehicle(id).filter(|v| *v != 0 && sim.cars.iter().any(|c| c.id == *v));
         if have.is_some() {
             return have;
@@ -321,7 +301,7 @@ impl Director {
 
     /// A stage needs one of the scene's vehicles that is still waiting: it is put out now (with
     /// `unseen`, only if its mark is out of sight: a `ride` stage waits for it, `ready_vehicle`).
-    fn need_vehicle(&mut self, sim: &mut Sim, id: &str, unseen: bool) {
+    fn need_vehicle(&mut self, sim: &mut Cued, id: &str, unseen: bool) {
         let Some(run) = self.run.as_mut() else { return };
         let sc = &story().scenes[run.sc];
         let Some(i) = run.waiting.iter().position(|w| matches!(w, Waiting::Vehicle(k) if sc.vehicles[*k].id == id)) else { return };
@@ -334,7 +314,7 @@ impl Director {
     }
 
     /// The scene's people a stage needs, called in if they are still waiting.
-    pub(super) fn call_in_for(&mut self, sim: &mut Sim, st: &StageDef) {
+    pub(super) fn call_in_for(&mut self, sim: &mut Cued, st: &StageDef) {
         match &st.verb {
             Verb::Talk { cast, .. } | Verb::Follow { cast, .. } | Verb::Bout { cast, .. } => self.call_in(sim, cast),
             Verb::Passenger { driver, vehicle, .. } => {
@@ -374,7 +354,7 @@ impl Director {
 
     /// A finished scene's people, props and vehicles: those in view stay until they are not
     /// (`linger`), the rest go now.
-    pub(super) fn leave_behind(&mut self, sim: &mut Sim, run: &Run, linger: bool) {
+    pub(super) fn leave_behind(&mut self, sim: &mut Cued, run: &Run, linger: bool) {
         let mut keep = |sim: &Sim, k: Left, id: u32, cast: &str| -> bool {
             match left_at(sim, k, id) {
                 Some((x, z)) if linger && sim.in_sight(x, z, left_size(k)) => {
@@ -400,19 +380,12 @@ impl Director {
             let c = &sim.cars[i];
             let d = crate::sim::door_local(c.kind, -1.0);
             let (x, z) = c.local(d.0, d.1);
-            let p = &mut sim.player;
-            p.car = None;
-            p.x = x;
-            p.z = z;
-            p.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
-            p.speed = 0.0;
+            sim.cue(Cue::Him(HimCue::Alight { x, z }));
         }
         let pc = sim.player.car;
         for (_, id) in &run.vehicles {
             if Some(*id) == pc {
-                if let Some(c) = sim.cars.iter_mut().find(|c| c.id == *id) {
-                    c.job = false;
-                }
+                sim.cue(Cue::Car(*id, CarCue::Release));
             } else if !keep(sim, Left::Car, *id, "") {
                 drop.push((Left::Car, *id));
             }
@@ -428,7 +401,7 @@ impl Director {
 /// traps the town drives, and the people walking. The scene's own people and vehicles, whatever
 /// he has driven there and left, the cars at the kerbs, anybody fighting and the police on foot
 /// stay. A road kept clear of traps only (`clear <mark> <radius> traps`) loses only its traps.
-pub(super) fn clear_set(run: &Run, sim: &mut Sim, all: bool) {
+pub(super) fn clear_set(run: &Run, sim: &mut Cued, all: bool) {
     if sim.closed.is_empty() {
         return;
     }
@@ -444,19 +417,19 @@ pub(super) fn clear_set(run: &Run, sim: &mut Sim, all: bool) {
         })
         .map(|c| c.id)
         .collect();
-    sim.cars.retain(|c| !cars.contains(&c.id));
+    sim.cue(Cue::Town(TownCue::CarsGone(&cars)));
     let people: Vec<u32> = sim
         .humans
         .iter()
         .filter(|h| h.kind == HKind::Ped && !h.actor && sim.boxing.fighter(h.id).is_none() && !run.actors.iter().any(|a| a.id == h.id) && sim.in_closed(h.x, h.z) && (all || !sim.in_sight(h.x, h.z, 1.0)))
         .map(|h| h.id)
         .collect();
-    sim.humans.retain(|h| !people.contains(&h.id));
+    sim.cue(Cue::Town(TownCue::PeopleGone(&people)));
     // and the stray dogs on it
-    sim.strays_clear(&[], 0.0, all);
+    sim.cue(Cue::Town(TownCue::Strays { pts: &[], r: 0.0, all }));
 }
 
-fn put_waiting(run: &mut Run, sim: &mut Sim, w: Waiting) {
+fn put_waiting(run: &mut Run, sim: &mut Cued, w: Waiting) {
     match w {
         Waiting::Cast(k) => put_cast(run, sim, k, None, None),
         Waiting::Prop(k) => put_prop(run, sim, k),
@@ -474,7 +447,7 @@ impl Director {
     /// passers-by on them go now), and anybody else stood about in it (people waiting at a place,
     /// a constable on his beat) goes. The scene's own people and vehicles, the cars at the kerbs,
     /// and anybody fighting stay. The roads open again when it is over (`open_cut_set`).
-    pub(super) fn clear_cut_set(&mut self, sim: &mut Sim, cut: &Cut) {
+    pub(super) fn clear_cut_set(&mut self, sim: &mut Cued, cut: &Cut) {
         let Some(run) = self.run.as_mut() else { return };
         let mut pts: Vec<(f32, f32)> = vec![(sim.player.x, sim.player.z)];
         for a in &run.actors {
@@ -505,20 +478,19 @@ impl Director {
         let (px, pz) = (sim.player.x, sim.player.z);
         pts.retain(|p| (p.0 - px).hypot(p.1 - pz) < 120.0);
         run.cut_set = pts.len();
-        sim.closed.extend(pts.iter().map(|p| (p.0, p.1, SET_R, false)));
+        sim.cue(Cue::Town(TownCue::ShutToo(pts.iter().map(|p| (p.0, p.1, SET_R, false)).collect())));
         clear_set(run, sim, true);
         let gone: Vec<u32> = sim.humans.iter().filter(|h| !h.actor && sim.boxing.fighter(h.id).is_none() && !run.actors.iter().any(|a| a.id == h.id) && pts.iter().any(|p| (h.x - p.0).hypot(h.z - p.1) < SET_R)).map(|h| h.id).collect();
-        sim.humans.retain(|h| !gone.contains(&h.id));
-        sim.strays_clear(&pts, SET_R, true);
+        sim.cue(Cue::Town(TownCue::PeopleGone(&gone)));
+        sim.cue(Cue::Town(TownCue::Strays { pts: &pts, r: SET_R, all: true }));
     }
 
     /// The cut scene is over: the roads through its set are open again (those the scene keeps
     /// clear stay closed).
-    pub(super) fn open_cut_set(&mut self, sim: &mut Sim) {
+    pub(super) fn open_cut_set(&mut self, sim: &mut Cued) {
         let Some(run) = self.run.as_mut() else { return };
         let n = std::mem::take(&mut run.cut_set);
-        let keep = sim.closed.len().saturating_sub(n);
-        sim.closed.truncate(keep);
+        sim.cue(Cue::Town(TownCue::Reopen(n)));
         // (the game's camera comes back on a cut, at its own framing where he is now)
         self.hand_back(sim, false);
     }
@@ -526,20 +498,17 @@ impl Director {
     /// One of the scene's people has gone (run down and taken away, cleared with a crowd): they
     /// are put back where they were wanted, as they were, while nobody is looking, or at once
     /// when the picture changes (`all`).
-    pub(super) fn restore_cast(&mut self, sim: &mut Sim, all: bool) {
+    pub(super) fn restore_cast(&mut self, sim: &mut Cued, all: bool) {
         let Some(run) = self.run.as_mut() else { return };
         let sc = &story().scenes[run.sc];
         let lost: Vec<usize> = run.actors.iter().enumerate().filter(|(_, a)| a.id != 0 && !sim.humans.iter().any(|h| h.id == a.id && !h.dead)).filter(|(_, a)| all || !sim.in_sight(a.to.0, a.to.1, 1.0)).map(|(i, _)| i).collect();
         for i in lost.into_iter().rev() {
             let old = run.actors.remove(i);
-            sim.humans.retain(|h| h.id != old.id);
+            sim.cue(Cue::Town(TownCue::PeopleGone(&[old.id])));
             let Some(k) = sc.cast.iter().position(|p| p.cast == old.cast) else { continue };
             put_cast(run, sim, k, None, Some(old.to));
             let Some(new) = run.actors.pop() else { continue };
-            if let Some(h) = sim.humans.iter_mut().find(|h| h.id == new.id) {
-                h.pose = old.pose.code();
-                h.gesture = old.gesture;
-            }
+            sim.cue(Cue::Cast(new.id, CastCue::Pose { pose: old.pose.code(), gesture: old.gesture }));
             run.actors.push(Actor { id: new.id, ..old });
         }
     }

@@ -68,7 +68,7 @@ pub struct App {
     pub(crate) puppets: crate::gesture::Puppets,
     /// The last person put down by the harness's `ped` (`watch ped` follows them).
     pub(crate) last_ped: Option<u32>,
-    /// The features wired in through `feature::Feature` (`feature::all`).
+    /// The features wired in through `feature::Feature` (`app::features::all`).
     features: crate::feature::Features,
 }
 
@@ -410,7 +410,7 @@ impl App {
         let mut story = crate::story::Director::new(&saved);
         story.autostart = saved.is_empty() && js::dbg(6) > 0.5;
         if let Some(id) = story.st.scene.clone() {
-            story.start(&mut sim, &id, true);
+            story.start(&mut sim.cued(), &id, true);
         }
         if js::dbg(0) > 0.5 {
             sim.player.x = js::dbg(1);
@@ -427,7 +427,7 @@ impl App {
             }
         }
         js::places(&crate::town::map_json());
-        let (mut features, mut hour) = (crate::feature::all(), DEFAULT_HOUR);
+        let (mut features, mut hour) = (features::all(), DEFAULT_HOUR);
         // the dev menu's switches (`?dev=1`, executor-wasm/dev.js): last, so that its
         // invulnerability tops him up after everything else this frame
         features.push(Box::new(crate::dev::Dev::default()));
@@ -528,7 +528,7 @@ impl App {
             let take = self.story.speaking_take().unwrap_or_else(|| std::mem::take(&mut self.story.voice.0));
             let pos = if take.is_empty() { -1.0 } else { js::voice_pos(&take) };
             self.story.voice = (take, pos);
-            self.story.update(&mut self.sim, dt);
+            self.story.update(&mut self.sim.cued(), dt);
         }
         // the time of day moves on, unless the page is not in play (paused, a menu, loading),
         // the world is held, or the story holds it (`Director::holds_clock`); a scene's hour set
@@ -672,6 +672,7 @@ impl App {
 }
 
 pub(crate) mod commands;
+mod features;
 pub(crate) mod perf;
 mod photo;
 #[cfg(test)]

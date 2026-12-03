@@ -47,7 +47,7 @@ pub(super) fn hours_apart(a: f32, b: f32) -> f32 {
 impl Director {
     /// The last scene is done and `id` follows on: at once where he is, or under a dip when the
     /// hour or the place is to change.
-    pub(super) fn follow_on(&mut self, sim: &mut Sim, id: &str) {
+    pub(super) fn follow_on(&mut self, sim: &mut Cued, id: &str) {
         let Some(sc) = story().scene(id) else { return };
         let teleport = matches!(sc.start, Some(Start::Teleport(_)));
         let later = sc.hour.is_some_and(|h| self.hour >= 0.0 && hours_apart(self.hour, h) > SAME_HOUR);
@@ -66,7 +66,7 @@ impl Director {
     }
 
     /// Each frame: the dip under way, or one for a `clock` that has been waiting.
-    pub(super) fn dip_tick(&mut self, sim: &mut Sim, dt: f32) {
+    pub(super) fn dip_tick(&mut self, sim: &mut Cued, dt: f32) {
         if self.dip.is_none() && self.clock.abs() >= CLOCK_DIP {
             // (not over a conversation or a cut scene: after it)
             let busy = matches!(self.run.as_ref().map(|r| &r.phase), Some(Phase::Cut(_))) || matches!(self.run.as_ref().map(|r| &r.phase), Some(Phase::Talk(t)) if t.control);
@@ -96,7 +96,7 @@ impl Director {
     }
 
     /// The picture is black: the day moves on, what was left about goes, the next scene begins.
-    fn at_black(&mut self, sim: &mut Sim, d: &Dip) {
+    fn at_black(&mut self, sim: &mut Cued, d: &Dip) {
         let clock = d.clock + std::mem::take(&mut self.clock);
         if clock != 0.0 {
             self.out.push(Out::Clock(clock));
@@ -120,16 +120,14 @@ impl Director {
 
     /// Everything finished scenes and jobs left standing about goes now, seen or not (the
     /// picture is changing anyway).
-    pub(super) fn clear_left(&mut self, sim: &mut Sim) {
+    pub(super) fn clear_left(&mut self, sim: &mut Cued) {
         for (k, id, _) in std::mem::take(&mut self.leftovers) {
             clear(sim, k, id);
         }
-        sim.job_leave_now();
+        sim.cue(Cue::Job(JobCue::Clear));
         // (and nothing is still on fire hours later: a motor set alight in the last scene's
         // chase has burnt out and been towed; burnt-out wrecks left at the kerb stay)
-        let pc = sim.player.car;
-        let towed: Vec<u32> = sim.cars.iter().filter(|c| c.burn >= 0.0 && Some(c.id) != pc && !c.job && sim.jobs.own_of(c.id) == 0).map(|c| c.id).collect();
-        sim.cars.retain(|c| !towed.contains(&c.id));
+        sim.cue(Cue::Town(TownCue::Tow));
     }
 
     /// How black the picture is (0 to 1).

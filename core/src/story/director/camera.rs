@@ -185,8 +185,8 @@ impl Director {
     /// into a wall). `eased`: the picture goes over to it from the story's camera in `RETURN`
     /// seconds (an action's camera is play's own drawn in: no cut); otherwise at once (a cut
     /// scene ends on a cut).
-    pub(super) fn hand_back(&mut self, sim: &mut Sim, eased: bool) {
-        sim.camera_hand_back();
+    pub(super) fn hand_back(&mut self, sim: &mut Cued, eased: bool) {
+        sim.cue(Cue::CameraBack);
         self.back = match (eased, self.camera) {
             (true, Some(from)) => Some(Back { from, t: 0.0 }),
             _ => None,

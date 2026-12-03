@@ -4,11 +4,10 @@
 //! scene's people on their marks and moves them, plays dialogue (subtitles, choices, recorded
 //! takes) and cut-scene timelines (camera shots, moves, poses, gestures, lines, sounds, fades,
 //! titles), and tells the page what to show.
-use crate::footing::{self, Asker, Hint};
 use super::data::*;
 use super::places;
 use crate::jobs::{JobKind, Mode};
-use crate::sim::{gait_rate, CarKind, Driver, Fx, HKind, Input, Sim};
+use crate::sim::{CarCue, CarKind, CarRole, CastCue, Cue, Cued, Driver, DriverCue, FightCue, Fx, HKind, HimCue, HorseCue, Input, JobCue, PropCue, Put, Sim, Still, TownCue};
 use crate::math::lerp_angle;
 use crate::world::ground_y;
 use std::collections::{BTreeMap, BTreeSet};
@@ -437,13 +436,13 @@ impl Director {
 
     /// Starts a scene from its beginning. `jump`: put the player on its start mark (the harness,
     /// a reload, the first scene); otherwise he is wherever the last scene left him.
-    pub fn start(&mut self, sim: &mut Sim, id: &str, jump: bool) -> bool {
+    pub fn start(&mut self, sim: &mut Cued, id: &str, jump: bool) -> bool {
         self.start_at(sim, id, jump, false)
     }
 
     /// `blind`: the picture is black (`dip.rs`): the scene follows on with Ladjo where he is,
     /// but everything is put out at once, as on a jump.
-    pub(super) fn start_at(&mut self, sim: &mut Sim, id: &str, jump: bool, blind: bool) -> bool {
+    pub(super) fn start_at(&mut self, sim: &mut Cued, id: &str, jump: bool, blind: bool) -> bool {
         let Some(si) = story().scene_index(id) else {
             self.errors.push(format!("no scene {}", id));
             return false;
@@ -479,7 +478,7 @@ impl Director {
         }
         // the road the scene keeps clear: no traffic or passers-by are sent through it, and those
         // on it go once out of sight (or at the first cut: `sight.rs`)
-        sim.closed = sc.clear.iter().filter_map(|(m, r, traps, _)| marks.get(m).map(|p| (p.0, p.1, *r, *traps))).collect();
+        sim.cue(Cue::Town(TownCue::Shut(sc.clear.iter().filter_map(|(m, r, traps, _)| marks.get(m).map(|p| (p.0, p.1, *r, *traps))).collect())));
         let start = match &sc.start {
             Some(Start::Teleport(m)) => Some(m),
             Some(Start::At(m)) if jump => Some(m),
@@ -487,7 +486,7 @@ impl Director {
         };
         // PLAY-AS HOOK: whom the scene is played as (Ladjo unless it says `play`), before he is
         // moved: Ladjo is kept where he was while somebody else is played
-        sim.play_as(look_of(sc.me()));
+        sim.cue(Cue::Him(HimCue::PlayAs(look_of(sc.me()))));
         if let Some(&(x, z, h)) = start.and_then(|m| marks.get(m)) {
             teleport(sim, x, z, h);
         }
@@ -537,7 +536,7 @@ impl Director {
                     if let Some(c) = sim.cars.iter().find(|c| c.id == vid) {
                         let (cx, cz, ph) = (c.x, c.z, sim.player.heading);
                         teleport(sim, cx + 1.0, cz, ph);
-                        sim.mount_nearest();
+                        sim.cue(Cue::Him(HimCue::Mount));
                     }
                 } else if jump {
                     let hd = face_heading(&run, sim, &p.face, (x, z), h);
@@ -564,9 +563,9 @@ impl Director {
         // (only those out of sight: nobody vanishes in front of him)
         let spots: Vec<(f32, f32)> = sc.cast.iter().filter_map(|p| run.marks.get(&p.mark).map(|m| (m.0, m.1))).collect();
         // no car left at the kerb on any of the scene's marks while it runs (`sim/parking.rs`)
-        sim.keep_marks_clear(run.marks.values().map(|m| (m.0, m.1)).collect());
+        sim.cue(Cue::Town(TownCue::Kerbs(run.marks.values().map(|m| (m.0, m.1)).collect())));
         let off: Vec<u32> = sim.humans.iter().filter(|h| !(h.actor || h.kind != HKind::Ped || sim.boxing.fighter(h.id).is_some()) && spots.iter().any(|q| (h.x - q.0).hypot(h.z - q.1) < 5.0) && (jump || blind || !sim.in_sight(h.x, h.z, 1.0))).map(|h| h.id).collect();
-        sim.humans.retain(|h| !off.contains(&h.id));
+        sim.cue(Cue::Town(TownCue::PeopleGone(&off)));
         if jump || blind {
             self.settle = true;
         }
@@ -574,7 +573,7 @@ impl Director {
             self.music(m);
         }
         self.st.scene = Some(sc.id.clone());
-        sim.jobs.dirty = true;
+        sim.cue(Cue::StoryMoved);
         self.run = Some(run);
         // (the town knows a scene is on from this frame: no free-play toasts as it begins)
         self.hold(sim);
@@ -583,28 +582,28 @@ impl Director {
 
     /// Ends whatever scene is running without finishing it: its people and vehicles go, its
     /// job is dropped, the camera comes back.
-    pub fn stop(&mut self, sim: &mut Sim) {
+    pub fn stop(&mut self, sim: &mut Cued) {
         self.dip = None;
         self.back = None;
         self.end_run(sim, false);
         // (PLAY-AS HOOK: and the player is Ladjo again, where he was)
-        sim.play_as(None);
+        sim.cue(Cue::Him(HimCue::PlayAs(None)));
     }
 
     /// Ends the scene; `linger`: what is in view of its people, props and vehicles stays until
     /// it is not (a scene that has played out, not one stopped or jumped from).
-    fn end_run(&mut self, sim: &mut Sim, linger: bool) {
+    fn end_run(&mut self, sim: &mut Cued, linger: bool) {
         if let Some(run) = self.run.as_mut() {
             let ph = std::mem::replace(&mut run.phase, Phase::Enter);
             self.leave_phase(sim, ph);
         }
         if let Some(run) = self.run.take() {
-            sim.keep_marks_clear(vec![]);
-            sim.closed.clear();
-            sim.boxing.backdrop = None;
+            sim.cue(Cue::Town(TownCue::Kerbs(vec![])));
+            sim.cue(Cue::Town(TownCue::Shut(vec![])));
+            sim.cue(Cue::Fight(FightCue::NoBackdrop));
             self.leave_behind(sim, &run, linger);
             if sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story) {
-                sim.job_cancel();
+                sim.cue(Cue::Job(JobCue::Cancel));
             }
         }
         // (and going to bed or getting up stops, or a scene's `act bed` let go of: he is drawn)
@@ -619,7 +618,7 @@ impl Director {
     }
 
     /// Forgets the whole story (harness `story reset`).
-    pub fn reset(&mut self, sim: &mut Sim) {
+    pub fn reset(&mut self, sim: &mut Cued) {
         self.stop(sim);
         for (k, id, _) in std::mem::take(&mut self.leftovers) {
             clear(sim, k, id);
@@ -628,10 +627,10 @@ impl Director {
         self.clock = 0.0;
         self.out.push(Out::Music(String::new()));
         self.score = None;
-        sim.jobs.dirty = true;
+        sim.cue(Cue::StoryMoved);
     }
 
-    fn finish_scene(&mut self, sim: &mut Sim) {
+    fn finish_scene(&mut self, sim: &mut Cued) {
         let Some(run) = self.run.as_ref() else { return };
         let sc = &story().scenes[run.sc];
         let fx = sc.done.clone();
@@ -639,9 +638,9 @@ impl Director {
             self.apply(sim, e);
         }
         self.st.done.insert(sc.id.clone());
-        sim.fx.push(Fx::Toast(format!("{} \u{b7} DONE", sc.title.to_uppercase())));
+        sim.cue(Cue::Show(Fx::Toast(format!("{} \u{b7} DONE", sc.title.to_uppercase()))));
         self.end_run(sim, true);
-        sim.jobs.dirty = true;
+        sim.cue(Cue::StoryMoved);
     }
 
     /// The next scene whose needs are met and that is not done yet.
@@ -684,9 +683,9 @@ impl Director {
         }
     }
 
-    fn learn(&mut self, sim: &mut Sim, w: &str, level: u8) {
+    fn learn(&mut self, sim: &mut Cued, w: &str, level: u8) {
         if self.st.hear(w, level) {
-            sim.jobs.dirty = true;
+            sim.cue(Cue::StoryMoved);
             if level == KNOWN {
                 self.new_word(sim, w);
             }
@@ -694,33 +693,37 @@ impl Director {
     }
 
     /// A word he has just learnt is told him.
-    fn new_word(&self, sim: &mut Sim, w: &str) {
+    fn new_word(&self, sim: &mut Cued, w: &str) {
         if let Some(word) = story().word(w) {
-            sim.fx.push(Fx::Toast(format!("{}{}, {}", NEW_WORD, word.spelling.to_uppercase(), word.meaning.to_uppercase())));
-            sim.fx.push(Fx::Sound { name: "discover", vol: 0.8 });
+            sim.cue(Cue::Show(Fx::Toast(format!("{}{}, {}", NEW_WORD, word.spelling.to_uppercase(), word.meaning.to_uppercase()))));
+            sim.cue(Cue::Show(Fx::Sound { name: "discover", vol: 0.8 }));
         }
     }
 
     /// An effect: what it does to the story's state (`State::apply`, the rules) and, here, what
     /// it does besides to the world and the scene being played.
-    pub fn apply(&mut self, sim: &mut Sim, e: &Effect) {
+    pub fn apply(&mut self, sim: &mut Cued, e: &Effect) {
         let news = matches!(e, Effect::Learn(w) if !self.st.known(w));
         if self.st.apply(e, || sim.record.pages().len()) {
             self.apply_outside(sim, e, news);
         }
-        sim.jobs.dirty = true;
+        sim.cue(Cue::StoryMoved);
     }
 
     /// The part of an effect that is not the story's state (`news`: a word it taught was not
     /// known before).
-    fn apply_outside(&mut self, sim: &mut Sim, e: &Effect, news: bool) {
+    fn apply_outside(&mut self, sim: &mut Cued, e: &Effect, news: bool) {
         match e {
             // (the story's state alone: `State::apply` has done them, and does not send them here)
             Effect::Flag(_) | Effect::Unflag(_) | Effect::Unlock(_) | Effect::Standing(..) | Effect::Item(..) | Effect::Hear(_) | Effect::Gazette => {}
             Effect::Learn(w) if news => self.new_word(sim, w),
             Effect::Learn(_) => {}
-            Effect::Cash(n) => sim.player.cash += n,
-            Effect::Rep(n) => sim.jobs.rep = (sim.jobs.rep + n).max(0),
+            Effect::Cash(n) => {
+                sim.cue(Cue::Pay(*n));
+            }
+            Effect::Rep(n) => {
+                sim.cue(Cue::Rep(*n));
+            }
             Effect::Music(c) => self.music(c),
             Effect::Goto(s) => {
                 if let Some(run) = self.run.as_mut() {
@@ -729,7 +732,7 @@ impl Director {
             }
             Effect::Toast(t) => {
                 let t = self.render_hud(t);
-                sim.fx.push(Fx::Toast(t.to_uppercase()));
+                sim.cue(Cue::Show(Fx::Toast(t.to_uppercase())));
             }
             // (in a cut scene the cut frames it; otherwise it waits for a dip to black)
             Effect::Clock(h) if self.in_cut || self.hour < 0.0 => self.out.push(Out::Clock(*h)),
@@ -748,25 +751,16 @@ impl Director {
                     if let Some(&(x, z, _)) = run.marks.get(m) {
                         if let Some(a) = run.actors.iter_mut().find(|a| &a.cast == c) {
                             a.to = (x, z);
-                            if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
+                            if let Some((hx, hz)) = sim.humans.iter().find(|h| h.id == a.id).map(|h| (h.x, h.z)) {
                                 // someone in view walks there, and is put there once out of
                                 // sight (`sight.rs`); a cut scene frames its own puts
-                                let (hx, hz) = (h.x, h.z);
                                 if !cut && (sim.in_sight(hx, hz, 1.0) || sim.in_sight(x, z, 1.0)) {
                                     run.puts.retain(|p| &p.0 != c);
                                     run.puts.push((c.clone(), x, z));
-                                } else if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
-                                    h.x = x;
-                                    h.z = z;
-                                    if cut {
-                                        // (the cut frames it: someone knocked down is up off
-                                        // the floor, on the mark, for the scene to pose)
-                                        h.rag = None;
-                                        h.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
-                                        h.vy = 0.0;
-                                        h.kx = 0.0;
-                                        h.kz = 0.0;
-                                    }
+                                } else {
+                                    // (the cut frames it: someone knocked down is up off
+                                    // the floor, on the mark, for the scene to pose)
+                                    sim.cue(Cue::Cast(a.id, CastCue::Put { x, z, h: None, on: if cut { Put::Up } else { Put::Slid } }));
                                 }
                             }
                         }
@@ -775,35 +769,12 @@ impl Director {
             }
             Effect::Park(v, m, bearing) => {
                 if let (Some(vid), Some((x, z, _))) = (self.vehicle(v), self.mark(m)) {
-                    if let Some(c) = sim.cars.iter_mut().find(|c| c.id == vid) {
-                        c.x = x;
-                        c.z = z;
-                        c.h = wrap(PI - bearing.to_radians());
-                        c.vx = 0.0;
-                        c.vz = 0.0;
-                        c.hb = true;
-                    }
-                    if sim.player.car == Some(vid) {
-                        sim.player.x = x;
-                        sim.player.z = z;
-                    }
+                    sim.cue(Cue::Car(vid, CarCue::Park { x, z, h: wrap(PI - bearing.to_radians()) }));
                 }
             }
             Effect::Board(v) => {
-                if let Some(i) = self.vehicle(v).and_then(|vid| sim.car_index(vid)) {
-                    let c = &sim.cars[i];
-                    let (id, x, z, h, y) = (c.id, c.x, c.z, c.h, c.y());
-                    let p = &mut sim.player;
-                    p.car = Some(id);
-                    p.board = None;
-                    p.rag = None;
-                    p.x = x;
-                    p.z = z;
-                    p.y = y;
-                    p.heading = h;
-                    p.speed = 0.0;
-                    p.vx = 0.0;
-                    p.vz = 0.0;
+                if let Some(vid) = self.vehicle(v).filter(|vid| sim.car_index(*vid).is_some()) {
+                    sim.cue(Cue::Him(HimCue::Aboard(vid)));
                     // (not walking anywhere now)
                     if let Some(run) = self.run.as_mut() {
                         run.actors.retain(|a| a.id != 0);
@@ -813,7 +784,7 @@ impl Director {
             Effect::Play(who) => {
                 // PLAY-AS HOOK: the player is somebody else from now (or Ladjo again): best under
                 // a fade or a dip, as Ladjo comes back where he was
-                sim.play_as(look_of(who));
+                sim.cue(Cue::Him(HimCue::PlayAs(look_of(who))));
                 if let Some(run) = self.run.as_mut() {
                     run.me = who.clone();
                     run.ladjo.cast = who.clone();
@@ -821,23 +792,15 @@ impl Director {
                 }
             }
             Effect::Lead(horse, m) => match self.mark(m) {
-                Some((x, z, _)) if sim.lead_horse(horse, x, z) => {}
+                Some((x, z, _)) if sim.cue(Cue::Horse(HorseCue::Lead { horse, to: (x, z) })).yes() => {}
                 _ => self.errors.push(format!("lead: no {} to lead to {}", horse, m)),
             },
             Effect::Label(w, on, secs) => self.labels.push(Label { word: w.clone(), on: on.clone(), t: *secs }),
             Effect::Burn(on, secs, low) => {
                 // BOXING HOOK: a trap burnt is a trap with a wheel off; a car is a wreck
+                // (a trap is charred when the fire is out: `burn`)
                 if let Some(vid) = self.vehicle(on).filter(|_| !*low) {
-                    if let Some(c) = sim.cars.iter_mut().find(|c| c.id == vid) {
-                        if c.kind == CarKind::Trap {
-                            // (charred when the fire is out: `burn`)
-                            c.hp = 0.0;
-                            c.pristine = false;
-                        } else {
-                            c.wreck = true;
-                            c.hp = 0.0;
-                        }
-                    }
+                    sim.cue(Cue::Car(vid, CarCue::Burnt));
                 }
                 if let Some(run) = self.run.as_mut() {
                     run.fires.retain(|f| &f.0 != on);
@@ -848,7 +811,7 @@ impl Director {
     }
 
     /// BOXING HOOK: the flames and smoke of whatever is burning.
-    fn burn(&mut self, sim: &mut Sim, dt: f32) {
+    fn burn(&mut self, sim: &mut Cued, dt: f32) {
         // a scene's camp fire and brazier are alight: small flames and pale smoke off them
         if let Some(run) = self.run.as_ref() {
             let tick = (self.time / 0.11).floor() != ((self.time - dt) / 0.11).floor();
@@ -864,11 +827,11 @@ impl Director {
                     let a = self.time * 9.1;
                     // (a brazier's coals glow and smoke: a flame would stand a metre over it)
                     if big {
-                        sim.fx.push(Fx::Fire { p: crate::math::v3(x + a.sin() * 0.22, y, z + a.cos() * 0.22) });
+                        sim.cue(Cue::Show(Fx::Fire { p: crate::math::v3(x + a.sin() * 0.22, y, z + a.cos() * 0.22) }));
                     }
                     // (a thin smoke, now and then: a brazier's less than a fire's)
                     if (self.time / if big { 0.7 } else { 1.8 }).fract() < 0.1 {
-                        sim.fx.push(Fx::Smoke { p: crate::math::v3(x, y + if big { 1.0 } else { 0.5 }, z), dark: false });
+                        sim.cue(Cue::Show(Fx::Smoke { p: crate::math::v3(x, y + if big { 1.0 } else { 0.5 }, z), dark: false }));
                     }
                 }
             }
@@ -880,8 +843,8 @@ impl Director {
             f.2 -= dt;
             // a trap is charred once the flames have had it a while
             if f.1 < 140.0 {
-                if let Some(c) = self.vehicle(&f.0).and_then(|v| sim.cars.iter_mut().find(|c| c.id == v && c.kind == CarKind::Trap)) {
-                    c.wreck = true;
+                if let Some(v) = self.vehicle(&f.0) {
+                    sim.cue(Cue::Car(v, CarCue::Charred));
                 }
             }
             if f.2 > 0.0 {
@@ -893,9 +856,9 @@ impl Director {
                 if let Some((x, z, _, _)) = self.subject(sim, &f.0) {
                     let y = ground_y(x, z);
                     let a = self.time * 5.1;
-                    sim.fx.push(Fx::Hearth { p: crate::math::v3(x + a.sin() * 0.25, y + 0.12, z + a.cos() * 0.22), k: 1.0 });
+                    sim.cue(Cue::Show(Fx::Hearth { p: crate::math::v3(x + a.sin() * 0.25, y + 0.12, z + a.cos() * 0.22), k: 1.0 }));
                     if (self.time * 1.3).fract() < 0.16 {
-                        sim.fx.push(Fx::Smoke { p: crate::math::v3(x, y + 0.9, z), dark: false });
+                        sim.cue(Cue::Show(Fx::Smoke { p: crate::math::v3(x, y + 0.9, z), dark: false }));
                     }
                 }
                 continue;
@@ -913,10 +876,10 @@ impl Director {
                 let left = (f.1 / 60.0).clamp(0.25, 1.0);
                 for n in 0..3 {
                     let a = self.time * 7.3 + n as f32 * 2.1;
-                    sim.fx.push(Fx::Fire { p: crate::math::v3(x + a.sin() * 0.7, y + 0.55 + (a * 0.43).cos().abs() * 0.5 * left, z + a.cos() * 0.6) });
+                    sim.cue(Cue::Show(Fx::Fire { p: crate::math::v3(x + a.sin() * 0.7, y + 0.55 + (a * 0.43).cos().abs() * 0.5 * left, z + a.cos() * 0.6) }));
                 }
                 if (self.time * 3.0).fract() < 0.5 {
-                    sim.fx.push(Fx::Smoke { p: crate::math::v3(x, y + 1.4, z), dark: true });
+                    sim.cue(Cue::Show(Fx::Smoke { p: crate::math::v3(x, y + 1.4, z), dark: true }));
                 }
             }
         }
@@ -935,13 +898,10 @@ impl Director {
     }
 
     /// Gives one back: stood where they are now, the director's again.
-    fn give_actor(&mut self, sim: &mut Sim, mut a: Actor) {
-        if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
-            sim.boxing.set_fighter(h.id, None);
-            h.actor = true;
-            h.panic = 0.0;
-            sim.gang.set_signal(h.id, 0);
-            a.to = (h.x, h.z);
+    fn give_actor(&mut self, sim: &mut Cued, mut a: Actor) {
+        if let Some(at) = sim.humans.iter().find(|h| h.id == a.id).map(|h| (h.x, h.z)) {
+            sim.cue(Cue::Cast(a.id, CastCue::Mine));
+            a.to = at;
             a.speed = 0.0;
             if let Some(run) = self.run.as_mut() {
                 a.face = Face::To(run.me.clone());
@@ -954,16 +914,13 @@ impl Director {
     /// floor stays down a good while (whatever the scene says next is said over him), then gets
     /// up; and he, or one still on his feet, walks off from Ladjo the way that is clear, slowly,
     /// as a man who has had enough does. Not squared up to any more, and not facing up to him.
-    fn send_off(&mut self, sim: &mut Sim, a: Actor) {
+    fn send_off(&mut self, sim: &mut Cued, a: Actor) {
         let id = a.id;
         self.give_actor(sim, a);
-        sim.boxing_release(id);
+        sim.cue(Cue::Fight(FightCue::Release(id)));
         let (px, pz) = (sim.player.x, sim.player.z);
-        let Some(h) = sim.humans.iter_mut().find(|h| h.id == id) else { return };
-        if let Some(rd) = h.rag.as_mut() {
-            rd.t = rd.t.max(25.0);
-        }
-        let (hx, hz) = (h.x, h.z);
+        let Some((hx, hz)) = sim.humans.iter().find(|h| h.id == id).map(|h| (h.x, h.z)) else { return };
+        sim.cue(Cue::Cast(id, CastCue::StayDown(25.0)));
         let away = (hx - px).atan2(hz - pz);
         let world = &sim.world;
         let clear = |ang: f32| {
@@ -989,7 +946,7 @@ impl Director {
     }
 
     /// What a stage leaves behind when it is over (done, skipped or the scene stopped).
-    fn leave_phase(&mut self, sim: &mut Sim, ph: Phase) {
+    fn leave_phase(&mut self, sim: &mut Cued, ph: Phase) {
         match ph {
             // (an action left half done, by `story skip`: what it leaves is left)
             Phase::Act(mut a) => self.act_finish(sim, &mut a),
@@ -999,32 +956,26 @@ impl Director {
                 }
             }
             Phase::Bout { man, .. } => {
-                sim.end_bout();
-                sim.boxing_release(man.id);
+                sim.cue(Cue::Fight(FightCue::EndBout));
+                sim.cue(Cue::Fight(FightCue::Release(man.id)));
                 self.give_actor(sim, man);
             }
             Phase::Cut(_) => self.open_cut_set(sim),
             Phase::Chase { .. } => {
-                sim.gang_call_off();
+                sim.cue(Cue::Fight(FightCue::CallOff));
                 if sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story) {
-                    sim.job_cancel();
+                    sim.cue(Cue::Job(JobCue::Cancel));
                 }
             }
             Phase::Ride { mut driver, look, .. } => {
                 // the driver gets down at her own door
                 let car = sim.driven_car().map(|d| d.0);
-                sim.driven_end();
+                sim.cue(Cue::Driver(DriverCue::End));
                 if let Some(c) = car.and_then(|id| sim.cars.iter().find(|c| c.id == id)) {
                     let d = crate::sim::door_local(c.kind, 1.0);
                     let (x, z) = c.local(d.0, d.1);
                     let hd = c.h;
-                    let i = sim.spawn_human(HKind::Ped, x, z);
-                    let h = &mut sim.humans[i];
-                    h.look = look;
-                    h.actor = true;
-                    h.heading = hd;
-                    h.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
-                    driver.id = h.id;
+                    driver.id = sim.cue(Cue::NewCast { kind: HKind::Ped, look, at: (x, z), heading: hd }).id();
                     driver.to = (x, z);
                     driver.speed = 0.0;
                     if let Some(run) = self.run.as_mut() {
@@ -1144,7 +1095,7 @@ impl Director {
     // ------------------------------------------------------------------ the harness
 
     /// `story goto`: put the player (and what he is driving) at what the stage wants.
-    pub fn goto(&mut self, sim: &mut Sim) {
+    pub fn goto(&mut self, sim: &mut Cued) {
         if self.run.is_none() {
             // (no scene on: where `story want` points, in the week before the fair)
             if let Some((x, z)) = self.days.want_at {
@@ -1161,7 +1112,7 @@ impl Director {
             Verb::Talk { cast, .. } => self.actor_pos(sim, cast).map(|p| (p.0, p.1, 2.2)),
             Verb::Follow { cast, .. } => self.actor_pos(sim, cast).map(|p| (p.0, p.1, 2.0)),
             Verb::Job { .. } => {
-                sim.job_goto();
+                sim.cue(Cue::Job(JobCue::Goto));
                 None
             }
             _ => None,
@@ -1174,22 +1125,16 @@ impl Director {
         let (gx, gz) = if off > 0.0 { (x - dx / d * off, z - dz / d * off) } else { (x, z) };
         match sim.player_car() {
             Some(i) => {
-                let c = &mut sim.cars[i];
-                c.x = gx;
-                c.z = gz;
-                c.vx = 0.0;
-                c.vz = 0.0;
-                sim.player.x = gx;
-                sim.player.z = gz;
+                let id = sim.cars[i].id;
+                sim.cue(Cue::Car(id, CarCue::Move { x: gx, z: gz }));
             }
             None => teleport(sim, gx, gz, dx.atan2(dz)),
         }
-        sim.world.ensure(gx, gz, 10_000);
-        sim.absorb_fresh_cells();
+        sim.cue(Cue::Ground(gx, gz));
     }
 
     /// `story skip`: the current stage is done (its effects apply; a cut scene plays out).
-    pub fn skip(&mut self, sim: &mut Sim) {
+    pub fn skip(&mut self, sim: &mut Cued) {
         if matches!(self.run.as_ref().map(|r| &r.phase), Some(Phase::Cut(_))) {
             self.skip_key = true;
             let dt = 0.0;
@@ -1201,7 +1146,7 @@ impl Director {
         let sc = &story().scenes[run.sc];
         let Some(st) = sc.stages.get(run.stage) else { return };
         if sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story) {
-            sim.job_cancel();
+            sim.cue(Cue::Job(JobCue::Cancel));
         }
         let ph = std::mem::replace(&mut self.run.as_mut().unwrap().phase, Phase::Enter);
         let acting = matches!(ph, Phase::Act(_));
@@ -1222,12 +1167,12 @@ impl Director {
     }
 
     /// `story mount <vehicle>`: sit the player on one of the scene's vehicles.
-    pub fn mount(&mut self, sim: &mut Sim, id: &str) {
+    pub fn mount(&mut self, sim: &mut Cued, id: &str) {
         let Some(vid) = self.vehicle(id) else { return };
         let Some((x, z)) = sim.cars.iter().find(|c| c.id == vid).map(|c| (c.x, c.z)) else { return };
         let h = sim.player.heading;
         teleport(sim, x + 1.0, z, h);
-        sim.mount_nearest();
+        sim.cue(Cue::Him(HimCue::Mount));
     }
 
     /// `story linedur <take> <secs>`: the page has loaded a take and says how long it is.
@@ -1438,26 +1383,8 @@ pub(crate) fn look_of(who: &str) -> Option<crate::look::CastId> {
     }
 }
 
-fn teleport(sim: &mut Sim, x: f32, z: f32, h: f32) {
-    // (out of whatever he is in; a bus he rode keeps its driver)
-    if let Some(i) = sim.player_car() {
-        if sim.cars[i].driver == Driver::Player {
-            sim.cars[i].driver = Driver::None;
-        }
-        sim.cars[i].hb = true;
-    }
-    let p = &mut sim.player;
-    p.car = None;
-    p.rag = None;
-    p.board = None;
-    p.x = x;
-    p.z = z;
-    p.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
-    p.heading = h;
-    p.speed = 0.0;
-    sim.cam.yaw = h + PI;
-    sim.world.ensure(x, z, 10_000);
-    sim.absorb_fresh_cells();
+fn teleport(sim: &mut Cued, x: f32, z: f32, h: f32) {
+    sim.cue(Cue::Him(HimCue::Teleport { x, z, h }));
 }
 
 /// The heading someone at `at` has when told to face something.

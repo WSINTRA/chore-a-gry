@@ -4,7 +4,6 @@
 //! camera drawing in a little; Space skips it. What it leaves (a fire lit, a bale carried or put
 //! down) is done at its moment, or at once when it is skipped. And the fires lit so kept going
 //! from then on, over the scene's end and a reload (`kept_fires`).
-use crate::footing::{self, Asker, Hint};
 use super::*;
 use crate::gesture::{action_reach, BED, EXAMINE, KINDLE, KINDLE_CATCH, LIFT, LIFT_GRAB, PEER, RISE, SETDOWN, SETDOWN_LET};
 use crate::math::V3;
@@ -55,7 +54,7 @@ const LIT: &str = "lit:";
 
 impl Director {
     /// He has got where the stage wanted him: the action begins (`Phase::Act`).
-    pub(super) fn act_begin(&mut self, sim: &mut Sim, st: &StageDef) -> Option<Phase> {
+    pub(super) fn act_begin(&mut self, sim: &mut Cued, st: &StageDef) -> Option<Phase> {
         let (action, mark, _) = st.act.as_ref()?;
         let g = gesture_code(action);
         let (tx, tz, _) = self.mark(mark)?;
@@ -101,8 +100,7 @@ impl Director {
         let bear = act_bearing(sim, g, stand, (sim.cam.pos.x - stand.0, sim.cam.pos.z - stand.1));
         // (not walking off anywhere now)
         if sim.player.car.is_none() {
-            sim.player.moves.vx = 0.0;
-            sim.player.moves.vz = 0.0;
+            sim.cue(Cue::Him(HimCue::Halt));
         }
         // (`rise`: he is in the varder, at the foot of its steps as far as the town knows, and
         // comes out: no walk up to it)
@@ -118,7 +116,7 @@ impl Director {
 
     /// One frame of an action: the last step, the turn, the gesture, what it leaves; skipped,
     /// all of it at once.
-    pub(super) fn tick_act(&mut self, sim: &mut Sim, mut a: Box<ActRun>, dt: f32) -> (Phase, bool) {
+    pub(super) fn tick_act(&mut self, sim: &mut Cued, mut a: Box<ActRun>, dt: f32) -> (Phase, bool) {
         self.control = true;
         if self.skip_key {
             self.act_finish(sim, &mut a);
@@ -126,61 +124,55 @@ impl Director {
         }
         // (on a trap or in a motor: down first)
         if sim.player.car.is_some() {
-            sim.exit_car();
+            sim.cue(Cue::Him(HimCue::GetDown));
             return (Phase::Act(a), false);
         }
         if sim.player.board.is_some() || sim.player.rag.is_some() || sim.player.dead {
             return (Phase::Act(a), false);
         }
         let len = crate::gesture::once(a.g).unwrap_or(3.0);
-        let p = &mut sim.player;
-        p.moves.vx = 0.0;
-        p.moves.vz = 0.0;
+        let (px, pz, ph) = (sim.player.x, sim.player.z, sim.player.heading);
         if a.t < 0.0 {
             // the last step: slowing into it, and turning to it
             a.walked += dt;
-            let (x, z) = *a.pos.get_or_insert((p.x, p.z));
-            (p.x, p.z) = (x, z);
-            let (dx, dz) = (a.stand.0 - p.x, a.stand.1 - p.z);
+            let (mut x, mut z) = *a.pos.get_or_insert((px, pz));
+            let (dx, dz) = (a.stand.0 - x, a.stand.1 - z);
             let d = dx.hypot(dz);
+            // (facing, at what pace, his legs moved over how long)
+            let (heading, speed, stride);
             if d > 0.03 && a.walked < 8.0 {
                 let want = (STEP_V).min(0.3 + d * 1.8);
                 let v = a.v + (want - a.v).clamp(-4.0 * dt, 3.0 * dt);
                 a.v = v;
                 let step = (v * dt).min(d);
-                p.x += dx / d * step;
-                p.z += dz / d * step;
-                a.pos = Some((p.x, p.z));
+                x += dx / d * step;
+                z += dz / d * step;
+                a.pos = Some((x, z));
                 // (facing where he walks, and the thing as he comes up to it)
                 let walk_h = dx.atan2(dz);
                 let k = smooth(d, 0.15, 0.6);
                 let face = lerp_angle(a.heading, walk_h, k);
-                p.heading = lerp_angle(p.heading, face, (7.0 * dt).min(1.0));
-                p.speed = v;
-                p.phase += v * dt * gait_rate(v);
+                heading = lerp_angle(ph, face, (7.0 * dt).min(1.0));
+                (speed, stride) = (v, dt);
             } else {
                 if a.walked >= 8.0 || d <= 0.03 {
-                    p.x = a.stand.0;
-                    p.z = a.stand.1;
+                    (x, z) = a.stand;
                     a.pos = Some(a.stand);
                 }
-                p.speed = 0.0;
-                let err = wrap(a.heading - p.heading);
-                p.heading = lerp_angle(p.heading, a.heading, (6.0 * dt).min(1.0));
+                let err = wrap(a.heading - ph);
+                let mut hd = lerp_angle(ph, a.heading, (6.0 * dt).min(1.0));
                 if err.abs() < 0.07 {
-                    p.heading = a.heading;
+                    hd = a.heading;
                     a.t = 0.0;
                     self.act_gesture(Some(a.g), 0.0);
                 }
+                heading = hd;
+                (speed, stride) = (0.0, 0.0);
             }
-            p.y = footing::at(p.x, p.z, Asker::Walker, Hint::NONE).y;
+            sim.cue(Cue::Him(HimCue::Step { x, z, heading, speed, dt: stride, still: Still::Moves }));
         } else {
             a.t += dt;
-            p.speed = 0.0;
-            p.heading = a.heading;
-            p.x = a.stand.0;
-            p.z = a.stand.1;
-            p.y = footing::at(p.x, p.z, Asker::Walker, Hint::NONE).y;
+            sim.cue(Cue::Him(HimCue::Step { x: a.stand.0, z: a.stand.1, heading: a.heading, speed: 0.0, dt: 0.0, still: Still::Moves }));
             self.act_gesture(Some(a.g), a.t);
             self.act_moments(sim, &mut a, dt);
         }
@@ -213,21 +205,21 @@ impl Director {
 
     /// The moments of an action: the match struck and the fire catching, the bale off the
     /// ground and on it, and their sounds.
-    fn act_moments(&mut self, sim: &mut Sim, a: &mut ActRun, dt: f32) {
+    fn act_moments(&mut self, sim: &mut Cued, a: &mut ActRun, dt: f32) {
         let (t0, t) = (a.t - dt, a.t);
         let at = |m: f32| t0 < m && t >= m;
         match a.g {
             KINDLE => {
                 if at(2.84) {
-                    sim.fx.push(Fx::Sound { name: "strike", vol: 0.7 });
+                    sim.cue(Cue::Show(Fx::Sound { name: "strike", vol: 0.7 }));
                 }
                 if at(4.62) {
-                    sim.fx.push(Fx::Sound { name: "blow", vol: 0.5 });
+                    sim.cue(Cue::Show(Fx::Sound { name: "blow", vol: 0.5 }));
                 }
                 // a wisp off the match as it goes in
                 if at(3.55) {
                     let y = ground_y(a.at.0, a.at.1);
-                    sim.fx.push(Fx::Smoke { p: crate::math::v3(a.at.0, y + 0.25, a.at.1), dark: false });
+                    sim.cue(Cue::Show(Fx::Smoke { p: crate::math::v3(a.at.0, y + 0.25, a.at.1), dark: false }));
                 }
                 if t >= KINDLE_CATCH && !a.left {
                     self.act_leave(sim, a);
@@ -241,7 +233,7 @@ impl Director {
 
     /// What the action leaves: the fire lit (and kept going), the bale in his arms, the bale on
     /// the ground (a tethered horse by it goes to it and eats).
-    fn act_leave(&mut self, sim: &mut Sim, a: &mut ActRun) {
+    fn act_leave(&mut self, sim: &mut Cued, a: &mut ActRun) {
         a.left = true;
         match a.g {
             KINDLE => {
@@ -254,24 +246,24 @@ impl Director {
                 // the bale on the mark goes up in his arms
                 let (x, z) = a.at;
                 if let Some(i) = sim.props.iter().position(|p| p.kind == PropKind::Bale && (p.x - x).hypot(p.z - z) < 1.2) {
-                    let id = sim.props.remove(i).id;
+                    let id = sim.props[i].id;
+                    sim.cue(Cue::Prop(PropCue::Take(id)));
                     if let Some(run) = self.run.as_mut() {
                         run.props.retain(|p| *p != id);
                     }
                 }
-                sim.player.carry = true;
-                sim.fx.push(Fx::Sound { name: "step", vol: 0.6 });
+                sim.cue(Cue::Him(HimCue::Carry(true)));
+                sim.cue(Cue::Show(Fx::Sound { name: "step", vol: 0.6 }));
             }
             SETDOWN => {
-                sim.player.carry = false;
+                sim.cue(Cue::Him(HimCue::Carry(false)));
                 let (x, z) = a.at;
-                let id = sim.id();
-                sim.props.push(crate::sim::Prop { id, kind: PropKind::Bale, color: 0, x, y: footing::at(x, z, Asker::Walker, Hint::NONE).y, z, yaw: a.heading, keep: true, ..Default::default() });
+                let id = sim.cue(Cue::Prop(PropCue::Put { kind: PropKind::Bale, at: (x, z), yaw: a.heading })).id();
                 if let Some(run) = self.run.as_mut() {
                     run.props.push(id);
                 }
-                sim.feed_horses(x, z);
-                sim.fx.push(Fx::Sound { name: "step", vol: 0.8 });
+                sim.cue(Cue::Horse(HorseCue::Feed(x, z)));
+                sim.cue(Cue::Show(Fx::Sound { name: "step", vol: 0.8 }));
             }
             _ => {}
         }
@@ -279,7 +271,7 @@ impl Director {
 
     /// The action done, or skipped: whatever it leaves is left, he is where it left him and his
     /// gesture is his own again.
-    pub(super) fn act_finish(&mut self, sim: &mut Sim, a: &mut ActRun) {
+    pub(super) fn act_finish(&mut self, sim: &mut Cued, a: &mut ActRun) {
         if !a.left && matches!(a.g, KINDLE | LIFT | SETDOWN) {
             self.act_leave(sim, a);
         }
@@ -294,19 +286,19 @@ impl Director {
         if let Some(run) = self.run.as_mut() {
             run.ladjo.gesture_t = 10.0;
         }
-        sim.player.perf.gesture = 0;
+        sim.cue(Cue::Him(HimCue::NoGesture));
         // the picture goes back to play's camera, on the side of him the action's was, eased
         // (`camera.rs` `hand_back`)
         if !std::mem::replace(&mut a.handed, true) {
             if sim.player.car.is_none() {
-                sim.cam.yaw = (-a.bear.0).atan2(-a.bear.1);
+                sim.cue(Cue::CameraYaw((-a.bear.0).atan2(-a.bear.1)));
             }
             self.hand_back(sim, true);
         }
     }
 
     /// A stage with an action passed over (`story skip`): what it leaves is left all the same.
-    pub(super) fn act_skipped(&mut self, sim: &mut Sim, st: &StageDef) {
+    pub(super) fn act_skipped(&mut self, sim: &mut Cued, st: &StageDef) {
         if let Some(Phase::Act(mut a)) = self.act_begin(sim, st) {
             a.t = 0.0;
             self.act_finish(sim, &mut a);
@@ -343,7 +335,7 @@ impl Director {
     /// Every frame: the fires `kindle` lit, kept going wherever the story is (each a flag in the
     /// save, so they are alight again after a reload): small flames growing into a fire over
     /// the first seconds, wood smoke, the crackle of it near.
-    pub(super) fn kept_fires(&mut self, sim: &mut Sim, dt: f32) {
+    pub(super) fn kept_fires(&mut self, sim: &mut Cued, dt: f32) {
         // (each flag found where its scene's mark is, once)
         let flags: Vec<String> = self.st.flags.iter().filter(|f| f.starts_with(LIT)).cloned().collect();
         self.lit.retain(|f| flags.contains(&f.0));
@@ -377,11 +369,11 @@ impl Director {
             let y = ground_y(x, z);
             let a = self.time * 5.1;
             let r = 0.06 + 0.19 * k;
-            sim.fx.push(Fx::Hearth { p: crate::math::v3(x + a.sin() * r, y + 0.1, z + a.cos() * r * 0.9), k });
+            sim.cue(Cue::Show(Fx::Hearth { p: crate::math::v3(x + a.sin() * r, y + 0.1, z + a.cos() * r * 0.9), k }));
             // (smoke first and thicker while it catches: then a thread of it)
             let every = if k < 0.6 { 1.1 } else { 2.2 };
             if (self.time / every).fract() < 0.12 / every {
-                sim.fx.push(Fx::Smoke { p: crate::math::v3(x, y + 0.6 + 0.4 * k, z), dark: false });
+                sim.cue(Cue::Show(Fx::Smoke { p: crate::math::v3(x, y + 0.6 + 0.4 * k, z), dark: false }));
             }
             // a crackle near it, from its side of him
             if d < 16.0 && (self.time * 7.3 + x).sin() > 0.55 - 0.35 * k {
@@ -391,7 +383,7 @@ impl Director {
                 let (dx, dz) = (x - cp.x, z - cp.z);
                 let dl = dx.hypot(dz).max(1e-3);
                 let pan = -((dx * -fz_ + dz * fx_) / (dl * fl)).clamp(-1.0, 1.0);
-                sim.fx.push(Fx::SoundAt { name: "crackle", vol, pan });
+                sim.cue(Cue::Show(Fx::SoundAt { name: "crackle", vol, pan }));
             }
         }
     }
@@ -465,22 +457,22 @@ mod tests {
     fn stage_with(action: &str) -> (Director, Sim, StageDef) {
         let mut sim = Sim::new(20281);
         let mut d = Director::default();
-        assert!(d.start(&mut sim, SCENE, true), "{:?}", d.errors);
-        d.update(&mut sim, DT);
+        assert!(d.start(&mut sim.cued(), SCENE, true), "{:?}", d.errors);
+        d.update(&mut sim.cued(), DT);
         let st = story().scene(SCENE).unwrap().stages.iter().find(|s| s.act.as_ref().is_some_and(|a| a.0 == action)).unwrap_or_else(|| panic!("no stage of {SCENE} has `act {action}`")).clone();
         let (x, z, _) = d.mark(&st.act.as_ref().unwrap().1).expect("the action's mark");
-        teleport(&mut sim, x + 1.6, z + 0.9, 0.3);
+        teleport(&mut sim.cued(), x + 1.6, z + 0.9, 0.3);
         (d, sim, st)
     }
 
     /// The action played from its beginning to its end, `each` frame looked at; as it ended,
     /// and how long it took.
     fn play(d: &mut Director, sim: &mut Sim, st: &StageDef, mut each: impl FnMut(&Director, &Sim, &ActRun)) -> (Box<ActRun>, f32) {
-        let Some(Phase::Act(mut a)) = d.act_begin(sim, st) else { panic!("{:?} does not begin", st.act) };
+        let Some(Phase::Act(mut a)) = d.act_begin(&mut sim.cued(), st) else { panic!("{:?} does not begin", st.act) };
         let len = once(a.g).expect("an action is a gesture played once");
         for f in 1..=((9.0 + len) / DT) as usize {
             d.time += DT;
-            let (ph, done) = d.tick_act(sim, a, DT);
+            let (ph, done) = d.tick_act(&mut sim.cued(), a, DT);
             let Phase::Act(b) = ph else { panic!("{:?} left its phase", st.act) };
             a = b;
             let p = &sim.player;
@@ -548,7 +540,7 @@ mod tests {
         sim.fx.clear();
         for _ in 0..60 {
             d.time += DT;
-            d.kept_fires(&mut sim, DT);
+            d.kept_fires(&mut sim.cued(), DT);
         }
         let hearth = |f: &Fx| matches!(f, Fx::Hearth { p, k } if (p.x - a.at.0).hypot(p.z - a.at.1) < 0.4 && (0.0..=1.0).contains(k));
         assert!(sim.fx.iter().any(hearth), "no flames at the hearth");
@@ -580,11 +572,11 @@ mod tests {
             // Space, on the way up to it
             let (mut d, mut sim, st) = stage_with(action);
             sim.player.carry = carrying;
-            let Some(Phase::Act(b)) = d.act_begin(&mut sim, &st) else { panic!() };
-            let (ph, _) = d.tick_act(&mut sim, b, DT);
+            let Some(Phase::Act(b)) = d.act_begin(&mut sim.cued(), &st) else { panic!() };
+            let (ph, _) = d.tick_act(&mut sim.cued(), b, DT);
             d.skip_key = true;
             let Phase::Act(b) = ph else { panic!() };
-            let (ph, done) = d.tick_act(&mut sim, b, DT);
+            let (ph, done) = d.tick_act(&mut sim.cued(), b, DT);
             let Phase::Act(b) = ph else { panic!() };
             assert!(done, "{action}: Space ends it");
             assert_eq!(left(&d, &sim, &b), played, "{action}, skipped with Space");
@@ -593,7 +585,7 @@ mod tests {
             // the stage passed over
             let (mut d, mut sim, st) = stage_with(action);
             sim.player.carry = carrying;
-            d.act_skipped(&mut sim, &st);
+            d.act_skipped(&mut sim.cued(), &st);
             assert_eq!(left(&d, &sim, &a), played, "{action}, its stage passed over");
         }
     }
@@ -609,7 +601,7 @@ mod tests {
         let (a, _) = play(&mut d, &mut sim, &st, |_, _, _| {});
         assert!(a.g == BED && d.bed.inside, "bed leaves him inside");
         st.act = Some(("rise".into(), mark, 0));
-        let Some(Phase::Act(b)) = d.act_begin(&mut sim, &st) else { panic!("rise does not begin") };
+        let Some(Phase::Act(b)) = d.act_begin(&mut sim.cued(), &st) else { panic!("rise does not begin") };
         assert!(b.g == RISE && b.t == 0.0 && !d.bed.inside && (sim.player.x, sim.player.z) == b.stand, "rise begins where he comes out, at once");
         let (b, took) = play(&mut d, &mut sim, &st, |_, _, _| {});
         assert!(!d.bed.inside && (took - once(RISE).unwrap()).abs() < 2.0 * DT, "rise is its gesture long: {took} s");

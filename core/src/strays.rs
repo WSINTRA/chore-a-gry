@@ -637,7 +637,7 @@ impl Sim {
         }
         let on_foot = self.player.car.is_none() && !self.player.dead && self.player.rag.is_none();
         // (a story scene on: nobody barks at him or chases anything in front of its camera)
-        let story = !self.keep_clear.is_empty() || self.story.stand_down;
+        let story = !self.keep_clear.is_empty() || self.asked.stand_down;
         let home = {
             let h = &haunts()[pack.haunt as usize];
             (h.x, h.z)

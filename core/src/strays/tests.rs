@@ -261,7 +261,7 @@ fn the_story_director_clears_strays_from_a_cut_scenes_set() {
     for id in ["02-the-green", "05-crossing-over"] {
         let mut sim = Sim::new(20266);
         let mut d = Director::default();
-        assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+        assert!(d.start(&mut sim.cued(), id, true), "{:?}", d.errors);
         // a pack right where he stands as the scene opens
         let (px, pz) = (sim.player.x, sim.player.z);
         let k = haunts().iter().enumerate().min_by(|a, b| (a.1.x - px).hypot(a.1.z - pz).total_cmp(&(b.1.x - px).hypot(b.1.z - pz))).unwrap().0;
@@ -281,7 +281,7 @@ fn the_story_director_clears_strays_from_a_cut_scenes_set() {
         let mut in_set = 0;
         for _ in 0..(40.0 / DT) as usize {
             sim.step(&Input::default(), DT);
-            d.update(&mut sim, DT);
+            d.update(&mut sim.cued(), DT);
             // none in a cut's set or a conversation's ground in view
             in_set += sim.strays.dogs().filter(|g| sim.in_keep(g.x, g.z, 0.0) && sim.in_sight(g.x, g.z, 1.0)).count();
             check(&sim, id);

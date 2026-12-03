@@ -1,7 +1,6 @@
 //! Cut scenes and the actors' performance: a cut scene played, sought and faded, and the scene's
 //! people acting their lines (gestures, faces, eyes, speech) and moving to their marks. Moved out
 //! of `director.rs` as it was (AGILE.md 10.3).
-use crate::footing::{self, Asker, Hint};
 use super::*;
 
 #[derive(Clone, Debug)]
@@ -55,9 +54,8 @@ const DOOR_SECS: f32 = 0.7;
 
 /// Puts the vehicles a timeline drives where they are at its time now, moving as they would be
 /// (their wheels turn with it), with Ladjo in his seat if he is aboard; and their doors.
-pub(super) fn cut_vehicles(sim: &mut Sim, c: &CutRun) {
+pub(super) fn cut_vehicles(sim: &mut Cued, c: &CutRun) {
     for d in &c.drives {
-        let Some(car) = sim.cars.iter_mut().find(|q| q.id == d.car) else { continue };
         let k = ((c.t - d.t0) / d.secs).clamp(0.0, 1.0);
         // how far along, and the speed as a share of the average: steady, or braking evenly
         let (f, v) = if d.on { (k, if k < 1.0 { 1.0 } else { 0.0 }) } else { (1.0 - (1.0 - k) * (1.0 - k), 2.0 * (1.0 - k)) };
@@ -67,27 +65,11 @@ pub(super) fn cut_vehicles(sim: &mut Sim, c: &CutRun) {
             continue;
         }
         let speed = v * len / d.secs;
-        car.x = d.from.0 + dx * f;
-        car.z = d.from.1 + dz * f;
-        car.h = dx.atan2(dz);
-        car.vx = dx / len * speed;
-        car.vz = dz / len * speed;
-        car.yaw_rate = 0.0;
-        car.steer = 0.0;
-        car.throttle = 0.0;
-        car.hb = speed < 0.01;
-        let (x, z, upper) = (car.x, car.z, car.upper);
-        if sim.player.car == Some(d.car) {
-            sim.player.x = x;
-            sim.player.z = z;
-            sim.player.y = footing::at(x, z, Asker::Wheel, Hint::on(upper.into())).y;
-        }
+        sim.cue(Cue::Car(d.car, CarCue::Drive { x: d.from.0 + dx * f, z: d.from.1 + dz * f, h: dx.atan2(dz), v: (dx / len * speed, dz / len * speed), stood: speed < 0.01 }));
     }
     for &(vid, t0, open) in &c.doors {
-        if let Some(car) = sim.cars.iter_mut().find(|q| q.id == vid) {
-            let k = ease((c.t - t0) / DOOR_SECS);
-            car.door = if open { k } else { 1.0 - k };
-        }
+        let k = ease((c.t - t0) / DOOR_SECS);
+        sim.cue(Cue::Car(vid, CarCue::Door(if open { k } else { 1.0 - k })));
     }
 }
 
@@ -102,7 +84,7 @@ pub(super) fn fade_at(f: &(f32, f32, f32, f32), t: f32) -> f32 {
 impl Director {
     /// Plays a timeline on to time `to`: every event up to then happens (with its sound when
     /// `live`), and the people move.
-    pub(super) fn cut_advance(&mut self, sim: &mut Sim, sc: &Scene, c: &mut CutRun, to: f32, live: bool) {
+    pub(super) fn cut_advance(&mut self, sim: &mut Cued, sc: &Scene, c: &mut CutRun, to: f32, live: bool) {
         let cut = &sc.cuts[c.cut];
         let to = to.min(cut.end + 0.01);
         while c.next < cut.events.len() && cut.events[c.next].t <= to {
@@ -172,8 +154,7 @@ impl Director {
                         cut_vehicles(sim, c);
                         let at = from.as_ref().and_then(|m| self.mark(m)).map(|(x, z, _)| {
                             // (a new place, maybe across town: the ground there is made)
-                            sim.world.ensure(x, z, 10_000);
-                            sim.absorb_fresh_cells();
+                            sim.cue(Cue::Ground(x, z));
                             (x, z, (tx - x).atan2(tz - z))
                         });
                         let vid = self.bring_vehicle(sim, vehicle, at);
@@ -221,7 +202,7 @@ impl Director {
 
     /// An event of a timeline that is one of the cast's doing (`cut_advance`): where he goes,
     /// which way he faces and looks, his pose, gesture, expression and hands.
-    fn cast_event(&mut self, sim: &mut Sim, ev: &Ev) {
+    fn cast_event(&mut self, sim: &mut Cued, ev: &Ev) {
         match ev {
             Ev::Move { cast, mark, speed } => {
                 if let (Some((x, z, _)), Some(run)) = (self.mark(mark), self.run.as_mut()) {
@@ -241,7 +222,7 @@ impl Director {
                     } else if *cast == run.me {
                         let (x, z) = (sim.player.x, sim.player.z);
                         let h = face_heading(run, sim, face, (x, z), sim.player.heading);
-                        sim.player.heading = h;
+                        sim.cue(Cue::Him(HimCue::Face(h)));
                     }
                 }
             }
@@ -282,7 +263,7 @@ impl Director {
     }
 
     /// `story seek <t>`: the cut scene from its beginning to `t`, then held there.
-    pub fn seek(&mut self, sim: &mut Sim, t: f32) {
+    pub fn seek(&mut self, sim: &mut Cued, t: f32) {
         if !matches!(self.run.as_ref().map(|r| &r.phase), Some(Phase::Cut(_))) {
             return;
         }
@@ -293,18 +274,12 @@ impl Director {
         for (i, x, z, h) in &c.start {
             if let Some(a) = run.actors.get_mut(*i) {
                 a.to = (*x, *z);
-                if let Some(hm) = sim.humans.iter_mut().find(|hm| hm.id == a.id) {
-                    hm.x = *x;
-                    hm.z = *z;
-                    hm.heading = *h;
-                }
+                sim.cue(Cue::Cast(a.id, CastCue::Put { x: *x, z: *z, h: Some(*h), on: Put::Slid }));
             }
         }
         run.actors.retain(|a| a.id != 0);
         if sim.player.car.is_none() {
-            sim.player.x = c.player0.0;
-            sim.player.z = c.player0.1;
-            sim.player.heading = c.player0.2;
+            sim.cue(Cue::Him(HimCue::Back { x: c.player0.0, z: c.player0.1, heading: c.player0.2 }));
         }
         let fx_done = c.fx_done;
         *c = CutRun { paused: true, fx_done, ..CutRun::new(c.cut, c.start.clone(), c.player0) };
@@ -322,7 +297,7 @@ impl Director {
     }
 
     /// Moves the scene's people by `secs` in small steps (fast-forwarding a timeline).
-    pub(super) fn sim_actors(&mut self, sim: &mut Sim, secs: f32) {
+    pub(super) fn sim_actors(&mut self, sim: &mut Cued, secs: f32) {
         let mut left = secs;
         while left > 1e-4 {
             let d = left.min(1.0 / 30.0);
@@ -434,7 +409,7 @@ impl Director {
 
     /// Every frame: where each of the scene's people looks, their expression, their mouth if
     /// they are speaking, their hands. (How it is drawn: `face.rs`, `gesture.rs`.)
-    pub(super) fn perform(&mut self, sim: &mut Sim) {
+    pub(super) fn perform(&mut self, sim: &mut Cued) {
         let Some(run) = self.run.as_ref() else { return };
         let speak = self.speaking().filter(|(l, _)| l.speaker != "narrator");
         let speaker = speak.map(|(l, _)| l.speaker.as_str());
@@ -505,9 +480,9 @@ impl Director {
             out.push((a.id, crate::gesture::Perform { look: look(a), face: a.expr, talk, wide, mouth: shape, hands: a.hands, gesture: a.gesture, gesture_t: a.gesture_t, pose: a.pose.code(), shut: false }));
         }
         // whoever drives him has her face at the wheel (`Driven::perf`, render/cars.rs)
-        if let (Phase::Ride { driver, .. }, Some(dv)) = (&run.phase, sim.driven.as_mut()) {
+        if let (Phase::Ride { driver, .. }, true) = (&run.phase, sim.driven.is_some()) {
             let (talk, wide, shape) = mouth(&driver.cast);
-            dv.perf = crate::gesture::Perform { face: driver.expr, talk, wide, mouth: shape, ..Default::default() };
+            sim.cue(Cue::Driver(DriverCue::Perf(crate::gesture::Perform { face: driver.expr, talk, wide, mouth: shape, ..Default::default() })));
         }
         for (id, mut p) in out {
             if id == 0 {
@@ -517,25 +492,25 @@ impl Director {
                     p.pose = 0;
                     p.hands = [0; 2];
                 }
-                sim.player.perf = p;
+                sim.cue(Cue::Him(HimCue::Perf(p)));
                 self.acted = true;
-            } else if let Some(h) = sim.humans.iter_mut().find(|h| h.id == id) {
-                if h.speed > 0.0 {
+            } else if let Some(walking) = sim.humans.iter().find(|h| h.id == id).map(|h| h.speed > 0.0) {
+                if walking {
                     p.gesture = 0;
                     p.pose = 0;
                 }
-                sim.acting.set_perf(h.id, p);
+                sim.cue(Cue::Cast(id, CastCue::Perf(p)));
             }
         }
     }
 
-    pub(super) fn fast_forward_actors(&mut self, sim: &mut Sim) {
+    pub(super) fn fast_forward_actors(&mut self, sim: &mut Cued) {
         self.sim_actors(sim, 30.0);
     }
 
     /// Walks each of the scene's people towards where they are wanted, and stands them as they
     /// should be once they are there.
-    pub(super) fn move_actors(&mut self, sim: &mut Sim, dt: f32) {
+    pub(super) fn move_actors(&mut self, sim: &mut Cued, dt: f32) {
         // nobody stands in a vehicle: a mark under one (a trap parked where they lean, the horse
         // itself) is a step clear of its side (up on a trap's box excepted)
         if let Some(run) = self.run.as_mut() {
@@ -586,31 +561,15 @@ impl Director {
                 (x, z, lerp_angle(heading, want, (5.0 * dt).min(1.0)), 0.0)
             };
             if player {
-                let p = &mut sim.player;
-                p.x = nx;
-                p.z = nz;
-                p.y = footing::at(nx, nz, Asker::Walker, Hint::NONE).y;
-                p.heading = nh;
-                p.speed = speed;
-                p.phase += speed * dt * gait_rate(speed);
-                p.vx = 0.0;
-                p.vz = 0.0;
+                sim.cue(Cue::Him(HimCue::Step { x: nx, z: nz, heading: nh, speed, dt, still: Still::Shove }));
                 if speed == 0.0 && d <= 0.08 {
                     // arrived: Ladjo is the player again
                     if let Some(run) = self.run.as_mut() {
                         run.actors.retain(|q| q.id != 0);
                     }
                 }
-            } else if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
-                h.x = nx;
-                h.z = nz;
-                h.y = footing::at(nx, nz, Asker::Walker, Hint::NONE).y;
-                h.heading = nh;
-                h.speed = speed;
-                h.phase += speed * dt * gait_rate(speed.max(0.01));
-                h.pose = if speed > 0.0 { 0 } else { a.pose.code() };
-                h.gesture = if speed > 0.0 { 0 } else { a.gesture };
-                h.panic = 0.0;
+            } else if sim.humans.iter().any(|h| h.id == a.id) {
+                sim.cue(Cue::Cast(a.id, CastCue::Step { x: nx, z: nz, heading: nh, speed, dt, pose: if speed > 0.0 { 0 } else { a.pose.code() }, gesture: if speed > 0.0 { 0 } else { a.gesture } }));
                 if speed == 0.0 && a.pose == Pose::SitBale {
                     self.seat_bale(sim, (nx, nz), nh);
                 }
@@ -620,15 +579,14 @@ impl Director {
 
     /// Somebody sat on a bale has one under them: if the scene put none there, one is put down
     /// now (while the camera is the scene's, or out of sight: it does not appear in front of him).
-    fn seat_bale(&mut self, sim: &mut Sim, (x, z): (f32, f32), heading: f32) {
+    fn seat_bale(&mut self, sim: &mut Cued, (x, z): (f32, f32), heading: f32) {
         if sim.props.iter().any(|p| p.kind == crate::world::PropKind::Bale && (p.x - x).hypot(p.z - z) < 0.8) {
             return;
         }
         if !self.control && sim.in_sight(x, z, 1.0) {
             return;
         }
-        let id = sim.id();
-        sim.props.push(crate::sim::Prop { id, kind: crate::world::PropKind::Bale, x, y: footing::at(x, z, Asker::Walker, Hint::NONE).y, z, yaw: heading + PI / 2.0, keep: true, ..Default::default() });
+        let id = sim.cue(Cue::Prop(PropCue::Put { kind: crate::world::PropKind::Bale, at: (x, z), yaw: heading + PI / 2.0 })).id();
         if let Some(run) = self.run.as_mut() {
             run.props.push(id);
         }

@@ -19,10 +19,10 @@ pub use crate::roads::named as places;
 
 pub use director::Director;
 
-use crate::sim::Sim;
+use crate::sim::{Cue, Cued, Sim};
 
 /// A harness command `story ...` (see harness/docs/story.md). Returns false when it is not one.
-pub fn command(d: &mut Director, sim: &mut Sim, args: &[&str]) -> bool {
+pub fn command(d: &mut Director, sim: &mut Cued, args: &[&str]) -> bool {
     let a = |i: usize| args.get(i).copied().unwrap_or("");
     match a(0) {
         "start" => {
@@ -49,7 +49,7 @@ pub fn command(d: &mut Director, sim: &mut Sim, args: &[&str]) -> bool {
             } else {
                 d.st.flags.insert(a(1).to_string());
             }
-            sim.jobs.dirty = true;
+            sim.cue(Cue::StoryMoved);
         }
         "learn" => d.apply(sim, &data::Effect::Learn(a(1).to_string())),
         "skip" => d.skip(sim),
@@ -117,6 +117,15 @@ impl crate::feature::StoryView for Director {
     fn snapshot(&self) -> String {
         Director::snapshot(self)
     }
+    fn any(&mut self) -> &mut dyn std::any::Any {
+        self
+    }
+}
+
+/// The director, the simulation and the hour, for the story's own feature.
+fn parts<'a>(cx: &'a mut crate::feature::Cx) -> (&'a mut Director, &'a mut Sim, &'a mut f32) {
+    let (story, sim, hour) = cx.director();
+    (story.downcast_mut().expect("the story the shell holds is a Director"), sim, hour)
 }
 
 impl crate::feature::Feature for Scenes {
@@ -129,8 +138,8 @@ impl crate::feature::Feature for Scenes {
     }
 
     fn command(&mut self, cx: &mut crate::feature::Cx, _line: &str, args: &[&str]) {
-        let (story, sim, _) = cx.director();
-        command(story, sim, args);
+        let (story, sim, _) = parts(cx);
+        command(story, &mut sim.cued(), args);
     }
 
     fn snapshot_keys(&self) -> &'static [&'static str] {
@@ -145,7 +154,7 @@ impl crate::feature::Feature for Scenes {
 
     /// What the director asked for this frame: the hour, a take, music, a sound.
     fn after_story(&mut self, cx: &mut crate::feature::Cx) {
-        let (story, _, hour) = cx.director();
+        let (story, _, hour) = parts(cx);
         for o in std::mem::take(&mut story.out) {
             use director::Out;
             match o {
@@ -162,7 +171,7 @@ impl crate::feature::Feature for Scenes {
 
     /// Its page, when something on it has changed.
     fn frame(&mut self, cx: &mut crate::feature::Cx) {
-        let (story, sim, _) = cx.director();
+        let (story, sim, _) = parts(cx);
         if let Some(u) = story.ui(sim) {
             crate::js::panel("story", &u);
         }
@@ -344,7 +353,7 @@ cut look
     fn play(scene: &str, max_s: f32) -> (Director, crate::sim::Sim, Vec<String>) {
         let mut sim = crate::sim::Sim::new(20261);
         let mut d = Director::default();
-        assert!(d.start(&mut sim, scene, true), "{:?}", d.errors);
+        assert!(d.start(&mut sim.cued(), scene, true), "{:?}", d.errors);
         let dt = 1.0 / 30.0;
         let mut seen: Vec<String> = vec![];
         let mut t = 0.0;
@@ -363,14 +372,14 @@ cut look
                 "talk" => inp.use_pressed = (t * 2.0) as i32 % 2 == 0,
                 "job" | "approach" => {
                     if (t * 4.0) as i32 % 8 == 0 {
-                        d.goto(&mut sim);
+                        d.goto(&mut sim.cued());
                     }
                 }
                 _ => {}
             }
             d.input(&mut inp, pressed);
             sim.step(&inp, dt);
-            d.update(&mut sim, dt);
+            d.update(&mut sim.cued(), dt);
             // a gry job: on to the trap and home
             if sim.jobs.active.as_ref().is_some_and(|j| j.kind == crate::jobs::JobKind::Gry) && (t * 4.0) as i32 % 8 == 0 {
                 if sim.player.car.is_none() {

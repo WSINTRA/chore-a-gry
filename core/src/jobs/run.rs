@@ -693,7 +693,7 @@ impl Sim {
         let cell = cell_of(self.player.x, self.player.z);
         self.jobs.boards_near(cell, self.player.x, self.player.z);
         // (not while a story scene is on: it has work of its own for him)
-        if !self.story.stand_down && self.jobs.hint_due(dt) {
+        if !self.asked.stand_down && self.jobs.hint_due(dt) {
             self.toast("LOOKING FOR WORK? TRY THE WAGON ON THE GREEN");
         }
         let sync = self.jobs.sync_due(dt);

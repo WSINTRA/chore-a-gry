@@ -22,7 +22,7 @@
 //! 2026-11-30; `harness/tasks/building-site/README.md`).
 //!
 //! The state of all this is here and not in `Sim`: the shell holds the feature
-//! (`feature::all`) and steps it after the simulation (`after_story`). Its people have ids of
+//! (`app::features::all`) and steps it after the simulation (`after_story`). Its people have ids of
 //! their own (`ID_BASE` up) and take none of the simulation's dice, so the traffic and the
 //! pavements are the same with them as without. The dog is posed by `render/sitegfx.rs`.
 use crate::crowd::{Act, Kit, Spot, Stay};
@@ -219,7 +219,7 @@ impl Site {
     fn people(&mut self, sim: &mut Sim, d: f32) {
         let fresh = sim.new_picture() || self.now;
         let (near, far) = (d < COME_ON, d > LET_GO);
-        let quiet = sim.story.stand_down;
+        let quiet = sim.asked.stand_down;
         let (open, selling, duty) = (self.open, self.selling, self.duty);
         let Some(Some(plan)) = self.plan.as_mut() else { return };
         let mut count = self.made;

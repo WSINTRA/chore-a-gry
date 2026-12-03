@@ -55,13 +55,12 @@ const TAKE_HOLD: f32 = 4.0;
 
 impl Director {
     /// One frame of the story, after the simulation has stepped.
-    pub fn update(&mut self, sim: &mut Sim, dt: f32) {
+    pub fn update(&mut self, sim: &mut Cued, dt: f32) {
         self.time += dt;
         self.veil = (self.veil - dt).max(0.0);
         // the flag `cob.gone` keeps the cob off his tether on The Green (as the gry job does),
         // and `mare.gone` Maureen's mare off hers
-        sim.jobs.cob_away = self.st.flags.contains("cob.gone");
-        sim.jobs.mare_away = self.st.flags.contains("mare.gone");
+        sim.cue(Cue::Horse(HorseCue::Away { cob: self.st.flags.contains("cob.gone"), mare: self.st.flags.contains("mare.gone") }));
         self.unseen(sim);
         // (the calendar turns at five whatever the story is doing: `days.rs`)
         self.calendar(sim);
@@ -77,10 +76,10 @@ impl Director {
             }
             // (once, when a scene has ended: the harness's `act` may set it otherwise)
             if std::mem::take(&mut self.acted) {
-                sim.player.perf = Default::default();
+                sim.cue(Cue::Him(HimCue::Perf(Default::default())));
             }
             if std::mem::take(&mut self.settle) {
-                sim.settle_cob();
+                sim.cue(Cue::Horse(HorseCue::Settle));
             }
             self.camera = None;
             self.control = false;
@@ -119,17 +118,16 @@ impl Director {
                     self.follow_on(sim, &id);
                 } else {
                     // (PLAY-AS HOOK: with no scene to follow, the player is Ladjo again)
-                    sim.play_as(None);
+                    sim.cue(Cue::Him(HimCue::PlayAs(None)));
                 }
                 break;
             }
         }
         // (a flag set by a stage that has just begun counts from this frame; and on a jump or a
         // cut, when the picture changes anyway, the cob is put where the story says at once)
-        sim.jobs.cob_away = self.st.flags.contains("cob.gone");
-        sim.jobs.mare_away = self.st.flags.contains("mare.gone");
+        sim.cue(Cue::Horse(HorseCue::Away { cob: self.st.flags.contains("cob.gone"), mare: self.st.flags.contains("mare.gone") }));
         if std::mem::take(&mut self.settle) {
-            sim.settle_cob();
+            sim.cue(Cue::Horse(HorseCue::Settle));
         }
         self.move_actors(sim, dt);
         self.burn(sim, dt);
@@ -152,34 +150,36 @@ impl Director {
         self.keep_varder_show(sim);
     }
 
-    /// What the scene asks of the town's answer to him (`StoryHold`): while a scene runs the
+    /// What the scene asks of the town's answer to him (`Asked`): while a scene runs the
     /// police and Mallone's lookouts are stood down, except in a stage built on them (`escape`);
     /// a cut scene or a conversation shields him (no hurt, no arrest, no hospital); and going
     /// down he is put back where the stage began. Outside a scene, nothing: the town as ever.
-    pub(super) fn hold(&self, sim: &mut Sim) {
+    pub(super) fn hold(&self, sim: &mut Cued) {
         // (the scene's three; what else is asked of the town is not the story's to change)
-        (sim.story.stand_down, sim.story.shield, sim.story.retry) = match self.run.as_ref() {
+        let (stand_down, shield, retry) = match self.run.as_ref() {
             Some(run) => (!matches!(run.phase, Phase::Escape), self.control, run.retry),
             None => (false, false, None),
         };
+        sim.cue(Cue::Town(TownCue::Hold { stand_down, shield, retry }));
         // the loose horses keep out of the way of the scene's people, him, and the camera that
         // a cut scene or a conversation has (`animals.rs`)
-        sim.keep_clear.clear();
+        let mut spots = vec![];
         if let Some(run) = self.run.as_ref() {
             for a in run.actors.iter().filter(|a| a.id != 0) {
                 if let Some(h) = sim.humans.iter().find(|h| h.id == a.id) {
-                    sim.keep_clear.push((h.x, h.z, 1.3));
+                    spots.push((h.x, h.z, 1.3));
                 }
             }
-            sim.keep_clear.push((sim.player.x, sim.player.z, 1.3));
+            spots.push((sim.player.x, sim.player.z, 1.3));
             if let Some((eye, _, _)) = self.camera {
-                sim.keep_clear.push((eye[0], eye[2], 1.6));
+                spots.push((eye[0], eye[2], 1.6));
             }
         }
+        sim.cue(Cue::Town(TownCue::KeepClear(spots)));
     }
 
     /// Runs the current stage. Returns true when it ended (so the next can begin at once).
-    pub(super) fn step(&mut self, sim: &mut Sim, dt: f32) -> bool {
+    pub(super) fn step(&mut self, sim: &mut Cued, dt: f32) -> bool {
         let Some(run) = self.run.as_mut() else { return false };
         let sc = &story().scenes[run.sc];
         if run.stage >= sc.stages.len() {
@@ -272,7 +272,7 @@ impl Director {
     /// rather than failing "the motor is gone" every time it is retried. Not in front of him:
     /// while he can see the mark (or the wreck on it) it is `Err`, and the stage waits.
     /// (`Ok(None)`: the scene has no such vehicle, and any will do.)
-    pub(super) fn ready_vehicle(&mut self, sim: &mut Sim, id: &str) -> Result<Option<u32>, ()> {
+    pub(super) fn ready_vehicle(&mut self, sim: &mut Cued, id: &str) -> Result<Option<u32>, ()> {
         let Some(old) = self.vehicle(id) else { return Ok(None) };
         if sim.cars.iter().any(|c| c.id == old && !c.wreck && c.burn < 0.0 && !c.broken()) {
             return Ok(Some(old));
@@ -288,20 +288,12 @@ impl Director {
         use CarKind::*;
         let kind = [("hatch", Hatch), ("mini", Mini), ("sedan", Sedan), ("sports", Sports), ("jeep", Jeep), ("van", Van), ("police", Police), ("swat", Swat)].into_iter().find(|k| k.0 == v.kind).map_or(Trap, |k| k.1);
         let yaw = face_heading(run, sim, &v.face, (x, z), h);
-        sim.world.ensure(x, z, 10_000);
-        sim.absorb_fresh_cells();
+        sim.cue(Cue::Ground(x, z));
         // (what is left of the old one is the town's to clear away; the kerb is cleared for it)
-        if let Some(c) = sim.cars.iter_mut().find(|c| c.id == old) {
-            c.job = false;
-        }
-        sim.cars.retain(|c| !(c.driver == Driver::None && sim.jobs.own_of(c.id) == 0 && !c.job && (c.x - x).abs() < 5.0 && (c.z - z).abs() < 5.0));
+        sim.cue(Cue::Car(old, CarCue::Release));
+        sim.cue(Cue::Town(TownCue::Kerb(x, z)));
         let colour = if kind == Trap { v.colour } else { crate::sim::CAR_COLORS[(v.colour as usize) % 12] };
-        let new = sim.spawn_car(kind, x, z, yaw, colour);
-        if let Some(c) = sim.cars.iter_mut().find(|c| c.id == new) {
-            c.pristine = false;
-            c.job = true;
-            c.unhitched = v.unhitched;
-        }
+        let new = sim.cue(Cue::NewCar { kind, at: (x, z), yaw, colour, role: CarRole::Scene { unhitched: v.unhitched, bus: false } }).id();
         if let Some(q) = self.run.as_mut().and_then(|r| r.vehicles.iter_mut().find(|v| v.0 == id)) {
             q.1 = new;
         }
@@ -314,15 +306,9 @@ impl Director {
     /// (`enter`). Gone down, he has already been put there by `Sim::respawn` (the stage's retry
     /// point is the chase's spot) and the wake from black covers it: no second move, no second
     /// fade.
-    pub(super) fn chase_again(&mut self, sim: &mut Sim, from: (f32, f32, f32, Option<CarKind>)) {
-        sim.gang_call_off();
-        let gone: Vec<u32> = sim.cars.iter().filter(|c| sim.gang.motor(c.id) != 0 && c.driver != Driver::Player).map(|c| c.id).collect();
-        sim.cars.retain(|c| !gone.contains(&c.id));
-        let lads: Vec<u32> = sim.humans.iter().filter(|hm| !hm.actor && sim.boxing.fighter(hm.id).is_some_and(|f| f.gang)).map(|hm| hm.id).collect();
-        for id in &lads {
-            sim.boxing.set_fighter(*id, None);
-        }
-        sim.humans.retain(|hm| !lads.contains(&hm.id));
+    pub(super) fn chase_again(&mut self, sim: &mut Cued, from: (f32, f32, f32, Option<CarKind>)) {
+        sim.cue(Cue::Fight(FightCue::CallOff));
+        sim.cue(Cue::Fight(FightCue::Disband));
         let (x, z, h) = chase_spot(from);
         let woke = sim.down_fade() > 0.0;
         if sim.player.car.is_some() || (sim.player.x - x).hypot(sim.player.z - z) > 0.5 {
@@ -330,13 +316,10 @@ impl Director {
         }
         if let Some(kind) = from.3 {
             let col = crate::sim::CAR_COLORS[(sim.cars.len() * 5 + 3) % 12];
-            let id = sim.spawn_car(kind, x, z, h, col);
-            if let Some(c) = sim.cars.iter_mut().find(|c| c.id == id) {
-                c.pristine = false;
-            }
-            sim.mount_nearest();
+            sim.cue(Cue::NewCar { kind, at: (x, z), yaw: h, colour: col, role: CarRole::Used });
+            sim.cue(Cue::Him(HimCue::Mount));
         }
-        sim.fx.push(Fx::ClearBig);
+        sim.cue(Cue::Show(Fx::ClearBig));
         // (a new picture: whatever was waiting for him to look away goes out; the screen comes
         // up out of black, unless it is already coming up from his going down)
         self.flush(sim);
@@ -345,17 +328,17 @@ impl Director {
         }
     }
 
-    pub(super) fn story_job(&self, sim: &mut Sim, st: &StageDef, (x, z): (f32, f32), r: f32, mode: Mode, car: Option<u32>, dwell: f32) {
+    pub(super) fn story_job(&self, sim: &mut Cued, st: &StageDef, (x, z): (f32, f32), r: f32, mode: Mode, car: Option<u32>, dwell: f32) {
         let sc = &story().scenes[self.run.as_ref().unwrap().sc];
         let text = match (&st.verb, st.text.is_empty()) {
             (Verb::Talk { cast, .. }, true) => format!("Talk to {}", story().cast(cast).map_or(cast.as_str(), |k| k.name.as_str())),
             _ => self.render_hud(&st.text),
         };
-        sim.job_story(&sc.title, &text, x, z, r, mode, car, dwell);
+        sim.cue(Cue::Job(JobCue::Story { title: &sc.title, text: &text, at: (x, z), r, mode, car, dwell }));
     }
 
     /// Sets a stage going; returns its phase.
-    pub(super) fn enter(&mut self, sim: &mut Sim, st: &StageDef) -> Phase {
+    pub(super) fn enter(&mut self, sim: &mut Cued, st: &StageDef) -> Phase {
         let job = |kind: &str| Phase::Job { kind: kind.to_string(), retry: 0.0 };
         match &st.verb {
             Verb::Go { mark, r } => match self.mark(mark) {
@@ -381,7 +364,7 @@ impl Director {
                 // in a moment, once he cannot (`Phase::Job` retries)
                 (Some(_), Err(())) => {
                     // (with no job of its own running, the last one's result must not count)
-                    sim.jobs.last.clear();
+                    sim.cue(Cue::Job(JobCue::Forget));
                     job("story")
                 }
                 _ => Phase::Wait(0.0),
@@ -410,7 +393,7 @@ impl Director {
                 (Some((x, z, _)), Some(man)) => {
                     let name = story().cast(cast).map_or("", |k| k.name.as_str());
                     let place = story().scenes[self.run.as_ref().unwrap().sc].place(mark).map_or(String::new(), |p| p.name.clone());
-                    sim.bout_with(man.id, x, z, &place, crate::boxing::Style::from_key(style).unwrap_or(crate::boxing::Style::Boxer), name);
+                    sim.cue(Cue::Fight(FightCue::Bout { man: man.id, at: (x, z), place: &place, style: crate::boxing::Style::from_key(style).unwrap_or(crate::boxing::Style::Boxer), name, again: false }));
                     Phase::Bout { man, lost: 0.0 }
                 }
                 (_, man) => {
@@ -422,7 +405,7 @@ impl Director {
             },
             Verb::Chase { cars, mark, r } => match self.mark(mark) {
                 Some((x, z, _)) => {
-                    sim.gang_chase(*cars);
+                    sim.cue(Cue::Fight(FightCue::Chase(*cars)));
                     self.story_job(sim, st, (x, z), *r, Mode::Drive, None, 0.6);
                     let car = sim.player_car().map(|i| sim.cars[i].kind);
                     Phase::Chase { retry: 0.0, from: (sim.player.x, sim.player.z, sim.player.heading, car) }
@@ -431,9 +414,9 @@ impl Director {
             },
             Verb::Passenger { vehicle, driver, mark, dialogue } => self.enter_passenger(sim, vehicle, driver, mark, dialogue),
             Verb::Job { kind, seed } => {
-                sim.jobs.last.clear();
+                sim.cue(Cue::Job(JobCue::Forget));
                 if let Some(k) = JobKind::from_key(kind) {
-                    sim.job_start(k, *seed, None);
+                    sim.cue(Cue::Job(JobCue::Start(k, *seed)));
                 }
                 job(kind)
             }
@@ -452,7 +435,7 @@ impl Director {
     }
 
     /// Sets the cut scene `cut` going (`enter`).
-    fn enter_cut(&mut self, sim: &mut Sim, cut: &str) -> Phase {
+    fn enter_cut(&mut self, sim: &mut Cued, cut: &str) -> Phase {
         let sc = &story().scenes[self.run.as_ref().unwrap().sc];
         match sc.cuts.iter().position(|c| &c.id == cut) {
             Some(ci) => {
@@ -477,36 +460,25 @@ impl Director {
     }
 
     /// Sets a fight going with the scene's men `who` (each with his style) (`enter`).
-    fn enter_fight(&mut self, sim: &mut Sim, who: &[(String, String)]) -> Phase {
+    fn enter_fight(&mut self, sim: &mut Cued, who: &[(String, String)]) -> Phase {
         // BOXING HOOK: the scene's men are Mallone's and come at him (fight.rs runs them)
         let mut men = vec![];
         for (cast, style) in who {
             let Some(a) = self.take_actor(cast) else { continue };
             let name = story().cast(cast).map_or("", |k| k.name.as_str());
-            sim.make_hostile(a.id, crate::boxing::Style::from_key(style).unwrap_or(crate::boxing::Style::Brawler), name);
-            if let Some(f) = sim.boxing.fighter_mut(a.id) {
-                f.story = true;
-            }
             // (a story's men are not the gang's own lot: off his ground they do not walk away)
-            if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
-                h.actor = false;
-                let mut perf = crate::gesture::Perform::default();
-                perf.face = crate::face::EXPRESSIONS.iter().position(|e| *e == "angry").unwrap_or(0) as u8;
-                sim.acting.set_perf(h.id, perf);
-            }
+            sim.cue(Cue::Fight(FightCue::Hostile { man: a.id, style: crate::boxing::Style::from_key(style).unwrap_or(crate::boxing::Style::Brawler), name }));
             men.push(a);
         }
-        sim.boxing.me.downs = 0;
-        sim.boxing.fists = true;
         // (the scene's set piece: the fight camera looks towards its backdrop)
         let backdrop = story().scenes[self.run.as_ref().unwrap().sc].backdrop.as_ref().map(|b| b.0.clone());
-        sim.boxing.backdrop = backdrop.and_then(|m| self.mark(&m)).map(|(x, z, _)| (x, z));
+        sim.cue(Cue::Fight(FightCue::Fists { backdrop: backdrop.and_then(|m| self.mark(&m)).map(|(x, z, _)| (x, z)) }));
         Phase::Fight { men, lost: 0.0 }
     }
 
     /// Sets a ride going as a passenger in `vehicle`, driven by `driver` to `mark`, with a
     /// `dialogue` on the way if there is one (`enter`).
-    fn enter_passenger(&mut self, sim: &mut Sim, vehicle: &str, driver: &str, mark: &str, dialogue: &Option<String>) -> Phase {
+    fn enter_passenger(&mut self, sim: &mut Cued, vehicle: &str, driver: &str, mark: &str, dialogue: &Option<String>) -> Phase {
         // (a townsperson, not the police, at the wheel)
         let look = story().cast(driver).map_or(crate::look::Look::Town(5), |k| match k.look {
             Look::Wears(l) if !matches!(l, crate::look::Look::Bobby(_) | crate::look::Look::Armed(_)) => l,
@@ -515,20 +487,9 @@ impl Director {
         match (self.mark(mark), self.vehicle(vehicle), self.take_actor(driver)) {
             (Some((x, z, _)), Some(vid), Some(a)) => {
                 // she gets in at her door; he is sat beside her
-                sim.humans.retain(|h| h.id != a.id);
-                if let Some(i) = sim.player_car() {
-                    sim.cars[i].driver = Driver::None;
-                    sim.cars[i].hb = true;
-                }
-                sim.player.board = None;
-                sim.player.rag = None;
-                if let Some(c) = sim.cars.iter_mut().find(|c| c.id == vid) {
-                    c.driver = Driver::None;
-                    sim.player.x = c.x;
-                    sim.player.z = c.z;
-                }
-                sim.player.car = Some(vid);
-                if !sim.driven_start(vid, (x, z), look) {
+                sim.cue(Cue::Town(TownCue::PeopleGone(&[a.id])));
+                sim.cue(Cue::Him(HimCue::Beside(vid)));
+                if !sim.cue(Cue::Driver(DriverCue::Start { car: vid, to: (x, z), look })).yes() {
                     self.errors.push(format!("passenger: no way by road to {}", mark));
                 }
                 let mut talk = None;
@@ -551,7 +512,7 @@ impl Director {
         }
     }
 
-    pub(super) fn talk(&mut self, sim: &mut Sim, st: &StageDef, control: bool) -> Phase {
+    pub(super) fn talk(&mut self, sim: &mut Cued, st: &StageDef, control: bool) -> Phase {
         let sc = &story().scenes[self.run.as_ref().unwrap().sc];
         let id = match &st.verb {
             Verb::Talk { dialogue, .. } | Verb::Say { dialogue } | Verb::Narrate { dialogue } => dialogue,
@@ -559,7 +520,7 @@ impl Director {
         };
         let Some(dlg) = sc.dialogues.iter().position(|d| &d.id == id) else { return Phase::Wait(0.0) };
         if control && sim.player.car.is_none() {
-            sim.player.speed = 0.0;
+            sim.cue(Cue::Him(HimCue::Stop));
         }
         let mut t = Talk { dlg, item: 0, t: 0.0, dur: 0.0, line: None, choosing: None, control, aim: None };
         self.talk_next(sim, sc, &mut t, false);
@@ -567,7 +528,7 @@ impl Director {
     }
 
     /// Moves a conversation on to its next line or choice that applies. Returns false at the end.
-    pub(super) fn talk_next(&mut self, sim: &mut Sim, sc: &Scene, t: &mut Talk, advance: bool) -> bool {
+    pub(super) fn talk_next(&mut self, sim: &mut Cued, sc: &Scene, t: &mut Talk, advance: bool) -> bool {
         let d = &sc.dialogues[t.dlg];
         if advance {
             t.item += 1;
@@ -604,7 +565,7 @@ impl Director {
     }
 
     /// One frame of a stage under way. Returns the phase and whether the stage is done.
-    pub(super) fn tick(&mut self, sim: &mut Sim, st: &StageDef, phase: Phase, dt: f32) -> (Phase, bool) {
+    pub(super) fn tick(&mut self, sim: &mut Cued, st: &StageDef, phase: Phase, dt: f32) -> (Phase, bool) {
         match phase {
             Phase::Job { kind, retry } => match self.tick_job(sim, st, kind, retry, dt) {
                 // there: and now what he does there, if the stage has him do something
@@ -663,7 +624,7 @@ impl Director {
 
     /// A stage waiting on a job (`Phase::Job`): he gets down at a stage done on foot; a job failed
     /// or dropped is set up again.
-    fn tick_job(&mut self, sim: &mut Sim, st: &StageDef, kind: String, mut retry: f32, dt: f32) -> (Phase, bool) {
+    fn tick_job(&mut self, sim: &mut Cued, st: &StageDef, kind: String, mut retry: f32, dt: f32) -> (Phase, bool) {
         // a stage done on foot (fetch, deliver), and he has pulled up at it on a trap or
         // in a motor: he gets down
         let foot = match &st.verb {
@@ -672,7 +633,7 @@ impl Director {
         };
         if let Some((x, z, _)) = foot {
             if sim.player.car.is_some() && (x - sim.player.x).hypot(z - sim.player.z) < GET_DOWN && sim.player.speed.abs() < 2.5 {
-                sim.exit_car();
+                sim.cue(Cue::Him(HimCue::GetDown));
             }
         }
         let key = if kind == "story" { "story" } else { kind.as_str() };
@@ -686,7 +647,7 @@ impl Director {
             // picture is black: he went down, and his vehicle is put back unseen)
             retry += dt;
             if retry > 2.0 || (retry > 0.5 && self.black(sim)) {
-                sim.jobs.last.clear();
+                sim.cue(Cue::Job(JobCue::Forget));
                 return (self.enter(sim, st), false);
             }
         }
@@ -695,23 +656,18 @@ impl Director {
 
     /// Walking up to someone to talk (`Phase::Approach`): the marker follows them, and the talk
     /// begins when he is close (and down off whatever he came in).
-    fn tick_approach(&mut self, sim: &mut Sim, st: &StageDef, mut down: bool) -> (Phase, bool) {
+    fn tick_approach(&mut self, sim: &mut Cued, st: &StageDef, mut down: bool) -> (Phase, bool) {
         let Verb::Talk { cast, .. } = &st.verb else { return (Phase::Approach { down }, true) };
         let pos = self.actor_pos(sim, cast);
         // the marker follows them if they move
-        if let (Some((x, z, _)), Some(j)) = (pos, sim.jobs.active.as_mut()) {
-            if j.kind == JobKind::Story {
-                if let Some(t) = j.stages.get_mut(0).and_then(|s| s.targets.get_mut(0)) {
-                    t.x = x;
-                    t.z = z;
-                }
-            }
+        if let Some((x, z, _)) = pos {
+            sim.cue(Cue::Job(JobCue::Marker(x, z)));
         }
         let d = pos.map_or(f32::MAX, |(x, z, _)| (x - sim.player.x).hypot(z - sim.player.z));
         // pulled up by them on a trap or in a motor: he gets down to talk, and the talk
         // begins once he is down (nobody talks to a man through a windscreen)
         if sim.player.car.is_some() && d < GET_DOWN && sim.player.speed.abs() < 2.5 {
-            sim.exit_car();
+            sim.cue(Cue::Him(HimCue::GetDown));
             down = true;
         }
         let getting_down = sim.player.car.is_some() || sim.player.board.is_some();
@@ -719,9 +675,9 @@ impl Director {
         let job_done = sim.jobs.active.as_ref().map_or(true, |j| j.kind != JobKind::Story);
         if close || (job_done && !getting_down) {
             if sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story) {
-                sim.job_cancel();
+                sim.cue(Cue::Job(JobCue::Cancel));
             }
-            sim.jobs.last.clear();
+            sim.cue(Cue::Job(JobCue::Forget));
             return (self.talk(sim, st, true), false);
         }
         (Phase::Approach { down }, false)
@@ -729,7 +685,7 @@ impl Director {
 
     /// A dialogue under way (`Phase::Talk`): a choice made, the next line on its time or on a key,
     /// the camera, and he turns to whom he is talking with.
-    fn tick_talk(&mut self, sim: &mut Sim, mut t: Talk, dt: f32) -> (Phase, bool) {
+    fn tick_talk(&mut self, sim: &mut Cued, mut t: Talk, dt: f32) -> (Phase, bool) {
         let sc = &story().scenes[self.run.as_ref().unwrap().sc];
         self.control = t.control;
         if let Some(ci) = t.choosing {
@@ -740,7 +696,7 @@ impl Director {
                 for e in o.then.clone() {
                     self.apply(sim, &e);
                 }
-                sim.fx.push(Fx::Sound { name: "click", vol: 1.0 });
+                sim.cue(Cue::Show(Fx::Sound { name: "click", vol: 1.0 }));
                 if !self.talk_next(sim, sc, &mut t, true) {
                     return (Phase::Talk(t), true);
                 }
@@ -767,7 +723,7 @@ impl Director {
             if let Some((x, z, _)) = self.talk_partner(sim, &t).and_then(|o| self.actor_pos(sim, &o)) {
                 let (dx, dz) = (x - sim.player.x, z - sim.player.z);
                 if dx.hypot(dz) > 0.3 {
-                    sim.player.heading = lerp_angle(sim.player.heading, dx.atan2(dz), (4.0 * dt).min(1.0));
+                    sim.cue(Cue::Him(HimCue::Face(lerp_angle(sim.player.heading, dx.atan2(dz), (4.0 * dt).min(1.0)))));
                 }
             }
         }
@@ -776,7 +732,7 @@ impl Director {
 
     /// A cut scene under way (`Phase::Cut`): skipped, or on along its timeline, and held at its end
     /// for a take still playing.
-    fn tick_cut(&mut self, sim: &mut Sim, mut c: Box<CutRun>, dt: f32) -> (Phase, bool) {
+    fn tick_cut(&mut self, sim: &mut Cued, mut c: Box<CutRun>, dt: f32) -> (Phase, bool) {
         let sc = &story().scenes[self.run.as_ref().unwrap().sc];
         self.control = true;
         let cut = &sc.cuts[c.cut];
@@ -810,7 +766,7 @@ impl Director {
 
     /// A fight with the scene's people (`Phase::Fight`): done when every one of them has had
     /// enough; if they left him on the floor they come again.
-    fn tick_fight(&mut self, sim: &mut Sim, men: Vec<Actor>, mut lost: f32, dt: f32) -> (Phase, bool) {
+    fn tick_fight(&mut self, sim: &mut Cued, men: Vec<Actor>, mut lost: f32, dt: f32) -> (Phase, bool) {
         // done when every one of them has had enough (on the floor for good, or run)
         let (px, pz) = (sim.player.x, sim.player.z);
         let state = |id: u32| sim.humans.iter().find(|h| h.id == id).map(|h| (sim.boxing.fighter(h.id).map_or((true, false), |f| (f.out, f.leave)), (h.x - px).hypot(h.z - pz)));
@@ -824,24 +780,16 @@ impl Director {
             lost += dt;
             if lost > 5.0 && sim.player.rag.is_none() {
                 lost = 0.0;
-                for a in &men {
-                    if let Some(f) = sim.humans.iter_mut().find(|h| h.id == a.id).and_then(|h| sim.boxing.fighter_mut(h.id)) {
-                        if !f.out {
-                            f.leave = false;
-                            f.hostile = true;
-                            f.calm = 0.0;
-                        }
-                    }
-                }
-                sim.boxing.me.downs = 0;
-                sim.fx.push(Fx::Toast("THEY'RE NOT DONE WITH YOU".into()));
+                let ids: Vec<u32> = men.iter().map(|a| a.id).collect();
+                sim.cue(Cue::Fight(FightCue::Again(&ids)));
+                sim.cue(Cue::Show(Fx::Toast("THEY'RE NOT DONE WITH YOU".into())));
             }
         }
         (Phase::Fight { men, lost }, done)
     }
 
     /// A fair fight (`Phase::Bout`): won, or lost and taken again when he has his breath back.
-    fn tick_bout(&mut self, sim: &mut Sim, st: &StageDef, man: Actor, mut lost: f32, dt: f32) -> (Phase, bool) {
+    fn tick_bout(&mut self, sim: &mut Cued, st: &StageDef, man: Actor, mut lost: f32, dt: f32) -> (Phase, bool) {
         let r = sim.boxing.result;
         let over = sim.boxing.bout.is_none();
         if r == "lost" && over {
@@ -851,8 +799,7 @@ impl Director {
                 let Verb::Bout { cast, style, mark } = &st.verb else { return (Phase::Bout { man, lost }, true) };
                 if let Some((x, z, _)) = self.mark(mark) {
                     let name = story().cast(cast).map_or("", |k| k.name.as_str());
-                    sim.boxing.me.daze = 0.0;
-                    sim.bout_with(man.id, x, z, "", crate::boxing::Style::from_key(style).unwrap_or(crate::boxing::Style::Boxer), name);
+                    sim.cue(Cue::Fight(FightCue::Bout { man: man.id, at: (x, z), place: "", style: crate::boxing::Style::from_key(style).unwrap_or(crate::boxing::Style::Boxer), name, again: true }));
                 }
                 lost = 0.0;
             }
@@ -862,7 +809,7 @@ impl Director {
 
     /// Mallone's motors after him (`Phase::Chase`): a lost chase is called off and set up again
     /// from where it began.
-    fn tick_chase(&mut self, sim: &mut Sim, st: &StageDef, mut retry: f32, from: (f32, f32, f32, Option<CarKind>), dt: f32) -> (Phase, bool) {
+    fn tick_chase(&mut self, sim: &mut Cued, st: &StageDef, mut retry: f32, from: (f32, f32, f32, Option<CarKind>), dt: f32) -> (Phase, bool) {
         let running = sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story);
         if !running {
             if sim.jobs.last == "done:story" {
@@ -872,7 +819,7 @@ impl Director {
             // stand about while he is down; once he is on his feet again the chase is set
             // up again from its start, with fresh motors after him
             if retry == 0.0 {
-                sim.gang_call_off();
+                sim.cue(Cue::Fight(FightCue::CallOff));
             }
             // gone down, he wakes where the chase is set up again (`Sim::respawn` reads
             // the stage's retry point), so `chase_again` has nothing to move
@@ -881,7 +828,7 @@ impl Director {
             }
             retry += dt;
             if retry > 2.0 && !sim.player.dead && sim.player.rag.is_none() {
-                sim.jobs.last.clear();
+                sim.cue(Cue::Job(JobCue::Forget));
                 self.chase_again(sim, from);
                 let mut ph = self.enter(sim, st);
                 if let Phase::Chase { from: f, .. } = &mut ph {

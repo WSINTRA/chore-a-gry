@@ -14,7 +14,7 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   **Done.** Cause: nothing in a story scene held the police: `Sim::crime` (`core/src/sim/police.rs`)
   raised heat for anything the scene's driving or fights did, and `cop_update`, `dispatch` and the
   chopper answered it as in free play; Mallone's lookouts (`gang.rs` `gang_lookouts`) rang ahead
-  on any walk onto his ground. Fix: `StoryHold` (`sim/police.rs`), set every frame by
+  on any walk onto his ground. Fix: `Asked` (`sim/police.rs`), set every frame by
   `Director::hold` (`story/director/stage.rs`): while a scene runs the police are stood down
   (`crime` raises nothing; `Sim::step` lets any heat there was go quietly, so the cars stop
   chasing, officers go back to walking, the chopper leaves) and the lookouts are held
@@ -47,7 +47,7 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   nothing is paid while he is down; a collision is his only when he drove into the other car;
   the screen fades out over the last 1.5 s before he is moved and back in after (`Sim::down_fade`,
   told to the page as the story's fade, in a scene or not; `executor-wasm/main.js` shows it); in a
-  story scene he wakes where the stage he was on began (`StoryHold::retry`, recorded when a stage
+  story scene he wakes where the stage he was on began (`Asked::retry`, recorded when a stage
   begins), and the scene's own police car and constable are left. Outside a scene he still wakes
   on a street near by: the town has no General to put him at yet. Proof: tests
   `going_down_fades_costs_what_it_says_and_puts_him_back_at_the_retry`, `a_car_that_rams_him_is_not_his_wreck`;

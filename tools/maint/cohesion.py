@@ -156,8 +156,9 @@ def file_clusters(rel):
 
 # Sim's own files: sim.rs and the parts of it split out in AGILE.md 10.1 (pure moves). Writes from
 # these are the Sim's own, as they were when the code was all in sim.rs; sim/moves.rs and
-# sim/graph.rs (always files of their own) stay outside, as before.
-SIM_OWN = {'core/src/sim.rs'} | {f'core/src/sim/{m}.rs' for m in ('cars', 'people', 'police', 'hazards', 'camera')}
+# sim/graph.rs (always files of their own) stay outside, as before. sim/cue.rs (M26b) is the
+# simulation doing what a director outside it asked by a cue: its own writes, not the asker's.
+SIM_OWN = {'core/src/sim.rs'} | {f'core/src/sim/{m}.rs' for m in ('cars', 'people', 'police', 'hazards', 'camera', 'cue')}
 
 
 def sim_field_matrix():

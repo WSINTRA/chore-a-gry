@@ -244,7 +244,7 @@ impl Director {
     /// `DOZE` (05:00), so a day can never be lost to what he happened to be at. Only the clock's
     /// own running counts (a step of an hour at most): an hour set by a scene, a dip or the
     /// harness is not the night passing, and the night he sleeps through turns it itself (`night`).
-    pub(super) fn calendar(&mut self, sim: &mut Sim) {
+    pub(super) fn calendar(&mut self, sim: &mut Cued) {
         let was = std::mem::replace(&mut self.days.seen, self.hour);
         if self.run.is_some() {
             self.days.fair = false;
@@ -263,7 +263,7 @@ impl Director {
     /// waits on it), today is the next day, or the days have run out; the errands are offered
     /// again and the regulars greet him again. Nothing else is touched: where he is, the hour,
     /// a job in hand.
-    fn turn_day(&mut self, sim: &mut Sim) {
+    fn turn_day(&mut self, sim: &mut Cued) {
         let Some(d) = self.today() else { return };
         self.st.flags.insert(format!("evening.{}", DAYS[d].0));
         self.st.flags.remove(&format!("today.{}", DAYS[d].0));
@@ -280,19 +280,19 @@ impl Director {
             self.st.done.remove(&id);
         }
         self.days.greeted.clear();
-        sim.jobs.dirty = true;
+        sim.cue(Cue::StoryMoved);
     }
 
     /// Each frame with no scene playing: the evening, what is offered where he stands, F, a
     /// scene the day has made ready, nodding off, the regulars' greetings.
-    pub(super) fn days_tick(&mut self, sim: &mut Sim, dt: f32) {
+    pub(super) fn days_tick(&mut self, sim: &mut Cued, dt: f32) {
         self.bark_tick(sim, dt);
         let press = std::mem::take(&mut self.days.press);
         self.days.at = None;
         if self.days.dozed && self.dip.is_none() && self.run.is_none() {
             // (awake at the varder, the picture back: the narrator's line, said in passing)
             self.days.dozed = false;
-            sim.bark_ask = Some(DOZED);
+            sim.cue(Cue::Bark(DOZED.0, DOZED.1));
         }
         let on = self.days_on();
         if !(on || self.days.fair) || self.dip.is_some() || self.run.is_some() {
@@ -302,12 +302,12 @@ impl Director {
             // the first day is the day of the offer
             if self.today().is_none() {
                 self.st.flags.insert(format!("today.{}", DAYS[0].0));
-                sim.jobs.dirty = true;
+                sim.cue(Cue::StoryMoved);
             }
             let d = self.today().unwrap_or(0);
             if self.hour >= EVENING || (0.0..4.0).contains(&self.hour) {
                 if self.st.flags.insert(format!("evening.{}", DAYS[d].0)) {
-                    sim.jobs.dirty = true;
+                    sim.cue(Cue::StoryMoved);
                 }
             }
         }
@@ -349,8 +349,12 @@ impl Director {
             self.days.at = Some(Offer::Bed);
         }
         match self.days.at {
-            Some(Offer::Errand(si)) => sim.prompt = story().scenes[si].title.as_str(),
-            Some(Offer::Bed) => sim.prompt = if self.hour >= EVENING || self.hour < 4.0 || self.days.unslept { "Turn in for the night" } else { "Turn in early: on to tomorrow" },
+            Some(Offer::Errand(si)) => {
+                sim.cue(Cue::Prompt(story().scenes[si].title.as_str()));
+            }
+            Some(Offer::Bed) => {
+                sim.cue(Cue::Prompt(if self.hour >= EVENING || self.hour < 4.0 || self.days.unslept { "Turn in for the night" } else { "Turn in early: on to tomorrow" }));
+            }
             None => {}
         }
         if press {
@@ -364,7 +368,7 @@ impl Director {
 
     /// Begins an errand where he stands: at once, or under a dip when it is at a later hour
     /// (the evening with Abraham). Never back to an earlier hour.
-    pub(crate) fn begin_errand(&mut self, sim: &mut Sim, si: usize) {
+    pub(crate) fn begin_errand(&mut self, sim: &mut Cued, si: usize) {
         let sc = &story().scenes[si];
         let later = sc.hour.is_some_and(|h| self.hour >= 0.0 && h - self.hour > 0.25);
         if later {
@@ -387,7 +391,7 @@ impl Director {
     /// otherwise it is the next morning, at the varder, with the day's errands offered again,
     /// or, the days run out, the fair (06). Asleep after the calendar has already turned at
     /// `DOZE` (`unslept`), it is the rest of that night: the morning of the day it already is.
-    pub(super) fn night(&mut self, sim: &mut Sim) {
+    pub(super) fn night(&mut self, sim: &mut Cued) {
         if !std::mem::take(&mut self.days.unslept) {
             let Some(d) = self.today() else { return };
             self.st.flags.insert(format!("evening.{}", DAYS[d].0));
@@ -403,7 +407,7 @@ impl Director {
         self.hour = WAKE;
         // out of the varder and down its steps, facing the green (`bed.rs`)
         self.wake_at_varder(sim);
-        sim.jobs.dirty = true;
+        sim.cue(Cue::StoryMoved);
         if let Some(s) = self.next_scene() {
             let id = s.id.clone();
             self.start_at(sim, &id, false, true);
@@ -412,7 +416,7 @@ impl Director {
 
     /// `story days <day>` (harness): the calendar on that day, in the morning at the varder,
     /// with 01 to 04 done as if played.
-    pub(crate) fn set_day(&mut self, sim: &mut Sim, day: &str) {
+    pub(crate) fn set_day(&mut self, sim: &mut Cued, day: &str) {
         let Some(d) = DAYS.iter().position(|x| x.0 == day) else {
             self.errors.push(format!("no day {day}"));
             return;
@@ -444,7 +448,7 @@ impl Director {
             teleport(sim, x, z, h);
         }
         self.settle = true;
-        sim.jobs.dirty = true;
+        sim.cue(Cue::StoryMoved);
     }
 
     /// `story want <errand|bed|board>` (the harness): where `story goto` takes him with no
@@ -466,7 +470,7 @@ impl Director {
     // ------------------------------------------------------------------ the regulars
 
     /// A board he has just stepped up to: its regular greets him, once a day.
-    fn bark_tick(&mut self, sim: &mut Sim, dt: f32) {
+    fn bark_tick(&mut self, sim: &mut Cued, dt: f32) {
         if let Some(b) = self.days.bark.as_mut() {
             b.2 -= dt;
             if b.2 <= 0.0 {
@@ -475,7 +479,7 @@ impl Director {
         }
         // somebody in the world asking to say a line in passing (the lads on the recs,
         // `scramblers.rs`): the line of that key in the `barks` scene with their dialogue
-        if let Some((who, key)) = sim.bark_ask.take() {
+        if let Some((who, key)) = sim.cue(Cue::Barks).bark() {
             if self.run.is_none() && self.dip.is_none() && self.days.bark.is_none() {
                 let found = story().scenes.iter().enumerate().filter(|(_, s)| s.barks).find_map(|(si, s)| {
                     let dl = s.dialogue(who)?;
@@ -618,7 +622,7 @@ mod tests {
     fn clocked(d: &mut Director, sim: &mut Sim, clock: DayClock, secs: f32) {
         for _ in 0..(secs / DT).round() as usize {
             sim.step(&Input::default(), DT);
-            d.update(sim, DT);
+            d.update(&mut sim.cued(), DT);
             d.hour = DayClock { held: d.holds_clock(), ..clock }.advance(d.hour, DT);
             for o in std::mem::take(&mut d.out) {
                 match o {
@@ -652,7 +656,7 @@ mod tests {
         let mut sim = Sim::new(20269);
         let mut d = with(&[]);
         d.hour = 12.0;
-        d.set_day(&mut sim, "mon");
+        d.set_day(&mut sim.cued(), "mon");
         clocked(&mut d, &mut sim, DayClock { running: false, ..fast }, 0.2);
         assert_eq!(d.hour, WAKE, "the clock ran while stopped");
         assert_eq!(d.day_hint(), None, "a hint in the morning");
@@ -662,7 +666,7 @@ mod tests {
         assert!(d.hour >= EVENING && d.hour < EVENING + 0.1, "the evening came at {}", d.hour);
         assert_eq!(d.day_hint(), Some(HINT_BED));
         // Tuesday: the evening's errand waits (Abraham), and the small hours
-        d.set_day(&mut sim, "tue");
+        d.set_day(&mut sim.cued(), "tue");
         // (the morning the jump set, taken as the shell takes it, before the hour is set again)
         clocked(&mut d, &mut sim, fast, DT);
         d.hour = 17.5;
@@ -696,7 +700,7 @@ mod tests {
         let mut sim = Sim::new(20269);
         let mut d = with(&[]);
         d.hour = 12.0;
-        d.set_day(&mut sim, day);
+        d.set_day(&mut sim.cued(), day);
         // (Thursday: Wednesday's evening has been, and 05 with it)
         if day == "thu" {
             d.st.done.insert("05-crossing-over".into());
@@ -812,13 +816,13 @@ mod tests {
         let fast = DayClock { speed: 60.0, ..Default::default() };
         // the chores' narration, spoken over play, across five o'clock
         let (mut sim, mut d) = before_five("mon");
-        assert!(d.start(&mut sim, "days-chores", false), "{:?}", d.errors);
+        assert!(d.start(&mut sim.cued(), "days-chores", false), "{:?}", d.errors);
         for _ in 0..40 {
             if field(&d, "story_mode") == "narrate" {
                 break;
             }
-            d.skip(&mut sim);
-            d.update(&mut sim, DT);
+            d.skip(&mut sim.cued());
+            d.update(&mut sim.cued(), DT);
         }
         assert_eq!(field(&d, "story_mode"), "narrate", "{}", d.snapshot());
         d.hour = DOZE - 0.02;

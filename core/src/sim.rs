@@ -37,6 +37,10 @@ pub mod moves;
 /// CARRY: room for the pram, the trolley, the shopping and the busker's case.
 pub mod carry;
 pub use carry::{case_at, gear_at, Capsule, Give};
+/// CUES: what a director outside the simulation asks of it (the story).
+mod cue;
+pub use cue::Cued;
+pub(crate) use cue::{CarCue, CarRole, CastCue, Cue, DriverCue, FightCue, HimCue, HorseCue, JobCue, PropCue, Put, Reply, Still, TownCue};
 mod way;
 mod rescue;
 pub use rescue::Rescues;
@@ -119,7 +123,7 @@ pub struct Sim {
     pub(crate) heli: Heli,
     pub(crate) heat: Heat,
     /// STORY HOOK: the police stood down, him shielded, and where he goes back to (police.rs).
-    pub(crate) story: StoryHold,
+    pub(crate) asked: Asked,
     /// PLAY-AS HOOK: Ladjo, put by while the player is somebody else (`Sim::play_as`).
     pub(crate) kept: Option<Box<people::Kept>>,
     /// Seconds of the fade back in after going down (`down_fade`).
@@ -264,7 +268,7 @@ impl Sim {
             scream_cd: 0.0,
             heli: Heli::default(),
             heat: Heat::default(),
-            story: StoryHold::default(),
+            asked: Asked::default(),
             kept: None,
             wake_t: 0.0,
             tiles_each_step: 1,
@@ -595,8 +599,8 @@ impl Sim {
         self.heat.busting = false;
         // STORY HOOK: a scene's beats stand the police down: what heat there was is let go
         // quietly (the cars stop chasing, the officers go back to being people, the chopper leaves)
-        // (and with no police asked for: `StoryHold::no_police`)
-        if (self.story.stand_down || self.story.no_police) && self.heat.level > 0 {
+        // (and with no police asked for: `Asked::no_police`)
+        if (self.asked.stand_down || self.asked.no_police) && self.heat.level > 0 {
             self.clear_heat(None);
         }
         self.wake_t = (self.wake_t - dt).max(0.0);
@@ -819,7 +823,7 @@ impl Sim {
         let settled = || self.district.is_empty() || [(m, 0.0), (-m, 0.0), (0.0, m), (0.0, -m)].iter().all(|(dx, dz)| at(px + dx, pz + dz) == name);
         if name != self.district && settled() {
             self.district = name.clone();
-            if self.story.stand_down {
+            if self.asked.stand_down {
                 // (quiet)
             } else if self.discovered.insert(name.clone()) {
                 let bonus = 20;
@@ -1598,7 +1602,7 @@ mod tests {
         s.crime(0.0, 2);
         s.step(&inp, 1.0 / 30.0);
         assert_eq!(s.heat.level, 2);
-        s.story.stand_down = true;
+        s.asked.stand_down = true;
         s.step(&inp, 1.0 / 30.0);
         assert_eq!(s.heat.level, 0, "the heat there was is let go");
         s.crime(50.0, 2);
@@ -1608,7 +1612,7 @@ mod tests {
             cars = cars.max(s.cars.iter().filter(|c| c.kind.is_cop() && c.ai.as_ref().is_some_and(|a| a.chase)).count());
         }
         assert_eq!((s.heat.level, cars), (0, 0), "stood down, a crime brought the police");
-        s.story = StoryHold::default();
+        s.asked = Asked::default();
         s.crime(50.0, 2);
         assert_eq!(s.heat.level, 2, "outside a scene the police are as ever");
     }
@@ -1621,8 +1625,8 @@ mod tests {
         let inp = Input::default();
         let mut s = Sim::new(12);
         s.player.cash = 1000;
-        s.story.retry = Some((s.player.x + 6.0, s.player.z + 4.0, 1.0));
-        let want = s.story.retry.unwrap();
+        s.asked.retry = Some((s.player.x + 6.0, s.player.z + 4.0, 1.0));
+        let want = s.asked.retry.unwrap();
         s.end_run(false);
         assert_eq!(s.player.cash, 900, "the bill is taken when it is shown");
         // a police car he had rammed burns out while he is down: no bounty
@@ -1653,11 +1657,11 @@ mod tests {
     #[test]
     fn shielded_he_is_not_hurt_nicked_or_flogged() {
         let mut s = Sim::new(12);
-        s.story.shield = true;
+        s.asked.shield = true;
         s.hurt_player(500.0);
         s.end_run(true);
         assert!(!s.player.dead && s.player.hp == 100.0);
-        s.story.shield = false;
+        s.asked.shield = false;
         s.hurt_player(500.0);
         assert!(s.player.dead);
     }
