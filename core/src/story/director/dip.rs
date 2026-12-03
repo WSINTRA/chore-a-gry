@@ -124,7 +124,7 @@ impl Director {
         for (k, id, _) in std::mem::take(&mut self.leftovers) {
             clear(sim, k, id);
         }
-        sim.job_leave_now();
+        sim.cue(Cue::Job(JobCue::Clear));
         // (and nothing is still on fire hours later: a motor set alight in the last scene's
         // chase has burnt out and been towed; burnt-out wrecks left at the kerb stay)
         let pc = sim.player.car;

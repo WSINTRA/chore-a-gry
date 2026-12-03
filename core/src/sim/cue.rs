@@ -20,13 +20,13 @@ use super::*;
 
 impl Sim {
     /// Asks this of the simulation, now. The reply is what the cue says it is (most have none).
-    pub fn cue(&mut self, c: Cue) -> Reply {
+    pub fn cue(&mut self, c: Cue<'_>) -> Reply {
         apply(self, c)
     }
 }
 
 /// What may be asked.
-pub enum Cue {
+pub enum Cue<'a> {
     // ---- what he is shown and told
     /// Something to see or hear: a toast, a sound, flames, smoke (`Fx`).
     Show(Fx),
@@ -35,6 +35,33 @@ pub enum Cue {
     /// The story's own state has moved (a flag, a word, a scene done, the day): what is
     /// offered him is worked out again.
     StoryMoved,
+
+    // ---- his purse and his work
+    /// Cash paid him (taken, if less than nothing).
+    Pay(i64),
+    /// His name with those who give work, up or down (never below nothing).
+    Rep(i32),
+    /// Both set outright: a scene jumped to has him with what playing up to it pays.
+    Purse { cash: i64, rep: i32 },
+    /// A job called, dropped or forgotten (`JobCue`).
+    Job(JobCue<'a>),
+}
+
+/// What is asked about the jobs (`jobs.rs`).
+pub enum JobCue<'a> {
+    /// One of the town's own begun, from its seed.
+    Start(crate::jobs::JobKind, u32),
+    /// The scene's own: be at a point (within `r`, on foot or driving, in `car` if it names
+    /// one, for `dwell` seconds), under the scene's title with the stage's line.
+    Story { title: &'a str, text: &'a str, at: (f32, f32), r: f32, mode: crate::jobs::Mode, car: Option<u32>, dwell: f32 },
+    /// The one in hand is dropped.
+    Cancel,
+    /// How the last one ended is forgotten (a stage about to wait on another).
+    Forget,
+    /// He is put where the one in hand wants him next (the harness's `story goto`).
+    Goto,
+    /// What a finished one left standing about goes now, seen or not.
+    Clear,
 }
 
 /// What a cue answers.
@@ -49,6 +76,26 @@ fn apply(s: &mut Sim, c: Cue) -> Reply {
         Cue::Show(fx) => s.fx.push(fx),
         Cue::Prompt(text) => s.prompt = text,
         Cue::StoryMoved => s.jobs.dirty = true,
+        Cue::Pay(n) => s.player.cash += n,
+        Cue::Rep(n) => s.jobs.rep = (s.jobs.rep + n).max(0),
+        Cue::Purse { cash, rep } => {
+            s.player.cash = cash;
+            s.jobs.rep = rep;
+        }
+        Cue::Job(j) => job(s, j),
     }
     Reply::Done
+}
+
+fn job(s: &mut Sim, c: JobCue) {
+    match c {
+        JobCue::Start(kind, seed) => {
+            s.job_start(kind, seed, None);
+        }
+        JobCue::Story { title, text, at, r, mode, car, dwell } => s.job_story(title, text, at.0, at.1, r, mode, car, dwell),
+        JobCue::Cancel => s.job_cancel(),
+        JobCue::Forget => s.jobs.last.clear(),
+        JobCue::Goto => s.job_goto(),
+        JobCue::Clear => s.job_leave_now(),
+    }
 }

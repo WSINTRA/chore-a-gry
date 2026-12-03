@@ -8,7 +8,7 @@ use crate::footing::{self, Asker, Hint};
 use super::data::*;
 use super::places;
 use crate::jobs::{JobKind, Mode};
-use crate::sim::{gait_rate, CarKind, Cue, Driver, Fx, HKind, Input, Sim};
+use crate::sim::{gait_rate, CarKind, Cue, Driver, Fx, HKind, Input, JobCue, Sim};
 use crate::math::lerp_angle;
 use crate::world::ground_y;
 use std::collections::{BTreeMap, BTreeSet};
@@ -604,7 +604,7 @@ impl Director {
             sim.boxing.backdrop = None;
             self.leave_behind(sim, &run, linger);
             if sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story) {
-                sim.job_cancel();
+                sim.cue(Cue::Job(JobCue::Cancel));
             }
         }
         // (and going to bed or getting up stops, or a scene's `act bed` let go of: he is drawn)
@@ -719,8 +719,12 @@ impl Director {
             Effect::Flag(_) | Effect::Unflag(_) | Effect::Unlock(_) | Effect::Standing(..) | Effect::Item(..) | Effect::Hear(_) | Effect::Gazette => {}
             Effect::Learn(w) if news => self.new_word(sim, w),
             Effect::Learn(_) => {}
-            Effect::Cash(n) => sim.player.cash += n,
-            Effect::Rep(n) => sim.jobs.rep = (sim.jobs.rep + n).max(0),
+            Effect::Cash(n) => {
+                sim.cue(Cue::Pay(*n));
+            }
+            Effect::Rep(n) => {
+                sim.cue(Cue::Rep(*n));
+            }
             Effect::Music(c) => self.music(c),
             Effect::Goto(s) => {
                 if let Some(run) = self.run.as_mut() {
@@ -1007,7 +1011,7 @@ impl Director {
             Phase::Chase { .. } => {
                 sim.gang_call_off();
                 if sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story) {
-                    sim.job_cancel();
+                    sim.cue(Cue::Job(JobCue::Cancel));
                 }
             }
             Phase::Ride { mut driver, look, .. } => {
@@ -1161,7 +1165,7 @@ impl Director {
             Verb::Talk { cast, .. } => self.actor_pos(sim, cast).map(|p| (p.0, p.1, 2.2)),
             Verb::Follow { cast, .. } => self.actor_pos(sim, cast).map(|p| (p.0, p.1, 2.0)),
             Verb::Job { .. } => {
-                sim.job_goto();
+                sim.cue(Cue::Job(JobCue::Goto));
                 None
             }
             _ => None,
@@ -1201,7 +1205,7 @@ impl Director {
         let sc = &story().scenes[run.sc];
         let Some(st) = sc.stages.get(run.stage) else { return };
         if sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story) {
-            sim.job_cancel();
+            sim.cue(Cue::Job(JobCue::Cancel));
         }
         let ph = std::mem::replace(&mut self.run.as_mut().unwrap().phase, Phase::Enter);
         let acting = matches!(ph, Phase::Act(_));

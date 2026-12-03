@@ -238,15 +238,14 @@ impl Director {
             // (forgets the scene under way and the story with it; Ladjo himself again)
             self.reset(sim);
             self.st = b.st;
-            sim.player.cash = b.cash;
-            sim.jobs.rep = b.rep;
+            sim.cue(Cue::Purse { cash: b.cash, rep: b.rep });
         }
         self.days = Days::default();
         sim.player.hp = 100.0;
         if sim.jobs.active.is_some() {
-            sim.job_cancel();
+            sim.cue(Cue::Job(JobCue::Cancel));
         }
-        sim.jobs.last.clear();
+        sim.cue(Cue::Job(JobCue::Forget));
         // an errand with no hour of its own is begun in the morning of its hours
         if let (None, Some((from, to))) = (sc.hour, sc.hours) {
             self.out.push(Out::Hour(WAKE.clamp(from, to)));
@@ -264,8 +263,7 @@ impl Director {
             let scene = self.st.scene.take();
             self.st = st;
             self.st.scene = scene;
-            sim.player.cash = cash;
-            sim.jobs.rep = rep;
+            sim.cue(Cue::Purse { cash, rep });
         }
         let clock = std::mem::take(&mut self.clock);
         if clock != 0.0 {
@@ -326,7 +324,7 @@ impl Director {
         let st = &story().scenes[run.sc].stages[run.stage];
         if matches!(run.phase, Phase::Approach { .. }) {
             if sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story) {
-                sim.job_cancel();
+                sim.cue(Cue::Job(JobCue::Cancel));
             }
             let ph = self.talk(sim, st, true);
             if let Some(run) = self.run.as_mut() {
@@ -357,9 +355,9 @@ impl Director {
         }
         self.skip(sim);
         if matches!(st.verb, Verb::Job { .. }) && sim.jobs.active.is_some() {
-            sim.job_cancel();
+            sim.cue(Cue::Job(JobCue::Cancel));
         }
-        sim.jobs.last.clear();
+        sim.cue(Cue::Job(JobCue::Forget));
     }
 
     /// A conversation under way (or the one over a ride) played to its end at once.

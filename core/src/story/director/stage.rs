@@ -351,7 +351,7 @@ impl Director {
             (Verb::Talk { cast, .. }, true) => format!("Talk to {}", story().cast(cast).map_or(cast.as_str(), |k| k.name.as_str())),
             _ => self.render_hud(&st.text),
         };
-        sim.job_story(&sc.title, &text, x, z, r, mode, car, dwell);
+        sim.cue(Cue::Job(JobCue::Story { title: &sc.title, text: &text, at: (x, z), r, mode, car, dwell }));
     }
 
     /// Sets a stage going; returns its phase.
@@ -381,7 +381,7 @@ impl Director {
                 // in a moment, once he cannot (`Phase::Job` retries)
                 (Some(_), Err(())) => {
                     // (with no job of its own running, the last one's result must not count)
-                    sim.jobs.last.clear();
+                    sim.cue(Cue::Job(JobCue::Forget));
                     job("story")
                 }
                 _ => Phase::Wait(0.0),
@@ -431,9 +431,9 @@ impl Director {
             },
             Verb::Passenger { vehicle, driver, mark, dialogue } => self.enter_passenger(sim, vehicle, driver, mark, dialogue),
             Verb::Job { kind, seed } => {
-                sim.jobs.last.clear();
+                sim.cue(Cue::Job(JobCue::Forget));
                 if let Some(k) = JobKind::from_key(kind) {
-                    sim.job_start(k, *seed, None);
+                    sim.cue(Cue::Job(JobCue::Start(k, *seed)));
                 }
                 job(kind)
             }
@@ -686,7 +686,7 @@ impl Director {
             // picture is black: he went down, and his vehicle is put back unseen)
             retry += dt;
             if retry > 2.0 || (retry > 0.5 && self.black(sim)) {
-                sim.jobs.last.clear();
+                sim.cue(Cue::Job(JobCue::Forget));
                 return (self.enter(sim, st), false);
             }
         }
@@ -719,9 +719,9 @@ impl Director {
         let job_done = sim.jobs.active.as_ref().map_or(true, |j| j.kind != JobKind::Story);
         if close || (job_done && !getting_down) {
             if sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story) {
-                sim.job_cancel();
+                sim.cue(Cue::Job(JobCue::Cancel));
             }
-            sim.jobs.last.clear();
+            sim.cue(Cue::Job(JobCue::Forget));
             return (self.talk(sim, st, true), false);
         }
         (Phase::Approach { down }, false)
@@ -881,7 +881,7 @@ impl Director {
             }
             retry += dt;
             if retry > 2.0 && !sim.player.dead && sim.player.rag.is_none() {
-                sim.jobs.last.clear();
+                sim.cue(Cue::Job(JobCue::Forget));
                 self.chase_again(sim, from);
                 let mut ph = self.enter(sim, st);
                 if let Phase::Chase { from: f, .. } = &mut ph {
