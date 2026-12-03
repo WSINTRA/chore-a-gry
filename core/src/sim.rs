@@ -193,8 +193,6 @@ pub struct Sim {
     pub(crate) record: crate::record::RunRecord,
     /// The secrets he has found, one bit each (`clocks::FOUND_CLOCKS`); saved as `fd=`.
     pub(crate) finds: u32,
-    /// DRIVEN HOOK: somebody else at the wheel with the player beside them (`driven.rs`).
-    pub(crate) driven: Option<crate::driven::Driven>,
     /// RIDE HOOK: up beside somebody else driving a trap (`ride.rs`).
     pub(crate) ride: crate::ride::Rides,
     /// STEALTH HOOK: the warehouse's guards, dogs, doors and distractions (`stealth.rs`).
@@ -308,7 +306,6 @@ impl Sim {
             prej: Default::default(),
             record: Default::default(),
             finds: 0,
-            driven: None,
             ride: Default::default(),
             stealth: Default::default(),
             parking: Default::default(),

@@ -480,7 +480,7 @@ impl Director {
             out.push((a.id, crate::gesture::Perform { look: look(a), face: a.expr, talk, wide, mouth: shape, hands: a.hands, gesture: a.gesture, gesture_t: a.gesture_t, pose: a.pose.code(), shut: false }));
         }
         // whoever drives him has her face at the wheel (`Driven::perf`, render/cars.rs)
-        if let (Phase::Ride { driver, .. }, true) = (&run.phase, sim.driven.is_some()) {
+        if let (Phase::Ride { driver, .. }, true) = (&run.phase, crate::driven::car(&sim).is_some()) {
             let (talk, wide, shape) = mouth(&driver.cast);
             sim.cue(Cue::Driver(DriverCue::Perf(crate::gesture::Perform { face: driver.expr, talk, wide, mouth: shape, ..Default::default() })));
         }

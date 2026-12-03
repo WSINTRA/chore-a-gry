@@ -619,7 +619,7 @@ impl Render {
                 continue;
             }
             let frame = car_frame(c);
-            self.traffic_driver(scene, sim, c, near);
+            self.traffic_driver(scene, c, near);
             let show = self.show.filter(|_| c.driver == Driver::None);
             let time = self.time;
             let g = self.cars.get_mut(&c.id).unwrap();
@@ -646,7 +646,7 @@ impl Render {
                     gait.grip = [crate::gesture::H_REINS; 2];
                     gait.near = near < crate::face::NEAR;
                     // (DRIVEN HOOK: the story's driver speaks as she drives)
-                    if let Some(dv) = sim.driven.as_ref().filter(|dv| dv.car == c.id) {
+                    if let Some(dv) = c.driven.as_ref() {
                         gait.perf = crate::gesture::Perform { gesture: 0, pose: 0, hands: [0; 2], ..dv.perf };
                     }
                     pose_human(scene, d, &gait, dt);
@@ -679,12 +679,12 @@ impl Render {
 
     /// Somebody at the wheel of a car in traffic, when it is close enough to see them: built as
     /// it comes near, dropped as it goes.
-    fn traffic_driver(&mut self, scene: &mut Scene, sim: &Sim, c: &Car, near: f32) {
+    fn traffic_driver(&mut self, scene: &mut Scene, c: &Car, near: f32) {
         let want_driver = c.driver == Driver::Ai && !c.wreck && near < if self.cars[&c.id].driver.is_some() { DRIVER_VIEW + 8.0 } else { DRIVER_VIEW };
         if want_driver != self.cars[&c.id].driver.is_some() {
             let d = if want_driver {
                 // (DRIVEN HOOK: the story's driver when somebody is taking the player somewhere)
-                let look = sim.driven_car().filter(|d| d.0 == c.id).map_or(driver_look(c.id), |d| d.1);
+                let look = c.driven.as_ref().map_or(driver_look(c.id), |d| d.look);
                 // (the police by the car's number; stooped, all of them, as the townsperson would be)
                 let (hs, size) = self.look_surf(match c.kind {
                     CarKind::Swat => Look::Armed(c.id),

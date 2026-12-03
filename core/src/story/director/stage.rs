@@ -600,8 +600,8 @@ impl Director {
                     },
                     None => None,
                 };
-                let done = sim.driven_done() && talk.is_none();
-                (Phase::Ride { talk, driver, look }, done || sim.driven.is_none())
+                let done = crate::driven::done(&sim) && talk.is_none();
+                (Phase::Ride { talk, driver, look }, done || crate::driven::car(&sim).is_none())
             }
             Phase::Work(base) => {
                 let Verb::Work { n } = &st.verb else { return (Phase::Work(base), true) };

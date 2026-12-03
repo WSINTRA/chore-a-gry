@@ -969,7 +969,7 @@ impl Director {
             }
             Phase::Ride { mut driver, look, .. } => {
                 // the driver gets down at her own door
-                let car = sim.driven_car().map(|d| d.0);
+                let car = crate::driven::car(&sim).map(|d| d.0);
                 sim.cue(Cue::Driver(DriverCue::End));
                 if let Some(c) = car.and_then(|id| sim.cars.iter().find(|c| c.id == id)) {
                     let d = crate::sim::door_local(c.kind, 1.0);

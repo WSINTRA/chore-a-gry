@@ -272,6 +272,11 @@ pub struct Car {
     /// with the traffic AI off, nobody else gets in (F passes it by), and it moves only when a
     /// cut scene drives it.
     pub(crate) held: bool,
+    /// One of the story's people is at its wheel, taking him somewhere beside her: where to,
+    /// by which junctions, whether she has got there, her look and her face (`driven.rs`
+    /// sets it off and ends it; the traffic's driver asks it the next turning and whether to
+    /// pull up).
+    pub(crate) driven: Option<Box<crate::driven::Driven>>,
     /// STORY HOOK: how far a cut scene holds its nearside front door open, 0..1.
     pub(crate) door: f32,
     /// Extra top speed and pull as a fraction (engine tune).
@@ -908,8 +913,8 @@ impl Sim {
                     ai.wait = 0.0;
                     n
                 }
-                // DRIVEN HOOK: somebody taking the player somewhere goes the shortest way
-                None => match self.driven_next(i, ai) {
+                // somebody taking the player somewhere goes the way worked out for her
+                None => match self.cars[i].driven.as_ref().and_then(|d| d.next(ai)) {
                     Some(n) => n,
                     None => self.pick_next_to(ai, false, kind == CarKind::Trap),
                 },
@@ -968,8 +973,8 @@ impl Sim {
         if !trap {
             out.steer = (out.steer + self.kerb_nudge(i, me).clamp(-0.6, 0.6) * 1.5).clamp(-1.0, 1.0);
         }
-        // DRIVEN HOOK: there: it pulls up (RIDE HOOK: and for him to climb up or down)
-        if self.driven_halt(i) || self.ride_halt(i) {
+        // she has got him there: it pulls up (RIDE HOOK: and for him to climb up or down)
+        if self.cars[i].driven.as_ref().is_some_and(|d| d.arrived) || self.ride_halt(i) {
             halt = true;
         }
         if blocked {

@@ -1236,7 +1236,7 @@ fn whoever_speaks_on_a_ride_moves_their_mouth() {
             for i in 0..30 {
                 d.voice = (take.clone(), i as f32 * 0.05);
                 d.update(&mut sim.cued(), DT);
-                talk = talk.max(opening(&if line.starts_with("r2") || line.starts_with("r5") { sim.player.perf } else { sim.driven.as_ref().expect("she is driving").perf }));
+                talk = talk.max(opening(&if line.starts_with("r2") || line.starts_with("r5") { sim.player.perf } else { sim.cars.iter().find_map(|c| c.driven.as_ref()).expect("she is driving").perf }));
             }
             assert!(talk > 0.25, "{take}: the mouth no more than {talk} open in its first 1.5 s");
             seen.push(line);
@@ -1725,7 +1725,7 @@ fn sophis_van_is_her_own_and_keeps_to_the_carriageway() {
         d.skip(&mut sim.cued());
     }
     assert_eq!(field(&d, "story_stage_id"), "ride");
-    let id = sim.driven_car().expect("she is not driving").0;
+    let id = crate::driven::car(&sim).expect("she is not driving").0;
     let c = sim.cars.iter().find(|c| c.id == id).unwrap();
     assert!(!c.kerb, "a car left at the kerb was taken for her van");
     let mut off = vec![];

@@ -767,13 +767,9 @@ fn prop(s: &mut Sim, c: PropCue) -> Reply {
 
 fn driver(s: &mut Sim, c: DriverCue) -> Reply {
     match c {
-        DriverCue::Start { car, to, look } => return Reply::Yes(s.driven_start(car, to, look)),
-        DriverCue::End => s.driven_end(),
-        DriverCue::Perf(p) => {
-            if let Some(dv) = s.driven.as_mut() {
-                dv.perf = p;
-            }
-        }
+        DriverCue::Start { car, to, look } => return Reply::Yes(crate::driven::start(s, car, to, look)),
+        DriverCue::End => crate::driven::end(s),
+        DriverCue::Perf(p) => crate::driven::face(s, p),
     }
     Reply::Done
 }

@@ -405,7 +405,7 @@ pub(super) fn clear_set(run: &Run, sim: &mut Cued, all: bool) {
     if sim.closed.is_empty() {
         return;
     }
-    let mine: Vec<u32> = run.vehicles.iter().map(|v| v.1).chain(sim.player.car).chain(sim.driven_car().map(|d| d.0)).collect();
+    let mine: Vec<u32> = run.vehicles.iter().map(|v| v.1).chain(sim.player.car).chain(crate::driven::car(&sim).map(|d| d.0)).collect();
     let cars: Vec<u32> = sim
         .cars
         .iter()

@@ -560,10 +560,8 @@ impl Sim {
         if self.ride.on.as_ref().is_some_and(|r| r.car == id) {
             return Mount::Riding(id);
         }
-        if self.driven.as_ref().is_some_and(|d| d.car == id) {
-            return Mount::Driven(id);
-        }
         match self.cars.iter().find(|c| c.id == id) {
+            Some(c) if c.driven.is_some() => Mount::Driven(id),
             Some(c) if c.driver == Driver::Player && c.is_moto() => Mount::Astride(id),
             Some(c) if c.driver == Driver::Player => Mount::Driving(id),
             _ => Mount::Aboard(id),
