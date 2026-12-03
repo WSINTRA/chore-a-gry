@@ -7,7 +7,7 @@
 //! The skip: T (the throw key, which does nothing in a vehicle) works the tip lever of the
 //! dumper he is on: the skip goes over, and T again brings it back (`dumper::TIPPED`,
 //! `Car::tip`). The state of all this is here and on the vehicle, not in `Sim`: the shell holds
-//! the feature (`feature::all`) and steps it after the simulation (`after_story`).
+//! the feature (`app::features::all`) and steps it after the simulation (`after_story`).
 use crate::feature::{Cx, Feature, StoryView};
 use crate::grid::cell_of;
 use crate::sim::{dumper, CarKind, Driver, Fx, Input, Sim};

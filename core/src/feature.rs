@@ -1,5 +1,6 @@
 //! The app shell's features: each gameplay feature wires itself into the shell (`app::App`)
-//! here, in one place, instead of in the shell's command arms, snapshot and HUD. A feature says
+//! through `Feature`, instead of in the shell's command arms, snapshot and HUD (the list of
+//! them all is the shell's: `app/features.rs`). A feature says
 //! which harness commands it answers and runs them, writes its snapshot fields, puts its part of
 //! the page's panels, and tells the page what it needs to at the start and on every frame. Its
 //! state stays where it is (mostly in `Sim`); a `Feature` is the shell's handle on it.
@@ -15,7 +16,6 @@
 //! edited.
 use crate::json::Obj;
 use crate::sim::Sim;
-use crate::story::Director;
 
 /// What a feature may know of the story (`Cx::story`, `Feature::snapshot`): a narrow view of
 /// the director, which implements it, so that a feature reads what the story has done through
@@ -33,6 +33,10 @@ pub(crate) trait StoryView {
     fn swap_hud(&self, text: &str) -> String;
     /// The story's own snapshot fields (harness/docs/story.md).
     fn snapshot(&self) -> String;
+    /// Itself, for the story's own feature to have its director back (`story::Scenes`): this
+    /// file does not know the director's type, so that nothing which uses a `Feature` (every
+    /// feature, and the simulation through the step lists below) depends on the story.
+    fn any(&mut self) -> &mut dyn std::any::Any;
 }
 
 /// What a feature may reach while it runs.
@@ -40,7 +44,7 @@ pub(crate) struct Cx<'a> {
     pub(crate) sim: &'a mut Sim,
     /// The director: a feature sees it through `story`, the story's own feature
     /// (`story::Scenes`) through `director`.
-    story: &'a mut Director,
+    story: &'a mut dyn StoryView,
     /// Hour of the day, 0-24 (`App::hour`).
     pub(crate) hour: &'a mut f32,
     /// Set by a command to fix the harness's camera at a point looking at a point, each y a
@@ -49,7 +53,7 @@ pub(crate) struct Cx<'a> {
 }
 
 impl<'a> Cx<'a> {
-    pub(crate) fn new(sim: &'a mut Sim, story: &'a mut Director, hour: &'a mut f32) -> Self {
+    pub(crate) fn new(sim: &'a mut Sim, story: &'a mut dyn StoryView, hour: &'a mut f32) -> Self {
         Cx { sim, story, hour, camera: None }
     }
 
@@ -63,10 +67,10 @@ impl<'a> Cx<'a> {
         (&*self.story, &mut *self.sim)
     }
 
-    /// The director itself, with the simulation and the hour: for the story's own feature
-    /// (`story::Scenes`) only.
-    pub(crate) fn director(&mut self) -> (&mut Director, &mut Sim, &mut f32) {
-        (&mut *self.story, &mut *self.sim, &mut *self.hour)
+    /// The director itself (as `StoryView::any`), with the simulation and the hour: for the
+    /// story's own feature (`story::Scenes`) only.
+    pub(crate) fn director(&mut self) -> (&mut dyn std::any::Any, &mut Sim, &mut f32) {
+        (self.story.any(), &mut *self.sim, &mut *self.hour)
     }
 }
 
@@ -176,42 +180,3 @@ pub(crate) const PROMPTS: &[&[crate::sim::Prompt]] = &[
 
 /// The features the shell holds.
 pub(crate) type Features = Vec<Box<dyn Feature>>;
-
-/// Every feature, in the order the shell asks them.
-///
-/// The order matters: the shell runs them one after another in this order (`start`, each
-/// frame's `frame` and `after_story`, the HUD's panels, the snapshot's fields), so a later one
-/// sees what an earlier one did, and the told golden (`app/tests.rs`) pins it. Do not sort or
-/// reorder; add a new feature at the end unless it must come before another, and say why
-/// beside it.
-pub(crate) fn all() -> Features {
-    vec![
-        Box::new(crate::radio::Radio),
-        Box::new(crate::busker::Busker),
-        Box::new(crate::garden::Garden),
-        Box::new(crate::jobs::Work),
-        Box::new(crate::fight::Fists),
-        Box::new(crate::gang::Mallone),
-        Box::new(crate::prejudice::Prej),
-        Box::new(crate::record::Record),
-        Box::new(crate::stealth::Warehouse),
-        Box::new(crate::sim::moves::Moveset::default()),
-        Box::new(crate::sim::carry::Carrying::default()),
-        Box::new(crate::story::Scenes),
-        Box::new(crate::strays::StrayDogs),
-        Box::new(crate::clocks::Clocks),
-        Box::new(crate::signals::Lights),
-        Box::new(crate::scramblers::Scramblers),
-        // three more secrets (`eggs.rs`): their state is the feature's own
-        Box::new(crate::eggs::Eggs::default()),
-        // the farms' vehicles (`farmyard.rs`): their state is the feature's own
-        Box::new(crate::farmyard::Farmyard::default()),
-        // the building site's dumpers (`plant.rs`): their state is the feature's own
-        Box::new(crate::plant::Plant::default()),
-        // the building site's people (`site.rs`): their state is the feature's own
-        Box::new(crate::site::Site::default()),
-        // (the dev menu's switches, `dev.rs`, come after all of these and are the shell's to
-        // add (`App::new`): named here they would be in the cycle of modules the simulation is
-        // in, which reads the lists above: tools/maint/knot.py)
-    ]
-}

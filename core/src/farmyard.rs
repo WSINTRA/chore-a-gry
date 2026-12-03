@@ -13,7 +13,7 @@
 //! Towing: a tractor backed up to a trailer's drawbar (the pin within `trailer::REACH` of the
 //! ring, no faster than it backs) picks it up, and it follows (`trailer::follow`) until he drops it: the
 //! handbrake held for a second at a standstill. The state of all this is here, not in `Sim`:
-//! the shell holds it (`feature::all`) and steps it after the simulation (`after_story`).
+//! the shell holds it (`app::features::all`) and steps it after the simulation (`after_story`).
 use crate::feature::{Cx, Feature, StoryView};
 use crate::grid::cell_of;
 use crate::math::wrap_angle;

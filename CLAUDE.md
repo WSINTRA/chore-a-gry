@@ -34,8 +34,8 @@ Where things live:
   used as `chore_map::plan`). The simulation (`sim.rs`, `jobs.rs`, `animals.rs`, `ragdoll.rs`),
   the features and the story, the code that poses the scene every
   frame (`render.rs`, `beasts.rs`: all animation), and the shell the client runs (`app.rs`: the
-  frame, snapshot, HUD, audio; `app/commands.rs`: its harness commands; `feature.rs`: the features
-  wired into it, each from its own file, and the declared order of the step's systems: a new
+  frame, snapshot, HUD, audio; `app/commands.rs`: its harness commands; `feature.rs`: how a feature
+  is wired into it, each from its own file and listed in `app/features.rs`, and the declared order of the step's systems: a new
   system registers `(Phase, fn)` in a `STEPS` (or `PROMPTS`) list in its own file and adds that
   list in `feature.rs`, and its posing a `(Pass, fn)` in a `POSES` list in its `render/` file,
   added to `render::POSING`; neither edits `Sim::step` nor `Render::sync`; `js.rs`: the page
@@ -64,7 +64,7 @@ Working in parallel (several agents' branches are merged the same day; these kee
 
 - A new feature's state is a struct of its own, held by the feature (`eggs.rs`, `farmyard.rs`) or
   the shell (`daytime.rs`), not a field of `Sim` with `impl Sim` methods: those join the knot.
-- A feature is a file of its own and one line in each list it joins (`feature::all`, `STEPS`,
+- A feature is a file of its own and one line in each list it joins (`app::features::all`, `STEPS`,
   `render::POSING`, `places::KINDS`): a line an entry, at the end where the order is behaviour;
   `mod` lines in alphabetical order; a new task a new file in its `harness/tasks/` folder.
 - The told goldens (`core/src/app/golden/*.told`) are a line a field and no hash, so branches that

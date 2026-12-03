@@ -26,6 +26,9 @@ impl StoryView for Told {
     fn snapshot(&self) -> String {
         String::new()
     }
+    fn any(&mut self) -> &mut dyn std::any::Any {
+        self
+    }
 }
 
 const DT: f32 = 1.0 / 60.0;

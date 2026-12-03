@@ -68,7 +68,7 @@ pub struct App {
     pub(crate) puppets: crate::gesture::Puppets,
     /// The last person put down by the harness's `ped` (`watch ped` follows them).
     pub(crate) last_ped: Option<u32>,
-    /// The features wired in through `feature::Feature` (`feature::all`).
+    /// The features wired in through `feature::Feature` (`app::features::all`).
     features: crate::feature::Features,
 }
 
@@ -427,7 +427,7 @@ impl App {
             }
         }
         js::places(&crate::town::map_json());
-        let (mut features, mut hour) = (crate::feature::all(), DEFAULT_HOUR);
+        let (mut features, mut hour) = (features::all(), DEFAULT_HOUR);
         // the dev menu's switches (`?dev=1`, executor-wasm/dev.js): last, so that its
         // invulnerability tops him up after everything else this frame
         features.push(Box::new(crate::dev::Dev::default()));
@@ -668,6 +668,7 @@ impl App {
 }
 
 pub(crate) mod commands;
+mod features;
 pub(crate) mod perf;
 mod photo;
 #[cfg(test)]

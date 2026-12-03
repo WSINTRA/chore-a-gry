@@ -117,6 +117,15 @@ impl crate::feature::StoryView for Director {
     fn snapshot(&self) -> String {
         Director::snapshot(self)
     }
+    fn any(&mut self) -> &mut dyn std::any::Any {
+        self
+    }
+}
+
+/// The director, the simulation and the hour, for the story's own feature.
+fn parts<'a>(cx: &'a mut crate::feature::Cx) -> (&'a mut Director, &'a mut Sim, &'a mut f32) {
+    let (story, sim, hour) = cx.director();
+    (story.downcast_mut().expect("the story the shell holds is a Director"), sim, hour)
 }
 
 impl crate::feature::Feature for Scenes {
@@ -129,7 +138,7 @@ impl crate::feature::Feature for Scenes {
     }
 
     fn command(&mut self, cx: &mut crate::feature::Cx, _line: &str, args: &[&str]) {
-        let (story, sim, _) = cx.director();
+        let (story, sim, _) = parts(cx);
         command(story, &mut sim.cued(), args);
     }
 
@@ -145,7 +154,7 @@ impl crate::feature::Feature for Scenes {
 
     /// What the director asked for this frame: the hour, a take, music, a sound.
     fn after_story(&mut self, cx: &mut crate::feature::Cx) {
-        let (story, _, hour) = cx.director();
+        let (story, _, hour) = parts(cx);
         for o in std::mem::take(&mut story.out) {
             use director::Out;
             match o {
@@ -162,7 +171,7 @@ impl crate::feature::Feature for Scenes {
 
     /// Its page, when something on it has changed.
     fn frame(&mut self, cx: &mut crate::feature::Cx) {
-        let (story, sim, _) = cx.director();
+        let (story, sim, _) = parts(cx);
         if let Some(u) = story.ui(sim) {
             crate::js::panel("story", &u);
         }
