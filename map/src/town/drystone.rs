@@ -183,3 +183,261 @@ pub(super) fn wall(g: &mut Gen, a: P, b: P, tumble: bool) {
         }
     }
 }
+
+/// How the stones along the top of a roadside wall are set (`along`): the copes of the Moors
+/// and the Dales fringe, by the length of wall (`docs/lanes/report.html`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Cope {
+    /// Stones on edge, each its own thickness and height, leaning a little either way.
+    Edge,
+    /// Stones on edge all leaning one way along the wall, like books fallen on a shelf.
+    Lean,
+    /// A coverband of flat slabs standing proud of both faces, with rough blocks on their sides
+    /// along it: the sandstone country's.
+    Slab,
+    /// Buck and doe: a tall stone and a short one, turn about (rare on the Moors).
+    BuckDoe,
+}
+
+/// A wall that follows a road (`along`): its height to the bed of the cope, its cope, whether a
+/// length of it has tumbled, the side its fallen stones lie on (+1 left of the way it runs, -1
+/// right: the field's, never the road's) and whether it has a row of throughs standing proud.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Spec {
+    pub(crate) body: f32,
+    pub(crate) cope: Cope,
+    pub(crate) tumble: bool,
+    pub(crate) spill: f32,
+    pub(crate) throughs: bool,
+}
+
+/// Half the width of a roadside wall at its foot and at the bed of its cope, how far it goes
+/// down into the ground, and how far apart the ground is asked along it.
+pub(crate) const ROAD_FOOT: f32 = 0.36;
+const ROAD_TOP: f32 = 0.2;
+const ROAD_SINK: f32 = 0.35;
+const ROAD_STEP: f32 = 1.0;
+/// How high the cope stands over the body, for the plain ridge that stands in for it further
+/// off and for what is solid.
+pub(crate) const RIDGE: f32 = 0.24;
+
+/// `face`, into any of a cell's surfaces.
+fn face_in(geo: &mut crate::meshgen::Geo, q: [V3; 4], uv: [(f32, f32); 4], out: V3) {
+    let n = (q[1] - q[0]).cross(&(q[2] - q[0]));
+    if n.dot(&out) >= 0.0 {
+        geo.quad(q, uv);
+    } else {
+        geo.quad([q[3], q[2], q[1], q[0]], [uv[3], uv[2], uv[1], uv[0]]);
+    }
+}
+
+/// A box of walling stone (`T_RUBBLE`: a window of the repeat as big as the stone, somewhere in
+/// it by `r`) at `c` on the axes `x`, `y`, `z`, without its underside.
+pub(crate) fn stone(geo: &mut crate::meshgen::Geo, c: V3, x: V3, y: V3, z: V3, size: V3, r: f32) {
+    let (tu, tv) = tile_m(T_RUBBLE);
+    let (uo, vo) = (r * 7.31, (r * 13.7).fract() * 0.55);
+    let (hx, hy, hz) = (size.x * 0.5, size.y * 0.5, size.z * 0.5);
+    let p = |a: f32, b: f32, k: f32| c + x * (a * hx) + y * (b * hy) + z * (k * hz);
+    let (du, dv, dw) = (size.x / tu, size.y / tv, size.z / tu);
+    geo.quad([p(-1., -1., 1.), p(1., -1., 1.), p(1., 1., 1.), p(-1., 1., 1.)], [(uo, vo + dv), (uo + du, vo + dv), (uo + du, vo), (uo, vo)]);
+    geo.quad([p(1., -1., -1.), p(-1., -1., -1.), p(-1., 1., -1.), p(1., 1., -1.)], [(uo, vo + dv), (uo + du, vo + dv), (uo + du, vo), (uo, vo)]);
+    geo.quad([p(1., -1., 1.), p(1., -1., -1.), p(1., 1., -1.), p(1., 1., 1.)], [(uo, vo + dv), (uo + dw, vo + dv), (uo + dw, vo), (uo, vo)]);
+    geo.quad([p(-1., -1., -1.), p(-1., -1., 1.), p(-1., 1., 1.), p(-1., 1., -1.)], [(uo, vo + dv), (uo + dw, vo + dv), (uo + dw, vo), (uo, vo)]);
+    geo.quad([p(-1., 1., 1.), p(1., 1., 1.), p(1., 1., -1.), p(-1., 1., -1.)], [(uo, vo + dw * tu / tv), (uo + du, vo + dw * tu / tv), (uo + du, vo), (uo, vo)]);
+}
+
+/// A dry-stone wall along the line through `pts` (a few metres of a road's edge, gently curved:
+/// `roadside`), as `wall` builds one, but: the body is drawn once and its cope three times over
+/// in the cell's planting (`Parts::veg`, as the hedges are), stone by stone near by (with the
+/// throughs) and as a plain ridge of the same stone further off; and it is solid as one box from
+/// end to end, whose middle is the middle of the chord from its first point to its last (so that
+/// whoever builds it knows which tile keeps it). `ends` says which of its two ends are squared
+/// off as wall heads (the others run on into the next length).
+pub(crate) fn along(g: &mut Gen, pts: &[P], spec: &Spec, ends: (bool, bool)) {
+    let m = pts.len();
+    if m < 2 {
+        return;
+    }
+    let mut cum = vec![0.0f32; m];
+    for k in 1..m {
+        cum[k] = cum[k - 1] + (pts[k][0] - pts[k - 1][0]).hypot(pts[k][1] - pts[k - 1][1]);
+    }
+    let len = cum[m - 1];
+    if len < 0.5 {
+        return;
+    }
+    let l = g.lift;
+    // a point of the line and the way it runs there
+    let at = |s: f32| -> (P, V3) {
+        let k = cum.partition_point(|c| *c <= s).clamp(1, m - 1);
+        let (a, b) = (pts[k - 1], pts[k]);
+        let seg = (cum[k] - cum[k - 1]).max(1e-4);
+        let t = (s - cum[k - 1]) / seg;
+        ([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], v3((b[0] - a[0]) / seg, 0.0, (b[1] - a[1]) / seg))
+    };
+    let (a, b) = (pts[0], pts[m - 1]);
+    let (body, foot_w, top_w) = (spec.body, ROAD_FOOT, ROAD_TOP);
+    let half_at = |y: f32| foot_w - (foot_w - top_w) * y / body;
+    let gap = if spec.tumble && len > 6.0 {
+        let c = 2.0 + (len - 4.0) * hr(a[0] + b[0], a[1] + b[1], 501);
+        let w = 1.6 + 1.2 * hr(a[0], b[1], 502);
+        Some((c - w * 0.5, c + w * 0.5))
+    } else {
+        None
+    };
+    // (a gap is a V: its broken ends step down over most of a metre)
+    let height = |s: f32, p: P| -> f32 {
+        let Some((g0, g1)) = gap else { return body };
+        let into = (s - g0).min(g1 - s);
+        if into < -0.8 {
+            return body;
+        }
+        let stub = 0.25 + 0.25 * hr(p[0], p[1], 503);
+        if into > 0.0 { stub } else { stub + (body - stub) * (-into / 0.8) }
+    };
+    let n = (len / ROAD_STEP).ceil().max(1.0) as usize;
+    // each station: how far along, where (on the ground), the way the wall runs, its left, its height
+    let st: Vec<(f32, V3, V3, V3, f32)> = (0..=n)
+        .map(|k| {
+            let s = len * k as f32 / n as f32;
+            let (p, d) = at(s);
+            (s, v3(p[0], ground_y(p[0], p[1]) - l, p[1]), d, v3(-d.z, 0.0, d.x), height(s, p))
+        })
+        .collect();
+    let (tu, tv) = tile_m(T_RUBBLE);
+    let u0 = hr(a[0], a[1], 504) * tu * 4.0;
+    let foot = foot_w + (foot_w - top_w) * ROAD_SINK / body;
+    let down = v3(0.0, ROAD_SINK, 0.0);
+    let up = |h: f32| v3(0.0, h, 0.0);
+    for k in 0..n {
+        let (s0, p0, _, l0, h0) = st[k];
+        let (s1, p1, _, l1, h1) = st[k + 1];
+        let (ua, ub) = ((u0 + s0) / tu, (u0 + s1) / tu);
+        for sg in [-1.0f32, 1.0] {
+            let (o0, o1) = (l0 * sg, l1 * sg);
+            let q = [p0 + o0 * foot - down, p1 + o1 * foot - down, p1 + o1 * half_at(h1) + up(h1), p0 + o0 * half_at(h0) + up(h0)];
+            let uv = [(ua * sg, (body + ROAD_SINK) / tv), (ub * sg, (body + ROAD_SINK) / tv), (ub * sg, (body - h1) / tv), (ua * sg, (body - h0) / tv)];
+            face(g, q, uv, o0 + v3(0.0, 0.3, 0.0));
+        }
+        // (the top shows only where the wall is down: elsewhere the cope or its ridge is on it)
+        if h0 < body - 1e-3 || h1 < body - 1e-3 {
+            let q = [p0 + l0 * half_at(h0) + up(h0), p1 + l1 * half_at(h1) + up(h1), p1 - l1 * half_at(h1) + up(h1), p0 - l0 * half_at(h0) + up(h0)];
+            face(g, q, [(ua, 0.0), (ub, 0.0), (ub, 0.4 / tv), (ua, 0.4 / tv)], v3(0.0, 1.0, 0.0));
+        }
+    }
+    // its squared ends (wall heads)
+    for (k, shut, sg) in [(0, ends.0, -1.0f32), (n, ends.1, 1.0)] {
+        if !shut {
+            continue;
+        }
+        let (_, p, d, lf, h) = st[k];
+        let q = [p - lf * foot - down, p + lf * foot - down, p + lf * half_at(h) + up(h + RIDGE * 0.8), p - lf * half_at(h) + up(h + RIDGE * 0.8)];
+        face(g, q, [(0.0, (body + ROAD_SINK) / tv), (2.0 * foot / tu, (body + ROAD_SINK) / tv), (2.0 * foot / tu, 0.0), (0.0, 0.0)], d * sg);
+    }
+    // the wall at `s`: on the ground there, the way it runs, its left, its height
+    let frame = |s: f32| -> (V3, V3, V3, f32) {
+        let t = (s / len * n as f32).clamp(0.0, n as f32 - 1e-4);
+        let k = t.floor() as usize;
+        let f = t - k as f32;
+        (st[k].1 * (1.0 - f) + st[k + 1].1 * f, st[k].2, st[k].3, st[k].4.min(st[k + 1].4))
+    };
+    // further off: a ridge of the same stone where the cope is (and the coverband under it)
+    let band = spec.cope == Cope::Slab;
+    for lod in 1..3 {
+        let geo = g.p.veg(lod, T_RUBBLE);
+        for k in 0..n {
+            let (s0, p0, _, l0, h0) = st[k];
+            let (s1, p1, _, l1, h1) = st[k + 1];
+            if h0 < body - 1e-3 || h1 < body - 1e-3 {
+                continue;
+            }
+            let (ua, ub) = ((u0 + s0) / tu * 1.7, (u0 + s1) / tu * 1.7);
+            let w = top_w + if band { 0.08 } else { 0.02 };
+            for sg in [-1.0f32, 1.0] {
+                let q = [p0 + l0 * (w * sg) + up(body - 0.02), p1 + l1 * (w * sg) + up(body - 0.02), p1 + l1 * (0.05 * sg) + up(body + RIDGE), p0 + l0 * (0.05 * sg) + up(body + RIDGE)];
+                face_in(geo, q, [(ua, 0.3), (ub, 0.3), (ub, 0.02), (ua, 0.02)], l0 * sg + v3(0.0, 0.5, 0.0));
+            }
+        }
+    }
+    // near by: the cope stone by stone, each a box of the wall's own stone
+    let way = if hr(a[0], b[1], 530) > 0.5 { 1.0f32 } else { -1.0 };
+    let mut s = 0.03;
+    let mut i = 0u32;
+    while s < len - 0.05 {
+        let (p, _) = at(s);
+        let r = |salt: u32| hr(p[0], p[1], salt);
+        // (thickness along the wall, height, lean along it)
+        let (th, ht, lean) = match spec.cope {
+            Cope::Edge => (0.07 + 0.07 * r(510), 0.2 + 0.11 * r(511), (r(513) - 0.5) * 0.4),
+            Cope::Lean => (0.07 + 0.05 * r(510), 0.24 + 0.08 * r(511), way * (0.42 + 0.2 * r(513))),
+            Cope::Slab => (0.22 + 0.26 * r(510), 0.13 + 0.09 * r(511), (r(513) - 0.5) * 0.1),
+            Cope::BuckDoe => (0.11 + 0.05 * r(510), if i % 2 == 0 { 0.34 + 0.05 * r(511) } else { 0.17 + 0.04 * r(511) }, (r(513) - 0.5) * 0.12),
+        };
+        let (c0, d, lf, h) = frame(s + th * 0.5);
+        if h >= body - 1e-3 {
+            let across = match spec.cope {
+                Cope::Slab => 0.24 + 0.1 * r(512),
+                _ => 2.0 * top_w + 0.05 + 0.07 * r(512),
+            };
+            let bed = body + if band { 0.07 } else { 0.0 };
+            let rot = UnitQuaternion::from_axis_angle(&Vector3::y_axis(), (r(514) - 0.5) * 0.14) * UnitQuaternion::from_axis_angle(&nalgebra::Unit::new_normalize(lf), lean);
+            // (a leaning stone is let down so that its low corner beds on the wall)
+            let c = c0 + up(bed + ht * 0.5 * lean.cos() - 0.02 - 0.3 * th * lean.sin().abs());
+            stone(g.p.veg(0, T_RUBBLE), c, rot * d, rot * Vector3::y(), rot * lf, v3(th, ht, across), r(515));
+        }
+        s += th * if spec.cope == Cope::Lean { 0.95 } else { 1.0 } + 0.006 + 0.02 * r(517);
+        i += 1;
+    }
+    // the coverband under a slab cope, and the throughs half way up, standing proud of the face
+    if band {
+        let mut s = 0.0;
+        while s < len - 0.2 {
+            let (p, _) = at(s);
+            let r = |salt: u32| hr(p[0], p[1], salt);
+            let w = (0.42 + 0.4 * r(540)).min(len - s);
+            let (c0, d, lf, h) = frame(s + w * 0.5);
+            if h >= body - 1e-3 {
+                stone(g.p.veg(0, T_RUBBLE), c0 + up(body + 0.03), d, Vector3::y(), lf, v3(w - 0.012, 0.075, 2.0 * top_w + 0.13 + 0.08 * r(541)), r(542));
+            }
+            s += w;
+        }
+    }
+    if spec.throughs {
+        let mut s = 0.3 + 0.5 * hr(a[0], a[1], 545);
+        while s < len - 0.3 {
+            let (p, _) = at(s);
+            let r = |salt: u32| hr(p[0], p[1], salt);
+            let (c0, d, lf, h) = frame(s);
+            let y = body * 0.52 + 0.04 * (r(546) - 0.5);
+            if h >= body - 1e-3 {
+                stone(g.p.veg(0, T_RUBBLE), c0 + up(y), d, Vector3::y(), lf, v3(0.2 + 0.14 * r(547), 0.07 + 0.03 * r(548), 2.0 * half_at(y) + 0.1 + 0.08 * r(549)), r(550));
+            }
+            s += 0.75 + 0.5 * r(551);
+        }
+    }
+    // the tumbled stones, in the field
+    if let Some((g0, g1)) = gap {
+        let (mid, _) = at((g0 + g1) * 0.5);
+        for k in 0..14 {
+            let kk = k as f32;
+            let r = |salt: u32| hr(mid[0] + kk * 0.37, mid[1] - kk * 0.53, salt);
+            let s = g0 - 0.3 + (g1 - g0 + 0.6) * r(521);
+            let (c0, _, lf, h) = frame(s.clamp(0.0, len));
+            let out = if k < 11 { (0.45 + 1.5 * r(522).powf(1.5)) * spec.spill } else { 0.0 };
+            let (x, z) = (c0.x + lf.x * out, c0.z + lf.z * out);
+            let y = if k < 11 { ground_y(x, z) - l + 0.05 } else { c0.y + h + 0.06 };
+            let sz = v3(0.22 + 0.22 * r(523), 0.1 + 0.09 * r(524), 0.16 + 0.14 * r(525));
+            let rot = UnitQuaternion::from_euler_angles((r(526) - 0.5) * 0.7, r(527) * TAU, (r(528) - 0.5) * 0.7);
+            stone(g.p.tex(T_RUBBLE), v3(x, y, z), rot * Vector3::x(), rot * Vector3::y(), rot * Vector3::z(), sz, r(529));
+        }
+    }
+    // solid from end to end, as one box about the chord (a gap's stub with the rest: he goes
+    // round, or over the top of it)
+    let (cx, cz) = ((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5);
+    let chord = (b[0] - a[0]).hypot(b[1] - a[1]).max(1e-3);
+    let (ax, az) = ((b[0] - a[0]) / chord, (b[1] - a[1]) / chord);
+    // (as wide as the wall, and as the line bows off its chord)
+    let bow = pts.iter().map(|p| ((p[0] - a[0]) * -az + (p[1] - a[1]) * ax).abs()).fold(0.0, f32::max);
+    let top = st.iter().map(|s| s.1.y).fold(f32::MIN, f32::max) + body + RIDGE;
+    g.c.obbs.push(Obb { cx, cz, ax, az, hx: chord * 0.5, hz: ROAD_FOOT + bow, h: top, los: gap.is_none() });
+}

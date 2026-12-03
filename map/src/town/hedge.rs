@@ -155,6 +155,16 @@ impl Line {
         Line { kind: Kind::Trimmed, ditch: 0.0, ..Line::new(p, q, true) }
     }
 
+    /// A few metres of a hedge that follows a road (`graph::roadside`): the chord from `a` to
+    /// `b`, which is `s` metres along the whole hedge that `key` names and `kind` says the kind
+    /// of, so that the pieces of one hedge take up from each other (a point of this line is as
+    /// far along it as it is along the hedge).
+    pub(crate) fn chord(a: [f32; 2], b: [f32; 2], key: u32, kind: Kind, s: f32) -> Line {
+        let len = (b[0] - a[0]).hypot(b[1] - a[1]).max(1e-3);
+        let d = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+        Line { o: [a[0] - d[0] * s, a[1] - d[1] * s], d, key, kind, ditch: 0.0 }
+    }
+
     fn at(&self, s: f32) -> [f32; 2] {
         [self.o[0] + self.d[0] * s, self.o[1] + self.d[1] * s]
     }
@@ -314,6 +324,17 @@ impl Gen {
             self.hedge_wire(l, s0, s1);
         }
         self.hedge_solid(l, s0, s1, ends);
+    }
+
+    /// `hedgerow` as it is drawn, with nothing made solid (whoever asks sees to that).
+    pub(super) fn hedgerow_drawn(&mut self, l: &Line, s0: f32, s1: f32, ends: (bool, bool)) {
+        if s1 - s0 < 0.2 {
+            return;
+        }
+        for lod in 0..3 {
+            self.hedge_body(l, s0, s1, ends, lod);
+        }
+        self.hedge_cards(l, s0, s1, ends);
     }
 
     /// The point `y` above the ground at `s` along `l`, `x` to its left.

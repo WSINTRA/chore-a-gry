@@ -109,4 +109,13 @@ photo -1995.7 14 -274.7 -1989.8 0 -217.2
 wait 1.5
 shot quarry-lane-above
 photo off
+tp -1724 -973 -2.66
+wait 5
+photo -1722.6 1.7 -975.6 -1711.0 0.6 -998.0
+wait 1.5
+shot howe-bank-grid
+photo -1727.0 7 -982.0 -1713.0 0 -992.0
+wait 1.5
+shot howe-bank-grid-above
+photo off
 expect fps > 20

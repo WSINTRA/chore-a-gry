@@ -7,7 +7,7 @@
 use super::*;
 use super::graph::{
     abutment_square, field_at, field_land, field_poly, flats_on, front_bulbs, ground_tex, hill_cover, hill_wood,
-    inside, kept_clear, lamp_off, lamp_spots, off_road, pieces, scatter, terrace_garden, viaduct_piers, water_kind,
+    inside, kept_clear, lamp_off, lamp_spots, off_road, pieces, roadside_far, scatter, terrace_garden, viaduct_piers, water_kind,
     water_square, Flats, FIELD, FLATS_DECK, FLATS_TOWER, VIADUCT_PIER
 };
 use crate::grid::{road_x, road_z, CELL};
@@ -348,6 +348,7 @@ pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
         }
     });
     far_hedges(&mut out.soft, n, x0, z0);
+    roadside_far(&mut out.soft, n, x0, z0);
     out
 }
 
