@@ -303,14 +303,41 @@ pub fn lamp_columns(n: &Net, e: u32) -> Vec<(f32, f32)> {
         .collect()
 }
 
+/// One edge being surfaced in the tile at (`x0`, `z0`): what the parts of `edge_surface` all need
+/// of it.
+#[derive(Clone, Copy)]
+struct RoadEdge<'a> {
+    n: &'a Net,
+    gr: &'a ground::Ground,
+    e: u32,
+    ed: &'a roads::Edge,
+    x0: f32,
+    z0: f32,
+    c: Class,
+    half: f32,
+    /// Its length between the junctions it is trimmed back from.
+    run: f32,
+    he: u32,
+}
+
+impl RoadEdge<'_> {
+    /// The road's section `s` along it.
+    fn sec_at(&self, s: f32) -> Sec {
+        let (p, d) = self.ed.at(s);
+        Sec { p, l: left(d), y: self.gr.profile(self.n, self.e, s), s }
+    }
+}
+
 /// The surface, kerbs, markings, lamps and bins of the stretches of one edge whose
 /// middle is in the tile.
 pub(super) fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: f32) {
     let ed = &n.edges[e as usize];
     let secs = sections(n, gr, e, x0, z0);
     let c = ed.class;
-    let (half, verge, pave, med) = (c.half(), c.verge(), c.pavement(), c.median());
+    let (half, verge, med) = (c.half(), c.verge(), c.median());
     let he = hash(n.ekey(e), 9, 501);
+    let run = ed.len - ed.ta - ed.tb;
+    let r = RoadEdge { n, gr, e, ed, x0, z0, c, half, run, he };
     // the level crossings on it: the lines along the road stop short of the stop lines and start
     // again beyond them (`town/lxing.rs` paints the stop lines and lays the panels)
     let lx: Vec<(f32, f32)> = crate::roads::signals::crossings().iter().filter(|c| c.e == e).map(|c| (c.s, c.barrier_back() + 1.8)).collect();
@@ -353,87 +380,133 @@ pub(super) fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0
             // on a hill (The Quarry): a worn 1990s scar, and rough steps up one called `... Steps`
             Class::Path if hill_cover(lerp(a.p, b.p, 0.5)).is_some() => hill_path_surface(g, a, b, half, n.name(e).ends_with("Steps")),
             Class::Path => path_surface(g, a, b, half),
-            _ => {
-                let paved = edge_paved(n, c, mid);
-                let top = |s: Surface| band_top(c, s, paved);
-                let (o0, o1) = band_span(c, Surface::Carriageway, 1.0);
-                // (an unadopted road is still its binder course)
-                g.ribbon(if ed.unadopted { T_BINDER } else { T_TARMAC }, a, b, o0, o1, top(Surface::Carriageway).unwrap_or(SKIN));
-                layers::mark(g, Layer::Pavements);
-                for s in [-1.0f32, 1.0] {
-                    let (k0, k2) = (s * half, s * (half + verge + pave));
-                    if let (true, Some(up)) = (verge > 0.0, top(Surface::Verge)) {
-                        // an estate's verge is kerbed; a lane's or an A-road's is just the bank
-                        let green = if gr.on_span(e, (a.s + b.s) * 0.5) || gr.over_beck(e, (a.s + b.s) * 0.5) { T_CONCRETE } else { T_GRASS };
-                        let (o0, o1) = band_span(c, Surface::Verge, s);
-                        g.ribbon(green, a, b, o0, o1, up);
-                        if c == Class::Estate {
-                            g.kerb(a, b, k0, up);
-                        }
-                    }
-                    if let Some(up) = top(Surface::Pavement) {
-                        let (o0, o1) = band_span(c, Surface::Pavement, s);
-                        g.ribbon(T_PAVE, a, b, o0, o1, up);
-                        if verge == 0.0 {
-                            g.kerb(a, b, k0, up);
-                        }
-                        g.skirt(a, b, k2, up);
-                    }
-                }
-                layers::mark(g, Layer::Carriageway);
-                match c {
-                    Class::A => {
-                        if dash(9.0, 6.0) {
-                            g.stripe(WHITE, a, b, -0.07, 0.07);
-                        }
-                        for o in [-(half - 0.25), half - 0.25] {
-                            g.stripe(WHITE, a, b, o - 0.05, o + 0.05);
-                        }
-                    }
-                    _ if bare => {}
-                    Class::Main => {
-                        // a hatched strip down the middle: two edge lines with thin diagonal bars
-                        // between them every three metres (they were solid blocks 1.5 m wide and
-                        // 4 m long, which read as oversized give-way bars at every junction)
-                        for o in [-0.8f32, 0.8] {
-                            g.stripe(WHITE, a, b, o - 0.06, o + 0.06);
-                        }
-                        let len = b.s - a.s;
-                        let mut s0 = (a.s / 3.0).ceil() * 3.0;
-                        while len > 0.1 && s0 + 1.45 <= b.s {
-                            let at = |s: f32| lerp_sec(a, b, (s - a.s) / len);
-                            let (p0, p1, p2, p3) = (at(s0), at(s0 + 0.2), at(s0 + 1.25), at(s0 + 1.45));
-                            let q = [g.at(&p2, 0.74, PAINT), g.at(&p0, -0.74, PAINT), g.at(&p1, -0.74, PAINT), g.at(&p3, 0.74, PAINT)];
-                            g.p.col(WHITE).quad(q, [(0.0, 0.0); 4]);
-                            s0 += 3.0;
-                        }
-                    }
-                    Class::Street | Class::Estate => {
-                        if dash(9.0, 3.0) {
-                            g.stripe(WHITE, a, b, -0.07, 0.07);
-                        }
-                    }
-                    _ => {}
-                }
-                // double yellows up to a junction on the streets that have a kerb to paint
-                if !bare && matches!(c, Class::Main | Class::Street) && (a.s - ed.ta < 14.0 || ed.len - ed.tb - b.s < 14.0) && ed.ta + ed.tb > 0.0 {
-                    for s in [-1.0f32, 1.0] {
-                        for o in [half - 0.7, half - 0.45] {
-                            g.stripe(YELLOW, a, b, s * o - 0.05, s * o + 0.05);
-                        }
-                    }
-                }
-            }
+            _ => kerbed_stretch(g, &r, a, b, bare),
         }
     }
     if secs.len() < 2 {
         return;
     }
     layers::mark(g, Layer::Carriageway);
-    let sec_at = |s: f32| {
-        let (p, d) = ed.at(s);
-        Sec { p, l: left(d), y: gr.profile(n, e, s), s }
-    };
+    let sec_at = |s: f32| r.sec_at(s);
+    give_way_lines(g, &r);
+    let town_class = matches!(c, Class::Main | Class::Street | Class::Estate | Class::Terrace) || c == Class::Dual;
+    // a zebra crossing with its beacons on the longer streets, here and there
+    let zs = ed.ta + run * 0.5;
+    let zebra = !ed.unadopted && matches!(c, Class::Main | Class::Street) && run > 70.0 && he % 3 == 0 && !gr.on_span(e, zs) && !gr.over_beck(e, zs) && !lx.iter().any(|&(cs, r)| (zs - cs).abs() < r + 15.0);
+    if zebra {
+        let (sa, sb) = (sec_at(zs - 1.5), sec_at(zs + 1.5));
+        if inside(x0, z0, sa.p) {
+            let mut o = -(half - 0.7);
+            while o < half - 0.9 {
+                g.stripe(0xeeeeea, &sa, &sb, o, o + 0.6);
+                o += 1.2;
+            }
+            layers::mark(g, Layer::Furniture);
+            for s in [-1.0f32, 1.0] {
+                let p = add(sa.p, mul(sa.l, s * (half + 0.7)));
+                g.belisha(p[0], p[1]);
+            }
+        }
+    }
+    let stops = bus_stops(g, &r);
+    // the street furniture of the edge: railings at the zebra, poles, cabinets, the bypass's
+    // barrier, the signs before junctions (`town/furniture.rs`)
+    let mut keep: Vec<(f32, f32)> = stops.iter().map(|b| (b.0 - 10.0, b.0 + 10.0)).collect();
+    if zebra {
+        keep.push((zs - 12.0, zs + 12.0));
+    }
+    layers::mark(g, Layer::Furniture);
+    super::furniture::edge(g, n, gr, e, x0, z0, zebra.then_some(zs), &keep);
+    if !town_class && c != Class::A {
+        return;
+    }
+    lights(g, &r);
+    bins(g, &r, zebra.then_some(zs), stops.first().map(|b| b.0));
+}
+
+/// One stretch (`a` to `b`) of a road with a carriageway between kerbs or verges: its bands
+/// (`band_span`), and the lines down it unless it is `bare`.
+fn kerbed_stretch(g: &mut Gen, r: &RoadEdge, a: &Sec, b: &Sec, bare: bool) {
+    let RoadEdge { n, gr, e, ed, c, half, .. } = *r;
+    let (verge, pave) = (c.verge(), c.pavement());
+    let mid = lerp(a.p, b.p, 0.5);
+    let dash = |period: f32, on: f32| !bare && ((a.s + b.s) * 0.5).rem_euclid(period) < on;
+    let paved = edge_paved(n, c, mid);
+    let top = |s: Surface| band_top(c, s, paved);
+    let (o0, o1) = band_span(c, Surface::Carriageway, 1.0);
+    // (an unadopted road is still its binder course)
+    g.ribbon(if ed.unadopted { T_BINDER } else { T_TARMAC }, a, b, o0, o1, top(Surface::Carriageway).unwrap_or(SKIN));
+    layers::mark(g, Layer::Pavements);
+    for s in [-1.0f32, 1.0] {
+        let (k0, k2) = (s * half, s * (half + verge + pave));
+        if let (true, Some(up)) = (verge > 0.0, top(Surface::Verge)) {
+            // an estate's verge is kerbed; a lane's or an A-road's is just the bank
+            let green = if gr.on_span(e, (a.s + b.s) * 0.5) || gr.over_beck(e, (a.s + b.s) * 0.5) { T_CONCRETE } else { T_GRASS };
+            let (o0, o1) = band_span(c, Surface::Verge, s);
+            g.ribbon(green, a, b, o0, o1, up);
+            if c == Class::Estate {
+                g.kerb(a, b, k0, up);
+            }
+        }
+        if let Some(up) = top(Surface::Pavement) {
+            let (o0, o1) = band_span(c, Surface::Pavement, s);
+            g.ribbon(T_PAVE, a, b, o0, o1, up);
+            if verge == 0.0 {
+                g.kerb(a, b, k0, up);
+            }
+            g.skirt(a, b, k2, up);
+        }
+    }
+    layers::mark(g, Layer::Carriageway);
+    match c {
+        Class::A => {
+            if dash(9.0, 6.0) {
+                g.stripe(WHITE, a, b, -0.07, 0.07);
+            }
+            for o in [-(half - 0.25), half - 0.25] {
+                g.stripe(WHITE, a, b, o - 0.05, o + 0.05);
+            }
+        }
+        _ if bare => {}
+        Class::Main => {
+            // a hatched strip down the middle: two edge lines with thin diagonal bars
+            // between them every three metres (they were solid blocks 1.5 m wide and
+            // 4 m long, which read as oversized give-way bars at every junction)
+            for o in [-0.8f32, 0.8] {
+                g.stripe(WHITE, a, b, o - 0.06, o + 0.06);
+            }
+            let len = b.s - a.s;
+            let mut s0 = (a.s / 3.0).ceil() * 3.0;
+            while len > 0.1 && s0 + 1.45 <= b.s {
+                let at = |s: f32| lerp_sec(a, b, (s - a.s) / len);
+                let (p0, p1, p2, p3) = (at(s0), at(s0 + 0.2), at(s0 + 1.25), at(s0 + 1.45));
+                let q = [g.at(&p2, 0.74, PAINT), g.at(&p0, -0.74, PAINT), g.at(&p1, -0.74, PAINT), g.at(&p3, 0.74, PAINT)];
+                g.p.col(WHITE).quad(q, [(0.0, 0.0); 4]);
+                s0 += 3.0;
+            }
+        }
+        Class::Street | Class::Estate => {
+            if dash(9.0, 3.0) {
+                g.stripe(WHITE, a, b, -0.07, 0.07);
+            }
+        }
+        _ => {}
+    }
+    // double yellows up to a junction on the streets that have a kerb to paint
+    if !bare && matches!(c, Class::Main | Class::Street) && (a.s - ed.ta < 14.0 || ed.len - ed.tb - b.s < 14.0) && ed.ta + ed.tb > 0.0 {
+        for s in [-1.0f32, 1.0] {
+            for o in [half - 0.7, half - 0.45] {
+                g.stripe(YELLOW, a, b, s * o - 0.05, s * o + 0.05);
+            }
+        }
+    }
+}
+
+/// The lines across the road's two ends: a stop line at signals, give-way lines where it is the
+/// lesser road at a junction or meets a roundabout.
+fn give_way_lines(g: &mut Gen, r: &RoadEdge) {
+    let RoadEdge { n, ed, x0, z0, c, half, .. } = *r;
+    let sec_at = |s: f32| r.sec_at(s);
     // give-way lines where this road is the lesser one at a junction (or meets a roundabout)
     for (at_b, node) in [(false, ed.a), (true, ed.b)] {
         let nd = &n.nodes[node as usize];
@@ -471,26 +544,13 @@ pub(super) fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0
             o += 0.9;
         }
     }
-    let town_class = matches!(c, Class::Main | Class::Street | Class::Estate | Class::Terrace) || c == Class::Dual;
-    let run = ed.len - ed.ta - ed.tb;
-    // a zebra crossing with its beacons on the longer streets, here and there
-    let zs = ed.ta + run * 0.5;
-    let zebra = !ed.unadopted && matches!(c, Class::Main | Class::Street) && run > 70.0 && he % 3 == 0 && !gr.on_span(e, zs) && !gr.over_beck(e, zs) && !lx.iter().any(|&(cs, r)| (zs - cs).abs() < r + 15.0);
-    if zebra {
-        let (sa, sb) = (sec_at(zs - 1.5), sec_at(zs + 1.5));
-        if inside(x0, z0, sa.p) {
-            let mut o = -(half - 0.7);
-            while o < half - 0.9 {
-                g.stripe(0xeeeeea, &sa, &sb, o, o + 0.6);
-                o += 1.2;
-            }
-            layers::mark(g, Layer::Furniture);
-            for s in [-1.0f32, 1.0] {
-                let p = add(sa.p, mul(sa.l, s * (half + 0.7)));
-                g.belisha(p[0], p[1]);
-            }
-        }
-    }
+}
+
+/// The bus stops on the road, each how far along it, on which side, and its routes; those in
+/// the tile are built.
+fn bus_stops(g: &mut Gen, r: &RoadEdge) -> Vec<(f32, f32, &'static str)> {
+    let RoadEdge { n, e, ed, x0, z0, c, half, run, he, .. } = *r;
+    let sec_at = |s: f32| r.sec_at(s);
     // bus stops: the 12 Circular's where its route puts them, and on the other main roads one
     // here and there for the routes out of town; the cage at the kerb, the shelter behind it, the
     // flag a little on, the way the bus goes
@@ -500,8 +560,6 @@ pub(super) fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0
     if stops.is_empty() && c == Class::Main && run > 110.0 && (he >> 4) % 2 == 0 {
         stops.push((ed.ta + run * 0.28, 1.0, if (he >> 6) % 2 == 0 { "7 Moor Road - The Front" } else { "9 Langrigg - Howe Bank" }));
     }
-    let bus = !stops.is_empty();
-    let bs = stops.first().map_or(0.0, |b| b.0);
     for &(s0, side, routes) in &stops {
         let (sa, sb) = (sec_at(s0 - 8.0), sec_at(s0 + 8.0));
         let m = sec_at(s0);
@@ -525,17 +583,14 @@ pub(super) fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0
         let q = add(q.p, mul(q.l, side * (half + c.verge() + 0.5)));
         g.bus_flag(&F::free(q[0], q[1], -f[1], f[0]), routes);
     }
-    // the street furniture of the edge: railings at the zebra, poles, cabinets, the bypass's
-    // barrier, the signs before junctions (`town/furniture.rs`)
-    let mut keep: Vec<(f32, f32)> = stops.iter().map(|b| (b.0 - 10.0, b.0 + 10.0)).collect();
-    if zebra {
-        keep.push((zs - 12.0, zs + 12.0));
-    }
-    layers::mark(g, Layer::Furniture);
-    super::furniture::edge(g, n, gr, e, x0, z0, zebra.then_some(zs), &keep);
-    if !town_class && c != Class::A {
-        return;
-    }
+    stops
+}
+
+/// What lights the road: the illuminations along the Front, the street lamps, and on an
+/// unadopted road their bare columns among its ironwork.
+fn lights(g: &mut Gen, r: &RoadEdge) {
+    let RoadEdge { n, e, ed, x0, z0, c, .. } = *r;
+    let sec_at = |s: f32| r.sec_at(s);
     // the illuminations along the Front: a post every 24 m on the sea side and a line of
     // coloured bulbs sagging between them (they glow a little by day, as the lamps do)
     if n.name(e) == "The Front" {
@@ -564,6 +619,14 @@ pub(super) fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0
     if ed.unadopted {
         ironwork(g, n, e, x0, z0, &sec_at);
     }
+}
+
+/// The bins and postboxes along the road in town, clear of its zebra crossing and its first
+/// bus stop (each how far along it).
+fn bins(g: &mut Gen, r: &RoadEdge, zebra: Option<f32>, bus: Option<f32>) {
+    let RoadEdge { n, e, ed, x0, z0, c, half, .. } = *r;
+    let (verge, pave) = (c.verge(), c.pavement());
+    let sec_at = |s: f32| r.sec_at(s);
     // bins and postboxes: one place every few metres along, decided by hash
     let mut k = 0;
     let mut s = ed.ta + 5.0;
@@ -576,7 +639,7 @@ pub(super) fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0
             continue;
         }
         let town = in_town(n, m.p);
-        if !town || ed.unadopted || (zebra && (s - zs).abs() < 16.0) || (bus && (s - bs).abs() < 18.0) {
+        if !town || ed.unadopted || zebra.is_some_and(|zs| (s - zs).abs() < 16.0) || bus.is_some_and(|bs| (s - bs).abs() < 18.0) {
             continue;
         }
         // (the cars at the kerb are the simulation's: `sim/parking.rs`)
