@@ -77,6 +77,9 @@ mod mine;
 pub(crate) use mine::Mine;
 /// What a feature asks of the people, the vehicles and him that are not its own.
 mod verbs;
+/// Him as a trap driver's guest: sat beside, set down (`ride.rs` says when).
+mod guest;
+pub(crate) use guest::THROWN;
 #[cfg(test)]
 mod traffic_tests;
 #[cfg(test)]
