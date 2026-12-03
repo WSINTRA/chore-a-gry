@@ -543,14 +543,14 @@ pub(crate) fn doors(s: &Sim, x: &mut f32, z: &mut f32, r: f32) {
 
 impl Stealth {
     fn guard_index(&self, sim: &Sim, id: u32) -> Option<usize> {
-        sim.humans.iter().position(|h| h.id == id)
+        sim.people().iter().position(|h| h.id == id)
     }
 
     /// His hands are up (squared up, a punch just thrown, somebody coming for him): then C is the
     /// fight's slip, not a crouch.
     pub(crate) fn hands_up(&self, sim: &Sim) -> bool {
-        let (px, pz) = (sim.player.x, sim.player.z);
-        crate::fight::of(sim).lock || crate::fight::of(sim).me.up || sim.humans.iter().any(|h| h.rag.is_none() && crate::fight::of(sim).fighter(h.id).is_some_and(|f| f.hostile && !f.out && !f.leave) && (h.x - px).hypot(h.z - pz) < 9.0)
+        let (px, pz) = (sim.him().x, sim.him().z);
+        crate::fight::of(sim).lock || crate::fight::of(sim).me.up || sim.people().iter().any(|h| h.rag.is_none() && crate::fight::of(sim).fighter(h.id).is_some_and(|f| f.hostile && !f.out && !f.leave) && (h.x - px).hypot(h.z - pz) < 9.0)
     }
 
     /// Puts one guard on the floor at a point of the warehouse's frame, walking a round or
@@ -609,7 +609,7 @@ impl Stealth {
         crate::gang::call_off(sim);
         self.back_in_store(sim);
         // the van at the bays, keys in it
-        let have_van = self.van.is_some_and(|id| sim.cars.iter().any(|c| c.id == id && !c.wreck));
+        let have_van = self.van.is_some_and(|id| sim.cars().iter().any(|c| c.id == id && !c.wreck));
         if !have_van {
             let (lx, lz, h) = docks::VAN;
             let (x, z) = docks::world(lx, lz);
@@ -654,7 +654,7 @@ impl Stealth {
         if !self.active() {
             return false;
         }
-        let (px, pz) = (sim.player.x, sim.player.z);
+        let (px, pz) = (sim.him().x, sim.him().z);
         // the store room's door, from inside, with something to open it
         if self.locked && self.item.is_some() && self.near_store_door(px, pz) {
             self.opening = self.opening.max(0.001);
@@ -723,10 +723,10 @@ impl Stealth {
 
     /// What F would do here (the prompt), if it is the stealth's.
     pub(crate) fn prompt(&self, sim: &Sim) -> Option<&'static str> {
-        if !self.active() || sim.player.car.is_some() {
+        if !self.active() || sim.him().car.is_some() {
             return None;
         }
-        let (px, pz) = (sim.player.x, sim.player.z);
+        let (px, pz) = (sim.him().x, sim.him().z);
         if self.locked && self.near_store_door(px, pz) {
             return Some(match self.item.as_deref() {
                 Some(i) => item_spec(i).2,
@@ -753,11 +753,11 @@ impl Stealth {
 
     /// T: a bolt thrown where the camera looks, up to 14 m or the first thing it meets.
     pub(crate) fn throw(&mut self, sim: &mut Sim) {
-        if self.throw_cd > 0.0 || sim.player.car.is_some() || sim.player.rag.is_some() {
+        if self.throw_cd > 0.0 || sim.him().car.is_some() || sim.him().down {
             return;
         }
         self.throw_cd = 1.2;
-        let (px, pz) = (sim.player.x, sim.player.z);
+        let (px, pz) = (sim.him().x, sim.him().z);
         let (dx, dz) = (sim.cam.yaw.sin(), sim.cam.yaw.cos());
         let (x, z) = first_hit(&sim.world, (px + dx * 0.6, pz + dz * 0.6), (px + dx * 14.0, pz + dz * 14.0));
         self.noise(NoiseKind::Throw, x, z);
@@ -787,7 +787,7 @@ impl Stealth {
             self.noises.clear();
             return;
         }
-        let (px, pz) = (sim.player.x, sim.player.z);
+        let (px, pz) = (sim.him().x, sim.him().z);
         // the thing to get out with arrives
         if let Some(g) = self.item_arrives(sim.time) {
             sim.show(Fx::Sound { name: "pickup", vol: 0.8 });
@@ -796,7 +796,7 @@ impl Stealth {
         // working at the door
         if self.opening > 0.0 && self.locked {
             let (secs, noise, _) = item_spec(self.item.as_deref().unwrap_or("key"));
-            let at_door = self.near_store_door(px, pz) && !(sim.player.speed > 0.6);
+            let at_door = self.near_store_door(px, pz) && !(sim.him().speed > 0.6);
             if self.work_door(at_door, secs, dt) {
                 sim.show(Fx::Sound { name: "latch", vol: 1.0 });
                 if noise > 0.0 {
@@ -843,10 +843,10 @@ impl Stealth {
         if self.captive && self.escape.is_empty() {
             if let Some((ox, oz, _)) = docks::origin() {
                 let d = (px - ox).hypot(pz - oz);
-                if sim.player.car.is_some() && d > docks::ESCAPE_ROAD {
+                if sim.him().car.is_some() && d > docks::ESCAPE_ROAD {
                     self.escape = "vehicle";
                     sim.show(Fx::Toast("OUT OF THE STAITHE".into()));
-                } else if self.swum && d > docks::ESCAPE_WATER && sim.player.car.is_none() {
+                } else if self.swum && d > docks::ESCAPE_WATER && sim.him().car.is_none() {
                     self.escape = "water";
                     sim.show(Fx::Toast("OUT OVER THE WATER".into()));
                 }
@@ -862,7 +862,7 @@ impl Stealth {
         }
         // beaten by them: dragged back to the store room
         if self.captive {
-            let beaten = sim.player.rag.is_some() && self.guards.iter().any(|g| g.state == Aware::Fighting);
+            let beaten = sim.him().down && self.guards.iter().any(|g| g.state == Aware::Fighting);
             if self.dragged_back(beaten, dt) {
                 for g in self.guards.clone() {
                     if let Some(i) = self.guard_index(sim, g.id) {
@@ -904,8 +904,8 @@ impl Stealth {
     }
 
     fn update_dogs(&mut self, sim: &mut Sim, dt: f32) {
-        let (px, pz) = (sim.player.x, sim.player.z);
-        let in_car = sim.player.car.is_some();
+        let (px, pz) = (sim.him().x, sim.him().z);
+        let in_car = sim.him().car.is_some();
         let mut barks = vec![];
         for k in 0..self.dogs.len() {
             let mut d = self.dogs[k].clone();
@@ -1088,7 +1088,7 @@ impl Stealth {
                 h.panic = 0.0;
             }
             // caught: an alert guard who reaches him when he is on foot
-            if g.state == Aware::Alert && !in_car && d < 1.7 && sim.player.rag.is_none() && !sim.player.moves.swim {
+            if g.state == Aware::Alert && !in_car && d < 1.7 && !sim.him().down && !sim.player.moves.swim {
                 catch.push(g.id);
             }
             self.guards[gi] = g;
@@ -1118,7 +1118,7 @@ impl Stealth {
                     g.state = Aware::Fighting;
                     let style = g.style;
                     crate::fight::with(sim, |b, s| b.make_hostile(s, id, style, "Mallone's lad"));
-                    if sim.humans.iter().any(|h| h.id == id) {
+                    if sim.people().iter().any(|h| h.id == id) {
                         if let Some(f) = crate::fight::mine(sim).fighter_mut(id) {
                             crate::gang::mark_gang(f);
                         }
@@ -1280,11 +1280,11 @@ impl Stealth {
         if !self.active() {
             return "null".into();
         }
-        let (px, pz) = (sim.player.x, sim.player.z);
+        let (px, pz) = (sim.him().x, sim.him().z);
         let mut o = String::from("{\"g\":[");
         let mut first = true;
         for g in &self.guards {
-            let Some(h) = sim.humans.iter().find(|h| h.id == g.id) else { continue };
+            let Some(h) = sim.people().iter().find(|h| h.id == g.id) else { continue };
             let d = (h.x - px).hypot(h.z - pz);
             if d > 45.0 || matches!(g.state, Aware::Down) {
                 continue;
@@ -1306,7 +1306,7 @@ impl Stealth {
         let s = &self;
         let states: Vec<&str> = s.guards.iter().map(|g| g.state.name()).collect();
         let sus: Vec<String> = s.guards.iter().map(|g| format!("{:.2}", g.sus)).collect();
-        let (px, pz) = (sim.player.x, sim.player.z);
+        let (px, pz) = (sim.him().x, sim.him().z);
         let mut o = format!(
             ",\"stealth\":{},\"guards\":{},\"guard_states\":\"{}\",\"guard_sus\":\"{}\",\"detect\":{:.2},\
                 \"seen_by\":{},\"light\":{:.2},\"crouch\":{},\"swim\":{},\"room\":\"{}\",\"indoor\":{:.2},\
@@ -1345,7 +1345,7 @@ impl Stealth {
         // the first four guards one by one: state, meter, metres to him, metres off his round's
         // next point (how far a distraction has pulled him)
         for (k, g) in s.guards.iter().take(4).enumerate() {
-            let (gx, gz) = sim.humans.iter().find(|h| h.id == g.id).map_or((0.0, 0.0), |h| (h.x, h.z));
+            let (gx, gz) = sim.people().iter().find(|h| h.id == g.id).map_or((0.0, 0.0), |h| (h.x, h.z));
             let (lx, lz) = docks::local(gx, gz).unwrap_or((0.0, 0.0));
             o.push_str(&format!(",\"g{k}_state\":\"{}\",\"g{k}_sus\":{:.2},\"g{k}_dist\":{:.1},\"g{k}_lx\":{:.1},\"g{k}_lz\":{:.1},\"g{k}_cause\":\"{}\"", g.state.name(), g.sus, (gx - px).hypot(gz - pz), lx, lz, g.cause));
         }
@@ -1368,7 +1368,7 @@ impl Stealth {
             }
             "at" => {
                 let (x, z) = docks::world(num(1, 0.0), num(2, 0.0));
-                let h = num(3, sim.player.heading);
+                let h = num(3, sim.him().heading);
                 if let Some(i) = sim.player_car() {
                     sim.cars[i].driver = Driver::None;
                 }
@@ -1390,7 +1390,7 @@ impl Stealth {
             }
             "noise" => {
                 let kind = NoiseKind::from_name(a(1)).unwrap_or(NoiseKind::Throw);
-                let (x, z) = if args.len() >= 4 { docks::world(num(2, 0.0), num(3, 0.0)) } else { (sim.player.x, sim.player.z) };
+                let (x, z) = if args.len() >= 4 { docks::world(num(2, 0.0), num(3, 0.0)) } else { (sim.him().x, sim.him().z) };
                 self.noise(kind, x, z);
             }
             "throw" => {
@@ -1423,7 +1423,7 @@ impl Stealth {
             "unlock" => self.locked = false,
             "lock" => self.locked = true,
             "alert" => {
-                let (px, pz) = (sim.player.x, sim.player.z);
+                let (px, pz) = (sim.him().x, sim.him().z);
                 for g in self.guards.iter_mut() {
                     g.sus = 1.0;
                     g.state = Aware::Alert;

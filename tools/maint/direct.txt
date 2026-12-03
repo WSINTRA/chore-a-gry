@@ -31,8 +31,8 @@ prejudice.rs 26
 app.rs 29
 jobs/run.rs 33
 ride.rs 34
-gang.rs 71
-stealth.rs 77
+gang.rs 39
+stealth.rs 41
+scramblers.rs 48
 app/commands.rs 87
-scramblers.rs 97
 fight.rs 177
