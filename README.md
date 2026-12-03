@@ -156,7 +156,7 @@ the client converts to `glam` in one file (`webgpu/src/mirror.rs`).
   - `meshgen.rs` - mesh building, the HWM model loader and the list of shipped models (cars, people, props), the palette; `models.rs` - the skeleton the characters share and the weapons
   - `gfx.rs` - the description of what must be drawn: a scene of nodes with meshes and material ids
 - `core/` - `chore_core`, the rest of what is not drawing (no engine types):
-  - `crowd.rs` - the people at places and what they do there; `bus.rs` - the town bus and its route
+  - `crowd.rs` - the people at places and what they do there; `sim/bus.rs` - the town bus and its route
   - `sim.rs` - the simulation (vehicles, people, police heat, weapons, props) and its tests
   - `jobs.rs` - the work: job framework and twelve job types (three tied to places: market day, match day, to the fair), boards, reputation, owned vehicles, saved progress
   - `animals.rs` - horses on greens and in fields, the coursing; `ragdoll.rs` - Verlet ragdoll

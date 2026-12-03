@@ -329,7 +329,7 @@ the greens (`crowd::spots`).
   (`world::through_neighbors`) and is never started heading into one.
   People walk the pavements edge by edge and cross at junctions. The police come from a
   junction 90 to 210 m off, out of sight if they can.
-- **The bus** (`bus.rs`): the 12 Circular is a named sequence of roads (High Street, Staithe
+- **The bus** (`sim/bus.rs`): the 12 Circular is a named sequence of roads (High Street, Staithe
   Bank, Coast Road, Beckfoot Road, Beck Lane) joined into a loop of junctions, with seven stops
   placed on it by name; each stop has a shelter, a flag and a queue.
 - **Signs** (`town/signs.rs`): a name plate at the back of the pavement just round each corner

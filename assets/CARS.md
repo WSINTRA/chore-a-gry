@@ -52,7 +52,7 @@ operator). A late-90s British step-entrance midibus of no real make: 9.16 m over
   somebody stands to get in: outside the doorway, `sim::door_local`) and `passenger_seat` (the
   hip point of the first nearside seat behind the entrance, `sim::passenger_local`).
 - In the game it is `CarKind::Bus` (after the trap, so nothing renumbers), the last model file
-  and the texture slot `tex::T_BUS` after every other. The 12 Circular's buses (`core/src/bus.rs`)
+  and the texture slot `tex::T_BUS` after every other. The 12 Circular's buses (`core/src/sim/bus.rs`)
   and a story scene's `bus` are this model.
 
 ## The scrambler (`assets/moto.py`)
