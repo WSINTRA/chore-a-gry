@@ -1014,7 +1014,9 @@ fn no_building_stands_on_a_road_or_its_pavement() {
     for b in &bad {
         let hit = n.nearest(b.1[0], b.1[1], 30.0).map(|h| (n.name(h.edge).to_string(), n.edges[h.edge as usize].class));
         // what it belongs to: the plot or the named place's site it stands in
-        let owner = n.plots_in(b.6[0] - 40.0, b.6[1] - 40.0, b.6[0] + 40.0, b.6[1] + 40.0).into_iter().map(|i| &n.plots[i as usize]).find(|p| roads::poly_contains(&p.corners(), b.6)).map(|p| format!("{:?} of {}", p.kind, if p.edge == u32::MAX { n.layout.places[p.place as usize].name.clone() } else { n.name(p.edge).to_string() }));
+        let owner = n.plots_in(b.6[0] - 40.0, b.6[1] - 40.0, b.6[0] + 40.0, b.6[1] + 40.0)
+            .into_iter().map(|i| &n.plots[i as usize]).find(|p| roads::poly_contains(&p.corners(), b.6))
+            .map(|p| format!("{:?} of {}", p.kind, if p.edge == u32::MAX { n.layout.places[p.place as usize].name.clone() } else { n.name(p.edge).to_string() }));
         let owner = owner.or_else(|| n.layout.places.iter().filter(|p| p.half > 0.0).find(|p| roads::poly_contains(&roads::layout::site_corners(p), b.6)).map(|p| format!("{} at {:.1}, {:.1} facing {:.2}, {:.2}", p.name, p.x, p.z, p.face[0], p.face[1])));
         println!("{:.2} m in at {:.1}, {:.1} (tile {:?}, box {:.1} x {:.1} about {:.1}, {:.1}, top {:.1}) road {:?}, {}", -b.0, b.1[0], b.1[1], b.2, b.3 * 2.0, b.4 * 2.0, b.6[0], b.6[1], b.5, hit, owner.unwrap_or_default());
     }

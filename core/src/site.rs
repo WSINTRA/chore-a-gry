@@ -97,7 +97,11 @@ struct Plan {
 impl Plan {
     fn new() -> Option<Plan> {
         let g = spots::gate()?;
-        Some(Plan { gate: (g[0], g[1]), hands: spots::workmen().into_iter().map(Hand::new).collect(), sales: spots::sales().map(Hand::new), round: spots::round(), fittings: spots::fittings().into_iter().map(|(s, drum)| (s, if drum { PropKind::CableDrum } else { PropKind::Cylinder }, None)).collect() })
+        Some(Plan {
+            gate: (g[0], g[1]), hands: spots::workmen().into_iter().map(Hand::new).collect(),
+            sales: spots::sales().map(Hand::new), round: spots::round(),
+            fittings: spots::fittings().into_iter().map(|(s, drum)| (s, if drum { PropKind::CableDrum } else { PropKind::Cylinder }, None)).collect()
+        })
     }
 }
 

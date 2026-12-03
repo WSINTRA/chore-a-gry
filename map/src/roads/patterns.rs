@@ -25,9 +25,25 @@ pub enum Theme {
     Country,
 }
 
-const VICTORIAN: [&str; 56] = ["Alma", "Raglan", "Jubilee", "Eldon", "Garnet", "Pearl", "Amber", "Coral", "Jet", "Onyx", "Opal", "Beryl", "Flint", "Marl", "Alum", "Ironstone", "Furnace", "Foundry", "Puddlers", "Forge", "Anvil", "Cobble", "Keel", "Coble", "Capstan", "Fathom", "Mariner", "Trawler", "Herring", "Kipper", "Lobster", "Whelk", "Limpet", "Tern", "Gannet", "Chapel", "Mill", "Brick", "Tile", "Pottery", "Quarry", "Collier", "Drift", "Seam", "Lamp", "Winder", "Ropery", "Sailcloth", "Tannery", "Cooper", "Chandler", "Ballast", "Lighter", "Slipway", "Graving", "Bollard"];
-const COUNCIL: [&str; 40] = ["Rowan", "Hawthorn", "Elder", "Alder", "Birch", "Hazel", "Sycamore", "Willow", "Laburnum", "Lilac", "Privet", "Maple", "Larch", "Poplar", "Chestnut", "Lime", "Beech", "Cedar", "Holly", "Juniper", "Briar", "Bramble", "Gorse", "Broom", "Heather", "Bracken", "Thistle", "Clover", "Campion", "Foxglove", "Harebell", "Cowslip", "Primrose", "Meadowsweet", "Yarrow", "Tansy", "Sorrel", "Burdock", "Teasel", "Speedwell"];
-const PRIVATE: [&str; 32] = ["Curlew", "Lapwing", "Plover", "Snipe", "Dunlin", "Redshank", "Sanderling", "Turnstone", "Kestrel", "Merlin", "Harrier", "Osprey", "Linnet", "Pipit", "Wheatear", "Skylark", "Fieldfare", "Redwing", "Wagtail", "Dipper", "Heron", "Teal", "Wigeon", "Shelduck", "Eider", "Fulmar", "Kittiwake", "Guillemot", "Razorbill", "Puffin", "Whimbrel", "Godwit"];
+const VICTORIAN: [&str; 56] = [
+    "Alma", "Raglan", "Jubilee", "Eldon", "Garnet", "Pearl", "Amber", "Coral", "Jet", "Onyx", "Opal", "Beryl",
+    "Flint", "Marl", "Alum", "Ironstone", "Furnace", "Foundry", "Puddlers", "Forge", "Anvil", "Cobble", "Keel",
+    "Coble", "Capstan", "Fathom", "Mariner", "Trawler", "Herring", "Kipper", "Lobster", "Whelk", "Limpet", "Tern",
+    "Gannet", "Chapel", "Mill", "Brick", "Tile", "Pottery", "Quarry", "Collier", "Drift", "Seam", "Lamp", "Winder",
+    "Ropery", "Sailcloth", "Tannery", "Cooper", "Chandler", "Ballast", "Lighter", "Slipway", "Graving", "Bollard"
+];
+const COUNCIL: [&str; 40] = [
+    "Rowan", "Hawthorn", "Elder", "Alder", "Birch", "Hazel", "Sycamore", "Willow", "Laburnum", "Lilac", "Privet",
+    "Maple", "Larch", "Poplar", "Chestnut", "Lime", "Beech", "Cedar", "Holly", "Juniper", "Briar", "Bramble",
+    "Gorse", "Broom", "Heather", "Bracken", "Thistle", "Clover", "Campion", "Foxglove", "Harebell", "Cowslip",
+    "Primrose", "Meadowsweet", "Yarrow", "Tansy", "Sorrel", "Burdock", "Teasel", "Speedwell"
+];
+const PRIVATE: [&str; 32] = [
+    "Curlew", "Lapwing", "Plover", "Snipe", "Dunlin", "Redshank", "Sanderling", "Turnstone", "Kestrel", "Merlin",
+    "Harrier", "Osprey", "Linnet", "Pipit", "Wheatear", "Skylark", "Fieldfare", "Redwing", "Wagtail", "Dipper",
+    "Heron", "Teal", "Wigeon", "Shelduck", "Eider", "Fulmar", "Kittiwake", "Guillemot", "Razorbill", "Puffin",
+    "Whimbrel", "Godwit"
+];
 const WORKS: [&str; 16] = ["Furnace", "Foundry", "Slag", "Coke", "Ingot", "Billet", "Crane", "Gantry", "Weighbridge", "Sidings", "Wharf", "Tar", "Benzol", "Ammonia", "Sinter", "Ladle"];
 const COUNTRY_A: [&str; 12] = ["High", "Low", "Long", "Back", "Far", "Cold", "Green", "Black", "White", "Stony", "Old", "Nether"];
 const COUNTRY_B: [&str; 28] = ["Carr", "Ings", "Whin", "Howe", "Rigg", "Keld", "Gill", "Syke", "Mires", "Moss", "Hagg", "Thwaite", "Garth", "Wath", "Stell", "Dike", "Flatts", "Butts", "Intake", "Stripe", "Leazes", "Nab", "Scar", "Slack", "Hause", "Fold", "Stoop", "Rake"];

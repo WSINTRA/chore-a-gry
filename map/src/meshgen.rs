@@ -892,7 +892,14 @@ fn parse_car_info(text: &str) -> Option<CarInfo> {
     let pts = |key: &str| -> Vec<V3> { json_numbers(text, key).chunks_exact(3).map(|c| v3(-c[2], c[1], c[0])).collect() };
     let seat = *pts("driver_seat").first()?;
     let one = |key: &str, or: f32| json_numbers(text, key).first().copied().unwrap_or(or);
-    Some(CarInfo { seat, headlamps: pts("headlamps"), taillamps: pts("taillamps"), wheel_radius: one("wheel_radius", 0.3), door_open: one("door_open_deg", 62.0).to_radians(), height: one("height", 1.4), door: pts("door").first().copied(), passenger: pts("passenger_seat").first().copied(), steer_axis: pts("steer_axis").first().copied(), bars: pts("bars"), pegs: pts("pegs"), hitch: pts("hitch").first().copied(), axle_rear: one("axle_rear", 0.0), wheel_radius_rear: one("wheel_radius_rear", one("wheel_radius", 0.3)) })
+    Some(CarInfo {
+        seat, headlamps: pts("headlamps"), taillamps: pts("taillamps"), wheel_radius: one("wheel_radius", 0.3),
+        door_open: one("door_open_deg", 62.0).to_radians(), height: one("height", 1.4),
+        door: pts("door").first().copied(), passenger: pts("passenger_seat").first().copied(),
+        steer_axis: pts("steer_axis").first().copied(), bars: pts("bars"), pegs: pts("pegs"),
+        hitch: pts("hitch").first().copied(), axle_rear: one("axle_rear", 0.0),
+        wheel_radius_rear: one("wheel_radius_rear", one("wheel_radius", 0.3))
+    })
 }
 
 static CAR_INFO: [std::sync::OnceLock<Option<CarInfo>>; CAR_SLOTS] = [const { std::sync::OnceLock::new() }; CAR_SLOTS];
@@ -1304,7 +1311,11 @@ impl Parts {
         &mut self.water.last_mut().unwrap().1
     }
     pub fn is_empty(&self) -> bool {
-        self.solid.is_empty() && self.glow.is_empty() && self.gloss.is_empty() && self.lamp.is_empty() && self.tex.iter().all(|t| t.1.is_empty()) && self.glass.iter().all(|t| t.1.is_empty()) && self.water.iter().all(|t| t.1.is_empty()) && self.veg.iter().flatten().all(|t| t.1.is_empty()) && self.sliders.is_empty() && self.near.is_empty()
+        self.solid.is_empty()
+            && self.glow.is_empty() && self.gloss.is_empty() && self.lamp.is_empty()
+            && self.tex.iter().all(|t| t.1.is_empty()) && self.glass.iter().all(|t| t.1.is_empty())
+            && self.water.iter().all(|t| t.1.is_empty()) && self.veg.iter().flatten().all(|t| t.1.is_empty())
+            && self.sliders.is_empty() && self.near.is_empty()
     }
 }
 
@@ -1321,7 +1332,11 @@ pub fn synthetic_hwm3() -> Vec<u8> {
         b[..n.len()].copy_from_slice(n.as_bytes());
         out.extend_from_slice(&b);
     };
-    let helpers = [("hip_l", "body", "thigh_l"), ("hip_r", "body", "thigh_r"), ("knee_l", "thigh_l", "shin_l"), ("knee_r", "thigh_r", "shin_r"), ("shoulder_l", "body", "upper_l"), ("shoulder_r", "body", "upper_r"), ("elbow_l", "upper_l", "fore_l"), ("elbow_r", "upper_r", "fore_r"), ("neck", "body", "head")];
+    let helpers = [
+        ("hip_l", "body", "thigh_l"), ("hip_r", "body", "thigh_r"), ("knee_l", "thigh_l", "shin_l"),
+        ("knee_r", "thigh_r", "shin_r"), ("shoulder_l", "body", "upper_l"), ("shoulder_r", "body", "upper_r"),
+        ("elbow_l", "upper_l", "fore_l"), ("elbow_r", "upper_r", "fore_r"), ("neck", "body", "head")
+    ];
     out.extend_from_slice(&1u32.to_le_bytes());
     out.extend_from_slice(&((joints.len() + helpers.len()) as u32).to_le_bytes());
     let parents = [-1, at("body"), at("body"), at("body"), at("thigh_l"), at("thigh_r"), at("body"), at("body"), at("upper_l"), at("upper_r"), at("fore_r")];

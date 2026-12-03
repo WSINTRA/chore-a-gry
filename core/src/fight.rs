@@ -608,7 +608,9 @@ impl Sim {
         let (px, pz) = (self.player.x, self.player.z);
         // (the men a story scene set on him first: the fight it waits on; then the nearest)
         let story = |id: u32| self.boxing.fighter(id).is_some_and(|f| f.story);
-        let near = self.humans.iter().filter(|h| h.rag.is_none() && !h.dead && self.boxing.fighter(h.id).is_some_and(|f| f.hostile && !f.out && !f.leave)).map(|h| (h.id, (h.x - px).hypot(h.z - pz), self.boxing.fighter(h.id).map(|f| (f.mv.is_some() && !f.mv_done, f.token)).unwrap())).filter(|q| q.1 < 12.0).min_by(|a, b| (a.1 - if story(a.0) { 8.0 } else { 0.0 }).total_cmp(&(b.1 - if story(b.0) { 8.0 } else { 0.0 })));
+        let near = self.humans.iter().filter(|h| h.rag.is_none() && !h.dead && self.boxing.fighter(h.id).is_some_and(|f| f.hostile && !f.out && !f.leave))
+            .map(|h| (h.id, (h.x - px).hypot(h.z - pz), self.boxing.fighter(h.id).map(|f| (f.mv.is_some() && !f.mv_done, f.token)).unwrap()))
+            .filter(|q| q.1 < 12.0).min_by(|a, b| (a.1 - if story(a.0) { 8.0 } else { 0.0 }).total_cmp(&(b.1 - if story(b.0) { 8.0 } else { 0.0 })));
         let Some((id, d, (coming, _))) = near else { return o };
         if !self.boxing.lock || self.boxing.target != id {
             self.boxing.lock_on(id);
@@ -1398,7 +1400,10 @@ impl Sim {
     /// places (the crowd system keeps them: they carry a `Stay` at their place on the ring, and
     /// get their own back afterwards); if there are fewer than `least`, more walk up.
     fn watchers_gather(&mut self, cx: f32, cz: f32, r: f32, most: usize, least: usize) {
-        let mut near: Vec<(usize, f32)> = self.humans.iter().enumerate().filter(|(_, h)| h.kind == HKind::Ped && !h.actor && !h.dead && h.rag.is_none() && self.boxing.fighter(h.id).is_none() && h.panic <= 0.0 && !self.boxing.watchers.iter().any(|w| w.id == h.id)).map(|(i, h)| (i, (h.x - cx).hypot(h.z - cz))).filter(|q| q.1 < 40.0 && q.1 > 1.5).collect();
+        let mut near: Vec<(usize, f32)> = self.humans.iter().enumerate()
+            .filter(|(_, h)| h.kind == HKind::Ped && !h.actor && !h.dead && h.rag.is_none() && self.boxing.fighter(h.id).is_none() && h.panic <= 0.0 && !self.boxing.watchers.iter().any(|w| w.id == h.id))
+            .map(|(i, h)| (i, (h.x - cx).hypot(h.z - cz))).filter(|q| q.1 < 40.0 && q.1 > 1.5)
+            .collect();
         near.sort_by(|a, b| a.1.total_cmp(&b.1));
         near.truncate(most);
         let cell = cell_of(cx, cz);
@@ -1771,7 +1776,9 @@ impl Sim {
                 .min_by(|a, b| a.total_cmp(b))
         };
         let cur = if was <= 0.0 { want } else { self.boxing.cam_yaw };
-        let pick = [0.0f32, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35].iter().map(|o| want + o * if set.is_some() { 0.6 } else { 1.0 }).filter(|y| blocker(*y).is_none()).min_by(|a, b| (wrap_angle(a - cur).abs() + 0.3 * wrap_angle(a - want).abs()).total_cmp(&(wrap_angle(b - cur).abs() + 0.3 * wrap_angle(b - want).abs())));
+        let pick = [0.0f32, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35]
+            .iter().map(|o| want + o * if set.is_some() { 0.6 } else { 1.0 })
+            .filter(|y| blocker(*y).is_none()).min_by(|a, b| (wrap_angle(a - cur).abs() + 0.3 * wrap_angle(a - want).abs()).total_cmp(&(wrap_angle(b - cur).abs() + 0.3 * wrap_angle(b - want).abs())));
         let short = if pick.is_none() { blocker(want).map(|a| (a - 0.45).max(1.1)) } else { None };
         let want = pick.unwrap_or(want);
         // (eased, from where it is when the fight begins)
@@ -1875,7 +1882,12 @@ impl Sim {
             self.story_fight(),
             self.story_fight() && b.backdrop.is_some(),
         ) + &format!(
-            ",\"fists\":{},\"box_lock\":{},\"box_stance\":{:.2},\"box_stamina\":{:.2},\"box_guard\":{:.2},\"box_daze\":{:.2},\"box_move\":\"{}\",\"box_block\":{},\"box_last\":\"{}\",\"box_foes\":{},\"box_turns\":{},\"box_foe\":\"{}\",\"box_foe_stamina\":{:.2},\"box_foe_guard\":{:.2},\"box_foe_daze\":{:.2},\"box_foe_dist\":{:.1},\"box_foe_down\":{},\"box_kos\":{},\"box_landed\":{},\"box_taken\":{},\"box_wins\":{},\"box_losses\":{},\"box_street\":{:.1},\"bout\":\"{}\",\"bout_count\":{},\"bout_result\":\"{}\",\"onlookers\":{}",
+            ",\"fists\":{},\"box_lock\":{},\"box_stance\":{:.2},\"box_stamina\":{:.2},\"box_guard\":{:.2},\
+                \"box_daze\":{:.2},\"box_move\":\"{}\",\"box_block\":{},\"box_last\":\"{}\",\"box_foes\":{},\
+                \"box_turns\":{},\"box_foe\":\"{}\",\"box_foe_stamina\":{:.2},\"box_foe_guard\":{:.2},\
+                \"box_foe_daze\":{:.2},\"box_foe_dist\":{:.1},\"box_foe_down\":{},\"box_kos\":{},\"box_landed\":{},\
+                \"box_taken\":{},\"box_wins\":{},\"box_losses\":{},\"box_street\":{:.1},\"bout\":\"{}\",\
+                \"bout_count\":{},\"bout_result\":\"{}\",\"onlookers\":{}",
             b.fists,
             b.lock,
             b.me.stance,
@@ -2259,7 +2271,10 @@ pub(crate) struct Fists;
 
 /// The snapshot fields of `Sim::boxing_snapshot` (harness/docs/fight.md).
 const SNAPSHOT_KEYS: &[&str] = &[
-    "fists", "box_lock", "box_stance", "box_stamina", "box_guard", "box_daze", "box_move", "box_block", "box_last", "box_foes", "box_turns", "box_foe", "box_foe_stamina", "box_foe_guard", "box_foe_daze", "box_foe_dist", "box_foe_down", "box_kos", "box_landed", "box_taken", "box_wins", "box_losses", "box_street", "bout", "bout_count", "bout_result", "onlookers",
+    "fists", "box_lock", "box_stance", "box_stamina", "box_guard", "box_daze", "box_move", "box_block", "box_last",
+    "box_foes", "box_turns", "box_foe", "box_foe_stamina", "box_foe_guard", "box_foe_daze", "box_foe_dist",
+    "box_foe_down", "box_kos", "box_landed", "box_taken", "box_wins", "box_losses", "box_street", "bout",
+    "bout_count", "bout_result", "onlookers",
     "box_foe_move", "box_foe_wind", "box_hitstop", "box_keys", "box_keys_shown", "box_story", "box_set",
 ];
 

@@ -91,7 +91,10 @@ pub const MPH: f32 = 3600.0 / 1609.344;
 
 pub const SNAPSHOT_KEYS: &[&str] = &[
     // App::snapshot_json
-    "t", "clock", "fps", "x", "y", "z", "heading", "speed", "phase", "hp", "armor", "cash", "weapon", "dead", "ragdoll", "in_car", "car_kmh", "car_mph", "car_hp", "car_upper", "car_y", "car_tilt", "car_wet", "heat", "cars", "humans", "humans_in_walls", "in_wall", "cops", "props", "cells", "district", "prompt", "cam", "cam_yaw", "cam_pitch", "time_scale", "hour", "nodes", "place", "street",
+    "t", "clock", "fps", "x", "y", "z", "heading", "speed", "phase", "hp", "armor", "cash", "weapon", "dead",
+    "ragdoll", "in_car", "car_kmh", "car_mph", "car_hp", "car_upper", "car_y", "car_tilt", "car_wet", "heat",
+    "cars", "humans", "humans_in_walls", "in_wall", "cops", "props", "cells", "district", "prompt", "cam",
+    "cam_yaw", "cam_pitch", "time_scale", "hour", "nodes", "place", "street",
     // the time of day moving on (`daytime.rs`): running, held this frame, how fast, the watch's
     // reading and the days' hint under it
     "clock_run", "clock_held", "clock_speed", "clock_min", "clock_text", "day_hint", "lamps_on",
@@ -109,7 +112,10 @@ pub const SNAPSHOT_KEYS: &[&str] = &[
     "aq",
     "snap_max", "snap_joint", "snap_over", "snap_frames", "snap_now", "snap_npc", "snap_npc_joint", "snap_npc_over", "blends", "blend_cause", "blend_held", "blend_on", "drawn_off", "drawn_turn", "screen_edge", "rules_off",
     // Sim::animals_snapshot
-    "bus_dist", "bus_wait", "bus_stop", "on_trap", "gait", "wind", "bolting", "car_broken", "boarding", "traps", "trap_dist", "horses", "horses_loose", "horse_dist", "horses_near", "trap_pops", "course", "course_runs", "course_gap", "hare_out", "dog_kmh", "riding", "ride_ai", "ride_m", "ride_hold", "ride_last", "ride_bark", "rides", "sheep", "sheep_dist", "sheep_walking", "sheep_alert", "sheep_off",
+    "bus_dist", "bus_wait", "bus_stop", "on_trap", "gait", "wind", "bolting", "car_broken", "boarding", "traps",
+    "trap_dist", "horses", "horses_loose", "horse_dist", "horses_near", "trap_pops", "course", "course_runs",
+    "course_gap", "hare_out", "dog_kmh", "riding", "ride_ai", "ride_m", "ride_hold", "ride_last", "ride_bark",
+    "rides", "sheep", "sheep_dist", "sheep_walking", "sheep_alert", "sheep_off",
 ];
 
 impl App {
@@ -160,7 +166,10 @@ impl App {
     fn blend_snapshot(&self) -> String {
         let (p, n) = (&self.render.snap, &self.render.snap_npc);
         format!(
-            ",\"snap_max\":{:.1},\"snap_joint\":\"{}\",\"snap_over\":{},\"snap_frames\":{},\"snap_now\":{:.1},\"snap_npc\":{:.1},\"snap_npc_joint\":\"{}\",\"snap_npc_over\":{},\"blends\":{},\"blend_cause\":\"{}\",\"blend_held\":{},\"blend_on\":{},\"drawn_off\":{:.3},\"drawn_turn\":{:.1},\"screen_edge\":{:.2},\"rules_off\":\"{}\"",
+            ",\"snap_max\":{:.1},\"snap_joint\":\"{}\",\"snap_over\":{},\"snap_frames\":{},\"snap_now\":{:.1},\
+                \"snap_npc\":{:.1},\"snap_npc_joint\":\"{}\",\"snap_npc_over\":{},\"blends\":{},\
+                \"blend_cause\":\"{}\",\"blend_held\":{},\"blend_on\":{},\"drawn_off\":{:.3},\"drawn_turn\":{:.1},\
+                \"screen_edge\":{:.2},\"rules_off\":\"{}\"",
             p.worst, p.joint, p.over, p.frames, p.now, n.worst, n.joint, n.over, self.render.player_blends().0, self.render.player_blends().1, self.render.player_blends().2, render::blend::on(), self.render.drift.off, self.render.drift.turn, self.render.drift.edge, crate::compare::off_names()
         )
     }
@@ -184,7 +193,17 @@ impl App {
         let mut o = String::with_capacity(512);
         let _ = write!(
             o,
-            "{{\"t\":{:.2},\"clock\":{:.3},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_mph\":{:.0},\"car_hp\":{:.0},\"car_upper\":{},\"car_y\":{:.2},\"car_tilt\":{:.1},\"car_wet\":{:.2},\"heat\":{},\"cars\":{},\"humans\":{},\"humans_in_walls\":{},\"in_wall\":\"{}\",\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"place\":\"{}\",\"street\":\"{}\",\"parked\":{},\"parked_wrecks\":{},\"car_parked\":{},\"parked_seen\":{},\"cars_gone_in_sight\":{},\"pops\":{},\"pop_last\":\"{}\",\"people_pops\":{},\"mouth\":{:.2},\"mouth_other\":{:.2},\"lips\":{:.2},\"lips_other\":{:.2},\"clock_run\":{},\"clock_held\":{},\"clock_speed\":{},\"clock_min\":{},\"clock_text\":\"{}\",\"day_hint\":\"{}\",\"lamps_on\":{}{}{}{}{}}}",
+            "{{\"t\":{:.2},\"clock\":{:.3},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\
+                \"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\
+                \"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_mph\":{:.0},\"car_hp\":{:.0},\"car_upper\":{},\
+                \"car_y\":{:.2},\"car_tilt\":{:.1},\"car_wet\":{:.2},\"heat\":{},\"cars\":{},\"humans\":{},\
+                \"humans_in_walls\":{},\"in_wall\":\"{}\",\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\
+                \"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\
+                \"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"place\":\"{}\",\"street\":\"{}\",\"parked\":{},\
+                \"parked_wrecks\":{},\"car_parked\":{},\"parked_seen\":{},\"cars_gone_in_sight\":{},\"pops\":{},\
+                \"pop_last\":\"{}\",\"people_pops\":{},\"mouth\":{:.2},\"mouth_other\":{:.2},\"lips\":{:.2},\
+                \"lips_other\":{:.2},\"clock_run\":{},\"clock_held\":{},\"clock_speed\":{},\"clock_min\":{},\
+                \"clock_text\":\"{}\",\"day_hint\":\"{}\",\"lamps_on\":{}{}{}{}{}}}",
             s.time,
             self.clock,
             self.fps,

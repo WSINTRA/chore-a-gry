@@ -343,7 +343,14 @@ const VEIL: f32 = 1.2;
 
 impl Default for Director {
     fn default() -> Self {
-        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice: (String::new(), -1.0), acted: false, settle: true, leftovers: vec![], in_cut: false, veil: 0.0, hour: -1.0, dip: None, clock: 0.0, fade_shown: 0.0, score: None, mouth_px: 0.0, days: Days::default(), lit: vec![], bed: bed::Bed::default(), back: None }
+        Director {
+            st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false,
+            autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false,
+            pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice: (String::new(), -1.0),
+            acted: false, settle: true, leftovers: vec![], in_cut: false, veil: 0.0, hour: -1.0, dip: None,
+            clock: 0.0, fade_shown: 0.0, score: None, mouth_px: 0.0, days: Days::default(), lit: vec![],
+            bed: bed::Bed::default(), back: None
+        }
     }
 }
 
@@ -1272,7 +1279,10 @@ impl Director {
         let esc = |s: &str| s.replace('\\', "").replace('"', "'");
         let days = self.days_snapshot() + &self.bed_snapshot();
         format!(
-            ",\"story_scene\":\"{}\",\"story_stage\":{},\"story_stage_id\":\"{}\",\"story_n\":{},\"story_mode\":\"{}\",\"story_cut\":\"{}\",\"story_shot\":{},\"story_line\":\"{}\",\"story_text\":\"{}\",\"story_flags\":\"{}\",\"story_known\":\"{}\",\"story_words\":{},\"story_done\":\"{}\",\"story_control\":{},\"story_errors\":{},\"story_mouth_px\":{:.1}{}",
+            ",\"story_scene\":\"{}\",\"story_stage\":{},\"story_stage_id\":\"{}\",\"story_n\":{},\
+                \"story_mode\":\"{}\",\"story_cut\":\"{}\",\"story_shot\":{},\"story_line\":\"{}\",\
+                \"story_text\":\"{}\",\"story_flags\":\"{}\",\"story_known\":\"{}\",\"story_words\":{},\
+                \"story_done\":\"{}\",\"story_control\":{},\"story_errors\":{},\"story_mouth_px\":{:.1}{}",
             scene,
             stage,
             sid,

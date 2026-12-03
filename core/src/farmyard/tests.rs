@@ -51,7 +51,11 @@ fn every_farm_has_its_vehicles_on_open_ground() {
     for pl in &farms {
         let kit = crate::town::farm_kit(n, pl);
         let again = crate::town::farm_kit(n, pl);
-        assert_eq!(kit.iter().map(|k| (k.kit, k.x.to_bits(), k.z.to_bits(), k.h.to_bits(), k.color, k.cab, k.load, k.stock)).collect::<Vec<_>>(), again.iter().map(|k| (k.kit, k.x.to_bits(), k.z.to_bits(), k.h.to_bits(), k.color, k.cab, k.load, k.stock)).collect::<Vec<_>>(), "{}: not the same twice", pl.name);
+        assert_eq!(
+            kit.iter().map(|k| (k.kit, k.x.to_bits(), k.z.to_bits(), k.h.to_bits(), k.color, k.cab, k.load, k.stock)).collect::<Vec<_>>(),
+            again.iter().map(|k| (k.kit, k.x.to_bits(), k.z.to_bits(), k.h.to_bits(), k.color, k.cab, k.load, k.stock)).collect::<Vec<_>>(),
+            "{}: not the same twice", pl.name
+        );
         for want in [FarmKit::Tractor, FarmKit::Trailer, FarmKit::Quad, FarmKit::Pickup] {
             assert!(kit.iter().any(|k| k.kit == want), "{} has no {want:?}", pl.name);
         }

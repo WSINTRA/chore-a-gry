@@ -369,8 +369,16 @@ mod tests {
         // a lamp column and a big wall near the Post Office
         s.stand(-496.0, -573.0, 0.0);
         s.world.ensure(-496.0, -573.0, 10_000);
-        let lamp = s.world.cells.values().flat_map(|c| c.colliders.iter()).filter(|k| (k.max_x - k.min_x - 0.32).abs() < 0.01 && k.h - ground_y(k.min_x, k.min_z) > 6.0).map(|k| ((k.min_x + k.max_x) * 0.5, (k.min_z + k.max_z) * 0.5)).min_by(|a, b| (a.0 + 496.0).hypot(a.1 + 573.0).total_cmp(&(b.0 + 496.0).hypot(b.1 + 573.0))).unwrap();
-        let wall = s.world.cells.values().flat_map(|c| c.obbs.iter()).filter(|o| o.hx > 4.0 && o.hz > 3.0 && o.h - ground_y(o.cx, o.cz) > 6.0).min_by(|a, b| (a.cx + 496.0).hypot(a.cz + 573.0).total_cmp(&(b.cx + 496.0).hypot(b.cz + 573.0))).map(|o| (o.cx + o.az * (o.hz + 0.45), o.cz - o.ax * (o.hz + 0.45))).unwrap();
+        let lamp = s.world.cells.values().flat_map(|c| c.colliders.iter())
+            .filter(|k| (k.max_x - k.min_x - 0.32).abs() < 0.01 && k.h - ground_y(k.min_x, k.min_z) > 6.0)
+            .map(|k| ((k.min_x + k.max_x) * 0.5, (k.min_z + k.max_z) * 0.5))
+            .min_by(|a, b| (a.0 + 496.0).hypot(a.1 + 573.0).total_cmp(&(b.0 + 496.0).hypot(b.1 + 573.0)))
+            .unwrap();
+        let wall = s.world.cells.values().flat_map(|c| c.obbs.iter())
+            .filter(|o| o.hx > 4.0 && o.hz > 3.0 && o.h - ground_y(o.cx, o.cz) > 6.0)
+            .min_by(|a, b| (a.cx + 496.0).hypot(a.cz + 573.0).total_cmp(&(b.cx + 496.0).hypot(b.cz + 573.0)))
+            .map(|o| (o.cx + o.az * (o.hz + 0.45), o.cz - o.ax * (o.hz + 0.45)))
+            .unwrap();
         let mut checked = 0;
         for (what, (x, z)) in [("the fingerpost", (fp[0] + 0.9, fp[1] + 0.3)), ("the fingerpost", (fp[0] - 0.4, fp[1] - 0.9)), ("a lamp", (lamp.0 + 0.8, lamp.1)), ("a shop's wall", wall)] {
             s.stand(x, z, 0.0);
@@ -418,7 +426,11 @@ mod tests {
         // a step from a shop's wall near the Post Office, the camera turned every way
         s.stand(-496.0, -573.0, 0.0);
         s.world.ensure(-496.0, -573.0, 10_000);
-        let wall = s.world.cells.values().flat_map(|c| c.obbs.iter()).filter(|o| o.hx > 4.0 && o.hz > 3.0 && o.h - ground_y(o.cx, o.cz) > 6.0).min_by(|a, b| (a.cx + 496.0).hypot(a.cz + 573.0).total_cmp(&(b.cx + 496.0).hypot(b.cz + 573.0))).map(|o| (o.cx + o.az * (o.hz + 0.45), o.cz - o.ax * (o.hz + 0.45))).unwrap();
+        let wall = s.world.cells.values().flat_map(|c| c.obbs.iter())
+            .filter(|o| o.hx > 4.0 && o.hz > 3.0 && o.h - ground_y(o.cx, o.cz) > 6.0)
+            .min_by(|a, b| (a.cx + 496.0).hypot(a.cz + 573.0).total_cmp(&(b.cx + 496.0).hypot(b.cz + 573.0)))
+            .map(|o| (o.cx + o.az * (o.hz + 0.45), o.cz - o.ax * (o.hz + 0.45)))
+            .unwrap();
         s.stand(wall.0, wall.1, 0.0);
         s.world.ensure(wall.0, wall.1, 10_000);
         let (mut cramped, mut turned) = (0, 0);

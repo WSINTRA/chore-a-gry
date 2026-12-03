@@ -143,7 +143,12 @@ fn a_car_goes_over_every_former_lip_without_a_pop() {
                     if let Some(w) = drawn_was {
                         let up = drawn - w;
                         if let Some(before) = drawn_climbed {
-                            assert!((up - before).abs() < POP, "on {} ({:?}) at ({:.1}, {:.1}), {} from ({px}, {pz}): the car as it is drawn went {:+.2} m in a step after {:+.2} in the one before (a kerb under a tyre: its lift {:?})", n.name(e), ed.class, c.x, c.z, if fwd { "forwards" } else { "back" }, up, before, c.lift());
+                            assert!(
+                                (up - before).abs() < POP,
+                                "on {} ({:?}) at ({:.1}, {:.1}), {} from ({px}, {pz}): the car as it is drawn went {:+.2} m in a step after {:+.2} in the one before (a kerb under a tyre: its lift {:?})",
+                                n.name(e), ed.class, c.x, c.z, if fwd { "forwards" } else { "back" }, up, before,
+                                c.lift()
+                            );
                         }
                         drawn_climbed = Some(up);
                     }

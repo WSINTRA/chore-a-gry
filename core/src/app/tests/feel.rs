@@ -154,7 +154,12 @@ fn play_with(mode: &str, cmds: &[&str], at: &str, script: &[Seg], people: bool) 
             let near = |h: &&crate::sim::Human| people && !h.dead && h.rag.is_none() && (h.x - p.x).hypot(h.z - p.z) < 45.0;
             let people = a.sim.humans.iter().filter(near).filter_map(|h| Some((h.id, V3::new(h.x, h.y, h.z), h.heading, h.speed, a.render.drawn(&a.scene, Some(h.id))?))).collect();
             let (blends, held) = blends(&a);
-            out.push(Frame { seg: s.name, k, t, dt, at: V3::new(p.x, p.y, p.z), heading: p.heading, speed: p.speed, phase: p.phase, drawn: a.render.drawn(&a.scene, None).unwrap(), cam: a.camera(), blends, held, rolling: matches!(p.moves.state, crate::sim::moves::Move::Roll | crate::sim::moves::Move::RollOut), people });
+            out.push(Frame {
+                seg: s.name, k, t, dt, at: V3::new(p.x, p.y, p.z), heading: p.heading, speed: p.speed,
+                phase: p.phase, drawn: a.render.drawn(&a.scene, None).unwrap(), cam: a.camera(), blends, held,
+                rolling: matches!(p.moves.state, crate::sim::moves::Move::Roll | crate::sim::moves::Move::RollOut),
+                people
+            });
             k += 1;
         }
     }

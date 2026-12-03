@@ -162,8 +162,12 @@ function advice(b) {
   if (b.name === 'Firefox') {
     if (b.os === 'Linux') return 'Firefox has no WebGPU on Linux yet. Chrome on Linux has it for newer Intel and NVIDIA graphics.'
     if (b.os === 'Android') return 'Firefox for Android has no WebGPU yet: try Chrome (Android 12 or later), with a controller. Or play it on a computer.'
-    if (b.os === 'macOS') return b.ver && b.ver < 147 ? 'Update Firefox: version 147 or later has WebGPU on Macs with Apple silicon. On an Intel Mac, Firefox has none yet: use Chrome, Edge or Safari 26.' : 'Firefox has WebGPU on Macs with Apple silicon, but not yet on Intel Macs: there, use Chrome, Edge or Safari 26. If this Mac has Apple silicon, check that hardware acceleration is on (Firefox Settings, General, Performance) and look at about:support, "WebGPU".'
-    if (b.os === 'Windows') return b.ver && b.ver < 141 ? 'Update Firefox: version 141 or later has WebGPU on Windows.' : 'Check that hardware acceleration is on (Firefox Settings, General, Performance), and look at about:support, "WebGPU": your graphics driver may be on its block list. Updating the graphics driver often helps.'
+    if (b.os === 'macOS') return b.ver && b.ver < 147 ?
+      'Update Firefox: version 147 or later has WebGPU on Macs with Apple silicon. On an Intel Mac, Firefox has none yet: use Chrome, Edge or Safari 26.' :
+      'Firefox has WebGPU on Macs with Apple silicon, but not yet on Intel Macs: there, use Chrome, Edge or Safari 26. If this Mac has Apple silicon, check that hardware acceleration is on (Firefox Settings, General, Performance) and look at about:support, "WebGPU".'
+    if (b.os === 'Windows') return b.ver && b.ver < 141 ?
+      'Update Firefox: version 141 or later has WebGPU on Windows.' :
+      'Check that hardware acceleration is on (Firefox Settings, General, Performance), and look at about:support, "WebGPU": your graphics driver may be on its block list. Updating the graphics driver often helps.'
   }
   if (b.name === 'Safari') return b.os === 'macOS' ? 'Safari has WebGPU from Safari 26 on macOS 26 Tahoe. On an older macOS, use Chrome, Edge or Firefox.' : 'Safari has WebGPU from iOS and iPadOS 26: update the system, and play with a controller. Or play it on a computer.'
   if (/Chrome|Edge|Opera/.test(b.name)) {

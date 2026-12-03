@@ -494,7 +494,13 @@ fn junctions_near() {
                 let at = |s: f32| if at_b { ed.len - s } else { s };
                 let d = ed.at(at(t + 1.0)).1;
                 let d = if at_b { mul(d, -1.0) } else { d };
-                println!("    e{e} {} ({:?}{}{}) len {:.0}, trim {t:.1} mouth {m:.1}, leaves {:.0} deg; y at 0 {:.2}, trim {:.2}, +10 {:.2}, +20 {:.2}, +40 {:.2}, +80 {:.2}", n.name(e), ed.class, if ed.gen { " gen" } else { "" }, if ed.oneway { " oneway" } else { "" }, ed.len, d[1].atan2(d[0]).to_degrees(), gr.profile(n, e, at(0.0)), gr.profile(n, e, at(t)), gr.profile(n, e, at(t + 10.0)), gr.profile(n, e, at(t + 20.0)), gr.profile(n, e, at(t + 40.0)), gr.profile(n, e, at(t + 80.0)));
+                println!(
+                    "    e{e} {} ({:?}{}{}) len {:.0}, trim {t:.1} mouth {m:.1}, leaves {:.0} deg; y at 0 {:.2}, trim {:.2}, +10 {:.2}, +20 {:.2}, +40 {:.2}, +80 {:.2}",
+                    n.name(e), ed.class, if ed.gen { " gen" } else { "" }, if ed.oneway { " oneway" } else { "" },
+                    ed.len, d[1].atan2(d[0]).to_degrees(), gr.profile(n, e, at(0.0)), gr.profile(n, e, at(t)),
+                    gr.profile(n, e, at(t + 10.0)), gr.profile(n, e, at(t + 20.0)), gr.profile(n, e, at(t + 40.0)),
+                    gr.profile(n, e, at(t + 80.0))
+                );
             }
         }
     }

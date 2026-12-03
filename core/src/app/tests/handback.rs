@@ -96,7 +96,11 @@ fn the_follow_camera_is_back_at_its_framing_a_second_after_every_action() {
                 let d = cam.pos - cam.target;
                 let down = (d.y / d.norm().max(1e-3)).asin().to_degrees();
                 assert!(a.story.camera.is_none(), "{what}: the story still has the camera");
-                assert!(c.lift < 0.02 && c.dist > 4.5 && (4.5..5.4).contains(&(cam.pos - head).norm()) && (13.0..19.0).contains(&down), "{what}: the follow camera is not at its framing: {:.2} m from his head, looking down {down:.0} degrees, dist {:.2}, lift {:.2}", (cam.pos - head).norm(), c.dist, c.lift);
+                assert!(
+                    c.lift < 0.02 && c.dist > 4.5 && (4.5..5.4).contains(&(cam.pos - head).norm()) && (13.0..19.0).contains(&down),
+                    "{what}: the follow camera is not at its framing: {:.2} m from his head, looking down {down:.0} degrees, dist {:.2}, lift {:.2}",
+                    (cam.pos - head).norm(), c.dist, c.lift
+                );
             }
             if *at >= STAND {
                 after = None;

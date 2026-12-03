@@ -728,7 +728,11 @@ window.hwTest = {
   // the HUD's layout: `fill` shows every panel at once with long text, `off` lets the game draw it again
   layout(what) {
     lay.fill = ['play', 'talk', 'cut'].includes(what) ? what : false
-    if (!lay.fill) { last = {}; el.toast.style.opacity = 0; st.hint.textContent = ''; st.root.classList.remove('lb'); el.hud.classList.remove('cine'); $('radio').classList.remove('on'); for (const e of [st.sub, st.choices, st.title, el.prompt, el.banner, st.obj, el.job, el.br]) e.style.display = 'none' }
+    if (!lay.fill) {
+      last = {}; el.toast.style.opacity = 0; st.hint.textContent = '';
+      st.root.classList.remove('lb'); el.hud.classList.remove('cine'); $('radio').classList.remove('on');
+      for (const e of [st.sub, st.choices, st.title, el.prompt, el.banner, st.obj, el.job, el.br]) e.style.display = 'none'
+    }
   },
   // the game clock (`App::clock`: seconds of frames run, not slowed by `speed`)
   clock() { return gameClock },
@@ -898,7 +902,11 @@ function drawFight(j) {
   let bout = ''
   if (j.bout) {
     const b = j.bout
-    bout = b.stage === 'gather' ? `${b.name.toUpperCase()} · ${b.place.toUpperCase()}` : b.stage === 'count' ? `${b.you ? 'YOU ARE DOWN' : b.name.toUpperCase() + ' IS DOWN'} · ${b.count}` : b.stage === 'won' ? (b.purse > 0 ? 'OUT. THE PURSE IS YOURS' : 'OUT. HE STAYS DOWN') : b.stage === 'lost' ? 'COUNTED OUT' : (b.purse > 0 ? `A FAIR FIGHT · PURSE £${b.purse}` : 'A FAIR FIGHT')
+    bout = b.stage === 'gather' ? `${b.name.toUpperCase()} · ${b.place.toUpperCase()}` :
+      b.stage === 'count' ? `${b.you ? 'YOU ARE DOWN' : b.name.toUpperCase() + ' IS DOWN'} · ${b.count}` :
+      b.stage === 'won' ? (b.purse > 0 ? 'OUT. THE PURSE IS YOURS' : 'OUT. HE STAYS DOWN') :
+      b.stage === 'lost' ? 'COUNTED OUT' :
+      (b.purse > 0 ? `A FAIR FIGHT · PURSE £${b.purse}` : 'A FAIR FIGHT')
     if (!j.on) fx.root.style.display = 'block'
   }
   fx.bout.textContent = bout
@@ -1369,7 +1377,15 @@ const radio = {
   // for the harness's snapshot
   state() {
     const w = this.ready ? this.now() : null
-    return { radio_ready: this.ready, radio_tracks: this.list.length, radio_on: this.on, radio_heard: this.was, radio_track: w && w.pos >= 0 ? this.list[w.i].title : '', radio_idx: w ? w.i : -1, radio_pos: w ? +w.pos.toFixed(1) : -1, radio_vol: +this.vol.toFixed(3), radio_hud: this.hud, radio_duck: this.duck || media.speaking(), radio_quiet: this.quiet, radio_caption: !!$('radio') && $('radio').classList.contains('on'), radio_playing: this.tone ? this.was > 0 && !!w && w.pos >= 0 : !!this.a && !this.a.paused }
+    return {
+      radio_ready: this.ready, radio_tracks: this.list.length, radio_on: this.on, radio_heard: this.was,
+      radio_track: w && w.pos >= 0 ? this.list[w.i].title : '',
+      radio_idx: w ? w.i : -1, radio_pos: w ? +w.pos.toFixed(1) : -1,
+      radio_vol: +this.vol.toFixed(3), radio_hud: this.hud,
+      radio_duck: this.duck || media.speaking(), radio_quiet: this.quiet,
+      radio_caption: !!$('radio') && $('radio').classList.contains('on'),
+      radio_playing: this.tone ? this.was > 0 && !!w && w.pos >= 0 : !!this.a && !this.a.paused
+    }
   },
 }
 addEventListener('keydown', (e) => {
@@ -1635,7 +1651,13 @@ const perf = {
     if (!this.on || !this.frames) return null
     let want = Math.max(1, Math.floor(this.frames / 100)), n = 0, sum = 0
     for (let i = 1000; i >= 0 && n < want; i--) { const k = Math.min(this.hist[i], want - n); n += k; sum += k * (i + 0.5) }
-    return { frames: this.frames, mean: Math.round((1000 * this.frames) / this.total), low: n ? Math.round((1000 * n) / sum) : 0, worst10: Math.round(this.recent.reduce((a, [, ms]) => Math.max(a, ms), 0)), over50: this.over50, over100: this.over100, hitches: this.log.slice(-3).map((h) => `${Math.round(h.ms)} ms ${h.why}`) }
+    return {
+      frames: this.frames, mean: Math.round((1000 * this.frames) / this.total),
+      low: n ? Math.round((1000 * n) / sum) : 0,
+      worst10: Math.round(this.recent.reduce((a, [, ms]) => Math.max(a, ms), 0)),
+      over50: this.over50, over100: this.over100,
+      hitches: this.log.slice(-3).map((h) => `${Math.round(h.ms)} ms ${h.why}`)
+    }
   },
   reset() { this.ring.fill(0); this.hist.fill(0); this.frames = 0; this.total = 0; this.over50 = 0; this.over100 = 0; this.recent = []; this.hitch = null; this.log = []; this.prev = 0 },
   show(on) {

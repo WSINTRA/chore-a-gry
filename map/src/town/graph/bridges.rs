@@ -412,7 +412,12 @@ mod tests {
                     continue;
                 }
                 // (a bank or a hedge may stop him beyond it: through is out from under the far side)
-                assert!(far < -half, "{what}: with {:.1} m under the deck he got no further than {far:.1} m from its middle (its far side at {:.1}): he stands at {y:.2}, the land ahead at {:.2}, by {:?}", deck - top, -half, ground::land(x - out[0] * 0.3, z - out[1] * 0.3), tiles.solids_near(x, z, 0.8));
+                assert!(
+                    far < -half,
+                    "{what}: with {:.1} m under the deck he got no further than {far:.1} m from its middle (its far side at {:.1}): he stands at {y:.2}, the land ahead at {:.2}, by {:?}",
+                    deck - top, -half, ground::land(x - out[0] * 0.3, z - out[1] * 0.3),
+                    tiles.solids_near(x, z, 0.8)
+                );
                 if !through.contains(what) {
                     through.push(what.clone());
                 }

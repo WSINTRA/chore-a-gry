@@ -186,7 +186,11 @@ fn estate_density() {
             front += p.w;
         }
         let per = houses as f32 / ha.max(0.01);
-        println!("{:24} {:9?} {:5.1} ha ({:5.1} gross) {:5} houses {:5.1} to the hectare ({:4.1} gross), plots {:4.1} m deep; {:5.0} m of road ({:3.0} m/ha), {:2.0}% of its frontage built on", d.name, d.pattern, ha, gross, houses, per, houses as f32 / gross, depth / plots.max(1) as f32, road, road / ha.max(0.01), 100.0 * front / (2.0 * road).max(1.0));
+        println!(
+            "{:24} {:9?} {:5.1} ha ({:5.1} gross) {:5} houses {:5.1} to the hectare ({:4.1} gross), plots {:4.1} m deep; {:5.0} m of road ({:3.0} m/ha), {:2.0}% of its frontage built on",
+            d.name, d.pattern, ha, gross, houses, per, houses as f32 / gross, depth / plots.max(1) as f32, road,
+            road / ha.max(0.01), 100.0 * front / (2.0 * road).max(1.0)
+        );
         if matches!(d.pattern, Pattern::Estate | Pattern::Avenues) && per < 24.0 {
             thin += &format!("{} ({:?}, {:.1} ha) has {:.1} houses to the hectare; ", d.name, d.pattern, ha, per);
         }

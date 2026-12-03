@@ -969,7 +969,12 @@ mod tests {
                     continue;
                 }
                 if let Some(c) = gear_at(h.look, h.x, h.z, h.heading) {
-                    assert!(c.discs().iter().all(|d| !s.world.inside_solid(d.0, d.1, 0.05)), "a pram or a trolley in a wall at {:.1}, {:.1} (folk {:?}, heading {:.2}, speed {:.2}, pose {}, at a place {:?}, frame {f})", h.x, h.z, h.look.folk(), h.heading, h.speed, h.pose, s.crowd.stay(h.id).map(|st| st.spot.act));
+                    assert!(
+                        c.discs().iter().all(|d| !s.world.inside_solid(d.0, d.1, 0.05)),
+                        "a pram or a trolley in a wall at {:.1}, {:.1} (folk {:?}, heading {:.2}, speed {:.2}, pose {}, at a place {:?}, frame {f})",
+                        h.x, h.z, h.look.folk(), h.heading, h.speed, h.pose,
+                        s.crowd.stay(h.id).map(|st| st.spot.act)
+                    );
                 }
                 let walker = s.crowd.stay(h.id).is_none();
                 if walker && f % 30 == 0 {

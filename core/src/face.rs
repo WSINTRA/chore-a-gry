@@ -310,7 +310,12 @@ pub fn rig(scene: &Scene, bones: &[Bone], nodes: &[H], seed: u32) -> Option<Rig>
         _ => None,
     };
     let rng = seed.wrapping_mul(747796405).wrapping_add(2891336453) | 1;
-    Some(Rig { eye, lidu, lidd, brow, lip, jaw, mid, brow0, lip0, from_jaw, cur: [0.0; N], shape: Shape::default(), gaze: (0.0, 0.0), want: (0.0, 0.0), dart: (0.0, 0.0), dart_t: 0.5, blink_t: 1.0 + (rng % 400) as f32 / 100.0, blink: 0.0, open: 0.0, wide: 0.0, rng, resting: true, jaw_now: 0.0, gap_now: 0.0, quiet_for: 99.0, beat: Beat::default() })
+    Some(Rig {
+        eye, lidu, lidd, brow, lip, jaw, mid, brow0, lip0, from_jaw, cur: [0.0; N], shape: Shape::default(),
+        gaze: (0.0, 0.0), want: (0.0, 0.0), dart: (0.0, 0.0), dart_t: 0.5,
+        blink_t: 1.0 + (rng % 400) as f32 / 100.0, blink: 0.0, open: 0.0, wide: 0.0, rng, resting: true,
+        jaw_now: 0.0, gap_now: 0.0, quiet_for: 99.0, beat: Beat::default()
+    })
 }
 
 impl Rig {

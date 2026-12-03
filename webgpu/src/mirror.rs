@@ -191,7 +191,12 @@ impl Mirror {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn apply(&mut self, scene: &mut gfx::Scene, cull: bool, mats: &mut Mats, materials: &mut Assets<StandardMaterial>, paints: &mut Assets<Paint>, marked: &mut Assets<crate::mats::MarkedMat>, commands: &mut Commands, meshes: &mut Assets<Mesh>, binds: &mut Assets<SkinnedMeshInverseBindposes>, nodes: &mut Query<(&mut Transform, &mut Visibility), With<NodeTag>>) {
+    pub fn apply(
+        &mut self, scene: &mut gfx::Scene, cull: bool, mats: &mut Mats, materials: &mut Assets<StandardMaterial>,
+        paints: &mut Assets<Paint>, marked: &mut Assets<crate::mats::MarkedMat>, commands: &mut Commands,
+        meshes: &mut Assets<Mesh>, binds: &mut Assets<SkinnedMeshInverseBindposes>,
+        nodes: &mut Query<(&mut Transform, &mut Visibility), With<NodeTag>>
+    ) {
         let Changes { removed, created, relinked, dirty } = scene.take_changes();
         for h in &removed {
             self.seen.gone.push(h.0);

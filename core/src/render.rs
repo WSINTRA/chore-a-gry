@@ -1164,7 +1164,12 @@ mod tests {
         let mut scene = Scene::new();
         let mut g = build_human(&mut scene, &hs, 1.0);
         assert!(g.trunk.is_some(), "the shipped player has skeleton v2");
-        let joints = [("thigh_l", "body"), ("thigh_r", "body"), ("spine", "body"), ("spine2", "spine"), ("chest", "spine2"), ("chest2", "chest"), ("clav_l", "chest2"), ("clav_r", "chest2"), ("head", "chest2"), ("upper_l", "clav_l"), ("upper_r", "clav_r"), ("shin_l", "thigh_l"), ("foot_l", "shin_l"), ("foot_r", "shin_r"), ("toe_l", "foot_l"), ("toe_r", "foot_r")];
+        let joints = [
+            ("thigh_l", "body"), ("thigh_r", "body"), ("spine", "body"), ("spine2", "spine"), ("chest", "spine2"),
+            ("chest2", "chest"), ("clav_l", "chest2"), ("clav_r", "chest2"), ("head", "chest2"),
+            ("upper_l", "clav_l"), ("upper_r", "clav_r"), ("shin_l", "thigh_l"), ("foot_l", "shin_l"),
+            ("foot_r", "shin_r"), ("toe_l", "foot_l"), ("toe_r", "foot_r")
+        ];
         let (mut roll_min, mut roll_max, mut bent) = (f32::MAX, f32::MIN, 0.0f32);
         for (speed, near, label) in [(1.6, false, "walking"), (6.5, false, "running"), (0.0, true, "stood")] {
             for i in 0..48 {
@@ -1217,7 +1222,12 @@ mod tests {
             gait.t = i as f32 * 0.9;
             pose_human(&mut scene, &mut g, &gait, 1.0 / 30.0);
         }
-        let joints = [("thigh_l", "body"), ("thigh_r", "body"), ("spine", "body"), ("spine2", "spine"), ("chest", "spine2"), ("chest2", "chest"), ("clav_l", "chest2"), ("clav_r", "chest2"), ("head", "chest2"), ("upper_l", "clav_l"), ("upper_r", "clav_r"), ("shin_l", "thigh_l"), ("shin_r", "thigh_r"), ("foot_l", "shin_l"), ("foot_r", "shin_r"), ("toe_l", "foot_l"), ("toe_r", "foot_r")];
+        let joints = [
+            ("thigh_l", "body"), ("thigh_r", "body"), ("spine", "body"), ("spine2", "spine"), ("chest", "spine2"),
+            ("chest2", "chest"), ("clav_l", "chest2"), ("clav_r", "chest2"), ("head", "chest2"),
+            ("upper_l", "clav_l"), ("upper_r", "clav_r"), ("shin_l", "thigh_l"), ("shin_r", "thigh_r"),
+            ("foot_l", "shin_l"), ("foot_r", "shin_r"), ("toe_l", "foot_l"), ("toe_r", "foot_r")
+        ];
         let world = crate::world::World::default();
         let gy = crate::world::ground_y(30.0, -12.0);
         let mut rd = Ragdoll::new(30.0, gy, -12.0, 0.4, v3(6.5 * 0.4f32.sin(), 1.0, 6.5 * 0.4f32.cos()), &mut crate::math::Rng(11));

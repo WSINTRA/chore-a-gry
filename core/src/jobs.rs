@@ -911,7 +911,12 @@ impl Sim {
         let j = &self.jobs;
         let mut o = String::with_capacity(300);
         let offers: Vec<String> = j.offers.iter().map(|f| if f.locked { format!("{}*", f.job.kind.key()) } else { f.job.kind.key().to_string() }).collect();
-        let _ = write!(o, ",\"rep\":{},\"tier\":{},\"jobs_done\":{},\"owned\":{},\"upgrades\":{},\"kit\":{},\"at_board\":{},\"offers\":\"{}\",\"job_last\":\"{}\",\"job_last_pay\":{}", j.rep, self.tier(), j.done, j.owned, j.upgrades, j.kit, self.board_open(), if self.board_open() { offers.join(",") } else { String::new() }, j.last, j.last_pay);
+        let _ = write!(
+            o,
+            ",\"rep\":{},\"tier\":{},\"jobs_done\":{},\"owned\":{},\"upgrades\":{},\"kit\":{},\"at_board\":{},\"offers\":\"{}\",\"job_last\":\"{}\",\"job_last_pay\":{}",
+            j.rep, self.tier(), j.done, j.owned, j.upgrades, j.kit, self.board_open(),
+            if self.board_open() { offers.join(",") } else { String::new() }, j.last, j.last_pay
+        );
         match &j.active {
             Some(job) => {
                 let near = self.job_nearest(job);

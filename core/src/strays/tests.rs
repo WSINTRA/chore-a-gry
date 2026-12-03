@@ -361,7 +361,11 @@ fn debug_trace() {
         if f % if road_only { 3 } else { 15 } == 0 {
             for p in &s.strays.packs {
                 for d in p.dogs.iter().filter(|d| !road_only || d.off_t > 0.0) {
-                    println!("t {:.1} pack {} id {} {:?} at {:.1},{:.1} sp {:.1} t {:.1} -> {:.1},{:.1} way e{} s{:.1} side{} fwd{} cross {} road {} off {:.1}", f as f32 * DT, p.haunt, d.id - ID_BASE, d.act, d.x, d.z, d.speed, d.t, d.tx, d.tz, d.way.e, d.way.s, d.way.side, d.way.fwd, d.crossing, on_carriageway(d.x, d.z), d.off_t);
+                    println!(
+                        "t {:.1} pack {} id {} {:?} at {:.1},{:.1} sp {:.1} t {:.1} -> {:.1},{:.1} way e{} s{:.1} side{} fwd{} cross {} road {} off {:.1}",
+                        f as f32 * DT, p.haunt, d.id - ID_BASE, d.act, d.x, d.z, d.speed, d.t, d.tx, d.tz, d.way.e,
+                        d.way.s, d.way.side, d.way.fwd, d.crossing, on_carriageway(d.x, d.z), d.off_t
+                    );
                 }
             }
         }

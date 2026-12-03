@@ -160,12 +160,18 @@ function draw() {
   o += '<div class="dbody"><div class="dtools"><div class="dsec"><h3>This scene</h3><p>'
   o += btn('restart', 'Restart scene', `data-do="restart"${cur ? '' : ' disabled'}`) + btn('restage', 'Restart stage', `data-do="restage"${cur ? '' : ' disabled'}`) + btn('skip', 'Skip stage', `data-do="skip"${cur ? '' : ' disabled'}`)
   o += '</p><h3>Switches</h3><p>'
-  o += btn('god', 'Invulnerable: ' + (s.dev_god ? 'on' : 'off'), 'data-do="god"', s.dev_god ? 'on' : '') + btn('noheat', 'No police: ' + (s.dev_noheat ? 'on' : 'off'), 'data-do="noheat"', s.dev_noheat ? 'on' : '') + btn('blend', 'Pose blending: ' + (s.blend_on !== false ? 'on' : 'off'), 'data-do="blend"', s.blend_on !== false ? 'on' : '') + RULES.map(([rule, name]) => btn('rule-' + rule, name + ': ' + (ruleOn(s, rule) ? 'on' : 'off'), `data-rule="${rule}"`, ruleOn(s, rule) ? 'on' : '')).join('') + btn('perf', 'Frame times: ' + (ctx.perfOn() ? 'on' : 'off'), 'data-do="perf"', ctx.perfOn() ? 'on' : '')
+  o += btn('god', 'Invulnerable: ' + (s.dev_god ? 'on' : 'off'), 'data-do="god"', s.dev_god ? 'on' : '') +
+    btn('noheat', 'No police: ' + (s.dev_noheat ? 'on' : 'off'), 'data-do="noheat"', s.dev_noheat ? 'on' : '') +
+    btn('blend', 'Pose blending: ' + (s.blend_on !== false ? 'on' : 'off'), 'data-do="blend"', s.blend_on !== false ? 'on' : '') +
+    RULES.map(([rule, name]) => btn('rule-' + rule, name + ': ' + (ruleOn(s, rule) ? 'on' : 'off'), `data-rule="${rule}"`, ruleOn(s, rule) ? 'on' : '')).join('') +
+    btn('perf', 'Frame times: ' + (ctx.perfOn() ? 'on' : 'off'), 'data-do="perf"', ctx.perfOn() ? 'on' : '')
   o += '</p><h3>Money</h3><p>' + [100, 1000, 10000].map((n) => btn('cash+' + n, '+' + money(n), `data-cash="${n}"`)).join('') + btn('cash0', 'None', 'data-cash="0"') + '</p>'
   o += '<h3>Time of day</h3><p>' + [5, 7, 9, 12, 15, 17.5, 19.5, 21, 23, 2].map((h) => btn('time' + h, hh(h), `data-time="${h}"`)).join('') + '</p>'
   // the day's clock (core/src/daytime.rs): how fast it runs, or stopped
   const run = s.clock_run !== false, speed = s.clock_speed || 1
-  o += `<h3>Clock <em class="dnote">${s.clock_text || ''}${run ? '' : ' stopped'}</em></h3><p>` + [1, 10, 60].map((x) => btn('clock' + x, '×' + x, `data-clock="${x}"`, run && speed === x ? 'on' : '')).join('') + btn('clockstop', run ? 'Stop' : 'Run', `data-clock="${run ? 'stop' : 'run'}"`, run ? '' : 'on') + '</p></div>'
+  o += `<h3>Clock <em class="dnote">${s.clock_text || ''}${run ? '' : ' stopped'}</em></h3><p>` +
+    [1, 10, 60].map((x) => btn('clock' + x, '×' + x, `data-clock="${x}"`, run && speed === x ? 'on' : '')).join('') +
+    btn('clockstop', run ? 'Stop' : 'Run', `data-clock="${run ? 'stop' : 'run'}"`, run ? '' : 'on') + '</p></div>'
   // teleport: the marks of the scene under way, and the places of every scene
   const at = list && list.scene ? Object.keys(list.at || {}) : []
   const places = [...new Set(scenes.flatMap((x) => x.places))].sort()

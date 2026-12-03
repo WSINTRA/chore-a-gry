@@ -1287,7 +1287,11 @@ impl Sim {
         let sus: Vec<String> = s.guards.iter().map(|g| format!("{:.2}", g.sus)).collect();
         let (px, pz) = (self.player.x, self.player.z);
         let mut o = format!(
-            ",\"stealth\":{},\"guards\":{},\"guard_states\":\"{}\",\"guard_sus\":\"{}\",\"detect\":{:.2},\"seen_by\":{},\"light\":{:.2},\"crouch\":{},\"swim\":{},\"room\":\"{}\",\"indoor\":{:.2},\"door_locked\":{},\"door_open\":{:.2},\"item\":\"{}\",\"lighter\":{},\"lights_off\":{},\"fires\":{},\"dogs_free\":{},\"dogs_on\":{},\"alarm\":{},\"caught\":{},\"recaught\":{},\"escape\":\"{}\",\"swum\":{},\"noise\":\"{}\",\"heard_by\":{},\"alerted\":{},\"suspicious\":{}",
+            ",\"stealth\":{},\"guards\":{},\"guard_states\":\"{}\",\"guard_sus\":\"{}\",\"detect\":{:.2},\
+                \"seen_by\":{},\"light\":{:.2},\"crouch\":{},\"swim\":{},\"room\":\"{}\",\"indoor\":{:.2},\
+                \"door_locked\":{},\"door_open\":{:.2},\"item\":\"{}\",\"lighter\":{},\"lights_off\":{},\
+                \"fires\":{},\"dogs_free\":{},\"dogs_on\":{},\"alarm\":{},\"caught\":{},\"recaught\":{},\
+                \"escape\":\"{}\",\"swum\":{},\"noise\":\"{}\",\"heard_by\":{},\"alerted\":{},\"suspicious\":{}",
             s.active(),
             s.guards.iter().filter(|g| g.state != Aware::Down).count(),
             states.join(","),
@@ -1440,7 +1444,9 @@ pub(crate) struct Warehouse;
 /// The snapshot fields of `Sim::stealth_snapshot`, the guards' for the first four
 /// (harness/docs/stealth.md).
 const SNAPSHOT_KEYS: &[&str] = &[
-    "stealth", "guards", "guard_states", "guard_sus", "detect", "seen_by", "light", "crouch", "swim", "room", "indoor", "door_locked", "door_open", "item", "lighter", "lights_off", "fires", "dogs_free", "dogs_on", "alarm", "caught", "recaught", "escape", "swum", "noise", "heard_by", "alerted", "suspicious",
+    "stealth", "guards", "guard_states", "guard_sus", "detect", "seen_by", "light", "crouch", "swim", "room",
+    "indoor", "door_locked", "door_open", "item", "lighter", "lights_off", "fires", "dogs_free", "dogs_on", "alarm",
+    "caught", "recaught", "escape", "swum", "noise", "heard_by", "alerted", "suspicious",
     "g0_state", "g0_sus", "g0_dist", "g0_lx", "g0_lz", "g0_cause", "g1_state", "g1_sus", "g1_dist", "g1_lx", "g1_lz", "g1_cause",
     "g2_state", "g2_sus", "g2_dist", "g2_lx", "g2_lz", "g2_cause", "g3_state", "g3_sus", "g3_dist", "g3_lx", "g3_lz", "g3_cause",
 ];
