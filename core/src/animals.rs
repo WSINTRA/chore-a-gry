@@ -504,7 +504,8 @@ impl Animals {
         // (hay put down for a horse: `feed`)
         let bales: Vec<(f32, f32)> = if self.horses.iter().any(|h| h.feed.is_some()) { sim.props.iter().filter(|p| p.kind == crate::world::PropKind::Bale && p.state == 0).map(|p| (p.x, p.z)).collect() } else { vec![] };
         let unseen: Vec<bool> = self.horses.iter().map(|h| h.led.is_none() && green_gone(h, gone).is_some_and(|g| h.away != g) && !sim.in_sight(h.x, h.z, 1.5)).collect();
-        let rng = &mut sim.rngs.animals;
+        // (the animals' dice out of the simulation for the loop: its vehicles are read by question)
+        let mut dice = Rng(sim.rngs.animals.0);
         for (h, unseen) in self.horses.iter_mut().zip(unseen) {
             if unseen {
                 let g = green_gone(h, gone).unwrap_or(false);
@@ -565,8 +566,9 @@ impl Animals {
                 h.speed = 0.0;
                 continue;
             }
-            horse_roam(h, dt, rng, &sim.cars, &sim.world, &sim.keep_clear);
+            horse_roam(h, dt, &mut dice, sim.cars(), &sim.world, &sim.keep_clear);
         }
+        sim.rngs.animals = dice;
         self.horses_keep_clear(sim, dt);
     }
 
@@ -1013,8 +1015,8 @@ mod tests {
     fn at(what: &str) -> Sim {
         let mut s = Sim::new(8);
         let (x, z, _) = of(&s).find_place(&s, what).unwrap_or_else(|| panic!("no {what} on the map"));
-        s.player.x = x;
-        s.player.z = z;
+        s.rig().him.x = x;
+        s.rig().him.z = z;
         s.world.ensure(x, z, 10_000);
         s.absorb_fresh_cells();
         s
@@ -1065,8 +1067,8 @@ mod tests {
         // ... the whole range of them at the Fair Field, and two of a coat seldom marked alike
         let mut s = Sim::new(8);
         let (fx, fz) = (-290.0, 432.0);
-        s.player.x = fx;
-        s.player.z = fz;
+        s.rig().him.x = fx;
+        s.rig().him.z = fz;
         s.world.ensure(fx, fz, 10_000);
         s.absorb_fresh_cells();
         let fair: Vec<&Horse> = of(&s).horses.iter().filter(|h| (h.x - fx).hypot(h.z - fz) < 40.0).collect();
@@ -1089,7 +1091,7 @@ mod tests {
     #[test]
     fn loose_horses_wander_and_stay_in_their_field() {
         let mut s = at("loose");
-        let cell = cell_of(s.player.x, s.player.z - 20.0);
+        let cell = cell_of(s.him().x, s.him().z - 20.0);
         let (cx, cz) = block_center(cell.0, cell.1);
         let start: Vec<(u32, f32, f32)> = of(&s).horses.iter().filter(|h| h.cell == cell).map(|h| (h.id, h.x, h.z)).collect();
         assert!(start.len() >= 2, "{} horses in the field", start.len());
@@ -1118,7 +1120,7 @@ mod tests {
     #[test]
     fn sheep_graze_wander_and_keep_to_their_grass() {
         let mut s = at("sheep");
-        let near: Vec<u32> = of(&s).sheep.iter().filter(|q| (q.x - s.player.x).hypot(q.z - s.player.z) < 40.0).map(|q| q.id).collect();
+        let near: Vec<u32> = of(&s).sheep.iter().filter(|q| (q.x - s.him().x).hypot(q.z - s.him().z) < 40.0).map(|q| q.id).collect();
         assert!(near.len() >= 2, "{} sheep by the player", near.len());
         let start: Vec<(u32, f32, f32)> = of(&s).sheep.iter().map(|q| (q.id, q.x, q.z)).collect();
         let check = |s: &Sim| {
@@ -1128,7 +1130,7 @@ mod tests {
             }
         };
         // the player stands back and watches: they graze and walk about a little
-        s.player.x -= 30.0;
+        s.rig().him.x -= 30.0;
         let mut top = 0.0f32;
         for k in 0..(60 * 90) {
             s.step(&Input::default(), 1.0 / 60.0);
@@ -1142,10 +1144,10 @@ mod tests {
         assert!(moved >= 2, "only {moved} sheep moved");
         assert!(top > 0.3 && top < 1.0, "top walking speed {top} m/s");
         // he walks up to the nearest: she trots off, and still not off her grass
-        let i = of(&s).nearest_sheep(s.player.x + 30.0, s.player.z).unwrap();
+        let i = of(&s).nearest_sheep(s.him().x + 30.0, s.him().z).unwrap();
         let (qx, qz) = (of(&s).sheep[i].x, of(&s).sheep[i].z);
-        s.player.x = qx + 2.5;
-        s.player.z = qz;
+        s.rig().him.x = qx + 2.5;
+        s.rig().him.z = qz;
         let mut fled = 0.0f32;
         for k in 0..(60 * 6) {
             s.step(&Input::default(), 1.0 / 60.0);
@@ -1186,14 +1188,14 @@ mod tests {
         for (x, z) in [(-185.0f32, 392.0f32), (-1782.0, -760.0), (-900.0, 600.0), (-1400.0, 200.0)] {
             let mut s = Sim::new(8);
             let Some(f) = crate::town::flocks_near(x, z, 1500.0).into_iter().next() else { continue };
-            s.player.x = f[0] + 30.0;
-            s.player.z = f[1];
+            s.rig().him.x = f[0] + 30.0;
+            s.rig().him.z = f[1];
             s.world.ensure(f[0], f[1], 10_000);
             s.absorb_fresh_cells();
             for k in 0..(60 * 50) {
                 if k == 60 * 30 {
                     // he walks in among them
-                    s.player.x = f[0] + 1.5;
+                    s.rig().him.x = f[0] + 1.5;
                 }
                 s.step(&Input::default(), 1.0 / 60.0);
                 if k % 20 == 0 {

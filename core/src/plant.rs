@@ -175,10 +175,10 @@ mod tests {
     fn a_parked_dumper_is_taken_and_its_skip_tipped() {
         let mut sim = Sim::new(7);
         let mut plant = Plant { slots: Some(vec![]), ..Default::default() };
-        let (x, z) = (sim.player.x + 4.0, sim.player.z);
+        let (x, z) = (sim.him().x + 4.0, sim.him().z);
         let id = dumper::park(&mut sim, x, z, 0.5);
         let i = sim.car_index(id).unwrap();
-        assert!(sim.cars[i].kind == CarKind::Dumper && sim.cars[i].driver == Driver::None && sim.cars[i].ai.is_none() && sim.cars[i].hb);
+        assert!(sim.cars()[i].kind == CarKind::Dumper && sim.cars()[i].driver == Driver::None && sim.cars()[i].ai.is_none() && sim.cars()[i].hb);
         assert!(!tip_lever(&mut sim), "the lever worked from the ground");
         assert!(plant.fields(&sim).contains("\"plant_on\":\"\"") && plant.fields(&sim).contains("\"plant_dumpers\":1"));
         // a spot of the site's with this one stood on it
@@ -190,7 +190,7 @@ mod tests {
         for k in 0..120 {
             sim.time += 1.0 / 60.0;
             plant.tick(&mut sim);
-            assert!(k < 100 || sim.cars[i].tip == 1.0);
+            assert!(k < 100 || sim.cars()[i].tip == 1.0);
         }
         let f = plant.fields(&sim);
         assert!(f.contains("\"plant_on\":\"dumper\"") && f.contains("\"plant_tip\":1.00") && f.contains("\"plant_stood\":0") && f.contains("\"plant_taken\":1"), "{f}");
@@ -199,7 +199,7 @@ mod tests {
             sim.time += 1.0 / 60.0;
             plant.tick(&mut sim);
         }
-        assert_eq!(sim.cars[i].tip, 0.0);
+        assert_eq!(sim.cars()[i].tip, 0.0);
         // every snapshot key is written
         for k in SNAPSHOT_KEYS {
             assert!(f.contains(&format!("\"{k}\":")), "{k} is not in the snapshot");

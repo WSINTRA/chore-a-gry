@@ -230,11 +230,11 @@ mod tests {
         let e = *n.named_edges("garth road").first().expect("Garth Road");
         let ed = &n.edges[e as usize];
         let (p, hd) = n.lane(e, ed.len * 0.5, true);
-        s.cars.clear();
-        s.humans.clear();
+        s.rig().vehicles.clear();
+        s.rig().people.clear();
         let id = s.spawn_car(CarKind::Van, p[0], p[1], hd, 0);
-        s.player.x = p[0] + 1.0;
-        s.player.z = p[1];
+        s.rig().him.x = p[0] + 1.0;
+        s.rig().him.z = p[1];
         s.mount_nearest();
         assert!(start(&mut s, id, (to.x, to.z), Look::Town(5)));
         // (what he is on: hers to drive, his for the gang and the jobs, his hands in his lap)
@@ -248,17 +248,17 @@ mod tests {
         let mut t = 0.0;
         while !done(&s) && t < 200.0 {
             s.step(&inp, 1.0 / 30.0);
-            s.humans.clear();
-            s.cars.retain(|c| c.id == id);
+            s.rig().people.clear();
+            s.rig().vehicles.retain(|c| c.id == id);
             t += 1.0 / 30.0;
         }
-        let c = s.cars.iter().find(|c| c.id == id).unwrap();
+        let c = s.cars().iter().find(|c| c.id == id).unwrap();
         let d = (c.x - to.x).hypot(c.z - to.z);
         assert!(d < 14.0, "the van pulled up {d:.0} m from the shops after {t:.0} s (it set off {start:.0} m away)");
         assert!(t < 160.0, "and drove there rather than being put there: {t:.0} s");
-        assert_eq!(s.player.car, Some(id), "he rode in it");
+        assert_eq!(s.him().car, Some(id), "he rode in it");
         end(&mut s);
-        assert!(s.player.car.is_none() && (s.player.x - c_pos(&s, id).0).hypot(s.player.z - c_pos(&s, id).1) < 3.0, "and gets down beside it");
+        assert!(s.him().car.is_none() && (s.him().x - c_pos(&s, id).0).hypot(s.him().z - c_pos(&s, id).1) < 3.0, "and gets down beside it");
     }
 
     /// Beat 6: Sophi drives him from the shops to the market (`story/scenes/06-market-day.txt`,
@@ -274,19 +274,19 @@ mod tests {
         let to = market.front(0.0, -5.0);
         let h = n.nearest_where(vx, vz, 40.0, |_, e| e.class.traffic()).expect("a road by the shops");
         let (p, hd) = n.lane(h.edge, h.s, true);
-        s.cars.clear();
-        s.humans.clear();
+        s.rig().vehicles.clear();
+        s.rig().people.clear();
         let id = s.spawn_car(CarKind::Van, p[0], p[1], hd, 0);
-        s.player.x = p[0] + 1.0;
-        s.player.z = p[1];
+        s.rig().him.x = p[0] + 1.0;
+        s.rig().him.z = p[1];
         s.mount_nearest();
         assert!(start(&mut s, id, to, Look::Town(5)));
         let inp = Input::default();
         let (mut t, mut closest) = (0.0, f32::MAX);
         while !done(&s) && t < 200.0 {
             s.step(&inp, 1.0 / 30.0);
-            s.humans.clear();
-            s.cars.retain(|c| c.id == id);
+            s.rig().people.clear();
+            s.rig().vehicles.retain(|c| c.id == id);
             t += 1.0 / 30.0;
             let (x, z) = c_pos(&s, id);
             closest = closest.min((x - to.0).hypot(z - to.1));
@@ -299,7 +299,7 @@ mod tests {
     }
 
     fn c_pos(s: &Sim, id: u32) -> (f32, f32) {
-        let c = s.cars.iter().find(|c| c.id == id).unwrap();
+        let c = s.cars().iter().find(|c| c.id == id).unwrap();
         (c.x, c.z)
     }
 }

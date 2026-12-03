@@ -172,8 +172,8 @@ fn the_record_is_saved_with_the_game() {
 #[test]
 fn the_simulation_counts_what_he_does() {
     let mut s = Sim::new(11);
-    let i = s.humans.iter().position(|h| h.kind == HKind::Ped && !h.dead && !h.actor).expect("somebody about");
-    let id = s.humans[i].id;
+    let i = s.people().iter().position(|h| h.kind == HKind::Ped && !h.dead && !h.actor).expect("somebody about");
+    let id = s.people()[i].id;
     // hurt, hurt again (one man), then killed: one killed by the gun, nobody left counted as hurt
     s.hurt_human(i, 10.0, true, 0.0, 0.0, Harm::Motor);
     assert_eq!((of(&s).hurt[Harm::Motor as usize], of(&s).killed_total()), (1, 0));
@@ -181,9 +181,9 @@ fn the_simulation_counts_what_he_does() {
     assert_eq!(of(&s).hurt_total(), 1, "the same man twice is one man");
     s.hurt_human(i, 500.0, true, 0.0, 0.0, Harm::Gun);
     assert_eq!((of(&s).hurt_total(), of(&s).killed[Harm::Gun as usize]), (0, 1));
-    assert_eq!(s.humans.iter().find(|h| h.id == id).map(|h| h.dead), Some(true));
+    assert_eq!(s.people().iter().find(|h| h.id == id).map(|h| h.dead), Some(true));
     // somebody else's harm is not his
-    if let Some(j) = s.humans.iter().position(|h| h.kind == HKind::Ped && !h.dead) {
+    if let Some(j) = s.people().iter().position(|h| h.kind == HKind::Ped && !h.dead) {
         s.hurt_human(j, 10.0, false, 0.0, 0.0, Harm::Motor);
     }
     assert_eq!(of(&s).hurt_total() + of(&s).killed_total(), 1);

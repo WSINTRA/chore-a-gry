@@ -102,31 +102,31 @@ mod tests {
         let (cx, cz) = (m.x, m.z);
         let mut s = Sim::new(41);
         s.hour = 14.0;
-        s.player.x = cx + 4.0;
-        s.player.z = cz + 4.0;
+        s.rig().him.x = cx + 4.0;
+        s.rig().him.z = cz + 4.0;
         let inp = Input::default();
         for _ in 0..(20 * 30) {
             s.step(&inp, 1.0 / 30.0);
         }
-        let busker = |s: &Sim| s.humans.iter().find(|h| h.look.folk() == Some(crate::look::FolkId::Busker)).map(|h| (h.id, h.x, h.z));
+        let busker = |s: &Sim| s.people().iter().find(|h| h.look.folk() == Some(crate::look::FolkId::Busker)).map(|h| (h.id, h.x, h.z));
         let (id, bx, bz) = busker(&s).expect("a busker in the market place");
         let (d, v, _) = heard(&s).expect("he is playing");
         assert!(d < 12.0 && v > 0.15, "near: {d:.1} m, {v:.2}");
-        assert!(s.humans.iter().any(|h| h.id == id && h.gesture == crate::gesture::STRUM));
+        assert!(s.people().iter().any(|h| h.id == id && h.gesture == crate::gesture::STRUM));
         // across the square and beyond: quieter, then nothing
-        s.player.x = bx + 20.0;
-        s.player.z = bz;
+        s.rig().him.x = bx + 20.0;
+        s.rig().him.z = bz;
         let (_, v20, _) = heard(&s).unwrap();
         assert!(v20 > 0.0 && v20 < 0.1, "20 m: {v20:.3}");
-        s.player.x = bx + 45.0;
+        s.rig().him.x = bx + 45.0;
         assert_eq!(heard(&s).map(|q| q.1), Some(0.0));
         // dusk: he packs up and goes (the square is filled again for the evening too)
-        s.player.x = cx + 4.0;
+        s.rig().him.x = cx + 4.0;
         s.hour = 20.6;
         for _ in 0..(3 * 30) {
             s.step(&inp, 1.0 / 30.0);
         }
         assert!(heard(&s).is_none(), "nobody busking at dusk");
-        assert!(s.humans.iter().filter(|h| h.id == id).all(|h| s.crowd.stay(h.id).is_none() && h.gesture == 0), "he has packed up");
+        assert!(s.people().iter().filter(|h| h.id == id).all(|h| s.crowd.stay(h.id).is_none() && h.gesture == 0), "he has packed up");
     }
 }

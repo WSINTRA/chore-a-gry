@@ -51,7 +51,7 @@ fn the_follow_camera_is_back_at_its_framing_a_second_after_every_action() {
             break;
         }
         (a.keys, a.mdx, a.pressed) = (0, 0.0, 0);
-        let (px, pz) = (a.sim.player.x, a.sim.player.z);
+        let (px, pz) = (a.sim.him().x, a.sim.him().z);
         match mode.as_str() {
             // W walks the way the camera looks; the mouse turns it to the stage's target
             "job" | "approach" | "play" if since >= STAND => {
@@ -78,7 +78,7 @@ fn the_follow_camera_is_back_at_its_framing_a_second_after_every_action() {
         a.frame(FIXED_DT);
         t += FIXED_DT;
         since += FIXED_DT;
-        let (cam, p, c) = (a.camera(), &a.sim.player, &a.sim.cam);
+        let (cam, p, c) = (a.camera(), &a.sim.posing().him, &a.sim.cam);
         let head = v3(p.x, p.y + 1.65, p.z);
         let what = format!("{act} at {t:.2} s ({mode} +{since:.2})");
         if mode == "act" || after.is_some() {

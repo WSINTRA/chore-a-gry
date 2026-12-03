@@ -53,6 +53,8 @@ pub(crate) trait Held: Sized {
     fn list(sim: &mut Sim) -> &mut Vec<Self>;
     /// Marked to go: taken out of the town at its next tidy-up.
     fn go(&mut self);
+    /// Whether it is marked to go.
+    fn going(&self) -> bool;
 }
 
 impl Held for Human {
@@ -65,6 +67,9 @@ impl Held for Human {
     fn go(&mut self) {
         self.remove = true;
     }
+    fn going(&self) -> bool {
+        self.remove
+    }
 }
 
 impl Held for Car {
@@ -76,6 +81,9 @@ impl Held for Car {
     }
     fn go(&mut self) {
         self.dead = true;
+    }
+    fn going(&self) -> bool {
+        self.dead
     }
 }
 
@@ -95,6 +103,13 @@ impl Sim {
         Mine { id: self.humans[i].id, of: PhantomData }
     }
 
+    /// A new vehicle of a kind stood at a point facing a heading, in a colour, as any the town
+    /// stands is (`spawn_car`: nobody in it, its brake on): the caller's own.
+    pub(crate) fn bring_car(&mut self, kind: CarKind, x: f32, z: f32, h: f32, color: u32) -> Mine<Car> {
+        let id = self.spawn_car(kind, x, z, h, color);
+        Mine { id, of: PhantomData }
+    }
+
     /// Somebody or something already about becomes the caller's own (a panda car while its
     /// constable is out of it, a man handed over), if still about.
     pub(crate) fn take_on<T: Held>(&mut self, id: u32) -> Option<Mine<T>> {
@@ -112,6 +127,18 @@ impl Sim {
         if let Some(t) = self.mine(m) {
             t.go();
         }
+    }
+
+    /// The caller's own are out of the town at once, with the tidy-up of their kind done now and
+    /// not waited for (so whoever else was already marked to go has gone too): for a feature
+    /// that sets its people or vehicles out again in the same breath.
+    pub(crate) fn send_off_now<T: Held>(&mut self, ms: &[Mine<T>]) {
+        for t in T::list(self).iter_mut() {
+            if ms.iter().any(|m| m.id == t.held_id()) {
+                t.go();
+            }
+        }
+        T::list(self).retain(|t| !t.going());
     }
 
     /// The caller's own person with the town they walk in, to move them against its walls

@@ -29,7 +29,7 @@ fn drive(from: (f32, f32), to: (f32, f32), mps: f32, fps: f32) -> (usize, Option
         if a.sim.world.cells.keys().filter(|k| !before.contains(k)).count() > 1 {
             over += 1;
         }
-        let (ci, cj) = crate::grid::cell_of(a.sim.player.x, a.sim.player.z);
+        let (ci, cj) = crate::grid::cell_of(a.sim.him().x, a.sim.him().z);
         if hole.is_none() {
             for (i, j) in (-3..=3).flat_map(|i| (-3..=3).map(move |j| (i, j))) {
                 if !a.sim.world.cells.contains_key(&(ci + i, cj + j)) {

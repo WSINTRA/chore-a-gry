@@ -11,7 +11,7 @@ use crate::footing::{self, Asker, Hint};
 use crate::boxing::{Fighter, Style};
 use crate::sim::crowd::{Act, Spot, Stay};
 use crate::roads::P;
-use crate::sim::{Ai, CarKind, Driver, Event, Fx, GangCue, HKind, Kept, Known, Look, Phase, Reply, Sim, Step, CAR_COLORS};
+use crate::sim::{Ai, Car, CarKind, Driver, Event, Fx, GangCue, HKind, Human, Kept, Known, Look, Mine, Phase, Reply, Sim, Step, CAR_COLORS};
 use crate::world::*;
 use std::f32::consts::PI;
 use std::fmt::Write as _;
@@ -150,7 +150,8 @@ pub fn fronts() -> &'static Vec<Front> {
 struct Lookout {
     turf: usize,
     corner: usize,
-    id: u32,
+    /// The lad: Mallone's own.
+    man: Mine<Human>,
     /// How far through his call he is, seconds; and how long before he may make another.
     call: f32,
     cd: f32,
@@ -192,8 +193,9 @@ pub struct Gang {
     pub(crate) dirty: bool,
     /// Seconds his motors have all been well off without getting nearer (lost in the streets).
     lost_t: f32,
-    /// Mallone's motors, by car id (`motor`): asked by car, never walked.
-    motors: std::collections::BTreeMap<u32, u8>,
+    /// Mallone's motors, by car id (`motor`): asked by car, never walked. Each his own, with
+    /// what it is doing.
+    motors: std::collections::BTreeMap<u32, (Mine<Car>, u8)>,
     /// His lookouts' phones, by human id (`signal`: 1 on the phone, ringing ahead).
     signals: std::collections::BTreeMap<u32, u8>,
     /// STEALTH HOOK: somebody else's men hold him and watch for him themselves (the
@@ -216,11 +218,14 @@ impl Gang {
     /// Whether car `id` is one of Mallone's motors: 1 after the player, 2 called off (ordinary
     /// traffic again), 0 not his.
     pub(crate) fn motor(&self, id: u32) -> u8 {
-        self.motors.get(&id).copied().unwrap_or(0)
+        self.motors.get(&id).map_or(0, |m| m.1)
     }
 
-    pub(crate) fn set_motor(&mut self, id: u32, m: u8) {
-        self.motors.insert(id, m);
+    /// One of his motors (already his) is after the player (1) or called off (2).
+    fn set_motor(&mut self, id: u32, m: u8) {
+        if let Some(e) = self.motors.get_mut(&id) {
+            e.1 = m;
+        }
     }
 
     /// Person `id` on the phone (1), a lookout ringing ahead, or not (0).
@@ -380,12 +385,12 @@ pub(crate) fn cue(s: &mut Sim, c: GangCue) -> Reply {
         GangCue::CallOff => call_off(s),
         GangCue::Disband => {
             let gone: Vec<u32> = s.cars().iter().filter(|c| of(s).motor(c.id) != 0 && c.driver != Driver::Player).map(|c| c.id).collect();
-            s.cars.retain(|c| !gone.contains(&c.id));
+            s.clear_cars(&gone);
             let lads: Vec<u32> = s.people().iter().filter(|h| !h.actor && crate::fight::of(s).fighter(h.id).is_some_and(|f| f.gang)).map(|h| h.id).collect();
             for id in &lads {
                 crate::fight::mine(s).set_fighter(*id, None);
             }
-            s.humans.retain(|h| !lads.contains(&h.id));
+            s.clear_people(&lads);
         }
     }
     Reply::Done
@@ -450,7 +455,7 @@ impl Gang {
     }
 
     fn motors_out(&self, sim: &Sim) -> Vec<usize> {
-        (0..sim.cars().len()).filter(|i| self.motor(sim.cars[*i].id) == 1 && !sim.cars[*i].wreck).collect()
+        (0..sim.cars().len()).filter(|i| self.motor(sim.cars()[*i].id) == 1 && !sim.cars()[*i].wreck).collect()
     }
 
     /// Raises the threat to at least a level (`alert`).
@@ -468,12 +473,11 @@ impl Gang {
 
     fn back_off(&mut self, sim: &mut Sim, why: &str) {
         self.backing = true;
-        for c in sim.cars.iter_mut() {
-            if self.motor(c.id) != 1 {
-                continue;
-            }
+        let out: Vec<Mine<Car>> = self.motors.values().filter(|m| m.1 == 1).map(|m| m.0).collect();
+        for m in out {
+            let Some(c) = sim.mine(m) else { continue };
             // back to being a motor on the road: it drives off and is tidied away
-            self.set_motor(c.id, 2);
+            self.set_motor(m.id(), 2);
             if let Some(ai) = c.ai.as_mut() {
                 ai.chase = false;
                 ai.direct = false;
@@ -481,7 +485,7 @@ impl Gang {
             }
         }
         crate::fight::with(sim, |b, s| {
-            for h in s.humans.iter_mut() {
+            for h in s.people() {
                 if let Some(f) = b.fighter_mut(h.id).filter(|f| f.gang && f.hostile && !f.bout) {
                     f.leave = true;
                 }
@@ -496,7 +500,7 @@ impl Gang {
     /// the floor for good.
     fn lad_beaten(&mut self, sim: &mut Sim, i: usize) {
         self.beaten += 1;
-        let name = crate::fight::of(sim).fighter(sim.humans[i].id).map_or("", |f| f.name);
+        let name = crate::fight::of(sim).fighter(sim.people()[i].id).map_or("", |f| f.name);
         if let Some(t) = turfs().iter().position(|t| !name.is_empty() && t.boss == name) {
             self.boss_beaten(t);
             sim.progress.rep += 2;
@@ -563,12 +567,14 @@ impl Gang {
         // that they are on his tail for the short drive the chase lasts, not circling a block)
         let cars = self.motors_out(sim);
         let forced = self.forced.is_some();
-        let far = cars.iter().map(|i| (*i, (sim.cars[*i].x - px).hypot(sim.cars[*i].z - pz))).filter(|f| !forced || !sim.in_sight(sim.cars[f.0].x, sim.cars[f.0].z, 3.0)).max_by(|a, b| a.1.total_cmp(&b.1));
-        let lost = if forced { far.is_some_and(|f| f.1 > 60.0) } else { far.is_some_and(|f| f.1 > 70.0) && cars.iter().all(|i| (sim.cars[*i].x - px).hypot(sim.cars[*i].z - pz) > 50.0) };
+        let far = cars.iter().map(|i| (*i, (sim.cars()[*i].x - px).hypot(sim.cars()[*i].z - pz))).filter(|f| !forced || !sim.in_sight(sim.cars()[f.0].x, sim.cars()[f.0].z, 3.0)).max_by(|a, b| a.1.total_cmp(&b.1));
+        let lost = if forced { far.is_some_and(|f| f.1 > 60.0) } else { far.is_some_and(|f| f.1 > 70.0) && cars.iter().all(|i| (sim.cars()[*i].x - px).hypot(sim.cars()[*i].z - pz) > 50.0) };
         if self.lost(lost, dt) {
             if let Some((i, _)) = far {
-                sim.cars[i].dead = true;
-                let id = sim.cars[i].id;
+                let id = sim.cars()[i].id;
+                if let Some(m) = self.motors.get(&id) {
+                    sim.send_off(m.0);
+                }
                 self.set_motor(id, 2);
             }
         }
@@ -585,8 +591,7 @@ impl Gang {
             *v -= dt;
         }
         // those who have gone (tidied away with their block)
-        let ids: Vec<u32> = sim.people().iter().map(|h| h.id).collect();
-        self.lookouts.retain(|l| ids.contains(&l.id));
+        self.lookouts.retain(|l| sim.person(l.man.id()).is_some());
         // put them on the corners that have come near
         for (ti, t) in turfs().iter().enumerate() {
             if self.boss_down[ti] > 0.0 || px < t.bb.0 - 130.0 || px > t.bb.2 + 130.0 || pz < t.bb.1 - 130.0 || pz > t.bb.3 + 130.0 {
@@ -597,14 +602,14 @@ impl Gang {
                 if d > 120.0 || d < 30.0 || self.lookouts.len() >= 5 || self.lookouts.iter().any(|l| l.turf == ti && l.corner == ci) || self.corner_cd.get(&(ti, ci)).is_some_and(|v| *v > 0.0) || !sim.world.cells.contains_key(&cell_of(c.0, c.1)) {
                     continue;
                 }
-                let i = sim.spawn_human(HKind::Ped, c.0, c.1);
-                let h = &mut sim.humans[i];
-                h.look = if hash(ti as i32, ci as i32, 912) % 2 == 0 { Look::town(8, 0) } else { Look::town(0, 2) }.taller(ci as u32 % 3);
-                h.heading = c.2;
-                h.y = footing::at(c.0, c.1, Asker::Walker, Hint::NONE).y;
-                sim.crowd.set_stay(h.id, Some(Stay { cell: cell_of(c.0, c.1), idx: u16::MAX - 1, spot: Spot { x: c.0, z: c.1, face: c.2, act: Act::Lean, r: 1.0, when: 15, kit: crate::sim::crowd::Kit::Plain }, to: (c.0, c.1), t: 2.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
-                let id = h.id;
-                self.lookouts.push(Lookout { turf: ti, corner: ci, id, call: 0.0, cd: 0.0, los_t: 0.0, sees: false });
+                let man = sim.bring_person(HKind::Ped, c.0, c.1);
+                if let Some(h) = sim.mine(man) {
+                    h.look = if hash(ti as i32, ci as i32, 912) % 2 == 0 { Look::town(8, 0) } else { Look::town(0, 2) }.taller(ci as u32 % 3);
+                    h.heading = c.2;
+                    h.y = footing::at(c.0, c.1, Asker::Walker, Hint::NONE).y;
+                }
+                sim.crowd.set_stay(man.id(), Some(Stay { cell: cell_of(c.0, c.1), idx: u16::MAX - 1, spot: Spot { x: c.0, z: c.1, face: c.2, act: Act::Lean, r: 1.0, when: 15, kit: crate::sim::crowd::Kit::Plain }, to: (c.0, c.1), t: 2.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
+                self.lookouts.push(Lookout { turf: ti, corner: ci, man, call: 0.0, cd: 0.0, los_t: 0.0, sees: false });
                 self.corner_cd.insert((ti, ci), 90.0);
             }
         }
@@ -613,10 +618,9 @@ impl Gang {
         let mut rang: Option<usize> = None;
         let mut louts = std::mem::take(&mut self.lookouts);
         for l in louts.iter_mut() {
-            let Some(hi) = sim.people().iter().position(|h| h.id == l.id) else { continue };
+            let Some(h) = sim.person(l.man.id()) else { continue };
             l.cd -= dt;
             let (hx, hz, fit) = {
-                let h = &sim.humans[hi];
                 (h.x, h.z, !h.dead && h.rag.is_none() && h.panic <= 0.0 && crate::fight::of(sim).fighter(h.id).map_or(true, |f| !f.out && f.daze < 0.3))
             };
             let d = (hx - px).hypot(hz - pz);
@@ -630,8 +634,9 @@ impl Gang {
                 l.call += dt;
                 seen = true;
                 self.unseen = 0.0;
-                let h = &mut sim.humans[hi];
-                h.heading = crate::math::lerp_angle(h.heading, (px - hx).atan2(pz - hz), (3.0 * dt).min(1.0));
+                if let Some(h) = sim.mine(l.man) {
+                    h.heading = crate::math::lerp_angle(h.heading, (px - hx).atan2(pz - hz), (3.0 * dt).min(1.0));
+                }
                 if l.call > 2.6 {
                     l.call = 0.0;
                     l.cd = 40.0;
@@ -640,7 +645,7 @@ impl Gang {
             } else {
                 l.call = (l.call - dt * 0.7).max(0.0);
             }
-            self.set_signal(sim.humans[hi].id, if calling || l.call > 0.3 { 1 } else { 0 });
+            self.set_signal(l.man.id(), if calling || l.call > 0.3 { 1 } else { 0 });
         }
         self.lookouts = louts;
         self.seen = seen;
@@ -684,9 +689,12 @@ impl Gang {
         };
         let i = crate::fight::with(sim, |b, s| b.spawn_fighter(s, style, p[0], p[1]));
         crate::fight::with(sim, |b, s| {
-            let h = &mut s.humans[i];
-            let f = b.fighter_mut(h.id).unwrap();
+            // (the lad the fight stood there for him is Mallone's own)
+            let id = s.people()[i].id;
+            let f = b.fighter_mut(id).unwrap();
             f.gang = true;
+            let Some(m) = s.take_on::<Human>(id) else { return };
+            let Some(h) = s.mine(m) else { return };
             if let Some(t) = boss {
                 f.name = turfs()[t].boss;
                 h.look = turfs()[t].look;
@@ -751,8 +759,9 @@ impl Gang {
         // the white van first (two lads in a white van have been asking after him), then dark saloons
         let (kind, col) = [(CarKind::Van, CAR_COLORS[1]), (CarKind::Sedan, CAR_COLORS[8]), (CarKind::Jeep, CAR_COLORS[8])][slot % 3];
         let (p, hd) = crate::sim::graph::leave(ai.fi as u32, ai.ti as u32, 10.0);
-        let id = sim.spawn_car(kind, p[0], p[1], hd, col);
-        let c = sim.car_mut(id).unwrap();
+        let motor = sim.bring_car(kind, p[0], p[1], hd, col);
+        let id = motor.id();
+        let c = sim.mine(motor).unwrap();
         c.driver = Driver::Ai;
         c.hb = false;
         c.pristine = false;
@@ -760,7 +769,7 @@ impl Gang {
         c.vx = hd.sin() * 12.0;
         c.vz = hd.cos() * 12.0;
         c.ai = Some(ai);
-        self.set_motor(id, 1);
+        self.motors.insert(id, (motor, 1));
     }
 
     /// A story's chase: the junction a motor sets off from, of `cand`: the one most nearly
@@ -769,9 +778,9 @@ impl Gang {
     /// junction will do.
     fn chase_start(&self, sim: &Sim, cand: &[u32]) -> Option<i32> {
         let (px, pz) = (sim.him().x, sim.him().z);
-        let (vx, vz) = (sim.player.vx, sim.player.vz);
+        let (vx, vz) = (sim.him().vx, sim.him().vz);
         let sp = vx.hypot(vz);
-        let h = sim.player_car().map_or(sim.him().heading, |i| sim.cars[i].h);
+        let h = sim.his_car().map_or(sim.him().heading, |c| c.h);
         let (fx, fz) = if sp > 2.0 { (vx / sp, vz / sp) } else { (h.sin(), h.cos()) };
         let mut best: Option<(f32, i32)> = None;
         for &k in cand {
@@ -792,8 +801,9 @@ impl Gang {
     /// GANG HOOK (`car_ai`): the lads get out of a motor that has pulled up. It stays where it
     /// stopped, in his way.
     pub(crate) fn deploy(&mut self, sim: &mut Sim, i: usize) {
+        let Some(motor) = self.motors.get(&sim.cars()[i].id).map(|m| m.0) else { return };
         let (x, z, h, n) = {
-            let c = &mut sim.cars[i];
+            let Some(c) = sim.mine(motor) else { return };
             let r = (c.x, c.z, c.h, c.officers);
             c.officers = 0;
             c.throttle = 0.0;
@@ -805,9 +815,13 @@ impl Gang {
             let side = if k % 2 == 0 { 1.0 } else { -1.0 };
             let style = [Style::Brawler, Style::Boxer, Style::BigLad][(self.sent as usize) % 3];
             let j = crate::fight::with(sim, |b, s| b.spawn_fighter(s, style, x + lx * 2.0 * side, z + lz * 2.0 * side));
-            let hm = &mut sim.humans[j];
-            hm.look = Look::Town([8, 0, 18, 9, 30][(hm.id % 5) as usize]);
-            let lad = hm.id;
+            // (the lad the fight stood there for him is Mallone's own)
+            let lad = sim.people()[j].id;
+            if let Some(m) = sim.take_on::<Human>(lad) {
+                if let Some(hm) = sim.mine(m) {
+                    hm.look = Look::Town([8, 0, 18, 9, 30][(hm.id % 5) as usize]);
+                }
+            }
             crate::fight::mine(sim).fighter_mut(lad).unwrap().gang = true;
             self.sent += 1;
         }
@@ -822,12 +836,12 @@ impl Gang {
             self.boxed = 0.0;
             return;
         };
-        let (px, pz) = (sim.cars[pi].x, sim.cars[pi].z);
-        let near: Vec<usize> = self.motors_out(sim).into_iter().filter(|i| (sim.cars[*i].x - px).hypot(sim.cars[*i].z - pz) < 15.0).collect();
-        let boxed = self.boxing_in(sim.cars[pi].speed() < 2.0 && !near.is_empty(), dt);
+        let (px, pz) = (sim.cars()[pi].x, sim.cars()[pi].z);
+        let near: Vec<usize> = self.motors_out(sim).into_iter().filter(|i| (sim.cars()[*i].x - px).hypot(sim.cars()[*i].z - pz) < 15.0).collect();
+        let boxed = self.boxing_in(sim.cars()[pi].speed() < 2.0 && !near.is_empty(), dt);
         if boxed > 2.0 {
             for i in near {
-                if sim.cars[i].officers > 0 && sim.cars[i].speed() < 3.0 {
+                if sim.cars()[i].officers > 0 && sim.cars()[i].speed() < 3.0 {
                     self.deploy(sim, i);
                 }
             }
@@ -835,8 +849,7 @@ impl Gang {
         if self.boxed > 5.0 && sim.people().iter().any(|h| h.rag.is_none() && crate::fight::of(sim).fighter(h.id).is_some_and(|f| f.gang && f.hostile && !f.out) && (h.x - px).hypot(h.z - pz) < 4.5) {
             self.dragged_out();
             sim.show(Fx::Toast("THEY HAVE YOU OUT OF THE SEAT".into()));
-            sim.exit_car();
-            sim.player.board = None;
+            sim.haul_him_out();
         }
     }
 
@@ -882,7 +895,7 @@ impl Gang {
         let g = &self;
         let (px, pz) = (sim.him().x, sim.him().z);
         let cars = self.motors_out(sim);
-        let near = cars.iter().map(|i| (sim.cars[*i].x - px).hypot(sim.cars[*i].z - pz)).fold(-1.0f32, |m, d| if m < 0.0 || d < m { d } else { m });
+        let near = cars.iter().map(|i| (sim.cars()[*i].x - px).hypot(sim.cars()[*i].z - pz)).fold(-1.0f32, |m, d| if m < 0.0 || d < m { d } else { m });
         let known: Vec<&str> = turfs().iter().enumerate().filter(|(k, _)| g.known & (1 << k) != 0).map(|(_, t)| t.key).collect();
         let front = fronts().iter().find(|f| (f.x - px).hypot(f.z - pz) < 30.0).map_or("", |f| f.name);
         format!(
@@ -933,24 +946,26 @@ impl Gang {
                 let (px, pz, h) = (sim.him().x, sim.him().z, sim.him().heading);
                 let (x, z) = (px + h.sin() * 14.0, pz + h.cos() * 14.0);
                 let turf = self.on_turf.unwrap_or(0);
-                let i = sim.spawn_human(HKind::Ped, x, z);
-                let hm = &mut sim.humans[i];
-                hm.look = Look::town(8, 0);
-                hm.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
-                hm.heading = (px - x).atan2(pz - z);
-                sim.crowd.set_stay(hm.id, Some(Stay { cell: cell_of(x, z), idx: u16::MAX - 1, spot: Spot { x, z, face: hm.heading, act: Act::Stand, r: 1.0, when: 15, kit: crate::sim::crowd::Kit::Plain }, to: (x, z), t: 2.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
-                let id = hm.id;
-                self.lookouts.push(Lookout { turf, corner: usize::MAX, id, call: 0.0, cd: 0.0, los_t: 0.0, sees: false });
+                let man = sim.bring_person(HKind::Ped, x, z);
+                let face = (px - x).atan2(pz - z);
+                if let Some(hm) = sim.mine(man) {
+                    hm.look = Look::town(8, 0);
+                    hm.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
+                    hm.heading = face;
+                }
+                sim.crowd.set_stay(man.id(), Some(Stay { cell: cell_of(x, z), idx: u16::MAX - 1, spot: Spot { x, z, face, act: Act::Stand, r: 1.0, when: 15, kit: crate::sim::crowd::Kit::Plain }, to: (x, z), t: 2.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
+                self.lookouts.push(Lookout { turf, corner: usize::MAX, man, call: 0.0, cd: 0.0, los_t: 0.0, sees: false });
             }
             "off" => self.stand_off(sim),
             "goto" => {
                 let spot = fronts().iter().find(|f| f.key == a(1)).map(|f| (f.x + f.face[0] * 7.5, f.z + f.face[1] * 7.5, (-f.face[0]).atan2(-f.face[1]))).or_else(|| turfs().iter().find(|t| t.key == a(1)).map(|t| (t.centre().0, t.centre().1, 0.0)));
                 if let Some((x, z, h)) = spot {
                     if let Some(i) = sim.player_car() {
-                        sim.cars[i].driver = Driver::None;
-                        sim.cars[i].hb = true;
+                        let c = &mut sim.rig().vehicles[i];
+                        c.driver = Driver::None;
+                        c.hb = true;
                     }
-                    let p = &mut sim.player;
+                    let p = sim.rig().him;
                     p.car = None;
                     p.rag = None;
                     p.board = None;
@@ -1034,9 +1049,9 @@ mod tests {
     use crate::sim::Input;
 
     fn at(s: &mut Sim, x: f32, z: f32) {
-        s.player.x = x;
-        s.player.z = z;
-        s.player.y = ground_y(x, z);
+        s.rig().him.x = x;
+        s.rig().him.z = z;
+        s.rig().him.y = ground_y(x, z);
         s.world.ensure(x, z, 10_000);
         s.absorb_fresh_cells();
     }
@@ -1082,7 +1097,7 @@ mod tests {
         for _ in 0..(20 * 30) {
             s.step(&Input::default(), 1.0 / 30.0);
             mine(&mut s).unseen = 100.0;
-            s.humans.clear();
+            s.rig().people.clear();
         }
         assert!(of(&s).threat < before && of(&s).threat > before - 1.0, "twenty seconds on it, unseen: {} from {}", of(&s).threat, before);
     }
@@ -1115,7 +1130,7 @@ mod tests {
         assert!(of(&s).backing, "off his ground they let him go");
         assert_eq!(of(&s).lads(&s), 0, "the lads have turned back");
         assert!(of(&s).motors_out(&s).is_empty(), "and the motors are just motors again");
-        assert!(!s.player.dead);
+        assert!(!s.him().dead);
     }
 
     #[test]
@@ -1131,7 +1146,7 @@ mod tests {
         }
         assert!(of(&s).lads(&s) > 0);
         s.crime(0.0, 1);
-        let (x, z) = (s.player.x, s.player.z);
+        let (x, z) = (s.him().x, s.him().z);
         s.spawn_human(HKind::Cop, x + 12.0, z);
         run(&mut s, 2.0);
         assert!(of(&s).backing && of(&s).lads(&s) == 0, "the police are here: Mallone's lot melt away");
@@ -1146,13 +1161,13 @@ mod tests {
         let ed = &n.edges[e as usize];
         let (p, hd) = n.lane(e, ed.len * 0.5, true);
         at(&mut s, p[0], p[1]);
-        s.cars.clear();
+        s.rig().vehicles.clear();
         // (nothing else on the road, and no traffic made only to be cleared away: what the town's
         // traffic draws from the dice is not this test's business)
         s.spawn_t = 1.0e9;
         let id = s.spawn_car(CarKind::Sedan, p[0], p[1], hd, 0);
         s.mount_nearest();
-        let hp = s.cars.iter().find(|c| c.id == id).unwrap().hp;
+        let hp = s.cars().iter().find(|c| c.id == id).unwrap().hp;
         chase(&mut s, 2);
         let mut most = 0;
         let mut nearest = f32::MAX;
@@ -1163,7 +1178,7 @@ mod tests {
         for k in 0..(60 * 30) {
             // (he holds the road by steering for the lane ahead)
             if let Some(i) = s.player_car() {
-                let c = &s.cars[i];
+                let c = &s.cars()[i];
                 if let Some(hit) = n.nearest_where(c.x, c.z, 60.0, |_, e| e.class.traffic()) {
                     let ed = &n.edges[hit.edge as usize];
                     let fwd = { let d = ed.at(hit.s).1; d[0] * c.h.sin() + d[1] * c.h.cos() >= 0.0 };
@@ -1173,21 +1188,21 @@ mod tests {
                 }
                 inp.fwd = if c.speed() < 11.0 { 0.6 } else { 0.0 };
             }
-            let hp0 = s.cars.iter().find(|c| c.id == id).map_or(0.0, |c| c.hp);
+            let hp0 = s.cars().iter().find(|c| c.id == id).map_or(0.0, |c| c.hp);
             s.step(&inp, 1.0 / 30.0);
             // (nothing else on the road)
-            let his: Vec<u32> = s.cars.iter().filter(|c| of(&s).motor(c.id) > 0).map(|c| c.id).collect();
-            s.cars.retain(|c| c.id == id || his.contains(&c.id));
-            crate::fight::with(&mut s, |b, s| s.humans.retain(|h| b.fighter(h.id).is_some()));
+            let his: Vec<u32> = s.cars().iter().filter(|c| of(&s).motor(c.id) > 0).map(|c| c.id).collect();
+            s.rig().vehicles.retain(|c| c.id == id || his.contains(&c.id));
+            crate::fight::with(&mut s, |b, s| s.rig().people.retain(|h| b.fighter(h.id).is_some()));
             let cars = of(&s).motors_out(&s);
-            let (hp1, me) = s.cars.iter().find(|c| c.id == id).map_or((0.0, (0.0, 0.0)), |c| (c.hp, (c.x, c.z)));
-            if cars.iter().any(|i| (s.cars[*i].x - me.0).hypot(s.cars[*i].z - me.1) < 6.5) {
+            let (hp1, me) = s.cars().iter().find(|c| c.id == id).map_or((0.0, (0.0, 0.0)), |c| (c.hp, (c.x, c.z)));
+            if cars.iter().any(|i| (s.cars()[*i].x - me.0).hypot(s.cars()[*i].z - me.1) < 6.5) {
                 touched += (hp0 - hp1).max(0.0);
             }
             most = most.max(cars.len());
             if k > 150 {
                 for i in cars {
-                    nearest = nearest.min((s.cars[i].x - s.player.x).hypot(s.cars[i].z - s.player.z));
+                    nearest = nearest.min((s.cars()[i].x - s.him().x).hypot(s.cars()[i].z - s.him().z));
                 }
             }
         }
@@ -1205,12 +1220,12 @@ mod tests {
         // sat in a car in the middle of Howe Bank, where no junction is 30 to 120 m off
         with(&mut s, |g, s| g.command(s, &["goto", "howe"]));
         run(&mut s, 2.0);
-        let (px, pz, h) = (s.player.x, s.player.z, s.player.heading);
+        let (px, pz, h) = (s.him().x, s.him().z, s.him().heading);
         s.spawn_car(CarKind::Sedan, px + h.sin() * 5.0, pz + h.cos() * 5.0, h + 1.2, 0);
         s.mount_nearest();
         run(&mut s, 1.0);
-        assert!(s.player.car.is_some());
-        let (px, pz) = (s.player.x, s.player.z);
+        assert!(s.him().car.is_some());
+        let (px, pz) = (s.him().x, s.him().z);
         let n = crate::roads::net();
         let mut close = 0;
         n.nodes_near(px, pz, 120.0, |k| {
@@ -1226,14 +1241,14 @@ mod tests {
             let cars = of(&s).motors_out(&s);
             most = most.max(cars.len());
             for i in cars {
-                nearest = nearest.min((s.cars[i].x - s.player.x).hypot(s.cars[i].z - s.player.z));
+                nearest = nearest.min((s.cars()[i].x - s.him().x).hypot(s.cars()[i].z - s.him().z));
             }
-            if s.player.car.is_none() {
+            if s.him().car.is_none() {
                 break;
             }
         }
         assert!(most >= 2, "two of his motors came: {most}");
         assert!(nearest < 25.0, "and got up with him: the nearest was {nearest} m off");
-        assert!(s.player.car.is_none(), "and the lads had him out of the seat");
+        assert!(s.him().car.is_none(), "and the lads had him out of the seat");
     }
 }

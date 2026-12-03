@@ -36,7 +36,7 @@
 use crate::footing::{self, Asker, Hint};
 use crate::docks::{self, Lighting, Spot};
 use crate::math::v3;
-use crate::sim::{CarKind, Driver, Event, Fx, HKind, Input, Known, Phase, Prompt, Sim, Step, Use};
+use crate::sim::{CarKind, Event, Fx, HKind, Human, Input, Known, Mine, Phase, Prompt, Sim, Step, Use};
 use crate::math::lerp_angle;
 use crate::world::*;
 use crate::math::{hash, wrap_angle};
@@ -237,8 +237,8 @@ pub(crate) fn item_spec(name: &str) -> (f32, f32, &'static str) {
 /// One of the guards.
 #[derive(Clone, Debug)]
 pub(crate) struct Guard {
-    /// `Human::id` of the man.
-    pub(crate) id: u32,
+    /// The man: the warehouse's own.
+    pub(crate) man: Mine<Human>,
     /// Which of `docks::ROUNDS` he walks (`usize::MAX`: he stands at `post`), where he is in it,
     /// and how long he stops there.
     pub(crate) round: usize,
@@ -542,10 +542,6 @@ pub(crate) fn doors(s: &Sim, x: &mut f32, z: &mut f32, r: f32) {
 }
 
 impl Stealth {
-    fn guard_index(&self, sim: &Sim, id: u32) -> Option<usize> {
-        sim.people().iter().position(|h| h.id == id)
-    }
-
     /// His hands are up (squared up, a punch just thrown, somebody coming for him): then C is the
     /// fight's slip, not a crouch.
     pub(crate) fn hands_up(&self, sim: &Sim) -> bool {
@@ -559,15 +555,15 @@ impl Stealth {
         use crate::boxing::Style;
         let (x, z) = docks::world(lx, lz);
         let style = [Style::BigLad, Style::Brawler, Style::Boxer, Style::Brawler][self.guards.len() % 4];
-        let i = sim.spawn_human(HKind::Ped, x, z);
-        let h = &mut sim.humans[i];
-        h.look = style.spec().look.taller(h.id % 7);
-        h.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
-        h.node = None;
-        h.heading = heading;
-        h.posted = true;
-        let id = h.id;
-        self.guards.push(Guard { id, round, leg: 0, wait: 1.0, post: (x, z, heading), state: Aware::Unaware, sus: 0.0, last: (x, z), cause: "", path: vec![], path_t: 0.0, unseen: 99.0, look: 0.0, rate: 0.0, sees: false, seen_alert: 0.0, style });
+        let man = sim.bring_person(HKind::Ped, x, z);
+        if let Some(h) = sim.mine(man) {
+            h.look = style.spec().look.taller(h.id % 7);
+            h.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
+            h.node = None;
+            h.heading = heading;
+            h.posted = true;
+        }
+        self.guards.push(Guard { man, round, leg: 0, wait: 1.0, post: (x, z, heading), state: Aware::Unaware, sus: 0.0, last: (x, z), cause: "", path: vec![], path_t: 0.0, unseen: 99.0, look: 0.0, rate: 0.0, sees: false, seen_alert: 0.0, style });
         self.guards.len() - 1
     }
 
@@ -589,13 +585,8 @@ impl Stealth {
     /// Takes the guards away and forgets everything. Its own guards only: somebody posted by
     /// another (`Human::posted`: the building site's watchman) is not the warehouse's to take.
     pub(crate) fn clear(&mut self, sim: &mut Sim) {
-        let ids: Vec<u32> = self.guards.iter().map(|g| g.id).collect();
-        for h in sim.humans.iter_mut() {
-            if ids.contains(&h.id) {
-                h.remove = true;
-            }
-        }
-        sim.humans.retain(|h| !h.remove);
+        let men: Vec<Mine<Human>> = self.guards.iter().map(|g| g.man).collect();
+        sim.send_off_now(&men);
         let van = self.van;
         *self = Stealth { van, ..Default::default() };
         crate::fight::mine(sim).lock = false;
@@ -613,39 +604,23 @@ impl Stealth {
         if !have_van {
             let (lx, lz, h) = docks::VAN;
             let (x, z) = docks::world(lx, lz);
-            let id = sim.spawn_car(CarKind::Van, x, z, h, 0xe8e6e0);
-            if let Some(c) = sim.cars.iter_mut().find(|c| c.id == id) {
-                c.pristine = true;
-                c.hb = true;
-            }
-            self.van = Some(id);
+            // (as `spawn_car` leaves it: pristine, its brake on)
+            self.van = Some(sim.spawn_car(CarKind::Van, x, z, h, 0xe8e6e0));
         }
         sim.mend();
         crate::fight::mine(sim).fists = true;
         crate::fight::mine(sim).has_gun = false;
-        sim.player.ammo = [0; 4];
+        sim.disarm();
     }
 
     /// Back in the store room (the start, or beaten and dragged back), the door locked.
     fn back_in_store(&mut self, sim: &mut Sim) {
         let (lx, lz, h) = docks::CAPTIVE;
         let (x, z) = docks::world(lx, lz);
-        if let Some(i) = sim.player_car() {
-            sim.cars[i].driver = Driver::None;
-        }
-        sim.player.car = None;
-        sim.player.rag = None;
-        sim.player.board = None;
-        sim.player.x = x;
-        sim.player.z = z;
-        sim.player.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
-        sim.player.heading = h;
-        sim.cam.yaw = h;
-        sim.player.moves.crouch = false;
+        sim.crouch(false);
         crate::fight::mine(sim).lock = false;
         self.put_back();
-        sim.world.ensure(x, z, 10_000);
-        sim.absorb_fresh_cells();
+        sim.stand_him(x, z, h);
     }
 
     /// F: the things of the warehouse he can use (the door, the kennel, the heap, the rack, the
@@ -761,7 +736,7 @@ impl Stealth {
         let (dx, dz) = (sim.cam.yaw.sin(), sim.cam.yaw.cos());
         let (x, z) = first_hit(&sim.world, (px + dx * 0.6, pz + dz * 0.6), (px + dx * 14.0, pz + dz * 14.0));
         self.noise(NoiseKind::Throw, x, z);
-        sim.player.heading = dx.atan2(dz);
+        sim.face_him(dx.atan2(dz));
         sim.show(Fx::Sound { name: "clank", vol: 0.7 });
         sim.show(Fx::Spark { p: v3(x, ground_y(x, z) + 0.1, z) });
     }
@@ -771,13 +746,15 @@ impl Stealth {
         // C crouches (when his hands are down), Shift or a jump stands him up
         {
             let up = self.hands_up(sim);
-            let m = &mut sim.player.moves;
-            if inp.slip && !up && sim.player.car.is_none() {
-                m.crouch = !m.crouch;
+            let him = sim.him();
+            let mut crouch = him.crouch;
+            if inp.slip && !up && him.car.is_none() {
+                crouch = !crouch;
             }
-            if inp.jump || inp.sprint && inp.fwd > 0.0 || sim.player.car.is_some() || m.swim {
-                m.crouch = false;
+            if inp.jump || inp.sprint && inp.fwd > 0.0 || him.car.is_some() || him.swim {
+                crouch = false;
             }
+            sim.crouch(crouch);
         }
         if inp.throw {
             self.throw(sim);
@@ -857,7 +834,7 @@ impl Stealth {
                 }
             }
         }
-        if sim.player.moves.swim {
+        if sim.him().swim {
             self.swum = true;
         }
         // beaten by them: dragged back to the store room
@@ -865,9 +842,8 @@ impl Stealth {
             let beaten = sim.him().down && self.guards.iter().any(|g| g.state == Aware::Fighting);
             if self.dragged_back(beaten, dt) {
                 for g in self.guards.clone() {
-                    if let Some(i) = self.guard_index(sim, g.id) {
-                        let man = sim.humans[i].id;
-                        crate::fight::mine(sim).set_fighter(man, None);
+                    if sim.person(g.man.id()).is_some() {
+                        crate::fight::mine(sim).set_fighter(g.man.id(), None);
                     }
                 }
                 crate::fight::mine(sim).lock = false;
@@ -878,19 +854,17 @@ impl Stealth {
     }
 
     fn player_noise(&mut self, sim: &mut Sim, dt: f32) {
-        let p = &sim.player;
+        let p = sim.him();
         let (px, pz) = (p.x, p.z);
-        if let Some(i) = sim.player_car() {
-            let c = &sim.cars[i];
+        if let Some(c) = sim.his_car() {
             if c.throttle.abs() > 0.1 || c.speed() > 2.0 {
                 self.engine(px, pz, dt);
             }
             return;
         }
-        let m = &p.moves;
-        let air = m.state == crate::sim::moves::Move::Air;
-        let impact = m.impact;
-        let kind = if m.crouch || m.swim || p.speed < 0.5 {
+        let air = p.air;
+        let impact = p.impact;
+        let kind = if p.crouch || p.swim || p.speed < 0.5 {
             None
         } else if p.speed > crate::sim::moves::WALK + 0.8 {
             Some(NoiseKind::Run)
@@ -924,7 +898,7 @@ impl Stealth {
             } else {
                 let dp = (px - d.x).hypot(pz - d.z);
                 // a dog smells him close by whatever the light, and goes for him barking
-                d.on = !in_car && !sim.player.moves.swim && (dp < 7.0 || d.on && dp < 16.0);
+                d.on = !in_car && !sim.him().swim && (dp < 7.0 || d.on && dp < 16.0);
                 if d.on {
                     (px, pz, 6.5)
                 } else {
@@ -981,9 +955,9 @@ impl Stealth {
     }
 
     fn update_guards(&mut self, sim: &mut Sim, dt: f32, light: f32) {
-        let p = &sim.player;
+        let p = sim.him();
         let (px, pz) = (p.x, p.z);
-        let crouch = p.moves.crouch;
+        let crouch = p.crouch;
         let fast = p.speed > crate::sim::moves::WALK + 0.8;
         let in_car = p.car.is_some();
         let hidden_car = in_car;
@@ -1000,13 +974,13 @@ impl Stealth {
         let mut gone = vec![];
         for gi in 0..self.guards.len() {
             let mut g = self.guards[gi].clone();
-            let Some(hi) = self.guard_index(sim, g.id) else {
+            let Some(h) = sim.person(g.man.id()) else {
                 gone.push(gi);
                 continue;
             };
+            let (gx, gz, gh, gy) = (h.x, h.z, h.heading, h.y);
             // in a fight, or on the floor
             {
-                let h = &sim.humans[hi];
                 if h.dead || crate::fight::of(sim).fighter(h.id).is_some_and(|f| f.out) {
                     g.state = Aware::Down;
                 } else if crate::fight::of(sim).fighter(h.id).is_some_and(|f| f.hostile && !f.leave) {
@@ -1023,10 +997,6 @@ impl Stealth {
                 self.guards[gi] = g;
                 continue;
             }
-            let (gx, gz, gh, gy) = {
-                let h = &sim.humans[hi];
-                (h.x, h.z, h.heading, h.y)
-            };
             self.guard_hears(sim, &mut g, (gx, gy, gz), &noises, &mut heard_any);
             // what he sees
             let d = (px - gx).hypot(pz - gz);
@@ -1075,9 +1045,8 @@ impl Stealth {
                 vx = 0.0;
                 vz = 0.0;
             }
-            {
-                let h = &mut sim.humans[hi];
-                Sim::move_human(&sim.world, h, vx, vz, dt);
+            if let Some((h, town)) = sim.mine_in_town(g.man) {
+                Sim::move_human(town, h, vx, vz, dt);
                 if locked {
                     let r = docks::store_door();
                     push_out(&mut h.x, &mut h.z, r, 0.35);
@@ -1088,8 +1057,8 @@ impl Stealth {
                 h.panic = 0.0;
             }
             // caught: an alert guard who reaches him when he is on foot
-            if g.state == Aware::Alert && !in_car && d < 1.7 && !sim.him().down && !sim.player.moves.swim {
-                catch.push(g.id);
+            if g.state == Aware::Alert && !in_car && d < 1.7 && !sim.him().down && !sim.him().swim {
+                catch.push(g.man.id());
             }
             self.guards[gi] = g;
         }
@@ -1114,7 +1083,7 @@ impl Stealth {
         // caught with nothing in his hands: it is a fight with whoever has him
         if !catch.is_empty() && crate::fight::of(sim).fists {
             for id in catch {
-                if let Some(g) = self.guards.iter_mut().find(|g| g.id == id) {
+                if let Some(g) = self.guards.iter_mut().find(|g| g.man.id() == id) {
                     g.state = Aware::Fighting;
                     let style = g.style;
                     crate::fight::with(sim, |b, s| b.make_hostile(s, id, style, "Mallone's lad"));
@@ -1180,7 +1149,7 @@ impl Stealth {
             Aware::Investigating => (Some(g.last), LOOK_V),
             Aware::Searching => {
                 // round where he last had him
-                let a = (g.id as f32 * 1.7 + sim.time * 0.35).sin() * 3.0;
+                let a = (g.man.id() as f32 * 1.7 + sim.time * 0.35).sin() * 3.0;
                 (Some((g.last.0 + a.cos() * 4.0, g.last.1 + a.sin() * 4.0)), LOOK_V)
             }
             Aware::Suspicious => (None, 0.0),
@@ -1284,7 +1253,7 @@ impl Stealth {
         let mut o = String::from("{\"g\":[");
         let mut first = true;
         for g in &self.guards {
-            let Some(h) = sim.people().iter().find(|h| h.id == g.id) else { continue };
+            let Some(h) = sim.person(g.man.id()) else { continue };
             let d = (h.x - px).hypot(h.z - pz);
             if d > 45.0 || matches!(g.state, Aware::Down) {
                 continue;
@@ -1297,7 +1266,7 @@ impl Stealth {
             first = false;
             o.push_str(&format!("[{:.2},{:.2},\"{}\",{:.0}]", -a, g.sus, &g.state.name()[..1], d));
         }
-        o.push_str(&format!("],\"light\":{:.2},\"crouch\":{},\"alarm\":{},\"open\":{:.2}}}", self.light, sim.player.moves.crouch, self.alarm, (self.opening / item_spec(self.item.as_deref().unwrap_or("key")).0).min(1.0)));
+        o.push_str(&format!("],\"light\":{:.2},\"crouch\":{},\"alarm\":{},\"open\":{:.2}}}", self.light, sim.him().crouch, self.alarm, (self.opening / item_spec(self.item.as_deref().unwrap_or("key")).0).min(1.0)));
         o
     }
 
@@ -1320,8 +1289,8 @@ impl Stealth {
             s.detect,
             s.seen_by,
             s.light,
-            sim.player.moves.crouch,
-            sim.player.moves.swim,
+            sim.him().crouch,
+            sim.him().swim,
             docks::room_at(px, pz).map_or("", |r| r.name()),
             docks::indoor(px, pz),
             s.locked,
@@ -1345,7 +1314,7 @@ impl Stealth {
         // the first four guards one by one: state, meter, metres to him, metres off his round's
         // next point (how far a distraction has pulled him)
         for (k, g) in s.guards.iter().take(4).enumerate() {
-            let (gx, gz) = sim.people().iter().find(|h| h.id == g.id).map_or((0.0, 0.0), |h| (h.x, h.z));
+            let (gx, gz) = sim.person(g.man.id()).map_or((0.0, 0.0), |h| (h.x, h.z));
             let (lx, lz) = docks::local(gx, gz).unwrap_or((0.0, 0.0));
             o.push_str(&format!(",\"g{k}_state\":\"{}\",\"g{k}_sus\":{:.2},\"g{k}_dist\":{:.1},\"g{k}_lx\":{:.1},\"g{k}_lz\":{:.1},\"g{k}_cause\":\"{}\"", g.state.name(), g.sus, (gx - px).hypot(gz - pz), lx, lz, g.cause));
         }
@@ -1369,19 +1338,7 @@ impl Stealth {
             "at" => {
                 let (x, z) = docks::world(num(1, 0.0), num(2, 0.0));
                 let h = num(3, sim.him().heading);
-                if let Some(i) = sim.player_car() {
-                    sim.cars[i].driver = Driver::None;
-                }
-                sim.player.car = None;
-                sim.player.rag = None;
-                sim.player.board = None;
-                sim.player.x = x;
-                sim.player.z = z;
-                sim.player.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
-                sim.player.heading = h;
-                sim.cam.yaw = h;
-                sim.world.ensure(x, z, 10_000);
-                sim.absorb_fresh_cells();
+                sim.stand_him(x, z, h);
             }
             "give" => {
                 let item = if a(1).is_empty() { "key" } else { a(1) };
@@ -1419,7 +1376,7 @@ impl Stealth {
             }
             "lighter" => self.lighter = true,
             "lights" => self.lights_off = a(1) == "off",
-            "crouch" => sim.player.moves.crouch = a(1) != "off",
+            "crouch" => sim.crouch(a(1) != "off"),
             "unlock" => self.locked = false,
             "lock" => self.locked = true,
             "alert" => {
@@ -1517,22 +1474,22 @@ mod tests {
     #[test]
     fn a_reset_takes_the_warehouses_guards_and_leaves_the_others_posted() {
         let mut s = Sim::new(5);
-        s.humans.clear();
+        s.rig().people.clear();
         let (x, z) = docks::world(-30.0, 0.0);
         let w = s.spawn_human(HKind::Ped, x, z);
-        s.humans[w].posted = true;
-        let watchman = s.humans[w].id;
+        s.rig().people[w].posted = true;
+        let watchman = s.people()[w].id;
         let g = with(&mut s, |st, s| st.post_guard(s, -19.0, -6.0, 0.0, usize::MAX));
-        let guard = of(&s).guards[g].id;
-        assert!(s.humans.iter().any(|h| h.id == guard && h.posted), "the guard is not posted");
+        let guard = of(&s).guards[g].man.id();
+        assert!(s.people().iter().any(|h| h.id == guard && h.posted), "the guard is not posted");
         with(&mut s, |st, s| st.clear(s));
         assert!(of(&s).guards.is_empty());
-        assert!(s.humans.iter().all(|h| h.id != guard), "the warehouse's guard is still about");
-        assert!(s.humans.iter().any(|h| h.id == watchman && h.posted), "the reset took somebody who was not the warehouse's");
+        assert!(s.people().iter().all(|h| h.id != guard), "the warehouse's guard is still about");
+        assert!(s.people().iter().any(|h| h.id == watchman && h.posted), "the reset took somebody who was not the warehouse's");
         // and its patrols set out again, which reset first, leave him too
         with(&mut s, |st, s| st.patrols(s));
         assert!(!of(&s).guards.is_empty());
-        assert!(s.humans.iter().any(|h| h.id == watchman && h.posted), "setting the patrols out took him");
+        assert!(s.people().iter().any(|h| h.id == watchman && h.posted), "setting the patrols out took him");
     }
 
     fn seen(dist: f32, light: f32, crouch: bool) -> Seen {
@@ -1612,9 +1569,9 @@ mod tests {
     fn sim_at_docks() -> Sim {
         let mut s = Sim::new(5);
         let (x, z) = docks::world(-10.0, -6.0);
-        s.player.x = x;
-        s.player.z = z;
-        s.player.y = ground_y(x, z);
+        s.rig().him.x = x;
+        s.rig().him.z = z;
+        s.rig().him.y = ground_y(x, z);
         s.world.ensure(x, z, 10_000);
         s.absorb_fresh_cells();
         s
@@ -1643,7 +1600,7 @@ mod tests {
         s.hour = 23.0;
         with(&mut s, |st, s| st.post_guard(s, -19.0, -11.2, std::f32::consts::FRAC_PI_2, usize::MAX));
         with(&mut s, |st, s| st.command(s, &["at", "-10", "-11.2", "-1.57"]));
-        s.player.moves.crouch = true;
+        s.rig().him.moves.crouch = true;
         run(&mut s, 2.0);
         assert!(of(&s).light < 0.35, "the north aisle is lit {}", of(&s).light);
         assert!(of(&s).guards[0].sus < 0.05, "crouched in the dark he was seen: {}", of(&s).guards[0].sus);
@@ -1661,7 +1618,7 @@ mod tests {
         run(&mut s, 0.5);
         assert_eq!(of(&s).guards[0].state, Aware::Investigating);
         run(&mut s, 5.0);
-        let h = s.humans.iter().find(|h| h.id == of(&s).guards[0].id).unwrap();
+        let h = s.people().iter().find(|h| h.id == of(&s).guards[0].man.id()).unwrap();
         assert!((h.x - x).hypot(h.z - z) < 3.0, "the guard did not go to the noise");
     }
 
@@ -1670,7 +1627,7 @@ mod tests {
         let mut s = sim_at_docks();
         with(&mut s, |st, s| st.hold_him(s));
         assert!(of(&s).locked && of(&s).captive);
-        assert_eq!(docks::room_at(s.player.x, s.player.z), Some(docks::Room::Store));
+        assert_eq!(docks::room_at(s.him().x, s.him().z), Some(docks::Room::Store));
         // the locked door holds him
         let r = docks::store_door();
         let (mut x, mut z) = ((r.0 + r.2) * 0.5, (r.1 + r.3) * 0.5);
@@ -1681,8 +1638,8 @@ mod tests {
         run(&mut s, 0.2);
         assert_eq!(of(&s).item.as_deref(), Some("key"));
         let (dx, dz) = docks::world(docks::EAST_X + 0.9, (docks::STORE_DOOR.0 + docks::STORE_DOOR.1) * 0.5);
-        s.player.x = dx;
-        s.player.z = dz;
+        s.rig().him.x = dx;
+        s.rig().him.z = dz;
         assert!(with(&mut s, |st, s| st.use_key(s)));
         run(&mut s, 2.0);
         assert!(!of(&s).locked, "the key did not open the door");

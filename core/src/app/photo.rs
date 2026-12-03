@@ -42,7 +42,7 @@ impl App {
             Photo::Off => {}
             Photo::Orbit(ang, dist, h, th) => {
                 // angle 0 looks at the player's face; 90 at their left side; 180 from behind
-                let p = &self.sim.player;
+                let p = self.sim.him();
                 // (on a bridge's deck, in a vehicle or on foot: the deck, not the ground under it;
                 // on foot where he is drawn, `render/people.rs`)
                 let y = if p.car.is_some() { p.y } else { p.y.max(footing::at(p.x, p.z, Asker::Feet, Hint::at(p.y)).y) };
@@ -51,12 +51,12 @@ impl App {
                 self.sim.cam.pos = base + Vector3::new(a.sin() * dist, h, a.cos() * dist);
             }
             Photo::Trap(ang, dist, h) => {
-                let (px, pz) = (self.sim.player.x, self.sim.player.z);
-                let near = self.sim.cars.iter().filter(|c| c.is_trap() && c.driver == Driver::Ai).min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz)));
-                if let Some(c) = near {
-                    let (a, gy) = (c.h + ang, footing::at(c.x, c.z, Asker::Walker, Hint::NONE).y);
-                    self.sim.cam.target = Vector3::new(c.x, gy + 1.1, c.z);
-                    self.sim.cam.pos = Vector3::new(c.x + a.sin() * dist, gy + h, c.z + a.cos() * dist);
+                let (px, pz) = (self.sim.him().x, self.sim.him().z);
+                let near = self.sim.cars().iter().filter(|c| c.is_trap() && c.driver == Driver::Ai).min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz))).map(|c| (c.x, c.z, c.h));
+                if let Some((x, z, heading)) = near {
+                    let (a, gy) = (heading + ang, footing::at(x, z, Asker::Walker, Hint::NONE).y);
+                    self.sim.cam.target = Vector3::new(x, gy + 1.1, z);
+                    self.sim.cam.pos = Vector3::new(x + a.sin() * dist, gy + h, z + a.cos() * dist);
                 }
             }
             Photo::Sheep(id, ang, dist, h) => {
@@ -67,10 +67,10 @@ impl App {
                 }
             }
             Photo::Ped(id, ang, dist, h) => {
-                if let Some(c) = self.sim.humans.iter().find(|q| q.id == id) {
-                    let (a, gy) = (c.heading + ang, footing::at(c.x, c.z, Asker::Walker, Hint::NONE).y);
-                    self.sim.cam.target = Vector3::new(c.x, gy + 1.15, c.z);
-                    self.sim.cam.pos = Vector3::new(c.x + a.sin() * dist, gy + h, c.z + a.cos() * dist);
+                if let Some((x, z, heading)) = self.sim.person(id).map(|c| (c.x, c.z, c.heading)) {
+                    let (a, gy) = (heading + ang, footing::at(x, z, Asker::Walker, Hint::NONE).y);
+                    self.sim.cam.target = Vector3::new(x, gy + 1.15, z);
+                    self.sim.cam.pos = Vector3::new(x + a.sin() * dist, gy + h, z + a.cos() * dist);
                 }
             }
             Photo::Stray(id, ang, dist, h) => {
@@ -82,10 +82,10 @@ impl App {
                 }
             }
             Photo::Car(id, ang, dist, h) => {
-                if let Some(c) = self.sim.cars.iter().find(|c| c.id == id) {
-                    let (a, gy) = (c.h + ang, footing::at(c.x, c.z, Asker::Walker, Hint::NONE).y);
-                    self.sim.cam.target = Vector3::new(c.x, gy + 1.0, c.z);
-                    self.sim.cam.pos = Vector3::new(c.x + a.sin() * dist, gy + h, c.z + a.cos() * dist);
+                if let Some((x, z, heading)) = self.sim.car(id).map(|c| (c.x, c.z, c.h)) {
+                    let (a, gy) = (heading + ang, footing::at(x, z, Asker::Walker, Hint::NONE).y);
+                    self.sim.cam.target = Vector3::new(x, gy + 1.0, z);
+                    self.sim.cam.pos = Vector3::new(x + a.sin() * dist, gy + h, z + a.cos() * dist);
                 }
             }
             Photo::Bus(ang, dist, h) => {
@@ -109,7 +109,7 @@ impl App {
                 }
             }
             Photo::Aerial(h, back, bearing) => {
-                let p = &self.sim.player;
+                let p = self.sim.him();
                 let gy = footing::at(p.x, p.z, Asker::Walker, Hint::NONE).y;
                 // bearing 0 looks north (-z), 90 east
                 let b = bearing.to_radians();

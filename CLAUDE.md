@@ -75,6 +75,12 @@ Working in parallel (several agents' branches are merged the same day; these kee
   the scene's terms and in the group it belongs to; one that needs to know something new, a
   question in `Known`'s group for it. A feature asks the same questions where one answers it,
   and asks for what is seen and heard with `Sim::show`.
+- The simulation's people, vehicles and the player are nobody's fields outside `core/src/sim/`:
+  read by a question of `sim::Known` (`him()` is a copy: assigning to it changes nothing), change
+  by a verb of the simulation in the caller's terms (`sim/verbs.rs`, or beside the mechanics it
+  works) or a `Cue`, own what you bring in by `sim::Mine<T>` (`bring_person`, `bring_car`, `mine`,
+  `send_off`; `take_on` is not a lock, so it is the word to look for in review), and only harness
+  commands, dev tools and tests go by `Sim::rig()`. `tools/maint/direct.py` holds the count.
 - A feature is a file of its own and one line in each list it joins (`app::features::all`, `app::systems`' `STEPS`,
   `render::POSING`, `places::KINDS`): a line an entry, at the end where the order is behaviour;
   `mod` lines in alphabetical order; a new task a new file in its `harness/tasks/` folder.

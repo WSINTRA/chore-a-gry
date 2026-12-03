@@ -127,7 +127,7 @@ mod tests {
         s.stand(x + h.sin() * 30.0, z + h.cos() * 30.0, 0.0);
         y.tick(&mut s, &d);
         let id = y.who.expect("he is there").id();
-        let m = s.humans.iter().find(|m| m.id == id).unwrap();
+        let m = s.people().iter().find(|m| m.id == id).unwrap();
         assert!(m.actor && m.look == Look::Cast(CastId::Yardman));
         assert!(!s.world.inside_solid(x, z, 0.2), "he stands in a wall");
         let road = crate::roads::net().nearest(x, z, 40.0).expect("a road by the yard");

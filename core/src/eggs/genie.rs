@@ -190,7 +190,7 @@ mod tests {
         assert!(!s.world.inside_solid(x, z, 0.05), "the bag is inside something");
         // against a wall
         assert!((0..32).map(|k| (k as f32 * 0.19635).sin_cos()).map(|(sn, cs)| (x + sn * 0.8, z + cs * 0.8)).any(|(qx, qz)| s.world.inside_solid(qx, qz, 0.0)), "the bag lies out in the open");
-        assert!((s.player.x - x).hypot(s.player.z - z) < REACH);
+        assert!((s.him().x - x).hypot(s.him().z - z) < REACH);
     }
 
     /// Taken, he is the Genie; flogged he is Ladjo again at once, and nicked likewise; the bag
@@ -205,17 +205,17 @@ mod tests {
             at_bag(&mut g, &mut s);
             assert!(g.offered(&s) && g.bag_there());
             g.begin(&mut s);
-            assert!(g.on && s.player.look == Some(CastId::Genie) && !g.bag_there() && !g.offered(&s));
+            assert!(g.on && s.him().look == Some(CastId::Genie) && !g.bag_there() && !g.offered(&s));
             g.tick(&mut s);
             assert!(g.on);
             s.end_run(busted);
-            assert!(s.player.dead);
+            assert!(s.him().dead);
             g.tick(&mut s);
-            assert!(!g.on && s.player.look.is_none(), "Ladjo again (busted: {busted})");
+            assert!(!g.on && s.him().look.is_none(), "Ladjo again (busted: {busted})");
             // not to be had again until he has been away
             assert!(!g.bag_there());
-            s.player.dead = false;
-            s.player.x += 2.0 * BACK;
+            s.rig().him.dead = false;
+            s.rig().him.x += 2.0 * BACK;
             g.tick(&mut s);
             assert!(g.bag_there());
         }
@@ -227,8 +227,8 @@ mod tests {
     fn walked(genie: bool) -> (usize, usize, Vec<&'static str>) {
         let mut s = Sim::new(5);
         let mut g = Genie::default();
-        s.cars.clear();
-        s.humans.clear();
+        s.rig().vehicles.clear();
+        s.rig().people.clear();
         s.spawn_t = 1.0e9;
         s.dispatch_t = 1.0e9;
         let open = crate::roads::named::find("The Green").expect("no Green");
@@ -241,7 +241,7 @@ mod tests {
         let (mut made, mut heard, mut others) = (0, 0, vec![]);
         for k in 0..360 {
             s.step(&crate::sim::Input { fwd: 1.0, sprint: k >= 180, ..Default::default() }, 1.0 / 60.0);
-            s.humans.clear();
+            s.rig().people.clear();
             made += s.shown().iter().filter(|f| step(f)).count();
             g.tick(&mut s);
             heard += s.shown().iter().filter(|f| step(f)).count();
@@ -271,14 +271,14 @@ mod tests {
     fn seated(kind: crate::sim::CarKind, genie: bool) -> (Sim, Genie) {
         let mut s = Sim::new(5);
         let mut g = Genie::default();
-        s.cars.clear();
-        s.humans.clear();
+        s.rig().vehicles.clear();
+        s.rig().people.clear();
         s.spawn_t = 1.0e9;
         s.dispatch_t = 1.0e9;
         if genie {
             g.begin(&mut s);
         }
-        let id = s.spawn_car(kind, s.player.x, s.player.z, 0.0, 0xffffff);
+        let id = s.spawn_car(kind, s.him().x, s.him().z, 0.0, 0xffffff);
         let i = s.car_index(id).unwrap();
         s.seat_player(i);
         (s, g)
@@ -301,9 +301,9 @@ mod tests {
             s.asked.unhurt = true;
             for k in 0..1800 {
                 s.step(&crate::sim::Input::default(), 1.0 / 60.0);
-                s.humans.clear();
+                s.rig().people.clear();
                 g.tick(&mut s);
-                assert!(g.on && s.player.car.is_some(), "{kind:?}: out of the seat at frame {k}");
+                assert!(g.on && s.him().car.is_some(), "{kind:?}: out of the seat at frame {k}");
                 assert_eq!(s.heat.level, TOP_HEAT, "{kind:?}: frame {k}");
             }
             // let go by something else: back at the top the next frame
@@ -311,7 +311,7 @@ mod tests {
             g.tick(&mut s);
             assert_eq!(s.heat.level, TOP_HEAT, "{kind:?}: after being let go");
             // out of the seat the rule no longer holds it up
-            s.player.car = None;
+            s.rig().him.car = None;
             s.heat = Default::default();
             g.tick(&mut s);
             assert_eq!(s.heat.level, 0, "{kind:?}: on foot");
@@ -327,7 +327,7 @@ mod tests {
             let (mut s, mut g) = seated(kind, false);
             for _ in 0..120 {
                 s.step(&crate::sim::Input::default(), 1.0 / 60.0);
-                s.humans.clear();
+                s.rig().people.clear();
                 g.tick(&mut s);
             }
             assert!(!g.on && s.heat.level == 0, "{kind:?}: heat {} for Ladjo", s.heat.level);
@@ -350,14 +350,14 @@ mod tests {
         use crate::sim::{CarKind, Driver};
         let mut s = Sim::new(5);
         let mut g = Genie::default();
-        s.cars.clear();
-        s.humans.clear();
+        s.rig().vehicles.clear();
+        s.rig().people.clear();
         s.spawn_t = 1.0e9;
         s.dispatch_t = 1.0e9;
         g.begin(&mut s);
-        let id = s.spawn_car(CarKind::Trap, s.player.x, s.player.z, 0.0, 0);
+        let id = s.spawn_car(CarKind::Trap, s.him().x, s.him().z, 0.0, 0);
         let i = s.car_index(id).unwrap();
-        s.cars[i].driver = Driver::Ai;
+        s.rig().vehicles[i].driver = Driver::Ai;
         crate::ride::up(&mut s, i);
         assert_eq!(s.mount(), crate::sim::Mount::Riding(id));
         for _ in 0..60 {
@@ -387,6 +387,6 @@ mod tests {
         assert!(!g.refuses(&mut s));
         s.asked.shield = true;
         g.tick(&mut s);
-        assert!(!g.on && s.player.look.is_none());
+        assert!(!g.on && s.him().look.is_none());
     }
 }

@@ -5,7 +5,7 @@
 use super::{line, shortest, ways};
 use crate::footing::{self, Asker, Hint, Level};
 use crate::roads::{self, dist, sub, P};
-use crate::sim::{horse_gait, CarKind, Driver, Input, Sim};
+use crate::sim::{horse_gait, CarKind, Driver, Input, Known, Sim};
 
 /// What a drive met on its way.
 #[derive(Default, Debug)]
@@ -32,19 +32,19 @@ pub(super) fn drive(pts: &[P], push: bool, quiet: bool, limit: f32) -> Ride {
     let mut s = Sim::new(11);
     let p0 = pts[0];
     let aim = sub(pts[2], p0);
-    (s.player.x, s.player.z) = (p0[0], p0[1]);
+    (s.rig().him.x, s.rig().him.z) = (p0[0], p0[1]);
     s.world.ensure(p0[0], p0[1], 10_000);
     s.absorb_fresh_cells();
-    s.cars.clear();
-    s.humans.clear();
+    s.rig().vehicles.clear();
+    s.rig().people.clear();
     s.spawn_t = 1.0e9;
     s.dispatch_t = 1.0e9;
     let id = s.spawn_car(CarKind::Trap, p0[0], p0[1], aim[0].atan2(aim[1]), 0);
-    let c = s.cars.iter_mut().find(|c| c.id == id).unwrap();
+    let c = s.rig().vehicles.iter_mut().find(|c| c.id == id).unwrap();
     c.driver = Driver::Player;
     c.upper = footing::at(p0[0], p0[1], Asker::Wheel, Hint::on(Level::Upper)).level == Level::Upper;
     let hp0 = c.hp;
-    s.player.car = Some(id);
+    s.rig().him.car = Some(id);
     let cum = roads::cumlen(pts);
     let total = *cum.last().unwrap();
     let (mut k, mut slow_t, mut next_mark) = (0usize, 0.0f32, 0.0f32);
@@ -53,7 +53,7 @@ pub(super) fn drive(pts: &[P], push: bool, quiet: bool, limit: f32) -> Ride {
     let dt = 1.0 / 60.0;
     let name_at = |x: f32, z: f32| roads::net().nearest(x, z, 30.0).map(|h| roads::net().name(h.edge).to_string()).unwrap_or_default();
     while r.secs < limit {
-        let Some(c) = s.cars.iter().find(|c| c.id == id) else {
+        let Some(c) = s.cars().iter().find(|c| c.id == id) else {
             r.events.push("the trap is gone".into());
             break;
         };
@@ -120,15 +120,15 @@ pub(super) fn drive(pts: &[P], push: bool, quiet: bool, limit: f32) -> Ride {
             r.canter += dt;
         }
         if quiet {
-            s.cars.retain(|c| c.id == id);
-            s.humans.clear();
+            s.rig().vehicles.retain(|c| c.id == id);
+            s.rig().people.clear();
         }
         let inp = Input { fwd: 1.0, strafe: -(err * 2.2).clamp(-1.0, 1.0), sprint: push && bend < 0.6 && err.abs() < 0.5, ..Default::default() };
         s.step(&inp, dt);
         r.secs += dt;
         r.metres = here;
     }
-    r.hurt = hp0 - s.cars.iter().find(|c| c.id == id).map_or(0.0, |c| c.hp);
+    r.hurt = hp0 - s.cars().iter().find(|c| c.id == id).map_or(0.0, |c| c.hp);
     r
 }
 

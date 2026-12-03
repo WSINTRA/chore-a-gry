@@ -72,7 +72,7 @@ pub(super) fn begin(sim: &mut Sim, job: &mut Job) {
         let h = job.stages.get(2).and_then(|s| s.targets.first()).map_or(0.0, |t| (t.x - load[0]).atan2(t.z - load[1]));
         crate::sim::dumper::park(sim, load[0], load[1], h)
     });
-    if let Some(c) = sim.car_mut(id) {
+    if let Some(c) = super::run::ours(sim, id) {
         c.job = true;
         c.pristine = false;
     }
@@ -119,14 +119,14 @@ mod tests {
         s.hour = 10.0;
         s.spawn_t = 1.0e9;
         s.stand(b.stand().0, b.stand().1, 0.0);
-        s.cars.clear();
-        s.humans.clear();
+        s.rig().vehicles.clear();
+        s.rig().people.clear();
         assert!(with(&mut s, |j, s| j.job_start(s, JobKind::Labour, 1, Some((b.x, b.z)))));
         let id = on(&s).unwrap().car.expect("a dumper for the job");
         let i = s.car_index(id).unwrap();
-        assert_eq!(s.cars[i].kind, CarKind::Dumper);
+        assert_eq!(s.cars()[i].kind, CarKind::Dumper);
         s.seat_player(i);
-        s.player.car = Some(id);
+        s.rig().him.car = Some(id);
         run(&mut s, 0.3);
         assert_eq!(on(&s).unwrap().stage, 1, "up on the dumper");
         (s, id)
@@ -137,7 +137,8 @@ mod tests {
         let before = on(s).map(|j| (j.stage, j.cur().map_or(0, |st| st.targets.iter().filter(|t| !t.done).count())));
         with(s, |j, s| j.job_goto(s));
         let i = s.car_index(id).unwrap();
-        (s.cars[i].vx, s.cars[i].vz, s.cars[i].hb) = (0.0, 0.0, true);
+        let c = &mut s.rig().vehicles[i];
+        (c.vx, c.vz, c.hb) = (0.0, 0.0, true);
         for _ in 0..40 {
             run(s, 0.2);
             let now = on(s).map(|j| (j.stage, j.cur().map_or(0, |st| st.targets.iter().filter(|t| !t.done).count())));
@@ -180,7 +181,7 @@ mod tests {
     #[test]
     fn a_days_labouring_is_done_by_dumper_and_paid() {
         let (mut s, id) = on_the_job();
-        let cash = s.player.cash;
+        let cash = s.him().cash;
         pull_up(&mut s, id);
         assert_eq!(on(&s).unwrap().stage, 2, "loaded");
         for left in [2, 1] {
@@ -190,8 +191,8 @@ mod tests {
         }
         pull_up(&mut s, id);
         assert_eq!(of(&s).last, "done:labour");
-        assert!(s.player.cash > cash + 20, "paid {}", s.player.cash - cash);
-        assert!(!s.cars[s.car_index(id).unwrap()].job);
+        assert!(s.him().cash > cash + 20, "paid {}", s.him().cash - cash);
+        assert!(!s.cars()[s.car_index(id).unwrap()].job);
     }
 
     /// The skip tipped with the load aboard loses the job; before it is loaded the lever is
@@ -201,13 +202,13 @@ mod tests {
         let (mut s, id) = on_the_job();
         assert!(crate::plant::tip_lever(&mut s));
         let i = s.car_index(id).unwrap();
-        s.cars[i].tip = 1.0;
+        s.rig().vehicles[i].tip = 1.0;
         run(&mut s, 0.3);
         assert!(of(&s).active.is_some(), "lost with nothing in the skip");
-        s.cars[i].trim &= !dumper::TIPPED;
-        s.cars[i].tip = 0.0;
+        s.rig().vehicles[i].trim &= !dumper::TIPPED;
+        s.rig().vehicles[i].tip = 0.0;
         pull_up(&mut s, id);
-        s.cars[i].tip = 0.6;
+        s.rig().vehicles[i].tip = 0.6;
         run(&mut s, 0.2);
         assert_eq!(of(&s).last, "failed:labour");
     }
@@ -218,9 +219,9 @@ mod tests {
         let (mut s, id) = on_the_job();
         pull_up(&mut s, id);
         let i = s.car_index(id).unwrap();
-        s.cars[i].driver = Driver::None;
-        s.player.car = None;
-        s.cars[i].wreck = true;
+        s.rig().vehicles[i].driver = Driver::None;
+        s.rig().him.car = None;
+        s.rig().vehicles[i].wreck = true;
         run(&mut s, 0.2);
         let j = on(&s).expect("the job was lost with the dumper");
         assert!(j.car.is_none() && j.stages[2].targets.iter().all(|t| t.mode == Mode::Foot));

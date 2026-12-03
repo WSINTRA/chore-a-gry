@@ -83,6 +83,7 @@ impl Feature for Dev {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sim::Known;
 
     /// Runs a `dev` command as the shell does.
     fn cmd(d: &mut Dev, s: &mut Sim, line: &str) {
@@ -100,18 +101,18 @@ mod tests {
         cmd(&mut d, &mut s, "dev god 1");
         s.hurt_player(500.0);
         s.end_run(false);
-        assert!(!s.player.dead && s.player.hp == 100.0);
+        assert!(!s.him().dead && s.posing().him.hp == 100.0);
         cmd(&mut d, &mut s, "dev noheat 1");
         s.crime(500.0, 3);
         assert_eq!(s.heat.level, 0);
         s.end_run(true);
-        assert!(!s.player.dead, "nicked with no police");
+        assert!(!s.him().dead, "nicked with no police");
         cmd(&mut d, &mut s, "dev god 0");
         cmd(&mut d, &mut s, "dev noheat 0");
         s.crime(500.0, 3);
         assert!(s.heat.level >= 3);
         s.hurt_player(500.0);
-        assert!(s.player.dead);
+        assert!(s.him().dead);
     }
 
     /// The switches are the menu's, not the story's: a scene's director setting what it asks of

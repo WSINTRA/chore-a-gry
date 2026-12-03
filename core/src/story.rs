@@ -388,7 +388,7 @@ cut look
             d.update(&mut sim.cued(), dt);
             // a gry job: on to the trap and home
             if crate::jobs::on(&sim).is_some_and(|j| j.kind == crate::jobs::JobKind::Gry) && (t * 4.0) as i32 % 8 == 0 {
-                if sim.player.car.is_none() {
+                if sim.him().car.is_none() {
                     crate::jobs::with(&mut sim, |j, s| j.job_goto(s));
                     sim.mount_nearest();
                 } else {

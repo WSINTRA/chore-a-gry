@@ -17,7 +17,8 @@
 use crate::feature::{Cx, Feature, StoryView};
 use crate::grid::cell_of;
 use crate::math::wrap_angle;
-use crate::sim::{Car, CarKind, Driver, Fx, Known, Sim, door_local, dumper, quad, tractor, trailer};
+use crate::sim::trailer::{Tow, Towed};
+use crate::sim::{Car, CarKind, Driver, Fx, Known, Mine, Sim, door_local, dumper, quad, tractor, trailer};
 use crate::town::{FarmKit, FarmKitSpot};
 
 /// A farm's vehicles are looked to when he is this near it, metres.
@@ -78,21 +79,6 @@ struct Yard {
     slots: Vec<Slot>,
 }
 
-/// A trailer on a tractor: their numbers, and where the trailer was last put (the middle of its
-/// bed and its heading). It follows the pin from there, not from where a step of the
-/// simulation has carried it since (a vehicle with nobody in it, moved bodily with the tractor).
-/// And the tractor as the last step left it: where it stood and how it was turned (it is put
-/// back there when a wall stops the trailer), and its speed ahead (what it gains or loses of
-/// that in a step is shared with the trailer's weight).
-#[derive(Clone, Copy, PartialEq, Debug)]
-struct Tow {
-    tractor: u32,
-    trailer: u32,
-    at: (f32, f32),
-    h: f32,
-    from: (f32, f32, f32),
-    vf: f32,
-}
 
 /// The farms' vehicles and the towing (`feature::Feature`).
 #[derive(Default)]
@@ -114,11 +100,11 @@ pub(crate) struct Farmyard {
     thefts: u32,
 }
 
-/// Puts a farm vehicle down as its spot has it.
-fn put(sim: &mut Sim, s: &FarmKitSpot) -> u32 {
+/// Puts a farm vehicle down as its spot has it: the farm's own.
+fn put(sim: &mut Sim, s: &FarmKitSpot) -> Mine<Car> {
     let kind = kind_of(s.kit);
-    let id = sim.spawn_car(kind, s.x, s.z, s.h, s.color);
-    if let Some(c) = sim.car_mut(id) {
+    let it = sim.bring_car(kind, s.x, s.z, s.h, s.color);
+    if let Some(c) = sim.mine(it) {
         c.trim = match kind {
             CarKind::Tractor if s.cab => tractor::CAB,
             CarKind::Trailer => (if s.load { trailer::LOAD } else { 0 }) | (if s.stock { trailer::STOCK } else { 0 }),
@@ -127,7 +113,7 @@ fn put(sim: &mut Sim, s: &FarmKitSpot) -> u32 {
         // (nobody gets on a trailer: F passes it by)
         c.unhitched = kind == CarKind::Trailer;
     }
-    id
+    it
 }
 
 impl Farmyard {
@@ -163,9 +149,8 @@ impl Farmyard {
         let mut took: Vec<CarKind> = vec![];
         for y in self.yards.iter_mut().filter(|y| (y.x - px).hypot(y.z - pz) < NEAR) {
             for s in y.slots.iter_mut().filter(|s| !s.gone) {
-                match s.car.map(|id| sim.car_index(id)) {
-                    Some(Some(i)) => {
-                        let c = &sim.cars[i];
+                match s.car.map(|id| sim.car(id)) {
+                    Some(Some(c)) => {
                         if c.driver == Driver::Player {
                             s.gone = true;
                             took.push(c.kind);
@@ -177,7 +162,7 @@ impl Farmyard {
                     Some(None) => s.car = None,
                     None => {
                         if sim.world.cells.contains_key(&cell_of(s.spot.x, s.spot.z)) {
-                            s.car = Some(put(sim, &s.spot));
+                            s.car = Some(put(sim, &s.spot).id());
                         }
                     }
                 }
@@ -205,11 +190,8 @@ impl Farmyard {
 
     /// Hitches trailer `r` to tractor `t` (their numbers).
     fn hitch(&mut self, sim: &mut Sim, t: u32, r: u32, hour: f32) {
-        let Some((from, vf)) = sim.car_index(t).map(|i| &sim.cars[i]).map(|c| ((c.x, c.z, c.h), c.fwd())) else { return };
-        let Some(c) = sim.car_mut(r) else { return };
-        c.trim |= trailer::HITCHED;
-        c.pristine = false;
-        self.tow = Some(Tow { tractor: t, trailer: r, at: (c.x, c.z), h: c.h, from, vf });
+        let Some(w) = sim.hitch(t, r) else { return };
+        self.tow = Some(w);
         self.hold = 0.0;
         sim.show(Fx::Sound { name: "latch", vol: 0.8 });
         sim.show(Fx::Toast("TRAILER ON: HOLD THE HANDBRAKE, STOPPED, TO DROP IT".into()));
@@ -224,11 +206,7 @@ impl Farmyard {
     fn unhitch(&mut self, sim: &mut Sim) {
         if let Some(w) = self.tow.take() {
             let r = w.trailer;
-            if let Some(c) = sim.car_mut(r) {
-                c.trim &= !trailer::HITCHED;
-                c.vx = 0.0;
-                c.vz = 0.0;
-            }
+            sim.unhitch(r);
             self.dropped = Some(r);
         }
         self.hold = 0.0;
@@ -237,48 +215,17 @@ impl Farmyard {
     /// The trailer: picked up by a tractor backed onto its drawbar, following it, dropped.
     fn towing(&mut self, sim: &mut Sim, hour: f32, dt: f32) {
         if let Some(w) = self.tow {
-            let (Some(ti), Some(ri)) = (sim.car_index(w.tractor), sim.car_index(w.trailer)) else {
-                self.unhitch(sim);
-                self.dropped = None;
-                return;
-            };
-            if sim.cars[ti].wreck || sim.cars[ri].wreck {
-                return self.unhitch(sim);
-            }
-            let Some(pin) = trailer::pin_at(&sim.cars[ti]) else { return self.unhitch(sim) };
-            let (at, h) = trailer::follow(pin, sim.cars[ti].h, w.at, w.h);
-            if !self.weightless && trailer::fouls(&sim.world, at, h) && !trailer::fouls(&sim.world, w.at, w.h) {
-                // a wall in the trailer's way (and it was clear of it): it stops where it was,
-                // and the tractor with it, put back where the last step left it
-                let tc = &mut sim.cars[ti];
-                let hit = tc.speed();
-                (tc.x, tc.z, tc.h) = w.from;
-                (tc.vx, tc.vz, tc.yaw_rate) = (0.0, 0.0, 0.0);
-                let rc = &mut sim.cars[ri];
-                (rc.x, rc.z, rc.h) = (w.at.0, w.at.1, w.h);
-                (rc.vx, rc.vz) = (0.0, 0.0);
-                if hit > 1.5 {
-                    sim.show(Fx::Sound { name: "crash", vol: (hit / 12.0).min(1.0) });
+            let w = match sim.tow(w, self.weightless, dt) {
+                Towed::Gone => {
+                    self.unhitch(sim);
+                    self.dropped = None;
+                    return;
                 }
-                self.tow = Some(Tow { vf: 0.0, ..w });
-            } else {
-                // the tractor feels its weight: what it has gained or lost of its speed ahead
-                // this step is shared with the trailer (its pace flat out is its own)
-                let tc = &mut sim.cars[ti];
-                let (sh, ch) = (tc.h.sin(), tc.h.cos());
-                let now = tc.fwd();
-                let vf = w.vf + (now - w.vf) / (1.0 + if self.weightless { 0.0 } else { trailer::weight(sim.cars[ri].trim) });
-                let tc = &mut sim.cars[ti];
-                tc.vx += (vf - now) * sh;
-                tc.vz += (vf - now) * ch;
-                let (tv, from) = ((tc.vx, tc.vz), (tc.x, tc.z, tc.h));
-                let rc = &mut sim.cars[ri];
-                (rc.x, rc.z, rc.h) = (at.0, at.1, h);
-                self.tow = Some(Tow { at, h, from, vf, ..w });
-                (rc.vx, rc.vz) = tv;
-                rc.odo += tv.0 * h.sin() * dt + tv.1 * h.cos() * dt;
-            }
-            let tc = &sim.cars[ti];
+                Towed::Over => return self.unhitch(sim),
+                Towed::On(w) => w,
+            };
+            self.tow = Some(w);
+            let Some(tc) = sim.car(w.tractor) else { return };
             let (mine, hb, slow) = (tc.driver == Driver::Player, tc.hb, tc.speed() < 0.3);
             // dropped: the handbrake held at a standstill
             self.hold = if mine && hb && slow { self.hold + dt } else { 0.0 };
@@ -290,12 +237,11 @@ impl Farmyard {
             return;
         }
         // nothing on: a tractor he is driving, no faster than it backs, its pin at a trailer's ring
-        let Some(ti) = sim.player_car().filter(|i| sim.cars[*i].speed() < HITCH_PACE) else { return };
-        let tc = &sim.cars[ti];
+        let Some(tc) = sim.his_car().filter(|c| c.speed() < HITCH_PACE) else { return };
         let Some(pin) = trailer::pin_at(tc) else { return };
         let (t, th) = (tc.id, tc.h);
         let near = sim
-            .cars
+            .cars()
             .iter()
             .filter(|c| c.kind == CarKind::Trailer && !c.wreck)
             .map(|c| {
@@ -331,8 +277,7 @@ impl Farmyard {
                 let Some(kind) = kind_named(word) else { return crate::js::error("farm by: tractor, trailer, quad or pickup") };
                 self.tick(sim, hour);
                 let k = rest.first().and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
-                let Some(i) = nearest(sim, kind, k).and_then(|id| sim.car_index(id)) else { return crate::js::error(&format!("farm by: no {word} here")) };
-                let c = &sim.cars[i];
+                let Some(c) = nearest(sim, kind, k).and_then(|id| sim.car(id)) else { return crate::js::error(&format!("farm by: no {word} here")) };
                 let d = if kind == CarKind::Trailer { (1.6, trailer::ring_axle().0 - 0.6) } else { door_local(kind, 1.0) };
                 let (x, z) = c.local(d.0 + 0.5, d.1);
                 let h = (c.x - x).atan2(c.z - z);
@@ -348,21 +293,23 @@ impl Farmyard {
             ["ride", word] => {
                 let Some(kind) = kind_named(word).filter(|k| *k != CarKind::Trailer) else { return crate::js::error("farm ride: tractor, quad or pickup") };
                 sim.stand(px, pz, ph);
-                let id = put(sim, &FarmKitSpot { kit: kit_of(kind), x: px, z: pz, h: ph, color: DEMO_PAINT, cab: false, load: false, stock: false });
-                if let Some(i) = sim.car_index(id) {
-                    sim.cars[i].pristine = false;
+                let it = put(sim, &FarmKitSpot { kit: kit_of(kind), x: px, z: pz, h: ph, color: DEMO_PAINT, cab: false, load: false, stock: false });
+                if let Some(c) = sim.mine(it) {
+                    c.pristine = false;
+                }
+                if let Some(i) = sim.car_index(it.id()) {
                     sim.seat_player(i);
                     sim.cam.yaw = ph;
                 }
             }
             // `farm hitch`: the nearest trailer put on the tractor he is on, at once, in line
             ["hitch"] => {
-                let Some(ti) = sim.player_car().filter(|i| trailer::pin(sim.cars[*i].kind).is_some()) else { return crate::js::error("farm hitch: he is not on a tractor") };
+                let Some(tc) = sim.his_car().filter(|c| trailer::pin(c.kind).is_some()) else { return crate::js::error("farm hitch: he is not on a tractor") };
                 let Some(r) = nearest(sim, CarKind::Trailer, 0) else { return crate::js::error("farm hitch: no trailer here") };
-                let (t, th) = (sim.cars[ti].id, sim.cars[ti].h);
-                let pin = trailer::pin_at(&sim.cars[ti]).unwrap_or((px, pz));
+                let (t, th) = (tc.id, tc.h);
+                let pin = trailer::pin_at(tc).unwrap_or((px, pz));
                 let ring = trailer::ring_axle().0;
-                if let Some(c) = sim.car_mut(r) {
+                if let Some(c) = sim.rig().vehicles.iter_mut().find(|c| c.id == r) {
                     (c.x, c.z, c.h) = (pin.0 - ring * th.sin(), pin.1 - ring * th.cos(), th);
                 }
                 self.dropped = None;
@@ -384,7 +331,7 @@ impl Farmyard {
         let here = yard.filter(|y| y.1 < 300.0);
         let about = |kind: CarKind| sim.cars().iter().filter(|c| c.kind == kind && !c.wreck && (c.x - px).hypot(c.z - pz) < 250.0).count();
         let mine = sim.his_car().filter(|c| !word_of(c.kind).is_empty());
-        let tow = self.tow.and_then(|w| Some((&sim.cars[sim.car_index(w.tractor)?], &sim.cars[sim.car_index(w.trailer)?])));
+        let tow = self.tow.and_then(|w| Some((sim.car(w.tractor)?, sim.car(w.trailer)?)));
         // (the nearest trailer's ring from the pin of the tractor he is on)
         let gap = match (tow, mine.and_then(trailer::pin_at)) {
             (Some(_), _) => 0.0,

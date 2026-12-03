@@ -1541,15 +1541,15 @@ mod tests {
         let mut scene = Scene::new();
         let mut r = Render::new(&mut scene);
         let mut s = Sim::new(27);
-        s.player.x = 176.0;
-        s.player.z = -440.0;
+        s.rig().him.x = 176.0;
+        s.rig().him.z = -440.0;
         r.sync(&mut scene, &mut s, 1.0 / 60.0);
         assert!(r.far.sky[0].is_some() && r.far.sky[1].is_some(), "from the pier the hill's ground and rock are drawn");
         let mut scene = Scene::new();
         let mut r = Render::new(&mut scene);
         let mut s = Sim::new(27);
-        s.player.x = -1900.0;
-        s.player.z = 200.0;
+        s.rig().him.x = -1900.0;
+        s.rig().him.z = 200.0;
         r.sync(&mut scene, &mut s, 1.0 / 60.0);
         assert!(r.far.sky[0].is_none() && r.far.sky[1].is_none(), "on the hill its tiles are the square's, not drawn again");
         let n = crate::roads::net();
@@ -1572,7 +1572,7 @@ mod tests {
         let mut r = Render::new(&mut scene);
         r.hour = 22.0;
         r.show = Some((1.0, 0.7));
-        let (x, z) = (s.player.x, s.player.z);
+        let (x, z) = (s.him().x, s.him().z);
         use CarKind::*;
         for (k, kind) in [Hatch, Mini, Sedan, Sports, Jeep, Van, Police, Swat].into_iter().enumerate() {
             s.spawn_car(kind, x - 14.0 + k as f32 * 4.2, z - 9.0, 0.5, CAR_COLORS[k]);
@@ -1580,20 +1580,20 @@ mod tests {
         for k in 0..13 {
             let kind = if k < 10 { HKind::Ped } else if k < 12 { HKind::Cop } else { HKind::Swat };
             let i = s.spawn_human(kind, x - 6.0 + k as f32, z - 4.0);
-            s.humans[i].look = kind.wear(k);
+            s.rig().people[i].look = kind.wear(k);
         }
         run(&mut s, &mut scene, &mut r, 0.5);
         let n = scene.len();
-        for c in s.cars.iter_mut().filter(|c| !c.is_trap()) {
+        for c in s.rig().vehicles.iter_mut().filter(|c| !c.is_trap()) {
             c.wreck = true;
         }
         run(&mut s, &mut scene, &mut r, 0.5);
         assert!(scene.len() < n, "wrecks have no glass, lamps or lights");
         // a lift: the passenger walks over and gets in
         let id = s.spawn_car(Sedan, x + 3.0, z + 3.0, 0.0, 0xffffff);
-        let c = s.cars.iter_mut().find(|c| c.id == id).unwrap();
+        let c = s.rig().vehicles.iter_mut().find(|c| c.id == id).unwrap();
         c.driver = Driver::Player;
-        s.player.car = Some(id);
+        s.rig().him.car = Some(id);
         assert!(crate::jobs::with(&mut s, |j, s| j.job_start(s, JobKind::Lift, 3, None)));
         run(&mut s, &mut scene, &mut r, 9.0);
         assert!(crate::jobs::of(&s).rider_view(&s).is_some_and(|v| v.state == RiderState::Seated), "{:?}", crate::jobs::of(&s).rider_view(&s));

@@ -555,7 +555,7 @@ fn him(s: &mut Sim, c: HimCue) {
             s.player.z = z;
             s.player.heading = heading;
         }
-        HimCue::Face(h) => s.player.heading = h,
+        HimCue::Face(h) => s.face_him(h),
         HimCue::Stop => s.player.speed = 0.0,
         HimCue::Halt => {
             s.player.moves.vx = 0.0;
@@ -764,8 +764,8 @@ fn town(s: &mut Sim, c: TownCue) {
             hand(s, Handed::Strays { pts, r, all });
         }
         TownCue::Kerb(x, z) => s.cars.retain(|c| !(c.driver == Driver::None && c.own == 0 && !c.job && (c.x - x).abs() < 5.0 && (c.z - z).abs() < 5.0)),
-        TownCue::CarsGone(ids) => s.cars.retain(|c| !ids.contains(&c.id)),
-        TownCue::PeopleGone(ids) => s.humans.retain(|h| !ids.contains(&h.id)),
+        TownCue::CarsGone(ids) => s.clear_cars(ids),
+        TownCue::PeopleGone(ids) => s.clear_people(ids),
         TownCue::Tow => {
             let pc = s.player.car;
             let towed: Vec<u32> = s.cars.iter().filter(|c| c.burn >= 0.0 && Some(c.id) != pc && !c.job && c.own == 0).map(|c| c.id).collect();

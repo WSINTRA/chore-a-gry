@@ -33,6 +33,42 @@ impl Sim {
         self.player.z = z;
     }
 
+    /// He is turned to face a heading.
+    pub(crate) fn face_him(&mut self, h: f32) {
+        self.player.heading = h;
+    }
+
+    /// He crouches, or stands up out of it.
+    pub(crate) fn crouch(&mut self, on: bool) {
+        self.player.moves.crouch = on;
+    }
+
+    /// Whatever he had to shoot with is spent: not a round left for anything.
+    pub(crate) fn disarm(&mut self) {
+        self.player.ammo = [0; 4];
+    }
+
+    /// He is put on his feet at a point facing a heading, out of whatever he was in or on (left
+    /// with nobody at its wheel), his fall and his getting on ended, the camera looking the way
+    /// he does and the town there made (a room he is shut in; a scene's `HimCue::Teleport`
+    /// brakes what he left, stills him and turns the camera to face him).
+    pub(crate) fn stand_him(&mut self, x: f32, z: f32, h: f32) {
+        if let Some(i) = self.player_car() {
+            self.cars[i].driver = Driver::None;
+        }
+        let p = &mut self.player;
+        p.car = None;
+        p.rag = None;
+        p.board = None;
+        p.x = x;
+        p.z = z;
+        p.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
+        p.heading = h;
+        self.cam.yaw = h;
+        self.world.ensure(x, z, 10_000);
+        self.absorb_fresh_cells();
+    }
+
     /// He is sat in a vehicle that somebody else drives, where he is: nothing else of him moves.
     pub(crate) fn ride_in(&mut self, car: u32) {
         self.player.car = Some(car);
@@ -48,7 +84,37 @@ impl Sim {
         p.speed = 0.0;
     }
 
+    /// He is had out of the seat he drives from by somebody, at once: out of the vehicle as he
+    /// would get out of it, with none of the getting out.
+    pub(crate) fn haul_him_out(&mut self) {
+        self.exit_car();
+        self.player.board = None;
+    }
+
+    // ---- who is about
+    /// These people are out of the town at once.
+    pub(crate) fn clear_people(&mut self, ids: &[u32]) {
+        self.humans.retain(|h| !ids.contains(&h.id));
+    }
+
     // ---- a vehicle
+    /// These vehicles are out of the town at once, whoever is in them.
+    pub(crate) fn clear_cars(&mut self, ids: &[u32]) {
+        self.cars.retain(|c| !ids.contains(&c.id));
+    }
+
+    /// Room is made to stand something at a point: whatever stands within 5.5 m of it either
+    /// way with nobody in it is taken away at once (and any vehicle already marked to go with
+    /// it), what he owns left be or (`his_too`) not.
+    pub(crate) fn make_room(&mut self, x: f32, z: f32, his_too: bool) {
+        for c in self.cars.iter_mut() {
+            if c.driver == Driver::None && (his_too || c.own == 0) && (c.x - x).abs() < 5.5 && (c.z - z).abs() < 5.5 {
+                c.dead = true;
+            }
+        }
+        self.cars.retain(|c| !c.dead);
+    }
+
     /// A vehicle is made as good as it ever was, if still about.
     pub(crate) fn mend_car(&mut self, id: u32) {
         if let Some(c) = self.car_mut(id) {
