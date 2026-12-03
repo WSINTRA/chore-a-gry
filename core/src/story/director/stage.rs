@@ -401,57 +401,10 @@ impl Director {
             },
             Verb::Say { .. } => self.talk(sim, st, true),
             Verb::Narrate { .. } => self.talk(sim, st, false),
-            Verb::Cut { cut } => {
-                let sc = &story().scenes[self.run.as_ref().unwrap().sc];
-                match sc.cuts.iter().position(|c| &c.id == cut) {
-                    Some(ci) => {
-                        // a cut scene that walks him somewhere has him on foot: if he came on a
-                        // trap or in a motor he is stood down beside it (the cut frames it)
-                        let me = self.me();
-                        let walks = sc.cuts[ci].events.iter().any(|e| matches!(&e.ev, Ev::Move { cast, .. } if cast == me));
-                        if let Some(i) = sim.player_car().filter(|_| walks) {
-                            let c = &sim.cars[i];
-                            let d = crate::sim::door_local(c.kind, 1.0);
-                            let (mut x, mut z) = c.local(d.0 + 0.4, d.1);
-                            sim.world.collide_circle(&mut x, &mut z, 0.4);
-                            let h = c.h;
-                            teleport(sim, x, z, h);
-                        }
-                        let run = self.run.as_ref().unwrap();
-                        let start = run.actors.iter().enumerate().filter_map(|(i, a)| sim.humans.iter().find(|h| h.id == a.id).map(|h| (i, h.x, h.z, h.heading))).collect();
-                        Phase::Cut(Box::new(CutRun::new(ci, start, (sim.player.x, sim.player.z, sim.player.heading))))
-                    }
-                    None => Phase::Wait(0.0),
-                }
-            }
+            Verb::Cut { cut } => self.enter_cut(sim, cut),
             Verb::Wait { secs } => Phase::Wait(*secs),
             Verb::Escape => Phase::Escape,
-            Verb::Fight { who } => {
-                // BOXING HOOK: the scene's men are Mallone's and come at him (fight.rs runs them)
-                let mut men = vec![];
-                for (cast, style) in who {
-                    let Some(a) = self.take_actor(cast) else { continue };
-                    let name = story().cast(cast).map_or("", |k| k.name.as_str());
-                    sim.make_hostile(a.id, crate::boxing::Style::from_key(style).unwrap_or(crate::boxing::Style::Brawler), name);
-                    if let Some(f) = sim.boxing.fighter_mut(a.id) {
-                        f.story = true;
-                    }
-                    // (a story's men are not the gang's own lot: off his ground they do not walk away)
-                    if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
-                        h.actor = false;
-                        let mut perf = crate::gesture::Perform::default();
-                        perf.face = crate::face::EXPRESSIONS.iter().position(|e| *e == "angry").unwrap_or(0) as u8;
-                        sim.acting.set_perf(h.id, perf);
-                    }
-                    men.push(a);
-                }
-                sim.boxing.me.downs = 0;
-                sim.boxing.fists = true;
-                // (the scene's set piece: the fight camera looks towards its backdrop)
-                let backdrop = story().scenes[self.run.as_ref().unwrap().sc].backdrop.as_ref().map(|b| b.0.clone());
-                sim.boxing.backdrop = backdrop.and_then(|m| self.mark(&m)).map(|(x, z, _)| (x, z));
-                Phase::Fight { men, lost: 0.0 }
-            }
+            Verb::Fight { who } => self.enter_fight(sim, who),
             Verb::Bout { cast, style, mark } => match (self.mark(mark), self.take_actor(cast)) {
                 (Some((x, z, _)), Some(man)) => {
                     let name = story().cast(cast).map_or("", |k| k.name.as_str());
@@ -475,50 +428,7 @@ impl Director {
                 }
                 None => Phase::Wait(0.0),
             },
-            Verb::Passenger { vehicle, driver, mark, dialogue } => {
-                // (a townsperson, not the police, at the wheel)
-                let look = story().cast(driver).map_or(crate::look::Look::Town(5), |k| match k.look {
-                    Look::Wears(l) if !matches!(l, crate::look::Look::Bobby(_) | crate::look::Look::Armed(_)) => l,
-                    _ => crate::look::Look::Town(5),
-                });
-                match (self.mark(mark), self.vehicle(vehicle), self.take_actor(driver)) {
-                    (Some((x, z, _)), Some(vid), Some(a)) => {
-                        // she gets in at her door; he is sat beside her
-                        sim.humans.retain(|h| h.id != a.id);
-                        if let Some(i) = sim.player_car() {
-                            sim.cars[i].driver = Driver::None;
-                            sim.cars[i].hb = true;
-                        }
-                        sim.player.board = None;
-                        sim.player.rag = None;
-                        if let Some(c) = sim.cars.iter_mut().find(|c| c.id == vid) {
-                            c.driver = Driver::None;
-                            sim.player.x = c.x;
-                            sim.player.z = c.z;
-                        }
-                        sim.player.car = Some(vid);
-                        if !sim.driven_start(vid, (x, z), look) {
-                            self.errors.push(format!("passenger: no way by road to {}", mark));
-                        }
-                        let mut talk = None;
-                        if let Some(d) = dialogue {
-                            let sc = &story().scenes[self.run.as_ref().unwrap().sc];
-                            if let Some(dlg) = sc.dialogues.iter().position(|q| &q.id == d) {
-                                let mut t = Talk { dlg, item: 0, t: 0.0, dur: 0.0, line: None, choosing: None, control: false, aim: None };
-                                self.talk_next(sim, sc, &mut t, false);
-                                talk = Some(t);
-                            }
-                        }
-                        Phase::Ride { talk, driver: a, look }
-                    }
-                    (_, _, a) => {
-                        if let Some(a) = a {
-                            self.give_actor(sim, a);
-                        }
-                        Phase::Wait(0.0)
-                    }
-                }
-            }
+            Verb::Passenger { vehicle, driver, mark, dialogue } => self.enter_passenger(sim, vehicle, driver, mark, dialogue),
             Verb::Job { kind, seed } => {
                 sim.jobs.last.clear();
                 if let Some(k) = JobKind::from_key(kind) {
@@ -537,6 +447,106 @@ impl Director {
                 Phase::Follow
             }
             Verb::Goto { .. } | Verb::End => Phase::Wait(0.0),
+        }
+    }
+
+    /// Sets the cut scene `cut` going (`enter`).
+    fn enter_cut(&mut self, sim: &mut Sim, cut: &str) -> Phase {
+        let sc = &story().scenes[self.run.as_ref().unwrap().sc];
+        match sc.cuts.iter().position(|c| &c.id == cut) {
+            Some(ci) => {
+                // a cut scene that walks him somewhere has him on foot: if he came on a
+                // trap or in a motor he is stood down beside it (the cut frames it)
+                let me = self.me();
+                let walks = sc.cuts[ci].events.iter().any(|e| matches!(&e.ev, Ev::Move { cast, .. } if cast == me));
+                if let Some(i) = sim.player_car().filter(|_| walks) {
+                    let c = &sim.cars[i];
+                    let d = crate::sim::door_local(c.kind, 1.0);
+                    let (mut x, mut z) = c.local(d.0 + 0.4, d.1);
+                    sim.world.collide_circle(&mut x, &mut z, 0.4);
+                    let h = c.h;
+                    teleport(sim, x, z, h);
+                }
+                let run = self.run.as_ref().unwrap();
+                let start = run.actors.iter().enumerate().filter_map(|(i, a)| sim.humans.iter().find(|h| h.id == a.id).map(|h| (i, h.x, h.z, h.heading))).collect();
+                Phase::Cut(Box::new(CutRun::new(ci, start, (sim.player.x, sim.player.z, sim.player.heading))))
+            }
+            None => Phase::Wait(0.0),
+        }
+    }
+
+    /// Sets a fight going with the scene's men `who` (each with his style) (`enter`).
+    fn enter_fight(&mut self, sim: &mut Sim, who: &[(String, String)]) -> Phase {
+        // BOXING HOOK: the scene's men are Mallone's and come at him (fight.rs runs them)
+        let mut men = vec![];
+        for (cast, style) in who {
+            let Some(a) = self.take_actor(cast) else { continue };
+            let name = story().cast(cast).map_or("", |k| k.name.as_str());
+            sim.make_hostile(a.id, crate::boxing::Style::from_key(style).unwrap_or(crate::boxing::Style::Brawler), name);
+            if let Some(f) = sim.boxing.fighter_mut(a.id) {
+                f.story = true;
+            }
+            // (a story's men are not the gang's own lot: off his ground they do not walk away)
+            if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
+                h.actor = false;
+                let mut perf = crate::gesture::Perform::default();
+                perf.face = crate::face::EXPRESSIONS.iter().position(|e| *e == "angry").unwrap_or(0) as u8;
+                sim.acting.set_perf(h.id, perf);
+            }
+            men.push(a);
+        }
+        sim.boxing.me.downs = 0;
+        sim.boxing.fists = true;
+        // (the scene's set piece: the fight camera looks towards its backdrop)
+        let backdrop = story().scenes[self.run.as_ref().unwrap().sc].backdrop.as_ref().map(|b| b.0.clone());
+        sim.boxing.backdrop = backdrop.and_then(|m| self.mark(&m)).map(|(x, z, _)| (x, z));
+        Phase::Fight { men, lost: 0.0 }
+    }
+
+    /// Sets a ride going as a passenger in `vehicle`, driven by `driver` to `mark`, with a
+    /// `dialogue` on the way if there is one (`enter`).
+    fn enter_passenger(&mut self, sim: &mut Sim, vehicle: &str, driver: &str, mark: &str, dialogue: &Option<String>) -> Phase {
+        // (a townsperson, not the police, at the wheel)
+        let look = story().cast(driver).map_or(crate::look::Look::Town(5), |k| match k.look {
+            Look::Wears(l) if !matches!(l, crate::look::Look::Bobby(_) | crate::look::Look::Armed(_)) => l,
+            _ => crate::look::Look::Town(5),
+        });
+        match (self.mark(mark), self.vehicle(vehicle), self.take_actor(driver)) {
+            (Some((x, z, _)), Some(vid), Some(a)) => {
+                // she gets in at her door; he is sat beside her
+                sim.humans.retain(|h| h.id != a.id);
+                if let Some(i) = sim.player_car() {
+                    sim.cars[i].driver = Driver::None;
+                    sim.cars[i].hb = true;
+                }
+                sim.player.board = None;
+                sim.player.rag = None;
+                if let Some(c) = sim.cars.iter_mut().find(|c| c.id == vid) {
+                    c.driver = Driver::None;
+                    sim.player.x = c.x;
+                    sim.player.z = c.z;
+                }
+                sim.player.car = Some(vid);
+                if !sim.driven_start(vid, (x, z), look) {
+                    self.errors.push(format!("passenger: no way by road to {}", mark));
+                }
+                let mut talk = None;
+                if let Some(d) = dialogue {
+                    let sc = &story().scenes[self.run.as_ref().unwrap().sc];
+                    if let Some(dlg) = sc.dialogues.iter().position(|q| &q.id == d) {
+                        let mut t = Talk { dlg, item: 0, t: 0.0, dur: 0.0, line: None, choosing: None, control: false, aim: None };
+                        self.talk_next(sim, sc, &mut t, false);
+                        talk = Some(t);
+                    }
+                }
+                Phase::Ride { talk, driver: a, look }
+            }
+            (_, _, a) => {
+                if let Some(a) = a {
+                    self.give_actor(sim, a);
+                }
+                Phase::Wait(0.0)
+            }
         }
     }
 

@@ -427,42 +427,80 @@ fn glow_surface(color: u32, f: impl FnOnce(&mut Geo)) -> Mesh {
     g.build()
 }
 
+/// The endless ground beyond the generated cells: bare tarmac inland, sand and the North Sea.
+/// Tiled so no triangle is huge.
+fn sea_node(scene: &mut Scene, mats: &Mats) -> H {
+    let mut g = Parts::default();
+    let t = 160.0;
+    let flat = |g: &mut Geo, tm: f32, x0: f32, x1: f32, y0: f32, y1: f32, z0: f32, z1: f32| {
+        g.quad([v3(x0, y0, z1), v3(x1, y1, z1), v3(x1, y1, z0), v3(x0, y0, z0)], [(x0 / tm, z1 / tm), (x1 / tm, z1 / tm), (x1 / tm, z0 / tm), (x0 / tm, z0 / tm)]);
+    };
+    let water_m = tile_m(T_WATER).0;
+    // the tiles bring their own sands, and the harbour's water and the becks'; the sea is
+    // the rest: from the shore out, starting on each four-metre strip of the ground's lattice
+    // at the first square whose middle is past the shore, as the tiles stop theirs, so that
+    // no water lies on other water. It stays where it is: the sea is the same everywhere.
+    let lay = &crate::roads::net().layout;
+    let step = crate::roads::ground::STEP;
+    for k in -28..28 {
+        let (z0, z1) = (k as f32 * t, (k + 1) as f32 * t);
+        let strips: Vec<f32> = (0..(t / step) as usize).map(|s| ((lay.shore(z0 + (s as f32 + 0.5) * step) - step * 0.5) / step).ceil() * step).collect();
+        let xt = (strips.iter().fold(f32::MIN, |a, b| a.max(*b)) / t).ceil() * t;
+        for (s, xs) in strips.iter().enumerate() {
+            if *xs < xt {
+                let za = z0 + s as f32 * step;
+                flat(g.water(crate::gfx::WaterKind::Sea), water_m, *xs, xt, crate::roads::ground::SEA_Y, crate::roads::ground::SEA_Y, za, za + step);
+            }
+        }
+        for i in 0..((3600.0 - xt) / t).ceil() as i32 {
+            let x0 = xt + i as f32 * t;
+            flat(g.water(crate::gfx::WaterKind::Sea), water_m, x0, x0 + t, -0.5, -0.5, z0, z1);
+        }
+    }
+    let ground = parts_node(scene, &mats, g, false);
+    ground
+}
+
+/// The police helicopter, hidden: its body, and the main and tail rotors linked to it.
+fn heli_nodes(scene: &mut Scene, mats: &Mats) -> (H, H, H) {
+    let mut hp = Parts::default();
+    hp.col(0x15181d).cuboid(v3(0.0, 0.0, 0.0), v3(1.9, 1.7, 3.6));
+    hp.col(0x1b2a38).cuboid(v3(0.0, 0.1, 1.9), v3(1.7, 1.0, 1.2));
+    hp.col(0xf0f0f0).cuboid(v3(0.0, -0.2, -0.2), v3(1.92, 0.5, 2.2));
+    hp.col(0x15181d).cuboid(v3(0.0, 0.4, -3.7), v3(0.4, 0.5, 4.2));
+    hp.col(0xf0f0f0).cuboid(v3(0.0, 1.0, -5.5), v3(0.12, 1.4, 0.7));
+    hp.col(0x15181d).cuboid(v3(0.0, 1.05, 0.0), v3(0.2, 0.4, 0.2));
+    for sx in [-0.9f32, 0.9] {
+        hp.col(0x15181d).cuboid(v3(sx, -1.3, 0.2), v3(0.1, 0.1, 3.2));
+        hp.col(0x15181d).cuboid(v3(sx, -1.05, 1.0), v3(0.08, 0.5, 0.08));
+        hp.col(0x15181d).cuboid(v3(sx, -1.05, -0.6), v3(0.08, 0.5, 0.08));
+    }
+    hp.glow(0xff1a1a).cuboid(v3(-0.5, -0.92, 1.2), v3(0.3, 0.14, 0.3));
+    hp.glow(0x1a4bff).cuboid(v3(0.5, -0.92, 1.2), v3(0.3, 0.14, 0.3));
+    hp.glow(0xfff7d6).cuboid(v3(0.0, -0.8, 1.9), v3(0.5, 0.3, 0.3));
+    let heli = parts_node(scene, &mats, hp, true);
+    let mut rp = Parts::default();
+    rp.col(0x15181d).cuboid(v3(0.0, 0.0, 0.0), v3(11.0, 0.05, 0.34));
+    rp.col(0x15181d).cuboid(v3(0.0, 0.0, 0.0), v3(0.34, 0.05, 11.0));
+    let heli_rotor = parts_node(scene, &mats, rp, false);
+    scene.node(heli_rotor).set_position(v3(0.0, 1.3, 0.0));
+    scene.link(heli_rotor, heli);
+    let mut tp = Parts::default();
+    tp.col(0x15181d).cuboid(v3(0.0, 0.0, 0.0), v3(0.04, 1.8, 0.16));
+    let heli_tail = parts_node(scene, &mats, tp, false);
+    scene.node(heli_tail).set_position(v3(0.25, 0.5, -5.5));
+    scene.link(heli_tail, heli);
+    scene.node(heli).set_visibility(false);
+    (heli, heli_rotor, heli_tail)
+}
+
 impl Render {
     pub fn new(scene: &mut Scene) -> Self {
         // (a new game has the pose blending on: `blend 0` turns it off)
         blend::set_on(true);
         let mats = Mats::new();
 
-        // endless ground beyond the generated cells: bare tarmac inland, sand and the North Sea.
-        // Tiled so no triangle is huge.
-        let mut g = Parts::default();
-        let t = 160.0;
-        let flat = |g: &mut Geo, tm: f32, x0: f32, x1: f32, y0: f32, y1: f32, z0: f32, z1: f32| {
-            g.quad([v3(x0, y0, z1), v3(x1, y1, z1), v3(x1, y1, z0), v3(x0, y0, z0)], [(x0 / tm, z1 / tm), (x1 / tm, z1 / tm), (x1 / tm, z0 / tm), (x0 / tm, z0 / tm)]);
-        };
-        let water_m = tile_m(T_WATER).0;
-        // the tiles bring their own sands, and the harbour's water and the becks'; the sea is
-        // the rest: from the shore out, starting on each four-metre strip of the ground's lattice
-        // at the first square whose middle is past the shore, as the tiles stop theirs, so that
-        // no water lies on other water. It stays where it is: the sea is the same everywhere.
-        let lay = &crate::roads::net().layout;
-        let step = crate::roads::ground::STEP;
-        for k in -28..28 {
-            let (z0, z1) = (k as f32 * t, (k + 1) as f32 * t);
-            let strips: Vec<f32> = (0..(t / step) as usize).map(|s| ((lay.shore(z0 + (s as f32 + 0.5) * step) - step * 0.5) / step).ceil() * step).collect();
-            let xt = (strips.iter().fold(f32::MIN, |a, b| a.max(*b)) / t).ceil() * t;
-            for (s, xs) in strips.iter().enumerate() {
-                if *xs < xt {
-                    let za = z0 + s as f32 * step;
-                    flat(g.water(crate::gfx::WaterKind::Sea), water_m, *xs, xt, crate::roads::ground::SEA_Y, crate::roads::ground::SEA_Y, za, za + step);
-                }
-            }
-            for i in 0..((3600.0 - xt) / t).ceil() as i32 {
-                let x0 = xt + i as f32 * t;
-                flat(g.water(crate::gfx::WaterKind::Sea), water_m, x0, x0 + t, -0.5, -0.5, z0, z1);
-            }
-        }
-        let ground = parts_node(scene, &mats, g, false);
+        let ground = sea_node(scene, &mats);
 
         let harness_surf = harness_surfs(&mats);
         let line_surf = {
@@ -497,35 +535,7 @@ impl Render {
             g.build()
         };
 
-        // helicopter
-        let mut hp = Parts::default();
-        hp.col(0x15181d).cuboid(v3(0.0, 0.0, 0.0), v3(1.9, 1.7, 3.6));
-        hp.col(0x1b2a38).cuboid(v3(0.0, 0.1, 1.9), v3(1.7, 1.0, 1.2));
-        hp.col(0xf0f0f0).cuboid(v3(0.0, -0.2, -0.2), v3(1.92, 0.5, 2.2));
-        hp.col(0x15181d).cuboid(v3(0.0, 0.4, -3.7), v3(0.4, 0.5, 4.2));
-        hp.col(0xf0f0f0).cuboid(v3(0.0, 1.0, -5.5), v3(0.12, 1.4, 0.7));
-        hp.col(0x15181d).cuboid(v3(0.0, 1.05, 0.0), v3(0.2, 0.4, 0.2));
-        for sx in [-0.9f32, 0.9] {
-            hp.col(0x15181d).cuboid(v3(sx, -1.3, 0.2), v3(0.1, 0.1, 3.2));
-            hp.col(0x15181d).cuboid(v3(sx, -1.05, 1.0), v3(0.08, 0.5, 0.08));
-            hp.col(0x15181d).cuboid(v3(sx, -1.05, -0.6), v3(0.08, 0.5, 0.08));
-        }
-        hp.glow(0xff1a1a).cuboid(v3(-0.5, -0.92, 1.2), v3(0.3, 0.14, 0.3));
-        hp.glow(0x1a4bff).cuboid(v3(0.5, -0.92, 1.2), v3(0.3, 0.14, 0.3));
-        hp.glow(0xfff7d6).cuboid(v3(0.0, -0.8, 1.9), v3(0.5, 0.3, 0.3));
-        let heli = parts_node(scene, &mats, hp, true);
-        let mut rp = Parts::default();
-        rp.col(0x15181d).cuboid(v3(0.0, 0.0, 0.0), v3(11.0, 0.05, 0.34));
-        rp.col(0x15181d).cuboid(v3(0.0, 0.0, 0.0), v3(0.34, 0.05, 11.0));
-        let heli_rotor = parts_node(scene, &mats, rp, false);
-        scene.node(heli_rotor).set_position(v3(0.0, 1.3, 0.0));
-        scene.link(heli_rotor, heli);
-        let mut tp = Parts::default();
-        tp.col(0x15181d).cuboid(v3(0.0, 0.0, 0.0), v3(0.04, 1.8, 0.16));
-        let heli_tail = parts_node(scene, &mats, tp, false);
-        scene.node(heli_tail).set_position(v3(0.25, 0.5, -5.5));
-        scene.link(heli_tail, heli);
-        scene.node(heli).set_visibility(false);
+        let (heli, heli_rotor, heli_tail) = heli_nodes(scene, &mats);
 
         let pick_surf = [
             glow_surface(0xff4d6d, |g| diamond(g, 0.6)),

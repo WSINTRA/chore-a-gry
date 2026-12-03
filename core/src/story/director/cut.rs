@@ -118,60 +118,7 @@ impl Director {
             c.fx_done = c.fx_done.max(c.next);
             match &e.ev {
                 Ev::Shot(s) => c.shot = Some((e.t, s.clone())),
-                Ev::Move { cast, mark, speed } => {
-                    if let (Some((x, z, _)), Some(run)) = (self.mark(mark), self.run.as_mut()) {
-                        if *cast == run.me {
-                            run.actors.retain(|a| a.id != 0);
-                            run.actors.push(Actor { speed: *speed, ..Actor::new(cast, 0, (x, z), Face::Place) });
-                        } else if let Some(a) = run.actors.iter_mut().find(|a| &a.cast == cast) {
-                            a.to = (x, z);
-                            a.speed = *speed;
-                        }
-                    }
-                }
-                Ev::Face { cast, face } => {
-                    if let Some(run) = self.run.as_mut() {
-                        if let Some(a) = run.actors.iter_mut().find(|a| &a.cast == cast) {
-                            a.face = face.clone();
-                        } else if *cast == run.me {
-                            let (x, z) = (sim.player.x, sim.player.z);
-                            let h = face_heading(run, sim, face, (x, z), sim.player.heading);
-                            sim.player.heading = h;
-                        }
-                    }
-                }
-                Ev::Pose { cast, pose } => {
-                    if let Some(a) = self.act_mut(cast) {
-                        a.pose = *pose;
-                    }
-                }
-                Ev::Gesture { cast, gesture } => {
-                    if let Some(a) = self.act_mut(cast) {
-                        a.gesture = gesture_code(gesture);
-                        a.base = a.gesture;
-                        a.line_g = false;
-                        a.gesture_t = 0.0;
-                    }
-                }
-                Ev::Expr { cast, expr } => {
-                    if let Some(a) = self.act_mut(cast) {
-                        a.expr = expr_code(expr);
-                    }
-                }
-                Ev::Hand { cast, pose, side } => {
-                    if let (Some(a), Some(sides)) = (self.act_mut(cast), hand_sides(side)) {
-                        for k in 0..2 {
-                            if sides[k] {
-                                a.hands[k] = hand_code(pose);
-                            }
-                        }
-                    }
-                }
-                Ev::Look { cast, at } => {
-                    if let Some(a) = self.act_mut(cast) {
-                        a.look = (at != "auto").then(|| at.clone());
-                    }
-                }
+                Ev::Move { .. } | Ev::Face { .. } | Ev::Pose { .. } | Ev::Gesture { .. } | Ev::Expr { .. } | Ev::Hand { .. } | Ev::Look { .. } => self.cast_event(sim, &e.ev),
                 Ev::Line { .. } | Ev::Answer { .. } => {
                     // RECORD HOOK: an answer is the line its page's template chose
                     let key = match &e.ev {
@@ -269,6 +216,68 @@ impl Director {
             if let Some(d) = self.takes.get(&sc.take_id(key)) {
                 *until = until.max(*from + d);
             }
+        }
+    }
+
+    /// An event of a timeline that is one of the cast's doing (`cut_advance`): where he goes,
+    /// which way he faces and looks, his pose, gesture, expression and hands.
+    fn cast_event(&mut self, sim: &mut Sim, ev: &Ev) {
+        match ev {
+            Ev::Move { cast, mark, speed } => {
+                if let (Some((x, z, _)), Some(run)) = (self.mark(mark), self.run.as_mut()) {
+                    if *cast == run.me {
+                        run.actors.retain(|a| a.id != 0);
+                        run.actors.push(Actor { speed: *speed, ..Actor::new(cast, 0, (x, z), Face::Place) });
+                    } else if let Some(a) = run.actors.iter_mut().find(|a| &a.cast == cast) {
+                        a.to = (x, z);
+                        a.speed = *speed;
+                    }
+                }
+            }
+            Ev::Face { cast, face } => {
+                if let Some(run) = self.run.as_mut() {
+                    if let Some(a) = run.actors.iter_mut().find(|a| &a.cast == cast) {
+                        a.face = face.clone();
+                    } else if *cast == run.me {
+                        let (x, z) = (sim.player.x, sim.player.z);
+                        let h = face_heading(run, sim, face, (x, z), sim.player.heading);
+                        sim.player.heading = h;
+                    }
+                }
+            }
+            Ev::Pose { cast, pose } => {
+                if let Some(a) = self.act_mut(cast) {
+                    a.pose = *pose;
+                }
+            }
+            Ev::Gesture { cast, gesture } => {
+                if let Some(a) = self.act_mut(cast) {
+                    a.gesture = gesture_code(gesture);
+                    a.base = a.gesture;
+                    a.line_g = false;
+                    a.gesture_t = 0.0;
+                }
+            }
+            Ev::Expr { cast, expr } => {
+                if let Some(a) = self.act_mut(cast) {
+                    a.expr = expr_code(expr);
+                }
+            }
+            Ev::Hand { cast, pose, side } => {
+                if let (Some(a), Some(sides)) = (self.act_mut(cast), hand_sides(side)) {
+                    for k in 0..2 {
+                        if sides[k] {
+                            a.hands[k] = hand_code(pose);
+                        }
+                    }
+                }
+            }
+            Ev::Look { cast, at } => {
+                if let Some(a) = self.act_mut(cast) {
+                    a.look = (at != "auto").then(|| at.clone());
+                }
+            }
+            _ => {}
         }
     }
 

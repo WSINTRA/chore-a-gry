@@ -183,33 +183,7 @@ pub(crate) fn place_spots(kind: Kind, cx: f32, cz: f32, face: [f32; 2], key: (i3
     };
     let h = |s: u32| hash(ci, cj, 800 + s);
     match Some(kind) {
-        Some(Kind::Market) => {
-            for r in 0..3 {
-                for k in 0..6 {
-                    if !market_stall(ci, cj, r, k) {
-                        continue;
-                    }
-                    let (x, z) = (-25.0 + k as f32 * 10.0, -22.0 + r as f32 * 13.0);
-                    let n = (r * 6 + k) as u32;
-                    // the trader behind the stall, and somebody looking it over
-                    if h(n) % 4 != 0 {
-                        loc(x + 0.3, z + 1.25, o, Act::Stand, 1.0, MORNING | DAY);
-                    }
-                    if h(40 + n) % 5 < 3 {
-                        loc(x - 0.6, z - 1.9, o + PI, Act::Browse, 5.0, MORNING | DAY);
-                    }
-                    if h(80 + n) % 5 == 0 {
-                        loc(x + 0.9, z - 2.0, o + PI, Act::Stand, 1.2, DAY);
-                    }
-                }
-            }
-            for x in [-6.0f32, 6.0] {
-                loc(x, -4.6, o, Act::Sit, 0.8, LIGHT);
-            }
-            // the busker, in the open middle of the square, playing to the benches
-            loc(-1.5, -10.2, o + PI, Act::Busk, 0.6, LIGHT);
-            loc(0.0, -9.5, o + PI, Act::Stand, 1.5, EVENING | NIGHT);
-        }
+        Some(Kind::Market) => market_spots(&mut loc, &h, o, key),
         Some(Kind::BusStation) => {
             // queues at three of the stands, towards the front where the buses pull in
             for (q, x) in [-16.0f32, 0.0, 16.0].into_iter().enumerate() {
@@ -222,37 +196,7 @@ pub(crate) fn place_spots(kind: Kind, cx: f32, cz: f32, face: [f32; 2], key: (i3
             loc(8.0, 5.0, o + 1.2, Act::Stand, 1.5, MORNING | DAY);
             loc(22.0, 4.5, o, Act::Walk, 5.0, DAY | EVENING);
         }
-        Some(Kind::Pub) => {
-            // the drinkers in the beer garden (`garden.rs`, `town/pubs.rs`), afternoons and
-            // evenings, none in the morning: on the benches of the picnic tables, and where the
-            // pub has its screen, a crowd watching the match, all of them facing it
-            use crate::garden::{BENCH_OFF, SCREEN, TABLES};
-            for (k, (x, z)) in TABLES.into_iter().enumerate() {
-                for (j, dx) in [-0.45f32, 0.45].into_iter().enumerate() {
-                    // (the bench on the house side faces the far fence and the screen; without a
-                    // screen somebody sits across the table too)
-                    let when = if j == 0 || k == 2 { DAY | EVENING } else { EVENING };
-                    loc(x + dx, z - BENCH_OFF, o + PI, Act::DrinkSat, 0.5, when);
-                    if !screen && j == 1 && k != 2 {
-                        loc(x - dx, z + BENCH_OFF, o, Act::DrinkSat, 0.5, EVENING);
-                    }
-                }
-            }
-            if screen {
-                // stood about round the tables, looking at the screen
-                for (k, (x, z)) in [(-28.4f32, -8.6f32), (-28.0, -6.8), (-15.2, -8.0), (-15.6, -6.2), (-24.6, -16.6), (-19.2, -16.7), (-26.9, -7.6)].into_iter().enumerate() {
-                    let (wx, wz) = at(cx, cz, rot, x, z);
-                    let (sx, sz) = at(cx, cz, rot, SCREEN.0, SCREEN.1);
-                    loc(x, z, (sx - wx).atan2(sz - wz), Act::Drink, 0.6, if k < 4 { DAY | EVENING } else { EVENING });
-                }
-            } else {
-                loc(-28.6, -8.0, o + PI - 0.6, Act::Drink, 0.6, EVENING);
-            }
-            for (k, x) in [-25.0f32, -23.6, -18.5].into_iter().enumerate() {
-                loc(x, -29.2, o, Act::Lean, 0.7, if k == 0 { DAY | EVENING | NIGHT } else { EVENING | NIGHT });
-            }
-            loc(-20.8, -29.8, o + PI - 0.5, Act::Stand, 1.0, EVENING);
-        }
+        Some(Kind::Pub) => pub_spots(&mut loc, (cx, cz), rot, screen),
         Some(Kind::Allotments) => {
             for (k, (x, z)) in [(-15.0f32, -12.0f32), (12.0, -8.0), (-10.0, 12.0), (16.0, 15.0), (2.0, 2.0)].into_iter().enumerate() {
                 loc(x, z, o + k as f32 * 1.3, if k % 2 == 0 { Act::Browse } else { Act::Stand }, 4.0, if k < 3 { LIGHT } else { MORNING | EVENING });
@@ -287,30 +231,7 @@ pub(crate) fn place_spots(kind: Kind, cx: f32, cz: f32, face: [f32; 2], key: (i3
             loc(-3.0, -26.0, o, Act::Stand, 1.5, MORNING | DAY);
             loc(8.0, -10.0, o + 1.0, Act::Browse, 6.0, MORNING | DAY);
         }
-        Some(Kind::Fair) => {
-            // dealers looking the cobs over, the tack stalls and the tea tent
-            for k in 0..5u32 {
-                let (hx, hz) = (cx - 16.0 + k as f32 * 8.0, cz - 2.0 + (k % 2) as f32 * 1.5);
-                if k != 3 {
-                    put(hx + 1.9, hz + 1.6, (-1.9f32).atan2(-1.6), Act::Stand, 1.2, LIGHT);
-                }
-                if k % 2 == 0 {
-                    put(hx - 1.6, hz + 2.2, (1.6f32).atan2(-2.2), Act::Stand, 1.2, MORNING | DAY);
-                    put(hx + 2.9, hz + 0.3, (-2.9f32).atan2(-0.3), Act::Browse, 4.0, DAY);
-                }
-            }
-            for (k, (x, z)) in [(-20.0f32, 12.0f32), (-13.0, 14.0), (-6.0, 12.5)].into_iter().enumerate() {
-                put(cx + x, cz + z + 1.3, PI, Act::Stand, 0.9, LIGHT);
-                if k != 1 {
-                    put(cx + x + 0.4, cz + z - 1.5, 0.0, Act::Browse, 4.0, MORNING | DAY);
-                }
-            }
-            for k in 0..3 {
-                put(cx + 10.0 + k as f32 * 2.2, cz + 13.3, 0.0, Act::Queue, 0.8, LIGHT);
-            }
-            put(cx + 12.0, cz + 5.0, PI / 2.0, Act::Walk, 14.0, LIGHT);
-            put(cx - 2.0, cz - 14.0, -PI / 2.0, Act::Walk, 16.0, MORNING | DAY);
-        }
+        Some(Kind::Fair) => fair_spots(&mut put, cx, cz),
         Some(Kind::Harbour) => {
             put(cx - 14.0, cz - 12.0, 0.6, Act::Stand, 1.2, MORNING | EVENING);
             put(cx - 12.6, cz - 11.2, -2.2, Act::Stand, 1.2, MORNING);
@@ -325,26 +246,126 @@ pub(crate) fn place_spots(kind: Kind, cx: f32, cz: f32, face: [f32; 2], key: (i3
                 put(x, z, f, act, r, when);
             }
         }
-        Some(Kind::Pier) => {
-            // (`town::places::pier` builds the pier to its own numbers: the rods propped at the
-            // head's rails, the seats down the neck)
-            use crate::town::PIER_HEAD;
-            // anglers at the rail of the pier head, by their rods, facing out to sea
-            let rods = [(28.0f32, -1.0f32, LIGHT), (29.5, 1.0, LIGHT), (31.5, -1.0, MORNING | EVENING), (33.5, 1.0, LIGHT | EVENING), (35.0, -1.0, MORNING | DAY)];
-            for (x, s, when) in rods {
-                put(PIER_HEAD + x - 0.6, cz + s * 9.6, if s < 0.0 { PI } else { 0.0 }, Act::Stand, 0.5, when);
-            }
-            // folk taking the air down the neck and on the landing, two sat on the seats
-            put(262.0, cz + 1.0, PI / 2.0, Act::Walk, 14.0, DAY | EVENING);
-            put(268.0, cz - 1.5, PI / 2.0, Act::Walk, 10.0, LIGHT);
-            put(236.0, cz + 1.0, PI / 2.0, Act::Walk, 7.0, DAY);
-            put(264.5, cz + 3.85, PI, Act::Sit, 0.6, DAY | EVENING);
-            put(274.5, cz - 3.85, 0.0, Act::Sit, 0.6, LIGHT);
-            put(184.0, cz - 14.0, 0.0, Act::Walk, 18.0, LIGHT);
-        }
+        Some(Kind::Pier) => pier_spots(&mut put, cz),
         _ => {}
     }
     v
+}
+
+/// Puts one spot of a place (`place_spots`): where, facing which way, doing what, within what
+/// radius, and at which times of day.
+type Put<'a> = &'a mut dyn FnMut(f32, f32, f32, Act, f32, u8);
+
+/// The market's people (`place_spots`, in the place's own frame): the traders behind the stalls
+/// that are put up and those looking them over (`h` the place's hash), the benches, the busker.
+fn market_spots(loc: Put, h: &dyn Fn(u32) -> u32, o: f32, key: (i32, i32)) {
+    let (ci, cj) = key;
+    for r in 0..3 {
+        for k in 0..6 {
+            if !market_stall(ci, cj, r, k) {
+                continue;
+            }
+            let (x, z) = (-25.0 + k as f32 * 10.0, -22.0 + r as f32 * 13.0);
+            let n = (r * 6 + k) as u32;
+            // the trader behind the stall, and somebody looking it over
+            if h(n) % 4 != 0 {
+                loc(x + 0.3, z + 1.25, o, Act::Stand, 1.0, MORNING | DAY);
+            }
+            if h(40 + n) % 5 < 3 {
+                loc(x - 0.6, z - 1.9, o + PI, Act::Browse, 5.0, MORNING | DAY);
+            }
+            if h(80 + n) % 5 == 0 {
+                loc(x + 0.9, z - 2.0, o + PI, Act::Stand, 1.2, DAY);
+            }
+        }
+    }
+    for x in [-6.0f32, 6.0] {
+        loc(x, -4.6, o, Act::Sit, 0.8, LIGHT);
+    }
+    // the busker, in the open middle of the square, playing to the benches
+    loc(-1.5, -10.2, o + PI, Act::Busk, 0.6, LIGHT);
+    loc(0.0, -9.5, o + PI, Act::Stand, 1.5, EVENING | NIGHT);
+}
+
+/// A pub's people (`place_spots`, in the place's own frame; the place is at `c`, its front
+/// looking along `rot`): the drinkers in its beer garden, watching the match if it has a
+/// `screen`.
+fn pub_spots(loc: Put, (cx, cz): (f32, f32), rot: [f32; 2], screen: bool) {
+    let o = out(rot);
+    // the drinkers in the beer garden (`garden.rs`, `town/pubs.rs`), afternoons and
+    // evenings, none in the morning: on the benches of the picnic tables, and where the
+    // pub has its screen, a crowd watching the match, all of them facing it
+    use crate::garden::{BENCH_OFF, SCREEN, TABLES};
+    for (k, (x, z)) in TABLES.into_iter().enumerate() {
+        for (j, dx) in [-0.45f32, 0.45].into_iter().enumerate() {
+            // (the bench on the house side faces the far fence and the screen; without a
+            // screen somebody sits across the table too)
+            let when = if j == 0 || k == 2 { DAY | EVENING } else { EVENING };
+            loc(x + dx, z - BENCH_OFF, o + PI, Act::DrinkSat, 0.5, when);
+            if !screen && j == 1 && k != 2 {
+                loc(x - dx, z + BENCH_OFF, o, Act::DrinkSat, 0.5, EVENING);
+            }
+        }
+    }
+    if screen {
+        // stood about round the tables, looking at the screen
+        for (k, (x, z)) in [(-28.4f32, -8.6f32), (-28.0, -6.8), (-15.2, -8.0), (-15.6, -6.2), (-24.6, -16.6), (-19.2, -16.7), (-26.9, -7.6)].into_iter().enumerate() {
+            let (wx, wz) = at(cx, cz, rot, x, z);
+            let (sx, sz) = at(cx, cz, rot, SCREEN.0, SCREEN.1);
+            loc(x, z, (sx - wx).atan2(sz - wz), Act::Drink, 0.6, if k < 4 { DAY | EVENING } else { EVENING });
+        }
+    } else {
+        loc(-28.6, -8.0, o + PI - 0.6, Act::Drink, 0.6, EVENING);
+    }
+    for (k, x) in [-25.0f32, -23.6, -18.5].into_iter().enumerate() {
+        loc(x, -29.2, o, Act::Lean, 0.7, if k == 0 { DAY | EVENING | NIGHT } else { EVENING | NIGHT });
+    }
+    loc(-20.8, -29.8, o + PI - 0.5, Act::Stand, 1.0, EVENING);
+}
+
+/// The horse fair's people (`place_spots`, on the map).
+fn fair_spots(put: Put, cx: f32, cz: f32) {
+    // dealers looking the cobs over, the tack stalls and the tea tent
+    for k in 0..5u32 {
+        let (hx, hz) = (cx - 16.0 + k as f32 * 8.0, cz - 2.0 + (k % 2) as f32 * 1.5);
+        if k != 3 {
+            put(hx + 1.9, hz + 1.6, (-1.9f32).atan2(-1.6), Act::Stand, 1.2, LIGHT);
+        }
+        if k % 2 == 0 {
+            put(hx - 1.6, hz + 2.2, (1.6f32).atan2(-2.2), Act::Stand, 1.2, MORNING | DAY);
+            put(hx + 2.9, hz + 0.3, (-2.9f32).atan2(-0.3), Act::Browse, 4.0, DAY);
+        }
+    }
+    for (k, (x, z)) in [(-20.0f32, 12.0f32), (-13.0, 14.0), (-6.0, 12.5)].into_iter().enumerate() {
+        put(cx + x, cz + z + 1.3, PI, Act::Stand, 0.9, LIGHT);
+        if k != 1 {
+            put(cx + x + 0.4, cz + z - 1.5, 0.0, Act::Browse, 4.0, MORNING | DAY);
+        }
+    }
+    for k in 0..3 {
+        put(cx + 10.0 + k as f32 * 2.2, cz + 13.3, 0.0, Act::Queue, 0.8, LIGHT);
+    }
+    put(cx + 12.0, cz + 5.0, PI / 2.0, Act::Walk, 14.0, LIGHT);
+    put(cx - 2.0, cz - 14.0, -PI / 2.0, Act::Walk, 16.0, MORNING | DAY);
+}
+
+/// The pier's people (`place_spots`, on the map).
+fn pier_spots(put: Put, cz: f32) {
+    // (`town::places::pier` builds the pier to its own numbers: the rods propped at the
+    // head's rails, the seats down the neck)
+    use crate::town::PIER_HEAD;
+    // anglers at the rail of the pier head, by their rods, facing out to sea
+    let rods = [(28.0f32, -1.0f32, LIGHT), (29.5, 1.0, LIGHT), (31.5, -1.0, MORNING | EVENING), (33.5, 1.0, LIGHT | EVENING), (35.0, -1.0, MORNING | DAY)];
+    for (x, s, when) in rods {
+        put(PIER_HEAD + x - 0.6, cz + s * 9.6, if s < 0.0 { PI } else { 0.0 }, Act::Stand, 0.5, when);
+    }
+    // folk taking the air down the neck and on the landing, two sat on the seats
+    put(262.0, cz + 1.0, PI / 2.0, Act::Walk, 14.0, DAY | EVENING);
+    put(268.0, cz - 1.5, PI / 2.0, Act::Walk, 10.0, LIGHT);
+    put(236.0, cz + 1.0, PI / 2.0, Act::Walk, 7.0, DAY);
+    put(264.5, cz + 3.85, PI, Act::Sit, 0.6, DAY | EVENING);
+    put(274.5, cz - 3.85, 0.0, Act::Sit, 0.6, LIGHT);
+    put(184.0, cz - 14.0, 0.0, Act::Walk, 18.0, LIGHT);
 }
 
 /// Beck Lane Ground (`town::stadium`): match day is the afternoon, or an evening under the

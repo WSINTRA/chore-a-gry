@@ -471,38 +471,7 @@ impl App {
             // under the harness every frame, so that `until` sees a change the frame it happens
             self.snapshot();
         }
-        let keys = self.keys | js::keys();
-        let pressed = std::mem::take(&mut self.pressed) | js::pressed();
-        let has = |b: u32| keys & b != 0;
-        let mut inp = Input {
-            // the keys' -1/0/1 and a controller's analogue stick or triggers (js::axis), together
-            fwd: (has(js::K_W) as i32 as f32 - has(js::K_S) as i32 as f32 + js::axis(js::AXIS_FWD)).clamp(-1.0, 1.0),
-            strafe: (has(js::K_D) as i32 as f32 - has(js::K_A) as i32 as f32 + js::axis(js::AXIS_STRAFE)).clamp(-1.0, 1.0),
-            sprint: has(js::K_SHIFT),
-            jump: has(js::K_SPACE),
-            fire: has(js::K_FIRE),
-            use_pressed: pressed & js::K_USE != 0,
-            cancel: pressed & js::K_CANCEL != 0,
-            // BOXING HOOK: the rear hand (right mouse button), square up (Q), slip (C), shove (V), holster (G)
-            alt: has(js::K_ALT),
-            lock: pressed & js::K_LOCK != 0,
-            slip: pressed & js::K_SLIP != 0,
-            shove: pressed & js::K_SHOVE != 0,
-            holster: pressed & js::K_HOLSTER != 0,
-            weapon: None,
-            wheel: std::mem::take(&mut self.wheel) + js::wheel(),
-            mdx: std::mem::take(&mut self.mdx) + js::mdx(),
-            mdy: std::mem::take(&mut self.mdy) + js::mdy(),
-            // MOVES: Z rolls (with A / D: left / right); the harness can ask for left or right outright (sim/moves.rs)
-            roll: (pressed & js::K_ROLL_L != 0) as u8 | ((pressed & js::K_ROLL_R != 0) as u8) << 1 | ((pressed & js::K_ROLL_F != 0) as u8) << 2,
-            // STEALTH: T throws (C, `slip`, is a crouch when his hands are down)
-            throw: pressed & js::K_THROW != 0,
-        };
-        for (i, k) in [js::K_1, js::K_2, js::K_3, js::K_4].into_iter().enumerate() {
-            if pressed & k != 0 {
-                inp.weapon = Some(i);
-            }
-        }
+        let (mut inp, pressed) = self.read_input();
         // STORY HOOK: a cut scene or a conversation takes the controls
         self.story.input(&mut inp, pressed);
         // (a feature whose state is its own takes its key here: `Feature::input`)
@@ -522,28 +491,7 @@ impl App {
         }
         let dt_world = if frozen { 0.0 } else { dt };
         if js::active() && dt > 0.0 && !frozen {
-            // one new tile a frame however many steps the frame takes (and however long it
-            // took: counted in tiles, never in time, so that what the page is told is the same
-            // on every machine), those ahead of him first (`Sim::stream_tiles`)
-            self.sim.stream_tiles(1);
-            // sub-step so fast objects cannot tunnel through thin obstacles on slow frames
-            let n =((dt * 75.0).ceil() as usize).clamp(1, 4);
-            let mut sub = inp;
-            for _ in 0..n {
-                self.sim.step(&sub, dt / n as f32);
-                sub.use_pressed = false;
-                sub.cancel = false;
-                sub.lock = false;
-                sub.slip = false;
-                sub.shove = false;
-                sub.holster = false;
-                sub.weapon = None;
-                sub.wheel = 0;
-                sub.mdx = 0.0;
-                sub.mdy = 0.0;
-                sub.roll = 0;
-                sub.throw = false;
-            }
+            self.step_world(inp, dt);
         }
         self.harness_camera();
         self.puppets.update(&mut self.sim, dt_world);
@@ -598,6 +546,77 @@ impl App {
             let top = [h.c[0], crate::world::ground_y(h.c[0], h.c[1]), h.c[1]];
             self.cap.sprites(top, self.clock as f32, &mut self.scene.sprites);
         }
+        self.tell_page(real_dt);
+        self.each_feature(|f, cx| f.frame(cx));
+    }
+
+    /// The frame's input, and the keys pressed since the last frame: what the page and the
+    /// harness have of keys, a controller's sticks, the mouse and the wheel.
+    fn read_input(&mut self) -> (Input, u32) {
+        let keys = self.keys | js::keys();
+        let pressed = std::mem::take(&mut self.pressed) | js::pressed();
+        let has = |b: u32| keys & b != 0;
+        let mut inp = Input {
+            // the keys' -1/0/1 and a controller's analogue stick or triggers (js::axis), together
+            fwd: (has(js::K_W) as i32 as f32 - has(js::K_S) as i32 as f32 + js::axis(js::AXIS_FWD)).clamp(-1.0, 1.0),
+            strafe: (has(js::K_D) as i32 as f32 - has(js::K_A) as i32 as f32 + js::axis(js::AXIS_STRAFE)).clamp(-1.0, 1.0),
+            sprint: has(js::K_SHIFT),
+            jump: has(js::K_SPACE),
+            fire: has(js::K_FIRE),
+            use_pressed: pressed & js::K_USE != 0,
+            cancel: pressed & js::K_CANCEL != 0,
+            // BOXING HOOK: the rear hand (right mouse button), square up (Q), slip (C), shove (V), holster (G)
+            alt: has(js::K_ALT),
+            lock: pressed & js::K_LOCK != 0,
+            slip: pressed & js::K_SLIP != 0,
+            shove: pressed & js::K_SHOVE != 0,
+            holster: pressed & js::K_HOLSTER != 0,
+            weapon: None,
+            wheel: std::mem::take(&mut self.wheel) + js::wheel(),
+            mdx: std::mem::take(&mut self.mdx) + js::mdx(),
+            mdy: std::mem::take(&mut self.mdy) + js::mdy(),
+            // MOVES: Z rolls (with A / D: left / right); the harness can ask for left or right outright (sim/moves.rs)
+            roll: (pressed & js::K_ROLL_L != 0) as u8 | ((pressed & js::K_ROLL_R != 0) as u8) << 1 | ((pressed & js::K_ROLL_F != 0) as u8) << 2,
+            // STEALTH: T throws (C, `slip`, is a crouch when his hands are down)
+            throw: pressed & js::K_THROW != 0,
+        };
+        for (i, k) in [js::K_1, js::K_2, js::K_3, js::K_4].into_iter().enumerate() {
+            if pressed & k != 0 {
+                inp.weapon = Some(i);
+            }
+        }
+        (inp, pressed)
+    }
+
+    /// The simulation stepped through a frame of `dt` seconds, with the frame's input.
+    fn step_world(&mut self, inp: Input, dt: f32) {
+        // one new tile a frame however many steps the frame takes (and however long it
+        // took: counted in tiles, never in time, so that what the page is told is the same
+        // on every machine), those ahead of him first (`Sim::stream_tiles`)
+        self.sim.stream_tiles(1);
+        // sub-step so fast objects cannot tunnel through thin obstacles on slow frames
+        let n =((dt * 75.0).ceil() as usize).clamp(1, 4);
+        let mut sub = inp;
+        for _ in 0..n {
+            self.sim.step(&sub, dt / n as f32);
+            sub.use_pressed = false;
+            sub.cancel = false;
+            sub.lock = false;
+            sub.slip = false;
+            sub.shove = false;
+            sub.holster = false;
+            sub.weapon = None;
+            sub.wheel = 0;
+            sub.mdx = 0.0;
+            sub.mdy = 0.0;
+            sub.roll = 0;
+            sub.throw = false;
+        }
+    }
+
+    /// What the page is told at the end of a frame: the sounds and toasts of the simulation's
+    /// effects, the game to save, the HUD (every 0.05 s) and the audio.
+    fn tell_page(&mut self, real_dt: f32) {
         for f in std::mem::take(&mut self.sim.fx) {
             match f {
                 Fx::Sound { name, vol } => js::sfx(name, vol),
@@ -623,7 +642,6 @@ impl App {
             self.hud();
         }
         self.audio();
-        self.each_feature(|f, cx| f.frame(cx));
     }
 }
 
