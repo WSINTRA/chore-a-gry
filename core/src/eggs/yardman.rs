@@ -74,7 +74,7 @@ impl YardMan {
         if d > AGAIN {
             self.spoken = false;
         }
-        let on_foot = sim.player.car.is_none() && !sim.player.dead && !sim.story.shield;
+        let on_foot = sim.player.car.is_none() && !sim.player.dead && !sim.asked.shield;
         if d < SPEAK && on_foot && !self.spoken {
             // asked for until it is heard to begin (the director says nothing over a scene's
             // own line)

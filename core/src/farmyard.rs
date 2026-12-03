@@ -191,7 +191,7 @@ impl Farmyard {
     /// He has taken one of a farm's vehicles: seen, by day.
     fn took(&mut self, sim: &mut Sim, kind: CarKind, hour: f32) {
         self.taken += 1;
-        if (UP_FROM..UP_TILL).contains(&hour) && !sim.story.stand_down {
+        if (UP_FROM..UP_TILL).contains(&hour) && !sim.asked.stand_down {
             self.thefts += 1;
             sim.crime(10.0, 1);
             sim.fx.push(Fx::Toast(format!("THE FARMER SAW YOU TAKE THE {}", word_of(kind).to_uppercase())));

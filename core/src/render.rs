@@ -891,7 +891,7 @@ impl Render {
         // STORY HOOK: while a cut scene or a conversation holds the camera the markers are not
         // part of the picture; nor is one the camera stands in (its beacon and column of light
         // would fill the screen)
-        let staged = sim.story.shield;
+        let staged = sim.asked.shield;
         for pk in &sim.pickups {
             seen.insert(pk.id);
             if pk.tag == 1 {

@@ -42,7 +42,7 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   sends lads, the fight raises heat 1), and nothing kept the police out of a cut: at heat 1 an
   officer within 2.4 m sets `heat.busting` (`sim/police.rs` `cop_update`) and `Sim::step` calls
   `end_run(true)` 1.3 s later, which moves him out of the car park and off the cut's marks.
-  Fix: the stand-down of P42 (no lookout calls or heat in a scene) and `StoryHold::shield`
+  Fix: the stand-down of P42 (no lookout calls or heat in a scene) and `Asked::shield`
   (set while the director has control: cut scenes and conversations): `hurt_player`,
   `knock_player` and `end_run` (`sim/hazards.rs`) do nothing, so he is never hurt, knocked down,
   arrested or put in hospital in one. Proof: `fix-police/09-the-exchange` heat 0, gang threat 0,

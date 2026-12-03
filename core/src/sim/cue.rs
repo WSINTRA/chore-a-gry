@@ -770,7 +770,7 @@ fn driver(s: &mut Sim, c: DriverCue) -> Reply {
 
 fn town(s: &mut Sim, c: TownCue) {
     match c {
-        TownCue::Hold { stand_down, shield, retry } => (s.story.stand_down, s.story.shield, s.story.retry) = (stand_down, shield, retry),
+        TownCue::Hold { stand_down, shield, retry } => (s.asked.stand_down, s.asked.shield, s.asked.retry) = (stand_down, shield, retry),
         TownCue::KeepClear(spots) => s.keep_clear = spots,
         TownCue::Shut(roads) => s.closed = roads,
         TownCue::ShutToo(roads) => s.closed.extend(roads),

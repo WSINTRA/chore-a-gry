@@ -346,7 +346,7 @@ fn a_cut_scene_shields_him_and_a_finished_scene_lets_the_police_back() {
     assert!(d.start(&mut sim.cued(), id, true), "{:?}", d.errors);
     skip_to(&mut d, &mut sim, "cut");
     d.update(&mut sim.cued(), DT);
-    assert!(sim.story.shield && sim.story.stand_down);
+    assert!(sim.asked.shield && sim.asked.stand_down);
     sim.heat.level = 1;
     sim.heat.busting = true;
     sim.heat.bust_t = 5.0;
@@ -356,7 +356,7 @@ fn a_cut_scene_shields_him_and_a_finished_scene_lets_the_police_back() {
     assert_eq!(sim.heat.level, 0);
     d.stop(&mut sim.cued());
     d.update(&mut sim.cued(), DT);
-    assert!(!sim.story.shield && !sim.story.stand_down && sim.story.retry.is_none());
+    assert!(!sim.asked.shield && !sim.asked.stand_down && sim.asked.retry.is_none());
     sim.crime(0.0, 1);
     assert_eq!(sim.heat.level, 1, "outside a scene a crime calls them");
 }
@@ -430,7 +430,7 @@ fn a_chase_lost_by_going_down_wakes_once_behind_one_fade_and_runs_again() {
     let n = num(&d, "story_n");
     let from = (sim.player.x, sim.player.z);
     assert!(sim.gang.forced.is_some(), "the chase sends his motors");
-    assert!(sim.story.stand_down && !sim.story.shield);
+    assert!(sim.asked.stand_down && !sim.asked.shield);
     run(&mut d, &mut sim, 0.5);
     // his motor blows up under him
     sim.player.cash = 1000;
@@ -1752,7 +1752,7 @@ fn the_chase_up_to_the_allotments_has_his_motors_on_his_tail() {
     let mut sim = Sim::new(20261);
     let mut d = Director::default();
     // (as the author played it: the dev menu's "no police" on, which is the police's, not his)
-    sim.story.no_police = true;
+    sim.asked.no_police = true;
     assert!(d.jump(&mut sim.cued(), "05-crossing-over", Some("chase"), false), "{:?}", d.errors);
     run(&mut d, &mut sim, 0.2);
     let safe = d.mark("safe").unwrap();

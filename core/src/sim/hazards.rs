@@ -98,9 +98,9 @@ const WAKE: f32 = 1.4;
 
 impl Sim {
     pub(crate) fn hurt_player(&mut self, dmg: f32) {
-        // STORY HOOK: nothing hurts him in a cut scene or a conversation (`StoryHold::shield`)
-        // (nor when it is asked that nothing does: `StoryHold::unhurt`)
-        if self.player.dead || self.story.shield || self.story.unhurt {
+        // STORY HOOK: nothing hurts him in a cut scene or a conversation (`Asked::shield`)
+        // (nor when it is asked that nothing does: `Asked::unhurt`)
+        if self.player.dead || self.asked.shield || self.asked.unhurt {
             return;
         }
         let a = self.player.armor.min(dmg);
@@ -119,7 +119,7 @@ impl Sim {
     pub(crate) fn end_run(&mut self, busted: bool) {
         // STORY HOOK: never arrested or put in hospital in a cut scene or a conversation
         // (never put in hospital when nothing hurts him, never nicked with no police)
-        if self.player.dead || self.story.shield || (self.story.unhurt && !busted) || (self.story.no_police && busted) {
+        if self.player.dead || self.asked.shield || (self.asked.unhurt && !busted) || (self.asked.no_police && busted) {
             return;
         }
         self.player.dead = true;
@@ -163,7 +163,7 @@ impl Sim {
             self.cars[i].driver = Driver::None;
             self.player.car = None;
         }
-        let retry = self.story.retry;
+        let retry = self.asked.retry;
         let p = &mut self.player;
         p.dead = false;
         p.rag = None;
@@ -255,7 +255,7 @@ impl Sim {
         }
         self.fx.push(Fx::Blood { p: v3(x, y + 1.2, z) });
         // RECORD HOOK: the town's people and police he hurt, and how
-        if by_player && !self.player.dead && !self.story.stand_down {
+        if by_player && !self.player.dead && !self.asked.stand_down {
             self.record.harm(id, kind != HKind::Ped, how, dead_now);
         }
         if by_player {
@@ -293,7 +293,7 @@ impl Sim {
     }
 
     pub fn knock_player(&mut self, secs: f32) {
-        if self.story.shield {
+        if self.asked.shield {
             return;
         }
         self.player.board = None;
@@ -681,7 +681,7 @@ impl Sim {
                 gone = pk.ttl <= 0.0;
             }
             // (not while a cut scene or a conversation has him: he is not looking at the ground)
-            if !gone && pk.tag == 0 && !self.story.shield && (pk.x - px).abs() < 2.4 && (pk.z - pz).abs() < 2.4 {
+            if !gone && pk.tag == 0 && !self.asked.shield && (pk.x - px).abs() < 2.4 && (pk.z - pz).abs() < 2.4 {
                 let p = &mut self.player;
                 let msg = match pk.kind {
                     PickKind::Health if p.hp < 100.0 => {

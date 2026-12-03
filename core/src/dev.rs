@@ -21,12 +21,12 @@ pub(crate) struct Dev {
 }
 
 impl Dev {
-    /// Tells the simulation what the switches ask of it (`sim::StoryHold`): when one is
+    /// Tells the simulation what the switches ask of it (`sim::Asked`): when one is
     /// thrown, and before every step.
     fn hand(&self, sim: &mut Sim) {
-        sim.story.unhurt = self.god;
-        sim.story.no_police = self.no_heat;
-        sim.story.cops_fly_grass = self.cops_fly_grass;
+        sim.asked.unhurt = self.god;
+        sim.asked.no_police = self.no_heat;
+        sim.asked.cops_fly_grass = self.cops_fly_grass;
     }
 }
 
@@ -126,13 +126,13 @@ mod tests {
         cmd(&mut d, &mut s, "dev noheat 1");
         cmd(&mut d, &mut s, "dev copgrass 0");
         story.update(&mut s.cued(), 1.0 / 60.0);
-        assert!(s.story.unhurt && s.story.no_police && s.story.cops_fly_grass, "{:?}", s.story);
+        assert!(s.asked.unhurt && s.asked.no_police && s.asked.cops_fly_grass, "{:?}", s.asked);
         assert_eq!(d.snapshot(&s, &story), ",\"dev_god\":true,\"dev_noheat\":true");
-        s.story = Default::default();
+        s.asked = Default::default();
         let (mut hour, mut inp) = (12.0, crate::sim::Input::default());
         d.input(&mut Cx::new(&mut s, &mut story, &mut hour), &mut inp);
-        assert!(s.story.unhurt && s.story.no_police && s.story.cops_fly_grass, "{:?}", s.story);
+        assert!(s.asked.unhurt && s.asked.no_police && s.asked.cops_fly_grass, "{:?}", s.asked);
         cmd(&mut d, &mut s, "dev copgrass 1");
-        assert!(!s.story.cops_fly_grass);
+        assert!(!s.asked.cops_fly_grass);
     }
 }

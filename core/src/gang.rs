@@ -445,7 +445,7 @@ impl Sim {
         // the threat is theirs to raise (`stealth.rs`, the alarm)
         if self.stealth.active() {
             self.gang.held(self.stealth.alarm);
-        } else if self.story.stand_down && self.gang.forced.is_none() {
+        } else if self.asked.stand_down && self.gang.forced.is_none() {
             // STORY HOOK: a scene's beats (a walk onto his ground for the exchange): no lookout
             // rings ahead and nobody is sent; a scene brings his men in itself (`chase`, its cast)
             self.gang.held(false);

@@ -219,7 +219,7 @@ impl Site {
     fn people(&mut self, sim: &mut Sim, d: f32) {
         let fresh = sim.new_picture() || self.now;
         let (near, far) = (d < COME_ON, d > LET_GO);
-        let quiet = sim.story.stand_down;
+        let quiet = sim.asked.stand_down;
         let (open, selling, duty) = (self.open, self.selling, self.duty);
         let Some(Some(plan)) = self.plan.as_mut() else { return };
         let mut count = self.made;

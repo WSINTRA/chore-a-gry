@@ -115,7 +115,7 @@ impl Sim {
         // the driver says hello (a line in passing: the story's director plays it, `days.rs`)
         let who = speaker(id);
         let key = GREETINGS[who][(id.wrapping_mul(2246822519) >> 16) as usize % 3];
-        if !self.story.stand_down {
+        if !self.asked.stand_down {
             self.bark_ask = Some((SPEAKERS[who], key));
             self.ride.bark = key;
         }

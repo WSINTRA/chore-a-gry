@@ -86,7 +86,7 @@ the next stage it comes to.
 
 | Command | Meaning |
 | --- | --- |
-| `dev god 1\|0`, `dev noheat 1\|0`, `dev save` | the dev menu's switches (`core/src/dev.rs`, kept by `Dev` and handed to the simulation as `sim::StoryHold`): invulnerable (nothing hurts him or puts him in hospital: `hurt_player`, `end_run`; kept at full health), no police (no heat raised, any there is let go, never nicked); `save` writes the save out now (`hw.save`, for a dev save slot) |
+| `dev god 1\|0`, `dev noheat 1\|0`, `dev save` | the dev menu's switches (`core/src/dev.rs`, kept by `Dev` and handed to the simulation as `sim::Asked`): invulnerable (nothing hurts him or puts him in hospital: `hurt_player`, `end_run`; kept at full health), no police (no heat raised, any there is let go, never nicked); `save` writes the save out now (`hw.save`, for a dev save slot) |
 | `dev copgrass 0\|1` | `0`: the police after him cross grass at their road pace, as they did before they were made to bog down in it as he does (`sim/cars.rs`); `1` (the game's way) back. To compare the two in play; not in the menu |
 
 The jumps are the story's commands (`story jump`, `story tp`, `story list`: [story.md](story.md)).

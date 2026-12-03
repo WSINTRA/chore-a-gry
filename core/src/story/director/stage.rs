@@ -150,7 +150,7 @@ impl Director {
         self.keep_varder_show(sim);
     }
 
-    /// What the scene asks of the town's answer to him (`StoryHold`): while a scene runs the
+    /// What the scene asks of the town's answer to him (`Asked`): while a scene runs the
     /// police and Mallone's lookouts are stood down, except in a stage built on them (`escape`);
     /// a cut scene or a conversation shields him (no hurt, no arrest, no hospital); and going
     /// down he is put back where the stage began. Outside a scene, nothing: the town as ever.

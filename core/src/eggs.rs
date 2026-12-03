@@ -47,7 +47,7 @@ pub struct Drawn {
 /// On his feet, with his hands free for an egg (and no cut scene or conversation on).
 fn on_foot(s: &Sim) -> bool {
     let p = &s.player;
-    !p.dead && s.mount() == crate::sim::Mount::Foot && p.rag.is_none() && !s.story.shield
+    !p.dead && s.mount() == crate::sim::Mount::Foot && p.rag.is_none() && !s.asked.shield
 }
 
 /// The feature: the three eggs.

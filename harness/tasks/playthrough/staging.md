@@ -160,7 +160,7 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   `frames/t00087.jpg`); a giant job ring by Garth Road in `gl-1/02-the-green` 1:52
   (`frames/t00112.jpg`). Likely `executor-wasm/main.js`, `webgpu/src/mirror.rs` (hide markers in a
   cut, fade near the camera). Fixed when: no marker in any cut frame.
-  **Done.** While a cut or talk holds the camera (`StoryHold::shield`) the job markers, the boards'
+  **Done.** While a cut or talk holds the camera (`Asked::shield`) the job markers, the boards'
   markers and the pickups are not drawn and `jobs_json` sends no `mk` (the page draws no marker);
   a job marker within 3.5 m of the camera is not drawn. Proof: no marker in the cut frames of
   `fix-stage` (the pickup token in 06 at 1:37 is hidden by the last fix, story-06 on WebGPU).
