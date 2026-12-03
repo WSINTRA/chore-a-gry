@@ -37,23 +37,21 @@ pub(crate) struct Plant {
     hinted: bool,
 }
 
-impl Sim {
-    /// Stands a dumper at (`x`, `z`) on the map, heading `h`, parked: the handbrake on, nobody
-    /// on it, not in the traffic. The ground there must be made (a spot of
-    /// `town::dumper_spots` is stood when it is, by `Plant`). Returns the vehicle's number.
-    pub(crate) fn park_dumper(&mut self, x: f32, z: f32, h: f32) -> u32 {
-        // (its paint is baked into its model: no colour is the vehicle's own)
-        self.spawn_car(CarKind::Dumper, x, z, h, 0xffffff)
-    }
+/// Stands a dumper at (`x`, `z`) on the map, heading `h`, parked: the handbrake on, nobody
+/// on it, not in the traffic. The ground there must be made (a spot of
+/// `town::dumper_spots` is stood when it is, by `Plant`). Returns the vehicle's number.
+pub(crate) fn park_dumper(sim: &mut Sim, x: f32, z: f32, h: f32) -> u32 {
+    // (its paint is baked into its model: no colour is the vehicle's own)
+    sim.spawn_car(CarKind::Dumper, x, z, h, 0xffffff)
+}
 
-    /// Works the tip lever of the dumper he is on: the skip over, or back. False if he is not
-    /// on one.
-    pub(crate) fn tip_lever(&mut self) -> bool {
-        let Some(i) = self.player_car().filter(|i| self.cars[*i].kind == CarKind::Dumper && !self.cars[*i].wreck) else { return false };
-        self.cars[i].trim ^= dumper::TIPPED;
-        self.fx.push(Fx::Sound { name: "latch", vol: 0.5 });
-        true
-    }
+/// Works the tip lever of the dumper he is on: the skip over, or back. False if he is not
+/// on one.
+pub(crate) fn tip_lever(sim: &mut Sim) -> bool {
+    let Some(i) = sim.player_car().filter(|i| sim.cars[*i].kind == CarKind::Dumper && !sim.cars[*i].wreck) else { return false };
+    sim.cars[i].trim ^= dumper::TIPPED;
+    sim.fx.push(Fx::Sound { name: "latch", vol: 0.5 });
+    true
 }
 
 impl Plant {
@@ -92,7 +90,7 @@ impl Plant {
                 Some(None) => s.car = None,
                 None => {
                     if sim.world.cells.contains_key(&cell_of(s.spot.x, s.spot.z)) {
-                        s.car = Some(sim.park_dumper(s.spot.x, s.spot.z, s.spot.h));
+                        s.car = Some(park_dumper(sim, s.spot.x, s.spot.z, s.spot.h));
                     }
                 }
             }
@@ -106,7 +104,7 @@ impl Plant {
             // `plant ride`: a dumper under him, facing his way, and him on it at once
             ["ride"] => {
                 sim.stand(px, pz, ph);
-                let id = sim.park_dumper(px, pz, ph);
+                let id = park_dumper(sim, px, pz, ph);
                 if let Some(i) = sim.car_index(id) {
                     sim.seat_player(i);
                     sim.cam.yaw = ph;
@@ -116,11 +114,11 @@ impl Plant {
             ["park", x, z, rest @ ..] => {
                 let (Ok(x), Ok(z)) = (x.parse::<f32>(), z.parse::<f32>()) else { return crate::js::error("plant park <x> <z> [heading]") };
                 let h = rest.first().and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.0).to_radians();
-                sim.park_dumper(x, z, h);
+                park_dumper(sim, x, z, h);
             }
             // `plant tip`: the tip lever worked, as the T key does
             ["tip"] => {
-                if !sim.tip_lever() {
+                if !tip_lever(sim) {
                     crate::js::error("plant tip: he is not on a dumper");
                 }
             }
@@ -167,7 +165,7 @@ impl Feature for Plant {
     }
     /// T on a dumper is its tip lever (on foot it throws a bolt: `stealth.rs`).
     fn input(&mut self, cx: &mut Cx, inp: &mut Input) {
-        if inp.throw && cx.sim.tip_lever() {
+        if inp.throw && tip_lever(cx.sim) {
             inp.throw = false;
         }
     }
@@ -188,17 +186,17 @@ mod tests {
         let mut sim = Sim::new(7);
         let mut plant = Plant { slots: Some(vec![]), ..Default::default() };
         let (x, z) = (sim.player.x + 4.0, sim.player.z);
-        let id = sim.park_dumper(x, z, 0.5);
+        let id = park_dumper(&mut sim, x, z, 0.5);
         let i = sim.car_index(id).unwrap();
         assert!(sim.cars[i].kind == CarKind::Dumper && sim.cars[i].driver == Driver::None && sim.cars[i].ai.is_none() && sim.cars[i].hb);
-        assert!(!sim.tip_lever(), "the lever worked from the ground");
+        assert!(!tip_lever(&mut sim), "the lever worked from the ground");
         assert!(plant.fields(&sim).contains("\"plant_on\":\"\"") && plant.fields(&sim).contains("\"plant_dumpers\":1"));
         // a spot of the site's with this one stood on it
         plant.slots = Some(vec![Slot { spot: DumperSpot { x, z, h: 0.5 }, car: Some(id), gone: false }]);
         plant.tick(&mut sim);
         assert!(plant.fields(&sim).contains("\"plant_stood\":1") && plant.taken == 0);
         sim.seat_player(i);
-        assert!(sim.tip_lever());
+        assert!(tip_lever(&mut sim));
         for k in 0..120 {
             sim.time += 1.0 / 60.0;
             plant.tick(&mut sim);
@@ -206,7 +204,7 @@ mod tests {
         }
         let f = plant.fields(&sim);
         assert!(f.contains("\"plant_on\":\"dumper\"") && f.contains("\"plant_tip\":1.00") && f.contains("\"plant_stood\":0") && f.contains("\"plant_taken\":1"), "{f}");
-        assert!(sim.tip_lever());
+        assert!(tip_lever(&mut sim));
         for _ in 0..120 {
             sim.time += 1.0 / 60.0;
             plant.tick(&mut sim);

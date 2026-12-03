@@ -71,7 +71,7 @@ impl Sim {
         let id = mine.unwrap_or_else(|| {
             // (facing on down the road, towards the plots)
             let h = job.stages.get(2).and_then(|s| s.targets.first()).map_or(0.0, |t| (t.x - load[0]).atan2(t.z - load[1]));
-            self.park_dumper(load[0], load[1], h)
+            crate::plant::park_dumper(self, load[0], load[1], h)
         });
         if let Some(c) = self.car_mut(id) {
             c.job = true;
@@ -201,7 +201,7 @@ mod tests {
     #[test]
     fn tipping_the_load_loses_the_job() {
         let (mut s, id) = on_the_job();
-        assert!(s.tip_lever());
+        assert!(crate::plant::tip_lever(&mut s));
         let i = s.car_index(id).unwrap();
         s.cars[i].tip = 1.0;
         run(&mut s, 0.3);
