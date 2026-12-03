@@ -15,6 +15,8 @@ use super::*;
 
 mod mount;
 pub use mount::*;
+mod thrown;
+pub(crate) use thrown::Unseated;
 
 /// How fast the player's bars follow the keys (a share of full lock a second; a car's wheel 5).
 pub(crate) const STEER_RATE: f32 = 9.0;

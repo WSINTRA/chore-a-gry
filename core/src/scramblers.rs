@@ -26,7 +26,7 @@ use crate::footing::{self, Asker, Hint};
 use crate::boxing::Style;
 use crate::look::{CastId, Look};
 use crate::math::{hash, wrap_angle};
-use crate::sim::{CarKind, Driver, Event, Fx, HKind, Known, Phase, Sim, Step, moto};
+use crate::sim::{Car, CarKind, Driver, Event, HKind, Known, Mine, Phase, Sim, Step, moto};
 use std::sync::OnceLock;
 
 /// The scramblers' system: after the cars have moved and the people have been stepped.
@@ -201,7 +201,8 @@ impl Mode {
 
 /// A lad on his bike.
 pub(crate) struct Rider {
-    pub(crate) id: u32,
+    /// His bike: the lads' own.
+    pub(crate) bike: Mine<Car>,
     pub(crate) rec: usize,
     pub(crate) lad: usize,
     /// Which way round: 1 anticlockwise on the map, -1 clockwise (all of a rec's the same way).
@@ -294,7 +295,8 @@ fn make_for(r: &Rider, mode: Mode, (cx, cz): (f32, f32), (px, pz): (f32, f32), a
 fn keep_clear(sim: &Sim, i: usize, err: f32, tgt: f32, steer: f32) -> (f32, f32, bool) {
     let (px, pz) = (sim.him().x, sim.him().z);
     let on_foot = sim.him().car.is_none() && !sim.him().dead;
-    let (cx, cz, ch, v) = (sim.cars[i].x, sim.cars[i].z, sim.cars[i].h, sim.cars[i].fwd());
+    let me = &sim.cars()[i];
+    let (cx, cz, ch, v) = (me.x, me.z, me.h, me.fwd());
     let (mut tgt, mut steer) = (tgt, steer);
     let (fx, fz) = (ch.sin(), ch.cos());
     let ahead = |x: f32, z: f32, reach: f32| {
@@ -305,7 +307,7 @@ fn keep_clear(sim: &Sim, i: usize, err: f32, tgt: f32, steer: f32) -> (f32, f32,
     };
     let reach = 5.0 + v.max(0.0) * 0.8;
     let mut close = false;
-    for o in sim.cars().iter().filter(|o| o.id != sim.cars[i].id && (o.x - cx).abs() < 25.0 && (o.z - cz).abs() < 25.0) {
+    for o in sim.cars().iter().filter(|o| o.id != me.id && (o.x - cx).abs() < 25.0 && (o.z - cz).abs() < 25.0) {
         if let Some(l) = ahead(o.x, o.z, reach) {
             tgt = tgt.min(3.0);
             close = true;
@@ -321,7 +323,7 @@ fn keep_clear(sim: &Sim, i: usize, err: f32, tgt: f32, steer: f32) -> (f32, f32,
     };
     // (along the line it is turning on, as well as straight ahead: leaned round a loop at
     // speed, a post on the curve is not dead ahead)
-    let turn = sim.cars[i].yaw_rate;
+    let turn = me.yaw_rate;
     for d in [2.5, 5.0, 4.0 + v.max(0.0) * 0.5, 4.0 + v.max(0.0) * 0.9] {
         let arc = turn * d / (2.0 * v.max(1.0));
         let on = feel(arc, d).map(|n| (arc, n)).or_else(|| feel(0.0, d).map(|n| (0.0, n)));
@@ -368,16 +370,18 @@ impl Scram {
     /// A bike that took a hard knock this step throws whoever is on it off.
     fn throws(&mut self, s: &mut Sim) {
         let (px, pz) = (s.him().x, s.him().z);
-        for i in 0..s.cars().len() {
-            let k = std::mem::take(&mut s.cars[i].knock);
-            if !s.cars[i].is_moto() || k < moto::THROW {
-                continue;
-            }
-            match s.cars[i].driver {
-                Driver::Player => self.throw_player(s, i, k),
+        for (i, k) in s.take_knocks() {
+            let c = &s.cars()[i];
+            match c.driver {
+                // (over the bars into a heap, the bike down on its side: `Sim::throw_him`)
+                Driver::Player => {
+                    if s.throw_him(i, k) {
+                        self.thrown += 1;
+                    }
+                }
                 Driver::Ai => {
                     // (his doing if he was in what it hit)
-                    let mine = s.him().car.is_some() && (s.cars[i].x - px).hypot(s.cars[i].z - pz) < 8.0;
+                    let mine = s.him().car.is_some() && (c.x - px).hypot(c.z - pz) < 8.0;
                     self.rider_off(s, i, true, mine);
                 }
                 Driver::None => {}
@@ -385,71 +389,33 @@ impl Scram {
         }
     }
 
-    /// He comes off the bike he is riding: over the bars into a heap, the bike down on its side.
-    fn throw_player(&mut self, s: &mut Sim, i: usize, knock: f32) {
-        if s.asked.shield {
-            return;
-        }
-        let c = &mut s.cars[i];
-        let (x, z, h, vx, vz) = (c.x, c.z, c.h, c.vx, c.vz);
-        c.driver = Driver::None;
-        c.throttle = 0.0;
-        c.steer = 0.0;
-        c.push = false;
-        c.down = c.down.max(0.01);
-        let p = &mut s.player;
-        p.car = None;
-        p.board = None;
-        p.x = x + h.sin() * 0.9;
-        p.z = z + h.cos() * 0.9;
-        s.world.collide_circle(&mut s.player.x, &mut s.player.z, 0.4);
-        let p = &mut s.player;
-        p.y = footing::at(p.x, p.z, Asker::Walker, Hint::NONE).y;
-        p.heading = h;
-        p.kx = vx * 0.75;
-        p.kz = vz * 0.75;
-        p.vy = 2.0 + knock * 0.12;
-        p.speed = 0.0;
-        self.thrown += 1;
-        s.show(Fx::Sound { name: "thud", vol: 1.0 });
-        s.cam.shake = s.cam.shake.max(0.3);
-        s.knock_player(1.4 + knock * 0.04);
-        s.hurt_player(((knock - moto::THROW) * 2.2).min(45.0));
-    }
-
     /// One of the lads off his bike (`thrown`: knocked off it, into a ragdoll; else he got off,
     /// as when Ladjo pulls him off with F): he is on foot as himself, and comes for Ladjo when he
     /// is up. `by_player`: Ladjo did it (a crime, when he was thrown).
     fn rider_off(&mut self, s: &mut Sim, i: usize, thrown: bool, by_player: bool) {
-        let c = &mut s.cars[i];
-        let Some(look) = c.rider.take() else { return };
-        let (x, z, h, vx, vz, id) = (c.x, c.z, c.h, c.vx, c.vz, c.id);
-        c.driver = Driver::None;
-        c.ai = None;
-        c.throttle = 0.0;
-        c.steer = 0.0;
-        c.push = false;
-        c.hb = true;
-        if thrown && c.speed() > 2.0 {
-            c.down = c.down.max(0.01);
-        }
-        let who = self.riders.iter().find(|r| r.id == id).map_or("", |r| LADS[r.lad].who);
-        let rec = self.riders.iter().find(|r| r.id == id).map(|r| r.rec);
-        self.riders.retain(|r| r.id != id);
+        let Some(moto::Unseated { look, bike: id, x, z, h, vx, vz }) = s.unseat_rider(i, thrown) else { return };
+        let who = self.riders.iter().find(|r| r.bike.id() == id).map_or("", |r| LADS[r.lad].who);
+        let rec = self.riders.iter().find(|r| r.bike.id() == id).map(|r| r.rec);
+        self.riders.retain(|r| r.bike.id() != id);
         // off on the bike's left (the side he would get off), clear of it
         let (sx, sz) = (x + h.cos() * 0.9, z - h.sin() * 0.9);
-        let idx = s.spawn_human(HKind::Ped, sx, sz);
-        let hm = &mut s.humans[idx];
-        hm.look = look;
-        hm.node = None;
-        hm.heading = h;
-        hm.y = footing::at(sx, sz, Asker::Walker, Hint::NONE).y;
-        let hid = hm.id;
+        let lad = s.bring_person(HKind::Ped, sx, sz);
+        let hid = lad.id();
+        if let Some(hm) = s.mine(lad) {
+            hm.look = look;
+            hm.node = None;
+            hm.heading = h;
+            hm.y = footing::at(sx, sz, Asker::Walker, Hint::NONE).y;
+            if thrown {
+                hm.kx = vx * 0.8;
+                hm.kz = vz * 0.8;
+                hm.vy = 2.0;
+            }
+        }
         if thrown {
-            hm.kx = vx * 0.8;
-            hm.kz = vz * 0.8;
-            hm.vy = 2.0;
-            s.knock_human(idx, 1.6);
+            if let Some(idx) = s.people().iter().position(|p| p.id == hid) {
+                s.knock_human(idx, 1.6);
+            }
             if by_player {
                 s.crime(8.0, 1);
             }
@@ -519,11 +485,8 @@ impl Scram {
         if !now && (dist > DUMP_ON || (dist < 110.0 && s.in_sight(x, z, 1.5))) {
             return;
         }
+        // (scuffed, but left as it is a while, not tidied away: pristine, as `spawn_car` leaves it)
         let id = s.spawn_car(CarKind::Moto, x, z, DUMPS[k].h, MOTO_COLORS[(k * 2 + 1) % MOTO_COLORS.len()]);
-        if let Some(c) = s.car_mut(id) {
-            // (scuffed, but left as it is a while: not tidied away)
-            c.pristine = true;
-        }
         self.dumps[k].0 = Some(id);
     }
 
@@ -537,9 +500,8 @@ impl Scram {
                 continue;
             }
             if let Some(id) = car {
-                match s.car_index(id) {
-                    Some(i) => {
-                        let c = &s.cars[i];
+                match s.car(id) {
+                    Some(c) => {
                         let at = self.dumps[k].2.unwrap_or((d.x, d.z));
                         if c.driver != Driver::None || c.wreck || (c.x - at.0).hypot(c.z - at.1) > 6.0 {
                             self.dumps[k] = (None, true, None);
@@ -564,13 +526,13 @@ impl Scram {
             let d = (r.x - px).hypot(r.z - pz);
             if self.out[k] {
                 if d > LET_GO {
-                    let gone: Vec<u32> = self.riders.iter().filter(|q| q.rec == k).map(|q| q.id).collect();
-                    for id in gone {
-                        if let Some(i) = s.car_index(id) {
-                            if s.in_sight(s.cars[i].x, s.cars[i].z, 1.5) && (s.cars[i].x - px).hypot(s.cars[i].z - pz) < 80.0 {
+                    let gone: Vec<Mine<Car>> = self.riders.iter().filter(|q| q.rec == k).map(|q| q.bike).collect();
+                    for bike in gone {
+                        if let Some(c) = s.car(bike.id()) {
+                            if s.in_sight(c.x, c.z, 1.5) && (c.x - px).hypot(c.z - pz) < 80.0 {
                                 self.pops += 1;
                             }
-                            s.cars[i].dead = true;
+                            s.send_off(bike);
                         }
                     }
                     self.riders.retain(|q| q.rec != k);
@@ -597,15 +559,15 @@ impl Scram {
                 let (tx, tz) = (-r.rx * a.sin() * dir, r.rz * a.cos() * dir);
                 let h = tx.atan2(tz);
                 let lad = (k + j as usize) % LADS.len();
-                let id = s.spawn_car(CarKind::Moto, x, z, h, MOTO_COLORS[(k + j as usize * 2) % MOTO_COLORS.len()]);
+                let bike = s.bring_car(CarKind::Moto, x, z, h, MOTO_COLORS[(k + j as usize * 2) % MOTO_COLORS.len()]);
                 let n = hash(j as i32, k as i32, 0x3b1d);
-                if let Some(c) = s.car_mut(id) {
+                if let Some(c) = s.mine(bike) {
                     c.driver = Driver::Ai;
                     c.hb = false;
                     c.pristine = false;
                     c.rider = Some(LADS[lad].look);
                 }
-                self.riders.push(Rider { id, rec: k, lad, dir, lane, mode: Mode::Lap, mode_t: 3.0 + (n % 50) as f32 * 0.1, pace: 9.0 + (n % 40) as f32 * 0.1, stuck: 0.0, rev: 0.0, n });
+                self.riders.push(Rider { bike, rec: k, lad, dir, lane, mode: Mode::Lap, mode_t: 3.0 + (n % 50) as f32 * 0.1, pace: 9.0 + (n % 40) as f32 * 0.1, stuck: 0.0, rev: 0.0, n });
                 put += 1;
             }
             if put > 0 {
@@ -618,26 +580,28 @@ impl Scram {
     /// at him when they are riled; out of each other's way and off people; shouting at him.
     fn ride_tick(&mut self, s: &mut Sim, dt: f32) {
         let (px, pz) = (s.him().x, s.him().z);
-        let on_bike = s.player_car().is_some_and(|i| s.cars[i].is_moto());
+        let on_bike = s.his_car().is_some_and(|c| c.is_moto());
         let on_foot = s.him().car.is_none() && !s.him().dead;
         let mut said: Option<(&'static str, Say)> = None;
         // (the lads whose mate's bike he rode off on shout about it, once)
-        if let Some(i) = s.player_car() {
-            let id = s.cars[i].id;
-            if s.cars[i].is_moto() && !self.nicked.contains(&id) && self.angry.iter().any(|a| a.t < 30.0) && s.cars[i].speed() > 3.0 {
+        if let Some(c) = s.his_car() {
+            let id = c.id;
+            if c.is_moto() && !self.nicked.contains(&id) && self.angry.iter().any(|a| a.t < 30.0) && c.speed() > 3.0 {
                 self.nicked.push(id);
-                if let Some(r) = self.riders.iter().min_by(|a, b| self.dist_to(s, a.id, px, pz).total_cmp(&self.dist_to(s, b.id, px, pz))) {
+                if let Some(r) = self.riders.iter().min_by(|a, b| self.dist_to(s, a.bike.id(), px, pz).total_cmp(&self.dist_to(s, b.bike.id(), px, pz))) {
                     said = Some((LADS[r.lad].who, Say::Nicked));
                 }
             }
         }
         for q in 0..self.riders.len() {
             let r = &self.riders[q];
-            let Some(i) = s.car_index(r.id) else { continue };
-            if s.cars[i].driver != Driver::Ai {
+            let bike = r.bike;
+            let Some(i) = s.car_index(bike.id()) else { continue };
+            let c = &s.cars()[i];
+            if c.driver != Driver::Ai {
                 continue;
             }
-            let (cx, cz, ch, v) = (s.cars[i].x, s.cars[i].z, s.cars[i].h, s.cars[i].fwd());
+            let (cx, cz, ch, v) = (c.x, c.z, c.h, c.fwd());
             let (mode, mode_t) = next_mode(r, self.t, dt);
             // where it is going: a point along the loop ahead of it; at him, riled
             let dpl = (px - cx).hypot(pz - cz);
@@ -700,11 +664,12 @@ impl Scram {
                     None
                 };
             }
-            let c = &mut s.cars[i];
-            c.throttle = throttle;
-            c.steer = steer;
-            c.hb = hb;
-            c.push = push;
+            if let Some(c) = s.mine(bike) {
+                c.throttle = throttle;
+                c.steer = steer;
+                c.hb = hb;
+                c.push = push;
+            }
             let r = &mut self.riders[q];
             r.mode = mode;
             r.mode_t = mode_t;
@@ -714,14 +679,14 @@ impl Scram {
                 r.mode = Mode::Lap;
             }
         }
-        self.riders.retain(|r| s.cars().iter().any(|c| c.id == r.id));
+        self.riders.retain(|r| s.car(r.bike.id()).is_some());
         if let Some((who, say)) = said {
             self.bark(s, who, say);
         }
     }
 
     fn dist_to(&self, s: &Sim, id: u32, x: f32, z: f32) -> f32 {
-        s.cars().iter().find(|c| c.id == id).map_or(f32::MAX, |c| (c.x - x).hypot(c.z - z))
+        s.car(id).map_or(f32::MAX, |c| (c.x - x).hypot(c.z - z))
     }
 
     /// The lads knocked off: up again, they come for him (once), shouting.
@@ -802,9 +767,11 @@ impl Scram {
             "ride" => {
                 let (h, x, z) = (s.him().heading, s.him().x, s.him().z);
                 s.stand(x, z, h);
-                let id = s.spawn_car(CarKind::Moto, x, z, h, MOTO_COLORS[n(1, 0.0) as usize % MOTO_COLORS.len()]);
-                if let Some(i) = s.car_index(id) {
-                    s.cars[i].pristine = false;
+                let bike = s.bring_car(CarKind::Moto, x, z, h, MOTO_COLORS[n(1, 0.0) as usize % MOTO_COLORS.len()]);
+                if let Some(c) = s.mine(bike) {
+                    c.pristine = false;
+                }
+                if let Some(i) = s.car_index(bike.id()) {
                     s.seat_player(i);
                     s.cam.yaw = h;
                 }
@@ -815,7 +782,7 @@ impl Scram {
                 if let Some(c) = s.cars().iter().filter(|c| c.is_moto() && c.rider.is_some()).min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz))) {
                     let (tx, tz) = (c.x + c.vx * 0.15, c.z + c.vz * 0.15);
                     let h = (tx - px).atan2(tz - pz);
-                    s.player.heading = h;
+                    s.face_him(h);
                     s.cam.yaw = h;
                     // (the camera looks down at him from a little above his head: down just
                     // enough that the line of fire meets the rider rather than the grass)
@@ -825,14 +792,15 @@ impl Scram {
             // `moto off`: the nearest lad on a bike is knocked off it (as if hit)
             "off" => {
                 let (px, pz) = (s.him().x, s.him().z);
-                if let Some(i) = (0..s.cars().len()).filter(|i| s.cars[*i].is_moto() && s.cars[*i].rider.is_some()).min_by(|a, b| (s.cars[*a].x - px).hypot(s.cars[*a].z - pz).total_cmp(&(s.cars[*b].x - px).hypot(s.cars[*b].z - pz))) {
+                let cars = s.cars();
+                if let Some(i) = (0..cars.len()).filter(|i| cars[*i].is_moto() && cars[*i].rider.is_some()).min_by(|a, b| (cars[*a].x - px).hypot(cars[*a].z - pz).total_cmp(&(cars[*b].x - px).hypot(cars[*b].z - pz))) {
                     self.rider_off(s, i, true, true);
                 }
             }
             // `moto throw [knock]`: him thrown off the bike he is on, as by a knock of `knock` m/s
             "throw" => {
-                if let Some(i) = s.player_car().filter(|i| s.cars[*i].is_moto()) {
-                    s.cars[i].knock = n(1, 9.0);
+                if let Some(i) = s.player_car().filter(|i| s.cars()[*i].is_moto()) {
+                    s.rig().vehicles[i].knock = n(1, 9.0);
                 }
             }
             w => crate::js::error(&format!("moto: unknown \"{w}\" (or too few numbers)")),
@@ -847,8 +815,8 @@ impl Scram {
         let bikes = s.cars().iter().filter(|c| c.is_moto());
         let near = bikes.clone().filter(|c| Some(c.id) != s.him().car).map(|c| (c.x - px).hypot(c.z - pz)).fold(-1.0f32, |m, d| if m < 0.0 || d < m { d } else { m });
         // (the bike he last got on or off, and where it stood then)
-        let mounted = crate::sim::moto::last_mount(s).and_then(|(id, x, z, _)| s.car_index(id).map(|i| (&s.cars[i], x, z)));
-        let nearest_rider = self.riders.iter().min_by(|a, b| self.dist_to(s, a.id, px, pz).total_cmp(&self.dist_to(s, b.id, px, pz)));
+        let mounted = crate::sim::moto::last_mount(s).and_then(|(id, x, z, _)| s.car(id).map(|c| (c, x, z)));
+        let nearest_rider = self.riders.iter().min_by(|a, b| self.dist_to(s, a.bike.id(), px, pz).total_cmp(&self.dist_to(s, b.bike.id(), px, pz)));
         format!(
             ",\"moto_on\":{},\"moto_kmh\":{:.0},\"moto_lean\":{:.1},\"moto_wheelie\":{:.1},\"moto_soft\":{},\
                 \"moto_thrown\":{},\"moto_near\":{:.1},\"motos\":{},\"moto_parked\":{},\"moto_down\":{},\
@@ -866,12 +834,12 @@ impl Scram {
             bikes.clone().filter(|c| (c.x - px).hypot(c.z - pz) < 250.0).count(),
             bikes.clone().filter(|c| c.driver == Driver::None && c.down <= 0.0 && (c.x - px).hypot(c.z - pz) < 250.0).count(),
             bikes.clone().filter(|c| c.down > 0.5 && (c.x - px).hypot(c.z - pz) < 250.0).count(),
-            s.player_car().is_some_and(|i| s.cars[i].soft),
+            s.his_car().is_some_and(|c| c.soft),
             near_rec.filter(|r| r.1 < LET_GO).map_or("", |r| recs()[r.0].name),
             near_rec.map_or(-1.0, |r| r.1),
             self.riders.len(),
             nearest_rider.map_or("", |r| r.mode.key()),
-            self.riders.iter().filter(|r| s.car_index(r.id).is_some_and(|i| s.cars[i].speed() > 2.0)).count(),
+            self.riders.iter().filter(|r| s.car(r.bike.id()).is_some_and(|c| c.speed() > 2.0)).count(),
             self.offs,
             self.angry.iter().filter(|a| a.hostile).count(),
             self.last_bark,
@@ -922,7 +890,7 @@ impl crate::feature::Feature for Scramblers {
         let (px, pz) = (s.him().x, s.him().z);
         let mine = s.his_car().filter(|c| c.is_moto() && c.down <= 0.0);
         let theirs = s
-            .cars
+            .cars()
             .iter()
             .filter(|c| c.is_moto() && c.driver == Driver::Ai && Some(c.id) != s.him().car)
             .map(|c| (c.fwd(), c.throttle.max(0.0), (1.0 - (c.x - px).hypot(c.z - pz) / 140.0).max(0.0).powf(1.6)))

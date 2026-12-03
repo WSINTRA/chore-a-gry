@@ -110,13 +110,13 @@ fn the_lads_come_out_by_day_ride_round_and_go_when_he_leaves() {
         }
         steps(&mut s, 0.2);
         assert_eq!(kept(&s).riders.len(), r.riders as usize, "{}: lads out", r.name);
-        let start: Vec<(f32, f32)> = kept(&s).riders.iter().map(|q| { let c = &s.cars[s.car_index(q.id).unwrap()]; (c.x, c.z) }).collect();
+        let start: Vec<(f32, f32)> = kept(&s).riders.iter().map(|q| { let c = &s.cars[s.car_index(q.bike.id()).unwrap()]; (c.x, c.z) }).collect();
         let mut went = vec![0.0f32; start.len()];
         let mut last = start.clone();
         for _ in 0..(20.0 / DT) as usize {
             s.step(&Input::default(), DT);
             for (j, q) in kept(&s).riders.iter().enumerate() {
-                let c = &s.cars[s.car_index(q.id).unwrap()];
+                let c = &s.cars[s.car_index(q.bike.id()).unwrap()];
                 went[j] += (c.x - last[j].0).hypot(c.z - last[j].1);
                 last[j] = (c.x, c.z);
                 assert!(((c.x - r.x) / (r.rx * 1.9)).hypot((c.z - r.z) / (r.rz * 1.9)) < 1.0, "{}: a lad off the rec at {:.1}, {:.1}", r.name, c.x, c.z);
@@ -148,7 +148,7 @@ fn the_lads_come_out_by_day_ride_round_and_go_when_he_leaves() {
 fn a_lad_knocked_off_comes_for_him_and_leaves_his_bike() {
     let mut s = by_rec(0, 40.0);
     steps(&mut s, 0.5);
-    let id = kept(&s).riders[0].id;
+    let id = kept(&s).riders[0].bike.id();
     let i = s.car_index(id).unwrap();
     let look = s.cars[i].rider.unwrap();
     s.hurt_car(i, 10.0, true);
