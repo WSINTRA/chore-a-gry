@@ -494,7 +494,7 @@ impl Sim {
                 self.boxing.fists = false;
             } else if self.boxing.toast_cd <= 0.0 {
                 self.boxing.toast_cd = 4.0;
-                self.fx.push(Fx::Toast("NO GUN ON YOU. FISTS".into()));
+                self.show(Fx::Toast("NO GUN ON YOU. FISTS".into()));
             }
         }
     }
@@ -747,7 +747,7 @@ impl Sim {
         if let Some(rd) = self.player.rag.as_mut() {
             rd.script = Some(Fall::new(fell, x, z, heading, dx, dz, FALL_CLEAR - from));
         }
-        self.fx.push(Fx::Sound { name: "thud", vol: 1.0 });
+        self.show(Fx::Sound { name: "thud", vol: 1.0 });
         if robbed {
             let took = (self.player.cash / 10).clamp(0, 60);
             self.player.cash -= took;
@@ -757,7 +757,7 @@ impl Sim {
                     f.leave = true;
                 }
             }
-            self.fx.push(Fx::Toast(if took > 0 { format!("THEY LEFT YOU ON THE FLOOR AND WENT THROUGH YOUR POCKETS: -\u{a3}{}", took) } else { "THEY LEFT YOU ON THE FLOOR".into() }));
+            self.show(Fx::Toast(if took > 0 { format!("THEY LEFT YOU ON THE FLOOR AND WENT THROUGH YOUR POCKETS: -\u{a3}{}", took) } else { "THEY LEFT YOU ON THE FLOOR".into() }));
             self.gang.threat = (self.gang.threat - 2.0).max(0.0);
         }
     }
@@ -1097,7 +1097,7 @@ impl Sim {
             }
             if self.boxing.street_on(dt) {
                 if self.heat.level == 0 {
-                    self.fx.push(Fx::Toast("SOMEBODY'S RUNG THE POLICE. IT'LL BE YOU THEY WANT".into()));
+                    self.show(Fx::Toast("SOMEBODY'S RUNG THE POLICE. IT'LL BE YOU THEY WANT".into()));
                     self.crime(4.0, 1);
                 }
             }
@@ -1116,7 +1116,7 @@ impl Sim {
                     }
                 }
                 if self.boxing.melt() {
-                    self.fx.push(Fx::Toast("THE LADS WALK OFF. NOBODY STOPS THEM. THE POLICE WANT YOU".into()));
+                    self.show(Fx::Toast("THE LADS WALK OFF. NOBODY STOPS THEM. THE POLICE WANT YOU".into()));
                 }
             }
         }
@@ -1279,9 +1279,9 @@ impl Sim {
         self.boxing.begin_bout(Bout { x, z, place: place.to_string(), stage: BoutStage::Gather, t: 0.0, opp, referee, purse, style, name, count: 0.0, player_down: false, away: 0.0, story });
         if story {
             // (a story's fight: the scene has said who he is)
-            self.fx.push(Fx::Toast(format!("A FAIR FIGHT: {}", name.to_uppercase())));
+            self.show(Fx::Toast(format!("A FAIR FIGHT: {}", name.to_uppercase())));
         } else {
-            self.fx.push(Fx::Big(name.to_uppercase(), format!("A fair fight. Purse \u{a3}{}", purse)));
+            self.show(Fx::Big(name.to_uppercase(), format!("A fair fight. Purse \u{a3}{}", purse)));
         }
     }
 
@@ -1350,7 +1350,7 @@ impl Sim {
             }
         }
         self.watchers_release();
-        self.fx.push(Fx::ClearBig);
+        self.show(Fx::ClearBig);
     }
 
     fn update_bout(&mut self, dt: f32) {
@@ -1379,9 +1379,9 @@ impl Sim {
                 if b.t > 3.5 {
                     b.stage = BoutStage::Round;
                     b.t = 0.0;
-                    self.fx.push(Fx::ClearBig);
-                    self.fx.push(Fx::Toast("FIGHT".into()));
-                    self.fx.push(Fx::Sound { name: "click", vol: 1.0 });
+                    self.show(Fx::ClearBig);
+                    self.show(Fx::Toast("FIGHT".into()));
+                    self.show(Fx::Sound { name: "click", vol: 1.0 });
                 }
             }
             BoutStage::Round => {
@@ -1391,7 +1391,7 @@ impl Sim {
                     if b.away > 3.0 {
                         b.stage = BoutStage::Lost;
                         b.t = 0.0;
-                        self.fx.push(Fx::Toast("YOU WALKED OUT OF THE RING. NO PURSE".into()));
+                        self.show(Fx::Toast("YOU WALKED OUT OF THE RING. NO PURSE".into()));
                     }
                 } else {
                     b.away = 0.0;
@@ -1403,7 +1403,7 @@ impl Sim {
                 if !down && b.count > 0.5 {
                     // up before ten: box on
                     b.stage = BoutStage::Round;
-                    self.fx.push(Fx::Toast("BOX ON".into()));
+                    self.show(Fx::Toast("BOX ON".into()));
                 } else if b.count >= 10.0 {
                     b.stage = if b.player_down { BoutStage::Lost } else { BoutStage::Won };
                     b.t = 0.0;
@@ -1415,14 +1415,14 @@ impl Sim {
                             self.jobs.rep += 3;
                             self.jobs.dirty = true;
                             self.prej.fair_wins += 1;
-                            self.fx.push(Fx::Big("OUT".into(), format!("The purse is yours: \u{a3}{}. Your name goes round", b.purse)));
-                            self.fx.push(Fx::Sound { name: "discover", vol: 1.0 });
+                            self.show(Fx::Big("OUT".into(), format!("The purse is yours: \u{a3}{}. Your name goes round", b.purse)));
+                            self.show(Fx::Sound { name: "discover", vol: 1.0 });
                         }
                     } else {
                         self.boxing.losses += 1;
                         self.boxing.result = "lost";
                         if !b.story {
-                            self.fx.push(Fx::Big("COUNTED OUT".into(), "No purse. He'll fight you again".into()));
+                            self.show(Fx::Big("COUNTED OUT".into(), "No purse. He'll fight you again".into()));
                         }
                     }
                 }
@@ -2061,11 +2061,11 @@ fn blow_shows(s: &mut Sim, his: bool, mv: Move, hit: &Landed, (hx, hz): (f32, f3
         if his {
             s.snd(name, hx, hz, vol);
         } else {
-            s.fx.push(Fx::Sound { name, vol });
+            s.show(Fx::Sound { name, vol });
         }
     }
     if !his && hit.clean.is_some() {
-        s.fx.push(Fx::Hurt);
+        s.show(Fx::Hurt);
     }
     s.boxing.last = format!("{}:{}", mv.spec().name, hit.say);
     if let Some(c) = hit.clean {
@@ -2086,7 +2086,7 @@ fn blow_shows(s: &mut Sim, his: bool, mv: Move, hit: &Landed, (hx, hz): (f32, f3
 fn on_him(s: &mut Sim, hit: &Landed, d: f32, (dx, dz): (f32, f32)) {
     let mut knock = hit.knock;
     if hit.outcome == (Outcome::Blocked { broke: true }) {
-        s.fx.push(Fx::Toast("GUARD BROKEN".into()));
+        s.show(Fx::Toast("GUARD BROKEN".into()));
     }
     if hit.clean.is_some_and(|c| c.down) {
         s.player_down(dx, dz, d);

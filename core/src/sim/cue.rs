@@ -403,7 +403,7 @@ fn apply(s: &mut Sim, c: Cue) -> Reply {
         Cue::Show(fx) => s.fx.push(fx),
         Cue::Prompt(text) => s.prompt = text,
         Cue::StoryMoved => s.jobs.dirty = true,
-        Cue::Hush => s.fx.retain(|f| !matches!(f, Fx::Toast(_) | Fx::Sound { .. } | Fx::Big(..))),
+        Cue::Hush => s.unshow(|f| matches!(f, Fx::Toast(_) | Fx::Sound { .. } | Fx::Big(..))),
         Cue::Bark(who, key) => s.bark_ask = Some((who, key)),
         Cue::Barks => return Reply::Bark(s.bark_ask.take()),
         Cue::BarkBack(who, key) => {

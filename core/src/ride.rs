@@ -118,7 +118,7 @@ pub(crate) fn up(s: &mut Sim, i: usize) {
     r.on = Some(Ride { car: id, t: 0.0, m: 0.0, at: (x, z) });
     r.rides += 1;
     s.cars[i].guest = Some(Guest::default());
-    s.fx.push(Fx::Sound { name: "creak", vol: 0.8 });
+    s.show(Fx::Sound { name: "creak", vol: 0.8 });
     // the driver says hello (a line in passing: the story's director plays it, `days.rs`)
     let who = speaker(id);
     let key = GREETINGS[who][(id.wrapping_mul(2246822519) >> 16) as usize % 3];
@@ -185,7 +185,7 @@ pub(crate) fn off(s: &mut Sim, how: &'static str) {
         p.speed = 0.0;
         p.board = None;
         p.rag = Some(Box::new(Ragdoll::new(p.x, p.y + 0.6, p.z, h, v3(vx * 0.7, 1.2, vz * 0.7), &mut s.rngs.fx)));
-        s.fx.push(Fx::Sound { name: "creak", vol: 0.8 });
+        s.show(Fx::Sound { name: "creak", vol: 0.8 });
         if sp > crate::sim::TRAP_TROT + 1.5 {
             s.hurt_player((sp - crate::sim::TRAP_TROT) * 3.0);
         }
@@ -200,7 +200,7 @@ pub(crate) fn off(s: &mut Sim, how: &'static str) {
     (p.x, p.z) = (x, z);
     (p.kx, p.kz) = (0.0, 0.0);
     p.speed = 0.0;
-    s.fx.push(Fx::Sound { name: "creak", vol: 0.7 });
+    s.show(Fx::Sound { name: "creak", vol: 0.7 });
 }
 
 /// The ride goes on, or ends (the step: `STEPS`).
@@ -250,7 +250,7 @@ fn update(s: &mut Sim, dt: f32) {
         s.cars[i].guest = Some(Guest { down: true });
         down = true;
         rides(s).last = "police";
-        s.fx.push(Fx::Toast("THE DRIVER PULLS UP: NOT WITH THE MUSKRA'S ABOUT".into()));
+        s.show(Fx::Toast("THE DRIVER PULLS UP: NOT WITH THE MUSKRA'S ABOUT".into()));
     }
     if down && sp < 0.8 {
         let how = if police { "police" } else { "down" };

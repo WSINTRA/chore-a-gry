@@ -56,6 +56,7 @@ mod systems;
 pub(crate) use systems::{Event, Hear, Systems};
 /// POPS: what comes or goes near the camera in view (the harness's `pops`).
 pub(crate) mod pops;
+mod shown;
 #[cfg(test)]
 mod traffic_tests;
 #[cfg(test)]
@@ -148,7 +149,8 @@ pub struct Sim {
     /// The safety net under the ground (`sim/rescue.rs`): how often it caught something.
     pub(crate) rescues: Rescues,
     pub(crate) cam: Cam,
-    pub(crate) fx: Vec<Fx>,
+    /// What is to be seen and heard this frame (`sim/shown.rs`: `Sim::show`).
+    fx: Vec<Fx>,
     pub(crate) prompt: &'static str,
     pub(crate) district: String,
     pub(crate) discovered: std::collections::HashSet<String>,

@@ -148,7 +148,7 @@ impl Sim {
         }
         if self.prej.bias_cd <= 0.0 {
             self.prej.bias_cd = 120.0;
-            self.fx.push(Fx::Toast("KNOWN TO THE POLICE: FOR YOU IT ALL COUNTS HALF AS MUCH AGAIN".into()));
+            self.show(Fx::Toast("KNOWN TO THE POLICE: FOR YOU IT ALL COUNTS HALF AS MUCH AGAIN".into()));
         }
         pts * BIAS
     }
@@ -211,8 +211,8 @@ impl Sim {
         h.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
         let cop = h.id;
         self.prej.search = Some(Search { stage: SearchStage::Approach, t: 0.0, cop, car: held, at: (px, pz) });
-        self.fx.push(Fx::Toast("STOP AND SEARCH. STAND FOR IT, OR WALK ON AND SEE".into()));
-        self.fx.push(Fx::Sound { name: "heat", vol: 0.4 });
+        self.show(Fx::Toast("STOP AND SEARCH. STAND FOR IT, OR WALK ON AND SEE".into()));
+        self.show(Fx::Sound { name: "heat", vol: 0.4 });
     }
 
     fn search_end(&mut self, walk_back: bool) {
@@ -281,7 +281,7 @@ impl Sim {
         };
         if stage != SearchStage::Leave && (gone || down || self.heat.level > 0) {
             if self.heat.level == 0 {
-                self.fx.push(Fx::Toast("FAILING TO STOP. THAT'S AN OFFENCE NOW".into()));
+                self.show(Fx::Toast("FAILING TO STOP. THAT'S AN OFFENCE NOW".into()));
                 self.crime(8.0, 1);
             }
             self.search_end(false);
@@ -318,12 +318,12 @@ impl Sim {
                         self.boxing.has_gun = false;
                         self.boxing.fists = true;
                         self.prej.found += 1;
-                        self.fx.push(Fx::Toast(format!("THEY FOUND THE GUN. IT'S GONE, AND \u{a3}{} WITH IT", fine)));
-                        self.fx.push(Fx::Sound { name: "fail", vol: 0.6 });
+                        self.show(Fx::Toast(format!("THEY FOUND THE GUN. IT'S GONE, AND \u{a3}{} WITH IT", fine)));
+                        self.show(Fx::Sound { name: "fail", vol: 0.6 });
                     } else if self.prej.searches > 1 {
-                        self.fx.push(Fx::Toast(format!("NOTHING ON YOU. NO SORRY. STOPPED {} TIMES NOW: NOBODY ELSE ON THE STREET HAS BEEN", self.prej.searches)));
+                        self.show(Fx::Toast(format!("NOTHING ON YOU. NO SORRY. STOPPED {} TIMES NOW: NOBODY ELSE ON THE STREET HAS BEEN", self.prej.searches)));
                     } else {
-                        self.fx.push(Fx::Toast("NOTHING ON YOU. NO SORRY, NO REASON GIVEN. TWENTY MINUTES GONE".into()));
+                        self.show(Fx::Toast("NOTHING ON YOU. NO SORRY, NO REASON GIVEN. TWENTY MINUTES GONE".into()));
                     }
                     self.search_end(true);
                 }
@@ -400,8 +400,8 @@ impl Sim {
         if !self.prej.shop_said && door_d < 9.0 {
             self.prej.shop_said = true;
             match mode {
-                "watch" => self.fx.push(Fx::Toast("THE SHOPKEEPER COMES OUT TO WATCH YOUR HANDS".into())),
-                "refuse" => self.fx.push(Fx::Toast("SOMEBODY STANDS IN THE SHOP DOOR WITH THEIR ARMS FOLDED".into())),
+                "watch" => self.show(Fx::Toast("THE SHOPKEEPER COMES OUT TO WATCH YOUR HANDS".into())),
+                "refuse" => self.show(Fx::Toast("SOMEBODY STANDS IN THE SHOP DOOR WITH THEIR ARMS FOLDED".into())),
                 _ => {}
             }
         }
@@ -424,12 +424,12 @@ impl Sim {
         match self.shop_mode(k) {
             "refuse" => {
                 self.prej.refused += 1;
-                self.fx.push(Fx::Toast("\"NOT IN HERE.\" THE LAD BEFORE YOU WAS SERVED. YOU ARE NOT".into()));
-                self.fx.push(Fx::Sound { name: "fail", vol: 0.4 });
+                self.show(Fx::Toast("\"NOT IN HERE.\" THE LAD BEFORE YOU WAS SERVED. YOU ARE NOT".into()));
+                self.show(Fx::Sound { name: "fail", vol: 0.4 });
             }
             mode => {
                 if self.player.cash < 2 {
-                    self.fx.push(Fx::Toast("TWO POUND, AND YOU HAVEN'T GOT IT".into()));
+                    self.show(Fx::Toast("TWO POUND, AND YOU HAVEN'T GOT IT".into()));
                     return true;
                 }
                 self.player.cash -= 2;
@@ -437,8 +437,8 @@ impl Sim {
                 self.boxing.me.daze = 0.0;
                 self.boxing.me.stamina = 1.0;
                 self.prej.served += 1;
-                self.fx.push(Fx::Toast(if mode == "watch" { "SERVED, AND WATCHED ALL THE WAY TO THE DOOR. -\u{a3}2".into() } else { "\"THE USUAL?\" SERVED LIKE ANYBODY. -\u{a3}2".to_string() }));
-                self.fx.push(Fx::Sound { name: "pickup", vol: 0.8 });
+                self.show(Fx::Toast(if mode == "watch" { "SERVED, AND WATCHED ALL THE WAY TO THE DOOR. -\u{a3}2".into() } else { "\"THE USUAL?\" SERVED LIKE ANYBODY. -\u{a3}2".to_string() }));
+                self.show(Fx::Sound { name: "pickup", vol: 0.8 });
             }
         }
         true
@@ -615,7 +615,7 @@ mod tests {
         s.step(&Input::default(), 1.0 / 60.0);
         s.humans.clear();
         s.cars.clear();
-        s.fx.clear();
+        s.take_shown();
         s
     }
 
@@ -624,7 +624,7 @@ mod tests {
         let mut s = sim();
         s.crime(10.0, 0);
         assert!((s.heat.points - 10.0 * BIAS).abs() < 0.01, "ten points of trouble count as {}", s.heat.points);
-        assert!(s.fx.iter().any(|f| matches!(f, Fx::Toast(t) if t.contains("KNOWN TO THE POLICE"))), "and the HUD says why");
+        assert!(s.shown().iter().any(|f| matches!(f, Fx::Toast(t) if t.contains("KNOWN TO THE POLICE"))), "and the HUD says why");
     }
 
     #[test]

@@ -194,7 +194,7 @@ impl Farmyard {
         if (UP_FROM..UP_TILL).contains(&hour) && !sim.asked.stand_down {
             self.thefts += 1;
             sim.crime(10.0, 1);
-            sim.fx.push(Fx::Toast(format!("THE FARMER SAW YOU TAKE THE {}", word_of(kind).to_uppercase())));
+            sim.show(Fx::Toast(format!("THE FARMER SAW YOU TAKE THE {}", word_of(kind).to_uppercase())));
         }
     }
 
@@ -211,8 +211,8 @@ impl Farmyard {
         c.pristine = false;
         self.tow = Some(Tow { tractor: t, trailer: r, at: (c.x, c.z), h: c.h, from, vf });
         self.hold = 0.0;
-        sim.fx.push(Fx::Sound { name: "latch", vol: 0.8 });
-        sim.fx.push(Fx::Toast("TRAILER ON: HOLD THE HANDBRAKE, STOPPED, TO DROP IT".into()));
+        sim.show(Fx::Sound { name: "latch", vol: 0.8 });
+        sim.show(Fx::Toast("TRAILER ON: HOLD THE HANDBRAKE, STOPPED, TO DROP IT".into()));
         // (a farm's trailer towed off is taken)
         if let Some(s) = self.slot_of(r) {
             s.gone = true;
@@ -258,7 +258,7 @@ impl Farmyard {
                 (rc.x, rc.z, rc.h) = (w.at.0, w.at.1, w.h);
                 (rc.vx, rc.vz) = (0.0, 0.0);
                 if hit > 1.5 {
-                    sim.fx.push(Fx::Sound { name: "crash", vol: (hit / 12.0).min(1.0) });
+                    sim.show(Fx::Sound { name: "crash", vol: (hit / 12.0).min(1.0) });
                 }
                 self.tow = Some(Tow { vf: 0.0, ..w });
             } else {
@@ -284,8 +284,8 @@ impl Farmyard {
             self.hold = if mine && hb && slow { self.hold + dt } else { 0.0 };
             if self.hold >= DROP_HOLD {
                 self.unhitch(sim);
-                sim.fx.push(Fx::Sound { name: "latch", vol: 0.7 });
-                sim.fx.push(Fx::Toast("TRAILER DROPPED".into()));
+                sim.show(Fx::Sound { name: "latch", vol: 0.7 });
+                sim.show(Fx::Toast("TRAILER DROPPED".into()));
             }
             return;
         }

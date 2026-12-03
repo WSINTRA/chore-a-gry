@@ -109,7 +109,7 @@ impl Genie {
         self.gone = true;
         sim.player.look = Some(CastId::Genie);
         puff(sim);
-        sim.fx.push(Fx::Sound { name: "discover", vol: 0.6 });
+        sim.show(Fx::Sound { name: "discover", vol: 0.6 });
     }
 
     /// He is Ladjo again.
@@ -129,7 +129,7 @@ impl Genie {
     pub(crate) fn refuses(&self, sim: &mut Sim) -> bool {
         let vehicle = matches!(sim.prompt, "Enter vehicle" | "Get on the trap" | "Get on the bike" | "Get up beside him" | "Get up beside her");
         if self.on && vehicle {
-            sim.fx.push(Fx::Toast("NOTHING TO SIT DOWN WITH".into()));
+            sim.show(Fx::Toast("NOTHING TO SIT DOWN WITH".into()));
         }
         self.on && vehicle
     }
@@ -144,7 +144,7 @@ impl Genie {
         // nothing treads: he floats, so the steps the walk under him made this frame are not
         // heard (the frame's sounds are played after this, `App::frame`)
         if self.on {
-            sim.fx.retain(|f| !matches!(f, Fx::Sound { name: "step", .. }));
+            sim.unshow(|f| matches!(f, Fx::Sound { name: "step", .. }));
         }
         // the Genie at the wheel: the most heat there is, at once, and never lost while he
         // steers (raised the ordinary way, `Sim::crime`: not where the story or the dev menu
@@ -163,9 +163,9 @@ impl Genie {
 
 /// A puff of pale smoke where he stands.
 fn puff(sim: &mut Sim) {
-    let p = &sim.player;
+    let (x, y, z) = (sim.player.x, sim.player.y, sim.player.z);
     for (dx, dy, dz) in [(0.0, 0.5, 0.0), (0.25, 1.0, 0.1), (-0.2, 1.4, -0.15), (0.05, 1.8, 0.2)] {
-        sim.fx.push(Fx::Smoke { p: crate::math::v3(p.x + dx, p.y + dy, p.z + dz), dark: false });
+        sim.show(Fx::Smoke { p: crate::math::v3(x + dx, y + dy, z + dz), dark: false });
     }
 }
 
@@ -236,16 +236,16 @@ mod tests {
         if genie {
             g.begin(&mut s);
         }
-        s.fx.clear();
+        s.take_shown();
         let step = |f: &Fx| matches!(f, Fx::Sound { name: "step", .. });
         let (mut made, mut heard, mut others) = (0, 0, vec![]);
         for k in 0..360 {
             s.step(&crate::sim::Input { fwd: 1.0, sprint: k >= 180, ..Default::default() }, 1.0 / 60.0);
             s.humans.clear();
-            made += s.fx.iter().filter(|f| step(f)).count();
+            made += s.shown().iter().filter(|f| step(f)).count();
             g.tick(&mut s);
-            heard += s.fx.iter().filter(|f| step(f)).count();
-            others.extend(s.fx.drain(..).filter_map(|f| match f {
+            heard += s.shown().iter().filter(|f| step(f)).count();
+            others.extend(s.take_shown().into_iter().filter_map(|f| match f {
                 Fx::Sound { name, .. } if name != "step" => Some(name),
                 _ => None,
             }));
@@ -296,7 +296,7 @@ mod tests {
             g.tick(&mut s);
             assert!(g.on, "{kind:?}");
             assert_eq!(s.heat.level, TOP_HEAT, "{kind:?}: at once");
-            assert!(s.fx.iter().any(|f| matches!(f, Fx::Toast(t) if t.starts_with("HEAT x5"))), "{kind:?}: no toast");
+            assert!(s.shown().iter().any(|f| matches!(f, Fx::Toast(t) if t.starts_with("HEAT x5"))), "{kind:?}: no toast");
             // unseen for half a minute: it would have been lost by then (`Sim::step`, 22 s)
             s.asked.unhurt = true;
             for k in 0..1800 {
@@ -382,7 +382,7 @@ mod tests {
             s.prompt = p;
             assert!(g.refuses(&mut s), "{p}");
         }
-        assert!(s.fx.iter().any(|f| matches!(f, Fx::Toast(t) if t == "NOTHING TO SIT DOWN WITH")));
+        assert!(s.shown().iter().any(|f| matches!(f, Fx::Toast(t) if t == "NOTHING TO SIT DOWN WITH")));
         s.prompt = "";
         assert!(!g.refuses(&mut s));
         s.asked.shield = true;

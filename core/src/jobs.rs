@@ -372,7 +372,7 @@ impl Sim {
     }
 
     fn toast(&mut self, s: impl Into<String>) {
-        self.fx.push(Fx::Toast(s.into()));
+        self.show(Fx::Toast(s.into()));
     }
 
     pub(crate) fn tier(&self) -> usize {
@@ -546,7 +546,7 @@ impl Sim {
         let price = yard_price(item);
         if self.player.cash < price {
             self.toast(format!("NOT ENOUGH: THAT IS \u{a3}{}", price));
-            self.fx.push(Fx::Sound { name: "click", vol: 1.0 });
+            self.show(Fx::Sound { name: "click", vol: 1.0 });
             return;
         }
         self.player.cash -= price;
@@ -590,7 +590,7 @@ impl Sim {
                 self.toast("A SECOND COB: ON THE TETHER BY YOURS BY THE MORNING");
             }
         }
-        self.fx.push(Fx::Sound { name: "pickup", vol: 1.0 });
+        self.show(Fx::Sound { name: "pickup", vol: 1.0 });
         self.jobs.dirty = true;
     }
 
@@ -616,7 +616,7 @@ impl Sim {
         if self.jobs.at_board != Some(k) {
             self.jobs.at_board = Some(k);
             self.jobs.page = 0;
-            self.fx.push(Fx::Sound { name: "click", vol: 0.7 });
+            self.show(Fx::Sound { name: "click", vol: 0.7 });
         }
         self.refresh_offers(k, b);
         let hot = self.heat.level > 0;
@@ -688,7 +688,7 @@ impl Sim {
         let Some(n) = pick else { return };
         if b.camp && n == 3 {
             self.jobs.page = 1 - self.jobs.page;
-            self.fx.push(Fx::Sound { name: "click", vol: 1.0 });
+            self.show(Fx::Sound { name: "click", vol: 1.0 });
             return;
         }
         if self.jobs.page == 1 {
@@ -707,7 +707,7 @@ impl Sim {
         if self.jobs.offers[n].locked {
             let need = TIERS[self.jobs.offers[n].job.kind.min_tier()].0;
             self.toast(format!("THEY WANT A {} FOR THAT (YOU: {})", need.to_uppercase(), TIERS[tier].0.to_uppercase()));
-            self.fx.push(Fx::Sound { name: "click", vol: 1.0 });
+            self.show(Fx::Sound { name: "click", vol: 1.0 });
             return;
         }
         if self.player.cash < self.jobs.offers[n].job.stake {

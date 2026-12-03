@@ -1044,8 +1044,8 @@ parallel with the other ∥ tasks of its batch (separate files).
     | `prej`, `gang`, `stealth`, `strays`, `boxing`, `jobs` | 14, 20, 24, 40, 46, 42 methods | 152 to 456 uses each | large: each is a part with methods of its own type (as `Scram`) once the step can hand it the world |
 - [ ] **M34 `Sim` is handed its systems.** Begun 2026-12-02: step 4 of the route away from the
   `Sim` god object. **Slices (a) and (b) done: the knot is 13 modules, from 26; (c), the
-  core's interface, is not begun** ("As built" and "What is left", at the end). The design
-  first, as measured on `f65fcc6d` before any code.
+  core's interface, is begun** ("As built", "(c) as built" and "What is left", at the end).
+  The design first, as measured on `f65fcc6d` before any code.
   - **What holds the knot, asked of the graph** (`modgraph.py`'s edges with the items that
     make them, and the cycle again with an edge taken out). 26 modules, 30 mutual pairs. Three
     kinds of edge hold it, and only the first two are about the step:
@@ -1139,6 +1139,7 @@ parallel with the other ∥ tasks of its batch (separate files).
     | (b1) `ride` and (b2) `scramblers`, `pose` | 54 | 339 (26) | 729 (75) | **18** | 22 |
     | (b3) `fx`, `plant`, `bus`, the test files, `Crowd::goal` | 54 | 339 (26) | 717 (73) | **14** | 19 |
     | (b3) `driven` | 54 | 339 (26) | 717 (73) | **13** | 18 |
+    | (c1) `fx`: `Sim::show` | 54 | 343 (27) | 616 (75) | 13 | 18 |
 
     Score 6.9 → 7.2 at the last commit (dependencies and encapsulation; 7.1 before the docs that named `bus.rs` were mended). Fields: `systems` in; `force_trap`,
     `trap_seen`, `trap_max`, `trap_cam`, `trap_pops` out (`Pops::traps`; `force_trap` a
@@ -1200,11 +1201,18 @@ parallel with the other ∥ tasks of its batch (separate files).
       (`npc-knockdown` 89 → 93; `ride-along` 80, which M25 had found to be one of its two
       outcomes), and the stored baselines were taken with the gaps: retake
       `animq/baselines/reference.json` (the author's to do).
+  - **(c) as built**, a commit a slice, on main at `ea1aaf22` (the full tests on the Studio
+    after each: map 164, core 437 passed, no golden file in any diff):
+    - **(c1) `fx`**: what the town asks to be shown and heard is `sim/shown.rs`: `Sim::show`
+      (107 calls from 16 files outside `sim/`; the 51 pushes inside `sim/` are the
+      simulation's own and stay), `shown` (the renderer and the tests read what was asked),
+      `take_shown` (the shell at the frame's end, a test starting from nothing) and `unshow`
+      (the Genie's footsteps, `Cue::Hush`). The field is private to `sim`: no file outside
+      it can name the list (the compiler holds it). One call site needed its borrow moved
+      (the Genie's puff of smoke read `&sim.player` across the calls: his place is copied
+      first); nothing is pushed in another order. Outside writes 717 to 616 (the tool
+      counts `sim/shown.rs`'s own two as outside: it is not in its list of `Sim`'s files).
   - **What is left**, in order:
-    1. (c1) `fx`: 151 `fx.push` (104 outside `sim/`, 16 files) to one verb, `Sim::show`.
-       Not mechanical: a push beside a `&mut` borrow of another field (`let c = &mut
-       self.cars[i]; ... self.fx.push(..)`) compiles as a field write and not as a method
-       call, so some sites need their borrows reordered, each to be checked for order.
     2. (c2-c4) `humans` (27 files), `cars` (39), `player` (59): the reads by question and
        the handles by id of the design above; `Cued` narrowed from "all of `Sim`" to that
        set as each lands. **Needs the author's word first** (below).

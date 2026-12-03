@@ -125,8 +125,8 @@ impl Feature for Clocks {
         let s = &mut *cx.sim;
         if s.finds & FOUND_CLOCKS == 0 && dist_to(s).is_some_and(|d| d < FIND) {
             s.finds |= FOUND_CLOCKS;
-            s.fx.push(Fx::Sound { name: "discover", vol: 0.6 });
-            s.fx.push(Fx::Toast("TIME'S GONE SOFT".into()));
+            s.show(Fx::Sound { name: "discover", vol: 0.6 });
+            s.show(Fx::Toast("TIME'S GONE SOFT".into()));
             // (saved with the rest of his progress)
             s.jobs.dirty = true;
         }
@@ -235,13 +235,13 @@ mod tests {
         run(&mut s, &mut f);
         assert_eq!(s.finds, 0);
         s.stand(l.c[0] + l.face[0] * 4.0, l.c[1] + l.face[1] * 4.0, 0.0);
-        s.fx.clear();
+        s.take_shown();
         run(&mut s, &mut f);
         assert_eq!(s.finds, FOUND_CLOCKS);
-        assert!(s.fx.iter().any(|x| matches!(x, Fx::Toast(t) if t == "TIME'S GONE SOFT")));
-        s.fx.clear();
+        assert!(s.shown().iter().any(|x| matches!(x, Fx::Toast(t) if t == "TIME'S GONE SOFT")));
+        s.take_shown();
         run(&mut s, &mut f);
-        assert!(!s.fx.iter().any(|x| matches!(x, Fx::Toast(_))), "only the once");
+        assert!(!s.shown().iter().any(|x| matches!(x, Fx::Toast(_))), "only the once");
         let mut t = Sim::new(5);
         t.extra_load(&s.extra_save());
         assert_eq!(t.finds, FOUND_CLOCKS);

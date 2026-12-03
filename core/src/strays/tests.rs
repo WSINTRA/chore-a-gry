@@ -122,7 +122,7 @@ fn they_bark_at_him_keep_off_scatter_when_he_runs_at_them_and_come_back() {
     assert!(barking >= 1, "nobody barked");
     assert!(s.strays.barks > b0, "no bark heard");
     assert!(closest > 3.2, "a dog came to {closest:.1} m of him");
-    assert!(s.fx.iter().any(|f| matches!(f, Fx::SoundAt { name: "bark" | "yap", .. })) || s.strays.barks > b0);
+    assert!(s.shown().iter().any(|f| matches!(f, Fx::SoundAt { name: "bark" | "yap", .. })) || s.strays.barks > b0);
     // he runs at them: they scatter, flat out
     let i = s.strays.packs.iter().position(|p| p.dogs.iter().any(|d| d.act == Act::Bark)).unwrap();
     let id = s.strays.packs[i].dogs[0].id;

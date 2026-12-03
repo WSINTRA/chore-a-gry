@@ -411,7 +411,7 @@ impl Scram {
         p.vy = 2.0 + knock * 0.12;
         p.speed = 0.0;
         self.thrown += 1;
-        s.fx.push(Fx::Sound { name: "thud", vol: 1.0 });
+        s.show(Fx::Sound { name: "thud", vol: 1.0 });
         s.cam.shake = s.cam.shake.max(0.3);
         s.knock_player(1.4 + knock * 0.04);
         s.hurt_player(((knock - moto::THROW) * 2.2).min(45.0));

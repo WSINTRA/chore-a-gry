@@ -537,13 +537,13 @@ mod tests {
         let (a, _) = play(&mut d, &mut sim, &st, |d, _, a| assert_eq!(d.st.flags.contains(&flag), a.t >= KINDLE_CATCH, "the fire and the match, {} s in", a.t));
         assert!(d.lit.iter().any(|l| l.0 == flag && (l.1, l.2) == a.at), "the fire is kept where it was lit: {:?}", d.lit);
         // (and it burns from then on)
-        sim.fx.clear();
+        sim.take_shown();
         for _ in 0..60 {
             d.time += DT;
             d.kept_fires(&mut sim.cued(), DT);
         }
         let hearth = |f: &Fx| matches!(f, Fx::Hearth { p, k } if (p.x - a.at.0).hypot(p.z - a.at.1) < 0.4 && (0.0..=1.0).contains(k));
-        assert!(sim.fx.iter().any(hearth), "no flames at the hearth");
+        assert!(sim.shown().iter().any(hearth), "no flames at the hearth");
 
         let (mut d, mut sim, st) = stage_with("lift");
         let hay = d.mark(&st.act.as_ref().unwrap().1).map(|m| (m.0, m.1)).unwrap();

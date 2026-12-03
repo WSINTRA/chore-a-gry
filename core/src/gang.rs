@@ -419,7 +419,7 @@ impl Sim {
             }
         }
         if !why.is_empty() && self.gang.say_backed_off() {
-            self.fx.push(Fx::Toast(why.to_string()));
+            self.show(Fx::Toast(why.to_string()));
         }
     }
 
@@ -431,12 +431,12 @@ impl Sim {
             self.gang.boss_beaten(t);
             self.jobs.rep += 2;
             self.jobs.dirty = true;
-            self.fx.push(Fx::Toast(format!("{} WON'T FORGET THAT. NOR WILL {}", name.to_uppercase(), turfs()[t].name.to_uppercase())));
+            self.show(Fx::Toast(format!("{} WON'T FORGET THAT. NOR WILL {}", name.to_uppercase(), turfs()[t].name.to_uppercase())));
         }
         // every one of them dealt with: that is the end of it, for a while
         if self.gang.beaten >= self.gang.sent && self.gang.sent > 0 && self.gang_lads() == 0 && self.gang.forced.is_none() {
             self.gang.seen_off();
-            self.fx.push(Fx::Toast("THAT'S HIS LADS SEEN OFF. FOR NOW".into()));
+            self.show(Fx::Toast("THAT'S HIS LADS SEEN OFF. FOR NOW".into()));
         }
     }
 
@@ -580,8 +580,8 @@ impl Sim {
             self.gang_alert(to, Some(t));
             self.gang.rang(t);
             let tf = &turfs()[t];
-            self.fx.push(Fx::Toast(if new { format!("{}: MALLONE'S GROUND. A LOOKOUT'S RUNG AHEAD", tf.name.to_uppercase()) } else { format!("A LOOKOUT'S RUNG AHEAD. {}'S LADS ARE COMING", tf.boss.to_uppercase()) }));
-            self.fx.push(Fx::Sound { name: "heat", vol: 0.5 });
+            self.show(Fx::Toast(if new { format!("{}: MALLONE'S GROUND. A LOOKOUT'S RUNG AHEAD", tf.name.to_uppercase()) } else { format!("A LOOKOUT'S RUNG AHEAD. {}'S LADS ARE COMING", tf.boss.to_uppercase()) }));
+            self.show(Fx::Sound { name: "heat", vol: 0.5 });
         }
     }
 
@@ -837,7 +837,7 @@ impl Sim {
         }
         if self.gang.boxed > 5.0 && self.humans.iter().any(|h| h.rag.is_none() && self.boxing.fighter(h.id).is_some_and(|f| f.gang && f.hostile && !f.out) && (h.x - px).hypot(h.z - pz) < 4.5) {
             self.gang.dragged_out();
-            self.fx.push(Fx::Toast("THEY HAVE YOU OUT OF THE SEAT".into()));
+            self.show(Fx::Toast("THEY HAVE YOU OUT OF THE SEAT".into()));
             self.exit_car();
             self.player.board = None;
         }
