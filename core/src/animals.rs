@@ -438,7 +438,6 @@ impl Sim {
                 c.step(rng, dt);
             }
         }
-        self.update_strays(dt);
     }
 
     /// The horses: off and back on their tethers unseen, led, fed, roaming, and kept clear of

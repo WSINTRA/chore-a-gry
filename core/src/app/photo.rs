@@ -74,10 +74,11 @@ impl App {
                 }
             }
             Photo::Stray(id, ang, dist, h) => {
-                if let Some(d) = self.sim.strays.dogs().find(|d| d.id == id) {
-                    let (a, gy) = (d.h + ang, footing::at(d.x, d.z, Asker::Walker, Hint::NONE).y);
-                    self.sim.cam.target = Vector3::new(d.x, gy + 0.45 * d.scale, d.z);
-                    self.sim.cam.pos = Vector3::new(d.x + a.sin() * dist, gy + h, d.z + a.cos() * dist);
+                let dog = crate::strays::of(&self.sim).dogs().find(|d| d.id == id).map(|d| (d.x, d.z, d.h, d.scale));
+                if let Some((x, z, hd, scale)) = dog {
+                    let (a, gy) = (hd + ang, footing::at(x, z, Asker::Walker, Hint::NONE).y);
+                    self.sim.cam.target = Vector3::new(x, gy + 0.45 * scale, z);
+                    self.sim.cam.pos = Vector3::new(x + a.sin() * dist, gy + h, z + a.cos() * dist);
                 }
             }
             Photo::Car(id, ang, dist, h) => {

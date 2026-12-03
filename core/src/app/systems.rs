@@ -7,10 +7,10 @@
 //! for the use key a `fn(&mut Sim) -> Option<&'static str>` in a `PROMPTS` list; a new feature
 //! adds its lists to `STEPS` or `PROMPTS` below, at the end, and does not edit `Sim::step`.
 //! Phases run in order and, within one, the systems in the order of these lists.
-use crate::sim::{Handed, Hear, Kept, Phase, Prompt, Reply, Sim, Step, Systems, Use};
+use crate::sim::{Handed, Hear, Kept, Phase, Prompt, Reply, Sim, Step, Stood, Systems, Use};
 
 /// The whole game's systems.
-pub(crate) static ALL: Systems = Systems { steps: STEPS, prompts: PROMPTS, uses: USES, hears: HEARS, cue, weigh: crate::prejudice::weigh, kept: KEPT };
+pub(crate) static ALL: Systems = Systems { steps: STEPS, prompts: PROMPTS, uses: USES, hears: HEARS, cue, weigh: crate::prejudice::weigh, kept: KEPT, stood: STOOD };
 
 /// The systems of the simulation's step (`Sim::step`), each file's own list, in registration
 /// order. The step runs the phases in order (`sim::Phase::ALL`) and, within a phase, the systems
@@ -29,6 +29,7 @@ const STEPS: &[&[(Phase, Step)]] = &[
     crate::jobs::STEPS,
     crate::scramblers::STEPS,
     crate::ride::STEPS,
+    crate::strays::STEPS,
 ];
 
 /// The features' prompts for the use key (`Sim::prompt`), each file's own list: the first that
@@ -65,16 +66,18 @@ fn cue(s: &mut Sim, c: Handed) -> Reply {
         Handed::Fight(c) => crate::fight::cue(s, c),
         Handed::Gang(c) => crate::gang::cue(s, c),
         Handed::Driver(c) => crate::driven::cue(s, c),
-        Handed::Strays { pts, r, all } => {
-            s.strays_clear(pts, r, all);
-            Reply::Done
-        }
+        Handed::Strays { pts, r, all } => crate::strays::cue(s, pts, r, all),
     }
 }
 
 /// Who is told what happens in the middle of a step (`sim::Event`, `Sim::tell`): each, at
 /// once, in this order. A new one goes at the end.
-const HEARS: &[Hear] = &[crate::ride::hear, crate::scramblers::hear, crate::record::hear, crate::gang::hear, crate::prejudice::hear];
+const HEARS: &[Hear] = &[crate::ride::hear, crate::scramblers::hear, crate::record::hear, crate::gang::hear, crate::prejudice::hear, crate::strays::hear];
+
+/// Who else stands about beside the simulation's people and vehicles (`sim::Stood`): what
+/// the traffic waits for and what is watched for coming and going in view. A new one goes at
+/// the end.
+const STOOD: &[Stood] = &[crate::strays::stood];
 
 /// What the features save with the game (`sim::Kept`, `Sim::extra_save`): each its own
 /// `key=value`, in this order in the line (the order the save has always had: not sorted,

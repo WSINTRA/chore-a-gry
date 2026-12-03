@@ -9,4 +9,3 @@ garden
 jobs
 sim
 stealth
-strays

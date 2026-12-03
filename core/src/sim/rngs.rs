@@ -1,7 +1,7 @@
 //! The simulation's dice: a stream for each subsystem, each from the game's seed and its name,
 //! so that a draw more or fewer in one leaves every other's as it was; and one entity's dice at
 //! one moment (`Rngs::key`), for a draw whose order among the others is incidental. (The strays
-//! keep theirs in `Strays`, the sheep each their own, the effects theirs in `fx::Effects`.)
+//! keep theirs in `Strays`, told the seed, `Event::Seeded`; the sheep each their own, the effects theirs in `fx::Effects`.)
 use super::Sim;
 use crate::math::Rng;
 
@@ -54,10 +54,11 @@ impl Rngs {
 }
 
 impl Sim {
-    /// Every stream from `seed` (`Sim::new`, the harness's `seed`).
+    /// Every stream from `seed` (`Sim::new`, the harness's `seed`), and whoever keeps dice of
+    /// their own is told it.
     pub(crate) fn reseed(&mut self, seed: u32) {
         self.rngs = Rngs::new(seed);
-        self.strays.rng = Rng::named(seed, "strays");
+        self.tell(super::Event::Seeded(seed));
     }
 }
 

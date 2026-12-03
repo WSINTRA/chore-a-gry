@@ -53,7 +53,7 @@ pub(crate) use rngs::Rngs;
 mod parts;
 /// The systems the simulation is handed to run.
 mod systems;
-pub(crate) use systems::{Event, Hear, Kept, Systems};
+pub(crate) use systems::{Event, Hear, Kept, Stood, Systems};
 /// POPS: what comes or goes near the camera in view (the harness's `pops`).
 pub(crate) mod pops;
 mod shown;
@@ -161,8 +161,6 @@ pub struct Sim {
     pub(crate) horses: Vec<crate::animals::Horse>,
     pub(crate) sheep: Vec<crate::animals::Sheep>,
     pub(crate) courses: Vec<crate::animals::Course>,
-    /// The stray dogs of the terraces (see strays.rs).
-    pub(crate) strays: crate::strays::Strays,
     /// The level crossings closed for a train (`signals.rs`); the signals run on `time` alone.
     pub(crate) closings: crate::roads::signals::Closings,
     next_id: u32,
@@ -285,7 +283,6 @@ impl Sim {
             horses: vec![],
             sheep: vec![],
             courses: vec![],
-            strays: Default::default(),
             closings: Default::default(),
             next_id: 1,
             closed: vec![],

@@ -258,13 +258,13 @@ impl Sim {
         if self.world.blocked(bx, bz, 0.36) {
             return false;
         }
-        let on_road = crate::strays::on_carriageway(h.x, h.z);
+        let on_road = crate::roads::on_carriageway(h.x, h.z);
         if let Some(c) = gear_at(h.look, bx, bz, heading) {
-            if c.discs().iter().any(|d| self.world.blocked(d.0, d.1, c.r * 0.9) || (!on_road && crate::strays::on_carriageway(d.0, d.1))) {
+            if c.discs().iter().any(|d| self.world.blocked(d.0, d.1, c.r * 0.9) || (!on_road && crate::roads::on_carriageway(d.0, d.1))) {
                 return false;
             }
         }
-        on_road || !crate::strays::on_carriageway(bx + ux * front(h.look), bz + uz * front(h.look))
+        on_road || !crate::roads::on_carriageway(bx + ux * front(h.look), bz + uz * front(h.look))
     }
 
     /// CARRY HOOK: somebody with a pram (or a trolley, or her shopping) on her way along (ux,
@@ -624,7 +624,7 @@ mod tests {
                 let a = k as f32 * PI / 4.0;
                 (ground_y(x + a.sin() * 12.0, z + a.cos() * 12.0) - ground_y(x, z)).abs() < 0.4
             });
-            if flat && !s.world.blocked(x, z, 14.0) && !crate::strays::on_carriageway(x, z) {
+            if flat && !s.world.blocked(x, z, 14.0) && !crate::roads::on_carriageway(x, z) {
                 return (x, z);
             }
         }
@@ -808,7 +808,7 @@ mod tests {
                     worst = worst.max(s.gear_overlap(px, pz, 20.0));
                     let c = gear_at(h.look, h.x, h.z, h.heading).unwrap();
                     // (once by him she is on her own way, which crosses at the junctions)
-                    if !got_by && (crate::strays::on_carriageway(h.x, h.z) || c.discs().iter().any(|d| crate::strays::on_carriageway(d.0, d.1))) {
+                    if !got_by && (crate::roads::on_carriageway(h.x, h.z) || c.discs().iter().any(|d| crate::roads::on_carriageway(d.0, d.1))) {
                         road += 1;
                     }
                     assert!(!s.world.inside_solid(h.x, h.z, 0.0), "folk {k:?} walked into a wall");
@@ -889,9 +889,9 @@ mod tests {
                     }).or_insert(((h.x, h.z), (h.tx, h.tz)));
                     let crossing = (0..=40).any(|k| {
                         let t = k as f32 / 40.0;
-                        crate::strays::on_carriageway(o.0.0 + (o.1.0 - o.0.0) * t, o.0.1 + (o.1.1 - o.0.1) * t)
+                        crate::roads::on_carriageway(o.0.0 + (o.1.0 - o.0.0) * t, o.0.1 + (o.1.1 - o.0.1) * t)
                     });
-                    let road = !crossing && crate::strays::on_carriageway(h.x, h.z);
+                    let road = !crossing && crate::roads::on_carriageway(h.x, h.z);
                     if gear(h.look).is_some_and(|g| g.b.1 > 0.5) {
                         on_pram += 1;
                         road_pram += road as usize;

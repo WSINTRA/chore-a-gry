@@ -114,7 +114,7 @@ impl Sim {
             self.props.iter().map(|p| (p.id, p.x, p.z)).collect(),
             self.horses.iter().filter(|h| !h.away).map(|h| (h.id, h.x, h.z)).collect(),
             self.sheep.iter().map(|s| (s.id, s.x, s.z)).collect(),
-            self.strays.dogs().map(|d| (d.id, d.x, d.z)).collect(),
+            self.others(),
             self.humans.iter().filter(|h| !h.remove).map(|h| (h.id, h.x, h.z)).collect(),
         ]
     }

@@ -3,7 +3,7 @@
 use crate::feature::{Cx, Feature, StoryView};
 use crate::footing::{self, Asker, Hint};
 use crate::sim::{gear_at, FolkId, HKind, Human, Look, Sim};
-use crate::strays::on_carriageway;
+use crate::roads::on_carriageway;
 
 /// The harness's side of it (harness/docs/game.md): `folkwalk` sends one of the townsfolk
 /// walking at the player, and the snapshot tells how near what she carries comes to him and to

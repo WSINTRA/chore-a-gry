@@ -1006,6 +1006,16 @@ pub fn angle_between(a: P, b: P) -> f32 {
 }
 
 /// The network of this build: `map/data/network.txt` and what the generators add to it.
+/// Is this on a road's carriageway where traffic runs (a junction's included)?
+pub fn on_carriageway(x: f32, z: f32) -> bool {
+    let n = net();
+    match n.surface(x, z) {
+        (Surface::Carriageway | Surface::Median, Some(h)) => n.edges[h.edge as usize].class.traffic(),
+        (Surface::Carriageway | Surface::Median, None) => true,
+        _ => false,
+    }
+}
+
 pub fn net() -> &'static Net {
     static N: OnceLock<Net> = OnceLock::new();
     N.get_or_init(|| {

@@ -1736,7 +1736,7 @@ fn sophis_van_is_her_own_and_keeps_to_the_carriageway() {
         let (w, l) = (c.kind.spec().w * 0.5, c.kind.spec().len * 0.5 - 0.2);
         for (r, a) in [(w, l), (-w, l), (w, -l), (-w, -l)] {
             let (x, z) = c.local(r, a);
-            if !crate::strays::on_carriageway(x, z) && off.len() < 5 {
+            if !crate::roads::on_carriageway(x, z) && off.len() < 5 {
                 off.push(format!("{:.1} s at {:.1}, {:.1} ({:.0} km/h): a corner at {x:.1}, {z:.1}", f as f32 * DT, c.x, c.z, c.speed() * 3.6));
             }
         }
