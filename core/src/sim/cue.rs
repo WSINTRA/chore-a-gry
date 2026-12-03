@@ -556,32 +556,7 @@ fn him(s: &mut Sim, c: HimCue) {
             p.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
             p.speed = 0.0;
         }
-        HimCue::Step { x, z, heading, speed, dt, still } => {
-            let p = &mut s.player;
-            p.x = x;
-            p.z = z;
-            p.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
-            p.heading = heading;
-            p.speed = speed;
-            p.phase += speed * dt * gait_rate(speed);
-            match still {
-                Still::No => {}
-                Still::Shove => {
-                    p.vx = 0.0;
-                    p.vz = 0.0;
-                }
-                Still::Moves | Still::MovesFall | Still::Abed => {
-                    p.moves.vx = 0.0;
-                    p.moves.vz = 0.0;
-                    if still != Still::Moves {
-                        p.vy = 0.0;
-                    }
-                    if still == Still::Abed {
-                        p.moves.state = moves::Move::Ground;
-                    }
-                }
-            }
-        }
+        HimCue::Step { x, z, heading, speed, dt, still } => step(&mut s.player, (x, z), heading, speed, dt, still),
         HimCue::Back { x, z, heading } => {
             s.player.x = x;
             s.player.z = z;
@@ -597,6 +572,33 @@ fn him(s: &mut Sim, c: HimCue) {
         HimCue::NoGesture => s.player.perf.gesture = 0,
         HimCue::Carry(on) => s.player.carry = on,
         HimCue::Mend => s.player.hp = 100.0,
+    }
+}
+
+/// A step a scene gives him (`HimCue::Step`).
+fn step(p: &mut Player, (x, z): (f32, f32), heading: f32, speed: f32, dt: f32, still: Still) {
+    p.x = x;
+    p.z = z;
+    p.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
+    p.heading = heading;
+    p.speed = speed;
+    p.phase += speed * dt * gait_rate(speed);
+    match still {
+        Still::No => {}
+        Still::Shove => {
+            p.vx = 0.0;
+            p.vz = 0.0;
+        }
+        Still::Moves | Still::MovesFall | Still::Abed => {
+            p.moves.vx = 0.0;
+            p.moves.vz = 0.0;
+            if still != Still::Moves {
+                p.vy = 0.0;
+            }
+            if still == Still::Abed {
+                p.moves.state = moves::Move::Ground;
+            }
+        }
     }
 }
 
