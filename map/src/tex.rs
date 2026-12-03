@@ -23,6 +23,7 @@ mod limestone;
 pub(crate) mod newbuild;
 pub(crate) mod hedge;
 mod superstore;
+pub(crate) mod verge;
 mod works;
 pub(crate) use superstore::{KIT_ALU, KIT_AUTO, KIT_M, KIT_MAT, KIT_MIND, KIT_SENSOR, KIT_STRIP, KIT_TRANSOM, LOBBY_M};
 
@@ -1408,6 +1409,7 @@ textures! {
     "tarmac" T_TARMAC: Gen(tarmac), S.rough(0.9).tile(6.0, 6.0).ground().flat();
     "topsoil" T_TOPSOIL: Gen(newbuild::topsoil_tile), S.rough(0.97).tile(3.0, 3.0);
     "tower" T_TOWER: Gen(works::tower_tile), S.tile(8.0, 8.0);
+    "verge" T_VERGE: Gen(verge::verge_atlas), S.rough(0.9).flat();
     "water" T_WATER: Gen(water_tile), S.rough(0.08).tile(16.0, 16.0).flat();
     "wetsand" T_WETSAND: Gen(wet_sand_tile), S.tile(8.0, 8.0).flat();
 }
@@ -2519,6 +2521,7 @@ mod tests {
         ("tarmac", 0xfcb55505d9d49d6e),
         ("topsoil", 0x3ade658f7f9231c9),
         ("tower", 0xed558d873acd0c0d),
+        ("verge", 0xfaa7f9c4bbf7eeeb),
         ("water", 0xe6e9faede0034cd1),
         ("wetsand", 0x05ad29633981ee80),
     ];
