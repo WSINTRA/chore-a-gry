@@ -593,7 +593,8 @@ parallel with the other ∥ tasks of its batch (separate files).
     their own state and add no `impl Sim` method. Two did: `plant.rs` (`park_dumper`,
     `tip_lever`: moved now, plain functions of `plant.rs`) and `jobs/labour.rs` (below).
   - what could move next, largest last (lines of the file; `impl Sim` methods; writes into
-    `Sim` from the file, `cohesion.py`):
+    `Sim` from the file, `cohesion.py`). **All six moved 2026-12-02: M33, which has the next
+    table.**
 
     | what | in `Sim` | size | how hard |
     |---|---|---|---|
@@ -905,6 +906,142 @@ parallel with the other ∥ tasks of its batch (separate files).
     - Rename the harness's `clock` field to `game_t` (or document the three clocks in
       `harness/docs/game.md` if the rename is too wide: 1,761 checks, many `until clock`).
   - Size S-M. Risk low. **Whether to keep runtime generation is the author's call.**
+- [x] **M33 Features out of `Sim`.** Done 2026-12-02: step 3 of the route away from the `Sim`
+  god object (after M25, M26(a) and M26(b)): the state and methods of the smallest features
+  moved out of `Sim`, one at a time, smallest first, a commit or two each; all six of M26's
+  table, and the fight's shared blow (task F2 of `harness/tasks/fight.md`). Moves only.
+  Measured on `7f3592d2` before → after each (`cohesion.py` and `modgraph.py` on each commit's
+  tree; `run_all.sh` at the start and the end):
+
+  | after | `Sim` fields | `Sim` methods (files with an `impl Sim`) | outside writes to `Sim` |
+  |---|---|---|---|
+  | the start (`7f3592d2`) | 61 | 378 (31) | 781 |
+  | `garden` | 60 | 377 (30) | 781 |
+  | `bark_ask` | 60 | 377 (30) | 777 |
+  | the fight's blow (F2) | 60 | 374 (30) | 772 |
+  | `driven` | 59 | 367 (29) | 770 |
+  | `ride` | 59 | 356 (28) | 760 |
+  | `jobs/labour.rs` | 59 | 354 (27) | 760 |
+  | `scramblers` (and `sim/moto/mount.rs`) | 58 | 337 (25) | 730 |
+
+  Fields 61 → 58 (four out: `garden`, `driven`, `ride`, `scram`; one in: `parts`), methods
+  378 → 337, files that extend `Sim` 31 → 25, outside writes 781 → 730; mutual pairs 31 → 30;
+  functions over 100 lines 59 → 59; score 6.86 → 6.89 (cohesion and encapsulation; the
+  `Sim` methods sub-score is still at its floor, 337 from 250). **The large cycle is 26 of 59
+  before and after, and no module left it**: `knot.txt` has the same 26 lines. `garden`,
+  `driven`, `ride` and `scramblers` use the simulation and the simulation reaches each of
+  them through `feature.rs` (`STEPS`) or calls it by name, exactly as M26(a) found: taking
+  state out of `Sim` does not cut that.
+  - **Tidy first**: the second "gone cars" loop of `render/cars.rs::drop_gone` (M28's note),
+    which found none, is deleted.
+  - **`garden`** (1 field, 1 method): the goal the harness asks for (`garden goal`) is the
+    `Garden` feature's own field. The simulation needs it (its drinkers cheer: `crowd.rs`,
+    inside the step), so it is handed in as `dev`'s switches are: one more entry in
+    `sim::Asked` (`goal`), when it is asked and before every step (`Feature::input`). The
+    crowd, the screens' posing and the feature read the match with `garden::showing(&Sim)`.
+    Narrower than a field with a method, not nothing: the simulation's copy is one
+    `Option<f32>` it does not know the source of.
+  - **`bark_ask`** (1 field): `ride.rs`, `scramblers.rs` and `eggs/yardman.rs` ask for a
+    line in passing as the story does, by `Cue::Bark`; the yard man takes his back with a new
+    `Cue::BarkBack`. **The field stays**: the trap's driver and the lads ask from inside the
+    step, where only the simulation can be reached, and the director takes it afterwards
+    (`Cue::Barks`); it is the town's letter box, and nothing but `sim/cue.rs` writes it now
+    (three tests read it).
+  - **The fight's shared blow (F2)**: `Sim::player_punch_lands` and `npc_punch_lands`, two
+    near-copies of about 100 lines, and `box_say` are gone. `boxing/contact.rs` has the
+    rules (`resolve`, moved from `fight.rs`) and `land(att, vic, mv, edge, side) -> Landed`:
+    what a blow does to the two fighters and what follows (the knock, the sounds, what the
+    harness is told, whether it counts and shakes the camera), with no `Sim`.
+    `fight::punch_lands(sim, Thrower, mv)`, a free function, finds who is in front and puts
+    a `Landed` into the world for either side (`man_in_front`, `blow_shows`, `on_a_man`,
+    `on_him`: the longest is 60 lines). `boxing/tune.rs` has the one table, `TUNE`: the
+    numbers of `Move::spec` and `Style::spec`, of `resolve` (`Rules`: 23, the 1.45, 1.2, 0.7,
+    1.4 and the 0.09, 0.14, 0.18 among them), of reach, knock, the hit pause and nudge, and
+    of each side's sounds and shake (`Blow`: the two copies differed in seven numbers, which
+    are now two rows). Values unchanged; the order of everything as it was. Two fight tests
+    that called `player_punch_lands` call `punch_lands`; no other test touched.
+  - **`driven`** (1 field, 7 methods, 12 writes): what a ride beside one of the story's
+    people keeps is `driven::Driven`, held by the vehicle she drives (`Car::driven`: a flag
+    on the entity, with its data). The traffic's driver asks its own car which turning is
+    next and whether to pull up (`Driven::next`, `arrived`); `Sim::mount` asks the car he
+    sits in; the renderer asks the car who is at the wheel. `sim/cars.rs` and
+    `sim/people.rs` no longer call into `driven.rs`, which is free functions (`start`, `end`,
+    `face`: the story's `DriverCue`; `car`, `done`; its step). `DRIVEN HOOK` comments
+    10 → 8.
+  - **`ride`** (1 field, 11 methods, 30 writes) and **`scramblers`** (1 field, 14 methods,
+    41 writes) run inside the step and are called by it in the middle of itself (F at a
+    trap, the end of climbing up, the traffic's driver; a lad's bike hit or taken), so their
+    state cannot be held by the shell as the eggs' is. **`sim::Parts`** (`sim/parts.rs`,
+    `Sim::parts`) keeps it for them: one value of each type, the feature's own private
+    struct, made when first asked for; the simulation has no field or method named for the
+    feature and cannot see into what it keeps. `ride.rs` is free functions over it
+    (`offered`, `prompt`, `ask`, `up`, `use_key`, `halt`, `view`, `off`, `riding`,
+    `snapshot`, `meet`); the simulation calls it by name at the same five places as before
+    (`try_enter`, `update_board`, `update_player`, the traffic's driver, `Sim::mount`).
+    `scramblers.rs` takes its state out for as long as its code runs (`Parts::lend` /
+    `back`, `scramblers::with`): the fourteen are methods of `Scram` that are handed the
+    simulation, and a part asked for while it is out stops with a message. The simulation
+    calls in at one place, `scramblers::rider_off` (`hurt_car`, `bail_out`), as it did. The
+    three methods of `sim/moto/mount.rs` (getting on and off a bike: the simulation's own)
+    are free functions (`moto::board_on`, `board_off`, `board_step`), and the note of the
+    last mount they wrote into `Sim::scram` for the harness is that file's own part.
+  - **`jobs/labour.rs`** (2 methods): they took the job as a parameter and kept nothing in
+    `Sim`, so they move without the rest of the jobs: `labour::begin(sim, job)`,
+    `labour::tick(&Sim, job)`.
+  - **How `sim/` now learns what it needs**, in one place: `garden`, an entry in `Asked`;
+    `bark_ask`, a cue; `driven`, data on the `Car`; `ride` and `scramblers`, a call by name
+    into the feature's file (five places and one), which reads its own part.
+  - **What this did not do, said plainly.** (1) The knot is as it was (above). (2) `Parts` is
+    a place to keep state, not an interface: `ride` and `scramblers` still read and write
+    `player`, `cars`, `humans` directly (their writes into `Sim` fell only by their own
+    field's), and the simulation still names them. It makes the *type* `Sim` smaller and the
+    features' state private to their files; the dependency is the same. The cut that would
+    change it is the step taking its systems from outside (`Sim::step` handed the features,
+    not reading `feature::STEPS`), with what the step calls in the middle of itself turned
+    into data the feature reads (as `Car::driven` is): then the state can be the shell's,
+    and `Parts` can go. (3) `Asked` now carries a thing that is not about the police
+    (`goal`); it is "what is asked of the town from outside", and should be split or
+    renamed when a third such thing arrives.
+  - **Behaviour unchanged**: the full tests after every commit, run on the Studio (map 159,
+    core 431 passed each time until `Parts` added a test of itself: 432), with every told,
+    tile and texture golden and the feel tests as they were: no golden file is in the diff
+    (`ride` and `jobs/labour.rs` were run together, being disjoint files).
+    In play, on the Studio's WebGPU build: after the first four moves the features' scenarios
+    (16, 312 of 312 checks), and on the last commit those again with every `story-*`
+    scenario: 34 scenarios, **640 of 640 checks**, no errors (`people-places` for the garden's
+    screens, there being no garden scenario; `ride-along`, `story-06-market-day` (the
+    passenger), `story-06-the-horse-fair`, `story-09-the-horsebox`, `fair-fight`, `boxing`,
+    `viaduct-fight`, `fight-feel`, `job-labour`, `scramblers`, `moto-mount`, `moto-ride`,
+    `eggs`, `gang`, `smoke`). Movement quality (`animq`, the whole suite on the last commit):
+    do-no-harm all pass, and the vehicles are M25's numbers to the point: car 85, trap 88,
+    ride-along 91, bike-front 68, bike-left 72, bike-right 82, bike-ride 92. The fight's
+    movements against the start's own build (`--batch combat` on each): knockdown 92 → 92,
+    guard-punch 87 → 87, npc-knockdown 89 → 89, be-hit 84 → 83.
+  - **One thing found and not explained**: `be-hit`'s `hand_off_cm` has two values, 0.89 and
+    3.47 (`hands_meant_pct` 99.5 and 100: a frame or two of a hand's goal), steady from run to
+    run of one build (three runs of the start, two of the end) and different between builds
+    with no pattern in the changes: the start 0.89, after `bark_ask` 3.47, after F2 0.89,
+    after `driven` 0.89, the end 3.47. A two-line cue change moved it and the fight's move
+    moved it back, so it is not a rule of the fight that changed; something in that movement
+    depends on the build itself. Worth a look under the animation tasks before `be-hit`'s
+    pose score is used to judge anything.
+  - Two things are not as they were, in states play does not reach: with the story's
+    driver's vehicle taken out of the world from under him he is `Mount::Aboard` at once
+    (he was `Driven` until the feature's next step noticed, the same step); and a second
+    `driven::start` clears any other vehicle's driver (there was only ever one).
+  - **What could move next**, measured the same way (`cohesion.py`), smallest first:
+
+    | what | in `Sim` | size | how |
+    |---|---|---|---|
+    | the traps' pop counter | 5 fields (`force_trap`, `trap_seen`, `trap_max`, `trap_cam`, `trap_pops`), `watch_traps` | 9 uses in `animals.rs`, 16 in `sim.rs` | a harness measure: beside `pops` in `sim/pops.rs`, or a part of its own |
+    | `pops` | 1 field, 3 methods | `sim/pops.rs`, 29 uses | a harness measure the step ends with: a part |
+    | `finds` | 1 field | written by `clocks.rs` and `eggs/mushroom.rs`, saved (`fd=`) | the secrets' own, once a feature can add to the save |
+    | `acting` | 1 field | `gesture.rs`, 2 cues | the story's: data on the `Human` it has act, as `Car::driven` |
+    | `closings` | 1 field | `signals.rs` 3, `sim/graph.rs` 1 | the traffic asks it (a level crossing shut): stays the simulation's, or `Asked` |
+    | `bus.rs` | 3 methods, no field (the route is `Ai::bus`) | 7 functions | free functions of a car and its `Ai` |
+    | `crowd` | 1 field, 5 methods | 48 uses in `crowd.rs` | medium: `site.rs` and `garden.rs` read who stays where |
+    | `record` | 1 field | 7 files write what he did | medium: a cue or an event, read by the Gazette |
+    | `prej`, `gang`, `stealth`, `strays`, `boxing`, `jobs` | 14, 20, 24, 40, 46, 42 methods | 152 to 456 uses each | large: each is a part with methods of its own type (as `Scram`) once the step can hand it the world |
 
 **Recommended first batch** (all ∥, separate files, about two days):
 
