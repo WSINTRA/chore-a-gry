@@ -5,7 +5,7 @@
 //! and makes the simulation with the list (`Sim::with`); the step runs what it was given.
 //! Plain data and function pointers: the step costs what a call by name did and keeps
 //! nothing of its own for them.
-use super::{DriverCue, Harm, Phase, Prompt, Reply, Sim, Step, Use};
+use super::{Handed, Harm, Phase, Prompt, Reply, Sim, Step, Use};
 
 /// The systems a simulation runs (`Sim::with`).
 pub(crate) struct Systems {
@@ -22,9 +22,10 @@ pub(crate) struct Systems {
     /// Who is told what happens in the middle of a step (`Sim::tell`): each, at once, in this
     /// order.
     pub(crate) hears: &'static [Hear],
-    /// Who answers the story's cue for a driver beside him (`DriverCue`): one of the cues is
-    /// not the simulation's own to do.
-    pub(crate) driver: fn(&mut Sim, DriverCue) -> Reply,
+    /// Who does a cue that is a feature's (`Handed`: a job called, a horse led, a fight, a
+    /// driver beside him), and answers it: one way out for all of them, whose each is being
+    /// the lister's to say.
+    pub(crate) cue: fn(&mut Sim, Handed) -> Reply,
     /// What an act counts for with the police when it is his (`Sim::crime`): the points it
     /// would be for anybody, and the points it is.
     pub(crate) weigh: fn(&mut Sim, f32) -> f32,

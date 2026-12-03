@@ -42,7 +42,7 @@ pub mod bus;
 /// CUES: what a director outside the simulation asks of it (the story).
 mod cue;
 pub use cue::Cued;
-pub(crate) use cue::{CarCue, CarRole, CastCue, Cue, DriverCue, FightCue, HimCue, HorseCue, JobCue, PropCue, Put, Reply, Still, TownCue};
+pub(crate) use cue::{CarCue, CarRole, CastCue, Cue, DriverCue, FightCue, GangCue, Handed, HimCue, HorseCue, JobCue, PropCue, Put, Reply, Still, TownCue};
 mod way;
 mod rescue;
 pub use rescue::Rescues;

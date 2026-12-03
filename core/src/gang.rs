@@ -11,7 +11,7 @@ use crate::footing::{self, Asker, Hint};
 use crate::boxing::{Fighter, Style};
 use crate::crowd::{Act, Spot, Stay};
 use crate::roads::P;
-use crate::sim::{Ai, CarKind, Driver, Event, Fx, HKind, Kept, Look, Phase, Sim, Step, CAR_COLORS};
+use crate::sim::{Ai, CarKind, Driver, Event, Fx, GangCue, HKind, Kept, Look, Phase, Reply, Sim, Step, CAR_COLORS};
 use crate::world::*;
 use std::f32::consts::PI;
 use std::fmt::Write as _;
@@ -367,6 +367,25 @@ impl Gang {
     pub fn level(&self) -> u8 {
         self.threat.floor().clamp(0.0, 5.0) as u8
     }
+}
+
+/// What a scene asks of Mallone's lot (`sim::GangCue`: the simulation hands it on,
+/// `app::systems`).
+pub(crate) fn cue(s: &mut Sim, c: GangCue) -> Reply {
+    match c {
+        GangCue::Chase(cars) => s.gang_chase(cars),
+        GangCue::CallOff => s.gang_call_off(),
+        GangCue::Disband => {
+            let gone: Vec<u32> = s.cars.iter().filter(|c| s.gang.motor(c.id) != 0 && c.driver != Driver::Player).map(|c| c.id).collect();
+            s.cars.retain(|c| !gone.contains(&c.id));
+            let lads: Vec<u32> = s.humans.iter().filter(|h| !h.actor && s.boxing.fighter(h.id).is_some_and(|f| f.gang)).map(|h| h.id).collect();
+            for id in &lads {
+                s.boxing.set_fighter(*id, None);
+            }
+            s.humans.retain(|h| !lads.contains(&h.id));
+        }
+    }
+    Reply::Done
 }
 
 /// GANG's system in the step (`app::systems::STEPS`): Mallone's lookouts and lads.

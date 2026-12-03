@@ -1,7 +1,7 @@
 //! Animals that are not vehicles: cobs tethered on greens and loose in pastures, sheep grazing
 //! the pastures and the moor, and the coursing on the fields (a running dog slipped after a hare,
 //! which always gets away). The simulation moves them; render.rs gives them legs.
-use crate::sim::{horse_stride, Phase, Sim, Step};
+use crate::sim::{horse_stride, HorseCue, Phase, Reply, Sim, Step};
 use crate::world::*;
 use std::f32::consts::PI;
 use crate::math::{Rng, hash, wrap_angle};
@@ -359,6 +359,18 @@ fn green_gone(h: &Horse, (cob, mare): (bool, bool)) -> Option<bool> {
     } else {
         None
     }
+}
+
+/// What a scene asks of the horses (`sim::HorseCue`: the simulation hands it on,
+/// `app::systems`).
+pub(crate) fn cue(s: &mut Sim, c: HorseCue) -> Reply {
+    match c {
+        HorseCue::Away { cob, mare } => (s.jobs.cob_away, s.jobs.mare_away) = (cob, mare),
+        HorseCue::Settle => s.settle_cob(),
+        HorseCue::Lead { horse, to } => return Reply::Yes(s.lead_horse(horse, to.0, to.1)),
+        HorseCue::Feed(x, z) => s.feed_horses(x, z),
+    }
+    Reply::Done
 }
 
 /// The animals' system in the step (`app::systems::STEPS`).

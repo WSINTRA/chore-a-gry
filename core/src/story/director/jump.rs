@@ -291,7 +291,7 @@ impl Director {
             self.pass_stage(sim);
         }
         // a chase played out leaves Mallone's motors and lads behind: they go
-        sim.cue(Cue::Fight(FightCue::Disband));
+        sim.cue(Cue::Gang(GangCue::Disband));
         // the stage he lands on: on the scene's vehicle for a ride, in a motor for a drive or a
         // chase (as the scenarios and the playthrough take one)
         let Some(run) = self.run.as_ref() else { return };

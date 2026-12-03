@@ -15,7 +15,7 @@ use crate::boxing::{Fighter, Hit, Move, Style, RISE};
 use crate::ragdoll::fall::{self, Fall};
 use crate::crowd::{Act, Spot, Stay};
 use crate::math::{V3, v3};
-use crate::sim::{Event, Fx, HKind, Human, Input, Kept, Look, Phase, Prompt, Sim, Step, Use};
+use crate::sim::{Event, FightCue, Fx, HKind, Human, Input, Kept, Look, Phase, Prompt, Reply, Sim, Step, Use};
 use crate::math::lerp_angle;
 use crate::world::*;
 use std::f32::consts::PI;
@@ -428,6 +428,52 @@ impl Default for Boxing {
 
 /// The men on the bill at a fair fight, easiest first: style, name, purse.
 const BILL: [(Style, &str, i64); 4] = [(Style::Coward, "Dobber", 15), (Style::Brawler, "Micky Raw", 30), (Style::Boxer, "The Clerk", 50), (Style::BigLad, "Big Eck", 80)];
+
+/// What a scene asks of the fights (`sim::FightCue`: the simulation hands it on,
+/// `app::systems`).
+pub(crate) fn cue(s: &mut Sim, c: FightCue) -> Reply {
+    match c {
+        FightCue::Bout { man, at, place, style, name, again } => {
+            if again {
+                s.boxing.me.daze = 0.0;
+            }
+            s.bout_with(man, at.0, at.1, place, style, name);
+        }
+        FightCue::EndBout => s.end_bout(),
+        FightCue::Hostile { man, style, name } => {
+            s.make_hostile(man, style, name);
+            if let Some(f) = s.boxing.fighter_mut(man) {
+                f.story = true;
+            }
+            if let Some(h) = s.humans.iter_mut().find(|h| h.id == man) {
+                h.actor = false;
+                let mut perf = crate::gesture::Perform::default();
+                perf.face = crate::face::EXPRESSIONS.iter().position(|e| *e == "angry").unwrap_or(0) as u8;
+                s.acting.set_perf(h.id, perf);
+            }
+        }
+        FightCue::Fists { backdrop } => {
+            s.boxing.me.downs = 0;
+            s.boxing.fists = true;
+            s.boxing.backdrop = backdrop;
+        }
+        FightCue::NoBackdrop => s.boxing.backdrop = None,
+        FightCue::Again(men) => {
+            for &id in men {
+                if let Some(f) = s.humans.iter().find(|h| h.id == id).and_then(|h| s.boxing.fighter_mut(h.id)) {
+                    if !f.out {
+                        f.leave = false;
+                        f.hostile = true;
+                        f.calm = 0.0;
+                    }
+                }
+            }
+            s.boxing.me.downs = 0;
+        }
+        FightCue::Release(id) => s.boxing_release(id),
+    }
+    Reply::Done
+}
 
 /// BOXING's systems in the step (`app::systems::STEPS`): punches landing, turns, fair fights; the
 /// camera holding the two of them when squared up.
