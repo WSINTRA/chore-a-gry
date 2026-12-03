@@ -4,7 +4,7 @@ The author, after playing scene 07: "For the long drive the biggest challenge wa
 being slow and some bugs in the moor road. Make it faster, include the skip button if already
 completed, add some more scenery." And: speed bumps on some streets, as the council estates had
 them in the nineties. Scenarios `moor-ride`, `ride-on`, `humps`; the steered ride is
-`core/src/sim/moor_ride_tests.rs` (`RIDE_TRACE=1` prints it every 50 m). The author judges the
+`core/src/ride_on/moor_ride_tests.rs` (`RIDE_TRACE=1` prints it every 50 m). The author judges the
 feel in the game.
 
 The way: The Green, by the shortest roads to Viaduct Road, up Raven Howe Road to the gate below

@@ -56,7 +56,7 @@ fn car_top(kind: CarKind) -> f32 {
 /// Whether the camera at `eye` sees `at`: no wall or anything built, no vehicle, nobody and no
 /// horse in between. `people` (`Human::id`, 0 for him) and `cars` are the subjects themselves,
 /// which do not count; nor does anything within a few centimetres of either end.
-pub(crate) fn clear_view(sim: &Sim, eye: [f32; 3], at: [f32; 3], people: &[u32], cars: &[u32]) -> bool {
+pub(crate) fn clear_view(sim: &dyn Known, eye: [f32; 3], at: [f32; 3], people: &[u32], cars: &[u32]) -> bool {
     let o = crate::math::v3(eye[0], eye[1], eye[2]);
     let d = crate::math::v3(at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]);
     let len = d.norm();
@@ -66,7 +66,7 @@ pub(crate) fn clear_view(sim: &Sim, eye: [f32; 3], at: [f32; 3], people: &[u32],
     let n = d / len;
     // (the end at the subject: its own vehicle or body is not in the way)
     let far = len - 0.35;
-    if sim.world.ray_boxes(o, n, far).is_some() {
+    if sim.world().ray_boxes(o, n, far).is_some() {
         return false;
     }
     // the point of the line `t` along it, and how far along the line a point (x, z) is nearest
@@ -89,11 +89,10 @@ pub(crate) fn clear_view(sim: &Sim, eye: [f32; 3], at: [f32; 3], people: &[u32],
         (px - x).hypot(pz - z) < r && py > y0 && py < y0 + top
     };
     if !people.contains(&0) {
-        match sim.player_car() {
-            None if body(sim.player.x, sim.player.z, sim.player.y, 1.8, 0.28) => return false,
+        match sim.his_car() {
+            None if body(sim.him().x, sim.him().z, sim.him().y, 1.8, 0.28) => return false,
             // (sat up on a trap he stands over it: his body is in the way where it is not)
-            Some(i) => {
-                let c = &sim.cars[i];
+            Some(c) => {
                 let s = if c.driver == crate::sim::Driver::Player { crate::sim::seat_local(c.kind) } else { crate::sim::passenger_local(c.kind) };
                 let (x, z) = c.local(s.0, s.1);
                 if body(x, z, c.y() + s.2 - 0.1, 1.05, 0.3) {
@@ -104,7 +103,7 @@ pub(crate) fn clear_view(sim: &Sim, eye: [f32; 3], at: [f32; 3], people: &[u32],
         }
     }
     let reach = len + 6.0;
-    for h in sim.humans.iter().filter(|h| !h.dead && !people.contains(&h.id)) {
+    for h in sim.people().iter().filter(|h| !h.dead && !people.contains(&h.id)) {
         if (h.x - eye[0]).abs() > reach || (h.z - eye[2]).abs() > reach {
             continue;
         }
@@ -113,7 +112,7 @@ pub(crate) fn clear_view(sim: &Sim, eye: [f32; 3], at: [f32; 3], people: &[u32],
             return false;
         }
     }
-    for hs in sim.horses.iter().filter(|h| !h.away) {
+    for hs in sim.horses().iter().filter(|h| !h.away) {
         if (hs.x - eye[0]).abs() > reach || (hs.z - eye[2]).abs() > reach {
             continue;
         }
@@ -127,7 +126,7 @@ pub(crate) fn clear_view(sim: &Sim, eye: [f32; 3], at: [f32; 3], people: &[u32],
         }
     }
     // a vehicle: its box in its own frame, as high as it stands
-    for c in sim.cars.iter().filter(|c| !cars.contains(&c.id)) {
+    for c in sim.cars().iter().filter(|c| !cars.contains(&c.id)) {
         if (c.x - eye[0]).abs() > reach || (c.z - eye[2]).abs() > reach {
             continue;
         }
@@ -201,7 +200,7 @@ impl Director {
     }
 
     /// Each frame, after the stages: the picture on its way back to play's camera (`Back`).
-    pub(super) fn back_tick(&mut self, sim: &Sim, dt: f32) {
+    pub(super) fn back_tick(&mut self, sim: &dyn Known, dt: f32) {
         let Some(mut b) = self.back.take() else { return };
         b.t += dt;
         // (over; or the story has the camera or the controls again: a cut scene, a
@@ -211,23 +210,22 @@ impl Director {
         }
         let k = ease(b.t / RETURN);
         let mix = |p: [f32; 3], q: crate::math::V3| [p[0] + (q.x - p[0]) * k, p[1] + (q.y - p[1]) * k, p[2] + (q.z - p[2]) * k];
-        let fov = GAME_FOV * crate::sim::moves::fov_scale(&sim.player);
-        self.camera = Some((mix(b.from.0, sim.cam.pos), mix(b.from.1, sim.cam.target), b.from.2 + (fov - b.from.2) * k));
+        let fov = GAME_FOV * sim.fov_scale();
+        self.camera = Some((mix(b.from.0, sim.shot().pos), mix(b.from.1, sim.shot().target), b.from.2 + (fov - b.from.2) * k));
         self.back = Some(b);
     }
 
     /// Where a subject is: (x, z, heading, height of its middle above the ground).
-    pub(super) fn subject(&self, sim: &Sim, id: &str) -> Option<(f32, f32, f32, f32)> {
+    pub(super) fn subject(&self, sim: &dyn Known, id: &str) -> Option<(f32, f32, f32, f32)> {
         if id == self.me() {
-            if let Some(i) = sim.player_car() {
+            if let Some(c) = sim.his_car() {
                 // where he sits
-                let c = &sim.cars[i];
                 // (at the wheel, or a passenger: beside the driver, or on a bus in the saloon)
                 let s = if c.driver == crate::sim::Driver::Player { crate::sim::seat_local(c.kind) } else { crate::sim::passenger_local(c.kind) };
                 let (x, z) = c.local(s.0, s.1);
                 return Some((x, z, c.h, s.2 + 0.1));
             }
-            return Some((sim.player.x, sim.player.z, sim.player.heading, 1.0));
+            return Some((sim.him().x, sim.him().z, sim.him().heading, 1.0));
         }
         if let Some((x, z, h)) = self.actor_pos(sim, id) {
             let pose = self.run.as_ref().and_then(|r| r.actors.iter().find(|a| a.cast == id)).map(|a| a.pose);
@@ -240,7 +238,7 @@ impl Director {
             return Some((x, z, h, mid));
         }
         if let Some(vid) = self.vehicle(id) {
-            if let Some(c) = sim.cars.iter().find(|c| c.id == vid) {
+            if let Some(c) = sim.car(vid) {
                 return Some((c.x, c.z, c.h, 1.0));
             }
         }
@@ -251,7 +249,7 @@ impl Director {
     /// shot begins: if a wall, a vehicle or somebody else stands between it and the subject, it
     /// goes round the subject (or, on a mark, steps aside and up) to where it sees it, and keeps
     /// there for the shot (`Aim`).
-    pub(super) fn cut_camera(&mut self, sim: &Sim, c: &mut CutRun) {
+    pub(super) fn cut_camera(&mut self, sim: &dyn Known, c: &mut CutRun) {
         let Some((t0, s)) = &c.shot else { return };
         if c.aim.is_none_or(|a| a.t0 != *t0) {
             c.aim = Some(self.aim_shot(sim, s, *t0));
@@ -263,12 +261,12 @@ impl Director {
     /// The subjects of a shot (their humans, his vehicle or the vehicle itself), which do not
     /// block their own view, and the points the camera must see: their faces, or the middle of a
     /// vehicle or a mark.
-    fn shot_sees(&self, sim: &Sim, s: &Shot) -> (Vec<u32>, Vec<u32>, Vec<[f32; 3]>) {
+    fn shot_sees(&self, sim: &dyn Known, s: &Shot) -> (Vec<u32>, Vec<u32>, Vec<[f32; 3]>) {
         let (mut people, mut cars, mut pts) = (vec![], vec![], vec![]);
         for o in &s.on {
             if o == self.me() {
                 people.push(0);
-                cars.extend(sim.player.car);
+                cars.extend(sim.him().car);
             } else if let Some(a) = self.run.as_ref().and_then(|r| r.actors.iter().find(|a| &a.cast == o)) {
                 people.push(a.id);
             } else if let Some(v) = self.vehicle(o) {
@@ -289,7 +287,7 @@ impl Director {
 
     /// Where a shot's camera sees its subjects from: the shot as written if it can, else the
     /// nearest way round (or aside) that can.
-    fn aim_shot(&self, sim: &Sim, s: &Shot, t0: f32) -> Aim {
+    fn aim_shot(&self, sim: &dyn Known, s: &Shot, t0: f32) -> Aim {
         let (people, cars, pts) = self.shot_sees(sim, s);
         let sees = |aim: Aim| -> bool {
             [0.0f32, 1.0].iter().all(|&k| match self.shot_camera_aimed(sim, s, k, aim) {
@@ -319,7 +317,7 @@ impl Director {
 
     /// The camera of a shot, `k` of the way through its move, turned round the subject or
     /// stepped aside from its mark (`Aim`).
-    fn shot_camera_aimed(&self, sim: &Sim, s: &Shot, k: f32, aim: Aim) -> Option<([f32; 3], [f32; 3], f32)> {
+    fn shot_camera_aimed(&self, sim: &dyn Known, s: &Shot, k: f32, aim: Aim) -> Option<([f32; 3], [f32; 3], f32)> {
         let subs: Vec<(f32, f32, f32, f32)> = s.on.iter().filter_map(|o| self.subject(sim, o)).collect();
         if subs.is_empty() {
             return None;
@@ -392,7 +390,7 @@ impl Director {
         let dir = crate::math::v3(px - tx, 0.0, pz - tz);
         if let Some(n) = dir.try_normalize(1e-4) {
             let from = crate::math::v3(tx, gy + height.max(0.6), tz);
-            if let Some(hit) = sim.world.ray_boxes(from, n, dist + 0.3) {
+            if let Some(hit) = sim.world().ray_boxes(from, n, dist + 0.3) {
                 let d2 = (hit - 0.35).max(0.8);
                 px = tx + n.x * d2;
                 pz = tz + n.z * d2;
@@ -412,11 +410,11 @@ impl Director {
 
     /// Whom he is talking with in a conversation: one of those who speak in it (the last of
     /// them to speak, else the nearest), not just anybody in the scene (a constable up the road).
-    pub(super) fn talk_partner(&self, sim: &Sim, t: &Talk) -> Option<String> {
+    pub(super) fn talk_partner(&self, sim: &dyn Known, t: &Talk) -> Option<String> {
         let run = self.run.as_ref()?;
         let sc = &story().scenes[run.sc];
         let speaks = |cast: &str| sc.dialogues[t.dlg].items.iter().any(|i| matches!(i, DItem::Line(l) if l.speaker == cast));
-        let (px, pz) = (sim.player.x, sim.player.z);
+        let (px, pz) = (sim.him().x, sim.him().z);
         let dist = |cast: &str| self.actor_pos(sim, cast).map_or(f32::MAX, |p| (p.0 - px).hypot(p.1 - pz));
         let nearest = |want: &dyn Fn(&str) -> bool| run.actors.iter().filter(|a| a.id != 0 && want(&a.cast)).map(|a| (dist(&a.cast), a.cast.clone())).min_by(|a, b| a.0.total_cmp(&b.0)).map(|q| q.1);
         run.spoke.clone().filter(|s| speaks(s) && run.actors.iter().any(|a| &a.cast == s)).or_else(|| nearest(&|c| speaks(c))).or_else(|| nearest(&|_| true))
@@ -430,7 +428,7 @@ impl Director {
     /// (`TALK_FRAME` tall at their face: the mouth reads, `talk_lens`); between the exchanges (the
     /// opening of a talk, a pause after a take that has ended, a choice) it is the wider 40 mm
     /// from the same place.
-    pub(super) fn talk_camera(&mut self, sim: &Sim, t: &mut Talk) {
+    pub(super) fn talk_camera(&mut self, sim: &dyn Known, t: &mut Talk) {
         if !t.control || self.run.is_none() {
             return;
         }
@@ -460,7 +458,7 @@ impl Director {
             let l = qx.hypot(qz);
             let dir = crate::math::v3(qx / l, 0.0, qz / l);
             let from = crate::math::v3(a.0, footing::at(a.0, a.1, Asker::Walker, Hint::NONE).y + h, a.1);
-            let k = sim.world.ray_boxes(from, dir, l + 0.35).map_or(1.0, |hit| ((hit - 0.35) / l).clamp(0.3, 1.0));
+            let k = sim.world().ray_boxes(from, dir, l + 0.35).map_or(1.0, |hit| ((hit - 0.35) / l).clamp(0.3, 1.0));
             let (px, pz) = (a.0 + qx * k, a.1 + qz * k);
             [px, footing::at(px, pz, Asker::Walker, Hint::NONE).y + h, pz]
         };
@@ -485,7 +483,7 @@ impl Director {
             Some((f, g, i)) if f == &from && g == &to => *i,
             _ => {
                 let people: Vec<u32> = [&from, &to].iter().filter_map(|c| self.person_id(c)).collect();
-                let cars: Vec<u32> = sim.player.car.into_iter().collect();
+                let cars: Vec<u32> = sim.him().car.into_iter().collect();
                 // (the speaker's face, not the back of the head)
                 let facing = |eye: [f32; 3]| {
                     let (cx, cz) = (eye[0] - b.0, eye[2] - b.1);
@@ -533,7 +531,7 @@ impl Director {
     /// How tall the speaker's full speech opening is on a 720-line picture through the story's
     /// camera this frame, in pixels (`story_mouth_px`): 0 with nobody speaking or no story
     /// camera.
-    pub(super) fn note_mouth(&mut self, sim: &Sim) {
+    pub(super) fn note_mouth(&mut self, sim: &dyn Known) {
         let speaker = self.speaking().map(|(l, _)| l.speaker.clone()).filter(|s| s != "narrator");
         self.mouth_px = match (self.camera, speaker.and_then(|s| self.eyes(sim, &s))) {
             (Some((eye, _, fov)), Some(f)) => {

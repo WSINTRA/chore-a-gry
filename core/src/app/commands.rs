@@ -341,7 +341,7 @@ impl App {
                 }
             }
             // STORY HOOK: `story start <scene>`, `story skip` ... (core/src/story.rs, harness/docs/story.md)
-            // the face, gestures and hands of a figure, for close-ups (`gesture::Puppets`)
+            // the face, gestures and hands of a figure, for close-ups (`puppets::Puppets`)
             "act" => self.puppets.command(s, line),
             // a name the game does not know, or one of the above without the numbers it needs:
             // the harness fails the run (it fails any run that logs an error)

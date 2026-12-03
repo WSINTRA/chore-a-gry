@@ -13,6 +13,7 @@ mod beasts;
 pub mod boxing;
 /// The busker's tune, heard near him in the market place.
 mod busker;
+mod carrying;
 mod clocks;
 /// Switches to compare a change to how something moves with how it moved before (`rule`).
 mod compare;
@@ -34,7 +35,9 @@ pub mod gesture;
 pub mod jobs;
 pub mod js;
 mod json;
+mod moveset;
 mod plant;
+mod puppets;
 pub mod prejudice;
 mod radio;
 pub mod ragdoll;

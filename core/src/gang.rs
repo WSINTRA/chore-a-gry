@@ -11,7 +11,7 @@ use crate::footing::{self, Asker, Hint};
 use crate::boxing::{Fighter, Style};
 use crate::crowd::{Act, Spot, Stay};
 use crate::roads::P;
-use crate::sim::{Ai, CarKind, Driver, Fx, HKind, Look, Phase, Sim, Step, CAR_COLORS};
+use crate::sim::{Ai, CarKind, Driver, Event, Fx, HKind, Kept, Look, Phase, Sim, Step, CAR_COLORS};
 use crate::world::*;
 use std::f32::consts::PI;
 use std::fmt::Write as _;
@@ -419,7 +419,7 @@ impl Sim {
             }
         }
         if !why.is_empty() && self.gang.say_backed_off() {
-            self.fx.push(Fx::Toast(why.to_string()));
+            self.show(Fx::Toast(why.to_string()));
         }
     }
 
@@ -431,12 +431,12 @@ impl Sim {
             self.gang.boss_beaten(t);
             self.jobs.rep += 2;
             self.jobs.dirty = true;
-            self.fx.push(Fx::Toast(format!("{} WON'T FORGET THAT. NOR WILL {}", name.to_uppercase(), turfs()[t].name.to_uppercase())));
+            self.show(Fx::Toast(format!("{} WON'T FORGET THAT. NOR WILL {}", name.to_uppercase(), turfs()[t].name.to_uppercase())));
         }
         // every one of them dealt with: that is the end of it, for a while
         if self.gang.beaten >= self.gang.sent && self.gang.sent > 0 && self.gang_lads() == 0 && self.gang.forced.is_none() {
             self.gang.seen_off();
-            self.fx.push(Fx::Toast("THAT'S HIS LADS SEEN OFF. FOR NOW".into()));
+            self.show(Fx::Toast("THAT'S HIS LADS SEEN OFF. FOR NOW".into()));
         }
     }
 
@@ -580,8 +580,8 @@ impl Sim {
             self.gang_alert(to, Some(t));
             self.gang.rang(t);
             let tf = &turfs()[t];
-            self.fx.push(Fx::Toast(if new { format!("{}: MALLONE'S GROUND. A LOOKOUT'S RUNG AHEAD", tf.name.to_uppercase()) } else { format!("A LOOKOUT'S RUNG AHEAD. {}'S LADS ARE COMING", tf.boss.to_uppercase()) }));
-            self.fx.push(Fx::Sound { name: "heat", vol: 0.5 });
+            self.show(Fx::Toast(if new { format!("{}: MALLONE'S GROUND. A LOOKOUT'S RUNG AHEAD", tf.name.to_uppercase()) } else { format!("A LOOKOUT'S RUNG AHEAD. {}'S LADS ARE COMING", tf.boss.to_uppercase()) }));
+            self.show(Fx::Sound { name: "heat", vol: 0.5 });
         }
     }
 
@@ -837,7 +837,7 @@ impl Sim {
         }
         if self.gang.boxed > 5.0 && self.humans.iter().any(|h| h.rag.is_none() && self.boxing.fighter(h.id).is_some_and(|f| f.gang && f.hostile && !f.out) && (h.x - px).hypot(h.z - pz) < 4.5) {
             self.gang.dragged_out();
-            self.fx.push(Fx::Toast("THEY HAVE YOU OUT OF THE SEAT".into()));
+            self.show(Fx::Toast("THEY HAVE YOU OUT OF THE SEAT".into()));
             self.exit_car();
             self.player.board = None;
         }
@@ -970,31 +970,16 @@ impl Sim {
         }
     }
 
-    /// What a save keeps of all this: the ground he knows, his fair-fight record, the fights he
-    /// has been shown the key strip in and how long since his last fight (`fight.rs`); the run
-    /// record (`record.rs`, RECORD HOOK); and the secrets he has found (`clocks.rs`).
-    pub fn extra_save(&self) -> String {
-        let s = format!("gk={};bw={};bl={};pm={};bk={};bg={:.0};rr={}", self.gang.known, self.boxing.wins, self.boxing.losses, self.prej.mayhem, self.boxing.keys_shown, self.boxing.gap, self.record.save());
-        // (the secrets he has found, only once he has: a game without saves as it always did)
-        if self.finds == 0 { s } else { format!("{s};fd={}", self.finds) }
-    }
+}
 
-    pub fn extra_load(&mut self, s: &str) {
-        for kv in s.split(';') {
-            let Some((k, v)) = kv.split_once('=') else { continue };
-            match k {
-                "gk" => self.gang.known = v.parse().unwrap_or(0),
-                "bw" => self.boxing.wins = v.parse().unwrap_or(0),
-                "bl" => self.boxing.losses = v.parse().unwrap_or(0),
-                "pm" => self.prej.mayhem = v.parse().unwrap_or(0),
-                "bk" => self.boxing.keys_shown = v.parse().unwrap_or(0),
-                "bg" => self.boxing.gap = v.parse().unwrap_or(0.0),
-                "rr" => self.record = crate::record::RunRecord::load(v),
-                "fd" => self.finds = v.parse().unwrap_or(0),
-                _ => {}
-            }
-        }
-        self.gang.dirty = true;
+/// What a save keeps of Mallone's (`app::systems::KEPT`): the ground he knows.
+pub(crate) const KEPT: Kept = Kept { key: "gk", save: |s| Some(s.gang.known.to_string()), load: |s, v| s.gang.known = v.parse().unwrap_or(0) };
+
+/// What the simulation says that is Mallone's to hear (`app::systems::HEARS`): a game
+/// loaded, and what the page is told of him is told again.
+pub(crate) fn hear(s: &mut Sim, ev: &Event) {
+    if let Event::Loaded = ev {
+        s.gang.dirty = true;
     }
 }
 

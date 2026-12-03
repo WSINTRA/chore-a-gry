@@ -16,7 +16,7 @@
 //! headlines are the town's voice, in the world, not the game's. Hooks are marked
 //! `PREJUDICE HOOK`.
 use crate::footing::{self, Asker, Hint};
-use crate::sim::{Ai, Driver, Fx, HKind, Look, Phase, Prompt, Sim, Step};
+use crate::sim::{Ai, Driver, Event, Fx, HKind, Kept, Known, Look, Phase, Prompt, Sim, Step, Use};
 use crate::math::lerp_angle;
 use std::fmt::Write as _;
 use crate::grid::cell_of;
@@ -112,7 +112,6 @@ pub struct Prejudice {
     shop_said: bool,
     pub(crate) served: u32,
     pub(crate) refused: u32,
-    bias_cd: f32,
     use_cd: f32,
     started: bool,
 }
@@ -135,33 +134,77 @@ impl Prejudice {
 }
 
 /// PREJUDICE's system in the step (`app::systems::STEPS`): the constable and the shopkeeper.
-pub(crate) const STEPS: &[(Phase, Step)] = &[(Phase::Features, |s, _, dt| s.update_prejudice(dt))];
+pub(crate) const STEPS: &[(Phase, Step)] = &[(Phase::Features, |s, _, dt| with(s, |p, s| p.update_prejudice(s, dt)))];
 /// PREJUDICE's prompt (`app::systems::PROMPTS`): a shop door.
-pub(crate) const PROMPTS: &[Prompt] = &[|s| s.shop_prompt()];
+pub(crate) const PROMPTS: &[Prompt] = &[|s| of(s).shop_prompt(s)];
+/// PREJUDICE's use of the key (`app::systems::USES`): F at a shop door.
+pub(crate) const USES: &[Use] = &[|s| with(s, |p, s| p.shop_use(s))];
+/// What a save keeps of it (`app::systems::KEPT`): the ordinary people he has hurt.
+pub(crate) const KEPT: Kept = Kept { key: "pm", save: |s| Some(of(s).mayhem.to_string()), load: |s, v| mine(s).mayhem = v.parse().unwrap_or(0) };
 
-impl Sim {
-    /// PREJUDICE HOOK (`crime`): the same act draws more heat for him. Now and then the HUD
-    /// says so.
-    pub(crate) fn prej_heat(&mut self, pts: f32) -> f32 {
-        if pts <= 0.0 {
-            return pts;
-        }
-        if self.prej.bias_cd <= 0.0 {
-            self.prej.bias_cd = 120.0;
-            self.fx.push(Fx::Toast("KNOWN TO THE POLICE: FOR YOU IT ALL COUNTS HALF AS MUCH AGAIN".into()));
-        }
-        pts * BIAS
+/// All this is this file's own: the simulation keeps it with the world (`sim::Parts`) and
+/// has no field or method for it. To read (nothing has happened yet: an empty one).
+pub(crate) fn of(s: &dyn Known) -> &Prejudice {
+    static EMPTY: std::sync::OnceLock<Prejudice> = std::sync::OnceLock::new();
+    s.parts().get::<Prejudice>().unwrap_or_else(|| EMPTY.get_or_init(Prejudice::default))
+}
+
+/// To write: this file's, the feature's and the tests'.
+pub(crate) fn mine(s: &mut Sim) -> &mut Prejudice {
+    s.parts.own()
+}
+
+/// Taken out for as long as `f` works on it beside the simulation, and put back.
+fn with<R>(s: &mut Sim, f: impl FnOnce(&mut Prejudice, &mut Sim) -> R) -> R {
+    let mut p = s.parts.lend::<Prejudice>();
+    let r = f(&mut p, s);
+    s.parts.back(p);
+    r
+}
+
+/// What the simulation says that is counted here (`app::systems::HEARS`): a fair fight won
+/// (his name goes round), somebody who was doing nothing to him hit (the town does not
+/// forget).
+pub(crate) fn hear(s: &mut Sim, ev: &Event) {
+    match ev {
+        Event::FairWon => mine(s).fair_wins += 1,
+        Event::Mayhem => mine(s).mayhem += 1,
+        _ => {}
     }
+}
 
+/// How long until the HUD says again why his crimes count for more: its own part, apart
+/// from the rest, because a crime can be his own constable's doing (`update_search`, with
+/// the rest taken out).
+#[derive(Default)]
+struct Bias {
+    cd: f32,
+}
+
+/// PREJUDICE HOOK (`Sim::crime`, as `Systems::weigh`): the same act draws more heat for
+/// him. Now and then the HUD says so.
+pub(crate) fn weigh(s: &mut Sim, pts: f32) -> f32 {
+    if pts <= 0.0 {
+        return pts;
+    }
+    let b = s.parts.own::<Bias>();
+    if b.cd <= 0.0 {
+        b.cd = 120.0;
+        s.show(Fx::Toast("KNOWN TO THE POLICE: FOR YOU IT ALL COUNTS HALF AS MUCH AGAIN".into()));
+    }
+    pts * BIAS
+}
+
+impl Prejudice {
     /// His standing at a shop: where it began, what honest work and the estate's regard have
     /// added, what hurting people has taken away.
-    pub(crate) fn shop_standing(&self, k: usize) -> i32 {
-        shops()[k].base + (self.jobs.done as i32 / 2).min(3) + self.prej.estate.clamp(-3, 3) + (self.prej.fair_wins as i32).min(1) - self.prej.mayhem as i32 * 2
+    pub(crate) fn shop_standing(&self, sim: &Sim, k: usize) -> i32 {
+        shops()[k].base + (sim.jobs.done as i32 / 2).min(3) + self.estate.clamp(-3, 3) + (self.fair_wins as i32).min(1) - self.mayhem as i32 * 2
     }
 
     /// "refuse", "watch" or "serve".
-    pub(crate) fn shop_mode(&self, k: usize) -> &'static str {
-        match self.shop_standing(k) {
+    pub(crate) fn shop_mode(&self, sim: &Sim, k: usize) -> &'static str {
+        match self.shop_standing(sim, k) {
             s if s < 0 => "refuse",
             s if s < 3 => "watch",
             _ => "serve",
@@ -169,30 +212,30 @@ impl Sim {
     }
 
     /// PREJUDICE HOOK (`step`): the constable, the shopkeeper.
-    pub(crate) fn update_prejudice(&mut self, dt: f32) {
-        self.prej.bias_cd -= dt;
-        self.prej.use_cd -= dt;
-        if !self.prej.started {
+    pub(crate) fn update_prejudice(&mut self, sim: &mut Sim, dt: f32) {
+        sim.parts.own::<Bias>().cd -= dt;
+        self.use_cd -= dt;
+        if !self.started {
             // (not in the first two minutes of a game)
-            self.prej.started = true;
-            self.prej.search_cd = self.prej.search_cd.max(120.0);
+            self.started = true;
+            self.search_cd = self.search_cd.max(120.0);
         }
-        self.prej.search_cd -= dt;
-        self.update_search(dt);
-        self.update_shop(dt);
+        self.search_cd -= dt;
+        self.update_search(sim, dt);
+        self.update_shop(sim, dt);
     }
 
-    fn free_for_search(&self) -> bool {
-        self.player.car.is_none() && self.player.rag.is_none() && !self.player.dead && self.player.board.is_none() && self.heat.level == 0 && !self.prej.hold && self.boxing.bout.is_none() && self.boxing.street_t <= 0.0 && self.gang.threat < 1.0
+    fn free_for_search(&self, sim: &Sim) -> bool {
+        sim.player.car.is_none() && sim.player.rag.is_none() && !sim.player.dead && sim.player.board.is_none() && sim.heat.level == 0 && !self.hold && sim.boxing.bout.is_none() && sim.boxing.street_t <= 0.0 && sim.gang.threat < 1.0
     }
 
     /// Begins a stop-and-search: the constable gets out of a panda car that has pulled up
     /// (`car`), or is simply there (the harness).
-    pub(crate) fn search_begin(&mut self, car: Option<usize>) {
-        let (px, pz) = (self.player.x, self.player.z);
+    pub(crate) fn search_begin(&mut self, sim: &mut Sim, car: Option<usize>) {
+        let (px, pz) = (sim.player.x, sim.player.z);
         let (x, z, held) = match car {
             Some(i) => {
-                let c = &mut self.cars[i];
+                let c = &mut sim.cars[i];
                 let ai = c.ai.take();
                 c.throttle = 0.0;
                 c.hb = true;
@@ -200,37 +243,37 @@ impl Sim {
                 (x + h.cos() * 1.9, z - h.sin() * 1.9, Some((id, ai)))
             }
             None => {
-                let h = self.player.heading;
+                let h = sim.player.heading;
                 (px + h.sin() * 8.0, pz + h.cos() * 8.0, None)
             }
         };
-        let i = self.spawn_human(HKind::Cop, x, z);
-        let h = &mut self.humans[i];
+        let i = sim.spawn_human(HKind::Cop, x, z);
+        let h = &mut sim.humans[i];
         h.actor = true;
         h.look = Look::Bobby(0);
         h.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
         let cop = h.id;
-        self.prej.search = Some(Search { stage: SearchStage::Approach, t: 0.0, cop, car: held, at: (px, pz) });
-        self.fx.push(Fx::Toast("STOP AND SEARCH. STAND FOR IT, OR WALK ON AND SEE".into()));
-        self.fx.push(Fx::Sound { name: "heat", vol: 0.4 });
+        self.search = Some(Search { stage: SearchStage::Approach, t: 0.0, cop, car: held, at: (px, pz) });
+        sim.show(Fx::Toast("STOP AND SEARCH. STAND FOR IT, OR WALK ON AND SEE".into()));
+        sim.show(Fx::Sound { name: "heat", vol: 0.4 });
     }
 
-    fn search_end(&mut self, walk_back: bool) {
-        let Some(s) = self.prej.search.as_mut() else { return };
+    fn search_end(&mut self, sim: &mut Sim, walk_back: bool) {
+        let Some(s) = self.search.as_mut() else { return };
         if walk_back {
             s.stage = SearchStage::Leave;
             s.t = 0.0;
             return;
         }
-        let s = self.prej.search.take().unwrap();
+        let s = self.search.take().unwrap();
         if let Some((id, ai)) = s.car {
-            if let Some(c) = self.cars.iter_mut().find(|c| c.id == id && c.driver == Driver::Ai) {
+            if let Some(c) = sim.cars.iter_mut().find(|c| c.id == id && c.driver == Driver::Ai) {
                 c.ai = ai;
                 c.hb = false;
             }
         }
-        if let Some(h) = self.humans.iter_mut().find(|h| h.id == s.cop) {
-            if self.heat.level > 0 {
+        if let Some(h) = sim.humans.iter_mut().find(|h| h.id == s.cop) {
+            if sim.heat.level > 0 {
                 // he walked off: the constable is the law after him now
                 h.actor = false;
                 h.gesture = 0;
@@ -238,39 +281,39 @@ impl Sim {
                 h.remove = true;
             }
         }
-        self.prej.search_cd = 200.0 + (self.prej.searches % 3) as f32 * 60.0;
+        self.search_cd = 200.0 + (self.searches % 3) as f32 * 60.0;
     }
 
-    fn update_search(&mut self, dt: f32) {
-        if self.prej.search.is_none() {
+    fn update_search(&mut self, sim: &mut Sim, dt: f32) {
+        if self.search.is_none() {
             // the next panda car going by with a clear sight of him, once the last stop is a while
             // behind him (no dice: it is not chance, it is him)
-            if self.prej.search_cd <= 0.0 && self.free_for_search() {
-                let (px, pz) = (self.player.x, self.player.z);
-                let car = (0..self.cars.len()).find(|i| {
-                    let c = &self.cars[*i];
-                    c.kind == crate::sim::CarKind::Police && c.driver == Driver::Ai && !c.wreck && c.ai.as_ref().is_some_and(|a| !a.chase) && (c.x - px).hypot(c.z - pz) < 32.0 && !self.world.los_blocked(c.x, c.z, px, pz)
+            if self.search_cd <= 0.0 && self.free_for_search(sim) {
+                let (px, pz) = (sim.player.x, sim.player.z);
+                let car = (0..sim.cars.len()).find(|i| {
+                    let c = &sim.cars[*i];
+                    c.kind == crate::sim::CarKind::Police && c.driver == Driver::Ai && !c.wreck && c.ai.as_ref().is_some_and(|a| !a.chase) && (c.x - px).hypot(c.z - pz) < 32.0 && !sim.world.los_blocked(c.x, c.z, px, pz)
                 });
                 if let Some(i) = car {
-                    self.search_begin(Some(i));
+                    self.search_begin(sim, Some(i));
                 }
             }
             return;
         }
-        let (px, pz) = (self.player.x, self.player.z);
+        let (px, pz) = (sim.player.x, sim.player.z);
         let (stage, cop, at) = {
-            let s = self.prej.search.as_mut().unwrap();
+            let s = self.search.as_mut().unwrap();
             s.t += dt;
             (s.stage, s.cop, s.at)
         };
-        let Some(ci) = self.humans.iter().position(|h| h.id == cop) else {
-            self.prej.search = None;
+        let Some(ci) = sim.humans.iter().position(|h| h.id == cop) else {
+            self.search = None;
             return;
         };
-        let (cx, cz) = (self.humans[ci].x, self.humans[ci].z);
+        let (cx, cz) = (sim.humans[ci].x, sim.humans[ci].z);
         let d = (px - cx).hypot(pz - cz).max(0.01);
-        let down = self.humans[ci].rag.is_some() || self.humans[ci].dead;
-        let gone = (px - at.0).hypot(pz - at.1) > 14.0 || self.player.car.is_some();
+        let down = sim.humans[ci].rag.is_some() || sim.humans[ci].dead;
+        let gone = (px - at.0).hypot(pz - at.1) > 14.0 || sim.player.car.is_some();
         let walk = |s: &mut Sim, tx: f32, tz: f32, sp: f32| {
             let h = &mut s.humans[ci];
             let (dx, dz) = (tx - h.x, tz - h.z);
@@ -279,116 +322,116 @@ impl Sim {
             Sim::move_human(&s.world, &mut hm, dx / l * sp, dz / l * sp, dt);
             s.humans[ci] = hm;
         };
-        if stage != SearchStage::Leave && (gone || down || self.heat.level > 0) {
-            if self.heat.level == 0 {
-                self.fx.push(Fx::Toast("FAILING TO STOP. THAT'S AN OFFENCE NOW".into()));
-                self.crime(8.0, 1);
+        if stage != SearchStage::Leave && (gone || down || sim.heat.level > 0) {
+            if sim.heat.level == 0 {
+                sim.show(Fx::Toast("FAILING TO STOP. THAT'S AN OFFENCE NOW".into()));
+                sim.crime(8.0, 1);
             }
-            self.search_end(false);
+            self.search_end(sim, false);
             return;
         }
         match stage {
             SearchStage::Approach => {
                 if d > 1.7 {
-                    walk(self, px, pz, 2.4);
+                    walk(sim, px, pz, 2.4);
                 } else {
-                    let s = self.prej.search.as_mut().unwrap();
+                    let s = self.search.as_mut().unwrap();
                     s.stage = SearchStage::Search;
                     s.t = 0.0;
                 }
-                self.humans[ci].gesture = 0;
+                sim.humans[ci].gesture = 0;
             }
             SearchStage::Search => {
-                let h = &mut self.humans[ci];
+                let h = &mut sim.humans[ci];
                 h.speed = 0.0;
                 h.heading = lerp_angle(h.heading, (px - cx).atan2(pz - cz), (8.0 * dt).min(1.0));
                 h.gesture = 8;
                 if d > 2.8 {
                     // stepped away from it: he has to come after him
-                    let s = self.prej.search.as_mut().unwrap();
+                    let s = self.search.as_mut().unwrap();
                     s.stage = SearchStage::Approach;
                     return;
                 }
-                if self.prej.search.as_ref().unwrap().t > 6.0 {
-                    self.prej.searches += 1;
-                    self.prej.clock += 1.0 / 3.0;
-                    if self.boxing.has_gun {
-                        let fine = self.player.cash.clamp(0, 50);
-                        self.player.cash -= fine;
-                        self.boxing.has_gun = false;
-                        self.boxing.fists = true;
-                        self.prej.found += 1;
-                        self.fx.push(Fx::Toast(format!("THEY FOUND THE GUN. IT'S GONE, AND \u{a3}{} WITH IT", fine)));
-                        self.fx.push(Fx::Sound { name: "fail", vol: 0.6 });
-                    } else if self.prej.searches > 1 {
-                        self.fx.push(Fx::Toast(format!("NOTHING ON YOU. NO SORRY. STOPPED {} TIMES NOW: NOBODY ELSE ON THE STREET HAS BEEN", self.prej.searches)));
+                if self.search.as_ref().unwrap().t > 6.0 {
+                    self.searches += 1;
+                    self.clock += 1.0 / 3.0;
+                    if sim.boxing.has_gun {
+                        let fine = sim.player.cash.clamp(0, 50);
+                        sim.player.cash -= fine;
+                        sim.boxing.has_gun = false;
+                        sim.boxing.fists = true;
+                        self.found += 1;
+                        sim.show(Fx::Toast(format!("THEY FOUND THE GUN. IT'S GONE, AND \u{a3}{} WITH IT", fine)));
+                        sim.show(Fx::Sound { name: "fail", vol: 0.6 });
+                    } else if self.searches > 1 {
+                        sim.show(Fx::Toast(format!("NOTHING ON YOU. NO SORRY. STOPPED {} TIMES NOW: NOBODY ELSE ON THE STREET HAS BEEN", self.searches)));
                     } else {
-                        self.fx.push(Fx::Toast("NOTHING ON YOU. NO SORRY, NO REASON GIVEN. TWENTY MINUTES GONE".into()));
+                        sim.show(Fx::Toast("NOTHING ON YOU. NO SORRY, NO REASON GIVEN. TWENTY MINUTES GONE".into()));
                     }
-                    self.search_end(true);
+                    self.search_end(sim, true);
                 }
             }
             SearchStage::Leave => {
-                self.humans[ci].gesture = 0;
-                let back = self.prej.search.as_ref().and_then(|s| s.car.as_ref()).and_then(|c| self.cars.iter().find(|q| q.id == c.0)).map(|c| (c.x + c.h.cos() * 1.9, c.z - c.h.sin() * 1.9));
+                sim.humans[ci].gesture = 0;
+                let back = self.search.as_ref().and_then(|s| s.car.as_ref()).and_then(|c| sim.cars.iter().find(|q| q.id == c.0)).map(|c| (c.x + c.h.cos() * 1.9, c.z - c.h.sin() * 1.9));
                 let (tx, tz) = back.unwrap_or((cx + (cx - px) / d * 20.0, cz + (cz - pz) / d * 20.0));
-                let t = self.prej.search.as_ref().unwrap().t;
+                let t = self.search.as_ref().unwrap().t;
                 if (tx - cx).hypot(tz - cz) < 1.2 || t > 9.0 {
-                    self.search_end(false);
+                    self.search_end(sim, false);
                 } else {
-                    walk(self, tx, tz, 2.2);
+                    walk(sim, tx, tz, 2.2);
                 }
             }
         }
     }
 
-    fn update_shop(&mut self, dt: f32) {
-        let (px, pz) = (self.player.x, self.player.z);
-        let on_foot = self.player.car.is_none() && !self.player.dead;
-        let near = shops().iter().position(|s| (s.x - px).hypot(s.z - pz) < 11.0).filter(|_| on_foot && !self.prej.hold);
-        if near != self.prej.shop {
+    fn update_shop(&mut self, sim: &mut Sim, dt: f32) {
+        let (px, pz) = (sim.player.x, sim.player.z);
+        let on_foot = sim.player.car.is_none() && !sim.player.dead;
+        let near = shops().iter().position(|s| (s.x - px).hypot(s.z - pz) < 11.0).filter(|_| on_foot && !self.hold);
+        if near != self.shop {
             // whoever was at the last door goes back in
-            let id = self.prej.keeper;
-            if let Some(h) = self.humans.iter_mut().find(|h| h.id == id && id != 0) {
+            let id = self.keeper;
+            if let Some(h) = sim.humans.iter_mut().find(|h| h.id == id && id != 0) {
                 h.remove = true;
             }
-            self.prej.keeper = 0;
-            self.prej.shop = near;
-            self.prej.shop_said = false;
+            self.keeper = 0;
+            self.shop = near;
+            self.shop_said = false;
             if let Some(k) = near {
                 let s = &shops()[k];
-                if self.world.cells.contains_key(&cell_of(s.x, s.z)) {
-                    let i = self.spawn_human(HKind::Ped, s.x, s.z);
-                    let h = &mut self.humans[i];
+                if sim.world.cells.contains_key(&cell_of(s.x, s.z)) {
+                    let i = sim.spawn_human(HKind::Ped, s.x, s.z);
+                    let h = &mut sim.humans[i];
                     h.actor = true;
                     h.look = Look::town(6, k as u32 % 4);
                     h.heading = s.face;
                     h.y = footing::at(s.x, s.z, Asker::Walker, Hint::NONE).y;
-                    self.prej.keeper = h.id;
+                    self.keeper = h.id;
                 } else {
-                    self.prej.shop = None;
+                    self.shop = None;
                 }
             }
         }
-        let Some(k) = self.prej.shop else { return };
+        let Some(k) = self.shop else { return };
         let s = &shops()[k];
-        let mode = self.shop_mode(k);
-        let id = self.prej.keeper;
-        let Some(hi) = self.humans.iter().position(|h| h.id == id) else {
-            self.prej.shop = None;
+        let mode = self.shop_mode(sim, k);
+        let id = self.keeper;
+        let Some(hi) = sim.humans.iter().position(|h| h.id == id) else {
+            self.shop = None;
             return;
         };
-        if self.humans[hi].rag.is_some() || self.boxing.fighter(self.humans[hi].id).is_some() {
+        if sim.humans[hi].rag.is_some() || sim.boxing.fighter(sim.humans[hi].id).is_some() {
             return;
         }
         let door_d = (px - s.x).hypot(pz - s.z);
         // the keeper stands in the door and watches him (arms folded) for as long as he is by the shop
         let (tx, tz) = (s.x, s.z);
-        let mut hm = std::mem::take(&mut self.humans[hi]);
+        let mut hm = std::mem::take(&mut sim.humans[hi]);
         let (dx, dz) = (tx - hm.x, tz - hm.z);
         let d = dx.hypot(dz);
         if d > 0.35 {
-            Sim::move_human(&self.world, &mut hm, dx / d * 1.6, dz / d * 1.6, dt);
+            Sim::move_human(&sim.world, &mut hm, dx / d * 1.6, dz / d * 1.6, dt);
             hm.gesture = 0;
         } else {
             hm.speed = 0.0;
@@ -396,58 +439,58 @@ impl Sim {
             // arms folded at him, unless he is somebody here
             hm.gesture = if mode == "serve" { 0 } else { 2 };
         }
-        self.humans[hi] = hm;
-        if !self.prej.shop_said && door_d < 9.0 {
-            self.prej.shop_said = true;
+        sim.humans[hi] = hm;
+        if !self.shop_said && door_d < 9.0 {
+            self.shop_said = true;
             match mode {
-                "watch" => self.fx.push(Fx::Toast("THE SHOPKEEPER COMES OUT TO WATCH YOUR HANDS".into())),
-                "refuse" => self.fx.push(Fx::Toast("SOMEBODY STANDS IN THE SHOP DOOR WITH THEIR ARMS FOLDED".into())),
+                "watch" => sim.show(Fx::Toast("THE SHOPKEEPER COMES OUT TO WATCH YOUR HANDS".into())),
+                "refuse" => sim.show(Fx::Toast("SOMEBODY STANDS IN THE SHOP DOOR WITH THEIR ARMS FOLDED".into())),
                 _ => {}
             }
         }
     }
 
     /// PREJUDICE HOOK (`step`): the prompt at a shop door.
-    pub(crate) fn shop_prompt(&self) -> Option<&'static str> {
-        let k = self.prej.shop?;
+    pub(crate) fn shop_prompt(&self, sim: &Sim) -> Option<&'static str> {
+        let k = self.shop?;
         let s = &shops()[k];
-        ((self.player.x - s.x).hypot(self.player.z - s.z) < 3.4 && self.player.car.is_none()).then_some("Buy a pasty and a tea")
+        ((sim.player.x - s.x).hypot(sim.player.z - s.z) < 3.4 && sim.player.car.is_none()).then_some("Buy a pasty and a tea")
     }
 
     /// PREJUDICE HOOK (`update_player`): F at a shop door. He is served, or not.
-    pub(crate) fn shop_use(&mut self) -> bool {
-        if self.shop_prompt().is_none() || self.prej.use_cd > 0.0 {
+    pub(crate) fn shop_use(&mut self, sim: &mut Sim) -> bool {
+        if self.shop_prompt(sim).is_none() || self.use_cd > 0.0 {
             return false;
         }
-        let k = self.prej.shop.unwrap();
-        self.prej.use_cd = 1.5;
-        match self.shop_mode(k) {
+        let k = self.shop.unwrap();
+        self.use_cd = 1.5;
+        match self.shop_mode(sim, k) {
             "refuse" => {
-                self.prej.refused += 1;
-                self.fx.push(Fx::Toast("\"NOT IN HERE.\" THE LAD BEFORE YOU WAS SERVED. YOU ARE NOT".into()));
-                self.fx.push(Fx::Sound { name: "fail", vol: 0.4 });
+                self.refused += 1;
+                sim.show(Fx::Toast("\"NOT IN HERE.\" THE LAD BEFORE YOU WAS SERVED. YOU ARE NOT".into()));
+                sim.show(Fx::Sound { name: "fail", vol: 0.4 });
             }
             mode => {
-                if self.player.cash < 2 {
-                    self.fx.push(Fx::Toast("TWO POUND, AND YOU HAVEN'T GOT IT".into()));
+                if sim.player.cash < 2 {
+                    sim.show(Fx::Toast("TWO POUND, AND YOU HAVEN'T GOT IT".into()));
                     return true;
                 }
-                self.player.cash -= 2;
-                self.player.hp = 100.0;
-                self.boxing.me.daze = 0.0;
-                self.boxing.me.stamina = 1.0;
-                self.prej.served += 1;
-                self.fx.push(Fx::Toast(if mode == "watch" { "SERVED, AND WATCHED ALL THE WAY TO THE DOOR. -\u{a3}2".into() } else { "\"THE USUAL?\" SERVED LIKE ANYBODY. -\u{a3}2".to_string() }));
-                self.fx.push(Fx::Sound { name: "pickup", vol: 0.8 });
+                sim.player.cash -= 2;
+                sim.player.hp = 100.0;
+                sim.boxing.me.daze = 0.0;
+                sim.boxing.me.stamina = 1.0;
+                self.served += 1;
+                sim.show(Fx::Toast(if mode == "watch" { "SERVED, AND WATCHED ALL THE WAY TO THE DOOR. -\u{a3}2".into() } else { "\"THE USUAL?\" SERVED LIKE ANYBODY. -\u{a3}2".to_string() }));
+                sim.show(Fx::Sound { name: "pickup", vol: 0.8 });
             }
         }
         true
     }
 
     /// What the page shows (its `fight` panel, `hw.panel`): the search and how far through it is, the heat bias.
-    pub fn prej_json(&self) -> String {
+    pub fn prej_json(&self, sim: &Sim) -> String {
         let mut o = String::new();
-        if let Some(s) = self.prej.search.as_ref() {
+        if let Some(s) = self.search.as_ref() {
             let (text, k) = match s.stage {
                 SearchStage::Approach => ("STOP AND SEARCH: THE CONSTABLE WANTS YOU", 0.0),
                 SearchStage::Search => ("STOP AND SEARCH: STAND STILL", (s.t / 6.0).min(1.0)),
@@ -457,14 +500,14 @@ impl Sim {
                 let _ = write!(o, ",\"search\":[\"{}\",{:.2}]", text, k);
             }
         }
-        if self.heat.level > 0 {
+        if sim.heat.level > 0 {
             let _ = write!(o, ",\"bias\":{:.1}", BIAS);
         }
         o
     }
 
-    pub fn prej_snapshot(&self) -> String {
-        let p = &self.prej;
+    pub fn prej_snapshot(&self, sim: &Sim) -> String {
+        let p = self;
         let stage = p.search.as_ref().map_or("", |s| match s.stage {
             SearchStage::Approach => "approach",
             SearchStage::Search => "search",
@@ -475,22 +518,22 @@ impl Sim {
             stage,
             p.searches,
             p.found,
-            self.heat.points,
+            sim.heat.points,
             BIAS,
             p.shop.map_or("", |k| shops()[k].name.as_str()).replace('"', "'"),
-            p.shop.map_or("", |k| self.shop_mode(k)),
-            p.shop.map_or(0, |k| self.shop_standing(k)),
+            p.shop.map_or("", |k| self.shop_mode(sim, k)),
+            p.shop.map_or(0, |k| self.shop_standing(sim, k)),
             p.served,
             p.refused,
             p.mayhem,
             HEADLINES[p.headline()],
-            self.boxing.has_gun,
+            sim.boxing.has_gun,
         )
     }
 
     /// Harness: `prej search`, `prej shop <name>`, `prej board [n]`, `prej mayhem <n>`,
     /// `prej estate <n>`, `prej flag released|fought|fair 0|1`.
-    pub fn prej_command(&mut self, args: &[&str]) {
+    pub fn prej_command(&mut self, sim: &mut Sim, args: &[&str]) {
         let a = |i: usize| args.get(i).copied().unwrap_or("");
         let stand = |s: &mut Sim, x: f32, z: f32, h: f32| {
             if let Some(i) = s.player_car() {
@@ -511,8 +554,8 @@ impl Sim {
         };
         match a(0) {
             "search" => {
-                if self.prej.search.is_none() {
-                    self.search_begin(None);
+                if self.search.is_none() {
+                    self.search_begin(sim, None);
                 }
             }
             "shop" => {
@@ -520,25 +563,25 @@ impl Sim {
                 if let Some(s) = shops().iter().find(|s| s.name.to_lowercase().contains(&want)) {
                     // a few steps out from the door, facing it
                     let (x, z) = (s.x + s.face.sin() * 6.0, s.z + s.face.cos() * 6.0);
-                    stand(self, x, z, s.face + std::f32::consts::PI);
+                    stand(sim, x, z, s.face + std::f32::consts::PI);
                 }
             }
             "board" => {
-                let (px, pz) = (self.player.x, self.player.z);
+                let (px, pz) = (sim.player.x, sim.player.z);
                 let k = a(1).parse::<usize>().ok().filter(|k| *k < billboards().len()).or_else(|| (0..billboards().len()).min_by(|a, b| (billboards()[*a].0 - px).hypot(billboards()[*a].1 - pz).total_cmp(&(billboards()[*b].0 - px).hypot(billboards()[*b].1 - pz))));
                 if let Some(k) = k {
                     let b = billboards()[k];
-                    stand(self, b.0 + b.2.sin() * 6.5, b.1 + b.2.cos() * 6.5, b.2 + std::f32::consts::PI);
+                    stand(sim, b.0 + b.2.sin() * 6.5, b.1 + b.2.cos() * 6.5, b.2 + std::f32::consts::PI);
                 }
             }
-            "mayhem" => self.prej.mayhem = a(1).parse().unwrap_or(0),
-            "estate" => self.prej.estate = a(1).parse().unwrap_or(0),
+            "mayhem" => self.mayhem = a(1).parse().unwrap_or(0),
+            "estate" => self.estate = a(1).parse().unwrap_or(0),
             "flag" => {
                 let on = a(2) != "0";
                 match a(1) {
-                    "released" => self.prej.released = on,
-                    "fought" => self.prej.fought = on,
-                    "fair" => self.prej.fair_won = on,
+                    "released" => self.released = on,
+                    "fought" => self.fought = on,
+                    "fair" => self.fair_won = on,
                     _ => {}
                 }
             }
@@ -564,7 +607,7 @@ impl crate::feature::Feature for Prej {
     }
 
     fn command(&mut self, cx: &mut crate::feature::Cx, _line: &str, args: &[&str]) {
-        cx.sim.prej_command(args);
+        with(cx.sim, |p, s| p.prej_command(s, args));
     }
 
     fn snapshot_keys(&self) -> &'static [&'static str] {
@@ -572,12 +615,12 @@ impl crate::feature::Feature for Prej {
     }
 
     fn snapshot(&self, sim: &Sim, _story: &dyn crate::feature::StoryView) -> String {
-        sim.prej_snapshot()
+        of(sim).prej_snapshot(sim)
     }
 
     fn hud(&mut self, cx: &mut crate::feature::Cx, page: &mut crate::feature::Page) {
         let s = &*cx.sim;
-        page.panel("fight").fields(&s.prej_json()).str("gazette", HEADLINES[s.prej.headline()]);
+        page.panel("fight").fields(&of(s).prej_json(s)).str("gazette", HEADLINES[of(s).headline()]);
     }
 
     /// What the story says has happened, for the Gazette and the shopkeepers; a scene that has
@@ -585,7 +628,7 @@ impl crate::feature::Feature for Prej {
     fn after_story(&mut self, cx: &mut crate::feature::Cx) {
         let st = cx.story();
         let (released, fought, fair_won, estate, hold) = (st.done("01-out"), st.flag("crossing.fought"), st.flag("fair.won"), st.standing("estate"), st.active());
-        let p = &mut cx.sim.prej;
+        let p = mine(cx.sim);
         p.released = released;
         p.fought = fought;
         p.fair_won = fair_won;
@@ -615,7 +658,7 @@ mod tests {
         s.step(&Input::default(), 1.0 / 60.0);
         s.humans.clear();
         s.cars.clear();
-        s.fx.clear();
+        s.take_shown();
         s
     }
 
@@ -624,7 +667,7 @@ mod tests {
         let mut s = sim();
         s.crime(10.0, 0);
         assert!((s.heat.points - 10.0 * BIAS).abs() < 0.01, "ten points of trouble count as {}", s.heat.points);
-        assert!(s.fx.iter().any(|f| matches!(f, Fx::Toast(t) if t.contains("KNOWN TO THE POLICE"))), "and the HUD says why");
+        assert!(s.shown().iter().any(|f| matches!(f, Fx::Toast(t) if t.contains("KNOWN TO THE POLICE"))), "and the HUD says why");
     }
 
     #[test]
@@ -632,22 +675,22 @@ mod tests {
         let mut s = sim();
         s.boxing.has_gun = true;
         s.player.cash = 80;
-        s.search_begin(None);
+        with(&mut s, |p, s| p.search_begin(s, None));
         let mut searched = false;
         for _ in 0..(20 * 60) {
             s.step(&Input::default(), 1.0 / 60.0);
             s.humans.retain(|h| h.actor);
-            searched |= s.prej.search.as_ref().is_some_and(|q| q.stage == SearchStage::Search);
+            searched |= of(&s).search.as_ref().is_some_and(|q| q.stage == SearchStage::Search);
         }
         assert!(searched, "the constable got to him and searched him");
-        assert_eq!(s.prej.searches, 1);
-        assert!(s.prej.clock > 0.3, "it cost him time: {} h", s.prej.clock);
-        assert!(!s.boxing.has_gun && s.boxing.fists && s.prej.found == 1, "the gun was found and taken");
+        assert_eq!(of(&s).searches, 1);
+        assert!(of(&s).clock > 0.3, "it cost him time: {} h", of(&s).clock);
+        assert!(!s.boxing.has_gun && s.boxing.fists && of(&s).found == 1, "the gun was found and taken");
         assert_eq!(s.player.cash, 30);
         assert_eq!(s.heat.level, 0, "standing for it is no crime");
-        assert!(s.prej.search.is_none() && s.prej.search_cd > 60.0, "and it is over, for a while");
+        assert!(of(&s).search.is_none() && of(&s).search_cd > 60.0, "and it is over, for a while");
         // the next time he walks away from it
-        s.search_begin(None);
+        with(&mut s, |p, s| p.search_begin(s, None));
         let mut inp = Input::default();
         inp.fwd = -1.0;
         inp.sprint = true;
@@ -655,7 +698,7 @@ mod tests {
             s.step(&inp, 1.0 / 60.0);
         }
         assert!(s.heat.level >= 1, "failing to stop brings the police");
-        assert_eq!(s.prej.searches, 1);
+        assert_eq!(of(&s).searches, 1);
     }
 
     #[test]
@@ -663,16 +706,16 @@ mod tests {
         let mut s = sim();
         let k = shops().iter().position(|q| q.name.contains("Whinney")).expect("his own estate's shops");
         let far = shops().iter().position(|q| q.base < 0).expect("a shop that does not know him");
-        assert_eq!(s.shop_mode(k), "watch", "at home he is served and watched");
-        assert_eq!(s.shop_mode(far), "refuse", "on Mallone's estate he is not served");
+        assert_eq!(of(&s).shop_mode(&s, k), "watch", "at home he is served and watched");
+        assert_eq!(of(&s).shop_mode(&s, far), "refuse", "on Mallone's estate he is not served");
         s.jobs.done = 6;
-        s.prej.estate = 1;
-        assert_eq!(s.shop_mode(k), "serve", "honest work and the estate's regard: served like anybody");
-        s.prej.mayhem = 2;
-        assert_eq!(s.shop_mode(k), "watch", "hurting people shuts doors again");
-        s.prej.mayhem = 0;
+        mine(&mut s).estate = 1;
+        assert_eq!(of(&s).shop_mode(&s, k), "serve", "honest work and the estate's regard: served like anybody");
+        mine(&mut s).mayhem = 2;
+        assert_eq!(of(&s).shop_mode(&s, k), "watch", "hurting people shuts doors again");
+        mine(&mut s).mayhem = 0;
         s.jobs.done = 0;
-        s.prej.estate = 0;
+        mine(&mut s).estate = 0;
         // at the door: somebody comes out, and F buys
         let sh = &shops()[k];
         s.player.x = sh.x + sh.face.sin() * 2.0;
@@ -684,12 +727,12 @@ mod tests {
         for _ in 0..30 {
             s.step(&Input::default(), 1.0 / 60.0);
         }
-        assert_eq!(s.prej.shop, Some(k));
+        assert_eq!(of(&s).shop, Some(k));
         assert!(s.humans.iter().any(|h| h.actor), "the shopkeeper is at the door");
         let mut inp = Input::default();
         inp.use_pressed = true;
         s.step(&inp, 1.0 / 60.0);
-        assert_eq!((s.prej.served, s.player.cash, s.player.hp), (1, 8, 100.0));
+        assert_eq!((of(&s).served, s.player.cash, s.player.hp), (1, 8, 100.0));
         assert!(s.player.car.is_none(), "F at the door buys; it does not go looking for a car");
     }
 

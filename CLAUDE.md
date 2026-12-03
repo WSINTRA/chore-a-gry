@@ -65,9 +65,16 @@ Working in parallel (several agents' branches are merged the same day; these kee
 
 - A new feature's state is a struct of its own, held by the feature (`eggs.rs`, `farmyard.rs`) or
   the shell (`daytime.rs`), not a field of `Sim` with `impl Sim` methods: those join the knot.
-- The story does not write into `Sim`: the director holds a `sim::Cued` (reads, and one way in,
+  State that must be reached in the middle of a step is kept with the world (`sim::Parts`; read
+  with the feature's own `of`, as `record.rs` and `prejudice.rs`). The simulation never calls a
+  feature by name: it tells what happened (`sim::Event`, heard through `app::systems::HEARS`)
+  and asks the lists it is handed (`STEPS`, `PROMPTS`, `USES`, `KEPT` for what a save keeps).
+- The story neither writes into `Sim` nor names its fields: the director holds a `sim::Cued`
+  (it reads by the questions of `sim::Known`, `core/src/sim/known.rs`, and has one way in,
   `cue`). A scene that needs something new of the town adds a `Cue` in `core/src/sim/cue.rs`, in
-  the scene's terms and in the group it belongs to, not a field write or a `&mut` call.
+  the scene's terms and in the group it belongs to; one that needs to know something new, a
+  question in `Known`'s group for it. A feature asks the same questions where one answers it,
+  and asks for what is seen and heard with `Sim::show`.
 - A feature is a file of its own and one line in each list it joins (`app::features::all`, `app::systems`' `STEPS`,
   `render::POSING`, `places::KINDS`): a line an entry, at the end where the order is behaviour;
   `mod` lines in alphabetical order; a new task a new file in its `harness/tasks/` folder.

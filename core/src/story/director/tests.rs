@@ -1110,9 +1110,9 @@ fn the_homecoming_has_its_bale_its_fire_and_the_cobs_out_in_the_intake() {
     skip_to(&mut d, &mut sim, "job");
     run(&mut d, &mut sim, 20.0);
     assert!(sim.props.iter().any(|p| (p.x - bx).hypot(p.z - bz) < 0.1), "the bale went while he was away");
-    sim.fx.clear();
+    sim.take_shown();
     run(&mut d, &mut sim, 0.5);
-    assert!(sim.fx.iter().any(|f| matches!(f, Fx::Hearth { .. })), "the fire is not lit");
+    assert!(sim.shown().iter().any(|f| matches!(f, Fx::Hearth { .. })), "the fire is not lit");
     assert!(d.errors.is_empty(), "{:?}", d.errors);
     // and at the camp (12-the-papers begins there), the cobs out in the intake
     let mut sim = Sim::new(20268);
@@ -1865,12 +1865,12 @@ fn an_effect_changes_the_storys_state_by_one_set_of_rules() {
     for (e, _) in &fx {
         d.apply(&mut sim.cued(), e);
     }
-    let (mut want, pages) = (State::default(), sim.record.pages().len());
+    let (mut want, pages) = (State::default(), crate::record::of(&sim).pages().len());
     for (e, _) in &fx {
         want.apply(e, || pages);
     }
     assert_eq!(d.st, want);
     assert_eq!((sim.player.cash - cash, sim.jobs.rep - rep), (40, 2));
-    assert_eq!(sim.fx.iter().filter(|f| matches!(f, Fx::Toast(t) if t.starts_with(NEW_WORD))).count(), 1, "a word learnt is told him, once");
+    assert_eq!(sim.shown().iter().filter(|f| matches!(f, Fx::Toast(t) if t.starts_with(NEW_WORD))).count(), 1, "a word learnt is told him, once");
     assert_eq!(d.labels.len(), 1, "a word met is shown over the thing");
 }

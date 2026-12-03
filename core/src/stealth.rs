@@ -36,7 +36,7 @@
 use crate::footing::{self, Asker, Hint};
 use crate::docks::{self, Lighting, Spot};
 use crate::math::v3;
-use crate::sim::{CarKind, Driver, Fx, HKind, Input, Phase, Prompt, Sim, Step};
+use crate::sim::{CarKind, Driver, Fx, HKind, Input, Phase, Prompt, Sim, Step, Use};
 use crate::math::lerp_angle;
 use crate::world::*;
 use crate::math::{hash, wrap_angle};
@@ -513,6 +513,8 @@ pub(crate) fn deep(x: f32, z: f32) -> bool {
 pub(crate) const STEPS: &[(Phase, Step)] = &[(Phase::Features, |s, inp, dt| s.update_stealth(inp, dt))];
 /// STEALTH's prompt (`app::systems::PROMPTS`).
 pub(crate) const PROMPTS: &[Prompt] = &[|s| s.stealth_prompt()];
+/// STEALTH's use of the key (`app::systems::USES`): F at one of the warehouse's things.
+pub(crate) const USES: &[Use] = &[|s| s.stealth_use()];
 
 impl Sim {
     fn guard_index(&self, id: u32) -> Option<usize> {
@@ -644,8 +646,8 @@ impl Sim {
                     d.t = 0.0;
                 }
                 self.stealth.noise(NoiseKind::Dogs, x, z);
-                self.fx.push(Fx::Sound { name: "latch", vol: 0.8 });
-                self.fx.push(Fx::Toast("THE DOGS ARE OUT".into()));
+                self.show(Fx::Sound { name: "latch", vol: 0.8 });
+                self.show(Fx::Toast("THE DOGS ARE OUT".into()));
             }
             Spot::Heap => {
                 if !self.stealth.lighter || !self.stealth.fires.is_empty() {
@@ -659,9 +661,9 @@ impl Sim {
                 }
                 self.stealth.dropped = true;
                 self.stealth.noise(NoiseKind::Break, x, z);
-                self.fx.push(Fx::Sound { name: "crash", vol: 1.0 });
+                self.show(Fx::Sound { name: "crash", vol: 1.0 });
                 for k in 0..4 {
-                    self.fx.push(Fx::Spark { p: v3(x + k as f32 * 0.3, ground_y(x, z) + 0.3, z - 0.8) });
+                    self.show(Fx::Spark { p: v3(x + k as f32 * 0.3, ground_y(x, z) + 0.3, z - 0.8) });
                 }
             }
             Spot::Desk => {
@@ -669,13 +671,13 @@ impl Sim {
                     return false;
                 }
                 self.stealth.lighter = true;
-                self.fx.push(Fx::Sound { name: "pickup", vol: 0.6 });
-                self.fx.push(Fx::Toast("A LIGHTER".into()));
+                self.show(Fx::Sound { name: "pickup", vol: 0.6 });
+                self.show(Fx::Toast("A LIGHTER".into()));
             }
             Spot::Fuse => {
                 self.stealth.lights_off = !self.stealth.lights_off;
                 self.stealth.noise(NoiseKind::Door, x, z);
-                self.fx.push(Fx::Sound { name: "clank", vol: 0.5 });
+                self.show(Fx::Sound { name: "clank", vol: 0.5 });
             }
         }
         true
@@ -685,7 +687,7 @@ impl Sim {
     pub(crate) fn stealth_fire(&mut self, x: f32, z: f32) {
         self.stealth.fires.push(Fire { x, z, left: 70.0, puff: 0.0 });
         self.stealth.noise(NoiseKind::Fire, x, z);
-        self.fx.push(Fx::Sound { name: "boom", vol: 0.25 });
+        self.show(Fx::Sound { name: "boom", vol: 0.25 });
     }
 
     fn near_store_door(&self, x: f32, z: f32) -> bool {
@@ -735,8 +737,8 @@ impl Sim {
         let (x, z) = first_hit(&self.world, (px + dx * 0.6, pz + dz * 0.6), (px + dx * 14.0, pz + dz * 14.0));
         self.stealth.noise(NoiseKind::Throw, x, z);
         self.player.heading = dx.atan2(dz);
-        self.fx.push(Fx::Sound { name: "clank", vol: 0.7 });
-        self.fx.push(Fx::Spark { p: v3(x, ground_y(x, z) + 0.1, z) });
+        self.show(Fx::Sound { name: "clank", vol: 0.7 });
+        self.show(Fx::Spark { p: v3(x, ground_y(x, z) + 0.1, z) });
     }
 
     /// One step of it all (after the player has moved).
@@ -763,15 +765,15 @@ impl Sim {
         let (px, pz) = (self.player.x, self.player.z);
         // the thing to get out with arrives
         if let Some(g) = self.stealth.item_arrives(self.time) {
-            self.fx.push(Fx::Sound { name: "pickup", vol: 0.8 });
-            self.fx.push(Fx::Toast(format!("SHE LEFT YOU SOMETHING: {}", g.to_uppercase())));
+            self.show(Fx::Sound { name: "pickup", vol: 0.8 });
+            self.show(Fx::Toast(format!("SHE LEFT YOU SOMETHING: {}", g.to_uppercase())));
         }
         // working at the door
         if self.stealth.opening > 0.0 && self.stealth.locked {
             let (secs, noise, _) = item_spec(self.stealth.item.as_deref().unwrap_or("key"));
             let at_door = self.near_store_door(px, pz) && !(self.player.speed > 0.6);
             if self.stealth.work_door(at_door, secs, dt) {
-                self.fx.push(Fx::Sound { name: "latch", vol: 1.0 });
+                self.show(Fx::Sound { name: "latch", vol: 1.0 });
                 if noise > 0.0 {
                     let r = docks::store_door();
                     self.stealth.noise(NoiseKind::Door, (r.0 + r.2) * 0.5, (r.1 + r.3) * 0.5);
@@ -795,10 +797,10 @@ impl Sim {
             let y = ground_y(x, z);
             for n in 0..3 {
                 let a = self.time * 7.3 + n as f32 * 2.1;
-                self.fx.push(Fx::Fire { p: v3(x + a.sin() * 0.6 * k2, y + 0.3 + (a * 0.43).cos().abs() * 0.6 * k2, z + a.cos() * 0.5 * k2) });
+                self.show(Fx::Fire { p: v3(x + a.sin() * 0.6 * k2, y + 0.3 + (a * 0.43).cos().abs() * 0.6 * k2, z + a.cos() * 0.5 * k2) });
             }
             if (self.time * 3.0).fract() < 0.4 {
-                self.fx.push(Fx::Smoke { p: v3(x, y + 1.3, z), dark: true });
+                self.show(Fx::Smoke { p: v3(x, y + 1.3, z), dark: true });
             }
             if (self.time % 6.0) < 0.09 {
                 self.stealth.noise(NoiseKind::Fire, x, z);
@@ -818,10 +820,10 @@ impl Sim {
                 let d = (px - ox).hypot(pz - oz);
                 if self.player.car.is_some() && d > docks::ESCAPE_ROAD {
                     self.stealth.escape = "vehicle";
-                    self.fx.push(Fx::Toast("OUT OF THE STAITHE".into()));
+                    self.show(Fx::Toast("OUT OF THE STAITHE".into()));
                 } else if self.stealth.swum && d > docks::ESCAPE_WATER && self.player.car.is_none() {
                     self.stealth.escape = "water";
-                    self.fx.push(Fx::Toast("OUT OVER THE WATER".into()));
+                    self.show(Fx::Toast("OUT OVER THE WATER".into()));
                 }
                 // with the alarm up, Mallone's motors come once he is off the docks
                 if self.stealth.alarm && !self.stealth.chased && d > 95.0 {
@@ -844,7 +846,7 @@ impl Sim {
                 }
                 self.boxing.lock = false;
                 self.stealth_put_back();
-                self.fx.push(Fx::Toast("THEY PUT YOU BACK IN THE STORE ROOM".into()));
+                self.show(Fx::Toast("THEY PUT YOU BACK IN THE STORE ROOM".into()));
             }
         }
     }
@@ -948,7 +950,7 @@ impl Sim {
                 self.stealth.noise(NoiseKind::Dogs, px, pz);
             }
             let d = (x - px).hypot(z - pz);
-            self.fx.push(Fx::Sound { name: "bark", vol: (1.0 - d / 60.0).clamp(0.15, 1.0) });
+            self.show(Fx::Sound { name: "bark", vol: (1.0 - d / 60.0).clamp(0.15, 1.0) });
         }
     }
 
@@ -1031,7 +1033,7 @@ impl Sim {
                 g.path.clear();
                 g.look = 0.0;
                 if g.state == Aware::Alert && was != Aware::Searching {
-                    self.fx.push(Fx::Sound { name: "heat", vol: 0.5 });
+                    self.show(Fx::Sound { name: "heat", vol: 0.5 });
                 }
             }
             if g.sees {
@@ -1074,8 +1076,8 @@ impl Sim {
             self.stealth.alarm = true;
             let turf = crate::gang::turfs().iter().position(|t| t.key == "docks");
             self.gang_alert(5.0, turf);
-            self.fx.push(Fx::Toast("THEY'VE RAISED THE ALARM".into()));
-            self.fx.push(Fx::Sound { name: "heat", vol: 1.0 });
+            self.show(Fx::Toast("THEY'VE RAISED THE ALARM".into()));
+            self.show(Fx::Sound { name: "heat", vol: 1.0 });
             for g in self.stealth.guards.iter_mut().filter(|g| !matches!(g.state, Aware::Down | Aware::Fighting)) {
                 g.sus = 1.0;
                 g.state = Aware::Alert;

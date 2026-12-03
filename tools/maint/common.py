@@ -61,10 +61,10 @@ class _TestFiles:
     """Core files that hold only tests: roads' three, the town graph's `wheels` and `invariants`
     (each declared `#[cfg(test)] mod`), and any `<module>::tests` (a module's
     tests in a file of their own, `<crate>/src/<module>/tests.rs`) or file under it
-    (`app::tests::told`, a helper of app's tests), and the simulation's three (`sim::traffic_tests`, `sim::moor_ride_tests`,
-    `sim::lip_tests`: each declared `#[cfg(test)] mod`). Their tests count for the module they
+    (`app::tests::told`, a helper of app's tests), the simulation's two (`sim::traffic_tests`, `sim::lip_tests`) and the ride's
+    (`ride_on::moor_ride_tests`: each declared `#[cfg(test)] mod`). Their tests count for the module they
     belong to (`test_owner`)."""
-    NAMED = {'roads::tests', 'roads::tests_graph', 'roads::tests_height', 'town::graph::wheels', 'town::graph::invariants', 'sim::traffic_tests', 'sim::lip_tests', 'sim::moor_ride_tests'}
+    NAMED = {'roads::tests', 'roads::tests_graph', 'roads::tests_height', 'town::graph::wheels', 'town::graph::invariants', 'sim::traffic_tests', 'sim::lip_tests', 'ride_on::moor_ride_tests'}
 
     def __contains__(self, mod):
         return mod in self.NAMED or mod.endswith('::tests') or '::tests::' in mod

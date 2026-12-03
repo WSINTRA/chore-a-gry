@@ -60,8 +60,8 @@ impl Director {
         let (tx, tz, _) = self.mark(mark)?;
         // where it is done from: along a tether's rope, square on to a bale's side, or from the
         // side the stage brought him to it (its own mark), else from where he is
-        let prop = sim.props.iter().filter(|p| (p.x - tx).hypot(p.z - tz) < 0.8).min_by(|a, b| (a.x - tx).hypot(a.z - tz).total_cmp(&(b.x - tx).hypot(b.z - tz)));
-        let (px, pz) = (sim.player.x, sim.player.z);
+        let prop = sim.props().iter().filter(|p| (p.x - tx).hypot(p.z - tz) < 0.8).min_by(|a, b| (a.x - tx).hypot(a.z - tz).total_cmp(&(b.x - tx).hypot(b.z - tz)));
+        let (px, pz) = (sim.him().x, sim.him().z);
         let unit = |x: f32, z: f32| {
             let l = x.hypot(z);
             if l > 1e-3 { Some((x / l, z / l)) } else { None }
@@ -96,10 +96,10 @@ impl Director {
         };
         let (f, left) = ((heading.sin(), heading.cos()), (heading.cos(), -heading.sin()));
         let stand = (at.0 - f.0 * oz - left.0 * ox, at.1 - f.1 * oz - left.1 * ox);
-        let cam0 = Some(([sim.cam.pos.x, sim.cam.pos.y, sim.cam.pos.z], [sim.cam.target.x, sim.cam.target.y, sim.cam.target.z]));
-        let bear = act_bearing(sim, g, stand, (sim.cam.pos.x - stand.0, sim.cam.pos.z - stand.1));
+        let cam0 = Some(([sim.shot().pos.x, sim.shot().pos.y, sim.shot().pos.z], [sim.shot().target.x, sim.shot().target.y, sim.shot().target.z]));
+        let bear = act_bearing(&**sim, g, stand, (sim.shot().pos.x - stand.0, sim.shot().pos.z - stand.1));
         // (not walking off anywhere now)
-        if sim.player.car.is_none() {
+        if sim.him().car.is_none() {
             sim.cue(Cue::Him(HimCue::Halt));
         }
         // (`rise`: he is in the varder, at the foot of its steps as far as the town knows, and
@@ -111,7 +111,7 @@ impl Director {
         } else {
             -1.0
         };
-        Some(Phase::Act(Box::new(ActRun { g, mark: mark.clone(), at, stand, heading, t, walked: 0.0, pos: None, v: sim.player.speed.min(4.5), left: false, cam0, cam_k: 0.0, bear, handed: false })))
+        Some(Phase::Act(Box::new(ActRun { g, mark: mark.clone(), at, stand, heading, t, walked: 0.0, pos: None, v: sim.him().speed.min(4.5), left: false, cam0, cam_k: 0.0, bear, handed: false })))
     }
 
     /// One frame of an action: the last step, the turn, the gesture, what it leaves; skipped,
@@ -123,15 +123,15 @@ impl Director {
             return (Phase::Act(a), true);
         }
         // (on a trap or in a motor: down first)
-        if sim.player.car.is_some() {
+        if sim.him().car.is_some() {
             sim.cue(Cue::Him(HimCue::GetDown));
             return (Phase::Act(a), false);
         }
-        if sim.player.board.is_some() || sim.player.rag.is_some() || sim.player.dead {
+        if sim.him().boarding || sim.him().down || sim.him().dead {
             return (Phase::Act(a), false);
         }
         let len = crate::gesture::once(a.g).unwrap_or(3.0);
-        let (px, pz, ph) = (sim.player.x, sim.player.z, sim.player.heading);
+        let (px, pz, ph) = (sim.him().x, sim.him().z, sim.him().heading);
         if a.t < 0.0 {
             // the last step: slowing into it, and turning to it
             a.walked += dt;
@@ -176,7 +176,7 @@ impl Director {
             self.act_gesture(Some(a.g), a.t);
             self.act_moments(sim, &mut a, dt);
         }
-        self.act_camera(sim, &mut a, dt);
+        self.act_camera(&**sim, &mut a, dt);
         if a.t >= len {
             self.act_finish(sim, &mut a);
             return (Phase::Act(a), true);
@@ -245,8 +245,7 @@ impl Director {
             LIFT => {
                 // the bale on the mark goes up in his arms
                 let (x, z) = a.at;
-                if let Some(i) = sim.props.iter().position(|p| p.kind == PropKind::Bale && (p.x - x).hypot(p.z - z) < 1.2) {
-                    let id = sim.props[i].id;
+                if let Some(id) = sim.props().iter().find(|p| p.kind == PropKind::Bale && (p.x - x).hypot(p.z - z) < 1.2).map(|p| p.id) {
                     sim.cue(Cue::Prop(PropCue::Take(id)));
                     if let Some(run) = self.run.as_mut() {
                         run.props.retain(|p| *p != id);
@@ -275,7 +274,7 @@ impl Director {
         if !a.left && matches!(a.g, KINDLE | LIFT | SETDOWN) {
             self.act_leave(sim, a);
         }
-        if a.t < 0.0 && sim.player.car.is_none() {
+        if a.t < 0.0 && sim.him().car.is_none() {
             teleport(sim, a.stand.0, a.stand.1, a.heading);
         }
         // (`bed` leaves him in the varder, not drawn, until `rise`, the scene's end or a dip)
@@ -290,7 +289,7 @@ impl Director {
         // the picture goes back to play's camera, on the side of him the action's was, eased
         // (`camera.rs` `hand_back`)
         if !std::mem::replace(&mut a.handed, true) {
-            if sim.player.car.is_none() {
+            if sim.him().car.is_none() {
                 sim.cue(Cue::CameraYaw((-a.bear.0).atan2(-a.bear.1)));
             }
             self.hand_back(sim, true);
@@ -310,7 +309,7 @@ impl Director {
     /// on, or where there is no room for it there (the wagon's own side, at its door: it stood
     /// in his head) from the nearest side that has (`act_bearing`). When the action is over the
     /// picture is eased back to play's own (`act_finish`).
-    fn act_camera(&mut self, sim: &Sim, a: &mut ActRun, dt: f32) {
+    fn act_camera(&mut self, sim: &dyn Known, a: &mut ActRun, dt: f32) {
         let Some((eye0, at0)) = a.cam0 else { return };
         a.cam_k = (a.cam_k + dt / 1.1).min(1.0);
         let k = smooth(a.cam_k, 0.0, 1.0);
@@ -356,8 +355,8 @@ impl Director {
         if !tick {
             return;
         }
-        let (px, pz) = (sim.player.x, sim.player.z);
-        let (cp, ct) = (sim.cam.pos, sim.cam.target);
+        let (px, pz) = (sim.him().x, sim.him().z);
+        let (cp, ct) = (sim.shot().pos, sim.shot().target);
         for &(_, x, z, since) in &self.lit {
             let d = (x - px).hypot(z - pz);
             if d > 90.0 {
@@ -396,15 +395,15 @@ fn act_cam_height(g: u8) -> f32 {
 
 /// How far out from where he stands an action's camera can be on a side of him (a unit
 /// bearing): `ACT_CAM`, or as far as there is before anything built.
-fn act_reach(sim: &Sim, stand: (f32, f32), h: f32, u: (f32, f32)) -> f32 {
+fn act_reach(sim: &dyn Known, stand: (f32, f32), h: f32, u: (f32, f32)) -> f32 {
     let from = crate::math::v3(stand.0, ground_y(stand.0, stand.1) + h, stand.1);
-    sim.world.ray_boxes(from, crate::math::v3(u.0, 0.0, u.1), ACT_CAM + 0.3).map_or(ACT_CAM, |hit| (hit - 0.3).clamp(0.9, ACT_CAM))
+    sim.world().ray_boxes(from, crate::math::v3(u.0, 0.0, u.1), ACT_CAM + 0.3).map_or(ACT_CAM, |hit| (hit - 0.3).clamp(0.9, ACT_CAM))
 }
 
 /// The side of him an action's camera is on: `play` (where play's camera is from where he
 /// will stand) if it can stand `ACT_CAM_LEAST` off him there, else the least turn round him,
 /// either way, to where it can; with nowhere to, where it has most room.
-fn act_bearing(sim: &Sim, g: u8, stand: (f32, f32), play: (f32, f32)) -> (f32, f32) {
+fn act_bearing(sim: &dyn Known, g: u8, stand: (f32, f32), play: (f32, f32)) -> (f32, f32) {
     let b0 = if play.0.hypot(play.1) > 0.01 { play.0.atan2(play.1) } else { 0.0 };
     let h = act_cam_height(g);
     let mut best = (b0, -1.0f32);
@@ -537,13 +536,13 @@ mod tests {
         let (a, _) = play(&mut d, &mut sim, &st, |d, _, a| assert_eq!(d.st.flags.contains(&flag), a.t >= KINDLE_CATCH, "the fire and the match, {} s in", a.t));
         assert!(d.lit.iter().any(|l| l.0 == flag && (l.1, l.2) == a.at), "the fire is kept where it was lit: {:?}", d.lit);
         // (and it burns from then on)
-        sim.fx.clear();
+        sim.take_shown();
         for _ in 0..60 {
             d.time += DT;
             d.kept_fires(&mut sim.cued(), DT);
         }
         let hearth = |f: &Fx| matches!(f, Fx::Hearth { p, k } if (p.x - a.at.0).hypot(p.z - a.at.1) < 0.4 && (0.0..=1.0).contains(k));
-        assert!(sim.fx.iter().any(hearth), "no flames at the hearth");
+        assert!(sim.shown().iter().any(hearth), "no flames at the hearth");
 
         let (mut d, mut sim, st) = stage_with("lift");
         let hay = d.mark(&st.act.as_ref().unwrap().1).map(|m| (m.0, m.1)).unwrap();

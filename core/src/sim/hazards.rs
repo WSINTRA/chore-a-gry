@@ -4,6 +4,17 @@
 use crate::footing::{self, Asker, Hint};
 use super::*;
 
+/// What hurt somebody.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Harm {
+    Fists = 0,
+    /// Run down by a vehicle he was driving.
+    Motor = 1,
+    Gun = 2,
+    /// An explosion: a rocket, a car going up.
+    Blast = 3,
+}
+
 pub(crate) struct Weapon {
     pub(crate) name: &'static str,
     pub(crate) snd: &'static str,
@@ -124,10 +135,9 @@ impl Sim {
         }
         self.player.dead = true;
         self.busted = busted;
-        // RECORD HOOK: nicked
+        // (nicked: whoever keeps count is told)
         if busted {
-            self.record.arrests += 1;
-            self.record.dirty = true;
+            self.tell(Event::Nicked);
         }
         self.job_fail(if busted { "Nicked, and the muskra's kept the lot" } else { "You were in no state to finish it" });
         self.respawn_t = 4.5;
@@ -221,7 +231,7 @@ impl Sim {
     }
 
     /// `how`: what did it (for the run record, when it was him).
-    pub(crate) fn hurt_human(&mut self, i: usize, dmg: f32, by_player: bool, kx: f32, kz: f32, how: crate::record::Harm) {
+    pub(crate) fn hurt_human(&mut self, i: usize, dmg: f32, by_player: bool, kx: f32, kz: f32, how: Harm) {
         let (kind, x, y, z, dead_now, id);
         {
             let h = &mut self.humans[i];
@@ -254,9 +264,9 @@ impl Sim {
             }
         }
         self.fx.push(Fx::Blood { p: v3(x, y + 1.2, z) });
-        // RECORD HOOK: the town's people and police he hurt, and how
+        // (the town's people and police he hurt, and how: whoever keeps count is told)
         if by_player && !self.player.dead && !self.asked.stand_down {
-            self.record.harm(id, kind != HKind::Ped, how, dead_now);
+            self.tell(Event::Harmed { id, police: kind != HKind::Ped, how, dead: dead_now });
         }
         if by_player {
             if kind == HKind::Ped {
@@ -318,7 +328,7 @@ impl Sim {
                 let f = 1.0 - d / radius;
                 let n = d.max(0.3);
                 self.humans[i].vy = 4.0 + 5.0 * f;
-                self.hurt_human(i, dmg * f, by_player, dx / n * 12.0 * f, dz / n * 12.0 * f, crate::record::Harm::Blast);
+                self.hurt_human(i, dmg * f, by_player, dx / n * 12.0 * f, dz / n * 12.0 * f, Harm::Blast);
                 self.knock_human(i, 2.0);
             }
         }
@@ -472,7 +482,7 @@ impl Sim {
                 let pt = o + d * t;
                 self.fx.push(Fx::Tracer { a: muzzle, b: pt, cop: false });
                 match hit {
-                    Hit::Human(i) => self.hurt_human(i, w.dmg, true, d.x * 2.0, d.z * 2.0, crate::record::Harm::Gun),
+                    Hit::Human(i) => self.hurt_human(i, w.dmg, true, d.x * 2.0, d.z * 2.0, Harm::Gun),
                     Hit::Car(i) => {
                         self.fx.push(Fx::Spark { p: pt });
                         self.hurt_car(i, w.dmg * 0.55, true);

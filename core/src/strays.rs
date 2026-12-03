@@ -1261,7 +1261,7 @@ impl Sim {
                 let dl = dx.hypot(dz).max(1e-3);
                 let pan = ((dx * -fz_ + dz * fx_) / (dl * fl)).clamp(-1.0, 1.0) * -1.0;
                 st.barks += 1;
-                self.fx.push(Fx::SoundAt { name: if coat == COAT_TERRIER { "yap" } else { "bark" }, vol, pan });
+                self.show(Fx::SoundAt { name: if coat == COAT_TERRIER { "yap" } else { "bark" }, vol, pan });
             }
         }
         self.strays = st;

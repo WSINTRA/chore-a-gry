@@ -105,7 +105,7 @@ impl Director {
                     // RECORD HOOK: an answer is the line its page's template chose
                     let key = match &e.ev {
                         Ev::Line { key } => Some(key.as_str()),
-                        Ev::Answer { n } => sim.record.pages().get(n.wrapping_sub(1)).map(|p| p.answer),
+                        Ev::Answer { n } => crate::record::of(&**sim).pages().get(n.wrapping_sub(1)).map(|p| p.answer),
                         _ => None,
                     };
                     if let Some(l) = key.and_then(|key| sc.line_by_key(key)) {
@@ -144,7 +144,7 @@ impl Director {
                 Ev::Title { a, b, secs, paper } => c.title = Some((a.clone(), b.clone(), e.t + secs, *paper)),
                 // RECORD HOOK: the Gazette's page for this run
                 Ev::Gazette { n, secs } => {
-                    if let Some(p) = sim.record.pages().get(n.wrapping_sub(1)) {
+                    if let Some(p) = crate::record::of(&**sim).pages().get(n.wrapping_sub(1)) {
                         c.title = Some((p.headline.clone(), p.standfirst.clone(), e.t + secs, true));
                     }
                 }
@@ -160,7 +160,7 @@ impl Director {
                         let vid = self.bring_vehicle(sim, vehicle, at);
                         let start = match at {
                             Some((x, z, _)) => Some((x, z)),
-                            None => vid.and_then(|vid| sim.cars.iter().find(|q| q.id == vid)).map(|q| (q.x, q.z)),
+                            None => vid.and_then(|vid| sim.car(vid)).map(|q| (q.x, q.z)),
                         };
                         if let (Some(vid), Some(from)) = (vid, start) {
                             c.drives.retain(|d| d.car != vid);
@@ -220,8 +220,8 @@ impl Director {
                     if let Some(a) = run.actors.iter_mut().find(|a| &a.cast == cast) {
                         a.face = face.clone();
                     } else if *cast == run.me {
-                        let (x, z) = (sim.player.x, sim.player.z);
-                        let h = face_heading(run, sim, face, (x, z), sim.player.heading);
+                        let (x, z) = (sim.him().x, sim.him().z);
+                        let h = face_heading(run, &**sim, face, (x, z), sim.him().heading);
                         sim.cue(Cue::Him(HimCue::Face(h)));
                     }
                 }
@@ -278,13 +278,13 @@ impl Director {
             }
         }
         run.actors.retain(|a| a.id != 0);
-        if sim.player.car.is_none() {
+        if sim.him().car.is_none() {
             sim.cue(Cue::Him(HimCue::Back { x: c.player0.0, z: c.player0.1, heading: c.player0.2 }));
         }
         let fx_done = c.fx_done;
         *c = CutRun { paused: true, fx_done, ..CutRun::new(c.cut, c.start.clone(), c.player0) };
         self.cut_advance(sim, sc, &mut c, t.max(0.0), false);
-        self.cut_camera(sim, &mut c);
+        self.cut_camera(&**sim, &mut c);
         self.control = true;
         self.run.as_mut().unwrap().phase = Phase::Cut(c);
     }
@@ -383,20 +383,19 @@ impl Director {
     }
 
     /// Where somebody's eyes are, for the others to look at.
-    pub(super) fn eyes(&self, sim: &Sim, cast: &str) -> Option<[f32; 3]> {
+    pub(super) fn eyes(&self, sim: &dyn Known, cast: &str) -> Option<[f32; 3]> {
         if cast == self.me() {
-            if let Some(i) = sim.player_car() {
-                let c = &sim.cars[i];
+            if let Some(c) = sim.his_car() {
                 // (at the wheel, or a passenger: beside the driver, or on a bus in the saloon)
                 let s = if c.driver == crate::sim::Driver::Player { crate::sim::seat_local(c.kind) } else { crate::sim::passenger_local(c.kind) };
                 let (x, z) = c.local(s.0, s.1);
                 return Some([x, c.y() + s.2 + 0.74, z]);
             }
-            return Some([sim.player.x, sim.player.y + 1.66, sim.player.z]);
+            return Some([sim.him().x, sim.him().y + 1.66, sim.him().z]);
         }
         let run = self.run.as_ref()?;
         if let Some(a) = run.actors.iter().find(|a| a.cast == cast) {
-            let h = sim.humans.iter().find(|h| h.id == a.id)?;
+            let h = sim.person(a.id)?;
             let up = match crate::gesture::seat(if h.speed > 0.1 { 0 } else { a.pose.code() }) {
                 Some(s) => s.0 + 0.74,
                 None => 1.62,
@@ -414,7 +413,7 @@ impl Director {
         let speak = self.speaking().filter(|(l, _)| l.speaker != "narrator");
         let speaker = speak.map(|(l, _)| l.speaker.as_str());
         let directed = self.control;
-        let (px, pz) = (sim.player.x, sim.player.z);
+        let (px, pz) = (sim.him().x, sim.him().z);
         let sc = &story().scenes[run.sc];
         let mouth = |cast: &str| match speak {
             Some((l, t)) if l.speaker == cast => {
@@ -456,7 +455,7 @@ impl Director {
             _ => (0.0, 0.0, Default::default()),
         };
         // whom Ladjo is with: the last to speak, or whoever is nearest
-        let near = run.actors.iter().filter(|a| a.id != 0).filter_map(|a| sim.humans.iter().find(|h| h.id == a.id).map(|h| ((h.x - px).hypot(h.z - pz), a.cast.as_str()))).filter(|(d, _)| *d < 8.0).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, c)| c);
+        let near = run.actors.iter().filter(|a| a.id != 0).filter_map(|a| sim.person(a.id).map(|h| ((h.x - px).hypot(h.z - pz), a.cast.as_str()))).filter(|(d, _)| *d < 8.0).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, c)| c);
         let company = run.spoke.as_deref().filter(|s| run.actors.iter().any(|a| &a.cast == s)).or(near);
         let look = |a: &Actor| -> Option<[f32; 3]> {
             let who = match (&a.look, speaker) {
@@ -470,8 +469,8 @@ impl Director {
                 (None, None) if directed => company?,
                 _ => return None,
             };
-            let at = self.eyes(sim, who)?;
-            let me = self.eyes(sim, &a.cast)?;
+            let at = self.eyes(&**sim, who)?;
+            let me = self.eyes(&**sim, &a.cast)?;
             ((at[0] - me[0]).hypot(at[2] - me[2]) < 12.0).then_some(at)
         };
         let mut out: Vec<(u32, crate::gesture::Perform)> = Vec::new();
@@ -480,7 +479,7 @@ impl Director {
             out.push((a.id, crate::gesture::Perform { look: look(a), face: a.expr, talk, wide, mouth: shape, hands: a.hands, gesture: a.gesture, gesture_t: a.gesture_t, pose: a.pose.code(), shut: false }));
         }
         // whoever drives him has her face at the wheel (`Driven::perf`, render/cars.rs)
-        if let (Phase::Ride { driver, .. }, true) = (&run.phase, crate::driven::car(&sim).is_some()) {
+        if let (Phase::Ride { driver, .. }, true) = (&run.phase, crate::driven::car(&**sim).is_some()) {
             let (talk, wide, shape) = mouth(&driver.cast);
             sim.cue(Cue::Driver(DriverCue::Perf(crate::gesture::Perform { face: driver.expr, talk, wide, mouth: shape, ..Default::default() })));
         }
@@ -494,7 +493,7 @@ impl Director {
                 }
                 sim.cue(Cue::Him(HimCue::Perf(p)));
                 self.acted = true;
-            } else if let Some(walking) = sim.humans.iter().find(|h| h.id == id).map(|h| h.speed > 0.0) {
+            } else if let Some(walking) = sim.person(id).map(|h| h.speed > 0.0) {
                 if walking {
                     p.gesture = 0;
                     p.pose = 0;
@@ -515,9 +514,9 @@ impl Director {
         // itself) is a step clear of its side (up on a trap's box excepted)
         if let Some(run) = self.run.as_mut() {
             for a in run.actors.iter_mut().filter(|a| a.pose != Pose::SitSeat) {
-                let at = if a.id == 0 { Some((sim.player.x, sim.player.z)) } else { sim.humans.iter().find(|h| h.id == a.id).map(|h| (h.x, h.z)) };
+                let at = if a.id == 0 { Some((sim.him().x, sim.him().z)) } else { sim.person(a.id).map(|h| (h.x, h.z)) };
                 if let Some(at) = at {
-                    a.to = off_vehicles(sim, a.to, at);
+                    a.to = off_vehicles(&**sim, a.to, at);
                 }
             }
         }
@@ -531,13 +530,13 @@ impl Director {
         };
         for a in &snapshot {
             let player = a.id == 0;
-            if player && sim.player.car.is_some() {
+            if player && sim.him().car.is_some() {
                 continue;
             }
             let (x, z, heading) = if player {
-                (sim.player.x, sim.player.z, sim.player.heading)
+                (sim.him().x, sim.him().z, sim.him().heading)
             } else {
-                match sim.humans.iter().find(|h| h.id == a.id) {
+                match sim.person(a.id) {
                     Some(h) if h.rag.is_none() && !h.dead => (h.x, h.z, h.heading),
                     _ => continue,
                 }
@@ -551,13 +550,13 @@ impl Director {
                 // it (P58: Abraham got up off the wagon's step in 07 and walked into the wagon,
                 // making for the camp 2.5 km off); the last two metres are walked straight, to a
                 // mark that may be in a doorway or against a wall
-                if !player && d > 2.0 && sim.world.collide_circle(&mut nx, &mut nz, 0.3).is_some() && sim.world.inside_solid(nx, nz, 0.05) {
+                if !player && d > 2.0 && sim.world().collide_circle(&mut nx, &mut nz, 0.3).is_some() && sim.world().inside_solid(nx, nz, 0.05) {
                     (nx, nz) = (x, z);
                 }
                 (nx, nz, lerp_angle(heading, dx.atan2(dz), (10.0 * dt).min(1.0)), a.speed)
             } else {
                 let face = if talkers.contains(&a.cast) && !matches!(a.face, Face::Away) { Face::To(self.me().to_string()) } else { a.face.clone() };
-                let want = face_heading(self.run.as_ref().unwrap(), sim, &face, (x, z), heading);
+                let want = face_heading(self.run.as_ref().unwrap(), &**sim, &face, (x, z), heading);
                 (x, z, lerp_angle(heading, want, (5.0 * dt).min(1.0)), 0.0)
             };
             if player {
@@ -568,7 +567,7 @@ impl Director {
                         run.actors.retain(|q| q.id != 0);
                     }
                 }
-            } else if sim.humans.iter().any(|h| h.id == a.id) {
+            } else if sim.person(a.id).is_some() {
                 sim.cue(Cue::Cast(a.id, CastCue::Step { x: nx, z: nz, heading: nh, speed, dt, pose: if speed > 0.0 { 0 } else { a.pose.code() }, gesture: if speed > 0.0 { 0 } else { a.gesture } }));
                 if speed == 0.0 && a.pose == Pose::SitBale {
                     self.seat_bale(sim, (nx, nz), nh);
@@ -580,7 +579,7 @@ impl Director {
     /// Somebody sat on a bale has one under them: if the scene put none there, one is put down
     /// now (while the camera is the scene's, or out of sight: it does not appear in front of him).
     fn seat_bale(&mut self, sim: &mut Cued, (x, z): (f32, f32), heading: f32) {
-        if sim.props.iter().any(|p| p.kind == crate::world::PropKind::Bale && (p.x - x).hypot(p.z - z) < 0.8) {
+        if sim.props().iter().any(|p| p.kind == crate::world::PropKind::Bale && (p.x - x).hypot(p.z - z) < 0.8) {
             return;
         }
         if !self.control && sim.in_sight(x, z, 1.0) {

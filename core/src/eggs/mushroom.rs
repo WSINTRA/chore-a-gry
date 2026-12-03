@@ -71,10 +71,10 @@ impl Mushroom {
         self.picked.push(key(p));
         self.left = LASTS_HOURS;
         self.last = None;
-        sim.fx.push(Fx::Sound { name: "discover", vol: 0.6 });
+        sim.show(Fx::Sound { name: "discover", vol: 0.6 });
         if sim.finds & FOUND == 0 {
             sim.finds |= FOUND;
-            sim.fx.push(Fx::Toast("TIME'S GONE SOFT ALL OVER".into()));
+            sim.show(Fx::Toast("TIME'S GONE SOFT ALL OVER".into()));
             sim.jobs.dirty = true;
         }
     }
@@ -110,10 +110,10 @@ mod tests {
         assert!(!m.offered(&s) && !m.soft());
         s.stand(p[0], p[1] + 1.0, 0.0);
         assert!(m.offered(&s));
-        s.fx.clear();
+        s.take_shown();
         m.pick(&mut s);
         assert!(m.soft() && !m.offered(&s) && m.picked == vec![key(p)]);
-        assert!(s.fx.iter().any(|f| matches!(f, Fx::Toast(t) if t == "TIME'S GONE SOFT ALL OVER")) && s.finds & FOUND != 0);
+        assert!(s.shown().iter().any(|f| matches!(f, Fx::Toast(t) if t == "TIME'S GONE SOFT ALL OVER")) && s.finds & FOUND != 0);
         assert_eq!(m.near_d(s.player.x, s.player.z), -1.0);
         // the clock running: an hour gone, two left; over midnight too
         m.tick(22.0);
@@ -126,11 +126,11 @@ mod tests {
         assert!(!m.soft());
         assert!(!m.offered(&s), "it does not grow back");
         // another, picked later, tells him nothing new
-        s.fx.clear();
+        s.take_shown();
         if let Some(q) = m.search(p[0], p[1]) {
             s.stand(q[0], q[1] + 1.0, 0.0);
             m.pick(&mut s);
-            assert!(m.soft() && !s.fx.iter().any(|f| matches!(f, Fx::Toast(_))));
+            assert!(m.soft() && !s.shown().iter().any(|f| matches!(f, Fx::Toast(_))));
         }
     }
 }

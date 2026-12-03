@@ -1044,8 +1044,8 @@ parallel with the other ∥ tasks of its batch (separate files).
     | `prej`, `gang`, `stealth`, `strays`, `boxing`, `jobs` | 14, 20, 24, 40, 46, 42 methods | 152 to 456 uses each | large: each is a part with methods of its own type (as `Scram`) once the step can hand it the world |
 - [ ] **M34 `Sim` is handed its systems.** Begun 2026-12-02: step 4 of the route away from the
   `Sim` god object. **Slices (a) and (b) done: the knot is 13 modules, from 26; (c), the
-  core's interface, is not begun** ("As built" and "What is left", at the end). The design
-  first, as measured on `f65fcc6d` before any code.
+  core's interface, is begun** ("As built", "(c) as built" and "What is left", at the end).
+  The design first, as measured on `f65fcc6d` before any code.
   - **What holds the knot, asked of the graph** (`modgraph.py`'s edges with the items that
     make them, and the cycle again with an edge taken out). 26 modules, 30 mutual pairs. Three
     kinds of edge hold it, and only the first two are about the step:
@@ -1139,6 +1139,13 @@ parallel with the other ∥ tasks of its batch (separate files).
     | (b1) `ride` and (b2) `scramblers`, `pose` | 54 | 339 (26) | 729 (75) | **18** | 22 |
     | (b3) `fx`, `plant`, `bus`, the test files, `Crowd::goal` | 54 | 339 (26) | 717 (73) | **14** | 19 |
     | (b3) `driven` | 54 | 339 (26) | 717 (73) | **13** | 18 |
+    | (c1) `fx`: `Sim::show` | 54 | 343 (27) | 616 (75) | 13 | 18 |
+    | (c2a) `sim::Known`; `Cued` is its questions | 54 | 343 (27) | 616 (64) | 13 | 18 |
+    | (d1) `record` out of `Sim` | 53 | 345 (27) | 615 (64) | **12** | 17 |
+    | (d2a) the features' save is the list | 53 | 343 (27) | 615 (64) | 12 | 17 |
+    | (d2b) `prejudice` out of `Sim` | 52 | 331 (26) | 584 (64) | **11** | 16 |
+    | (d3) `gesture` under the simulation | 52 | 331 (26) | 584 (64) | **10** | 15 |
+    | (e) `sim` names no `feature` | 52 | 331 (26) | 584 (65) | 10 | 14 |
 
     Score 6.9 → 7.2 at the last commit (dependencies and encapsulation; 7.1 before the docs that named `bus.rs` were mended). Fields: `systems` in; `force_trap`,
     `trap_seen`, `trap_max`, `trap_cam`, `trap_pops` out (`Pops::traps`; `force_trap` a
@@ -1200,28 +1207,159 @@ parallel with the other ∥ tasks of its batch (separate files).
       (`npc-knockdown` 89 → 93; `ride-along` 80, which M25 had found to be one of its two
       outcomes), and the stored baselines were taken with the gaps: retake
       `animq/baselines/reference.json` (the author's to do).
+  - **(c) as built**, a commit a slice, on main at `ea1aaf22` (the full tests on the Studio
+    after each: map 164, core 437 passed, no golden file in any diff):
+    - **(c1) `fx`**: what the town asks to be shown and heard is `sim/shown.rs`: `Sim::show`
+      (107 calls from 16 files outside `sim/`; the 51 pushes inside `sim/` are the
+      simulation's own and stay), `shown` (the renderer and the tests read what was asked),
+      `take_shown` (the shell at the frame's end, a test starting from nothing) and `unshow`
+      (the Genie's footsteps, `Cue::Hush`). The field is private to `sim`: no file outside
+      it can name the list (the compiler holds it). One call site needed its borrow moved
+      (the Genie's puff of smoke read `&sim.player` across the calls: his place is copied
+      first); nothing is pushed in another order. Outside writes 717 to 616 (the tool
+      counts `sim/shown.rs`'s own two as outside: it is not in its list of `Sim`'s files).
+    - **(c2a) the questions, and the story held to them**: `sim::Known` (`sim/known.rs`), a
+      trait the simulation implements: what may be read of it from outside, by question.
+      `Cued` no longer derefs to `Sim` but to `dyn Known`, so **the director cannot name a
+      field of `Sim`** (the compiler holds it; before, it read 16 of them at about 320
+      places). Taken by consumer, not field by field as the order above had it, because a
+      field cannot be closed until its last reader is converted (the fight alone reads
+      `humans` at 94 places, by index), while a consumer can be closed now: the story is
+      the one the rule was written for, and its reads are what the questions were designed
+      from. The questions, with the places in the story, `ride_on.rs` and `driven.rs` that
+      ask each:
+      - *him*: `him() -> Him` (122: a copy of what an onlooker could say: place, heading,
+        pace, dead, down, the vehicle he is in, boarding, carrying, played as whom, his
+        gesture, his cash; not `&Player`), `mount()` (2), `his_car()` (7), `down_fade()` (3);
+      - *who and what is about*: `person(id)` (19) and `car(id)` (11), found by id and never
+        by a place in a list; `people()` (4), `cars()` (11), `props()` (5), in the order
+        they came;
+      - *the picture*: `shot()` (28: play's camera, a copy), `fov_scale()` (1),
+        `in_sight(x, z, r)` (17);
+      - *the town*: `world()` (8: what is solid, the map's own questions; (c5) narrows it),
+        `wanted()` (3), `shielded()`, `any_closed()`, `in_closed_to` (2),
+        `closed_between_to` (2);
+      - *what the features still keep in `Sim`*, read whole and each to go from the trait
+        when its feature's state leaves: `job()` (15), `jobs()` (8), `nearest_board()`,
+        `boxing()` (8), `police_broke_it_up()`, `gang()`, `record()` (4), `horses()` (2).
+      Twenty-six in all for some 290 places; `in_sight`, `mount`, `down_fade` and the three
+      of the roads kept clear hand on to the simulation's own methods of the same name, the
+      rest are the trait's own. The records answered with (`Human`, `Car`, `Prop`) are the
+      simulation's, to read: who it is, where, how it stands. **Deep where it counts**:
+      what is hidden is how the simulation keeps things (which list, what order, which
+      index: `player_car()`'s index and `cars[i]` are gone from the story, as is every
+      `iter().find(|h| h.id == id)`), and the player's workings; what is not hidden is
+      what a person or a vehicle is.
+      **Whether features and the story share the handle: the read side yes, the write side
+      no.** A feature asks the same questions (`ride_on.rs`'s three readers and
+      `driven::car`, `done` take `&dyn Known` now; the trait is in scope with `sim::*`), so
+      "who is that" has one answer and one place to change. The story's one way in, `cue`,
+      stays the story's and the shell's features' (it acts at its turn in the frame, after
+      the step, in a scene's terms); a feature in the step works on its own cast by
+      `&mut`, by the ids it brought out (the author's decision: option B), and that is not
+      a cue. A reader handed a `Cued` passes `&**sim` (47 places): the questions alone.
+      Reads from outside `Sim`'s files 2,866 to 2,606, files touching its fields 75 to 64.
+      The tool does not count the trait's 26 methods among `Sim`'s 343.
+      **Not done here**: the features (`fight.rs`, `gang.rs`, `stealth.rs` and the rest)
+      still name `humans`, `cars` and `player`; those fields stay `pub(crate)`.
+  - **(d) the typed fields, as built**, smallest first, a commit each:
+    - **(d1) `record`** (1 field; written at 7 places in `sim/`, `fight.rs` and
+      `jobs/run.rs`, saved by `gang.rs`): the run record is `record.rs`'s own, kept with
+      the world (`sim::Parts`), and **`record` has left the knot (13 to 12)**. The
+      simulation says what happened and does not know who counts it: five more of
+      `sim::Event` (`Harmed`, `Nicked`, `Wrecked`, `Wanted`, `Paid`) at the same places the
+      field was written, heard by `record::hear` (third of `app::systems::HEARS`).
+      `Harm` (what hurt somebody) is the simulation's, where `hurt_human` takes it. Others
+      read it with `record::of(&dyn Known)` (the story's four places; `Known::record()` is
+      gone and `Known::parts()` is there for this), and only `record.rs` can write it.
+      **A feature can add to the save**: `sim::Kept` (`key`, `save`, `load`), listed in
+      `app::systems::KEPT`. `Parts` stays for this kind of state, as the design said: an
+      event is heard from `&mut Sim` at any time, so what hears it is kept where
+      `&mut Sim` reaches.
+    - **(d2a) the features' part of the save is that list**: `Sim::extra_save` and
+      `extra_load` were two methods in `gang.rs` that named the gang's, the fights', the
+      prejudice's, the record's and the secrets' fields. They are the simulation's
+      (`sim/systems.rs`) and name nobody: each `key=value` is its feature's `Kept`
+      (`gang::KEPT` `gk`; `fight::KEPT_WON`, `_LOST`, `_KEYS`, `_GAP` `bw bl bk bg`;
+      `prejudice::KEPT` `pm`; `record::KEPT` `rr`; `clocks::KEPT` `fd`, only once he has
+      found one), in `app::systems::KEPT` in the order the line has always had, so a save
+      is the same bytes. A game taken in is said (`Event::Loaded`), which is how Mallone's
+      panel is told again (`gang::hear`).
+    - **(d2b) `prejudice`** (1 field, 14 methods, 61 uses in its file and 6 outside):
+      stop and search, the shopkeepers and the Gazette's headline are `Prejudice`, the
+      file's own part: its fourteen `impl Sim` methods are methods of `Prejudice` handed
+      the simulation (taken out while they run, `with`, as the lads' is), others read it
+      with `prejudice::of(&dyn Known)` (the renderer's billboards, the record), and
+      **`prejudice` has left the knot (12 to 11)**. What the simulation called by name is
+      three things it is handed, none of them the prejudice's alone:
+      - **the use key's takers**, `Systems::uses` (`app::systems::USES`, each file's
+        `USES`): `update_player` asked `box_use() || shop_use() || stealth_use()` by name;
+        it asks the list, in that order, the first that takes it (`Sim::use_taken`). The
+        fight's and the warehouse's entries are there too, so those two calls by name are
+        gone as well.
+      - **what an act counts for when it is his**, `Systems::weigh` (`prejudice::weigh`):
+        `Sim::crime` asked `prej_heat` by name. How long until the HUD says so again is a
+        part of its own (`Bias`), because a crime can be the constable's own doing while
+        the rest is taken out (walking off from a search).
+      - **two more events**, `FairWon` and `Mayhem`, told by `fight.rs` where it wrote
+        `prej.fair_wins` and `prej.mayhem`, heard by `prejudice::hear`.
+      Its constable and shopkeeper are its own cast, held as before (option B). Tests:
+      its own four name `of`, `mine` and `with` where they named the field and the
+      methods.
+    - **(d3) `gesture`** was in the knot for one thing: the harness's `act` command
+      (`Puppets`, 200 lines that walk the people and set the camera) lived in the file
+      whose data the simulation carries (`Perform`, `Acting`). It is `puppets.rs`, the
+      shell's; `gesture.rs` names nothing of the simulation now, is under it as `face.rs`
+      is, and **has left the knot (11 to 10)**. A move of code, no line changed.
+    - **(e) `sim` does not name `feature`**: the two `Feature` impls that lived in `sim/`
+      (the harness's handles: `folkwalk` and the `gear_*` fields in `sim/carry.rs`, `rush`,
+      `way` and the moves' fields in `sim/moves.rs`) are `carrying.rs` and `moveset.rs`,
+      the shell's, listed in `app::features` where they were. The pair `feature`/`sim` is
+      gone (15 to 14 mutual pairs); `feature` itself stays in the knot until no member of
+      it is a `Feature` (fight, gang, garden, jobs, stealth and strays name it, and it
+      names `Sim`). The ride's test of the drive over the moor is beside the ride
+      (`ride_on/moor_ride_tests.rs`): no test in `sim/` names a feature. Moves of code.
+  - **Proof that nothing in play changed** (2026-12-03, the Studio, on `27c952bd` against
+    `ea1aaf22`, where these slices began): the full tests after every commit (map 164,
+    core 437), no told, tile or texture golden in any diff. The step: `step_bench` three
+    times each, turn about, 520.1 us before and 521.4 us after (+0.3%), the checksum the
+    same (-53447.119). The animq, all 46 movements: every measured number the same as the
+    retaken reference (23,164 compared; the three that differ are one check's limit and
+    its words, `guard-punch` "no slower than the build before", which is worked out from
+    whichever reference it is run against); do no harm: all pass. Scenarios on the built
+    client: `smoke gang ride-along scramblers moto-mount moto-ride trap mount-trap
+    traffic-traps farm-vehicles eggs boxing fair-fight stealth job-scrap job-labour
+    townsfolk people-places ride-on humps` and all 21 `story-*` pass; `warehouse` fails
+    one check, `fps > 50` (41 and 47 in two runs), and fails the same check on a client
+    built from `ea1aaf22` (47): a frame-rate limit of that scenario on that machine, not
+    of this work.
+  - **Looked at and left** (M33's small candidates): `finds` is one number two features
+    share (the clocks and the mushroom) and the save keeps: it has no better home than the
+    world. `acting` is what the story's cues write and the renderer reads, the simulation's
+    to carry. `closings` is read by the traffic itself (`sim/graph.rs`), so it is the
+    simulation's, and `signals.rs` is its one writer.
   - **What is left**, in order:
-    1. (c1) `fx`: 151 `fx.push` (104 outside `sim/`, 16 files) to one verb, `Sim::show`.
-       Not mechanical: a push beside a `&mut` borrow of another field (`let c = &mut
-       self.cars[i]; ... self.fx.push(..)`) compiles as a field write and not as a method
-       call, so some sites need their borrows reordered, each to be checked for order.
-    2. (c2-c4) `humans` (27 files), `cars` (39), `player` (59): the reads by question and
-       the handles by id of the design above; `Cued` narrowed from "all of `Sim`" to that
-       set as each lands. **Needs the author's word first** (below).
-    3. (c5) `cam` (37) and `world` (35).
-    4. The eleven typed fields, one at a time, smallest first (`record`, `gesture`'s
-       `acting`, `prej`, `gang`, `stealth`, `strays`, `crowd`, `boxing`, `jobs`,
-       `animals`): each becomes a system with state of its own once (c) gives it a way to
-       reach the world that is not `&mut Sim`. Each takes its module out of the knot.
-    5. `sim/carry.rs` and `sim/moves.rs`: their `Feature` impls (the harness's handles)
-       out of `sim/`, so that `sim` ↛ `feature`.
-  - **For the author to decide**: (1) whether a feature's handle on its own people and
-    vehicles (the lads, the gang's motors, the guards, the job's van) is by id through
-    verbs (`walk to`, `drive to`, as `CastCue`/`CarCue`), which is a large rewrite of
-    `scramblers.rs`, `gang.rs`, `stealth.rs` and `jobs/run.rs` and changes nothing in
-    play, or whether those four keep `&mut Human`/`&mut Car` on what they brought out and
-    only the reads of *other* things go through questions (about a third of the work);
-    (2) whether `bus` folded into `sim/` is right, or it should be a system of its own.
+    1. **A feature's cue.** `sim/cue.rs` still calls the fight's, the gang's, the jobs', the
+       animals' and the strays' methods by name to do what a scene asks (about twenty
+       calls). One more thing handed, as the driver is (`Systems::driver`): the cue goes to
+       whoever was listed for it. This is what lets the rest of the typed fields go.
+    2. The typed fields, each as `record` and `prejudice` went (state in `Parts`, read with
+       `of`, methods of its own type handed the simulation): `strays` (also needs
+       `on_carriageway` moved to the roads' side, and "who else stands here" asked of a
+       list, for `sim/cars.rs` and `sim/pops.rs`), `stealth`, `gang`, `crowd` with `garden`,
+       `fight`/`boxing`, `jobs`, `animals`. `feature` leaves the knot with the last of them.
+    3. (c2-c4 for the features) `humans`, `cars`, `player` private: the features' reads of
+       what is not theirs by `Known` (two files do now), their changes by verbs. `fight.rs`
+       alone reads `humans` at 94 places by index, and the tests set fields: this is the
+       long one, a feature a slice.
+    4. (c5) `cam` and `world`.
+    `Parts` can go for a feature when nothing is told to it or asked of it in the middle of
+    a step (then the feature holds its state, as `eggs.rs` does); for `record` and
+    `prejudice` that is not so, and it stays.
+  - **For the author to decide**: (1) step 1 above: one `Systems` entry for features' cues,
+    or the cues told as events (an event has no answer, and some cues answer); (2) whether
+    `bus` folded into `sim/` is right, or it should be a system of its own; (3) `ride-along`
+    scores 93 in the retaken reference where M34/MR13 wrote 80: not looked into here.
 
 **Recommended first batch** (all ∥, separate files, about two days):
 

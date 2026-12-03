@@ -978,11 +978,9 @@ impl Render {
     /// The effects the sim asked for this frame, and the tracers fading.
     fn sync_effects(&mut self, scene: &mut Scene, sim: &mut Sim, dt: f32) {
         // effects
-        let fx = std::mem::take(&mut sim.fx);
-        for f in &fx {
+        for f in sim.shown() {
             self.apply_fx(scene, f);
         }
-        sim.fx = fx;
         let cam = sim.cam.pos;
         self.fx.update(scene, &sim.cars, cam, dt);
         for list in [&mut self.tracers, &mut self.tracers_cop] {

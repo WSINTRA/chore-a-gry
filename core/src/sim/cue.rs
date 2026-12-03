@@ -3,8 +3,9 @@
 //! The story (`story::Director`) stages its scenes in the town the simulation runs: it puts
 //! its people out, walks them to their marks, sits him on a trap, calls a job, stands the
 //! police down. It does none of that by writing the simulation's fields or calling its
-//! methods. It is handed the simulation as `Cued`: everything can be read through it (it is a
-//! `&Sim`), and the one way to change anything is `Cued::cue`, with a `Cue` that says what is
+//! methods. It is handed the simulation as `Cued`: what it reads is the questions of
+//! `sim::Known` (it is a `&dyn Known`: no field of `Sim` can be named through it), and the
+//! one way to change anything is `Cued::cue`, with a `Cue` that says what is
 //! wanted in the story's terms (a person on a point, a vehicle brought, a road kept clear).
 //! How that is done, which fields of which records it takes, is here and nowhere else.
 //!
@@ -18,14 +19,15 @@
 //! what the simulation already has (`Fx`, `CarKind`, `HKind`, a look, a job's kind).
 use super::*;
 
-/// The simulation as a director has it: read as `&Sim`, changed only by `cue`.
+/// The simulation as a director has it: read by question (`Known`; `&**cued` where a reader
+/// wants the questions alone), changed only by `cue`.
 pub struct Cued<'a> {
     sim: &'a mut Sim,
 }
 
-impl std::ops::Deref for Cued<'_> {
-    type Target = Sim;
-    fn deref(&self) -> &Sim {
+impl<'a> std::ops::Deref for Cued<'a> {
+    type Target = dyn Known + 'a;
+    fn deref(&self) -> &Self::Target {
         self.sim
     }
 }
@@ -403,7 +405,7 @@ fn apply(s: &mut Sim, c: Cue) -> Reply {
         Cue::Show(fx) => s.fx.push(fx),
         Cue::Prompt(text) => s.prompt = text,
         Cue::StoryMoved => s.jobs.dirty = true,
-        Cue::Hush => s.fx.retain(|f| !matches!(f, Fx::Toast(_) | Fx::Sound { .. } | Fx::Big(..))),
+        Cue::Hush => s.unshow(|f| matches!(f, Fx::Toast(_) | Fx::Sound { .. } | Fx::Big(..))),
         Cue::Bark(who, key) => s.bark_ask = Some((who, key)),
         Cue::Barks => return Reply::Bark(s.bark_ask.take()),
         Cue::BarkBack(who, key) => {

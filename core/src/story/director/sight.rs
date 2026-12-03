@@ -24,11 +24,11 @@ pub(super) enum Left {
 }
 
 /// Someone of the scene, or something he left: where it is now.
-fn left_at(sim: &Sim, k: Left, id: u32) -> Option<(f32, f32)> {
+fn left_at(sim: &dyn Known, k: Left, id: u32) -> Option<(f32, f32)> {
     match k {
-        Left::Human => sim.humans.iter().find(|h| h.id == id).map(|h| (h.x, h.z)),
-        Left::Prop => sim.props.iter().find(|p| p.id == id).map(|p| (p.x, p.z)),
-        Left::Car => sim.cars.iter().find(|c| c.id == id && (c.driver == Driver::None || c.held) && sim.player.car != Some(c.id)).map(|c| (c.x, c.z)),
+        Left::Human => sim.person(id).map(|h| (h.x, h.z)),
+        Left::Prop => sim.props().iter().find(|p| p.id == id).map(|p| (p.x, p.z)),
+        Left::Car => sim.cars().iter().find(|c| c.id == id && (c.driver == Driver::None || c.held) && sim.him().car != Some(c.id)).map(|c| (c.x, c.z)),
     }
 }
 
@@ -55,7 +55,7 @@ pub(super) fn clear(sim: &mut Cued, k: Left, id: u32) {
 }
 
 /// A spot near (`x`, `z`) the camera cannot see, for someone to walk in from.
-fn out_of_sight(sim: &Sim, x: f32, z: f32) -> (f32, f32) {
+fn out_of_sight(sim: &dyn Known, x: f32, z: f32) -> (f32, f32) {
     for r in [30.0f32, 45.0, 60.0, 90.0, 140.0] {
         for i in 0..16 {
             let a = i as f32 * std::f32::consts::TAU / 16.0;
@@ -75,8 +75,8 @@ pub(super) fn put_cast(run: &mut Run, sim: &mut Cued, k: usize, adopt: Option<u3
     let p = &sc.cast[k];
     let Some(&(x, z, h)) = run.marks.get(&p.mark) else { return };
     let Some(kc) = story().cast(&p.cast) else { return };
-    let hd = face_heading(run, sim, &p.face, (x, z), h);
-    let id = match adopt.filter(|id| sim.humans.iter().any(|q| q.id == *id)) {
+    let hd = face_heading(run, &**sim, &p.face, (x, z), h);
+    let id = match adopt.filter(|id| sim.person(*id).is_some()) {
         Some(id) => {
             sim.cue(Cue::Cast(id, CastCue::Adopt));
             id
@@ -92,7 +92,7 @@ pub(super) fn put_cast(run: &mut Run, sim: &mut Cued, k: usize, adopt: Option<u3
             sim.cue(Cue::NewCast { kind, look, at: (sx, sz), heading: if from.is_some() { (x - sx).atan2(z - sz) } else { hd } }).id()
         }
     };
-    let there = sim.humans.iter().find(|q| q.id == id).is_some_and(|hm| (hm.x - x).hypot(hm.z - z) < 0.1);
+    let there = sim.person(id).is_some_and(|hm| (hm.x - x).hypot(hm.z - z) < 0.1);
     if there {
         sim.cue(Cue::Cast(id, CastCue::Pose { pose: p.pose.code(), gesture: gesture_code(&p.gesture) }));
     }
@@ -122,7 +122,7 @@ pub(super) fn put_prop(run: &mut Run, sim: &mut Cued, k: usize) {
         "tether" => K::Tether,
         _ => K::Bale,
     };
-    let yaw = face_heading(run, sim, &pr.face, (x, z), h);
+    let yaw = face_heading(run, &**sim, &pr.face, (x, z), h);
     // (kept while its block is not loaded: the scene takes it away when it is done)
     let id = sim.cue(Cue::Prop(PropCue::Put { kind, at: (x, z), yaw })).id();
     run.props.push(id);
@@ -154,10 +154,10 @@ pub(super) fn adopt_vehicle(run: &mut Run, sim: &mut Cued, k: usize) -> bool {
     let v = &story().scenes[run.sc].vehicles[k];
     let Some(&(x, z, _)) = run.marks.get(&v.mark) else { return false };
     let kind = vehicle_kind(&v.kind);
-    let pc = sim.player.car;
+    let pc = sim.him().car;
     // (an unhitched trap is never one he has brought: that one has a horse in its shafts)
-    let near = |c: &crate::sim::Car| c.kind == kind && c.unhitched == v.unhitched && !c.asleep && !c.wreck && c.burn < 0.0 && !c.broken() && !c.job && sim.jobs.own_of(c.id) == 0 && (c.x - x).hypot(c.z - z) < 8.0;
-    let pick = sim.cars.iter().filter(|c| near(c) && (Some(c.id) == pc || c.driver == Driver::None)).min_by_key(|c| (Some(c.id) != pc, ((c.x - x).hypot(c.z - z) * 10.0) as i32)).map(|c| c.id);
+    let near = |c: &crate::sim::Car| c.kind == kind && c.unhitched == v.unhitched && !c.asleep && !c.wreck && c.burn < 0.0 && !c.broken() && !c.job && sim.jobs().own_of(c.id) == 0 && (c.x - x).hypot(c.z - z) < 8.0;
+    let pick = sim.cars().iter().filter(|c| near(c) && (Some(c.id) == pc || c.driver == Driver::None)).min_by_key(|c| (Some(c.id) != pc, ((c.x - x).hypot(c.z - z) * 10.0) as i32)).map(|c| c.id);
     let Some(id) = pick else { return false };
     if run.vehicles.iter().any(|q| q.1 == id) {
         return false;
@@ -183,7 +183,7 @@ fn put_vehicle_at(run: &mut Run, sim: &mut Cued, k: usize, at: Option<(f32, f32,
     let Some(&(mx, mz, mh)) = run.marks.get(&v.mark) else { return };
     let (x, z) = at.map_or((mx, mz), |a| (a.0, a.1));
     // (a stage that needed it may have put it out already: `ready_vehicle`)
-    if run.vehicles.iter().any(|q| q.0 == v.id && q.1 != 0 && sim.cars.iter().any(|c| c.id == q.1)) {
+    if run.vehicles.iter().any(|q| q.0 == v.id && q.1 != 0 && sim.car(q.1).is_some()) {
         return;
     }
     // (or the last scene brought one there: `adopt_vehicle`)
@@ -196,7 +196,7 @@ fn put_vehicle_at(run: &mut Run, sim: &mut Cued, k: usize, at: Option<(f32, f32,
     sim.cue(Cue::Ground(x, z));
     // clear the kerb for it
     sim.cue(Cue::Town(TownCue::Kerb(x, z)));
-    let yaw = at.map_or_else(|| face_heading(run, sim, &v.face, (x, z), mh), |a| a.2);
+    let yaw = at.map_or_else(|| face_heading(run, &**sim, &v.face, (x, z), mh), |a| a.2);
     let colour = if kind == Trap { v.colour } else if bus { crate::sim::bus::BUS_COLOR } else { crate::sim::CAR_COLORS[(v.colour as usize) % 12] };
     let id = sim.cue(Cue::NewCar { kind, at: (x, z), yaw, colour, role: CarRole::Scene { unhitched: v.unhitched, bus } }).id();
     match run.vehicles.iter_mut().find(|q| q.0 == v.id) {
@@ -210,7 +210,7 @@ impl Director {
     /// still to put out goes out once its mark is; a `put` of someone in view is finished.
     pub(super) fn unseen(&mut self, sim: &mut Cued) {
         let mut gone = vec![];
-        self.leftovers.retain(|&(k, id, _)| match left_at(sim, k, id) {
+        self.leftovers.retain(|&(k, id, _)| match left_at(&**sim, k, id) {
             None => false,
             Some((x, z)) if sim.in_sight(x, z, left_size(k)) => true,
             Some(_) => {
@@ -240,7 +240,7 @@ impl Director {
         let puts = std::mem::take(&mut run.puts);
         for (cast, x, z) in puts {
             let Some(a) = run.actors.iter().find(|a| a.cast == cast) else { continue };
-            let Some(h) = sim.humans.iter().find(|h| h.id == a.id) else { continue };
+            let Some(h) = sim.person(a.id) else { continue };
             if (h.x - x).hypot(h.z - z) < 0.1 {
                 continue;
             }
@@ -280,14 +280,14 @@ impl Director {
         let Some(i) = run.waiting.iter().position(|w| matches!(w, Waiting::Cast(k) if sc.cast[*k].cast == cast)) else { return };
         let Waiting::Cast(k) = run.waiting.remove(i) else { return };
         let Some(&(x, z, _)) = run.marks.get(&sc.cast[k].mark) else { return };
-        let from = out_of_sight(sim, x, z);
+        let from = out_of_sight(&**sim, x, z);
         put_cast(run, sim, k, None, Some(from));
     }
 
     /// A cut scene drives one of the scene's vehicles: one not out yet (a bus comes on only now,
     /// or one still waiting) is put out on `at` (or its own mark). Its car, if it has one.
     pub(super) fn bring_vehicle(&mut self, sim: &mut Cued, id: &str, at: Option<(f32, f32, f32)>) -> Option<u32> {
-        let have = self.vehicle(id).filter(|v| *v != 0 && sim.cars.iter().any(|c| c.id == *v));
+        let have = self.vehicle(id).filter(|v| *v != 0 && sim.car(*v).is_some());
         if have.is_some() {
             return have;
         }
@@ -355,7 +355,7 @@ impl Director {
     /// A finished scene's people, props and vehicles: those in view stay until they are not
     /// (`linger`), the rest go now.
     pub(super) fn leave_behind(&mut self, sim: &mut Cued, run: &Run, linger: bool) {
-        let mut keep = |sim: &Sim, k: Left, id: u32, cast: &str| -> bool {
+        let mut keep = |sim: &dyn Known, k: Left, id: u32, cast: &str| -> bool {
             match left_at(sim, k, id) {
                 Some((x, z)) if linger && sim.in_sight(x, z, left_size(k)) => {
                     self.leftovers.push((k, id, cast.to_string()));
@@ -366,27 +366,26 @@ impl Director {
         };
         let mut drop: Vec<(Left, u32)> = vec![];
         for a in run.actors.iter().filter(|a| a.id != 0) {
-            if !keep(sim, Left::Human, a.id, &a.cast) {
+            if !keep(&**sim, Left::Human, a.id, &a.cast) {
                 drop.push((Left::Human, a.id));
             }
         }
         for &id in &run.props {
-            if !keep(sim, Left::Prop, id, "") {
+            if !keep(&**sim, Left::Prop, id, "") {
                 drop.push((Left::Prop, id));
             }
         }
         // (still aboard a bus the scene held: he gets off it, on its nearside)
-        if let Some(i) = sim.player_car().filter(|i| sim.cars[*i].held) {
-            let c = &sim.cars[i];
+        if let Some(c) = sim.his_car().filter(|c| c.held) {
             let d = crate::sim::door_local(c.kind, -1.0);
             let (x, z) = c.local(d.0, d.1);
             sim.cue(Cue::Him(HimCue::Alight { x, z }));
         }
-        let pc = sim.player.car;
+        let pc = sim.him().car;
         for (_, id) in &run.vehicles {
             if Some(*id) == pc {
                 sim.cue(Cue::Car(*id, CarCue::Release));
-            } else if !keep(sim, Left::Car, *id, "") {
+            } else if !keep(&**sim, Left::Car, *id, "") {
                 drop.push((Left::Car, *id));
             }
         }
@@ -402,26 +401,26 @@ impl Director {
 /// he has driven there and left, the cars at the kerbs, anybody fighting and the police on foot
 /// stay. A road kept clear of traps only (`clear <mark> <radius> traps`) loses only its traps.
 pub(super) fn clear_set(run: &Run, sim: &mut Cued, all: bool) {
-    if sim.closed.is_empty() {
+    if !sim.any_closed() {
         return;
     }
-    let mine: Vec<u32> = run.vehicles.iter().map(|v| v.1).chain(sim.player.car).chain(crate::driven::car(&sim).map(|d| d.0)).collect();
+    let mine: Vec<u32> = run.vehicles.iter().map(|v| v.1).chain(sim.him().car).chain(crate::driven::car(&**sim).map(|d| d.0)).collect();
     let cars: Vec<u32> = sim
-        .cars
+        .cars()
         .iter()
         // (on it, or on the way on to it where there is no other way: a bend before the deck)
         // (a horse and trap also off a road kept clear of traps only: `clear ... traps`)
         .filter(|c| {
             let t = c.is_trap();
-            !mine.contains(&c.id) && c.driver == Driver::Ai && !c.job && sim.jobs.own_of(c.id) == 0 && (sim.in_closed_to(c.x, c.z, t) || c.ai.as_ref().is_some_and(|ai| sim.closed_between_to(ai.fi, ai.ti, t) || sim.closed_between_to(ai.ti, ai.ni, t))) && (all || !sim.in_sight(c.x, c.z, 3.0))
+            !mine.contains(&c.id) && c.driver == Driver::Ai && !c.job && sim.jobs().own_of(c.id) == 0 && (sim.in_closed_to(c.x, c.z, t) || c.ai.as_ref().is_some_and(|ai| sim.closed_between_to(ai.fi, ai.ti, t) || sim.closed_between_to(ai.ti, ai.ni, t))) && (all || !sim.in_sight(c.x, c.z, 3.0))
         })
         .map(|c| c.id)
         .collect();
     sim.cue(Cue::Town(TownCue::CarsGone(&cars)));
     let people: Vec<u32> = sim
-        .humans
+        .people()
         .iter()
-        .filter(|h| h.kind == HKind::Ped && !h.actor && sim.boxing.fighter(h.id).is_none() && !run.actors.iter().any(|a| a.id == h.id) && sim.in_closed(h.x, h.z) && (all || !sim.in_sight(h.x, h.z, 1.0)))
+        .filter(|h| h.kind == HKind::Ped && !h.actor && sim.boxing().fighter(h.id).is_none() && !run.actors.iter().any(|a| a.id == h.id) && sim.in_closed_to(h.x, h.z, false) && (all || !sim.in_sight(h.x, h.z, 1.0)))
         .map(|h| h.id)
         .collect();
     sim.cue(Cue::Town(TownCue::PeopleGone(&people)));
@@ -449,9 +448,9 @@ impl Director {
     /// and anybody fighting stay. The roads open again when it is over (`open_cut_set`).
     pub(super) fn clear_cut_set(&mut self, sim: &mut Cued, cut: &Cut) {
         let Some(run) = self.run.as_mut() else { return };
-        let mut pts: Vec<(f32, f32)> = vec![(sim.player.x, sim.player.z)];
+        let mut pts: Vec<(f32, f32)> = vec![(sim.him().x, sim.him().z)];
         for a in &run.actors {
-            if let Some(h) = sim.humans.iter().find(|h| h.id == a.id) {
+            if let Some(h) = sim.person(a.id) {
                 pts.push((h.x, h.z));
             }
         }
@@ -475,12 +474,12 @@ impl Director {
             }
         }
         // (a cut that drives a vehicle across town is shot where it goes: only its near points)
-        let (px, pz) = (sim.player.x, sim.player.z);
+        let (px, pz) = (sim.him().x, sim.him().z);
         pts.retain(|p| (p.0 - px).hypot(p.1 - pz) < 120.0);
         run.cut_set = pts.len();
         sim.cue(Cue::Town(TownCue::ShutToo(pts.iter().map(|p| (p.0, p.1, SET_R, false)).collect())));
         clear_set(run, sim, true);
-        let gone: Vec<u32> = sim.humans.iter().filter(|h| !h.actor && sim.boxing.fighter(h.id).is_none() && !run.actors.iter().any(|a| a.id == h.id) && pts.iter().any(|p| (h.x - p.0).hypot(h.z - p.1) < SET_R)).map(|h| h.id).collect();
+        let gone: Vec<u32> = sim.people().iter().filter(|h| !h.actor && sim.boxing().fighter(h.id).is_none() && !run.actors.iter().any(|a| a.id == h.id) && pts.iter().any(|p| (h.x - p.0).hypot(h.z - p.1) < SET_R)).map(|h| h.id).collect();
         sim.cue(Cue::Town(TownCue::PeopleGone(&gone)));
         sim.cue(Cue::Town(TownCue::Strays { pts: &pts, r: SET_R, all: true }));
     }
@@ -501,7 +500,7 @@ impl Director {
     pub(super) fn restore_cast(&mut self, sim: &mut Cued, all: bool) {
         let Some(run) = self.run.as_mut() else { return };
         let sc = &story().scenes[run.sc];
-        let lost: Vec<usize> = run.actors.iter().enumerate().filter(|(_, a)| a.id != 0 && !sim.humans.iter().any(|h| h.id == a.id && !h.dead)).filter(|(_, a)| all || !sim.in_sight(a.to.0, a.to.1, 1.0)).map(|(i, _)| i).collect();
+        let lost: Vec<usize> = run.actors.iter().enumerate().filter(|(_, a)| a.id != 0 && !sim.people().iter().any(|h| h.id == a.id && !h.dead)).filter(|(_, a)| all || !sim.in_sight(a.to.0, a.to.1, 1.0)).map(|(i, _)| i).collect();
         for i in lost.into_iter().rev() {
             let old = run.actors.remove(i);
             sim.cue(Cue::Town(TownCue::PeopleGone(&[old.id])));
@@ -517,9 +516,9 @@ impl Director {
 /// A point someone is to stand on, moved out of any vehicle standing over it (a trap parked
 /// where they lean, a mark on the horse itself): to the side of the vehicle nearest `from`, a
 /// step clear of it (not the one he is in, nor one going by); and out of a tethered horse.
-pub(super) fn off_vehicles(sim: &Sim, to: (f32, f32), from: (f32, f32)) -> (f32, f32) {
+pub(super) fn off_vehicles(sim: &dyn Known, to: (f32, f32), from: (f32, f32)) -> (f32, f32) {
     let mut p = to;
-    for c in sim.cars.iter().filter(|c| Some(c.id) != sim.player.car && c.speed() < 0.5) {
+    for c in sim.cars().iter().filter(|c| Some(c.id) != sim.him().car && c.speed() < 0.5) {
         let sp = c.kind.spec();
         let (hw, hl) = (sp.w * 0.5 + 0.35, sp.len * 0.5 + 0.3);
         let (r, f) = c.to_local(p.0, p.1);
@@ -536,7 +535,7 @@ pub(super) fn off_vehicles(sim: &Sim, to: (f32, f32), from: (f32, f32)) -> (f32,
     }
     // nor in a tethered horse (one on The Green by Maureen's mark): out of its body, away from it
     // (the loose ones keep out of the way of the scene's people themselves: `Sim::keep_clear`)
-    for hs in sim.horses.iter().filter(|h| !h.away && h.spot.roam <= 0.0) {
+    for hs in sim.horses().iter().filter(|h| !h.away && h.spot.roam <= 0.0) {
         for f in [1.25f32, 0.3, -0.8] {
             let (qx, qz) = (hs.x + hs.h.sin() * f * hs.spot.scale, hs.z + hs.h.cos() * f * hs.spot.scale);
             let (dx, dz) = (p.0 - qx, p.1 - qz);

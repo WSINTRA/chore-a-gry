@@ -119,7 +119,7 @@ impl Director {
                 teleport(sim, x, z, Home::OUT);
             }
         }
-        if matches!(sim.player.perf.gesture, BED | RISE) {
+        if matches!(sim.him().gesture, BED | RISE) {
             sim.cue(Cue::Him(HimCue::Perf(Default::default())));
         }
     }
@@ -127,7 +127,7 @@ impl Director {
     /// Whatever of it is under way stops (a scene begins or ends, the story is stopped): he is
     /// drawn again where he stands.
     pub(super) fn bed_clear(&mut self, sim: &mut Cued) {
-        if self.bed.run.take().is_some() && matches!(sim.player.perf.gesture, BED | RISE) {
+        if self.bed.run.take().is_some() && matches!(sim.him().gesture, BED | RISE) {
             sim.cue(Cue::Him(HimCue::Perf(Default::default())));
         }
         self.bed.inside = false;
@@ -144,7 +144,7 @@ impl Director {
         self.acted = true;
         let foot = h.plan(varder::FOOT_UP, 0.0);
         if b.cam0.is_none() {
-            b.cam0 = Some(([sim.cam.pos.x, sim.cam.pos.y, sim.cam.pos.z], [sim.cam.target.x, sim.cam.target.y, sim.cam.target.z]));
+            b.cam0 = Some(([sim.shot().pos.x, sim.shot().pos.y, sim.shot().pos.z], [sim.shot().target.x, sim.shot().target.y, sim.shot().target.z]));
         }
         // Space: to the dip at once going to bed; play at once getting up
         if self.skip_key {
@@ -200,7 +200,7 @@ impl Director {
             sim.cue(Cue::Him(HimCue::Step { x: sx, z: sz, heading: if g == RISE { Home::OUT } else { Home::UP }, speed: 0.0, dt: 0.0, still: Still::Abed }));
             sim.cue(Cue::Him(HimCue::Perf(crate::gesture::Perform { gesture: g, gesture_t: if b.part == Part::Night { len } else { b.t.min(len) }, ..Default::default() })));
         }
-        self.camera = Some(self.bed_camera(sim, &h, &b));
+        self.camera = Some(self.bed_camera(&**sim, &h, &b));
         self.bed.run = Some(b);
     }
 
@@ -209,8 +209,8 @@ impl Director {
     /// wagon he goes round their ends (`IN_FRONT`) and up between them.
     fn walk_to_foot(&mut self, sim: &mut Cued, b: &mut BedRun, foot: (f32, f32), dt: f32) {
         let Some(h) = varder::home() else { return };
-        let p = &sim.player;
-        if p.car.is_some() || p.board.is_some() || (p.x - foot.0).hypot(p.z - foot.1) > FAR {
+        let p = sim.him();
+        if p.car.is_some() || p.boarding || (p.x - foot.0).hypot(p.z - foot.1) > FAR {
             teleport(sim, foot.0, foot.1, Home::UP);
             b.t = 0.0;
             return;
@@ -274,7 +274,7 @@ impl Director {
     /// The camera: from play's own drawn back onto the front of the varder, from the hearth's
     /// side, a little further back over the night; in the morning the same, coming in a little,
     /// and at the end eased onto play's own behind him.
-    fn bed_camera(&self, sim: &Sim, h: &Home, b: &BedRun) -> ([f32; 3], [f32; 3], f32) {
+    fn bed_camera(&self, sim: &dyn Known, h: &Home, b: &BedRun) -> ([f32; 3], [f32; 3], f32) {
         let shot = |k: f32| {
             let e = h.at(7.0 + 1.6 * k, 2.7 + 1.5 * k, 2.55 + 0.5 * k);
             let t = h.at(2.1, 0.1, 1.6 + 0.1 * k);
@@ -294,7 +294,7 @@ impl Director {
             Part::Wake => {
                 let len = crate::gesture::once(RISE).unwrap_or(3.0);
                 let s = shot(1.0 - 0.8 * ease((b.t - 0.7) / 2.0));
-                let play = ([sim.cam.pos.x, sim.cam.pos.y, sim.cam.pos.z], [sim.cam.target.x, sim.cam.target.y, sim.cam.target.z]);
+                let play = ([sim.shot().pos.x, sim.shot().pos.y, sim.shot().pos.z], [sim.shot().target.x, sim.shot().target.y, sim.shot().target.z]);
                 mix(s, play, ease((b.t - (len - 0.9)) / 0.9))
             }
         };
@@ -304,8 +304,8 @@ impl Director {
     /// What the town shows of the varder this frame (`render/varder.rs`): its doors as he goes in
     /// or out (by the action he is doing, wherever it is played: a stage's `act`, a cut scene's
     /// gesture, the night), him inside, the lamp, and the marker at the foot of its steps.
-    pub(crate) fn varder_show(&self, sim: &Sim) -> varder::Show {
-        let p = &sim.player.perf;
+    pub(crate) fn varder_show(&self, sim: &dyn Known) -> varder::Show {
+        let p = sim.him();
         let door = crate::gesture::varder_door(p.gesture, p.gesture_t).unwrap_or(0.0);
         let hidden = self.bed.inside || (matches!(p.gesture, BED | RISE) && crate::gesture::in_varder(p.gesture, p.gesture_t));
         // the lamp: lit once the evening has come in the days before the fair, and for the
@@ -318,7 +318,7 @@ impl Director {
             _ => days && evening && self.dip.is_none(),
         };
         let marker = varder::home().map(|h| h.plan(varder::FOOT_UP, 0.0)).filter(|m| {
-            let d = (m.0 - sim.player.x).hypot(m.1 - sim.player.z);
+            let d = (m.0 - sim.him().x).hypot(m.1 - sim.him().z);
             days && evening && self.run.is_none() && self.dip.is_none() && self.bed.run.is_none() && self.days.at != Some(Offer::Bed) && d < MARKER_SEEN
         });
         varder::Show { door, hidden, lamp, marker }
@@ -330,7 +330,7 @@ impl Director {
     }
 
     /// Keeps this frame's (`update`, at its end).
-    pub(super) fn keep_varder_show(&mut self, sim: &Sim) {
+    pub(super) fn keep_varder_show(&mut self, sim: &dyn Known) {
         self.bed.shown = self.varder_show(sim);
     }
 

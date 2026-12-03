@@ -6,10 +6,7 @@ feature
 fight
 gang
 garden
-gesture
 jobs
-prejudice
-record
 sim
 stealth
 strays

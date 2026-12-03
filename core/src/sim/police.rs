@@ -64,8 +64,8 @@ impl Sim {
         if self.player.dead || self.asked.stand_down || self.asked.no_police {
             return;
         }
-        // PREJUDICE HOOK: the same act counts for more when it is him
-        let pts = self.prej_heat(pts);
+        // (the same act may count for more when it is him: whoever weighs it)
+        let pts = self.weighed(pts);
         self.heat.points += pts;
         const T: [f32; 6] = [0.0, 1.0, 40.0, 110.0, 220.0, 380.0];
         let mut lvl = 0u8;
@@ -76,8 +76,8 @@ impl Sim {
         }
         lvl = lvl.max(min_level).max(self.heat.level).min(5);
         if lvl > self.heat.level {
-            // RECORD HOOK: a police chase begins (or gets worse)
-            self.record.heat(self.heat.level, lvl);
+            // (a police chase begins, or gets worse: whoever keeps count is told)
+            self.tell(Event::Wanted { from: self.heat.level, to: lvl });
             if self.heat.level == 0 {
                 self.heat.unseen = 0.0;
                 for c in self.cars.iter_mut() {

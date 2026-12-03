@@ -42,7 +42,7 @@ pub(crate) struct Plant {
 pub(crate) fn tip_lever(sim: &mut Sim) -> bool {
     let Some(i) = sim.player_car().filter(|i| sim.cars[*i].kind == CarKind::Dumper && !sim.cars[*i].wreck) else { return false };
     sim.cars[i].trim ^= dumper::TIPPED;
-    sim.fx.push(Fx::Sound { name: "latch", vol: 0.5 });
+    sim.show(Fx::Sound { name: "latch", vol: 0.5 });
     true
 }
 
@@ -55,7 +55,7 @@ impl Plant {
         self.stand(sim);
         if !self.hinted && sim.player_car().is_some_and(|i| sim.cars[i].kind == CarKind::Dumper) {
             self.hinted = true;
-            sim.fx.push(Fx::Toast("T TIPS THE SKIP".into()));
+            sim.show(Fx::Toast("T TIPS THE SKIP".into()));
         }
         for c in sim.cars.iter_mut().filter(|c| c.kind == CarKind::Dumper) {
             dumper::tip(c, dt);

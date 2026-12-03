@@ -65,7 +65,7 @@ pub struct App {
     /// STORY HOOK: the story director (core/src/story/).
     pub(crate) story: crate::story::Director,
     /// Figures the harness is making act (`act ...`).
-    pub(crate) puppets: crate::gesture::Puppets,
+    pub(crate) puppets: crate::puppets::Puppets,
     /// The last person put down by the harness's `ped` (`watch ped` follows them).
     pub(crate) last_ped: Option<u32>,
     /// The features wired in through `feature::Feature` (`app::features::all`).
@@ -651,7 +651,7 @@ impl App {
     /// What the page is told at the end of a frame: the sounds and toasts of the simulation's
     /// effects, the game to save, the HUD (every 0.05 s) and the audio.
     fn tell_page(&mut self, real_dt: f32) {
-        for f in std::mem::take(&mut self.sim.fx) {
+        for f in self.sim.take_shown() {
             match f {
                 Fx::Sound { name, vol } => js::sfx(name, vol),
                 Fx::SoundAt { name, vol, pan } => js::sfx_at(name, vol, pan),

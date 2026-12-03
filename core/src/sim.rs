@@ -53,15 +53,17 @@ pub(crate) use rngs::Rngs;
 mod parts;
 /// The systems the simulation is handed to run.
 mod systems;
-pub(crate) use systems::{Event, Hear, Systems};
+pub(crate) use systems::{Event, Hear, Kept, Systems};
 /// POPS: what comes or goes near the camera in view (the harness's `pops`).
 pub(crate) mod pops;
+mod shown;
+/// What may be known of it from outside: the questions.
+mod known;
+pub use known::{Him, Known, Shot};
 #[cfg(test)]
 mod traffic_tests;
 #[cfg(test)]
 mod lip_tests;
-#[cfg(test)]
-mod moor_ride_tests;
 
 // ---------------------------------------------------------------------------------------------
 // Data
@@ -148,7 +150,8 @@ pub struct Sim {
     /// The safety net under the ground (`sim/rescue.rs`): how often it caught something.
     pub(crate) rescues: Rescues,
     pub(crate) cam: Cam,
-    pub(crate) fx: Vec<Fx>,
+    /// What is to be seen and heard this frame (`sim/shown.rs`: `Sim::show`).
+    fx: Vec<Fx>,
     pub(crate) prompt: &'static str,
     pub(crate) district: String,
     pub(crate) discovered: std::collections::HashSet<String>,
@@ -191,10 +194,6 @@ pub struct Sim {
     pub(crate) boxing: crate::fight::Boxing,
     /// GANG HOOK: Mallone's organisation (`gang.rs`).
     pub(crate) gang: crate::gang::Gang,
-    /// PREJUDICE HOOK: stop and search, shopkeepers, the Gazette (`prejudice.rs`).
-    pub(crate) prej: crate::prejudice::Prejudice,
-    /// RECORD HOOK: what he did with his summer, for the Gazette and Abraham (`record.rs`).
-    pub(crate) record: crate::record::RunRecord,
     /// The secrets he has found, one bit each (`clocks::FOUND_CLOCKS`); saved as `fd=`.
     pub(crate) finds: u32,
     /// What the features whose systems run inside the step keep with the world, each its
@@ -303,8 +302,6 @@ impl Sim {
             acting: Default::default(),
             boxing: Default::default(),
             gang: Default::default(),
-            prej: Default::default(),
-            record: Default::default(),
             finds: 0,
             parts: Default::default(),
             stealth: Default::default(),
@@ -899,6 +896,10 @@ pub(crate) type Step = fn(&mut Sim, &Input, f32);
 
 /// A feature's prompt for the use key, if it has one now (`Systems::prompts`).
 pub(crate) type Prompt = fn(&mut Sim) -> Option<&'static str>;
+
+/// A feature's turn at the use key when he presses it on foot: whether it took it
+/// (`Systems::uses`).
+pub(crate) type Use = fn(&mut Sim) -> bool;
 
 /// The simulation's own systems.
 pub(crate) const STEPS: &[(Phase, Step)] = &[

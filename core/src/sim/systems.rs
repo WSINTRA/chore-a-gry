@@ -5,7 +5,7 @@
 //! and makes the simulation with the list (`Sim::with`); the step runs what it was given.
 //! Plain data and function pointers: the step costs what a call by name did and keeps
 //! nothing of its own for them.
-use super::{DriverCue, Phase, Prompt, Reply, Sim, Step};
+use super::{DriverCue, Harm, Phase, Prompt, Reply, Sim, Step, Use};
 
 /// The systems a simulation runs (`Sim::with`).
 pub(crate) struct Systems {
@@ -16,12 +16,32 @@ pub(crate) struct Systems {
     /// The prompts for the use key (`Sim::prompt`), each file's own list: the first that has
     /// one wins, over the vehicle's.
     pub(crate) prompts: &'static [&'static [Prompt]],
+    /// Who may take the use key when he presses it on foot (`Use`), each file's own list: the
+    /// first that does has it, and no vehicle is looked for.
+    pub(crate) uses: &'static [&'static [Use]],
     /// Who is told what happens in the middle of a step (`Sim::tell`): each, at once, in this
     /// order.
     pub(crate) hears: &'static [Hear],
     /// Who answers the story's cue for a driver beside him (`DriverCue`): one of the cues is
     /// not the simulation's own to do.
     pub(crate) driver: fn(&mut Sim, DriverCue) -> Reply,
+    /// What an act counts for with the police when it is his (`Sim::crime`): the points it
+    /// would be for anybody, and the points it is.
+    pub(crate) weigh: fn(&mut Sim, f32) -> f32,
+    /// What is saved with the game beside the simulation's own (`Sim::extra_save`): each,
+    /// in this order.
+    pub(crate) kept: &'static [Kept],
+}
+
+/// Something of a feature's that is saved with the game: `key=value` in the save, after
+/// the simulation's own and the story's. A new one goes at the end (`Systems::kept`).
+pub(crate) struct Kept {
+    /// Its key in the save: two letters, like the rest.
+    pub(crate) key: &'static str,
+    /// Its value now (no `;` or `=` in it), or nothing to save yet.
+    pub(crate) save: fn(&Sim) -> Option<String>,
+    /// Its value from a save, taken in.
+    pub(crate) load: fn(&mut Sim, &str),
 }
 
 /// What happens to him or a vehicle in the middle of a step (or of a cue, or a harness
@@ -39,6 +59,24 @@ pub(crate) enum Event {
     /// traffic's) comes off it: knocked off by a hit (`thrown`), or pulled off it; and whether
     /// it was his doing.
     RiderOff { car: usize, thrown: bool, by_player: bool },
+    /// Somebody (by id; `police`: not one of the townspeople) is hurt by him, by what, and
+    /// whether it killed them. Not while a scene has the police stood down, nor once he is
+    /// dead himself.
+    Harmed { id: u32, police: bool, how: Harm, dead: bool },
+    /// He is nicked.
+    Nicked,
+    /// A vehicle he wrecked goes up (`cop`: one of the police's).
+    Wrecked { cop: bool },
+    /// The police's interest in him rises, from this level to that.
+    Wanted { from: u8, to: u8 },
+    /// A job of this kind (`JobKind::key`) is done and paid.
+    Paid(&'static str),
+    /// A saved game has been taken in (`Sim::extra_load`).
+    Loaded,
+    /// He has won a fair fight that was not a scene's: his name goes round.
+    FairWon,
+    /// He has hit somebody who was doing nothing to him.
+    Mayhem,
 }
 
 /// Somebody told of an `Event`.
@@ -50,5 +88,36 @@ impl Sim {
         for hear in self.systems.hears {
             hear(self, &ev);
         }
+    }
+
+    /// F on foot: whether one of the listed takes it (`Systems::uses`), the first that does.
+    pub(super) fn use_taken(&mut self) -> bool {
+        let uses = self.systems.uses;
+        uses.iter().flat_map(|l| l.iter()).any(|u| u(self))
+    }
+
+    /// What `pts` of an act count for when it is his (`Systems::weigh`).
+    pub(super) fn weighed(&mut self, pts: f32) -> f32 {
+        (self.systems.weigh)(self, pts)
+    }
+
+    /// What a save keeps of the features (`Systems::kept`: the ground he knows of Mallone's,
+    /// his fair-fight record, the run record, the secrets he has found): `key=value` for each
+    /// that has something, `;` between, in the list's order.
+    pub fn extra_save(&self) -> String {
+        let each = self.systems.kept.iter().filter_map(|k| (k.save)(self).map(|v| format!("{}={}", k.key, v)));
+        each.collect::<Vec<_>>().join(";")
+    }
+
+    /// Takes a save in: each `key=value` that is one of the features', by whoever keeps it
+    /// (anything else in the line is somebody else's), and then all are told (`Event::Loaded`).
+    pub fn extra_load(&mut self, s: &str) {
+        for kv in s.split(';') {
+            let Some((key, v)) = kv.split_once('=') else { continue };
+            if let Some(k) = self.systems.kept.iter().find(|k| k.key == key) {
+                (k.load)(self, v);
+            }
+        }
+        self.tell(Event::Loaded);
     }
 }

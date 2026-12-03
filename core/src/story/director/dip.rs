@@ -52,7 +52,7 @@ impl Director {
         let teleport = matches!(sc.start, Some(Start::Teleport(_)));
         let later = sc.hour.is_some_and(|h| self.hour >= 0.0 && hours_apart(self.hour, h) > SAME_HOUR);
         // (PLAY-AS HOOK: and when the player is to be somebody else: never in front of him)
-        let other = look_of(sc.me()) != sim.player.look;
+        let other = look_of(sc.me()) != sim.him().look;
         if teleport || later || other || self.clock != 0.0 {
             self.dip = Some(Dip { t: OUT * self.fade_shown.clamp(0.0, 1.0), black: false, scene: Some(id.to_string()), clock: 0.0, waited: 0.0, sleep: false });
         } else {

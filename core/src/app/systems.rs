@@ -7,10 +7,10 @@
 //! for the use key a `fn(&mut Sim) -> Option<&'static str>` in a `PROMPTS` list; a new feature
 //! adds its lists to `STEPS` or `PROMPTS` below, at the end, and does not edit `Sim::step`.
 //! Phases run in order and, within one, the systems in the order of these lists.
-use crate::sim::{Hear, Phase, Prompt, Step, Systems};
+use crate::sim::{Hear, Kept, Phase, Prompt, Step, Systems, Use};
 
 /// The whole game's systems.
-pub(crate) static ALL: Systems = Systems { steps: STEPS, prompts: PROMPTS, hears: HEARS, driver: crate::driven::cue };
+pub(crate) static ALL: Systems = Systems { steps: STEPS, prompts: PROMPTS, uses: USES, hears: HEARS, driver: crate::driven::cue, weigh: crate::prejudice::weigh, kept: KEPT };
 
 /// The systems of the simulation's step (`Sim::step`), each file's own list, in registration
 /// order. The step runs the phases in order (`sim::Phase::ALL`) and, within a phase, the systems
@@ -43,6 +43,33 @@ const PROMPTS: &[&[Prompt]] = &[
     crate::stealth::PROMPTS,
 ];
 
+/// Who may take the use key when he presses it on foot, out of any vehicle (`sim::Use`),
+/// each file's own list: the first that takes it has it, and only if none does is a vehicle
+/// looked for. A new list goes at the end, unless it must have the key before another (say
+/// so beside it).
+const USES: &[&[Use]] = &[
+    // a fair fight to be had at a venue
+    crate::fight::USES,
+    // a shop door
+    crate::prejudice::USES,
+    // the warehouse's doors and things
+    crate::stealth::USES,
+];
+
 /// Who is told what happens in the middle of a step (`sim::Event`, `Sim::tell`): each, at
 /// once, in this order. A new one goes at the end.
-const HEARS: &[Hear] = &[crate::ride::hear, crate::scramblers::hear];
+const HEARS: &[Hear] = &[crate::ride::hear, crate::scramblers::hear, crate::record::hear, crate::gang::hear, crate::prejudice::hear];
+
+/// What the features save with the game (`sim::Kept`, `Sim::extra_save`): each its own
+/// `key=value`, in this order in the line (the order the save has always had: not sorted,
+/// though a save is read by key). A new one goes at the end.
+const KEPT: &[Kept] = &[
+    crate::gang::KEPT,
+    crate::fight::KEPT_WON,
+    crate::fight::KEPT_LOST,
+    crate::prejudice::KEPT,
+    crate::fight::KEPT_KEYS,
+    crate::fight::KEPT_GAP,
+    crate::record::KEPT,
+    crate::clocks::KEPT,
+];

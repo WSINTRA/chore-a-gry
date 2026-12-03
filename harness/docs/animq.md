@@ -96,8 +96,9 @@ failed.
 facility, bedtime), `0cf9068.json` the build with them (kept as the warning: the same overall
 score, the figure drawn up to 17.8 m from where he was), `main.json` main after the feel fix
 (463b768); each is that build with the probe added. `reference.json` is the run new runs are
-compared with by default (`--against`): a copy of `93a66e1.json` for now, so that the "do no
-harm" checks are against the build before; when a task lands, the main of that day. To take one: `node anim-quality.mjs --name x
+compared with by default (`--against`): main of 2026-12-03 (`ea1aaf22`), the first taken with
+the page's frames held between movements (two whole runs of that build, the same in every
+number); when a task lands, the main of that day. To take one: `node anim-quality.mjs --name x
 --save animq/baselines/x.json` on that build. A task in `harness/tasks/animation.md` is done
 when its own measure is in its band **and** `--compare` against the reference shows nothing
 else worse ("do no harm").

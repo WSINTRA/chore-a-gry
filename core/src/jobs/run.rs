@@ -53,7 +53,7 @@ fn shed_scrap(sim: &mut Sim, job: &mut Job, car_i: Option<usize>, dmg: f32, dt: 
                 let id = sim.id();
                 sim.props.push(Prop { id, kind: fell, color: 0, x: x - h.sin() * 3.6, y: footing::at(x, z, Asker::Walker, Hint::NONE).y + 1.0, z: z - h.cos() * 3.6, vy: 2.0, vx: -h.sin() * 3.0, vz: -h.cos() * 3.0, spin: 5.0, state: 1, ..Default::default() });
             }
-            sim.fx.push(Fx::Sound { name: "clank", vol: 0.9 });
+            sim.show(Fx::Sound { name: "clank", vol: 0.9 });
             sim.toast("A LOT FELL OFF THE BACK");
         }
     }
@@ -131,7 +131,7 @@ fn leave_stage(sim: &mut Sim, job: &mut Job) -> Tick {
         job.timer = Some(t);
         job.timer_total = t;
     }
-    sim.fx.push(Fx::Sound { name: "click", vol: 1.0 });
+    sim.show(Fx::Sound { name: "click", vol: 1.0 });
     Tick::Go
 }
 
@@ -189,7 +189,7 @@ impl Sim {
             job.timer_total = t;
         }
         self.jobs.fresh_start();
-        self.fx.push(Fx::Sound { name: "pickup", vol: 1.0 });
+        self.show(Fx::Sound { name: "pickup", vol: 1.0 });
         let line = match (job.kind, job.lent) {
             (_, true) => format!("{}: A VAN LENT FOR 30% OF THE TAKE", job.kind.title().to_uppercase()),
             (JobKind::Boot, _) => format!("{}: \u{a3}{} OF STOCK IN THE BACK", job.kind.title().to_uppercase(), job.stake),
@@ -245,14 +245,14 @@ impl Sim {
         self.jobs.lost(job.kind.key(), job.earned);
         let sub = if job.stake > 0 { format!("{} \u{b7} \u{a3}{} of stock gone", why, job.stake) } else { why };
         self.jobs.banner("JOB LOST".into(), sub, false, 6.0);
-        self.fx.push(Fx::Sound { name: "evade", vol: 1.0 });
+        self.show(Fx::Sound { name: "evade", vol: 1.0 });
     }
 
     pub(super) fn job_paid(&mut self, job: Job) {
         if job.kind == JobKind::Story {
             // STORY HOOK: a story stage reached: no pay, no count; the director moves the story on
             self.jobs.last = "done:story".into();
-            self.fx.push(Fx::Sound { name: "click", vol: 1.0 });
+            self.show(Fx::Sound { name: "click", vol: 1.0 });
             self.job_cleanup(&job);
             return;
         }
@@ -308,15 +308,15 @@ impl Sim {
         let before = self.tier();
         self.player.cash += pay;
         self.jobs.paid(job.kind.key(), job.rep, pay + job.earned);
-        // RECORD HOOK: honest work done, and the horses' share of it
-        self.record.job(job.kind.key());
+        // (honest work done and paid: whoever keeps count is told)
+        self.tell(crate::sim::Event::Paid(job.kind.key()));
         notes.insert(0, format!("{} \u{b7} name +{}", job.kind.title(), job.rep));
         let after = self.tier();
         if after > before {
             notes.push(format!("they have you down as a {} now", TIERS[after].0.to_uppercase()));
         }
         self.jobs.banner(format!("KUSHTI  +\u{a3}{}", pay + job.earned), notes.join(" \u{b7} "), true, 7.0);
-        self.fx.push(Fx::Sound { name: "discover", vol: 1.0 });
+        self.show(Fx::Sound { name: "discover", vol: 1.0 });
         self.job_cleanup(&job);
     }
 
@@ -493,7 +493,7 @@ impl Sim {
                     r.state = RiderState::Reach;
                     r.t = 0.0;
                     r.speed = 0.0;
-                    self.fx.push(Fx::Sound { name: if kind == CarKind::Trap { "creak" } else { "latch" }, vol: 0.6 });
+                    self.show(Fx::Sound { name: if kind == CarKind::Trap { "creak" } else { "latch" }, vol: 0.6 });
                 }
             }
             RiderState::Reach => {
@@ -513,7 +513,7 @@ impl Sim {
                 r.heading = lerp_angle(r.heading, c.h, 9.0 * dt);
                 if r.t >= RIDER_IN {
                     r.state = RiderState::Seated;
-                    self.fx.push(Fx::Sound { name: "door", vol: 0.8 });
+                    self.show(Fx::Sound { name: "door", vol: 0.8 });
                 }
             }
             RiderState::Seated => {
@@ -563,7 +563,7 @@ impl Sim {
                     job.load.push(job.props[pi].kind);
                     self.props.retain(|p| p.id != id);
                 }
-                self.fx.push(Fx::Sound { name: "clank", vol: 0.8 });
+                self.show(Fx::Sound { name: "clank", vol: 0.8 });
             }
             Act::Drop => {
                 let frac = job.timer.unwrap_or(0.0) / job.timer_total.max(1.0);
@@ -577,7 +577,7 @@ impl Sim {
                     (_, true) => format!("STILL HOT  +\u{a3}{} AND \u{a3}{} TIP", job.pay, tip),
                     _ => format!("SUPPER DELIVERED  +\u{a3}{}", job.pay),
                 });
-                self.fx.push(Fx::Sound { name: "pickup", vol: 1.0 });
+                self.show(Fx::Sound { name: "pickup", vol: 1.0 });
             }
             Act::Bale => {
                 job.carrying = true;
@@ -589,13 +589,13 @@ impl Sim {
                 let mut stow = Target::at(t.x, t.z, 4.2, Mode::Foot).act(Act::Stow);
                 stow.follow_car = true;
                 job.stages[st].targets.push(stow);
-                self.fx.push(Fx::Sound { name: "thud", vol: 0.6 });
+                self.show(Fx::Sound { name: "thud", vol: 0.6 });
             }
             Act::Stow => {
                 job.carrying = false;
                 job.items += 1;
                 job.load.push(PropKind::Bale);
-                self.fx.push(Fx::Sound { name: "door", vol: 0.8 });
+                self.show(Fx::Sound { name: "door", vol: 0.8 });
             }
         }
     }
