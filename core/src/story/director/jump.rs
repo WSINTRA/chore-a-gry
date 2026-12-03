@@ -258,7 +258,7 @@ impl Director {
         }
         // (what playing the stages out said and played is not heard: the jump is a new picture)
         self.out.retain(|o| !matches!(o, Out::Voice(_) | Out::Sound(_)));
-        sim.fx.retain(|f| !matches!(f, Fx::Toast(_) | Fx::Sound { .. } | Fx::Big(..)));
+        sim.cue(Cue::Hush);
         if let Some((st, cash, rep)) = kept {
             let scene = self.st.scene.take();
             self.st = st;

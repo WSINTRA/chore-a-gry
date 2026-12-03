@@ -172,8 +172,7 @@ impl Director {
                         cut_vehicles(sim, c);
                         let at = from.as_ref().and_then(|m| self.mark(m)).map(|(x, z, _)| {
                             // (a new place, maybe across town: the ground there is made)
-                            sim.world.ensure(x, z, 10_000);
-                            sim.absorb_fresh_cells();
+                            sim.cue(Cue::Ground(x, z));
                             (x, z, (tx - x).atan2(tz - z))
                         });
                         let vid = self.bring_vehicle(sim, vehicle, at);
@@ -627,8 +626,7 @@ impl Director {
         if !self.control && sim.in_sight(x, z, 1.0) {
             return;
         }
-        let id = sim.id();
-        sim.props.push(crate::sim::Prop { id, kind: crate::world::PropKind::Bale, x, y: footing::at(x, z, Asker::Walker, Hint::NONE).y, z, yaw: heading + PI / 2.0, keep: true, ..Default::default() });
+        let id = sim.cue(Cue::Prop(PropCue::Put { kind: crate::world::PropKind::Bale, at: (x, z), yaw: heading + PI / 2.0 })).id();
         if let Some(run) = self.run.as_mut() {
             run.props.push(id);
         }

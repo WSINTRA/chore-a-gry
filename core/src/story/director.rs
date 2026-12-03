@@ -8,7 +8,7 @@ use crate::footing::{self, Asker, Hint};
 use super::data::*;
 use super::places;
 use crate::jobs::{JobKind, Mode};
-use crate::sim::{gait_rate, CarKind, Cue, Driver, DriverCue, FightCue, Fx, HKind, HorseCue, Input, JobCue, Sim, TownCue};
+use crate::sim::{gait_rate, CarKind, Cue, Driver, DriverCue, FightCue, Fx, HKind, HorseCue, Input, JobCue, PropCue, Sim, TownCue};
 use crate::math::lerp_angle;
 use crate::world::ground_y;
 use std::collections::{BTreeMap, BTreeSet};
@@ -1188,8 +1188,7 @@ impl Director {
             }
             None => teleport(sim, gx, gz, dx.atan2(dz)),
         }
-        sim.world.ensure(gx, gz, 10_000);
-        sim.absorb_fresh_cells();
+        sim.cue(Cue::Ground(gx, gz));
     }
 
     /// `story skip`: the current stage is done (its effects apply; a cut scene plays out).
@@ -1460,8 +1459,7 @@ fn teleport(sim: &mut Sim, x: f32, z: f32, h: f32) {
     p.heading = h;
     p.speed = 0.0;
     sim.cam.yaw = h + PI;
-    sim.world.ensure(x, z, 10_000);
-    sim.absorb_fresh_cells();
+    sim.cue(Cue::Ground(x, z));
 }
 
 /// The heading someone at `at` has when told to face something.

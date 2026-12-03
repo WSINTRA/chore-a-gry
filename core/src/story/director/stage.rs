@@ -288,8 +288,7 @@ impl Director {
         use CarKind::*;
         let kind = [("hatch", Hatch), ("mini", Mini), ("sedan", Sedan), ("sports", Sports), ("jeep", Jeep), ("van", Van), ("police", Police), ("swat", Swat)].into_iter().find(|k| k.0 == v.kind).map_or(Trap, |k| k.1);
         let yaw = face_heading(run, sim, &v.face, (x, z), h);
-        sim.world.ensure(x, z, 10_000);
-        sim.absorb_fresh_cells();
+        sim.cue(Cue::Ground(x, z));
         // (what is left of the old one is the town's to clear away; the kerb is cleared for it)
         if let Some(c) = sim.cars.iter_mut().find(|c| c.id == old) {
             c.job = false;

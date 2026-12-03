@@ -44,7 +44,9 @@ fn left_size(k: Left) -> f32 {
 pub(super) fn clear(sim: &mut Sim, k: Left, id: u32) {
     match k {
         Left::Human => sim.humans.retain(|h| h.id != id),
-        Left::Prop => sim.props.retain(|p| p.id != id),
+        Left::Prop => {
+            sim.cue(Cue::Prop(PropCue::Take(id)));
+        }
         Left::Car => sim.cars.retain(|c| c.id != id || !(c.driver == Driver::None || c.held)),
     }
 }
@@ -123,9 +125,8 @@ pub(super) fn put_prop(run: &mut Run, sim: &mut Sim, k: usize) {
         _ => K::Bale,
     };
     let yaw = face_heading(run, sim, &pr.face, (x, z), h);
-    let id = sim.id();
     // (kept while its block is not loaded: the scene takes it away when it is done)
-    sim.props.push(crate::sim::Prop { id, kind, color: 0, x, y: footing::at(x, z, Asker::Walker, Hint::NONE).y, z, yaw, keep: true, ..Default::default() });
+    let id = sim.cue(Cue::Prop(PropCue::Put { kind, at: (x, z), yaw })).id();
     run.props.push(id);
 }
 
@@ -197,8 +198,7 @@ fn put_vehicle_at(run: &mut Run, sim: &mut Sim, k: usize, at: Option<(f32, f32, 
     let kind = vehicle_kind(&v.kind);
     use CarKind::*;
     let bus = v.kind == "bus";
-    sim.world.ensure(x, z, 10_000);
-    sim.absorb_fresh_cells();
+    sim.cue(Cue::Ground(x, z));
     // clear the kerb for it
     sim.cars.retain(|c| !(c.driver == Driver::None && sim.jobs.own_of(c.id) == 0 && !c.job && (c.x - x).abs() < 5.0 && (c.z - z).abs() < 5.0));
     let yaw = at.map_or_else(|| face_heading(run, sim, &v.face, (x, z), mh), |a| a.2);

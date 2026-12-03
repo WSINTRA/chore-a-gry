@@ -35,6 +35,14 @@ pub(crate) enum Cue<'a> {
     /// The story's own state has moved (a flag, a word, a scene done, the day): what is
     /// offered him is worked out again.
     StoryMoved,
+    /// The toasts, sounds and headlines of this turn are dropped unseen and unheard (a dev
+    /// jump has played stages out at once).
+    Hush,
+    /// A line said in passing is asked for: who says it and its key in the `barks` scene (as
+    /// the lads on the recs and the trap's driver ask for theirs).
+    Bark(&'static str, &'static str),
+    /// The line in passing that was asked for, taken (`Reply::Bark`): the story says it.
+    Barks,
 
     // ---- his purse and his work
     /// Cash paid him (taken, if less than nothing).
@@ -57,6 +65,22 @@ pub(crate) enum Cue<'a> {
     Fight(FightCue<'a>),
     /// Somebody else at the wheel with him beside them (`DriverCue`).
     Driver(DriverCue),
+
+    // ---- the set
+    /// One of the scene's props put down or taken up (`PropCue`).
+    Prop(PropCue),
+    /// The ground round a point is made now (somewhere across town he is about to be shown,
+    /// or a vehicle put): its tiles, and what stands on them.
+    Ground(f32, f32),
+}
+
+/// What is asked about the scene's props.
+pub(crate) enum PropCue {
+    /// One put down on the ground at a point, kept while its block is not loaded. Replies its
+    /// id (`Reply::Id`).
+    Put { kind: PropKind, at: (f32, f32), yaw: f32 },
+    /// This one is gone.
+    Take(u32),
 }
 
 /// What is asked of the fights and of Mallone's lot (`fight.rs`, `gang.rs`).
@@ -156,12 +180,32 @@ pub(crate) enum Reply {
     Done,
     /// Whether it could be done.
     Yes(bool),
+    /// The id of what was made.
+    Id(u32),
+    /// The line in passing that was asked for, if one was: who, and its key.
+    Bark(Option<(&'static str, &'static str)>),
 }
 
 impl Reply {
     /// It was done (a cue that says it may not be).
     pub(crate) fn yes(self) -> bool {
         self == Reply::Yes(true)
+    }
+
+    /// The id of what was made (0 from a cue that makes nothing: no id is 0).
+    pub(crate) fn id(self) -> u32 {
+        match self {
+            Reply::Id(id) => id,
+            _ => 0,
+        }
+    }
+
+    /// The line in passing taken.
+    pub(crate) fn bark(self) -> Option<(&'static str, &'static str)> {
+        match self {
+            Reply::Bark(b) => b,
+            _ => None,
+        }
     }
 }
 
@@ -170,6 +214,9 @@ fn apply(s: &mut Sim, c: Cue) -> Reply {
         Cue::Show(fx) => s.fx.push(fx),
         Cue::Prompt(text) => s.prompt = text,
         Cue::StoryMoved => s.jobs.dirty = true,
+        Cue::Hush => s.fx.retain(|f| !matches!(f, Fx::Toast(_) | Fx::Sound { .. } | Fx::Big(..))),
+        Cue::Bark(who, key) => s.bark_ask = Some((who, key)),
+        Cue::Barks => return Reply::Bark(s.bark_ask.take()),
         Cue::Pay(n) => s.player.cash += n,
         Cue::Rep(n) => s.jobs.rep = (s.jobs.rep + n).max(0),
         Cue::Purse { cash, rep } => {
@@ -181,6 +228,11 @@ fn apply(s: &mut Sim, c: Cue) -> Reply {
         Cue::Horse(h) => return horse(s, h),
         Cue::Fight(f) => fight(s, f),
         Cue::Driver(d) => return driver(s, d),
+        Cue::Prop(p) => return prop(s, p),
+        Cue::Ground(x, z) => {
+            s.world.ensure(x, z, 10_000);
+            s.absorb_fresh_cells();
+        }
     }
     Reply::Done
 }
@@ -235,6 +287,20 @@ fn fight(s: &mut Sim, c: FightCue) {
                 s.boxing.set_fighter(*id, None);
             }
             s.humans.retain(|h| !lads.contains(&h.id));
+        }
+    }
+}
+
+fn prop(s: &mut Sim, c: PropCue) -> Reply {
+    match c {
+        PropCue::Put { kind, at: (x, z), yaw } => {
+            let id = s.id();
+            s.props.push(Prop { id, kind, color: 0, x, y: footing::at(x, z, Asker::Walker, Hint::NONE).y, z, yaw, keep: true, ..Default::default() });
+            Reply::Id(id)
+        }
+        PropCue::Take(id) => {
+            s.props.retain(|p| p.id != id);
+            Reply::Done
         }
     }
 }

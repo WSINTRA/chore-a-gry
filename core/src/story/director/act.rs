@@ -254,7 +254,8 @@ impl Director {
                 // the bale on the mark goes up in his arms
                 let (x, z) = a.at;
                 if let Some(i) = sim.props.iter().position(|p| p.kind == PropKind::Bale && (p.x - x).hypot(p.z - z) < 1.2) {
-                    let id = sim.props.remove(i).id;
+                    let id = sim.props[i].id;
+                    sim.cue(Cue::Prop(PropCue::Take(id)));
                     if let Some(run) = self.run.as_mut() {
                         run.props.retain(|p| *p != id);
                     }
@@ -265,8 +266,7 @@ impl Director {
             SETDOWN => {
                 sim.player.carry = false;
                 let (x, z) = a.at;
-                let id = sim.id();
-                sim.props.push(crate::sim::Prop { id, kind: PropKind::Bale, color: 0, x, y: footing::at(x, z, Asker::Walker, Hint::NONE).y, z, yaw: a.heading, keep: true, ..Default::default() });
+                let id = sim.cue(Cue::Prop(PropCue::Put { kind: PropKind::Bale, at: (x, z), yaw: a.heading })).id();
                 if let Some(run) = self.run.as_mut() {
                     run.props.push(id);
                 }

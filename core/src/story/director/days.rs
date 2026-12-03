@@ -292,7 +292,7 @@ impl Director {
         if self.days.dozed && self.dip.is_none() && self.run.is_none() {
             // (awake at the varder, the picture back: the narrator's line, said in passing)
             self.days.dozed = false;
-            sim.bark_ask = Some(DOZED);
+            sim.cue(Cue::Bark(DOZED.0, DOZED.1));
         }
         let on = self.days_on();
         if !(on || self.days.fair) || self.dip.is_some() || self.run.is_some() {
@@ -479,7 +479,7 @@ impl Director {
         }
         // somebody in the world asking to say a line in passing (the lads on the recs,
         // `scramblers.rs`): the line of that key in the `barks` scene with their dialogue
-        if let Some((who, key)) = sim.bark_ask.take() {
+        if let Some((who, key)) = sim.cue(Cue::Barks).bark() {
             if self.run.is_none() && self.dip.is_none() && self.days.bark.is_none() {
                 let found = story().scenes.iter().enumerate().filter(|(_, s)| s.barks).find_map(|(si, s)| {
                     let dl = s.dialogue(who)?;
