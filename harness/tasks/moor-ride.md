@@ -52,3 +52,11 @@ Open, for the author or a later pass:
 - [ ] MR12 A hump lifts and tips a vehicle through the kerbs' lift (`sim::parking::kerb_lift`):
   it rides up and over, with no thump in the springs or sound. A jolt and a clunk at speed
   would be the next step, for the author to say.
+- [ ] MR13 `animq --batch vehicles`: `ride-along` scores 80 with the humps in the data and 91
+  with the five `humps` lines taken out (the same code; car 85 and trap 88 either way; main
+  alone 91). The run is a different ride (521 frames against 469: `traffic trap 2` near The
+  Green meets a different trap once Beck Drive's traffic slows and its parked cars move); the
+  checks that fell are his pose and turn getting up and down (`intersect_max_cm` 0 to 4.5,
+  `root_turn_peak_dps` 773 to 1124). Not looked into further: whether the trap met stands on
+  or by a hump when he gets up, or it is only a harder place to board. Run it with
+  `--frames` and look at where the trap is.
