@@ -14,6 +14,127 @@ pub(super) enum Tick {
 /// How much further off a story's place may be when he pulls up by it in a vehicle, metres.
 const STORY_PULL_UP: f32 = 3.0;
 
+/// What the job carries (a passenger, a cob, a load, the stock) the worse for this frame's
+/// knocks (`dmg`, `soft`: the share of them the springs let through) and for a chase; says why
+/// the job is lost when it has had too much.
+fn cargo_wear(job: &mut Job, dmg: f32, soft: f32, heat: u8, dt: f32) -> Option<String> {
+    if job.stage >= job.cond_from {
+        if let Some(c) = job.cond.as_mut() {
+            *c -= dmg * job.cond_rate * soft;
+            if heat > 0 {
+                *c -= job.heat_drain * dt;
+            }
+            if *c <= job.cond_min {
+                return Some(match job.kind {
+                    JobKind::Lift | JobKind::Match => format!("{} got out and walked", job.giver),
+                    JobKind::Fair => "No dealer will look at a cob in that state".into(),
+                    JobKind::Tarmac | JobKind::Labour => "Half the load is on the road".into(),
+                    JobKind::Boot => "The stock is smashed to bits".into(),
+                    _ => "You have wrecked it".into(),
+                });
+            }
+        }
+    }
+    None
+}
+
+/// A scrap round: a hard knock, or a chase, shakes a lot off the back of the vehicle.
+fn shed_scrap(sim: &mut Sim, job: &mut Job, car_i: Option<usize>, dmg: f32, dt: f32) {
+    let heat = sim.heat.level;
+    if job.kind == JobKind::Scrap && job.items > 0 {
+        // a hard knock, or a chase, shakes a lot off the back
+        job.drop_t = if heat >= 2 { job.drop_t + dt } else { 0.0 };
+        if dmg >= 9.0 || job.drop_t > 7.0 {
+            job.drop_t = 0.0;
+            job.items -= 1;
+            let fell = job.load.pop().unwrap_or(PropKind::Washer);
+            if let Some(i) = car_i {
+                let (x, z, h) = (sim.cars[i].x, sim.cars[i].z, sim.cars[i].h);
+                let id = sim.id();
+                sim.props.push(Prop { id, kind: fell, color: 0, x: x - h.sin() * 3.6, y: footing::at(x, z, Asker::Walker, Hint::NONE).y + 1.0, z: z - h.cos() * 3.6, vy: 2.0, vx: -h.sin() * 3.0, vz: -h.cos() * 3.0, spin: 5.0, state: 1, ..Default::default() });
+            }
+            sim.fx.push(Fx::Sound { name: "clank", vol: 0.9 });
+            sim.toast("A LOT FELL OFF THE BACK");
+        }
+    }
+}
+
+/// The target of the current stage he is at, if any (its index and how long he must stay);
+/// whether one is held back until the police have lost him; and whether he has pulled up by
+/// whoever wants the lift.
+fn stage_reached(sim: &Sim, job: &Job) -> (Option<(usize, f32)>, bool, bool) {
+    let heat = sim.heat.level;
+    let mut blocked = false;
+    let pcar = sim.player.car;
+    let dcar = sim.mount().drives();
+    let (px, pz) = (sim.player.x, sim.player.z);
+    let clean = job.stages[job.stage].clean;
+    let mut hit = None;
+    // a lift: the stage is not done until whoever it is has walked over and got in
+    let pickup_stage = matches!(job.kind, JobKind::Lift | JobKind::Match) && job.stage == 0;
+    let aboard = job.rider.as_ref().map_or(true, |r| r.state == RiderState::Seated);
+    let mut pulled_up = false;
+    for (ti, t) in job.stages[job.stage].targets.iter().enumerate() {
+        if t.done || (t.act == Act::Bale && job.carrying) {
+            continue;
+        }
+        let (tx, tz) = sim.target_pos(job, t);
+        let d = (tx - px).hypot(tz - pz);
+        let ok = match t.mode {
+            // (a story's place reached in anything: pulled up by it counts, the vehicle being
+            // as long as it is; a sign in a gateway is no nearer than the road)
+            Mode::Any if job.kind == JobKind::Story && pcar.is_some() => d < t.r + STORY_PULL_UP,
+            Mode::Any => d < t.r,
+            Mode::Foot => pcar.is_none() && d < t.r,
+            Mode::Drive => dcar.is_some() && (job.car.is_none() || dcar == job.car) && d < t.r && (!t.stop || sim.player.speed < 2.5),
+            Mode::Enter => job.car.is_some() && pcar == job.car,
+        };
+        if ok && pickup_stage {
+            pulled_up = true;
+        }
+        if !ok || (pickup_stage && !aboard) {
+            continue;
+        }
+        if clean && heat > 0 {
+            blocked = true;
+            continue;
+        }
+        hit = Some((ti, t.dwell));
+        break;
+    }
+    (hit, blocked, pulled_up)
+}
+
+/// Leaving a stage with all its targets done: what is said, the next stage and its clock, or
+/// the job done.
+fn leave_stage(sim: &mut Sim, job: &mut Job) -> Tick {
+    match (job.kind, job.stage) {
+        (JobKind::Hay, 0) => {
+            job.car = sim.player.car;
+            if let Some(c) = sim.player_car() {
+                sim.cars[c].job = true;
+            }
+        }
+        (JobKind::Lift | JobKind::Match, 0) => sim.toast(format!("{} IS IN", job.giver.to_uppercase())),
+        (JobKind::Fair, 0) => sim.toast("WALK ON: W TROTS, SPACE HOLDS HIM TO A WALK"),
+        (JobKind::Stall, 0) => sim.toast("YOUR PITCH. STAND TO IT AND THEY WILL COME"),
+        (JobKind::Fetch, 0) => sim.toast("GOT IT. NOW TAKE IT HOME"),
+        (JobKind::Gry, 0) => sim.toast("THERE'S THE LAD. WALK ON: W TROTS, SPACE HOLDS HIM TO A WALK"),
+        _ => {}
+    }
+    job.stage += 1;
+    sim.jobs.track = (0, 0.0);
+    if job.stage >= job.stages.len() {
+        return Tick::Done;
+    }
+    if let Some(t) = job.stages[job.stage].timer {
+        job.timer = Some(t);
+        job.timer_total = t;
+    }
+    sim.fx.push(Fx::Sound { name: "click", vol: 1.0 });
+    Tick::Go
+}
+
 impl Sim {
     /// Starts a job. `origin` defaults to where the player stands.
     pub fn job_start(&mut self, kind: JobKind, seed: u32, origin: Option<(f32, f32)>) -> bool {
@@ -268,80 +389,14 @@ impl Sim {
             job.car_dmg += dmg;
         }
         let heat = self.heat.level;
-        if job.stage >= job.cond_from {
-            if let Some(c) = job.cond.as_mut() {
-                let soft = if self.jobs.upgrades & UP_SPRINGS != 0 { 0.5 } else { 1.0 };
-                *c -= dmg * job.cond_rate * soft;
-                if heat > 0 {
-                    *c -= job.heat_drain * dt;
-                }
-                if *c <= job.cond_min {
-                    return Tick::Fail(match job.kind {
-                        JobKind::Lift | JobKind::Match => format!("{} got out and walked", job.giver),
-                        JobKind::Fair => "No dealer will look at a cob in that state".into(),
-                        JobKind::Tarmac | JobKind::Labour => "Half the load is on the road".into(),
-                        JobKind::Boot => "The stock is smashed to bits".into(),
-                        _ => "You have wrecked it".into(),
-                    });
-                }
-            }
+        let soft = if self.jobs.upgrades & UP_SPRINGS != 0 { 0.5 } else { 1.0 };
+        if let Some(why) = cargo_wear(job, dmg, soft, heat, dt) {
+            return Tick::Fail(why);
         }
-        if job.kind == JobKind::Scrap && job.items > 0 {
-            // a hard knock, or a chase, shakes a lot off the back
-            job.drop_t = if heat >= 2 { job.drop_t + dt } else { 0.0 };
-            if dmg >= 9.0 || job.drop_t > 7.0 {
-                job.drop_t = 0.0;
-                job.items -= 1;
-                let fell = job.load.pop().unwrap_or(PropKind::Washer);
-                if let Some(i) = car_i {
-                    let (x, z, h) = (self.cars[i].x, self.cars[i].z, self.cars[i].h);
-                    let id = self.id();
-                    self.props.push(Prop { id, kind: fell, color: 0, x: x - h.sin() * 3.6, y: footing::at(x, z, Asker::Walker, Hint::NONE).y + 1.0, z: z - h.cos() * 3.6, vy: 2.0, vx: -h.sin() * 3.0, vz: -h.cos() * 3.0, spin: 5.0, state: 1, ..Default::default() });
-                }
-                self.fx.push(Fx::Sound { name: "clank", vol: 0.9 });
-                self.toast("A LOT FELL OFF THE BACK");
-            }
-        }
+        shed_scrap(self, job, car_i, dmg, dt);
 
         // targets of the current stage
-        let mut blocked = false;
-        let pcar = self.player.car;
-        let dcar = self.mount().drives();
-        let (px, pz) = (self.player.x, self.player.z);
-        let clean = job.stages[job.stage].clean;
-        let mut hit = None;
-        // a lift: the stage is not done until whoever it is has walked over and got in
-        let pickup_stage = matches!(job.kind, JobKind::Lift | JobKind::Match) && job.stage == 0;
-        let aboard = job.rider.as_ref().map_or(true, |r| r.state == RiderState::Seated);
-        let mut pulled_up = false;
-        for (ti, t) in job.stages[job.stage].targets.iter().enumerate() {
-            if t.done || (t.act == Act::Bale && job.carrying) {
-                continue;
-            }
-            let (tx, tz) = self.target_pos(job, t);
-            let d = (tx - px).hypot(tz - pz);
-            let ok = match t.mode {
-                // (a story's place reached in anything: pulled up by it counts, the vehicle being
-                // as long as it is; a sign in a gateway is no nearer than the road)
-                Mode::Any if job.kind == JobKind::Story && pcar.is_some() => d < t.r + STORY_PULL_UP,
-                Mode::Any => d < t.r,
-                Mode::Foot => pcar.is_none() && d < t.r,
-                Mode::Drive => dcar.is_some() && (job.car.is_none() || dcar == job.car) && d < t.r && (!t.stop || self.player.speed < 2.5),
-                Mode::Enter => job.car.is_some() && pcar == job.car,
-            };
-            if ok && pickup_stage {
-                pulled_up = true;
-            }
-            if !ok || (pickup_stage && !aboard) {
-                continue;
-            }
-            if clean && heat > 0 {
-                blocked = true;
-                continue;
-            }
-            hit = Some((ti, t.dwell));
-            break;
-        }
+        let (hit, blocked, pulled_up) = stage_reached(self, job);
         job.blocked = blocked;
         self.rider_tick(job, pulled_up, dt);
         match hit {
@@ -363,31 +418,7 @@ impl Sim {
             }
         }
         if job.stages[job.stage].targets.iter().all(|t| t.done) {
-            // leaving a stage
-            match (job.kind, job.stage) {
-                (JobKind::Hay, 0) => {
-                    job.car = self.player.car;
-                    if let Some(c) = self.player_car() {
-                        self.cars[c].job = true;
-                    }
-                }
-                (JobKind::Lift | JobKind::Match, 0) => self.toast(format!("{} IS IN", job.giver.to_uppercase())),
-                (JobKind::Fair, 0) => self.toast("WALK ON: W TROTS, SPACE HOLDS HIM TO A WALK"),
-                (JobKind::Stall, 0) => self.toast("YOUR PITCH. STAND TO IT AND THEY WILL COME"),
-                (JobKind::Fetch, 0) => self.toast("GOT IT. NOW TAKE IT HOME"),
-                (JobKind::Gry, 0) => self.toast("THERE'S THE LAD. WALK ON: W TROTS, SPACE HOLDS HIM TO A WALK"),
-                _ => {}
-            }
-            job.stage += 1;
-            self.jobs.track = (0, 0.0);
-            if job.stage >= job.stages.len() {
-                return Tick::Done;
-            }
-            if let Some(t) = job.stages[job.stage].timer {
-                job.timer = Some(t);
-                job.timer_total = t;
-            }
-            self.fx.push(Fx::Sound { name: "click", vol: 1.0 });
+            return leave_stage(self, job);
         }
         Tick::Go
     }
