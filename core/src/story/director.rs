@@ -8,7 +8,7 @@ use crate::footing::{self, Asker, Hint};
 use super::data::*;
 use super::places;
 use crate::jobs::{JobKind, Mode};
-use crate::sim::{gait_rate, CarKind, Driver, Fx, HKind, Input, Sim};
+use crate::sim::{gait_rate, CarKind, Cue, Driver, Fx, HKind, Input, Sim};
 use crate::math::lerp_angle;
 use crate::world::ground_y;
 use std::collections::{BTreeMap, BTreeSet};
@@ -574,7 +574,7 @@ impl Director {
             self.music(m);
         }
         self.st.scene = Some(sc.id.clone());
-        sim.jobs.dirty = true;
+        sim.cue(Cue::StoryMoved);
         self.run = Some(run);
         // (the town knows a scene is on from this frame: no free-play toasts as it begins)
         self.hold(sim);
@@ -628,7 +628,7 @@ impl Director {
         self.clock = 0.0;
         self.out.push(Out::Music(String::new()));
         self.score = None;
-        sim.jobs.dirty = true;
+        sim.cue(Cue::StoryMoved);
     }
 
     fn finish_scene(&mut self, sim: &mut Sim) {
@@ -639,9 +639,9 @@ impl Director {
             self.apply(sim, e);
         }
         self.st.done.insert(sc.id.clone());
-        sim.fx.push(Fx::Toast(format!("{} \u{b7} DONE", sc.title.to_uppercase())));
+        sim.cue(Cue::Show(Fx::Toast(format!("{} \u{b7} DONE", sc.title.to_uppercase()))));
         self.end_run(sim, true);
-        sim.jobs.dirty = true;
+        sim.cue(Cue::StoryMoved);
     }
 
     /// The next scene whose needs are met and that is not done yet.
@@ -686,7 +686,7 @@ impl Director {
 
     fn learn(&mut self, sim: &mut Sim, w: &str, level: u8) {
         if self.st.hear(w, level) {
-            sim.jobs.dirty = true;
+            sim.cue(Cue::StoryMoved);
             if level == KNOWN {
                 self.new_word(sim, w);
             }
@@ -696,8 +696,8 @@ impl Director {
     /// A word he has just learnt is told him.
     fn new_word(&self, sim: &mut Sim, w: &str) {
         if let Some(word) = story().word(w) {
-            sim.fx.push(Fx::Toast(format!("{}{}, {}", NEW_WORD, word.spelling.to_uppercase(), word.meaning.to_uppercase())));
-            sim.fx.push(Fx::Sound { name: "discover", vol: 0.8 });
+            sim.cue(Cue::Show(Fx::Toast(format!("{}{}, {}", NEW_WORD, word.spelling.to_uppercase(), word.meaning.to_uppercase()))));
+            sim.cue(Cue::Show(Fx::Sound { name: "discover", vol: 0.8 }));
         }
     }
 
@@ -708,7 +708,7 @@ impl Director {
         if self.st.apply(e, || sim.record.pages().len()) {
             self.apply_outside(sim, e, news);
         }
-        sim.jobs.dirty = true;
+        sim.cue(Cue::StoryMoved);
     }
 
     /// The part of an effect that is not the story's state (`news`: a word it taught was not
@@ -729,7 +729,7 @@ impl Director {
             }
             Effect::Toast(t) => {
                 let t = self.render_hud(t);
-                sim.fx.push(Fx::Toast(t.to_uppercase()));
+                sim.cue(Cue::Show(Fx::Toast(t.to_uppercase())));
             }
             // (in a cut scene the cut frames it; otherwise it waits for a dip to black)
             Effect::Clock(h) if self.in_cut || self.hour < 0.0 => self.out.push(Out::Clock(*h)),
@@ -864,11 +864,11 @@ impl Director {
                     let a = self.time * 9.1;
                     // (a brazier's coals glow and smoke: a flame would stand a metre over it)
                     if big {
-                        sim.fx.push(Fx::Fire { p: crate::math::v3(x + a.sin() * 0.22, y, z + a.cos() * 0.22) });
+                        sim.cue(Cue::Show(Fx::Fire { p: crate::math::v3(x + a.sin() * 0.22, y, z + a.cos() * 0.22) }));
                     }
                     // (a thin smoke, now and then: a brazier's less than a fire's)
                     if (self.time / if big { 0.7 } else { 1.8 }).fract() < 0.1 {
-                        sim.fx.push(Fx::Smoke { p: crate::math::v3(x, y + if big { 1.0 } else { 0.5 }, z), dark: false });
+                        sim.cue(Cue::Show(Fx::Smoke { p: crate::math::v3(x, y + if big { 1.0 } else { 0.5 }, z), dark: false }));
                     }
                 }
             }
@@ -893,9 +893,9 @@ impl Director {
                 if let Some((x, z, _, _)) = self.subject(sim, &f.0) {
                     let y = ground_y(x, z);
                     let a = self.time * 5.1;
-                    sim.fx.push(Fx::Hearth { p: crate::math::v3(x + a.sin() * 0.25, y + 0.12, z + a.cos() * 0.22), k: 1.0 });
+                    sim.cue(Cue::Show(Fx::Hearth { p: crate::math::v3(x + a.sin() * 0.25, y + 0.12, z + a.cos() * 0.22), k: 1.0 }));
                     if (self.time * 1.3).fract() < 0.16 {
-                        sim.fx.push(Fx::Smoke { p: crate::math::v3(x, y + 0.9, z), dark: false });
+                        sim.cue(Cue::Show(Fx::Smoke { p: crate::math::v3(x, y + 0.9, z), dark: false }));
                     }
                 }
                 continue;
@@ -913,10 +913,10 @@ impl Director {
                 let left = (f.1 / 60.0).clamp(0.25, 1.0);
                 for n in 0..3 {
                     let a = self.time * 7.3 + n as f32 * 2.1;
-                    sim.fx.push(Fx::Fire { p: crate::math::v3(x + a.sin() * 0.7, y + 0.55 + (a * 0.43).cos().abs() * 0.5 * left, z + a.cos() * 0.6) });
+                    sim.cue(Cue::Show(Fx::Fire { p: crate::math::v3(x + a.sin() * 0.7, y + 0.55 + (a * 0.43).cos().abs() * 0.5 * left, z + a.cos() * 0.6) }));
                 }
                 if (self.time * 3.0).fract() < 0.5 {
-                    sim.fx.push(Fx::Smoke { p: crate::math::v3(x, y + 1.4, z), dark: true });
+                    sim.cue(Cue::Show(Fx::Smoke { p: crate::math::v3(x, y + 1.4, z), dark: true }));
                 }
             }
         }

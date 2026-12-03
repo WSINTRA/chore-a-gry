@@ -219,15 +219,15 @@ impl Director {
         match a.g {
             KINDLE => {
                 if at(2.84) {
-                    sim.fx.push(Fx::Sound { name: "strike", vol: 0.7 });
+                    sim.cue(Cue::Show(Fx::Sound { name: "strike", vol: 0.7 }));
                 }
                 if at(4.62) {
-                    sim.fx.push(Fx::Sound { name: "blow", vol: 0.5 });
+                    sim.cue(Cue::Show(Fx::Sound { name: "blow", vol: 0.5 }));
                 }
                 // a wisp off the match as it goes in
                 if at(3.55) {
                     let y = ground_y(a.at.0, a.at.1);
-                    sim.fx.push(Fx::Smoke { p: crate::math::v3(a.at.0, y + 0.25, a.at.1), dark: false });
+                    sim.cue(Cue::Show(Fx::Smoke { p: crate::math::v3(a.at.0, y + 0.25, a.at.1), dark: false }));
                 }
                 if t >= KINDLE_CATCH && !a.left {
                     self.act_leave(sim, a);
@@ -260,7 +260,7 @@ impl Director {
                     }
                 }
                 sim.player.carry = true;
-                sim.fx.push(Fx::Sound { name: "step", vol: 0.6 });
+                sim.cue(Cue::Show(Fx::Sound { name: "step", vol: 0.6 }));
             }
             SETDOWN => {
                 sim.player.carry = false;
@@ -271,7 +271,7 @@ impl Director {
                     run.props.push(id);
                 }
                 sim.feed_horses(x, z);
-                sim.fx.push(Fx::Sound { name: "step", vol: 0.8 });
+                sim.cue(Cue::Show(Fx::Sound { name: "step", vol: 0.8 }));
             }
             _ => {}
         }
@@ -377,11 +377,11 @@ impl Director {
             let y = ground_y(x, z);
             let a = self.time * 5.1;
             let r = 0.06 + 0.19 * k;
-            sim.fx.push(Fx::Hearth { p: crate::math::v3(x + a.sin() * r, y + 0.1, z + a.cos() * r * 0.9), k });
+            sim.cue(Cue::Show(Fx::Hearth { p: crate::math::v3(x + a.sin() * r, y + 0.1, z + a.cos() * r * 0.9), k }));
             // (smoke first and thicker while it catches: then a thread of it)
             let every = if k < 0.6 { 1.1 } else { 2.2 };
             if (self.time / every).fract() < 0.12 / every {
-                sim.fx.push(Fx::Smoke { p: crate::math::v3(x, y + 0.6 + 0.4 * k, z), dark: false });
+                sim.cue(Cue::Show(Fx::Smoke { p: crate::math::v3(x, y + 0.6 + 0.4 * k, z), dark: false }));
             }
             // a crackle near it, from its side of him
             if d < 16.0 && (self.time * 7.3 + x).sin() > 0.55 - 0.35 * k {
@@ -391,7 +391,7 @@ impl Director {
                 let (dx, dz) = (x - cp.x, z - cp.z);
                 let dl = dx.hypot(dz).max(1e-3);
                 let pan = -((dx * -fz_ + dz * fx_) / (dl * fl)).clamp(-1.0, 1.0);
-                sim.fx.push(Fx::SoundAt { name: "crackle", vol, pan });
+                sim.cue(Cue::Show(Fx::SoundAt { name: "crackle", vol, pan }));
             }
         }
     }

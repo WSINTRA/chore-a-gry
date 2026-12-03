@@ -336,7 +336,7 @@ impl Director {
             }
             sim.mount_nearest();
         }
-        sim.fx.push(Fx::ClearBig);
+        sim.cue(Cue::Show(Fx::ClearBig));
         // (a new picture: whatever was waiting for him to look away goes out; the screen comes
         // up out of black, unless it is already coming up from his going down)
         self.flush(sim);
@@ -740,7 +740,7 @@ impl Director {
                 for e in o.then.clone() {
                     self.apply(sim, &e);
                 }
-                sim.fx.push(Fx::Sound { name: "click", vol: 1.0 });
+                sim.cue(Cue::Show(Fx::Sound { name: "click", vol: 1.0 }));
                 if !self.talk_next(sim, sc, &mut t, true) {
                     return (Phase::Talk(t), true);
                 }
@@ -834,7 +834,7 @@ impl Director {
                     }
                 }
                 sim.boxing.me.downs = 0;
-                sim.fx.push(Fx::Toast("THEY'RE NOT DONE WITH YOU".into()));
+                sim.cue(Cue::Show(Fx::Toast("THEY'RE NOT DONE WITH YOU".into())));
             }
         }
         (Phase::Fight { men, lost }, done)

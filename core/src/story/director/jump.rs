@@ -272,7 +272,7 @@ impl Director {
             self.out.push(Out::Clock(clock));
         }
         self.settle = true;
-        sim.jobs.dirty = true;
+        sim.cue(Cue::StoryMoved);
         true
     }
 

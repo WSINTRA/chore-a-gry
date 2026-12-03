@@ -19,7 +19,7 @@ pub use crate::roads::named as places;
 
 pub use director::Director;
 
-use crate::sim::Sim;
+use crate::sim::{Cue, Sim};
 
 /// A harness command `story ...` (see harness/docs/story.md). Returns false when it is not one.
 pub fn command(d: &mut Director, sim: &mut Sim, args: &[&str]) -> bool {
@@ -49,7 +49,7 @@ pub fn command(d: &mut Director, sim: &mut Sim, args: &[&str]) -> bool {
             } else {
                 d.st.flags.insert(a(1).to_string());
             }
-            sim.jobs.dirty = true;
+            sim.cue(Cue::StoryMoved);
         }
         "learn" => d.apply(sim, &data::Effect::Learn(a(1).to_string())),
         "skip" => d.skip(sim),

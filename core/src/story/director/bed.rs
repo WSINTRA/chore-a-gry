@@ -141,7 +141,7 @@ impl Director {
         let Some(h) = varder::home() else { return };
         self.control = true;
         self.days.at = None;
-        sim.prompt = "";
+        sim.cue(Cue::Prompt(""));
         self.acted = true;
         let foot = h.plan(varder::FOOT_UP, 0.0);
         if b.cam0.is_none() {

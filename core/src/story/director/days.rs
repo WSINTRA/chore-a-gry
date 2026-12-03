@@ -280,7 +280,7 @@ impl Director {
             self.st.done.remove(&id);
         }
         self.days.greeted.clear();
-        sim.jobs.dirty = true;
+        sim.cue(Cue::StoryMoved);
     }
 
     /// Each frame with no scene playing: the evening, what is offered where he stands, F, a
@@ -302,12 +302,12 @@ impl Director {
             // the first day is the day of the offer
             if self.today().is_none() {
                 self.st.flags.insert(format!("today.{}", DAYS[0].0));
-                sim.jobs.dirty = true;
+                sim.cue(Cue::StoryMoved);
             }
             let d = self.today().unwrap_or(0);
             if self.hour >= EVENING || (0.0..4.0).contains(&self.hour) {
                 if self.st.flags.insert(format!("evening.{}", DAYS[d].0)) {
-                    sim.jobs.dirty = true;
+                    sim.cue(Cue::StoryMoved);
                 }
             }
         }
@@ -349,8 +349,12 @@ impl Director {
             self.days.at = Some(Offer::Bed);
         }
         match self.days.at {
-            Some(Offer::Errand(si)) => sim.prompt = story().scenes[si].title.as_str(),
-            Some(Offer::Bed) => sim.prompt = if self.hour >= EVENING || self.hour < 4.0 || self.days.unslept { "Turn in for the night" } else { "Turn in early: on to tomorrow" },
+            Some(Offer::Errand(si)) => {
+                sim.cue(Cue::Prompt(story().scenes[si].title.as_str()));
+            }
+            Some(Offer::Bed) => {
+                sim.cue(Cue::Prompt(if self.hour >= EVENING || self.hour < 4.0 || self.days.unslept { "Turn in for the night" } else { "Turn in early: on to tomorrow" }));
+            }
             None => {}
         }
         if press {
@@ -403,7 +407,7 @@ impl Director {
         self.hour = WAKE;
         // out of the varder and down its steps, facing the green (`bed.rs`)
         self.wake_at_varder(sim);
-        sim.jobs.dirty = true;
+        sim.cue(Cue::StoryMoved);
         if let Some(s) = self.next_scene() {
             let id = s.id.clone();
             self.start_at(sim, &id, false, true);
@@ -444,7 +448,7 @@ impl Director {
             teleport(sim, x, z, h);
         }
         self.settle = true;
-        sim.jobs.dirty = true;
+        sim.cue(Cue::StoryMoved);
     }
 
     /// `story want <errand|bed|board>` (the harness): where `story goto` takes him with no
