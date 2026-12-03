@@ -32,4 +32,12 @@ impl Sim {
         self.player.x = x;
         self.player.z = z;
     }
+
+    // ---- a vehicle
+    /// A vehicle is made as good as it ever was, if still about.
+    pub(crate) fn mend_car(&mut self, id: u32) {
+        if let Some(c) = self.car_mut(id) {
+            c.hp = c.kind.spec().hp;
+        }
+    }
 }

@@ -795,7 +795,7 @@ impl Animals {
     pub(crate) fn snapshot(&self, sim: &Sim) -> String {
         let car = sim.his_car();
         let trap = car.filter(|c| c.is_trap());
-        let boarding = match sim.player.board.as_ref().map(|b| b.stage().0) {
+        let boarding = match sim.posing().him.board.as_ref().map(|b| b.stage().0) {
             None => "",
             Some(BoardStage::Approach) => "approach",
             Some(BoardStage::Reach) => "reach",

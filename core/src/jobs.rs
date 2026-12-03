@@ -549,7 +549,7 @@ impl Jobs {
             };
             match sim.player_car() {
                 Some(i) => {
-                    let c = &mut sim.cars[i];
+                    let c = &mut sim.rig().vehicles[i];
                     c.x = x;
                     c.z = z;
                     c.vx = 0.0;
@@ -557,10 +557,11 @@ impl Jobs {
                 }
                 None => {
                     // (he may be half way out of a vehicle: that is cut short)
-                    sim.player.board = None;
-                    sim.player.x = x;
-                    sim.player.z = z;
-                    sim.player.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
+                    let p = sim.rig().him;
+                    p.board = None;
+                    p.x = x;
+                    p.z = z;
+                    p.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
                 }
             }
             sim.world.ensure(x, z, 10_000);
@@ -582,7 +583,7 @@ impl Jobs {
         let s0 = if fwd { (hit.s - back).max(lo) } else { (hit.s + back).min(hi) };
         let (p, h) = n.lane(hit.edge, s0, fwd);
         if let Some(i) = sim.player_car() {
-            let c = &mut sim.cars[i];
+            let c = &mut sim.rig().vehicles[i];
             (c.x, c.z, c.h, c.vx, c.vz) = (p[0], p[1], h, 0.0, 0.0);
             sim.cam.yaw = h;
         }
@@ -758,8 +759,8 @@ impl Jobs {
                         }
                     };
                     if let Some(i) = sim.player_car() {
-                        sim.cars[i].driver = Driver::None;
-                        sim.cars[i].hb = true;
+                        sim.rig().vehicles[i].driver = Driver::None;
+                        sim.rig().vehicles[i].hb = true;
                     }
                     sim.stand(x, z, f.0.atan2(f.1));
                 }
@@ -846,9 +847,7 @@ fn yard_buy(sim: &mut Sim, item: Yard) {
     sim.pay(-price);
     match item {
         Yard::Repair(id, _) => {
-            if let Some(c) = sim.cars.iter_mut().find(|c| c.id == id) {
-                c.hp = c.kind.spec().hp;
-            }
+            sim.mend_car(id);
             toast(sim, "GOOD AS IT EVER WAS");
         }
         Yard::Recall => {
@@ -870,8 +869,9 @@ fn yard_buy(sim: &mut Sim, item: Yard) {
         Yard::Wheel => {
             sim.progress.kit |= KIT_WHEEL;
             // (and the trap he has by him is mended)
-            for c in sim.cars.iter_mut().filter(|c| c.kind == CarKind::Trap && !c.wreck && (c.x - CAMP_KERB.0).hypot(c.z - CAMP_KERB.1) < 90.0) {
-                c.hp = c.kind.spec().hp;
+            let by: Vec<u32> = sim.cars().iter().filter(|c| c.kind == CarKind::Trap && !c.wreck && (c.x - CAMP_KERB.0).hypot(c.z - CAMP_KERB.1) < 90.0).map(|c| c.id).collect();
+            for id in by {
+                sim.mend_car(id);
             }
             toast(sim, "A NEW WHEEL ON THE TRAP: IT'LL TAKE A KNOCK NOW");
         }
