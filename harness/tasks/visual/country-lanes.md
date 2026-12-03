@@ -1,0 +1,92 @@
+# Country lanes: the moor roads and the lanes outside the town
+
+The author: "Research british country side roads, specifically the look and feel, the old walls
+and the narrow passage ways, then implement them into the game. Create visually beautiful
+english countryside roads for the moor roads and surrounding lanes outside the town."
+
+The research is `docs/lanes/report.html` (sources linked; what was not verified is marked).
+Scenery only: no story, no change to how anything drives, nothing in the town. The roads keep
+their widths (a lane 5.6 m of tarmac, a track 3.4 m): the traffic and the trap need them.
+
+Scenario `country-lanes`: twelve fixed cameras, each standing in the road at head height and
+then from the air (Raven Howe Road low and on the climb, Viaduct Road on the moor, Raven Gill
+Lane at the top and low down, Keld Lane twice, Chapel Lane, Ings Lane, Mine Road, Howe Lane,
+Quarry Lane). The ride itself: `moor-ride`. Frame cost: `node gpu/gpuprobe.mjs --spots
+moor-road,moor-lane`. Before and after shots kept for the author: `docs/lanes/shots/`.
+
+Before (main `d90f51d6`): a lane was a ribbon of the town's tarmac with a mown verge through
+open fields; field walls and hedges crossed it at whatever angle the fields lay and stopped at
+its verge; nothing ran along it.
+
+## To do in this pass
+
+- [ ] CL1 The roadside, by the land. Each side of every lane and track outside the town is one
+  of open (the moor), walled (the intakes and rough ground) or hedged (the lowland), from what
+  the land beside it is, never from the order of building (`map/src/town/roadside.rs`). Not
+  across a junction, a farm track's mouth, a bridge, the railway, a named place's ground, the
+  camp, the car park, or a tethered cob. Shows in every `country-lanes` shot; done when the
+  enclosed lanes are walled or hedged on both sides without a break but at gateways and
+  junctions, the moor is open, and a test finds no wall or hedge within any road's corridor.
+- [ ] CL2 The roadside wall. The dry-stone wall there is (`town/drystone.rs`), a little higher,
+  its cope stone by stone near by and a ridge further off, in styles by the length of wall
+  (stones on edge, leaning, slabs on a coverband, buck-and-doe rarely); tumbled lengths that
+  spill into the field; squared ends; solid. `country-lanes` `raven-howe-low`, `keld-lane-*`,
+  `chapel-lane`. Done when no two lengths in a shot look alike, nobody walks or drives through
+  one (`nobody_walks_through_a_roadside_wall`), and the moor ride's steered test has no knock.
+- [ ] CL3 Gateways. A field gate in the roadside wall or hedge about once a field: stone stoops
+  in a wall, timber posts in a hedge, a five-bar gate, shut. `country-lanes` close shots. Done
+  when each long enclosed run has one and none is at a junction.
+- [ ] CL4 Hedge banks in the lowland lanes: a roadside hedgerow (the field hedges' own builder)
+  on a grass bank, so that the lane lies between them. `ings-lane`, `mine-road`, `howe-lane`.
+- [ ] CL5 The lane's own surface: the tarmac's edge frayed into the verge and, on a track, a
+  grass crown between two ruts, as cut-out strips laid over what is there (the carriageway,
+  its height and what stands on it unchanged). `raven-gill-*`, `quarry-lane`, every lane shot.
+- [ ] CL6 Verge planting by the land: bracken, foxglove, rosebay, cow parsley's brown skeletons,
+  rushes, bleached grass at the foot of the wall and along the open moor's edge. Three levels of
+  detail like the hedges.
+- [ ] CL7 From afar: walls and roadside hedges as a low dark line on the far map, so that a
+  lane shows on the hillside before its tile is built and nothing pops in.
+- [ ] CL8 A cattle grid with a bridle gate beside it where Raven Howe Road leaves enclosed land
+  for the moor (a new kind of place, `grid`).
+- [ ] CL9 Passing places with the white diamond on Raven Gill Lane.
+- [ ] CL10 The cost: frames and step time on the moor before and after, within a few percent,
+  at every quality level; triangles a tile.
+
+## Left for later
+
+- [ ] CL11 A real single-track lane: a road class of its own 3.2 m wide, with passing places
+  the traffic uses (it gives way at them). Changes how the traffic drives, so not in this pass.
+- [ ] CL12 A sunken lane: the ground itself cut 2 to 3 m down where a lane drops off the moor
+  (a `rise` line with a negative height along the road would do it, but it moves the road's
+  profile and every golden near it). A candidate: Raven Howe Road's bank, with MR8.
+- [ ] CL13 Wall furniture: a step stile and a squeeze stile where a footpath meets a lane, a
+  cripple hole here and there, a strand of wire on short posts along a bad length, a gap
+  stopped with a hurdle.
+- [ ] CL14 Signs of the 1990s on the lanes: a "1:4" triangle at the foot of Raven Howe Road's
+  bank and a "25%" at its head, "Unsuitable for motors" at Raven Gill Lane, a cattle-grid
+  triangle (generic shapes, no real lettering beyond the words).
+- [ ] CL15 A guide stoop and a wayside cross on the moor road (more `wayside` words), a
+  cast-iron milepost in the lowland lanes.
+- [ ] CL16 A ford with its depth board on a track that crosses a beck; a clapper bridge on a
+  footpath.
+- [ ] CL17 Surface dressing on the lanes: a texture of their own (chippings drifted to the
+  edges, bleeding tar in the wheel tracks, patches, overbanding) in place of the town's tarmac.
+  The road tests compare what is drawn by texture, so it wants care.
+- [ ] CL18 MR8, the 1-in-4 of Raven Howe Road, is as it was: not touched here.
+
+## Questions for the author
+
+1. Walls right at the tarmac, or behind the verge? They stand behind the 1.5 m verge of a lane
+   (where the telephone poles and signs are), 9.3 m apart; nearer would feel more enclosed and
+   leave a car less room for a mistake.
+2. Should the moor road itself (Viaduct Road, the top of Raven Howe Road) stay open and
+   unfenced, as the research says a moor road is, or would you rather it were walled all the
+   way to the gate?
+3. How broken? About one piece of wall in seven has a tumbled length. More reads as neglect,
+   fewer as a model village.
+4. Heather in flower and bracken at its height are August's; cow parsley is brown by then. Is
+   the game's summer strict about that, or would you like the white of May on the verges too?
+5. The cattle grid is drawn level with the road and nothing rattles over it. Should it sound,
+   and should the cob refuse it (a horse does: that is what the gate beside it is for)?
+6. Would you like a true single-track class of road (CL11) for the moor, with the traffic
+   giving way at passing places?

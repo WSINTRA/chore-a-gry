@@ -1,0 +1,112 @@
+# The country lanes (harness/tasks/visual/country-lanes.md): the moor road, the moor lane and the lanes outside the town from the same fixed cameras each time, standing in the road at head height and looking along it, then each from the air; for before and after
+hud off
+time 15
+tp -1790 -760 2.930
+wait 5
+photo -1790.4 1.7 -758.0 -1781.6 1.0 -799.1
+wait 1.5
+shot raven-howe-low
+photo -1813.9 14 -734.4 -1784.8 0 -784.4
+wait 1.5
+shot raven-howe-low-above
+photo off
+tp -1700 -1050 -2.601
+wait 5
+photo -1699.0 1.7 -1048.3 -1720.6 1.0 -1084.3
+wait 1.5
+shot raven-howe-climb
+photo -1700.0 14 -1015.0 -1712.9 0 -1071.4
+wait 1.5
+shot raven-howe-climb-above
+photo off
+tp -1500 -1043 -1.541
+wait 5
+photo -1498.0 1.7 -1043.1 -1540.0 1.0 -1041.8
+wait 1.5
+shot viaduct-road-moor
+photo -1469.5 14 -1025.9 -1525.0 0 -1042.3
+wait 1.5
+shot viaduct-road-moor-above
+photo off
+tp -1990 -1310 -2.078
+wait 5
+photo -1988.3 1.7 -1309.0 -2025.0 1.0 -1329.4
+wait 1.5
+shot raven-gill-top
+photo -1972.5 14 -1279.7 -2011.9 0 -1322.1
+wait 1.5
+shot raven-gill-top-above
+photo off
+tp -2320 -1450 -2.034
+wait 5
+photo -2318.2 1.7 -1449.1 -2355.8 1.0 -1467.9
+wait 1.5
+shot raven-gill-low
+photo -2301.2 14 -1420.5 -2342.4 0 -1461.2
+wait 1.5
+shot raven-gill-low-above
+photo off
+tp -2080 -300 2.872
+wait 5
+photo -2080.5 1.7 -298.1 -2069.4 1.0 -338.6
+wait 1.5
+shot keld-lane-north
+photo -2105.3 14 -275.9 -2073.4 0 -324.1
+wait 1.5
+shot keld-lane-north-above
+photo off
+tp -2240 0 -0.490
+wait 5
+photo -2239.1 1.7 -1.8 -2258.8 1.0 35.3
+wait 1.5
+shot keld-lane-south
+photo -2210.0 14 -18.0 -2251.8 0 22.1
+wait 1.5
+shot keld-lane-south-above
+photo off
+tp -2392 -700 2.503
+wait 5
+photo -2393.2 1.7 -698.4 -2368.1 1.0 -732.1
+wait 1.5
+shot chapel-lane
+photo -2424.3 14 -686.7 -2377.1 0 -720.1
+wait 1.5
+shot chapel-lane-above
+photo off
+tp -860 1000 -0.067
+wait 5
+photo -859.9 1.7 998.0 -862.7 1.0 1039.9
+wait 1.5
+shot ings-lane
+photo -840.0 14 971.3 -861.7 0 1024.9
+wait 1.5
+shot ings-lane-above
+photo off
+tp -1140 890 -1.394
+wait 5
+photo -1138.0 1.7 889.6 -1179.4 1.0 897.0
+wait 1.5
+shot mine-road
+photo -1107.3 14 902.4 -1164.6 0 894.4
+wait 1.5
+shot mine-road-above
+photo off
+tp -1120 -1800 -3.022
+wait 5
+photo -1119.8 1.7 -1798.0 -1124.8 1.0 -1839.7
+wait 1.5
+shot howe-lane
+photo -1134.3 14 -1768.1 -1123.0 0 -1824.8
+wait 1.5
+shot howe-lane-above
+photo off
+tp -2000 -240 0.418
+wait 5
+photo -2000.8 1.7 -241.8 -1983.8 1.0 -203.4
+wait 1.5
+shot quarry-lane
+photo -1995.7 14 -274.7 -1989.8 0 -217.2
+wait 1.5
+shot quarry-lane-above
+photo off
+expect fps > 20
