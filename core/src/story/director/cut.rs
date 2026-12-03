@@ -57,7 +57,6 @@ const DOOR_SECS: f32 = 0.7;
 /// (their wheels turn with it), with Ladjo in his seat if he is aboard; and their doors.
 pub(super) fn cut_vehicles(sim: &mut Sim, c: &CutRun) {
     for d in &c.drives {
-        let Some(car) = sim.cars.iter_mut().find(|q| q.id == d.car) else { continue };
         let k = ((c.t - d.t0) / d.secs).clamp(0.0, 1.0);
         // how far along, and the speed as a share of the average: steady, or braking evenly
         let (f, v) = if d.on { (k, if k < 1.0 { 1.0 } else { 0.0 }) } else { (1.0 - (1.0 - k) * (1.0 - k), 2.0 * (1.0 - k)) };
@@ -67,27 +66,11 @@ pub(super) fn cut_vehicles(sim: &mut Sim, c: &CutRun) {
             continue;
         }
         let speed = v * len / d.secs;
-        car.x = d.from.0 + dx * f;
-        car.z = d.from.1 + dz * f;
-        car.h = dx.atan2(dz);
-        car.vx = dx / len * speed;
-        car.vz = dz / len * speed;
-        car.yaw_rate = 0.0;
-        car.steer = 0.0;
-        car.throttle = 0.0;
-        car.hb = speed < 0.01;
-        let (x, z, upper) = (car.x, car.z, car.upper);
-        if sim.player.car == Some(d.car) {
-            sim.player.x = x;
-            sim.player.z = z;
-            sim.player.y = footing::at(x, z, Asker::Wheel, Hint::on(upper.into())).y;
-        }
+        sim.cue(Cue::Car(d.car, CarCue::Drive { x: d.from.0 + dx * f, z: d.from.1 + dz * f, h: dx.atan2(dz), v: (dx / len * speed, dz / len * speed), stood: speed < 0.01 }));
     }
     for &(vid, t0, open) in &c.doors {
-        if let Some(car) = sim.cars.iter_mut().find(|q| q.id == vid) {
-            let k = ease((c.t - t0) / DOOR_SECS);
-            car.door = if open { k } else { 1.0 - k };
-        }
+        let k = ease((c.t - t0) / DOOR_SECS);
+        sim.cue(Cue::Car(vid, CarCue::Door(if open { k } else { 1.0 - k })));
     }
 }
 

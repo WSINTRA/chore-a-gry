@@ -290,17 +290,10 @@ impl Director {
         let yaw = face_heading(run, sim, &v.face, (x, z), h);
         sim.cue(Cue::Ground(x, z));
         // (what is left of the old one is the town's to clear away; the kerb is cleared for it)
-        if let Some(c) = sim.cars.iter_mut().find(|c| c.id == old) {
-            c.job = false;
-        }
-        sim.cars.retain(|c| !(c.driver == Driver::None && sim.jobs.own_of(c.id) == 0 && !c.job && (c.x - x).abs() < 5.0 && (c.z - z).abs() < 5.0));
+        sim.cue(Cue::Car(old, CarCue::Release));
+        sim.cue(Cue::Town(TownCue::Kerb(x, z)));
         let colour = if kind == Trap { v.colour } else { crate::sim::CAR_COLORS[(v.colour as usize) % 12] };
-        let new = sim.spawn_car(kind, x, z, yaw, colour);
-        if let Some(c) = sim.cars.iter_mut().find(|c| c.id == new) {
-            c.pristine = false;
-            c.job = true;
-            c.unhitched = v.unhitched;
-        }
+        let new = sim.cue(Cue::NewCar { kind, at: (x, z), yaw, colour, role: CarRole::Scene { unhitched: v.unhitched, bus: false } }).id();
         if let Some(q) = self.run.as_mut().and_then(|r| r.vehicles.iter_mut().find(|v| v.0 == id)) {
             q.1 = new;
         }
@@ -323,10 +316,7 @@ impl Director {
         }
         if let Some(kind) = from.3 {
             let col = crate::sim::CAR_COLORS[(sim.cars.len() * 5 + 3) % 12];
-            let id = sim.spawn_car(kind, x, z, h, col);
-            if let Some(c) = sim.cars.iter_mut().find(|c| c.id == id) {
-                c.pristine = false;
-            }
+            sim.cue(Cue::NewCar { kind, at: (x, z), yaw: h, colour: col, role: CarRole::Used });
             sim.mount_nearest();
         }
         sim.cue(Cue::Show(Fx::ClearBig));

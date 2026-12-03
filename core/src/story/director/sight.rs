@@ -47,7 +47,9 @@ pub(super) fn clear(sim: &mut Sim, k: Left, id: u32) {
         Left::Prop => {
             sim.cue(Cue::Prop(PropCue::Take(id)));
         }
-        Left::Car => sim.cars.retain(|c| c.id != id || !(c.driver == Driver::None || c.held)),
+        Left::Car => {
+            sim.cue(Cue::Car(id, CarCue::Clear));
+        }
     }
 }
 
@@ -164,10 +166,7 @@ pub(super) fn adopt_vehicle(run: &mut Run, sim: &mut Sim, k: usize) -> bool {
     if run.vehicles.iter().any(|q| q.1 == id) {
         return false;
     }
-    if let Some(c) = sim.cars.iter_mut().find(|c| c.id == id) {
-        c.job = true;
-        c.pristine = false;
-    }
+    sim.cue(Cue::Car(id, CarCue::Adopt));
     match run.vehicles.iter_mut().find(|q| q.0 == v.id) {
         Some(q) => q.1 = id,
         None => run.vehicles.push((v.id.clone(), id)),
@@ -200,19 +199,10 @@ fn put_vehicle_at(run: &mut Run, sim: &mut Sim, k: usize, at: Option<(f32, f32, 
     let bus = v.kind == "bus";
     sim.cue(Cue::Ground(x, z));
     // clear the kerb for it
-    sim.cars.retain(|c| !(c.driver == Driver::None && sim.jobs.own_of(c.id) == 0 && !c.job && (c.x - x).abs() < 5.0 && (c.z - z).abs() < 5.0));
+    sim.cue(Cue::Town(TownCue::Kerb(x, z)));
     let yaw = at.map_or_else(|| face_heading(run, sim, &v.face, (x, z), mh), |a| a.2);
     let colour = if kind == Trap { v.colour } else if bus { crate::bus::BUS_COLOR } else { crate::sim::CAR_COLORS[(v.colour as usize) % 12] };
-    let id = sim.spawn_car(kind, x, z, yaw, colour);
-    if let Some(c) = sim.cars.iter_mut().find(|c| c.id == id) {
-        c.pristine = false;
-        c.job = true;
-        c.unhitched = v.unhitched;
-        if bus {
-            c.driver = Driver::Ai;
-            c.held = true;
-        }
-    }
+    let id = sim.cue(Cue::NewCar { kind, at: (x, z), yaw, colour, role: CarRole::Scene { unhitched: v.unhitched, bus } }).id();
     match run.vehicles.iter_mut().find(|q| q.0 == v.id) {
         Some(q) => q.1 = id,
         None => run.vehicles.push((v.id.clone(), id)),
@@ -410,9 +400,7 @@ impl Director {
         let pc = sim.player.car;
         for (_, id) in &run.vehicles {
             if Some(*id) == pc {
-                if let Some(c) = sim.cars.iter_mut().find(|c| c.id == *id) {
-                    c.job = false;
-                }
+                sim.cue(Cue::Car(*id, CarCue::Release));
             } else if !keep(sim, Left::Car, *id, "") {
                 drop.push((Left::Car, *id));
             }
@@ -444,7 +432,7 @@ pub(super) fn clear_set(run: &Run, sim: &mut Sim, all: bool) {
         })
         .map(|c| c.id)
         .collect();
-    sim.cars.retain(|c| !cars.contains(&c.id));
+    sim.cue(Cue::Town(TownCue::CarsGone(&cars)));
     let people: Vec<u32> = sim
         .humans
         .iter()

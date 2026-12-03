@@ -302,7 +302,7 @@ impl Director {
             Verb::Drive { .. } | Verb::Chase { .. } if sim.player.car.is_none() => {
                 let (x, z, h) = (sim.player.x, sim.player.z, sim.player.heading);
                 let col = crate::sim::CAR_COLORS[(sim.cars.len() * 5 + 3) % 12];
-                sim.spawn_car(CarKind::Hatch, x + h.cos() * 2.6, z - h.sin() * 2.6, h, col);
+                sim.cue(Cue::NewCar { kind: CarKind::Hatch, at: (x + h.cos() * 2.6, z - h.sin() * 2.6), yaw: h, colour: col, role: CarRole::Plain });
                 sim.mount_nearest();
             }
             _ => {}

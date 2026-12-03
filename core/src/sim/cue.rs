@@ -69,9 +69,52 @@ pub(crate) enum Cue<'a> {
     // ---- the set
     /// One of the scene's props put down or taken up (`PropCue`).
     Prop(PropCue),
+    /// One of the scene's vehicles, by its id: parked, driven by a cut scene, burnt (`CarCue`).
+    Car(u32, CarCue),
+    /// A vehicle brought out at a point, facing a heading, in a colour. Replies its id
+    /// (`Reply::Id`).
+    NewCar { kind: CarKind, at: (f32, f32), yaw: f32, colour: u32, role: CarRole },
     /// The ground round a point is made now (somewhere across town he is about to be shown,
     /// or a vehicle put): its tiles, and what stands on them.
     Ground(f32, f32),
+}
+
+/// What a vehicle brought out is to the scene.
+pub(crate) enum CarRole {
+    /// The scene's own: not the town's to clear away, nor a clean one off the line; a trap
+    /// maybe with no horse in its shafts; the bus with its driver at the wheel, held for the
+    /// scene (nobody else gets in, and it goes only where a cut scene drives it).
+    Scene { unhitched: bool, bus: bool },
+    /// A motor for him to take, with some miles on it (a chase set up again).
+    Used,
+    /// Any motor, as the town's are.
+    Plain,
+}
+
+/// What is asked of one vehicle. A vehicle that has gone is asked nothing.
+pub(crate) enum CarCue {
+    /// It is the scene's now (one he brought, or left by the last scene): not the town's to
+    /// clear away.
+    Adopt,
+    /// It is the town's again.
+    Release,
+    /// It goes, unless somebody has got in and driven it off since (the bus, held, goes).
+    Clear,
+    /// Stood at a point facing a heading, brake on; he with it if he is aboard.
+    Park { x: f32, z: f32, h: f32 },
+    /// Put at a point as it stands, stopped; he with it if he is aboard.
+    Move { x: f32, z: f32 },
+    /// Where a cut scene's drive has it this frame: at a point, facing a heading, moving at
+    /// a velocity (its wheels turn with it) or stood with its brake on, hands off its
+    /// controls; he in his seat if he is aboard.
+    Drive { x: f32, z: f32, h: f32, v: (f32, f32), stood: bool },
+    /// How far its door stands open, 0 to 1.
+    Door(f32),
+    /// Set alight by the scene: a trap is done for (and charred later, `Charred`), a motor is
+    /// a wreck.
+    Burnt,
+    /// A trap the flames have had a while is charred.
+    Charred,
 }
 
 /// What is asked about the scene's props.
@@ -139,6 +182,17 @@ pub(crate) enum TownCue<'a> {
     Reopen(usize),
     /// The marks no car is left at the kerb on while the scene runs. None: any again.
     Kerbs(Vec<(f32, f32)>),
+    /// The kerb round a point is cleared for a vehicle to be put there: what stands at it
+    /// that nobody drives or owns goes.
+    Kerb(f32, f32),
+    /// These of the town's vehicles go (the traffic on a road kept clear).
+    CarsGone(&'a [u32]),
+    /// These of the town's people go (passers-by on a road kept clear, somebody stood on a
+    /// mark), or of the scene's own when it is done with them.
+    PeopleGone(&'a [u32]),
+    /// Hours have gone by: what was on fire has burnt out and been towed (not what he is in,
+    /// nor a scene's or a job's own).
+    Tow,
     /// The stray dogs go from the roads kept clear and from round these points: out of sight,
     /// or (`all`) at once.
     Strays { pts: &'a [(f32, f32)], r: f32, all: bool },
@@ -229,6 +283,8 @@ fn apply(s: &mut Sim, c: Cue) -> Reply {
         Cue::Fight(f) => fight(s, f),
         Cue::Driver(d) => return driver(s, d),
         Cue::Prop(p) => return prop(s, p),
+        Cue::Car(id, c) => car(s, id, c),
+        Cue::NewCar { kind, at, yaw, colour, role } => return Reply::Id(new_car(s, kind, at, yaw, colour, role)),
         Cue::Ground(x, z) => {
             s.world.ensure(x, z, 10_000);
             s.absorb_fresh_cells();
@@ -291,6 +347,95 @@ fn fight(s: &mut Sim, c: FightCue) {
     }
 }
 
+fn new_car(s: &mut Sim, kind: CarKind, at: (f32, f32), yaw: f32, colour: u32, role: CarRole) -> u32 {
+    let id = s.spawn_car(kind, at.0, at.1, yaw, colour);
+    if let Some(c) = s.cars.iter_mut().find(|c| c.id == id) {
+        match role {
+            CarRole::Scene { unhitched, bus } => {
+                c.pristine = false;
+                c.job = true;
+                c.unhitched = unhitched;
+                if bus {
+                    c.driver = Driver::Ai;
+                    c.held = true;
+                }
+            }
+            CarRole::Used => c.pristine = false,
+            CarRole::Plain => {}
+        }
+    }
+    id
+}
+
+fn car(s: &mut Sim, id: u32, c: CarCue) {
+    // (he goes with the vehicle he is in, parked or moved)
+    if let CarCue::Park { x, z, .. } | CarCue::Move { x, z } = c {
+        if s.player.car == Some(id) {
+            s.player.x = x;
+            s.player.z = z;
+        }
+    }
+    if let CarCue::Clear = c {
+        s.cars.retain(|c| c.id != id || !(c.driver == Driver::None || c.held));
+        return;
+    }
+    let Some(car) = s.cars.iter_mut().find(|q| q.id == id) else { return };
+    match c {
+        CarCue::Adopt => {
+            car.job = true;
+            car.pristine = false;
+        }
+        CarCue::Release => car.job = false,
+        CarCue::Clear => {}
+        CarCue::Park { x, z, h } => {
+            car.x = x;
+            car.z = z;
+            car.h = h;
+            car.vx = 0.0;
+            car.vz = 0.0;
+            car.hb = true;
+        }
+        CarCue::Move { x, z } => {
+            car.x = x;
+            car.z = z;
+            car.vx = 0.0;
+            car.vz = 0.0;
+        }
+        CarCue::Drive { x, z, h, v, stood } => {
+            car.x = x;
+            car.z = z;
+            car.h = h;
+            car.vx = v.0;
+            car.vz = v.1;
+            car.yaw_rate = 0.0;
+            car.steer = 0.0;
+            car.throttle = 0.0;
+            car.hb = stood;
+            let upper = car.upper;
+            if s.player.car == Some(id) {
+                s.player.x = x;
+                s.player.z = z;
+                s.player.y = footing::at(x, z, Asker::Wheel, Hint::on(upper.into())).y;
+            }
+        }
+        CarCue::Door(k) => car.door = k,
+        CarCue::Burnt => {
+            if car.kind == CarKind::Trap {
+                car.hp = 0.0;
+                car.pristine = false;
+            } else {
+                car.wreck = true;
+                car.hp = 0.0;
+            }
+        }
+        CarCue::Charred => {
+            if car.kind == CarKind::Trap {
+                car.wreck = true;
+            }
+        }
+    }
+}
+
 fn prop(s: &mut Sim, c: PropCue) -> Reply {
     match c {
         PropCue::Put { kind, at: (x, z), yaw } => {
@@ -330,6 +475,14 @@ fn town(s: &mut Sim, c: TownCue) {
         }
         TownCue::Kerbs(marks) => s.keep_marks_clear(marks),
         TownCue::Strays { pts, r, all } => s.strays_clear(pts, r, all),
+        TownCue::Kerb(x, z) => s.cars.retain(|c| !(c.driver == Driver::None && s.jobs.own_of(c.id) == 0 && !c.job && (c.x - x).abs() < 5.0 && (c.z - z).abs() < 5.0)),
+        TownCue::CarsGone(ids) => s.cars.retain(|c| !ids.contains(&c.id)),
+        TownCue::PeopleGone(ids) => s.humans.retain(|h| !ids.contains(&h.id)),
+        TownCue::Tow => {
+            let pc = s.player.car;
+            let towed: Vec<u32> = s.cars.iter().filter(|c| c.burn >= 0.0 && Some(c.id) != pc && !c.job && s.jobs.own_of(c.id) == 0).map(|c| c.id).collect();
+            s.cars.retain(|c| !towed.contains(&c.id));
+        }
     }
 }
 

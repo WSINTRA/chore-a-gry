@@ -8,7 +8,7 @@ use crate::footing::{self, Asker, Hint};
 use super::data::*;
 use super::places;
 use crate::jobs::{JobKind, Mode};
-use crate::sim::{gait_rate, CarKind, Cue, Driver, DriverCue, FightCue, Fx, HKind, HorseCue, Input, JobCue, PropCue, Sim, TownCue};
+use crate::sim::{gait_rate, CarCue, CarKind, CarRole, Cue, Driver, DriverCue, FightCue, Fx, HKind, HorseCue, Input, JobCue, PropCue, Sim, TownCue};
 use crate::math::lerp_angle;
 use crate::world::ground_y;
 use std::collections::{BTreeMap, BTreeSet};
@@ -779,18 +779,7 @@ impl Director {
             }
             Effect::Park(v, m, bearing) => {
                 if let (Some(vid), Some((x, z, _))) = (self.vehicle(v), self.mark(m)) {
-                    if let Some(c) = sim.cars.iter_mut().find(|c| c.id == vid) {
-                        c.x = x;
-                        c.z = z;
-                        c.h = wrap(PI - bearing.to_radians());
-                        c.vx = 0.0;
-                        c.vz = 0.0;
-                        c.hb = true;
-                    }
-                    if sim.player.car == Some(vid) {
-                        sim.player.x = x;
-                        sim.player.z = z;
-                    }
+                    sim.cue(Cue::Car(vid, CarCue::Park { x, z, h: wrap(PI - bearing.to_radians()) }));
                 }
             }
             Effect::Board(v) => {
@@ -831,17 +820,9 @@ impl Director {
             Effect::Label(w, on, secs) => self.labels.push(Label { word: w.clone(), on: on.clone(), t: *secs }),
             Effect::Burn(on, secs, low) => {
                 // BOXING HOOK: a trap burnt is a trap with a wheel off; a car is a wreck
+                // (a trap is charred when the fire is out: `burn`)
                 if let Some(vid) = self.vehicle(on).filter(|_| !*low) {
-                    if let Some(c) = sim.cars.iter_mut().find(|c| c.id == vid) {
-                        if c.kind == CarKind::Trap {
-                            // (charred when the fire is out: `burn`)
-                            c.hp = 0.0;
-                            c.pristine = false;
-                        } else {
-                            c.wreck = true;
-                            c.hp = 0.0;
-                        }
-                    }
+                    sim.cue(Cue::Car(vid, CarCue::Burnt));
                 }
                 if let Some(run) = self.run.as_mut() {
                     run.fires.retain(|f| &f.0 != on);
@@ -884,8 +865,8 @@ impl Director {
             f.2 -= dt;
             // a trap is charred once the flames have had it a while
             if f.1 < 140.0 {
-                if let Some(c) = self.vehicle(&f.0).and_then(|v| sim.cars.iter_mut().find(|c| c.id == v && c.kind == CarKind::Trap)) {
-                    c.wreck = true;
+                if let Some(v) = self.vehicle(&f.0) {
+                    sim.cue(Cue::Car(v, CarCue::Charred));
                 }
             }
             if f.2 > 0.0 {
@@ -1178,13 +1159,8 @@ impl Director {
         let (gx, gz) = if off > 0.0 { (x - dx / d * off, z - dz / d * off) } else { (x, z) };
         match sim.player_car() {
             Some(i) => {
-                let c = &mut sim.cars[i];
-                c.x = gx;
-                c.z = gz;
-                c.vx = 0.0;
-                c.vz = 0.0;
-                sim.player.x = gx;
-                sim.player.z = gz;
+                let id = sim.cars[i].id;
+                sim.cue(Cue::Car(id, CarCue::Move { x: gx, z: gz }));
             }
             None => teleport(sim, gx, gz, dx.atan2(dz)),
         }
