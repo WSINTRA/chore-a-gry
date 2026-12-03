@@ -12,6 +12,8 @@ use crate::math::{V3, v3};
 use crate::ragdoll::fall;
 use std::f32::consts::PI;
 
+/// A press remembered until he can act on it.
+pub(crate) mod buffer;
 /// A blow landing: the rules, and what follows from them.
 pub(crate) mod contact;
 /// The fight's numbers.
@@ -221,8 +223,10 @@ pub struct Fighter {
     pub(crate) mv_done: bool,
     /// How much slower this punch is than the book (tired, or a slow man).
     pub(crate) mv_slow: f32,
-    /// Asked for while the last was still on its way back.
+    /// Asked for while the last was still on its way back (with the rule `buffer` off).
     pub(crate) queue: Option<Move>,
+    /// The player's last press, kept until he can act on it (`buffer.rs`; the rule `buffer`).
+    pub(crate) buf: buffer::Buffer,
     /// Guard held tight.
     pub(crate) block: bool,
     /// 0 none, 1 slipping to his left, 2 to his right, 3 ducking; and how far into it.
@@ -323,6 +327,7 @@ impl Fighter {
             mv_done: false,
             mv_slow: 1.0,
             queue: None,
+            buf: buffer::Buffer::default(),
             block: false,
             slip: 0,
             slip_t: 0.0,

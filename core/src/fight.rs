@@ -6,7 +6,9 @@
 //! onlookers with a referee's count. `boxing.rs` has the fighter's state, the moves and the
 //! poses. Hooks in `sim.rs` are marked `BOXING HOOK`.
 use crate::footing::{self, Asker, Hint};
+use crate::boxing::buffer::Ask;
 use crate::boxing::contact::{land, Landed, Side};
+use crate::compare::{self, Rule};
 pub(crate) use crate::boxing::contact::Outcome;
 #[cfg(test)]
 use crate::boxing::contact::resolve;
@@ -221,6 +223,21 @@ impl Boxing {
         self.fire_was = fire;
         self.alt_was = alt;
         p
+    }
+
+    /// What he presses for while the picture is held on a blow (`Fists::input`): his fists'
+    /// keys as `box_input` reads them, kept for the first step after.
+    fn held_presses(&mut self, inp: &Input) {
+        let (fire, alt) = self.presses(inp.fire, inp.alt);
+        if !self.fists {
+            return;
+        }
+        if let Some(mv) = punch_asked(inp, fire, alt, self.lock || self.me.up) {
+            self.me.buf.press(Ask::Move(mv));
+        }
+        if let Some(kind) = slip_asked(inp, self.lock) {
+            self.me.buf.press(Ask::Slip(kind));
+        }
     }
 
     /// The harness's fighter has pressed for him: the keys count as let go.
@@ -694,10 +711,11 @@ impl Boxing {
 
     /// BOXING HOOK (`update_player`, on foot or not): what the keys ask of his hands. Returns
     /// true when the fire button is his fists' and not a gun's.
-    pub(crate) fn box_input(&mut self, sim: &mut Sim, inp: &Input, _dt: f32) -> bool {
+    pub(crate) fn box_input(&mut self, sim: &mut Sim, inp: &Input, dt: f32) -> bool {
         let fists = self.fists;
         let (fire, alt) = self.presses(inp.fire, inp.alt);
         if !self.on_foot(sim) {
+            self.me.buf.clear();
             return fists;
         }
         // The fight keys are only the fight's while his hands are up (squared up, just thrown a
@@ -716,22 +734,36 @@ impl Boxing {
             }
         }
         if !self.fists {
+            self.me.buf.clear();
             return false;
         }
         let me = &mut self.me;
         me.block = inp.jump && self.lock && me.mv.is_none() && me.stagger <= 0.0 && me.stumble <= 0.0 && me.broken <= 0.0;
-        let mut want = None;
-        if fire {
-            want = Some(if inp.sprint { Move::Hook } else { Move::Jab });
+        let want = punch_asked(inp, fire, alt, hands_up);
+        if compare::on(Rule::Buffer) {
+            // a press is remembered (`boxing/buffer.rs`): the last of this step's is what he
+            // wants, and it is done on the first step he is free (this one, if he is)
+            if let Some(mv) = want {
+                me.buf.press(Ask::Move(mv));
+            }
+            if let Some(kind) = slip_asked(inp, self.lock) {
+                me.buf.press(Ask::Slip(kind));
+            }
+            let free = me.free();
+            match me.buf.take(free, dt) {
+                Some(Ask::Slip(kind)) => {
+                    me.evade(kind);
+                }
+                Some(Ask::Move(mv)) => {
+                    if me.throw(mv) {
+                        self.punch_begun(sim, mv);
+                    }
+                }
+                None => {}
+            }
+            return true;
         }
-        if alt {
-            want = Some(if inp.sprint { Move::Body } else { Move::Cross });
-        }
-        if inp.shove && hands_up {
-            want = Some(Move::Shove);
-        }
-        if inp.slip && self.lock {
-            let kind = if inp.strafe < -0.5 { 1 } else if inp.strafe > 0.5 { 2 } else { 3 };
+        if let Some(kind) = slip_asked(inp, self.lock) {
             me.evade(kind);
         }
         if let Some(mv) = want {
@@ -741,16 +773,22 @@ impl Boxing {
                     me.queue = Some(mv);
                 }
             } else {
-                self.up_t = 2.2;
-                // a step in behind the punch
-                if mv != Move::Shove {
-                    let h = sim.player.heading;
-                    sim.player.kx += h.sin() * 1.3;
-                    sim.player.kz += h.cos() * 1.3;
-                }
+                self.punch_begun(sim, mv);
             }
         }
         true
+    }
+
+    /// He has started a punch or a shove at a press: his hands stay up after it, and he
+    /// steps in behind a punch.
+    fn punch_begun(&mut self, sim: &mut Sim, mv: Move) {
+        self.up_t = 2.2;
+        // a step in behind the punch
+        if mv != Move::Shove {
+            let h = sim.player.heading;
+            sim.player.kx += h.sin() * 1.3;
+            sim.player.kz += h.cos() * 1.3;
+        }
     }
 
     /// The man to square up to: the nearest who is after him, else the nearest in front.
@@ -794,6 +832,7 @@ impl Boxing {
         f.daze = 0.5;
         f.mv = None;
         f.queue = None;
+        f.buf.clear();
         f.token = false;
         f.block = false;
         f.stagger = 0.0;
@@ -843,6 +882,7 @@ impl Boxing {
         b.me.daze = 0.45;
         b.me.mv = None;
         b.me.queue = None;
+        b.me.buf.clear();
         b.me.block = false;
         b.me.stagger = 0.0;
         b.me.stumble = 0.0;
@@ -2086,6 +2126,29 @@ if let (Some(mv), true) = (coming, f.free()) {
 }
 }
 
+/// The punch or shove the keys ask for this step (`fire`, `alt`: pressed this step, not held):
+/// the lead hand, the rear, with the run key the hook and the body shot; the shove only while
+/// his hands are up.
+fn punch_asked(inp: &Input, fire: bool, alt: bool, hands_up: bool) -> Option<Move> {
+    let mut want = None;
+    if fire {
+        want = Some(if inp.sprint { Move::Hook } else { Move::Jab });
+    }
+    if alt {
+        want = Some(if inp.sprint { Move::Body } else { Move::Cross });
+    }
+    if inp.shove && hands_up {
+        want = Some(Move::Shove);
+    }
+    want
+}
+
+/// The slip the keys ask for this step, squared up (`lock`): to the side he is moving, else a
+/// duck (`Fighter::evade`'s kinds).
+fn slip_asked(inp: &Input, lock: bool) -> Option<u8> {
+    (inp.slip && lock).then(|| if inp.strafe < -0.5 { 1 } else if inp.strafe > 0.5 { 2 } else { 3 })
+}
+
 fn e_half(e: u32) -> f32 {
     crate::roads::net().edges[e as usize].class.half()
 }
@@ -2339,6 +2402,15 @@ impl crate::feature::Feature for Fists {
             return;
         }
         with(cx.sim, |b, s| b.box_command(s, args));
+    }
+
+    /// While the picture is held on a blow the world is not stepped and his keys would go
+    /// unread: a press made then is kept (`boxing/buffer.rs`; its clock does not run while no
+    /// step is taken) and is done when the picture lets go.
+    fn input(&mut self, cx: &mut crate::feature::Cx, inp: &mut Input) {
+        if of(&*cx.sim).hitstop > 0.0 && compare::on(Rule::Buffer) {
+            mine(cx.sim).held_presses(inp);
+        }
     }
 
     fn snapshot_keys(&self) -> &'static [&'static str] {

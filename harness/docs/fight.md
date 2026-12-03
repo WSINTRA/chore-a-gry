@@ -13,6 +13,15 @@
 | `box foe near [s] [d]` / `box foe block [s]` / `box foe up [s]` | (for looking at the moves) the man he is squared up to stood a step in front of him, facing him, throwing nothing and reading nothing for `s` seconds (his feet are his own: he comes to his own distance); with a distance `d`, stood `d` metres off (middle to middle) and held there for the `s` seconds, turning to face him and no more / holding his guard up for `s` seconds / getting up off the floor in `s` seconds |
 | `box ped [look]` | a passer-by (`ped`'s looks) a step in front of him, facing him, and him squared up to them: somebody who was never in it, to be hit |
 
+## Rules
+
+Rules of the fight that can be turned off to compare (`rule <name> 0`, the page's `?<name>=0`, the
+dev menu; `harness/docs/blend.md`), each a task of `harness/tasks/fight.md`:
+
+| Rule | On (the default) | Off |
+| --- | --- | --- |
+| `buffer` (F3) | a punch, a shove or a slip pressed while he cannot act on it (a punch on its way out or back, a slip, a stagger, a stumble, the moment after a miss) is kept 8 frames (`boxing/tune.rs`, `buffer`) and done on the first step he is free; a later press takes its place; a press made while the picture is held on a blow is kept through the hold (`core/src/boxing/buffer.rs`) | only a punch pressed after the last one's moment follows on, however long before the hand is back; a press in a slip, a stagger or a hold is lost |
+
 ## Snapshot fields
 
 Fists (`Boxing::boxing_snapshot`, `core/src/fight.rs`): `fists` (no gun drawn), `box_lock` (squared up),

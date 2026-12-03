@@ -131,7 +131,22 @@ the knot):
   `impl Sim` method was added. Must not change: any number, any outcome, the order of draws from
   `rngs.fight` (the goldens say). No rule (a move of code). Size 4.
 
-- [ ] **F3 A press is remembered.** Today a punch pressed during the wind-up of the last one,
+- [x] **F3 A press is remembered.** Done 2026-12-03. `boxing/buffer.rs` (`Buffer`, `Ask`,
+  `press`, `take`), `Fighter::buf`, `Tune::buffer` (8 frames); `box_input` presses and takes with
+  the rule `buffer` on (the old queue, untouched, with it off); `Fists::input` hears his keys
+  while the picture is held on a blow, where the world is not stepped and they went unread.
+  Measured against `fight.json`: `spar-follow` "jab after a slip" thrown 0 -> 1, `latency_s`
+  0.017; "cross after a jab" thrown as before, the cross in flight two frames after the jab's
+  last (the frame between is the one the hand comes back in: he is free from the next, as with
+  the old queue; 0.033 by the measure, both); every other movement the same (87 / 92 / 93 / 93 /
+  85 / 77); in `spar-follow` the pose checks of joint limits fell (`limit_frames_pct` 4 -> 8.1):
+  there is one more jab in it, drawn as a jab is. `boxing` 15/15, `fair-fight` 11/11 (`won` 15.8 s
+  after `round`, as the baseline), `fight-feel` 17/17, `smoke` 8/8. No golden moved. To know:
+  the buffer is stricter than the queue it replaces in one case, as this task's own test
+  asks: a follow-up pressed more than 8 frames before the hand is back (the queue kept any
+  press after the punch's moment, up to 13 frames for a jab) is now let go; and a follow-up now
+  gets the step in behind it and holds his hands up, as a punch pressed when free always did
+  (the queue's did not). As it was written: Today a punch pressed during the wind-up of the last one,
   during a slip, a stagger, a stumble or the 0.22 s after a miss is lost; only a press after the
   last punch's moment is queued (`box_input`: `me.mv_t > m.spec().hit`). `boxing/buffer.rs`:
   `struct Buffer { want: Option<(Ask, f32)> }` on `Fighter` (`Ask`: a move or a slip's kind),

@@ -31,6 +31,8 @@ pub(crate) struct Tune {
     /// What the player's blow on a man sounds and looks like, and a man's on the player.
     pub(crate) his: Blow,
     pub(crate) theirs: Blow,
+    /// How long a press he cannot act on yet is kept, seconds (`buffer.rs`): 8 frames.
+    pub(crate) buffer: f32,
 }
 
 /// The rules of one punch arriving on a man in reach (`contact::resolve`).
@@ -197,4 +199,5 @@ pub(crate) static TUNE: Tune = Tune {
         oof_vol: (0.5, 3.0, 1.0),
         shake: (0.15, 0.8),
     },
+    buffer: 8.0 / 60.0,
 };

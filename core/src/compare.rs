@@ -22,10 +22,14 @@ pub(crate) enum Rule {
     /// The player's cob canters faster and for longer, and gets his wind back sooner
     /// (`sim/cars.rs`, `WIND`); the HUD's breath bar is the horse's while he drives one.
     Wind,
+    /// A press he cannot act on yet is kept a few frames and done when he is free
+    /// (`boxing/buffer.rs`); off, only a punch asked for while the last hand is coming back
+    /// follows on.
+    Buffer,
 }
 
 /// Each by the name the command, the page and the snapshot use.
-const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind)];
+const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer)];
 
 thread_local! {
     /// A bit for each that is off.
