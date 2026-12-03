@@ -628,13 +628,19 @@ impl Sim {
         // a story's chase starts close by, behind him; otherwise they come from further off
         let forced = self.gang.forced.is_some();
         let (near0, far0) = if forced { (30.0, 120.0) } else { (70.0, 200.0) };
-        n.nodes_near(px, pz, far0, |k| {
+        // (and from further off too where the junctions are far apart and none is that close:
+        // `beyond`, used only if `cand` comes up empty)
+        let mut beyond: Vec<u32> = vec![];
+        n.nodes_near(px, pz, 200.0, |k| {
             let nd = &n.nodes[k as usize];
             let d = (nd.x - px).hypot(nd.z - pz);
-            if (near0..=far0).contains(&d) && neighbors(k as i32, 0).1 > 0 && nd.out.iter().any(|o| n.edges[o.0 as usize].class.traffic()) {
-                cand.push(k);
+            if (near0..=200.0).contains(&d) && neighbors(k as i32, 0).1 > 0 && nd.out.iter().any(|o| n.edges[o.0 as usize].class.traffic()) {
+                if d <= far0 { &mut cand } else { &mut beyond }.push(k);
             }
         });
+        if cand.is_empty() {
+            cand = beyond;
+        }
         let mut pick = None;
         if forced {
             pick = self.gang_chase_start(&cand);
@@ -1193,5 +1199,43 @@ mod tests {
         // called off, they are ordinary traffic again
         s.gang_call_off();
         assert!(s.gang_cars().is_empty());
+    }
+
+    #[test]
+    fn a_chase_comes_where_no_junction_is_close_by() {
+        let mut s = Sim::new(9);
+        // sat in a car in the middle of Howe Bank, where no junction is 30 to 120 m off
+        s.gang_command(&["goto", "howe"]);
+        run(&mut s, 2.0);
+        let (px, pz, h) = (s.player.x, s.player.z, s.player.heading);
+        s.spawn_car(CarKind::Sedan, px + h.sin() * 5.0, pz + h.cos() * 5.0, h + 1.2, 0);
+        s.mount_nearest();
+        run(&mut s, 1.0);
+        assert!(s.player.car.is_some());
+        let (px, pz) = (s.player.x, s.player.z);
+        let n = crate::roads::net();
+        let mut close = 0;
+        n.nodes_near(px, pz, 120.0, |k| {
+            let d = (n.nodes[k as usize].x - px).hypot(n.nodes[k as usize].z - pz);
+            close += ((30.0..=120.0).contains(&d)) as u32;
+        });
+        assert_eq!(close, 0, "(a junction has come within 30 to 120 m: sit him somewhere else)");
+        s.gang_chase(2);
+        let mut most = 0;
+        let mut nearest = f32::MAX;
+        for _ in 0..(30 * 70) {
+            s.step(&Input::default(), 1.0 / 30.0);
+            let cars = s.gang_cars();
+            most = most.max(cars.len());
+            for i in cars {
+                nearest = nearest.min((s.cars[i].x - s.player.x).hypot(s.cars[i].z - s.player.z));
+            }
+            if s.player.car.is_none() {
+                break;
+            }
+        }
+        assert!(most >= 2, "two of his motors came: {most}");
+        assert!(nearest < 25.0, "and got up with him: the nearest was {nearest} m off");
+        assert!(s.player.car.is_none(), "and the lads had him out of the seat");
     }
 }
