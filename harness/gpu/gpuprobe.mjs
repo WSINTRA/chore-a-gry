@@ -75,6 +75,8 @@ const SPOTS = {
   // (`key w down` holds a key: the bike rides on through the windows, Garth Road southbound)
   'garth-road-moto': { what: 'On the scrambler flat out down Garth Road, 12:00 (moving: new tiles stream in)', steps: 'time 12; tp -695 25 3.1416; moto ride 0; wait 0.5; cartp lane -80 -150 0; wait 0.3; key w down; wait 2' },
   'police-chase': { what: 'In a car on the High Street at 15:00, wanted (3 stars), police closing in', steps: 'time 15; street high street; wait 4; spawn sports; wait 0.5; mount; wait 1.5; heat 3 60; wait 8' },
+  'moor-road': { what: 'Viaduct Road on the moor side of the viaduct, 13:00, looking west past the milestone to the bield', steps: 'time 13; tp -1425 -1047 -1.55; wait 6' },
+  'moor-lane': { what: 'Raven Gill Lane half way down to the camp, 13:00, looking on past the fold to the barn', steps: 'time 13; tp -2150 -1385 -1.9; wait 6' },
   'cut-scene': { what: 'Scene 01 "Out" from its start: the prison gate cut scene', steps: 'story reset; story start 01-out; wait 6' },
 }
 

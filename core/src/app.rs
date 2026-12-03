@@ -78,7 +78,7 @@ pub struct App {
 /// front of it).
 pub(crate) fn place_at(x: f32, z: f32) -> Option<&'static str> {
     let lay = &crate::roads::net().layout;
-    lay.places.iter().map(|l| (l, (l.x - x).hypot(l.z - z))).filter(|q| q.1 < 60.0f32.max(q.0.half + 28.0)).min_by(|a, b| a.1.total_cmp(&b.1)).map(|q| q.0.name.as_str())
+    lay.places.iter().filter(|l| l.kind != crate::town::WAYSIDE).map(|l| (l, (l.x - x).hypot(l.z - z))).filter(|q| q.1 < 60.0f32.max(q.0.half + 28.0)).min_by(|a, b| a.1.total_cmp(&b.1)).map(|q| q.0.name.as_str())
 }
 
 /// Every field the shell's snapshot can carry (`App::snapshot_json` and the `*_snapshot`

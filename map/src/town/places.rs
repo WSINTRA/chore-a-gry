@@ -58,6 +58,7 @@ mod supermarket;
 mod trig;
 mod viaduct;
 mod warehouse;
+pub mod wayside;
 
 /// Every kind of named place, a line each; what each is and how it is built is in its own file
 /// (`PlaceKind`). A new kind of place is a new file here and a line in this table.
@@ -120,6 +121,7 @@ pub(in crate::town) const KINDS: &[&PlaceKind] = &[
     &clocks::KIND,
     &newbuild::KIND,
     &spire::KIND,
+    &wayside::KIND,
 ];
 
 /// A frame at a point of another frame, facing the same way.

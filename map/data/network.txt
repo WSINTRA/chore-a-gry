@@ -280,6 +280,20 @@ place docks "Mallone's Warehouse" 196,-1014
 place place "The Staithe" 205,-985
 place hide "The Camp, Raven Gill" -2556,-1566
 place gate "The Moor Lane" -1858,-1256
+# by the way over the moor to the camp (`town/places/wayside.rs`: a word of each name says what
+# is built): from the viaduct's north end along Viaduct Road, up Raven Howe Road, down the lane
+place wayside "Viaduct End Seat" -1375,-1024
+place wayside "Moor Milestone" -1450,-1058.5
+place wayside "Hagg Side Bield" -1520,-1076
+place wayside "Hagg Beck Trough" -1640,-1056
+place wayside "Howe Bank Snow Poles" -1760,-1158
+place wayside "Raven Howe Stone" -1826,-1222
+place wayside "Lane Head Snow Poles" -1901,-1266
+place wayside "Howe Moss Peat Stacks" -2010,-1338
+place wayside "Raven Gill Cairn" -2055,-1337
+place wayside "Howe Moor Butts" -2111,-1419
+place wayside "Gill Fold" -2217,-1389
+place wayside "Raven Gill Barn" -2274,-1457
 place phonebox "The Phone Box, Kiln Garth" -667,-645
 # safe houses on the Garth (beat 11): the front doors of houses, moved onto the nearest one
 place door "Maureen's door" -96,-75

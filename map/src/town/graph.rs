@@ -457,8 +457,9 @@ pub fn map_json() -> String {
         o.push(']');
     };
     let mut o = String::from("{\"lm\":[");
-    // (not the soft clocks: they are for finding, `clocks.rs`)
-    for (k, p) in n.layout.places.iter().filter(|p| p.kind != crate::town::softclocks::KIND).enumerate() {
+    // (not the soft clocks: they are for finding, `clocks.rs`; nor what stands by the way,
+    // `places/wayside.rs`: scenery)
+    for (k, p) in n.layout.places.iter().filter(|p| p.kind != crate::town::softclocks::KIND && p.kind != crate::town::WAYSIDE).enumerate() {
         let _ = write!(o, "{}[{:.0},{:.0},\"{}\",\"{}\"]", if k == 0 { "" } else { "," }, p.x, p.z, esc(&p.kind), esc(&p.name));
     }
     o.push_str("],\"roads\":[],\"net\":[");

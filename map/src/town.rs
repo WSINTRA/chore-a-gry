@@ -69,6 +69,7 @@ mod places;
 mod plant;
 pub use plant::{dumper_spots, DumperSpot};
 pub use places::market_stall;
+pub use places::wayside::NAME as WAYSIDE;
 mod pubs;
 /// The beer garden's plan (`garden.rs` reads it).
 pub use pubs::{has_screen, BENCH_OFF, GARDEN, SCREEN, SCREENS, SCREEN_H, SCREEN_W, TABLES, TABLE_HALF};

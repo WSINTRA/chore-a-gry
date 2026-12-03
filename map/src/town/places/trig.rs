@@ -55,7 +55,7 @@ fn trig(g: &mut Gen, cx: f32, cz: f32) {
 
 /// A walkers' cairn at (`kx`, `kz`), in the lifted frame: stones of every size heaped in
 /// rough rings, each ring narrower, to about one metre sixty, and the topmost on end.
-fn cairn(g: &mut Gen, kx: f32, kz: f32) {
+pub(super) fn cairn(g: &mut Gen, kx: f32, kz: f32) {
     let r = |k: usize, salt: u32| {
         (hash(k as i32, (kx * 10.0) as i32 ^ (kz * 10.0) as i32, salt) & 0xffff) as f32 / 65535.0
     };
