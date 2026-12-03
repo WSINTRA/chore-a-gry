@@ -590,6 +590,28 @@ pub(crate) fn name_key(name: &str) -> i32 {
     hash(h as i32, 0, 0x0e06_e5a4) as i32
 }
 
+/// The streets of a district, laid out by its pattern with the district's own numbers or the
+/// pattern's.
+fn district_streets(ctx: &mut Ctx, d: &District) {
+    let deg = |k: &str, def: f32| d.param(k).unwrap_or(def).to_radians();
+    let auto_angle = (hash(d.seed as i32, 0, 4) % 90) as f32 - 45.0;
+    match d.pattern {
+        Pattern::Terraces => patterns::grid(ctx, d, GridOpt { angle: deg("angle", auto_angle), row: d.param("row").unwrap_or(47.0), block: d.param("block").unwrap_or(104.0 + (hash(d.seed as i32, 1, 4) % 40) as f32), alleys: true, long: Class::Terrace, cross: Class::Terrace, margin: d.param("margin").unwrap_or(30.0), reach: 62.0, theme: Theme::Victorian }),
+        Pattern::Centre => patterns::grid(ctx, d, GridOpt { angle: deg("angle", auto_angle), row: d.param("row").unwrap_or(78.0), block: d.param("block").unwrap_or(112.0), alleys: false, long: Class::Street, cross: Class::Street, margin: d.param("margin").unwrap_or(34.0), reach: 66.0, theme: Theme::Victorian }),
+        Pattern::Works => patterns::grid(ctx, d, GridOpt { angle: deg("angle", auto_angle), row: d.param("row").unwrap_or(124.0), block: d.param("block").unwrap_or(176.0), alleys: false, long: Class::Street, cross: Class::Street, margin: d.param("margin").unwrap_or(44.0), reach: 80.0, theme: Theme::Works }),
+        Pattern::Front => patterns::grid(ctx, d, GridOpt { angle: deg("angle", 90.0), row: d.param("row").unwrap_or(500.0), block: d.param("block").unwrap_or(96.0), alleys: false, long: Class::Street, cross: Class::Street, margin: d.param("margin").unwrap_or(11.0), reach: 50.0, theme: Theme::Victorian }),
+        Pattern::Avenues => patterns::grid(ctx, d, GridOpt { angle: deg("angle", auto_angle), row: d.param("row").unwrap_or(74.0), block: d.param("block").unwrap_or(400.0), alleys: false, long: Class::Estate, cross: Class::Estate, margin: d.param("margin").unwrap_or(34.0), reach: 62.0, theme: Theme::Council }),
+        Pattern::Estate => {
+            let per = *cumlen(&d.poly).last().unwrap() + dist(d.poly[0], d.poly[d.poly.len() - 1]);
+            patterns::rings(ctx, d, RingOpt { first: d.param("first").unwrap_or(52.0), spacing: d.param("spacing").unwrap_or(60.0), class: Class::Estate, theme: Theme::Council, max: d.param("rings").unwrap_or(5.0) as usize, gates: d.param("gates").unwrap_or((per / 330.0).round().clamp(2.0, 6.0)) as usize, edge: 26.0, infill: d.param("infill").unwrap_or(50.0) })
+        }
+        Pattern::Towers => patterns::rings(ctx, d, RingOpt { first: d.param("first").unwrap_or(48.0), spacing: 140.0, class: Class::Estate, theme: Theme::Council, max: 1, gates: 2, edge: 20.0, infill: 0.0 }),
+        // a village is its authored lanes and the cottages along them
+        Pattern::Village => {}
+        Pattern::Closes => patterns::closes(ctx, d, Theme::Private),
+    }
+}
+
 pub fn build(text: &str) -> Result<Net, String> {
     let mut ctx = Ctx::new();
     let Parsed { mut layout, roads, tags } = parse(text, &mut ctx)?;
@@ -704,23 +726,7 @@ pub fn build(text: &str) -> Result<Net, String> {
         ctx.keep_out.push((sea, b));
     }
     for d in &layout.districts {
-        let deg = |k: &str, def: f32| d.param(k).unwrap_or(def).to_radians();
-        let auto_angle = (hash(d.seed as i32, 0, 4) % 90) as f32 - 45.0;
-        match d.pattern {
-            Pattern::Terraces => patterns::grid(&mut ctx, d, GridOpt { angle: deg("angle", auto_angle), row: d.param("row").unwrap_or(47.0), block: d.param("block").unwrap_or(104.0 + (hash(d.seed as i32, 1, 4) % 40) as f32), alleys: true, long: Class::Terrace, cross: Class::Terrace, margin: d.param("margin").unwrap_or(30.0), reach: 62.0, theme: Theme::Victorian }),
-            Pattern::Centre => patterns::grid(&mut ctx, d, GridOpt { angle: deg("angle", auto_angle), row: d.param("row").unwrap_or(78.0), block: d.param("block").unwrap_or(112.0), alleys: false, long: Class::Street, cross: Class::Street, margin: d.param("margin").unwrap_or(34.0), reach: 66.0, theme: Theme::Victorian }),
-            Pattern::Works => patterns::grid(&mut ctx, d, GridOpt { angle: deg("angle", auto_angle), row: d.param("row").unwrap_or(124.0), block: d.param("block").unwrap_or(176.0), alleys: false, long: Class::Street, cross: Class::Street, margin: d.param("margin").unwrap_or(44.0), reach: 80.0, theme: Theme::Works }),
-            Pattern::Front => patterns::grid(&mut ctx, d, GridOpt { angle: deg("angle", 90.0), row: d.param("row").unwrap_or(500.0), block: d.param("block").unwrap_or(96.0), alleys: false, long: Class::Street, cross: Class::Street, margin: d.param("margin").unwrap_or(11.0), reach: 50.0, theme: Theme::Victorian }),
-            Pattern::Avenues => patterns::grid(&mut ctx, d, GridOpt { angle: deg("angle", auto_angle), row: d.param("row").unwrap_or(74.0), block: d.param("block").unwrap_or(400.0), alleys: false, long: Class::Estate, cross: Class::Estate, margin: d.param("margin").unwrap_or(34.0), reach: 62.0, theme: Theme::Council }),
-            Pattern::Estate => {
-                let per = *cumlen(&d.poly).last().unwrap() + dist(d.poly[0], d.poly[d.poly.len() - 1]);
-                patterns::rings(&mut ctx, d, RingOpt { first: d.param("first").unwrap_or(52.0), spacing: d.param("spacing").unwrap_or(60.0), class: Class::Estate, theme: Theme::Council, max: d.param("rings").unwrap_or(5.0) as usize, gates: d.param("gates").unwrap_or((per / 330.0).round().clamp(2.0, 6.0)) as usize, edge: 26.0, infill: d.param("infill").unwrap_or(50.0) })
-            }
-            Pattern::Towers => patterns::rings(&mut ctx, d, RingOpt { first: d.param("first").unwrap_or(48.0), spacing: 140.0, class: Class::Estate, theme: Theme::Council, max: 1, gates: 2, edge: 20.0, infill: 0.0 }),
-            // a village is its authored lanes and the cottages along them
-            Pattern::Village => {}
-            Pattern::Closes => patterns::closes(&mut ctx, d, Theme::Private),
-        }
+        district_streets(&mut ctx, d);
     }
     lanes(&mut ctx, &layout);
     stand_farms_back(&ctx, &mut layout);
