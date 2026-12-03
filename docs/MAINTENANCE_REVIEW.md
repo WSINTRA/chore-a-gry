@@ -1319,24 +1319,47 @@ parallel with the other ∥ tasks of its batch (separate files).
       it is a `Feature` (fight, gang, garden, jobs, stealth and strays name it, and it
       names `Sim`). The ride's test of the drive over the moor is beside the ride
       (`ride_on/moor_ride_tests.rs`): no test in `sim/` names a feature. Moves of code.
+  - **Proof that nothing in play changed** (2026-12-03, the Studio, on `27c952bd` against
+    `ea1aaf22`, where these slices began): the full tests after every commit (map 164,
+    core 437), no told, tile or texture golden in any diff. The step: `step_bench` three
+    times each, turn about, 520.1 us before and 521.4 us after (+0.3%), the checksum the
+    same (-53447.119). The animq, all 46 movements: every measured number the same as the
+    retaken reference (23,164 compared; the three that differ are one check's limit and
+    its words, `guard-punch` "no slower than the build before", which is worked out from
+    whichever reference it is run against); do no harm: all pass. Scenarios on the built
+    client: `smoke gang ride-along scramblers moto-mount moto-ride trap mount-trap
+    traffic-traps farm-vehicles eggs boxing fair-fight stealth job-scrap job-labour
+    townsfolk people-places ride-on humps` and all 21 `story-*` pass; `warehouse` fails
+    one check, `fps > 50` (41 and 47 in two runs), and fails the same check on a client
+    built from `ea1aaf22` (47): a frame-rate limit of that scenario on that machine, not
+    of this work.
+  - **Looked at and left** (M33's small candidates): `finds` is one number two features
+    share (the clocks and the mushroom) and the save keeps: it has no better home than the
+    world. `acting` is what the story's cues write and the renderer reads, the simulation's
+    to carry. `closings` is read by the traffic itself (`sim/graph.rs`), so it is the
+    simulation's, and `signals.rs` is its one writer.
   - **What is left**, in order:
-    2. (c2-c4) `humans` (27 files), `cars` (39), `player` (59): the reads by question and
-       the handles by id of the design above; `Cued` narrowed from "all of `Sim`" to that
-       set as each lands. **Needs the author's word first** (below).
-    3. (c5) `cam` (37) and `world` (35).
-    4. The eleven typed fields, one at a time, smallest first (`record`, `gesture`'s
-       `acting`, `prej`, `gang`, `stealth`, `strays`, `crowd`, `boxing`, `jobs`,
-       `animals`): each becomes a system with state of its own once (c) gives it a way to
-       reach the world that is not `&mut Sim`. Each takes its module out of the knot.
-    5. `sim/carry.rs` and `sim/moves.rs`: their `Feature` impls (the harness's handles)
-       out of `sim/`, so that `sim` ↛ `feature`.
-  - **For the author to decide**: (1) whether a feature's handle on its own people and
-    vehicles (the lads, the gang's motors, the guards, the job's van) is by id through
-    verbs (`walk to`, `drive to`, as `CastCue`/`CarCue`), which is a large rewrite of
-    `scramblers.rs`, `gang.rs`, `stealth.rs` and `jobs/run.rs` and changes nothing in
-    play, or whether those four keep `&mut Human`/`&mut Car` on what they brought out and
-    only the reads of *other* things go through questions (about a third of the work);
-    (2) whether `bus` folded into `sim/` is right, or it should be a system of its own.
+    1. **A feature's cue.** `sim/cue.rs` still calls the fight's, the gang's, the jobs', the
+       animals' and the strays' methods by name to do what a scene asks (about twenty
+       calls). One more thing handed, as the driver is (`Systems::driver`): the cue goes to
+       whoever was listed for it. This is what lets the rest of the typed fields go.
+    2. The typed fields, each as `record` and `prejudice` went (state in `Parts`, read with
+       `of`, methods of its own type handed the simulation): `strays` (also needs
+       `on_carriageway` moved to the roads' side, and "who else stands here" asked of a
+       list, for `sim/cars.rs` and `sim/pops.rs`), `stealth`, `gang`, `crowd` with `garden`,
+       `fight`/`boxing`, `jobs`, `animals`. `feature` leaves the knot with the last of them.
+    3. (c2-c4 for the features) `humans`, `cars`, `player` private: the features' reads of
+       what is not theirs by `Known` (two files do now), their changes by verbs. `fight.rs`
+       alone reads `humans` at 94 places by index, and the tests set fields: this is the
+       long one, a feature a slice.
+    4. (c5) `cam` and `world`.
+    `Parts` can go for a feature when nothing is told to it or asked of it in the middle of
+    a step (then the feature holds its state, as `eggs.rs` does); for `record` and
+    `prejudice` that is not so, and it stays.
+  - **For the author to decide**: (1) step 1 above: one `Systems` entry for features' cues,
+    or the cues told as events (an event has no answer, and some cues answer); (2) whether
+    `bus` folded into `sim/` is right, or it should be a system of its own; (3) `ride-along`
+    scores 93 in the retaken reference where M34/MR13 wrote 80: not looked into here.
 
 **Recommended first batch** (all ∥, separate files, about two days):
 
