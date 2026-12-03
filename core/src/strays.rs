@@ -399,7 +399,7 @@ fn in_keep(sim: &Sim, x: f32, z: f32, m: f32) -> bool {
 /// of it, nothing coming within thirty-five, and nothing stood in the way itself?
 fn road_clear(sim: &Sim, a: (f32, f32), b: (f32, f32)) -> bool {
     let m = ((a.0 + b.0) * 0.5, (a.1 + b.1) * 0.5);
-    no_car_between(sim, a, b) && !sim.cars.iter().any(|c| {
+    no_car_between(sim, a, b) && !sim.cars().iter().any(|c| {
         // (one stood still, waiting for them or at a junction, is no danger: they go round it)
         if c.asleep || c.speed() < 0.5 {
             return false;
@@ -412,7 +412,7 @@ fn road_clear(sim: &Sim, a: (f32, f32), b: (f32, f32)) -> bool {
 
 /// Is a vehicle standing or going over this point (with a little room round it)?
 fn car_at(sim: &Sim, x: f32, z: f32) -> bool {
-    sim.cars.iter().any(|c| {
+    sim.cars().iter().any(|c| {
         if (c.x - x).abs() > 7.0 || (c.z - z).abs() > 7.0 {
             return false;
         }
@@ -546,7 +546,7 @@ fn next_leg(sim: &Sim, d: &mut Stray, home: (f32, f32), rng: &mut Rng) {
 /// Where a dog runs to when he runs at it: along its own side of the street, away from him.
 fn scatter_to(sim: &Sim, d: &Stray, rng: &mut Rng) -> (f32, f32) {
     let n = roads::net();
-    let (px, pz) = (sim.player.x, sim.player.z);
+    let (px, pz) = (sim.him().x, sim.him().z);
     let Some(w) = way_at(d.x, d.z) else {
         let (dx, dz) = (d.x - px, d.z - pz);
         let l = dx.hypot(dz).max(0.1);
@@ -565,7 +565,7 @@ fn scatter_to(sim: &Sim, d: &Stray, rng: &mut Rng) -> (f32, f32) {
 /// A step away from him that keeps to the pavement or the alley: straight away if that is
 /// public ground, else along the street whichever way is further from him.
 fn back_off(sim: &Sim, d: &Stray) -> (f32, f32) {
-    let (px, pz) = (sim.player.x, sim.player.z);
+    let (px, pz) = (sim.him().x, sim.him().z);
     let (dx, dz) = (d.x - px, d.z - pz);
     let l = dx.hypot(dz).max(0.1);
     let ok = |x: f32, z: f32| !on_carriageway(x, z) && !sim.world.blocked(x, z, 0.25);
@@ -584,7 +584,7 @@ fn back_off(sim: &Sim, d: &Stray) -> (f32, f32) {
 
 /// Where a dog runs alongside a trap: on its own side of the street, abreast of the horse.
 fn beside_trap(sim: &Sim, d: &Stray, k: usize) -> Option<(f32, f32, f32)> {
-    let c = sim.cars.iter().find(|c| c.id == d.chase && c.is_trap())?;
+    let c = sim.cars().iter().find(|c| c.id == d.chase && c.is_trap())?;
     let n = roads::net();
     let w = way_at(d.x, d.z)?;
     let ed = &n.edges[w.e as usize];
@@ -656,7 +656,7 @@ fn idle(d: &mut Stray, rng: &mut Rng, lie: bool) {
 }
 
 fn pack_step(sim: &Sim, pack: &mut Pack, rng: &mut Rng, pv: (f32, f32), barks: &mut Vec<(f32, f32, u8)>, dt: f32) {
-    let (px, pz) = (sim.player.x, sim.player.z);
+    let (px, pz) = (sim.him().x, sim.him().z);
     let lx = pack.dogs[0].x;
     let lz = pack.dogs[0].z;
     if (lx - px).hypot(lz - pz) > COME_ON + 10.0 {
@@ -665,7 +665,7 @@ fn pack_step(sim: &Sim, pack: &mut Pack, rng: &mut Rng, pv: (f32, f32), barks: &
         }
         return;
     }
-    let on_foot = sim.player.car.is_none() && !sim.player.dead && sim.player.rag.is_none();
+    let on_foot = sim.him().car.is_none() && !sim.him().dead && !sim.him().down;
     // (a story scene on: nobody barks at him or chases anything in front of its camera)
     let story = !sim.keep_clear.is_empty() || sim.asked.stand_down;
     let home = {
@@ -743,7 +743,7 @@ fn pack_step(sim: &Sim, pack: &mut Pack, rng: &mut Rng, pv: (f32, f32), barks: &
 
 /// He runs at them on foot: they scatter.
 fn pack_run_at(sim: &Sim, pack: &mut Pack, rng: &mut Rng, pv: (f32, f32)) {
-    let (px, pz) = (sim.player.x, sim.player.z);
+    let (px, pz) = (sim.him().x, sim.him().z);
     let psp = pv.0.hypot(pv.1);
     // (a sprint: his walk is a brisk 4.2 m/s, `moves::WALK`)
     let sprint = psp > 6.0;
@@ -781,7 +781,7 @@ fn pack_after_trap(sim: &Sim, pack: &mut Pack, rng: &mut Rng, story: bool) {
     let lead = &pack.dogs[0];
     let lw = way_at(lead.x, lead.z);
     let n = roads::net();
-    let trap = sim.cars.iter().find(|c| {
+    let trap = sim.cars().iter().find(|c| {
         c.is_trap()
             && c.driver != Driver::None
             && !c.held
@@ -806,7 +806,7 @@ fn pack_after_trap(sim: &Sim, pack: &mut Pack, rng: &mut Rng, story: bool) {
 
 /// He comes close on foot: barked at.
 fn pack_bark_at(sim: &Sim, pack: &mut Pack, rng: &mut Rng) {
-    let (px, pz) = (sim.player.x, sim.player.z);
+    let (px, pz) = (sim.him().x, sim.him().z);
     for d in pack.dogs.iter_mut() {
         let dp = (d.x - px).hypot(d.z - pz);
         if dp < BARK_R && !matches!(d.act, Act::Scatter | Act::Hide | Act::Chase) && !d.crossing {
@@ -870,7 +870,7 @@ fn dog_unstick(sim: &Sim, d: &mut Stray, k: usize, dt: f32) {
 
 /// `Act::Bark`: at him, backing off if he is too close, then back to where it was.
 fn dog_bark(sim: &Sim, d: &mut Stray, cx: &DogCx, rng: &mut Rng, barks: &mut Vec<(f32, f32, u8)>) {
-    let (px, pz) = (sim.player.x, sim.player.z);
+    let (px, pz) = (sim.him().x, sim.him().z);
     let dt = cx.dt;
     d.look = Some((px, pz));
     let dp = (d.x - px).hypot(d.z - pz);
@@ -904,7 +904,7 @@ fn dog_scatter(sim: &Sim, d: &mut Stray, rng: &mut Rng, dt: f32) {
 
 /// `Act::Hide`: watching him till it is time to go back.
 fn dog_hide(sim: &Sim, d: &mut Stray, dt: f32) {
-    let (px, pz) = (sim.player.x, sim.player.z);
+    let (px, pz) = (sim.him().x, sim.him().z);
     d.look = Some((px, pz));
     dog_face(d, px, pz, dt);
     if d.t <= 0.0 {
@@ -916,7 +916,7 @@ fn dog_hide(sim: &Sim, d: &mut Stray, dt: f32) {
 fn dog_chase(sim: &Sim, d: &mut Stray, k: usize, rng: &mut Rng, barks: &mut Vec<(f32, f32, u8)>, dt: f32) {
     match beside_trap(sim, d, k) {
         Some((tx, tz, sp)) if (tx - d.x).hypot(tz - d.z) < 16.0 && (d.x - d.home.0).hypot(d.z - d.home.1) < 50.0 && d.t > 0.0 => {
-            d.look = sim.cars.iter().find(|c| c.id == d.chase).map(|c| (c.x, c.z));
+            d.look = sim.cars().iter().find(|c| c.id == d.chase).map(|c| (c.x, c.z));
             dog_go(sim, d, tx, tz, (sp + 2.5).min(8.5), dt);
             d.bark_cd -= dt;
             if d.bark_cd <= 0.0 {
@@ -1092,7 +1092,7 @@ fn follower_rest(sim: &Sim, d: &mut Stray, cx: &DogCx, rng: &mut Rng) {
 /// Out of the way of every vehicle (it hops aside from one coming at it, and is never under
 /// one: `hit` counts the times it was), of the people and of him.
 fn dog_clear(sim: &Sim, d: &mut Stray, dt: f32) {
-    for c in &sim.cars {
+    for c in sim.cars() {
         let sp = c.kind.spec();
         let (r, f) = c.to_local(d.x, d.z);
         let (hl, hw) = (sp.len * 0.5 + 0.35, sp.w * 0.5 + 0.35);
@@ -1124,11 +1124,11 @@ fn dog_clear(sim: &Sim, d: &mut Stray, dt: f32) {
             d.z = oz + dz / l * rr;
         }
     };
-    for h in sim.humans.iter().filter(|h| !h.dead && h.rag.is_none()) {
+    for h in sim.people().iter().filter(|h| !h.dead && h.rag.is_none()) {
         push(h.x, h.z, 0.6);
     }
-    if sim.player.car.is_none() {
-        push(sim.player.x, sim.player.z, 0.65);
+    if sim.him().car.is_none() {
+        push(sim.him().x, sim.him().z, 0.65);
     }
     sim.world.collide_circle(&mut d.x, &mut d.z, 0.26 * d.scale.max(0.6));
 }
@@ -1151,7 +1151,7 @@ fn pack_try(sim: &Sim, st: &mut Strays, k: usize, fresh: bool) -> Option<Pack> {
     let s0 = rng.range(lo, hi);
     let side: i8 = if ed.class == Class::Alley { 0 } else if rng.chance(0.5) { 1 } else { -1 };
     let fwd = rng.chance(0.5);
-    let (px, pz) = (sim.player.x, sim.player.z);
+    let (px, pz) = (sim.him().x, sim.him().z);
     let mut dogs = vec![];
     let mut trail = VecDeque::new();
     for i in 0..h.dogs as usize {
@@ -1219,7 +1219,7 @@ fn pack_try(sim: &Sim, st: &mut Strays, k: usize, fresh: bool) -> Option<Pack> {
 
 /// Packs come on round him and are let go behind him, out of sight.
 fn manage(sim: &Sim, st: &mut Strays, fresh: bool) {
-    let (px, pz) = (sim.player.x, sim.player.z);
+    let (px, pz) = (sim.him().x, sim.him().z);
     let unseen = |x: f32, z: f32| fresh || !sim.in_sight(x, z, 1.5);
     let loaded = |x: f32, z: f32| sim.world.cells.contains_key(&crate::grid::cell_of(x, z));
     let time = st.time;
@@ -1251,7 +1251,7 @@ fn update(st: &mut Strays, sim: &mut Sim, dt: f32) {
         return;
     }
     st.time += dt;
-    let (px, pz) = (sim.player.x, sim.player.z);
+    let (px, pz) = (sim.him().x, sim.him().z);
     let fresh = st.last.map_or(true, |(lx, lz)| (px - lx).hypot(pz - lz) > 30.0);
     // (a step faster than anybody runs is a jump, a `tp`: not a run at them)
     let step = st.last.map_or((0.0, 0.0), |(lx, lz)| ((px - lx) / dt, (pz - lz) / dt));
@@ -1360,7 +1360,7 @@ pub(crate) const STOOD: Stood = Stood {
 
 /// Harness (`strays ...`, harness/docs/animals.md).
 fn command(st: &mut Strays, sim: &mut Sim, args: &[&str]) {
-    let (px, pz) = (sim.player.x, sim.player.z);
+    let (px, pz) = (sim.him().x, sim.him().z);
     let nearest = |st: &Strays| -> Option<usize> { (0..st.packs.len()).min_by(|a, b| { let d = |i: &usize| (st.packs[*i].dogs[0].x - px).hypot(st.packs[*i].dogs[0].z - pz); d(a).total_cmp(&d(b)) }) };
     match args.first().copied().unwrap_or("") {
         // the nearest pack's leader crosses to the other side of its street now (when the
@@ -1466,7 +1466,7 @@ fn command(st: &mut Strays, sim: &mut Sim, args: &[&str]) {
 /// Harness: where to stand to look at the nearest stray dogs' haunt (`goto strays`): on its
 /// street, eighteen metres along from its middle, looking along it.
 pub fn viewpoint(sim: &Sim) -> Option<(f32, f32, f32)> {
-    let (px, pz) = (sim.player.x, sim.player.z);
+    let (px, pz) = (sim.him().x, sim.him().z);
     let h = haunts().iter().min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz)))?;
     let n = roads::net();
     let ed = &n.edges[h.e as usize];
@@ -1478,7 +1478,7 @@ pub fn viewpoint(sim: &Sim) -> Option<(f32, f32, f32)> {
 
 /// Snapshot fields (`Strays` feature).
 fn snapshot(sim: &Sim) -> String {
-    let (px, pz) = (sim.player.x, sim.player.z);
+    let (px, pz) = (sim.him().x, sim.him().z);
     let st = of(sim);
     let near = st.dogs().map(|d| (d.x - px).hypot(d.z - pz)).fold(-1.0f32, |m, d| if m < 0.0 || d < m { d } else { m });
     let nearest = st.dogs().min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz)));

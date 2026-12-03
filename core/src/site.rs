@@ -31,7 +31,7 @@ use crate::footing::{self, Asker, Hint};
 use crate::grid::cell_of;
 use crate::look::{Look, WORKMAN};
 use crate::math::{hash, lerp_angle};
-use crate::sim::{HKind, Human, Prop, Sim};
+use crate::sim::{HKind, Human, Known, Mine, Prop, Sim};
 use crate::stealth;
 use crate::town::site_spots::{self as spots, SiteSpot};
 use crate::world::PropKind;
@@ -74,13 +74,13 @@ fn sales_shut_today(story: &dyn StoryView) -> bool {
 /// he has been lost for the day (killed).
 struct Hand {
     spot: SiteSpot,
-    id: Option<u32>,
+    who: Option<Mine<Human>>,
     lost: bool,
 }
 
 impl Hand {
     fn new(spot: SiteSpot) -> Hand {
-        Hand { spot, id: None, lost: false }
+        Hand { spot, who: None, lost: false }
     }
 }
 
@@ -107,7 +107,7 @@ impl Plan {
 
 /// The watchman while he is about.
 struct Watch {
-    id: u32,
+    who: Mine<Human>,
     /// Where he is on his round, and how long he stops there.
     leg: usize,
     wait: f32,
@@ -152,15 +152,15 @@ pub(crate) struct Site {
 
 /// Somebody of the site's put down at a point: a pedestrian with an id of the site's own, who
 /// takes nothing from the simulation's dice.
-fn put_person(sim: &mut Sim, id: u32, x: f32, z: f32, heading: f32, look: Look) {
+fn put_person(sim: &mut Sim, id: u32, x: f32, z: f32, heading: f32, look: Look) -> Mine<Human> {
     let y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
-    sim.humans.push(Human { id, kind: HKind::Ped, look, x, z, y, hp: 40.0, heading, phase: (id % 6) as f32, tx: x, tz: z, lx: x, lz: z, ..Default::default() });
+    sim.bring(Human { id, kind: HKind::Ped, look, x, z, y, hp: 40.0, heading, phase: (id % 6) as f32, tx: x, tz: z, lx: x, lz: z, ..Default::default() })
 }
 
 /// Whether one of the site's people is posted (`Human::posted`: moved here, not by the
 /// pavements' AI), if he is still about.
-fn post(sim: &mut Sim, id: u32, on: bool) {
-    if let Some(h) = sim.humans.iter_mut().find(|h| h.id == id) {
+fn post(sim: &mut Sim, who: Mine<Human>, on: bool) {
+    if let Some(h) = sim.mine(who) {
         h.posted = on;
     }
 }
@@ -182,12 +182,12 @@ impl Site {
         let dt = (sim.time - self.last_t).clamp(0.0, 0.1);
         self.last_t = sim.time;
         let Some(plan) = self.plan.get_or_insert_with(Plan::new) else { return };
-        let (px, pz) = (sim.player.x, sim.player.z);
+        let (px, pz) = (sim.him().x, sim.him().z);
         let d = (px - plan.gate.0).hypot(pz - plan.gate.1);
         self.open = works_open(hour);
         self.selling = (SALES.0..SALES.1).contains(&hour) && !sales_shut_today(story);
         self.duty = watch_on(hour);
-        let about = self.watch.is_some() || plan.hands.iter().chain(&plan.sales).any(|h| h.id.is_some());
+        let about = self.watch.is_some() || plan.hands.iter().chain(&plan.sales).any(|h| h.who.is_some());
         if d < FIT_NEAR {
             self.fittings(sim);
         }
@@ -195,7 +195,7 @@ impl Site {
             self.on_site = false;
             return;
         }
-        self.on_site = !sim.player.dead && spots::on_site(px, pz);
+        self.on_site = !sim.him().dead && spots::on_site(px, pz);
         self.manage_t -= dt;
         if self.manage_t <= 0.0 || self.now {
             self.manage_t = 0.5;
@@ -234,22 +234,21 @@ impl Site {
         let sales = plan.sales.iter_mut().map(|h| (h, selling, usize::MAX));
         for (hand, want, k) in plan.hands.iter_mut().enumerate().map(|(k, h)| (h, open, k)).chain(sales) {
             let s = hand.spot;
-            match hand.id.map(|id| (id, sim.humans.iter().position(|h| h.id == id))) {
+            match hand.who.map(|who| (who, sim.person(who.id()).map(|h| (h.dead, h.x, h.z)))) {
                 // (let go with his ground, as the crowds are)
-                Some((id, None)) => {
-                    sim.crowd.set_stay(id, None);
-                    hand.id = None;
+                Some((who, None)) => {
+                    sim.crowd.set_stay(who.id(), None);
+                    hand.who = None;
                 }
-                Some((id, Some(i))) => {
-                    let h = &sim.humans[i];
-                    if h.dead {
-                        sim.crowd.set_stay(id, None);
-                        hand.id = None;
+                Some((who, Some((dead, hx, hz)))) => {
+                    if dead {
+                        sim.crowd.set_stay(who.id(), None);
+                        hand.who = None;
                         hand.lost = true;
-                    } else if (!want || far) && (far || fresh || !sim.seen_near(h.x, h.z)) {
-                        sim.humans[i].remove = true;
-                        sim.crowd.set_stay(id, None);
-                        hand.id = None;
+                    } else if (!want || far) && (far || fresh || !sim.seen_near(hx, hz)) {
+                        sim.send_off(who);
+                        sim.crowd.set_stay(who.id(), None);
+                        hand.who = None;
                     }
                 }
                 None => {
@@ -258,12 +257,12 @@ impl Site {
                         let id = ID_BASE + count;
                         // the workmen in their hi-vis, each his own height; the negotiator in a coat
                         let look = if k == usize::MAX { Look::town(6, 2) } else { Look::town(WORKMAN, hash(k as i32, 7, 0x51e) % 8) };
-                        put_person(sim, id, s.x, s.z, s.h, look);
+                        let who = put_person(sim, id, s.x, s.z, s.h, look);
                         let act = if s.walk > 0.0 { Act::Walk } else { Act::Stand };
                         let spot = Spot { x: s.x, z: s.z, face: s.h, act, r: s.walk.max(1.0), when: 15, kit: Kit::Plain };
                         let idx = STAY_BASE + if k == usize::MAX { 99 } else { k as u16 };
                         sim.crowd.set_stay(id, Some(Stay { cell: cell_of(s.x, s.z), idx, spot, to: (s.x, s.z), t: 1.0 + (k % 7) as f32, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
-                        hand.id = Some(id);
+                        hand.who = Some(who);
                     }
                 }
             }
@@ -275,16 +274,15 @@ impl Site {
         let hut = plan.round.first().copied();
         self.made = count;
         // the watchman
-        match self.watch.as_ref().map(|w| (w.id, sim.humans.iter().position(|h| h.id == w.id))) {
-            Some((id, None)) => self.stand_down(sim, id),
-            Some((id, Some(i))) => {
-                let h = &sim.humans[i];
-                if h.dead {
+        match self.watch.as_ref().map(|w| (w.who, sim.person(w.who.id()).map(|h| (h.dead, h.x, h.z)))) {
+            Some((who, None)) => self.stand_down(sim, who),
+            Some((who, Some((dead, hx, hz)))) => {
+                if dead {
                     self.watch_lost = true;
-                    self.stand_down(sim, id);
-                } else if (!duty || far) && (far || fresh || !sim.seen_near(h.x, h.z)) {
-                    sim.humans[i].remove = true;
-                    self.stand_down(sim, id);
+                    self.stand_down(sim, who);
+                } else if (!duty || far) && (far || fresh || !sim.seen_near(hx, hz)) {
+                    sim.send_off(who);
+                    self.stand_down(sim, who);
                 }
             }
             None => {
@@ -303,16 +301,16 @@ impl Site {
     fn put_watchman(&mut self, sim: &mut Sim, x: f32, z: f32, heading: f32) {
         let id = self.next_id();
         // (an old lad in his own clothes: no hi-vis on a night watchman in 1997)
-        put_person(sim, id, x, z, heading, Look::town(4, 3));
+        let who = put_person(sim, id, x, z, heading, Look::town(4, 3));
         // STEALTH HOOK: moved here, not by the pavements' AI (`Sim::step_people`)
-        post(sim, id, true);
-        self.watch = Some(Watch { id, leg: 0, wait: 4.0, stuck: 0.0 });
+        post(sim, who, true);
+        self.watch = Some(Watch { who, leg: 0, wait: 4.0, stuck: 0.0 });
         self.dog = Some(DogView { x: x + heading.cos() * 0.6, z: z - heading.sin() * 0.6, h: heading, speed: 0.0, stride: 0.0 });
     }
 
     /// The watchman is off (gone with his ground, or his hours over): he and his dog forgotten.
-    fn stand_down(&mut self, sim: &mut Sim, id: u32) {
-        post(sim, id, false);
+    fn stand_down(&mut self, sim: &mut Sim, who: Mine<Human>) {
+        post(sim, who, false);
         self.watch = None;
         self.dog = None;
     }
@@ -320,16 +318,12 @@ impl Site {
     /// The watchman's step: his round, and his dog at heel.
     fn watch_tick(&mut self, sim: &mut Sim, dt: f32) {
         let Some(mut w) = self.watch.take() else { return };
-        let Some(hi) = sim.humans.iter().position(|h| h.id == w.id) else {
+        let Some((gx, gz, gh, down)) = sim.person(w.who.id()).map(|h| (h.x, h.z, h.heading, h.dead || h.rag.is_some())) else {
             self.watch = Some(w);
             return;
         };
-        let (gx, gz, gh) = {
-            let h = &sim.humans[hi];
-            (h.x, h.z, h.heading)
-        };
         // down, or in a fight (`fight.rs` has him: he was hit): he stands where he is
-        let still = sim.humans[hi].dead || sim.humans[hi].rag.is_some() || crate::fight::of(sim).fighter(w.id).is_some();
+        let still = down || crate::fight::of(sim).fighter(w.who.id()).is_some();
         if !still {
             let round = self.plan.as_ref().and_then(|p| p.as_ref()).map_or(&[][..], |p| &p.round[..]);
             let (mut vx, mut vz) = (0.0, 0.0);
@@ -350,14 +344,13 @@ impl Site {
                     w.stuck = 0.0;
                 }
             }
-            let h = &mut sim.humans[hi];
-            let mut hm = std::mem::take(h);
-            Sim::move_human(&sim.world, &mut hm, vx, vz, dt);
-            hm.panic = 0.0;
-            // (walking his round and getting nowhere: something is in his way)
-            let moved = (hm.x - gx).hypot(hm.z - gz);
-            w.stuck = if vx.hypot(vz) > 0.1 && moved < 0.3 * dt { w.stuck + dt } else { 0.0 };
-            sim.humans[hi] = hm;
+            if let Some((hm, town)) = sim.mine_in_town(w.who) {
+                Sim::move_human(town, hm, vx, vz, dt);
+                hm.panic = 0.0;
+                // (walking his round and getting nowhere: something is in his way)
+                let moved = (hm.x - gx).hypot(hm.z - gz);
+                w.stuck = if vx.hypot(vz) > 0.1 && moved < 0.3 * dt { w.stuck + dt } else { 0.0 };
+            }
         }
         self.dog_tick(sim, (gx, gz, gh), dt);
         self.watch = Some(w);
@@ -416,12 +409,11 @@ impl Site {
             // his round begun again (back to his hut first); put on if he is not about, whatever
             // the hour (he goes again with the next turn of the people if it is not his)
             ["watch", ..] => {
-                let (px, pz, ph) = (sim.player.x, sim.player.z, sim.player.heading);
+                let (px, pz, ph) = (sim.him().x, sim.him().z, sim.him().heading);
                 let d = n(1, 12.0);
                 let (x, z, h) = (px + ph.sin() * d, pz + ph.cos() * d, ph + std::f32::consts::PI);
-                match self.watch.as_ref().and_then(|w| sim.humans.iter().position(|q| q.id == w.id)) {
-                    Some(i) => {
-                        let q = &mut sim.humans[i];
+                match self.watch.as_ref().map(|w| w.who).and_then(|who| sim.mine(who)) {
+                    Some(q) => {
                         (q.x, q.z, q.heading) = (x, z, h);
                         q.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
                         // (his round begun again from the start: back to his hut)
@@ -441,18 +433,18 @@ impl Site {
 
     /// The snapshot fields (harness/docs/site.md).
     fn fields(&self, sim: &Sim) -> String {
-        let (px, pz) = (sim.player.x, sim.player.z);
+        let (px, pz) = (sim.him().x, sim.him().z);
         let plan = self.plan.as_ref().and_then(|p| p.as_ref());
         let w = self.watch.as_ref();
-        let wd = w.and_then(|w| sim.humans.iter().find(|h| h.id == w.id)).map_or(-1.0, |h| (h.x - px).hypot(h.z - pz));
+        let wd = w.and_then(|w| sim.person(w.who.id())).map_or(-1.0, |h| (h.x - px).hypot(h.z - pz));
         format!(
             ",\"site_open\":{},\"site_selling\":{},\"site_duty\":{},\"site_on\":{},\"site_workmen\":{},\"site_negotiator\":{},\"site_watch\":\"{}\",\"site_watch_d\":{:.1},\"site_dog\":{}",
             self.open,
             self.selling,
             self.duty,
             self.on_site,
-            plan.map_or(0, |p| p.hands.iter().filter(|h| h.id.is_some()).count()),
-            plan.is_some_and(|p| p.sales.as_ref().is_some_and(|h| h.id.is_some())),
+            plan.map_or(0, |p| p.hands.iter().filter(|h| h.who.is_some()).count()),
+            plan.is_some_and(|p| p.sales.as_ref().is_some_and(|h| h.who.is_some())),
             if w.is_some() { "patrol" } else { "" },
             wd,
             self.dog.is_some(),

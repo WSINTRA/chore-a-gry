@@ -67,6 +67,16 @@ pub(crate) mod progress;
 pub use progress::Progress;
 pub(crate) use progress::{KIT_COB, KIT_FEED, KIT_HARNESS, KIT_PAINT, KIT_WHEEL, UP_SPRINGS};
 pub use known::{Him, Known, Shot};
+/// The town as the renderer and the shell's snapshot read it: everything, to look at.
+mod posing;
+pub use posing::Posing;
+/// The back door for the harness's commands and the tests.
+mod rig;
+/// A feature's own people and vehicles: the handle it holds them by.
+mod mine;
+pub(crate) use mine::Mine;
+/// What a feature asks of the people, the vehicles and him that are not its own.
+mod verbs;
 #[cfg(test)]
 mod traffic_tests;
 #[cfg(test)]

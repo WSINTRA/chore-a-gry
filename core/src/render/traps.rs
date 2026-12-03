@@ -268,7 +268,7 @@ impl Render {
         }
 
         seen.clear();
-        let (cx, cz) = (sim.player.x, sim.player.z);
+        let (cx, cz) = (sim.posing().him.x, sim.posing().him.z);
         for s in &crate::animals::of(sim).sheep {
             seen.insert(s.id);
             let d = (s.x - px).hypot(s.z - pz);

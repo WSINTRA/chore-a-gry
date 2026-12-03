@@ -16,7 +16,7 @@
 //! headlines are the town's voice, in the world, not the game's. Hooks are marked
 //! `PREJUDICE HOOK`.
 use crate::footing::{self, Asker, Hint};
-use crate::sim::{Ai, Driver, Event, Fx, HKind, Kept, Known, Look, Phase, Prompt, Sim, Step, Use};
+use crate::sim::{Ai, Car, Driver, Event, Fx, HKind, Human, Kept, Known, Look, Mine, Phase, Prompt, Sim, Step, Use};
 use crate::math::lerp_angle;
 use std::fmt::Write as _;
 use crate::grid::cell_of;
@@ -37,9 +37,9 @@ pub(crate) enum SearchStage {
 pub struct Search {
     pub(crate) stage: SearchStage,
     pub(crate) t: f32,
-    pub(crate) cop: u32,
+    pub(crate) cop: Mine<Human>,
     /// The panda car that pulled up, and its driver's instructions while it waits.
-    car: Option<(u32, Option<Ai>)>,
+    car: Option<(Mine<Car>, Option<Ai>)>,
     /// Where he was when he was hailed.
     at: (f32, f32),
 }
@@ -108,7 +108,7 @@ pub struct Prejudice {
     pub(crate) estate: i32,
     /// The shop he is at, and whoever has come to its door.
     pub(crate) shop: Option<usize>,
-    keeper: u32,
+    keeper: Option<Mine<Human>>,
     shop_said: bool,
     pub(crate) served: u32,
     pub(crate) refused: u32,
@@ -226,33 +226,37 @@ impl Prejudice {
     }
 
     fn free_for_search(&self, sim: &Sim) -> bool {
-        sim.player.car.is_none() && sim.player.rag.is_none() && !sim.player.dead && sim.player.board.is_none() && sim.heat.level == 0 && !self.hold && crate::fight::of(sim).bout.is_none() && crate::fight::of(sim).street_t <= 0.0 && crate::gang::of(sim).threat < 1.0
+        sim.him().car.is_none() && !sim.him().down && !sim.him().dead && !sim.him().boarding && sim.heat.level == 0 && !self.hold && crate::fight::of(sim).bout.is_none() && crate::fight::of(sim).street_t <= 0.0 && crate::gang::of(sim).threat < 1.0
     }
 
     /// Begins a stop-and-search: the constable gets out of a panda car that has pulled up
     /// (`car`), or is simply there (the harness).
-    pub(crate) fn search_begin(&mut self, sim: &mut Sim, car: Option<usize>) {
-        let (px, pz) = (sim.player.x, sim.player.z);
-        let (x, z, held) = match car {
-            Some(i) => {
-                let c = &mut sim.cars[i];
+    pub(crate) fn search_begin(&mut self, sim: &mut Sim, car: Option<u32>) {
+        let (px, pz) = (sim.him().x, sim.him().z);
+        // (the panda car is the constable's own while he is out of it)
+        let mut pulled_up = None;
+        if let Some(m) = car.and_then(|id| sim.take_on::<Car>(id)) {
+            if let Some(c) = sim.mine(m) {
                 let ai = c.ai.take();
                 c.throttle = 0.0;
                 c.hb = true;
-                let (h, x, z, id) = (c.h, c.x, c.z, c.id);
-                (x + h.cos() * 1.9, z - h.sin() * 1.9, Some((id, ai)))
+                let (h, x, z) = (c.h, c.x, c.z);
+                pulled_up = Some((x + h.cos() * 1.9, z - h.sin() * 1.9, Some((m, ai))));
             }
+        }
+        let (x, z, held) = match pulled_up {
+            Some(at) => at,
             None => {
-                let h = sim.player.heading;
+                let h = sim.him().heading;
                 (px + h.sin() * 8.0, pz + h.cos() * 8.0, None)
             }
         };
-        let i = sim.spawn_human(HKind::Cop, x, z);
-        let h = &mut sim.humans[i];
-        h.actor = true;
-        h.look = Look::Bobby(0);
-        h.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
-        let cop = h.id;
+        let cop = sim.bring_person(HKind::Cop, x, z);
+        if let Some(h) = sim.mine(cop) {
+            h.actor = true;
+            h.look = Look::Bobby(0);
+            h.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
+        }
         self.search = Some(Search { stage: SearchStage::Approach, t: 0.0, cop, car: held, at: (px, pz) });
         sim.show(Fx::Toast("STOP AND SEARCH. STAND FOR IT, OR WALK ON AND SEE".into()));
         sim.show(Fx::Sound { name: "heat", vol: 0.4 });
@@ -266,14 +270,15 @@ impl Prejudice {
             return;
         }
         let s = self.search.take().unwrap();
-        if let Some((id, ai)) = s.car {
-            if let Some(c) = sim.cars.iter_mut().find(|c| c.id == id && c.driver == Driver::Ai) {
+        if let Some((m, ai)) = s.car {
+            if let Some(c) = sim.mine(m).filter(|c| c.driver == Driver::Ai) {
                 c.ai = ai;
                 c.hb = false;
             }
         }
-        if let Some(h) = sim.humans.iter_mut().find(|h| h.id == s.cop) {
-            if sim.heat.level > 0 {
+        let wanted = sim.heat.level > 0;
+        if let Some(h) = sim.mine(s.cop) {
+            if wanted {
                 // he walked off: the constable is the law after him now
                 h.actor = false;
                 h.gesture = 0;
@@ -289,38 +294,34 @@ impl Prejudice {
             // the next panda car going by with a clear sight of him, once the last stop is a while
             // behind him (no dice: it is not chance, it is him)
             if self.search_cd <= 0.0 && self.free_for_search(sim) {
-                let (px, pz) = (sim.player.x, sim.player.z);
-                let car = (0..sim.cars.len()).find(|i| {
-                    let c = &sim.cars[*i];
+                let (px, pz) = (sim.him().x, sim.him().z);
+                let car = sim.cars().iter().find(|c| {
                     c.kind == crate::sim::CarKind::Police && c.driver == Driver::Ai && !c.wreck && c.ai.as_ref().is_some_and(|a| !a.chase) && (c.x - px).hypot(c.z - pz) < 32.0 && !sim.world.los_blocked(c.x, c.z, px, pz)
                 });
-                if let Some(i) = car {
-                    self.search_begin(sim, Some(i));
+                if let Some(id) = car.map(|c| c.id) {
+                    self.search_begin(sim, Some(id));
                 }
             }
             return;
         }
-        let (px, pz) = (sim.player.x, sim.player.z);
+        let (px, pz) = (sim.him().x, sim.him().z);
         let (stage, cop, at) = {
             let s = self.search.as_mut().unwrap();
             s.t += dt;
             (s.stage, s.cop, s.at)
         };
-        let Some(ci) = sim.humans.iter().position(|h| h.id == cop) else {
+        let Some((cx, cz, down)) = sim.person(cop.id()).map(|h| (h.x, h.z, h.rag.is_some() || h.dead)) else {
             self.search = None;
             return;
         };
-        let (cx, cz) = (sim.humans[ci].x, sim.humans[ci].z);
         let d = (px - cx).hypot(pz - cz).max(0.01);
-        let down = sim.humans[ci].rag.is_some() || sim.humans[ci].dead;
-        let gone = (px - at.0).hypot(pz - at.1) > 14.0 || sim.player.car.is_some();
+        let gone = (px - at.0).hypot(pz - at.1) > 14.0 || sim.him().car.is_some();
         let walk = |s: &mut Sim, tx: f32, tz: f32, sp: f32| {
-            let h = &mut s.humans[ci];
-            let (dx, dz) = (tx - h.x, tz - h.z);
-            let l = dx.hypot(dz).max(0.01);
-            let mut hm = std::mem::take(h);
-            Sim::move_human(&s.world, &mut hm, dx / l * sp, dz / l * sp, dt);
-            s.humans[ci] = hm;
+            if let Some((h, town)) = s.mine_in_town(cop) {
+                let (dx, dz) = (tx - h.x, tz - h.z);
+                let l = dx.hypot(dz).max(0.01);
+                Sim::move_human(town, h, dx / l * sp, dz / l * sp, dt);
+            }
         };
         if stage != SearchStage::Leave && (gone || down || sim.heat.level > 0) {
             if sim.heat.level == 0 {
@@ -339,13 +340,16 @@ impl Prejudice {
                     s.stage = SearchStage::Search;
                     s.t = 0.0;
                 }
-                sim.humans[ci].gesture = 0;
+                if let Some(h) = sim.mine(cop) {
+                    h.gesture = 0;
+                }
             }
             SearchStage::Search => {
-                let h = &mut sim.humans[ci];
-                h.speed = 0.0;
-                h.heading = lerp_angle(h.heading, (px - cx).atan2(pz - cz), (8.0 * dt).min(1.0));
-                h.gesture = 8;
+                if let Some(h) = sim.mine(cop) {
+                    h.speed = 0.0;
+                    h.heading = lerp_angle(h.heading, (px - cx).atan2(pz - cz), (8.0 * dt).min(1.0));
+                    h.gesture = 8;
+                }
                 if d > 2.8 {
                     // stepped away from it: he has to come after him
                     let s = self.search.as_mut().unwrap();
@@ -356,8 +360,8 @@ impl Prejudice {
                     self.searches += 1;
                     self.clock += 1.0 / 3.0;
                     if crate::fight::of(sim).has_gun {
-                        let fine = sim.player.cash.clamp(0, 50);
-                        sim.player.cash -= fine;
+                        let fine = sim.him().cash.clamp(0, 50);
+                        sim.pay(-fine);
                         crate::fight::mine(sim).has_gun = false;
                         crate::fight::mine(sim).fists = true;
                         self.found += 1;
@@ -372,8 +376,10 @@ impl Prejudice {
                 }
             }
             SearchStage::Leave => {
-                sim.humans[ci].gesture = 0;
-                let back = self.search.as_ref().and_then(|s| s.car.as_ref()).and_then(|c| sim.cars.iter().find(|q| q.id == c.0)).map(|c| (c.x + c.h.cos() * 1.9, c.z - c.h.sin() * 1.9));
+                if let Some(h) = sim.mine(cop) {
+                    h.gesture = 0;
+                }
+                let back = self.search.as_ref().and_then(|s| s.car.as_ref()).and_then(|c| sim.car(c.0.id())).map(|c| (c.x + c.h.cos() * 1.9, c.z - c.h.sin() * 1.9));
                 let (tx, tz) = back.unwrap_or((cx + (cx - px) / d * 20.0, cz + (cz - pz) / d * 20.0));
                 let t = self.search.as_ref().unwrap().t;
                 if (tx - cx).hypot(tz - cz) < 1.2 || t > 9.0 {
@@ -386,28 +392,27 @@ impl Prejudice {
     }
 
     fn update_shop(&mut self, sim: &mut Sim, dt: f32) {
-        let (px, pz) = (sim.player.x, sim.player.z);
-        let on_foot = sim.player.car.is_none() && !sim.player.dead;
+        let (px, pz) = (sim.him().x, sim.him().z);
+        let on_foot = sim.him().car.is_none() && !sim.him().dead;
         let near = shops().iter().position(|s| (s.x - px).hypot(s.z - pz) < 11.0).filter(|_| on_foot && !self.hold);
         if near != self.shop {
             // whoever was at the last door goes back in
-            let id = self.keeper;
-            if let Some(h) = sim.humans.iter_mut().find(|h| h.id == id && id != 0) {
-                h.remove = true;
+            if let Some(who) = self.keeper.take() {
+                sim.send_off(who);
             }
-            self.keeper = 0;
             self.shop = near;
             self.shop_said = false;
             if let Some(k) = near {
                 let s = &shops()[k];
                 if sim.world.cells.contains_key(&cell_of(s.x, s.z)) {
-                    let i = sim.spawn_human(HKind::Ped, s.x, s.z);
-                    let h = &mut sim.humans[i];
-                    h.actor = true;
-                    h.look = Look::town(6, k as u32 % 4);
-                    h.heading = s.face;
-                    h.y = footing::at(s.x, s.z, Asker::Walker, Hint::NONE).y;
-                    self.keeper = h.id;
+                    let who = sim.bring_person(HKind::Ped, s.x, s.z);
+                    if let Some(h) = sim.mine(who) {
+                        h.actor = true;
+                        h.look = Look::town(6, k as u32 % 4);
+                        h.heading = s.face;
+                        h.y = footing::at(s.x, s.z, Asker::Walker, Hint::NONE).y;
+                    }
+                    self.keeper = Some(who);
                 } else {
                     self.shop = None;
                 }
@@ -416,30 +421,29 @@ impl Prejudice {
         let Some(k) = self.shop else { return };
         let s = &shops()[k];
         let mode = self.shop_mode(sim, k);
-        let id = self.keeper;
-        let Some(hi) = sim.humans.iter().position(|h| h.id == id) else {
+        let Some((who, down)) = self.keeper.and_then(|who| Some((who, sim.person(who.id())?.rag.is_some()))) else {
             self.shop = None;
             return;
         };
-        if sim.humans[hi].rag.is_some() || crate::fight::of(sim).fighter(sim.humans[hi].id).is_some() {
+        if down || crate::fight::of(sim).fighter(who.id()).is_some() {
             return;
         }
         let door_d = (px - s.x).hypot(pz - s.z);
         // the keeper stands in the door and watches him (arms folded) for as long as he is by the shop
         let (tx, tz) = (s.x, s.z);
-        let mut hm = std::mem::take(&mut sim.humans[hi]);
-        let (dx, dz) = (tx - hm.x, tz - hm.z);
-        let d = dx.hypot(dz);
-        if d > 0.35 {
-            Sim::move_human(&sim.world, &mut hm, dx / d * 1.6, dz / d * 1.6, dt);
-            hm.gesture = 0;
-        } else {
-            hm.speed = 0.0;
-            hm.heading = lerp_angle(hm.heading, (px - hm.x).atan2(pz - hm.z), (5.0 * dt).min(1.0));
-            // arms folded at him, unless he is somebody here
-            hm.gesture = if mode == "serve" { 0 } else { 2 };
+        if let Some((hm, town)) = sim.mine_in_town(who) {
+            let (dx, dz) = (tx - hm.x, tz - hm.z);
+            let d = dx.hypot(dz);
+            if d > 0.35 {
+                Sim::move_human(town, hm, dx / d * 1.6, dz / d * 1.6, dt);
+                hm.gesture = 0;
+            } else {
+                hm.speed = 0.0;
+                hm.heading = lerp_angle(hm.heading, (px - hm.x).atan2(pz - hm.z), (5.0 * dt).min(1.0));
+                // arms folded at him, unless he is somebody here
+                hm.gesture = if mode == "serve" { 0 } else { 2 };
+            }
         }
-        sim.humans[hi] = hm;
         if !self.shop_said && door_d < 9.0 {
             self.shop_said = true;
             match mode {
@@ -454,7 +458,7 @@ impl Prejudice {
     pub(crate) fn shop_prompt(&self, sim: &Sim) -> Option<&'static str> {
         let k = self.shop?;
         let s = &shops()[k];
-        ((sim.player.x - s.x).hypot(sim.player.z - s.z) < 3.4 && sim.player.car.is_none()).then_some("Buy a pasty and a tea")
+        ((sim.him().x - s.x).hypot(sim.him().z - s.z) < 3.4 && sim.him().car.is_none()).then_some("Buy a pasty and a tea")
     }
 
     /// PREJUDICE HOOK (`update_player`): F at a shop door. He is served, or not.
@@ -471,12 +475,12 @@ impl Prejudice {
                 sim.show(Fx::Sound { name: "fail", vol: 0.4 });
             }
             mode => {
-                if sim.player.cash < 2 {
+                if sim.him().cash < 2 {
                     sim.show(Fx::Toast("TWO POUND, AND YOU HAVEN'T GOT IT".into()));
                     return true;
                 }
-                sim.player.cash -= 2;
-                sim.player.hp = 100.0;
+                sim.pay(-2);
+                sim.mend();
                 crate::fight::mine(sim).me.daze = 0.0;
                 crate::fight::mine(sim).me.stamina = 1.0;
                 self.served += 1;
@@ -537,10 +541,10 @@ impl Prejudice {
         let a = |i: usize| args.get(i).copied().unwrap_or("");
         let stand = |s: &mut Sim, x: f32, z: f32, h: f32| {
             if let Some(i) = s.player_car() {
-                s.cars[i].driver = Driver::None;
-                s.cars[i].hb = true;
+                s.rig().vehicles[i].driver = Driver::None;
+                s.rig().vehicles[i].hb = true;
             }
-            let p = &mut s.player;
+            let p = s.rig().him;
             p.car = None;
             p.rag = None;
             p.board = None;
@@ -567,7 +571,7 @@ impl Prejudice {
                 }
             }
             "board" => {
-                let (px, pz) = (sim.player.x, sim.player.z);
+                let (px, pz) = (sim.him().x, sim.him().z);
                 let k = a(1).parse::<usize>().ok().filter(|k| *k < billboards().len()).or_else(|| (0..billboards().len()).min_by(|a, b| (billboards()[*a].0 - px).hypot(billboards()[*a].1 - pz).total_cmp(&(billboards()[*b].0 - px).hypot(billboards()[*b].1 - pz))));
                 if let Some(k) = k {
                     let b = billboards()[k];

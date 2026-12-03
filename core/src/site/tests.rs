@@ -166,17 +166,17 @@ fn the_watchman_walks_his_round_and_minds_nobody() {
     let mut site = Site::default();
     run(&mut s, &mut site, 23.0, 0.1);
     site.run(&mut s, &["watch", "7"]);
-    let id = site.watch.as_ref().unwrap().id;
+    let id = site.watch.as_ref().unwrap().who.id();
     let start = s.humans.iter().find(|q| q.id == id).map(|q| (q.x, q.z)).unwrap();
     run(&mut s, &mut site, 23.0, 20.0);
     assert!(site.on_site);
     assert_eq!(s.heat.level, 0, "the police were called");
     let w = site.watch.as_ref().unwrap();
-    let g = s.humans.iter().find(|q| q.id == w.id).unwrap();
+    let g = s.humans.iter().find(|q| q.id == w.who.id()).unwrap();
     assert!((g.x - start.0).hypot(g.z - start.1) > 8.0, "the watchman is not walking his round");
-    assert!(crate::fight::of(&s).fighter(w.id).is_none(), "the watchman squared up to him");
+    assert!(crate::fight::of(&s).fighter(w.who.id()).is_none(), "the watchman squared up to him");
     let d = site.dog.unwrap();
-    let g = s.humans.iter().find(|q| q.id == w.id).unwrap();
+    let g = s.humans.iter().find(|q| q.id == w.who.id()).unwrap();
     assert!((d.x - g.x).hypot(d.z - g.z) < 2.0, "the dog is off his heel");
 }
 

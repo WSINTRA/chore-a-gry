@@ -173,7 +173,7 @@ impl EggsGfx {
     fn trees(&mut self, scene: &mut Scene, cells: &HashMap<(i32, i32), H>, sim: &Sim, soft: bool) {
         // (a cell dropped, or built again, took its twins with it)
         self.soft.retain(|k, c| cells.get(k) == Some(&c.0));
-        let (px, pz) = (sim.player.x, sim.player.z);
+        let (px, pz) = (sim.posing().him.x, sim.posing().him.z);
         let d2 = |k: &(i32, i32)| {
             let (x, z) = (crate::grid::road_x(k.0) + crate::grid::CELL * 0.5 - px, crate::grid::road_z(k.1) + crate::grid::CELL * 0.5 - pz);
             x * x + z * z
@@ -229,7 +229,7 @@ impl EggsGfx {
     /// The mushrooms in the tiles round him that have not been picked (none while the trees are
     /// soft): made again only when he changes tile or one is picked.
     fn mushrooms(&mut self, scene: &mut Scene, mats: &Mats, sim: &Sim, show: &Show) {
-        let cell = crate::grid::cell_of(sim.player.x, sim.player.z);
+        let cell = crate::grid::cell_of(sim.posing().him.x, sim.posing().him.z);
         let made_for = (cell, show.soft, show.picked.len());
         if self.mush_for == Some(made_for) {
             return;
@@ -268,7 +268,7 @@ impl EggsGfx {
     /// The bag of dust where it lies, while it is there and he is near.
     fn the_bag(&mut self, scene: &mut Scene, mats: &Mats, sim: &Sim, bag: Option<(f32, f32)>) {
         let (x, z) = bag.unwrap_or((0.0, 0.0));
-        let near = (x - sim.player.x).hypot(z - sim.player.z) < NEAR;
+        let near = (x - sim.posing().him.x).hypot(z - sim.posing().him.z) < NEAR;
         match (self.bag, bag.is_some() && near) {
             (None, true) => {
                 let h = parts_node(scene, mats, bag_parts(), true);
@@ -287,7 +287,7 @@ impl EggsGfx {
     /// The Genie's funnel under him, and him riding on it.
     fn funnel(&mut self, scene: &mut Scene, mats: &Mats, sim: &Sim, figure: &HumanGfx, t: f32, genie: bool, (carrying, dt): (bool, f32)) {
         let root = figure.root;
-        let p = &sim.player;
+        let p = sim.posing().him;
         let on = genie && p.look == Some(CastId::Genie) && p.car.is_none() && p.rag.is_none() && !p.dead;
         if !on {
             if let Some(tail) = self.tail.take() {
@@ -347,7 +347,7 @@ impl EggsGfx {
     /// climb up onto something, a jump, a roll, the water): eased between the two.
     fn arms(&mut self, scene: &mut Scene, sim: &Sim, g: &HumanGfx, t: f32, carrying: bool, dt: f32) {
         use crate::sim::moves::Move;
-        let p = &sim.player;
+        let p = sim.posing().him;
         let boxing = crate::fight::of(sim).fists && crate::boxing::pose(&crate::fight::of(sim).me, t).is_some();
         let free = p.aim_t <= 0.0 && !boxing && p.perf.gesture == 0 && p.perf.pose == 0 && p.board.is_none() && !carrying && !p.moves.swim && matches!(p.moves.state, Move::Ground | Move::Land);
         self.arms += (if free { 1.0 } else { 0.0 } - self.arms) * (dt * 9.0).min(1.0);

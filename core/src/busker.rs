@@ -5,7 +5,7 @@
 //! from which side the camera hears him. He is heard within `RANGE` metres, falling off with the
 //! distance, while he is playing; the page drops him under dialogue as it does the radio.
 use crate::feature::{Cx, Feature};
-use crate::sim::Sim;
+use crate::sim::{Known, Sim};
 
 pub(crate) struct Busker;
 
@@ -21,9 +21,9 @@ pub(crate) fn loudness(d: f32) -> f32 {
 /// The busker playing nearest the player, if any: how far off he is, how loud, and his side in
 /// the camera's view (-1 left .. 1 right).
 pub(crate) fn heard(s: &Sim) -> Option<(f32, f32, f32)> {
-    let (px, pz) = (s.player.x, s.player.z);
+    let (px, pz) = (s.him().x, s.him().z);
     let (d, x, z) = s
-        .humans
+        .people()
         .iter()
         .filter(|h| !h.dead && h.rag.is_none() && h.gesture == crate::gesture::STRUM && h.speed < 0.1)
         .filter(|h| s.crowd.stay(h.id).is_some_and(|st| st.spot.act == crate::sim::crowd::Act::Busk))

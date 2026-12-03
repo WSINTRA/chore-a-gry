@@ -406,14 +406,14 @@ impl Jobs {
     }
 
     fn board_tick(&mut self, sim: &mut Sim, inp: &Input) {
-        let (px, pz) = (sim.player.x, sim.player.z);
-        let in_car = sim.player.car.is_some();
+        let (px, pz) = (sim.him().x, sim.him().z);
+        let in_car = sim.him().car.is_some();
         let mut found = None;
-        if !sim.player.dead && sim.player.rag.is_none() {
+        if !sim.him().dead && !sim.him().down {
             for (k, b) in boards().iter().enumerate() {
                 let d = (b.x - px).hypot(b.z - pz);
                 let reach = if b.camp && in_car { 0.0 } else if in_car { 10.0 } else { 4.5 };
-                if d < reach && (!in_car || sim.player.speed < 1.5) {
+                if d < reach && (!in_car || sim.him().speed < 1.5) {
                     found = Some((k, b));
                     break;
                 }
@@ -470,7 +470,7 @@ impl Jobs {
         } else {
             self.menu_title = "THE WAGON \u{b7} YARD".to_string();
             // (what he has on him, so that the prices mean something)
-            self.menu_note = format!("You've {} in your pocket", money(sim.player.cash));
+            self.menu_note = format!("You've {} in your pocket", money(sim.him().cash));
             self.yard = yard_items(sim);
             for y in &self.yard {
                 let (title, desc) = match *y {
@@ -493,7 +493,7 @@ impl Jobs {
 
         // choose with the number keys; F takes the first job going when no vehicle is in reach
         let mut pick = inp.weapon;
-        if pick.is_none() && inp.use_pressed && !in_car && self.page == 0 && !sim.cars.iter().any(|c| !c.wreck && (c.x - px).hypot(c.z - pz) < 4.4) {
+        if pick.is_none() && inp.use_pressed && !in_car && self.page == 0 && !sim.cars().iter().any(|c| !c.wreck && (c.x - px).hypot(c.z - pz) < 4.4) {
             pick = self.offers.iter().position(|o| !o.locked);
         }
         let Some(n) = pick else { return };
@@ -521,7 +521,7 @@ impl Jobs {
             sim.show(Fx::Sound { name: "click", vol: 1.0 });
             return;
         }
-        if sim.player.cash < self.offers[n].job.stake {
+        if sim.him().cash < self.offers[n].job.stake {
             toast(sim, format!("YOU NEED \u{a3}{} TO BUY THE STOCK", self.offers[n].job.stake));
             return;
         }
@@ -543,13 +543,13 @@ impl Jobs {
         if let Some((ti, x, z, _)) = job_nearest(sim, &job) {
             let mode = job.stages[job.stage].targets[ti].mode;
             // beside rather than on top of things that are solid or that the player must walk to
-            let (x, z) = match (mode, sim.player.car.is_some()) {
+            let (x, z) = match (mode, sim.him().car.is_some()) {
                 (Mode::Enter, _) | (Mode::Foot, true) => (x + 3.0, z),
                 _ => (x, z),
             };
             match sim.player_car() {
                 Some(i) => {
-                    let c = &mut sim.cars[i];
+                    let c = &mut sim.rig().vehicles[i];
                     c.x = x;
                     c.z = z;
                     c.vx = 0.0;
@@ -557,10 +557,11 @@ impl Jobs {
                 }
                 None => {
                     // (he may be half way out of a vehicle: that is cut short)
-                    sim.player.board = None;
-                    sim.player.x = x;
-                    sim.player.z = z;
-                    sim.player.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
+                    let p = sim.rig().him;
+                    p.board = None;
+                    p.x = x;
+                    p.z = z;
+                    p.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
                 }
             }
             sim.world.ensure(x, z, 10_000);
@@ -582,7 +583,7 @@ impl Jobs {
         let s0 = if fwd { (hit.s - back).max(lo) } else { (hit.s + back).min(hi) };
         let (p, h) = n.lane(hit.edge, s0, fwd);
         if let Some(i) = sim.player_car() {
-            let c = &mut sim.cars[i];
+            let c = &mut sim.rig().vehicles[i];
             (c.x, c.z, c.h, c.vx, c.vz) = (p[0], p[1], h, 0.0, 0.0);
             sim.cam.yaw = h;
         }
@@ -614,7 +615,7 @@ impl Jobs {
                 text = "Lose the muskra's first: nobody deals with them about".into();
             } else if job.carrying {
                 text = "Carry the bale to your motor".into();
-            } else if job.kind.needs_van() && job.stage > 0 && sim.player.car != job.car {
+            } else if job.kind.needs_van() && job.stage > 0 && sim.him().car != job.car {
                 text = "Get back in the van".into();
             }
             let sub = if n > 1 { format!("{}/{}", job.items.min(n as u32), n) } else { String::new() };
@@ -637,7 +638,7 @@ impl Jobs {
             o.push_str(",\"tg\":[");
             let mut first = true;
             let mut area = None;
-            let (px, pz) = (sim.player.x, sim.player.z);
+            let (px, pz) = (sim.him().x, sim.him().z);
             for t in st.targets.iter().filter(|t| !t.done && !(t.act == Act::Bale && job.carrying)) {
                 let (x, z) = target_pos(sim, job, t);
                 if let Some(a) = t.hid {
@@ -663,7 +664,7 @@ impl Jobs {
                         dist = ((mx - px).hypot(mz - pz) - a.2).max(0.0);
                     }
                 }
-                let inside = sim.player.car.is_some() && sim.player.car == job.car && (st.targets[ti].mode == Mode::Enter || st.targets[ti].follow_car);
+                let inside = sim.him().car.is_some() && sim.him().car == job.car && (st.targets[ti].mode == Mode::Enter || st.targets[ti].follow_car);
                 // (STORY HOOK: not over a cut scene or a conversation, which hold the camera)
                 if !inside && !sim.asked.shield {
                     let f = (sim.cam.target - sim.cam.pos).normalize();
@@ -718,7 +719,7 @@ impl Jobs {
                     job.items,
                     job.blocked,
                     job.lent,
-                    job.car.is_some() && job.car == sim.player.car,
+                    job.car.is_some() && job.car == sim.him().car,
                     esc(&job.place),
                 );
             }
@@ -758,8 +759,8 @@ impl Jobs {
                         }
                     };
                     if let Some(i) = sim.player_car() {
-                        sim.cars[i].driver = Driver::None;
-                        sim.cars[i].hb = true;
+                        sim.rig().vehicles[i].driver = Driver::None;
+                        sim.rig().vehicles[i].hb = true;
                     }
                     sim.stand(x, z, f.0.atan2(f.1));
                 }
@@ -818,11 +819,11 @@ fn board_put(sim: &mut Sim, b: &Board) {
 fn yard_items(sim: &Sim) -> Vec<Yard> {
     let mut v = vec![];
     let near = |c: &&crate::sim::Car| (c.x - CAMP_KERB.0).hypot(c.z - CAMP_KERB.1) < 90.0;
-    if let Some(c) = sim.cars.iter().filter(|c| !c.wreck && (c.own > 0 || Some(c.id) == sim.player.car)).filter(near).filter(|c| c.hp < c.kind.spec().hp - 1.0).min_by(|a, b| a.hp.total_cmp(&b.hp)) {
+    if let Some(c) = sim.cars().iter().filter(|c| !c.wreck && (c.own > 0 || Some(c.id) == sim.him().car)).filter(near).filter(|c| c.hp < c.kind.spec().hp - 1.0).min_by(|a, b| a.hp.total_cmp(&b.hp)) {
         v.push(Yard::Repair(c.id, (((c.kind.spec().hp - c.hp) * 0.8) as i64).max(5)));
     }
     let owned = sim.progress.owned;
-    let away = (1..=3u8).any(|s| owned & (1 << (s - 1)) != 0 && !sim.cars.iter().any(|c| c.own == s && !c.wreck && near(&c)));
+    let away = (1..=3u8).any(|s| owned & (1 << (s - 1)) != 0 && !sim.cars().iter().any(|c| c.own == s && !c.wreck && near(&c)));
     if away {
         v.push(Yard::Recall);
     }
@@ -838,17 +839,15 @@ fn yard_items(sim: &Sim) -> Vec<Yard> {
 
 fn yard_buy(sim: &mut Sim, item: Yard) {
     let price = yard_price(item);
-    if sim.player.cash < price {
+    if sim.him().cash < price {
         toast(sim, format!("NOT ENOUGH: THAT IS \u{a3}{}", price));
         sim.show(Fx::Sound { name: "click", vol: 1.0 });
         return;
     }
-    sim.player.cash -= price;
+    sim.pay(-price);
     match item {
         Yard::Repair(id, _) => {
-            if let Some(c) = sim.cars.iter_mut().find(|c| c.id == id) {
-                c.hp = c.kind.spec().hp;
-            }
+            sim.mend_car(id);
             toast(sim, "GOOD AS IT EVER WAS");
         }
         Yard::Recall => {
@@ -870,8 +869,9 @@ fn yard_buy(sim: &mut Sim, item: Yard) {
         Yard::Wheel => {
             sim.progress.kit |= KIT_WHEEL;
             // (and the trap he has by him is mended)
-            for c in sim.cars.iter_mut().filter(|c| c.kind == CarKind::Trap && !c.wreck && (c.x - CAMP_KERB.0).hypot(c.z - CAMP_KERB.1) < 90.0) {
-                c.hp = c.kind.spec().hp;
+            let by: Vec<u32> = sim.cars().iter().filter(|c| c.kind == CarKind::Trap && !c.wreck && (c.x - CAMP_KERB.0).hypot(c.z - CAMP_KERB.1) < 90.0).map(|c| c.id).collect();
+            for id in by {
+                sim.mend_car(id);
             }
             toast(sim, "A NEW WHEEL ON THE TRAP: IT'LL TAKE A KNOCK NOW");
         }

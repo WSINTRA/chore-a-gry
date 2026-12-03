@@ -42,7 +42,7 @@ impl StealthGfx {
         let Some((_, _, floor)) = docks::origin() else { return };
         let (ox, oz, _) = docks::origin().unwrap();
         // only near the docks
-        let near = (sim.player.x - ox).hypot(sim.player.z - oz) < 260.0;
+        let near = (sim.posing().him.x - ox).hypot(sim.posing().him.z - oz) < 260.0;
         // the store room's door, hinged at its north post on the floor's side
         if near && self.door.is_none() {
             let d = leaf(scene, mats, docks::STORE_DOOR.1 - docks::STORE_DOOR.0, 2.15, 0.07, 0x4a5258, true);

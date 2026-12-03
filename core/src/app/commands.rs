@@ -83,7 +83,7 @@ pub(crate) fn sign_stand(x: f32, z: f32, what: &str) -> Option<(f32, f32, f32)> 
 
 /// Parks one of every vehicle and a row of characters next to the player, for looking at models.
 pub(super) fn lineup(sim: &mut Sim) {
-    let (x, z) = (sim.player.x, sim.player.z);
+    let (x, z) = (sim.him().x, sim.him().z);
     use sim::CarKind::*;
     for (k, kind) in [Hatch, Mini, Sedan, Sports, Jeep, Van, Police, Swat].into_iter().enumerate() {
         sim.spawn_car(kind, x - 14.0 + k as f32 * 4.2, z - 9.0, 0.5, sim::CAR_COLORS[(k * 5 + 3) % 12]);
@@ -92,7 +92,7 @@ pub(super) fn lineup(sim: &mut Sim) {
     for k in 0..13 {
         let kind = if k < 10 { HKind::Ped } else if k < 12 { HKind::Cop } else { HKind::Swat };
         let i = sim.spawn_human(kind, x - 6.6 + k as f32 * 1.1, z - 4.0);
-        sim.humans[i].look = kind.wear(k as u32);
+        sim.rig().people[i].look = kind.wear(k as u32);
     }
 }
 
@@ -100,7 +100,7 @@ pub(super) fn lineup(sim: &mut Sim) {
 /// each has always had, `cobs marks [coat]` one coat (a bay unless given) in eight markings.
 pub(super) fn cobs(sim: &mut Sim, word: &str, coat: u8) {
     use crate::coats::{self, Marks};
-    let (x, z, h) = (sim.player.x, sim.player.z, sim.player.heading);
+    let (x, z, h) = (sim.him().x, sim.him().z, sim.him().heading);
     // along the player's right, three metres off, each facing his way
     let (fx, fz) = (h.sin(), h.cos());
     let (rx, rz) = (-fz, fx);
@@ -198,7 +198,7 @@ impl App {
         let s = &mut self.sim;
         match name {
             "tp" if a.len() >= 2 => tp(s, &a),
-            "face" => s.player.heading = g(0, 0.0),
+            "face" => s.rig().him.heading = g(0, 0.0),
             "look" => {
                 s.cam.yaw = g(0, s.cam.yaw);
                 s.cam.pitch = g(1, s.cam.pitch);
@@ -286,7 +286,7 @@ impl App {
             }
             "bolt" => {
                 if let Some(i) = s.player_car() {
-                    s.cars[i].bolt = g(0, 3.0);
+                    s.rig().vehicles[i].bolt = g(0, 3.0);
                 }
             }
             "goto" => goto(s, word, &a),
@@ -295,7 +295,7 @@ impl App {
             "sheep" => {
                 let id = match self.photo {
                     Photo::Sheep(id, ..) => Some(id),
-                    _ => crate::animals::of(s).nearest_sheep(s.player.x, s.player.z).map(|i| crate::animals::of(s).sheep[i].id),
+                    _ => crate::animals::of(s).nearest_sheep(s.him().x, s.him().z).map(|i| crate::animals::of(s).sheep[i].id),
                 };
                 if let Some(q) = crate::animals::mine(s).sheep.iter_mut().find(|q| Some(q.id) == id) {
                     if word == "walk" {
@@ -323,13 +323,13 @@ impl App {
                 }
             }
             "knock" => {
-                s.player.kx = g(0, 4.0);
-                s.player.kz = g(1, 0.0);
-                s.player.vy = g(2, 3.0);
+                s.rig().him.kx = g(0, 4.0);
+                s.rig().him.kz = g(1, 0.0);
+                s.rig().him.vy = g(2, 3.0);
                 s.knock_player(1.5);
             }
-            "hp" => s.player.hp = g(0, 100.0),
-            "cash" => s.player.cash = g(0, 0.0) as i64,
+            "hp" => s.rig().him.hp = g(0, 100.0),
+            "cash" => s.rig().him.cash = g(0, 0.0) as i64,
             "cartp" if a.len() >= 2 => cartp(s, word, &a),
             // hold parked cars' doors open and their wheels on lock, to look at them: `show 1 0.8`, `show off`
             "show" => self.render.show = if word == "off" { None } else { Some((g(0, 1.0), g(1, 0.0))) },
@@ -337,7 +337,7 @@ impl App {
             "ignite" => ignite(s, &a),
             "carhp" => {
                 if let Some(i) = s.player_car() {
-                    s.cars[i].hp = g(0, 100.0);
+                    s.rig().vehicles[i].hp = g(0, 100.0);
                 }
             }
             // STORY HOOK: `story start <scene>`, `story skip` ... (core/src/story.rs, harness/docs/story.md)
@@ -376,8 +376,8 @@ impl App {
             "bus" => Photo::Bus(g(0, 150.0).to_radians(), g(1, 12.0), g(2, 4.0)),
             // `watch busker [deg dist height]`: round the busker nearest the player
             "busker" => {
-                let (px, pz) = (s.player.x, s.player.z);
-                let b = s.humans.iter().filter(|h| h.look.folk() == Some(crate::look::FolkId::Busker)).min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz)));
+                let (px, pz) = (s.him().x, s.him().z);
+                let b = s.people().iter().filter(|h| h.look.folk() == Some(crate::look::FolkId::Busker)).min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz)));
                 match b {
                     Some(h) => Photo::Ped(h.id, g(0, 20.0).to_radians(), g(1, 3.0), g(2, 1.6)),
                     None => Photo::Off,
@@ -386,9 +386,9 @@ impl App {
             // `watch ped [deg dist height]`: round the last person put down with `ped`
             // (or else the nearest on foot), from their front, followed as they walk
             "ped" => {
-                let (px, pz) = (s.player.x, s.player.z);
-                let last = self.last_ped.filter(|id| s.humans.iter().any(|h| h.id == *id));
-                let near = s.humans.iter().filter(|h| h.kind == HKind::Ped).min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz))).map(|h| h.id);
+                let (px, pz) = (s.him().x, s.him().z);
+                let last = self.last_ped.filter(|id| s.people().iter().any(|h| h.id == *id));
+                let near = s.people().iter().filter(|h| h.kind == HKind::Ped).min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz))).map(|h| h.id);
                 match last.or(near) {
                     Some(id) => Photo::Ped(id, g(0, 25.0).to_radians(), g(1, 3.2), g(2, 1.5)),
                     None => Photo::Off,
@@ -397,7 +397,7 @@ impl App {
             // `watch sheep [deg dist height k]`: round the `k`th nearest sheep to the
             // player (0 the nearest), followed as she moves
             "sheep" => {
-                let (px, pz) = (s.player.x, s.player.z);
+                let (px, pz) = (s.him().x, s.him().z);
                 let mut by: Vec<(f32, u32)> = crate::animals::of(s).sheep.iter().map(|q| ((q.x - px).hypot(q.z - pz), q.id)).collect();
                 by.sort_by(|a, b| a.0.total_cmp(&b.0));
                 match by.get(g(3, 0.0) as usize) {
@@ -407,8 +407,8 @@ impl App {
             }
             // `watch moto [deg dist height k]`: round the `k`th nearest bike with a lad on it
             "moto" => {
-                let (px, pz) = (s.player.x, s.player.z);
-                let mut by: Vec<(f32, u32)> = s.cars.iter().filter(|c| c.is_moto() && c.rider.is_some()).map(|c| ((c.x - px).hypot(c.z - pz), c.id)).collect();
+                let (px, pz) = (s.him().x, s.him().z);
+                let mut by: Vec<(f32, u32)> = s.cars().iter().filter(|c| c.is_moto() && c.rider.is_some()).map(|c| ((c.x - px).hypot(c.z - pz), c.id)).collect();
                 by.sort_by(|a, b| a.0.total_cmp(&b.0));
                 match by.get(g(3, 0.0) as usize) {
                     Some(&(_, id)) => Photo::Car(id, g(0, 60.0).to_radians(), g(1, 4.0), g(2, 1.4)),
@@ -417,7 +417,7 @@ impl App {
             }
             // `watch stray [deg dist height k]`: round the `k`th nearest stray dog
             "stray" => {
-                let (px, pz) = (s.player.x, s.player.z);
+                let (px, pz) = (s.him().x, s.him().z);
                 let mut by: Vec<(f32, u32)> = crate::strays::of(s).dogs().map(|q| ((q.x - px).hypot(q.z - pz), q.id)).collect();
                 by.sort_by(|a, b| a.0.total_cmp(&b.0));
                 match by.get(g(3, 0.0) as usize) {
@@ -439,16 +439,16 @@ impl App {
             "swat" => HKind::Swat,
             _ => HKind::Ped,
         };
-        let (h, x, z) = (s.player.heading, s.player.x, s.player.z);
+        let (h, x, z) = (s.him().heading, s.him().x, s.him().z);
         // side by side, so that several can be put down and looked at together
-        let across = ((s.humans.len() % 7) as f32 - 3.0) * 0.85;
+        let across = ((s.people().len() % 7) as f32 - 3.0) * 0.85;
         let i = s.spawn_human(kind, x + h.sin() * 3.0 + h.cos() * across, z + h.cos() * 3.0 - h.sin() * across);
-        s.humans[i].look = kind.wear(g(0, 0.0) as u32);
-        self.last_ped = Some(s.humans[i].id);
+        s.rig().people[i].look = kind.wear(g(0, 0.0) as u32);
+        self.last_ped = Some(s.rig().people[i].id);
         // `ped cast <name>`: one of the story's people with a model of their own
         if word == "cast" {
             let name = line.split_whitespace().nth(2).unwrap_or("");
-            s.humans[i].look = crate::look::Look::Cast(crate::look::CastId::by_name(name).unwrap_or(crate::look::CastId::Abraham));
+            s.rig().people[i].look = crate::look::Look::Cast(crate::look::CastId::by_name(name).unwrap_or(crate::look::CastId::Abraham));
         }
         // `ped folk <name|index> [height 0-7]`: one of the townsfolk (`look::FolkId`; the
         // busker among them, who walks about like anyone when he is not at his place)
@@ -456,7 +456,7 @@ impl App {
             let what = line.split_whitespace().nth(2).unwrap_or("0");
             let k = crate::look::FolkId::by_name(what).unwrap_or(crate::look::FolkId::Pensioner);
             let tall = if what.parse::<usize>().is_ok() { g(1, 3.0) } else { g(0, 3.0) };
-            s.humans[i].look = crate::look::Look::Folk(k, tall as u8);
+            s.rig().people[i].look = crate::look::Look::Folk(k, tall as u8);
         }
     }
 }
@@ -469,21 +469,21 @@ fn arg(a: &[f32], i: usize, d: f32) -> f32 {
 /// `tp <x> <z> [heading]`: the player out of any car and stood there.
 fn tp(s: &mut Sim, a: &[f32]) {
     if let Some(i) = s.player_car() {
-        s.cars[i].driver = Driver::None;
-        s.cars[i].hb = true;
-        s.cars[i].throttle = 0.0;
+        s.rig().vehicles[i].driver = Driver::None;
+        s.rig().vehicles[i].hb = true;
+        s.rig().vehicles[i].throttle = 0.0;
     }
-    s.player.x = a[0];
-    s.player.z = a[1];
+    s.rig().him.x = a[0];
+    s.rig().him.z = a[1];
     // (on what is there to stand on at ground level, the pier's deck; given a height, on the
     // highest level under it there: a tread of the spire's stair, its look-out)
-    s.player.y = footing::at(a[0], a[1], Asker::Walker, a.get(3).map_or(Hint::NONE, |y| Hint::reach(*y))).y;
-    s.player.vy = 0.0;
-    s.player.car = None;
-    s.player.rag = None;
-    s.player.board = None;
+    s.rig().him.y = footing::at(a[0], a[1], Asker::Walker, a.get(3).map_or(Hint::NONE, |y| Hint::reach(*y))).y;
+    s.rig().him.vy = 0.0;
+    s.rig().him.car = None;
+    s.rig().him.rag = None;
+    s.rig().him.board = None;
     if a.len() >= 3 {
-        s.player.heading = a[2];
+        s.rig().him.heading = a[2];
         s.cam.yaw = a[2] + std::f32::consts::PI;
     }
 }
@@ -492,7 +492,7 @@ fn tp(s: &mut Sim, a: &[f32]) {
 /// the stop before him.
 fn spawn(s: &mut Sim, word: &str, line: &str, a: &[f32]) {
     if word == "bus" {
-        let (x, z) = (s.player.x, s.player.z);
+        let (x, z) = (s.him().x, s.him().z);
         s.bus_before_stop(x, z);
         return;
     }
@@ -514,7 +514,7 @@ fn spawn(s: &mut Sim, word: &str, line: &str, a: &[f32]) {
         "dumper" => Dumper,
         _ => return js::error(&format!("unknown vehicle: \"{line}\"")),
     };
-    let (h, x, z) = (s.player.heading, s.player.x, s.player.z);
+    let (h, x, z) = (s.him().heading, s.him().x, s.him().z);
     // a trap takes a coat (`coats`: 0 piebald, 1 bay, 2 skewbald, 3 grey, ...) and
     // stands square across
     let (col, yaw) = if kind == Trap {
@@ -522,7 +522,7 @@ fn spawn(s: &mut Sim, word: &str, line: &str, a: &[f32]) {
     } else if kind == Moto {
         (crate::scramblers::MOTO_COLORS[arg(a, 0, 0.0) as usize % crate::scramblers::MOTO_COLORS.len()], h + 1.2)
     } else {
-        (sim::CAR_COLORS[(s.cars.len() * 5 + 3) % 12], h + 1.2)
+        (sim::CAR_COLORS[(s.cars().len() * 5 + 3) % 12], h + 1.2)
     };
     s.spawn_car(kind, x + h.sin() * 5.0, z + h.cos() * 5.0, yaw, col);
 }
@@ -535,7 +535,7 @@ fn goto(s: &mut Sim, word: &str, a: &[f32]) {
         // nearest wall about `height` m (0.95, a garden wall) high, square to it, the follow
         // camera behind him so that W walks at it
         "wall" => {
-            let (x, z) = (s.player.x, s.player.z);
+            let (x, z) = (s.him().x, s.him().z);
             if let Some((x, z, h)) = s.wall_stand(x, z, g(0, 0.95), g(1, 3.4)) {
                 s.stand(x, z, h);
                 s.cam.yaw = h;
@@ -544,7 +544,7 @@ fn goto(s: &mut Sim, word: &str, a: &[f32]) {
         // `goto alongside [out]`: `out` m (1.2) from the face of the nearest building's wall with
         // a clear run along it, facing along it, the follow camera behind him
         "alongside" => {
-            let (x, z) = (s.player.x, s.player.z);
+            let (x, z) = (s.him().x, s.him().z);
             if let Some((x, z, h)) = s.alongside_stand(x, z, g(0, 1.2)) {
                 s.stand(x, z, h);
                 s.cam.yaw = h;
@@ -553,7 +553,7 @@ fn goto(s: &mut Sim, word: &str, a: &[f32]) {
         // `goto slope [fall]`: the top of the nearest open slope that falls `fall` m (2.5) over
         // 16 m, facing down it, the follow camera behind him
         "slope" => {
-            let (x, z) = (s.player.x, s.player.z);
+            let (x, z) = (s.him().x, s.him().z);
             if let Some((x, z, h)) = s.slope_stand(x, z, g(0, 2.5)) {
                 s.stand(x, z, h);
                 s.cam.yaw = h;
@@ -561,7 +561,7 @@ fn goto(s: &mut Sim, word: &str, a: &[f32]) {
         }
         // MOVES: `goto open [r]`: the nearest flat open ground, nothing within `r` m (8)
         "open" => {
-            let (x, z, h) = (s.player.x, s.player.z, s.player.heading);
+            let (x, z, h) = (s.him().x, s.him().z, s.him().heading);
             if let Some((x, z)) = s.open_stand(x, z, g(0, 8.0)) {
                 s.stand(x, z, h);
                 s.cam.yaw = h;
@@ -571,7 +571,7 @@ fn goto(s: &mut Sim, word: &str, a: &[f32]) {
         // the kerb as it was left (or the nearest burnt-out one), facing it
         "parked" | "wreck" => {
             if let Some(i) = s.nearest_kerb(word == "wreck") {
-                let c = &s.cars[i];
+                let c = &s.rig().vehicles[i];
                 let (dx, dz) = crate::sim::door_local(c.kind, 1.0);
                 let (x, z) = c.local(dx + 0.4, dz);
                 let h = (c.x - x).atan2(c.z - z);
@@ -579,7 +579,7 @@ fn goto(s: &mut Sim, word: &str, a: &[f32]) {
             }
         }
         "fingerpost" | "plate" | "stop" | "townsign" | "board" => {
-            if let Some((x, z, h)) = sign_stand(s.player.x, s.player.z, word) {
+            if let Some((x, z, h)) = sign_stand(s.him().x, s.him().z, word) {
                 s.stand(x, z, h);
             }
         }
@@ -593,16 +593,16 @@ fn goto_place(s: &mut Sim, word: &str) {
     let found = if word == "strays" { crate::strays::viewpoint(s) } else { crate::animals::of(s).find_place(s, word) };
     if let Some((x, z, h)) = found {
         if let Some(i) = s.player_car() {
-            s.cars[i].driver = Driver::None;
-            s.cars[i].hb = true;
+            s.rig().vehicles[i].driver = Driver::None;
+            s.rig().vehicles[i].hb = true;
         }
-        s.player.car = None;
-        s.player.rag = None;
-        s.player.board = None;
-        s.player.x = x;
-        s.player.z = z;
-        s.player.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
-        s.player.heading = h;
+        s.rig().him.car = None;
+        s.rig().him.rag = None;
+        s.rig().him.board = None;
+        s.rig().him.x = x;
+        s.rig().him.z = z;
+        s.rig().him.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
+        s.rig().him.heading = h;
         s.cam.yaw = h;
         s.world.ensure(x, z, 10_000);
         s.absorb_fresh_cells();
@@ -612,10 +612,10 @@ fn goto_place(s: &mut Sim, word: &str) {
                 let c = &crate::animals::of(s).courses[i];
                 let (x, z) = c.world(-3.2, 4.2);
                 let h = (c.spot.x - x).atan2(c.spot.z - z);
-                s.player.x = x;
-                s.player.z = z;
-                s.player.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
-                s.player.heading = h;
+                s.rig().him.x = x;
+                s.rig().him.z = z;
+                s.rig().him.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
+                s.rig().him.heading = h;
                 s.cam.yaw = h;
             }
         }
@@ -653,7 +653,7 @@ fn cartp(s: &mut Sim, word: &str, a: &[f32]) {
         }
     }
     if let Some(i) = s.player_car() {
-        let c = &mut s.cars[i];
+        let c = &mut s.rig().vehicles[i];
         c.x = x;
         c.z = z;
         c.h = h.unwrap_or(c.h);
@@ -668,8 +668,8 @@ fn cartp(s: &mut Sim, word: &str, a: &[f32]) {
 /// wheels, leaving it on bricks as a kerb wreck can be, `Car::bricks`; one still standing as it
 /// was left at the kerb shows the bricks).
 fn burn(s: &mut Sim, bricks: bool) {
-    let (x, z) = (s.player.x, s.player.z);
-    if let Some(c) = s.cars.iter_mut().filter(|c| c.driver == Driver::None && !c.is_trap()).min_by(|a, b| (a.x - x).hypot(a.z - z).total_cmp(&(b.x - x).hypot(b.z - z))) {
+    let (x, z) = (s.him().x, s.him().z);
+    if let Some(c) = s.rig().vehicles.iter_mut().filter(|c| c.driver == Driver::None && !c.is_trap()).min_by(|a, b| (a.x - x).hypot(a.z - z).total_cmp(&(b.x - x).hypot(b.z - z))) {
         c.wreck = true;
         c.bricks = bricks;
         c.hp = 0.0;
@@ -682,8 +682,8 @@ fn burn(s: &mut Sim, bricks: bool) {
 /// FIRE: `ignite [x z]`: set the nearest vehicle that nobody is in alight (it burns, goes up,
 /// burns out and smoulders: fx.rs), or the one nearest that point.
 fn ignite(s: &mut Sim, a: &[f32]) {
-    let (x, z) = if a.len() >= 2 { (a[0], a[1]) } else { (s.player.x, s.player.z) };
-    if let Some(c) = s.cars.iter_mut().filter(|c| c.driver == Driver::None && !c.is_trap() && !c.wreck && c.burn < 0.0).min_by(|a, b| (a.x - x).hypot(a.z - z).total_cmp(&(b.x - x).hypot(b.z - z))) {
+    let (x, z) = if a.len() >= 2 { (a[0], a[1]) } else { (s.him().x, s.him().z) };
+    if let Some(c) = s.rig().vehicles.iter_mut().filter(|c| c.driver == Driver::None && !c.is_trap() && !c.wreck && c.burn < 0.0).min_by(|a, b| (a.x - x).hypot(a.z - z).total_cmp(&(b.x - x).hypot(b.z - z))) {
         c.hp = 0.0;
         c.burn = crate::fx::FUSE;
     }

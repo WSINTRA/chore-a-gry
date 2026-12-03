@@ -249,7 +249,7 @@ impl Render {
     /// gone with him.
     pub(super) fn sync_cases(&mut self, scene: &mut Scene, sim: &Sim) {
         let mut seen = vec![];
-        for h in &sim.humans {
+        for h in sim.posing().people {
             let Some(st) = sim.crowd.stay(h.id).filter(|s| s.spot.act == crate::sim::crowd::Act::Busk) else { continue };
             seen.push(h.id);
             if !self.folk.cases.contains_key(&h.id) {

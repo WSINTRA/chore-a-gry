@@ -12,7 +12,7 @@
 //! afternoon and the evening, when the garden is busy; in the morning it is shut and empty.
 use crate::feature::{Cx, Feature};
 use crate::matchday::{on, screens, RANGE};
-use crate::sim::Sim;
+use crate::sim::{Known, Sim};
 
 /// The screen nearest the player that is on, if any is within `RANGE`: how far off it is, how
 /// loud, and its side in the camera's view (-1 left .. 1 right).
@@ -20,7 +20,7 @@ pub(crate) fn heard(s: &Sim) -> Option<(f32, f32, f32)> {
     if !on(s.hour) {
         return None;
     }
-    let (px, pz) = (s.player.x, s.player.z);
+    let (px, pz) = (s.him().x, s.him().z);
     let sc = screens().iter().min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz)))?;
     let d = (sc.x - px).hypot(sc.z - pz);
     if d > RANGE {
@@ -91,8 +91,8 @@ impl Feature for Garden {
         let (d, v, p) = heard(sim).unwrap_or((-1.0, 0.0, 0.0));
         let tv = sim.crowd.showing(sim.time);
         let drink = |h: &&crate::sim::Human| sim.crowd.stay(h.id).is_some_and(|s| matches!(s.spot.act, crate::sim::crowd::Act::Drink | crate::sim::crowd::Act::DrinkSat));
-        let drinkers = sim.humans.iter().filter(drink).count();
-        let cheer = sim.humans.iter().filter(drink).filter(|h| h.gesture == crate::gesture::CHEER || h.gesture == crate::gesture::GROAN).count();
+        let drinkers = sim.people().iter().filter(drink).count();
+        let cheer = sim.people().iter().filter(drink).filter(|h| h.gesture == crate::gesture::CHEER || h.gesture == crate::gesture::GROAN).count();
         format!(
             ",\"garden_d\":{d:.1},\"garden_vol\":{v:.3},\"garden_pan\":{p:.2},\"garden_on\":{},\"garden_score\":\"{} {}-{} {} {}'\",\"garden_goals\":{},\"garden_drinkers\":{drinkers},\"garden_cheer\":{cheer}",
             on(sim.hour),

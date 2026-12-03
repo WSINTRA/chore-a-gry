@@ -15,7 +15,7 @@
 use crate::feature::{Cx, Feature};
 use crate::math::{smooth01, v3, V3};
 use crate::roads;
-use crate::sim::{Fx, Kept, Sim};
+use crate::sim::{Fx, Kept, Known, Sim};
 
 /// Where the clocks stand and how they lie (`town::softclocks`).
 pub(crate) use crate::town::softclocks::{keeps_clear, layout, Dial, Support, CLEAR};
@@ -65,7 +65,7 @@ pub(crate) fn hush(d: f32) -> f32 {
 /// How far the player is from the snag.
 fn dist_to(s: &Sim) -> Option<f32> {
     let l = layout()?;
-    Some((s.player.x - l.c[0]).hypot(s.player.z - l.c[1]))
+    Some((s.him().x - l.c[0]).hypot(s.him().z - l.c[1]))
 }
 
 /// The feature: the ticking and the hush (the page's `clocks` panel), the toast the first time,
@@ -138,7 +138,7 @@ impl Feature for Clocks {
     fn frame(&mut self, cx: &mut Cx) {
         let Some(l) = layout() else { return };
         let s = &*cx.sim;
-        let d = (s.player.x - l.c[0]).hypot(s.player.z - l.c[1]);
+        let d = (s.him().x - l.c[0]).hypot(s.him().z - l.c[1]);
         if d > HUSH + 10.0 {
             return;
         }
