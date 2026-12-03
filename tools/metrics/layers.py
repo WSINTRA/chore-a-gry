@@ -29,7 +29,9 @@ LAYERS = [
                       # placed 2026-11-28 (M29: they had been skipped without a word)
                       "eggs", "farmyard",
                       # placed 2026-12-02 (M26a: the run stopped on them): features
-                      "plant", "site"}),
+                      "plant", "site",
+                      # placed 2026-12-03 (M34: the harness's `act` out of gesture.rs)
+                      "puppets"}),
     ("4 story", {"story"}),
     ("5 shell registry", {"feature"}),
     ("6 posing", {"render", "beasts"}),

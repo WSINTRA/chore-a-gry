@@ -65,7 +65,7 @@ pub struct App {
     /// STORY HOOK: the story director (core/src/story/).
     pub(crate) story: crate::story::Director,
     /// Figures the harness is making act (`act ...`).
-    pub(crate) puppets: crate::gesture::Puppets,
+    pub(crate) puppets: crate::puppets::Puppets,
     /// The last person put down by the harness's `ped` (`watch ped` follows them).
     pub(crate) last_ped: Option<u32>,
     /// The features wired in through `feature::Feature` (`app::features::all`).

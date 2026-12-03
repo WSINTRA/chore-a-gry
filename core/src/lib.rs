@@ -35,6 +35,7 @@ pub mod jobs;
 pub mod js;
 mod json;
 mod plant;
+mod puppets;
 pub mod prejudice;
 mod radio;
 pub mod ragdoll;

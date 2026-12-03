@@ -1144,6 +1144,7 @@ parallel with the other ∥ tasks of its batch (separate files).
     | (d1) `record` out of `Sim` | 53 | 345 (27) | 615 (64) | **12** | 17 |
     | (d2a) the features' save is the list | 53 | 343 (27) | 615 (64) | 12 | 17 |
     | (d2b) `prejudice` out of `Sim` | 52 | 331 (26) | 584 (64) | **11** | 16 |
+    | (d3) `gesture` under the simulation | 52 | 331 (26) | 584 (64) | **10** | 15 |
 
     Score 6.9 → 7.2 at the last commit (dependencies and encapsulation; 7.1 before the docs that named `bus.rs` were mended). Fields: `systems` in; `force_trap`,
     `trap_seen`, `trap_max`, `trap_cam`, `trap_pops` out (`Pops::traps`; `force_trap` a
@@ -1304,6 +1305,11 @@ parallel with the other ∥ tasks of its batch (separate files).
       Its constable and shopkeeper are its own cast, held as before (option B). Tests:
       its own four name `of`, `mine` and `with` where they named the field and the
       methods.
+    - **(d3) `gesture`** was in the knot for one thing: the harness's `act` command
+      (`Puppets`, 200 lines that walk the people and set the camera) lived in the file
+      whose data the simulation carries (`Perform`, `Acting`). It is `puppets.rs`, the
+      shell's; `gesture.rs` names nothing of the simulation now, is under it as `face.rs`
+      is, and **has left the knot (11 to 10)**. A move of code, no line changed.
   - **What is left**, in order:
     2. (c2-c4) `humans` (27 files), `cars` (39), `player` (59): the reads by question and
        the handles by id of the design above; `Cued` narrowed from "all of `Sim`" to that
