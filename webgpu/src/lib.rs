@@ -183,29 +183,31 @@ fn request(l: &mut Loading, family: mats::TexFamily) {
     l.total = l.waiting + (0..tex::T_COUNT).filter(|t| tex::shipped_png(*t).is_some()).count() + l.maps.len() + l.generate.len() + l.gen_files.len() + 1;
 }
 
-fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<StandardMaterial>, images: &mut Assets<Image>) {
-    let l = &mut c.load;
-    if l.failed {
-        return;
+/// The first step of loading: the palette, and the downloads asked for (or, first, the indexes
+/// that say which copies of the textures to ask for).
+fn begin(l: &mut Loading, mats: &mut mats::Mats, materials: &mut Assets<StandardMaterial>, images: &mut Assets<Image>) {
+    l.started = true;
+    mats::make_palette(mats, materials, images);
+    mats.tex = vec![Handle::default(); tex::T_COUNT];
+    mats.lit = vec![false; tex::T_COUNT];
+    mats.maps = vec![None; tex::T_COUNT];
+    // which textures have compressed copies, and which generated ones are baked, is said by
+    // their indexes, fetched first
+    if mats.family == mats::TexFamily::Png {
+        request(l, mats.family);
+    } else {
+        assets::fetch(format!("{}/ktx2/index.txt", mats::MAPS_DIR));
+        assets::fetch(format!("{}/ktx2/gen/index.txt", mats::MAPS_DIR));
+        l.index_wait = 2;
     }
-    if !l.started {
-        l.started = true;
-        mats::make_palette(mats, materials, images);
-        mats.tex = vec![Handle::default(); tex::T_COUNT];
-        mats.lit = vec![false; tex::T_COUNT];
-        mats.maps = vec![None; tex::T_COUNT];
-        // which textures have compressed copies, and which generated ones are baked, is said by
-        // their indexes, fetched first
-        if mats.family == mats::TexFamily::Png {
-            request(l, mats.family);
-        } else {
-            assets::fetch(format!("{}/ktx2/index.txt", mats::MAPS_DIR));
-            assets::fetch(format!("{}/ktx2/gen/index.txt", mats::MAPS_DIR));
-            l.index_wait = 2;
-        }
-        js::loading(0.0);
-        return;
-    }
+    js::loading(0.0);
+}
+
+/// Takes in the files that have arrived since the last step: the indexes (after the second,
+/// every other download is asked for), and each model, delivery note and texture file put
+/// where the heavy work of `load_step` finds it. A file that did not come or does not unpack
+/// fails the loading (`Loading::failed`).
+fn receive(l: &mut Loading, mats: &mats::Mats) {
     for (file, r) in assets::arrived() {
         let t_in = js_sys::Date::now();
         let index = [("/ktx2/index.txt", false), ("/ktx2/gen/index.txt", true)].into_iter().find(|(f, _)| file.ends_with(f));
@@ -275,6 +277,21 @@ fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<Stand
                 }
             },
         }
+    }
+}
+
+fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<StandardMaterial>, images: &mut Assets<Image>) {
+    let l = &mut c.load;
+    if l.failed {
+        return;
+    }
+    if !l.started {
+        begin(l, mats, materials, images);
+        return;
+    }
+    receive(l, mats);
+    if l.failed {
+        return;
     }
     // heavy things for about a hundredth of a second a frame, so the bar keeps moving
     let t0 = js_sys::Date::now();
