@@ -100,7 +100,7 @@ Medium (weeks):
   `fair-crowd`, `centre-street`, `centre-aerial`; scenarios `people-places`, `new-drive`, `parked`.
   Code: `core/src/render.rs` (`build_human`, `build_car`, `sync_props`: one skinned mesh with fewer
   bones and a lower posing rate beyond ~30 m, the far car's simple form sooner, merged static props
-  per cell), `core/src/crowd.rs`. Fixed when: `centre-street` draws are under 1,200 and
+  per cell), `core/src/sim/crowd.rs`. Fixed when: `centre-street` draws are under 1,200 and
   `fair-crowd`'s wasm ms is no more than `centre-street`'s, both clients.
 - [ ] **GP9 Sea fret with the lamps in it (volumetric fog).** Scenarios `haze`, `night` with
   `gfx fog 4`; spot `sea-front-fret` at 1440p. Code: `webgpu/src/sky.rs` (Bevy's `VolumetricFog` and

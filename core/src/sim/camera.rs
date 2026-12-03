@@ -311,6 +311,49 @@ impl Sim {
     }
 }
 
+/// A camera as `Sim::in_sight` reads it.
+struct Seen {
+    pos: crate::math::V3,
+    target: crate::math::V3,
+    fov: f32,
+}
+
+/// How far off anything is drawn, metres (the horses' `render::traps::HORSE_VIEW`, the people's
+/// a little more): beyond it nothing pops in or out in view.
+const SIGHT: f32 = 230.0;
+
+impl Sim {
+    /// Whether something at (`x`, `z`), `r` metres about, may be in the picture: within drawing
+    /// distance and ahead of the camera (with room for a wide screen), or so close to it that a
+    /// turn would show it. Walls are not counted: behind a house is still in sight. Things that
+    /// should not pop in or out in view (the cob going off his tether, a scene's people and props
+    /// coming and going) wait until this is false.
+    pub(crate) fn in_sight(&self, x: f32, z: f32, r: f32) -> bool {
+        // (the camera the last frame was drawn from: a story shot's, or the follow camera as it
+        // was then, not as a later sub-step of the simulation has moved it)
+        let (pos, target, fov) = self.view.unwrap_or((self.cam.pos, self.cam.target, self.cam.fov));
+        let c = Seen { pos, target, fov };
+        let (dx, dz) = (x - c.pos.x, z - c.pos.z);
+        let d = dx.hypot(dz);
+        if d < r + 8.0 {
+            return true;
+        }
+        if d > SIGHT + r {
+            return false;
+        }
+        let f = c.target - c.pos;
+        let flat = f.x.hypot(f.z);
+        // looking (nearly) straight down, everything round about is in the picture
+        if flat < 0.5 * f.norm() {
+            return true;
+        }
+        // half the width of the picture at its widest (21:9), plus the thing's own size and a margin
+        let half = ((c.fov * 0.5).tan() * 2.4).atan() + (r / d).min(1.0).asin() + 0.15;
+        let cos = (dx * f.x + dz * f.z) / (d * flat);
+        half >= PI || cos > half.cos()
+    }
+}
+
 /// The room behind him, metres, with which the follow camera takes the picture back where it is.
 const HAND_BACK_ROOM: f32 = 3.0;
 

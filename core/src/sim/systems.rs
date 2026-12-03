@@ -5,7 +5,7 @@
 //! and makes the simulation with the list (`Sim::with`); the step runs what it was given.
 //! Plain data and function pointers: the step costs what a call by name did and keeps
 //! nothing of its own for them.
-use super::{Handed, Harm, Phase, Prompt, Reply, Sim, Step, Use};
+use super::{Handed, Harm, Human, Input, Phase, Prompt, Reply, Sim, Step, Use};
 
 /// The systems a simulation runs (`Sim::with`).
 pub(crate) struct Systems {
@@ -33,7 +33,8 @@ pub(crate) struct Systems {
     /// in this order.
     pub(crate) kept: &'static [Kept],
     /// Who else stands about that is neither a person nor a vehicle of the simulation's
-    /// (`Stood`: the stray dogs): each says where its own are, in this order.
+    /// (`Stood`: the horses, the sheep, the stray dogs): each says where its own are, in this
+    /// order.
     pub(crate) stood: &'static [Stood],
     /// What else he cannot walk through beside the map's own and the vehicles (`Solid`: the
     /// warehouse's store room door): each, in this order.
@@ -42,14 +43,49 @@ pub(crate) struct Systems {
     /// the one with this id is after him, and then from how near, in sight of him, it stops
     /// chasing as a police car does and boxes him in (`Sim::box_in`), metres.
     pub(crate) hunt: fn(&Sim, u32) -> Option<f32>,
+    /// Who has the fighting with fists (`Fighting`): his hands when no gun is in them, and
+    /// anybody squared up to him.
+    pub(crate) fight: &'static dyn Fighting,
+}
+
+/// The fighting with fists, as the step meets it in its middle: what his keys and his feet
+/// are for while his hands are up, and who of the people is a fighter's to move. One answer
+/// each, by whoever the shell listed (`Systems::fight`); what the fights are told (a slip, a
+/// man taken back by a scene) goes by `Event` like the rest.
+pub(crate) trait Fighting: Sync {
+    /// The keys as he is about to be stepped: as they are, or pressed for him (the harness
+    /// and the tests let him fight by himself).
+    fn keys(&self, s: &mut Sim, inp: &Input) -> Input;
+    /// What the keys ask of his hands this step, on foot or not: a gun drawn only if he has
+    /// one, squaring up, his guard, a punch. Whether the fire button is his fists' and not a
+    /// gun's.
+    fn hands(&self, s: &mut Sim, inp: &Input, dt: f32) -> bool;
+    /// Squared up to a man on foot: the heading that is forward for him (towards the man,
+    /// not the camera's way).
+    fn frame(&self, s: &Sim) -> Option<f32>;
+    /// How fast he may move on foot, of `sp`, with his hands as they are (rocked or getting
+    /// up: not at all).
+    fn top(&self, s: &Sim, sp: f32, sprint: bool) -> f32;
+    /// A gun found is a gun carried. Whether it is his first.
+    fn gun(&self, s: &mut Sim) -> bool;
+    /// One step of this person, if they are a fighter in a fight just now (in place of what
+    /// they would do in the street); false: they are not, and carry on as anybody.
+    fn moves(&self, s: &mut Sim, h: &mut Human, dt: f32) -> bool;
 }
 
 /// Something solid to a walker that the map does not have (a door shut on him): the point
 /// of a circle of this radius is pushed out of it.
 pub(crate) type Solid = fn(&Sim, &mut f32, &mut f32, f32);
 
-/// Somebody who says where each of their own stands now: its id and place, one call each.
-pub(crate) type Stood = fn(&Sim, &mut dyn FnMut(u32, f32, f32));
+/// Somebody whose own stand about in the town beside the simulation's people and vehicles.
+pub(crate) struct Stood {
+    /// What one of them is called where something comes or goes in view (`pops`).
+    pub(crate) kind: &'static str,
+    /// Whether the traffic's driver waits for one in its way, as for a person.
+    pub(crate) halts: bool,
+    /// Where each stands now: its id and place, one call each.
+    pub(crate) each: fn(&Sim, &mut dyn FnMut(u32, f32, f32)),
+}
 
 /// Something of a feature's that is saved with the game: `key=value` in the save, after
 /// the simulation's own and the story's. A new one goes at the end (`Systems::kept`).
@@ -109,6 +145,12 @@ pub(crate) enum Event {
     LeftOnFloor,
     /// Somebody (by id) is taken back by a scene from a fight or a ride (`CastCue::Mine`).
     CastTaken(u32),
+    /// A tile of the map (its cell) has come in, or come in again: what lives on it can be
+    /// brought to life.
+    Fresh((i32, i32)),
+    /// Squared up to a man he rolled or ducked: a slip (1 to his left, 2 to his right, 3 a
+    /// duck).
+    Slipped(u8),
 }
 
 /// Somebody told of an `Event`.
@@ -122,12 +164,12 @@ impl Sim {
         }
     }
 
-    /// Whether anybody else's (`Systems::stood`) stands where `check` says: what a driver
-    /// waits for beside the people.
+    /// Whether anybody else's that a driver waits for (`Stood::halts`) stands where `check`
+    /// says.
     pub(super) fn others_in(&self, check: impl Fn(f32, f32) -> bool) -> bool {
         let mut any = false;
-        for stood in self.systems.stood {
-            stood(self, &mut |_, x, z| any = any || check(x, z));
+        for stood in self.systems.stood.iter().filter(|s| s.halts) {
+            (stood.each)(self, &mut |_, x, z| any = any || check(x, z));
         }
         any
     }
@@ -140,13 +182,14 @@ impl Sim {
         }
     }
 
-    /// Everybody else's (`Systems::stood`) about now: id and place, in the list's order.
-    pub(super) fn others(&self) -> Vec<(u32, f32, f32)> {
-        let mut all = vec![];
-        for stood in self.systems.stood {
-            stood(self, &mut |id, x, z| all.push((id, x, z)));
-        }
-        all
+    /// Everybody else's (`Systems::stood`) about now, a list for each lister in the list's
+    /// order: id and place.
+    pub(super) fn others(&self) -> impl Iterator<Item = Vec<(u32, f32, f32)>> + '_ {
+        self.systems.stood.iter().map(|stood| {
+            let mut all = vec![];
+            (stood.each)(self, &mut |id, x, z| all.push((id, x, z)));
+            all
+        })
     }
 
     /// F on foot: whether one of the listed takes it (`Systems::uses`), the first that does.

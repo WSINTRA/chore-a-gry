@@ -768,9 +768,9 @@ impl Director {
     fn tick_fight(&mut self, sim: &mut Cued, men: Vec<Actor>, mut lost: f32, dt: f32) -> (Phase, bool) {
         // done when every one of them has had enough (on the floor for good, or run)
         let (px, pz) = (sim.him().x, sim.him().z);
-        let state = |id: u32| sim.person(id).map(|h| (sim.boxing().fighter(h.id).map_or((true, false), |f| (f.out, f.leave)), (h.x - px).hypot(h.z - pz)));
+        let state = |id: u32| sim.person(id).map(|h| (crate::fight::of(&**sim).fighter(h.id).map_or((true, false), |f| (f.out, f.leave)), (h.x - px).hypot(h.z - pz)));
         // (or the police came and they walked off from it: that is the end of it too)
-        let melted = sim.police_broke_it_up();
+        let melted = crate::fight::of(&**sim).police_broke_it_up();
         let gone = men.iter().all(|a| state(a.id).map_or(true, |((out, leave), _)| out || leave));
         let done = men.iter().all(|a| state(a.id).map_or(true, |((out, _), d)| out || d > 45.0)) || (melted && gone);
         // they left him on the floor: a little later they come again
@@ -789,8 +789,8 @@ impl Director {
 
     /// A fair fight (`Phase::Bout`): won, or lost and taken again when he has his breath back.
     fn tick_bout(&mut self, sim: &mut Cued, st: &StageDef, man: Actor, mut lost: f32, dt: f32) -> (Phase, bool) {
-        let r = sim.boxing().result;
-        let over = sim.boxing().bout.is_none();
+        let r = crate::fight::of(&**sim).result;
+        let over = crate::fight::of(&**sim).bout.is_none();
         if r == "lost" && over {
             // counted out: he takes it again when he has his breath back
             lost += dt;

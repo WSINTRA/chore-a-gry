@@ -348,7 +348,7 @@ impl EggsGfx {
     fn arms(&mut self, scene: &mut Scene, sim: &Sim, g: &HumanGfx, t: f32, carrying: bool, dt: f32) {
         use crate::sim::moves::Move;
         let p = &sim.player;
-        let boxing = sim.boxing.fists && crate::boxing::pose(&sim.boxing.me, t).is_some();
+        let boxing = crate::fight::of(sim).fists && crate::boxing::pose(&crate::fight::of(sim).me, t).is_some();
         let free = p.aim_t <= 0.0 && !boxing && p.perf.gesture == 0 && p.perf.pose == 0 && p.board.is_none() && !carrying && !p.moves.swim && matches!(p.moves.state, Move::Ground | Move::Land);
         self.arms += (if free { 1.0 } else { 0.0 } - self.arms) * (dt * 9.0).min(1.0);
         if self.arms < 1e-3 {

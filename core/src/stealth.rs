@@ -550,7 +550,7 @@ impl Stealth {
     /// fight's slip, not a crouch.
     pub(crate) fn hands_up(&self, sim: &Sim) -> bool {
         let (px, pz) = (sim.player.x, sim.player.z);
-        sim.boxing.lock || sim.boxing.me.up || sim.humans.iter().any(|h| h.rag.is_none() && sim.boxing.fighter(h.id).is_some_and(|f| f.hostile && !f.out && !f.leave) && (h.x - px).hypot(h.z - pz) < 9.0)
+        crate::fight::of(sim).lock || crate::fight::of(sim).me.up || sim.humans.iter().any(|h| h.rag.is_none() && crate::fight::of(sim).fighter(h.id).is_some_and(|f| f.hostile && !f.out && !f.leave) && (h.x - px).hypot(h.z - pz) < 9.0)
     }
 
     /// Puts one guard on the floor at a point of the warehouse's frame, walking a round or
@@ -597,7 +597,7 @@ impl Stealth {
         sim.humans.retain(|h| !h.remove);
         let van = self.van;
         *self = Stealth { van, ..Default::default() };
-        sim.boxing.lock = false;
+        crate::fight::mine(sim).lock = false;
     }
 
     /// The captivity start: in the store room with nothing on him, the door locked, the guards
@@ -620,8 +620,8 @@ impl Stealth {
             self.van = Some(id);
         }
         sim.player.hp = 100.0;
-        sim.boxing.fists = true;
-        sim.boxing.has_gun = false;
+        crate::fight::mine(sim).fists = true;
+        crate::fight::mine(sim).has_gun = false;
         sim.player.ammo = [0; 4];
     }
 
@@ -641,7 +641,7 @@ impl Stealth {
         sim.player.heading = h;
         sim.cam.yaw = h;
         sim.player.moves.crouch = false;
-        sim.boxing.lock = false;
+        crate::fight::mine(sim).lock = false;
         self.put_back();
         sim.world.ensure(x, z, 10_000);
         sim.absorb_fresh_cells();
@@ -865,10 +865,11 @@ impl Stealth {
             if self.dragged_back(beaten, dt) {
                 for g in self.guards.clone() {
                     if let Some(i) = self.guard_index(sim, g.id) {
-                        sim.boxing.set_fighter(sim.humans[i].id, None);
+                        let man = sim.humans[i].id;
+                        crate::fight::mine(sim).set_fighter(man, None);
                     }
                 }
-                sim.boxing.lock = false;
+                crate::fight::mine(sim).lock = false;
                 self.back_in_store(sim);
                 sim.show(Fx::Toast("THEY PUT YOU BACK IN THE STORE ROOM".into()));
             }
@@ -897,7 +898,7 @@ impl Stealth {
         };
         self.feet(air, impact, kind, px, pz, dt);
         // a punch landing or taken in a fight
-        let blows = sim.boxing.landed + sim.boxing.taken;
+        let blows = crate::fight::of(sim).landed + crate::fight::of(sim).taken;
         self.blows(blows, px, pz);
     }
 
@@ -1005,9 +1006,9 @@ impl Stealth {
             // in a fight, or on the floor
             {
                 let h = &sim.humans[hi];
-                if h.dead || sim.boxing.fighter(h.id).is_some_and(|f| f.out) {
+                if h.dead || crate::fight::of(sim).fighter(h.id).is_some_and(|f| f.out) {
                     g.state = Aware::Down;
-                } else if sim.boxing.fighter(h.id).is_some_and(|f| f.hostile && !f.leave) {
+                } else if crate::fight::of(sim).fighter(h.id).is_some_and(|f| f.hostile && !f.leave) {
                     g.state = Aware::Fighting;
                 } else if g.state == Aware::Fighting {
                     // the fight is over and he is still up: back to looking for him
@@ -1110,14 +1111,14 @@ impl Stealth {
             }
         }
         // caught with nothing in his hands: it is a fight with whoever has him
-        if !catch.is_empty() && sim.boxing.fists {
+        if !catch.is_empty() && crate::fight::of(sim).fists {
             for id in catch {
                 if let Some(g) = self.guards.iter_mut().find(|g| g.id == id) {
                     g.state = Aware::Fighting;
                     let style = g.style;
-                    sim.make_hostile(id, style, "Mallone's lad");
-                    if let Some(h) = sim.humans.iter_mut().find(|h| h.id == id) {
-                        if let Some(f) = sim.boxing.fighter_mut(h.id) {
+                    crate::fight::with(sim, |b, s| b.make_hostile(s, id, style, "Mallone's lad"));
+                    if sim.humans.iter().any(|h| h.id == id) {
+                        if let Some(f) = crate::fight::mine(sim).fighter_mut(id) {
                             crate::gang::mark_gang(f);
                         }
                     }

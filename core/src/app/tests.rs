@@ -62,7 +62,7 @@ fn the_hit_pause_holds_the_world_for_its_frames() {
         a.frame(1.0 / 60.0);
     }
     let held = |a: &mut App, frames: usize, dt: f32| {
-        a.sim.boxing.hitstop = 3.0 * crate::fight::HITSTOP_FRAME;
+        crate::fight::mine(&mut a.sim).hitstop = 3.0 * crate::fight::HITSTOP_FRAME;
         let t0 = a.sim.time;
         let mut still = 0;
         for _ in 0..frames {
@@ -88,13 +88,13 @@ fn the_hit_pause_holds_the_world_for_its_frames() {
     let mut last = (0, 0);
     for _ in 0..(60 * 25) {
         a.frame(1.0 / 60.0);
-        most = most.max(a.sim.boxing.hitstop);
-        let now = (a.sim.boxing.landed, a.sim.boxing.taken);
+        most = most.max(crate::fight::of(&a.sim).hitstop);
+        let now = (crate::fight::of(&a.sim).landed, crate::fight::of(&a.sim).taken);
         if now != last {
             blows += 1;
             last = now;
         }
-        if a.sim.boxing.hitstop > 0.0 {
+        if crate::fight::of(&a.sim).hitstop > 0.0 {
             held_frames += 1;
         }
     }
@@ -513,10 +513,10 @@ fn replay_fight(scen: &str, run: u32) -> Result<f32, String> {
                     let men: Vec<String> = s
                         .humans
                         .iter()
-                        .filter_map(|h| s.boxing.fighter(h.id).filter(|f| f.story).map(|f| (h, f)))
+                        .filter_map(|h| crate::fight::of(s).fighter(h.id).filter(|f| f.story).map(|f| (h, f)))
                         .map(|(h, f)| format!("{:?} out {} leave {} downs {} daze {:.2} wind {:.2} {} m off{}", f.style, f.out, f.leave, f.downs, f.daze, f.stamina, (h.x - px).hypot(h.z - pz) as i32, if h.rag.is_some() { ", down" } else { "" }))
                         .collect();
-                    return Err(format!("{l}: landed {} taken {} kos {}, his wind {:.2}; {}", s.boxing.landed, s.boxing.taken, s.boxing.kos, s.boxing.me.stamina, men.join("; ")));
+                    return Err(format!("{l}: landed {} taken {} kos {}, his wind {:.2}; {}", crate::fight::of(s).landed, crate::fight::of(s).taken, crate::fight::of(s).kos, crate::fight::of(s).me.stamina, men.join("; ")));
                 }
                 let n = jit(&mut rng, 4.0);
                 frames(&mut a, n);

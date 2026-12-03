@@ -113,7 +113,7 @@ Still wrong, roughly by how much it shows:
   `names`, `signs`. Still wrong: plates are on posts, never on a wall; at a junction with a
   very short arm the plate can stand in the corner of the next one; the works gates and farms
   lost their boards with the lattice; signs are not lit at night.
-- [ ] **M12 People at places are thin.** `people-places`. `core/src/crowd.rs` puts people where
+- [ ] **M12 People at places are thin.** `people-places`. `core/src/sim/crowd.rs` puts people where
   they would be by the part of the day: traders and browsers at the market, queues at the bus
   station and the stops, drinkers and smokers at the pubs, a queue and a crowd at Beck Lane of
   an afternoon and a kick-about of an evening, dealers at the fair, allotment holders, anglers

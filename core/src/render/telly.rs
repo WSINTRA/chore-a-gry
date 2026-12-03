@@ -7,7 +7,8 @@
 //! tile's, `town/pubs.rs`).
 use super::*;
 use std::f32::consts::TAU;
-use crate::garden::{screens, Telly, SCREEN_H, SCREEN_W};
+use crate::matchday::{screens, Telly};
+use crate::town::{SCREEN_H, SCREEN_W};
 
 /// Nearer than this the match is drawn.
 const NEAR: f32 = 140.0;
@@ -159,8 +160,8 @@ impl TellyGfx {
         if self.screens.len() < list.len() {
             self.screens.resize_with(list.len(), || None);
         }
-        let on = crate::garden::on(sim.hour);
-        let tv = crate::garden::showing(sim);
+        let on = crate::matchday::on(sim.hour);
+        let tv = sim.crowd.showing(sim.time);
         let glow = |g: Geo| vec![(g.build(), mats.glow.clone())];
         for (i, sc) in list.iter().enumerate() {
             let near = on && (sc.x - cam.x).hypot(sc.z - cam.z) < NEAR;

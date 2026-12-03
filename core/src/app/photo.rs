@@ -60,10 +60,10 @@ impl App {
                 }
             }
             Photo::Sheep(id, ang, dist, h) => {
-                if let Some(c) = self.sim.sheep.iter().find(|q| q.id == id) {
-                    let (a, gy) = (c.h + ang, footing::at(c.x, c.z, Asker::Walker, Hint::NONE).y);
-                    self.sim.cam.target = Vector3::new(c.x, gy + 0.5 * c.spot.scale, c.z);
-                    self.sim.cam.pos = Vector3::new(c.x + a.sin() * dist, gy + h, c.z + a.cos() * dist);
+                if let Some((x, z, heading, scale)) = crate::animals::of(&self.sim).sheep.iter().find(|q| q.id == id).map(|c| (c.x, c.z, c.h, c.spot.scale)) {
+                    let (a, gy) = (heading + ang, footing::at(x, z, Asker::Walker, Hint::NONE).y);
+                    self.sim.cam.target = Vector3::new(x, gy + 0.5 * scale, z);
+                    self.sim.cam.pos = Vector3::new(x + a.sin() * dist, gy + h, z + a.cos() * dist);
                 }
             }
             Photo::Ped(id, ang, dist, h) => {
@@ -97,8 +97,8 @@ impl App {
                 }
             }
             Photo::Course(side, height) => {
-                if let Some(i) = self.sim.nearest_course() {
-                    let c = &self.sim.courses[i];
+                if let Some(i) = crate::animals::of(&self.sim).nearest_course(&self.sim) {
+                    let c = &crate::animals::of(&self.sim).courses[i];
                     let (dog, hare) = (&c.dog, if c.hare_out { &c.hare } else { &c.dog });
                     // beside the line of the run, a little behind the dog, looking at the pair
                     let (ux, uz) = (c.spot.yaw.sin(), c.spot.yaw.cos());

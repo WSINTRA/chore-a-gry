@@ -111,7 +111,7 @@ pub const SNAPSHOT_KEYS: &[&str] = &[
     // App::animq_snapshot: the movement-quality probe (`render/animq.rs`, harness/docs/animq.md)
     "aq",
     "snap_max", "snap_joint", "snap_over", "snap_frames", "snap_now", "snap_npc", "snap_npc_joint", "snap_npc_over", "blends", "blend_cause", "blend_held", "blend_on", "drawn_off", "drawn_turn", "screen_edge", "rules_off",
-    // Sim::animals_snapshot
+    // animals::Animals::snapshot
     "bus_dist", "bus_wait", "bus_stop", "on_trap", "gait", "wind", "bolting", "car_broken", "boarding", "traps",
     "trap_dist", "horses", "horses_loose", "horse_dist", "horses_near", "trap_pops", "course", "course_runs",
     "course_gap", "hare_out", "dog_kmh", "riding", "ride_ai", "ride_m", "ride_hold", "ride_last", "ride_bark",
@@ -268,7 +268,7 @@ impl App {
             crate::daytime::lamps_on(self.hour),
             self.ground_snapshot() + &self.animq_snapshot(),
             self.blend_snapshot(),
-            s.animals_snapshot() + &crate::ride::snapshot(s),
+            crate::animals::of(s).snapshot(s) + &crate::ride::snapshot(s),
             // the features' fields
             self.features.iter().map(|f| f.snapshot(s, &self.story)).collect::<String>(),
         );
@@ -290,7 +290,7 @@ impl App {
         let s = &self.sim;
         let p = &s.player;
         let car = s.player_car().map(|i| &s.cars[i]);
-        let (weapon, ammo) = s.in_hand();
+        let (weapon, ammo) = crate::fight::of(s).in_hand(s);
         let mut o = String::with_capacity(512);
         let _ = write!(
             o,
@@ -517,11 +517,11 @@ impl App {
         // two (`Boxing::hitstop`, seconds of game time: in fixed-step mode exactly that many
         // frames, and under `speed` as much longer as everything else): the world is not
         // stepped and nothing in it moves, while the page, the story and the sound go on
-        let frozen = self.sim.boxing.hitstop > 0.0 && dt > 0.0;
+        let frozen = crate::fight::of(&self.sim).hitstop > 0.0 && dt > 0.0;
         if frozen {
             // (what is left of it under a frame's worth is not held another frame)
-            let left = self.sim.boxing.hitstop - dt;
-            self.sim.boxing.hitstop = if left < dt * 0.25 { 0.0 } else { left };
+            let left = crate::fight::of(&self.sim).hitstop - dt;
+            crate::fight::mine(&mut self.sim).hitstop = if left < dt * 0.25 { 0.0 } else { left };
         }
         let dt_world = if frozen { 0.0 } else { dt };
         if js::active() && dt > 0.0 && !frozen {

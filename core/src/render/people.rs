@@ -1634,7 +1634,7 @@ fn player_fast(sim: &Sim) -> blend::Mask {
     if matches!(sim.player.moves.state, crate::sim::moves::Move::Roll | crate::sim::moves::Move::RollOut) {
         return blend::Mask::ALL;
     }
-    fight_fast(Some(&sim.boxing.me).filter(|_| sim.boxing.fists))
+    fight_fast(Some(&crate::fight::of(sim).me).filter(|_| crate::fight::of(sim).fists))
 }
 
 /// Going down under a blow is fast on purpose: the whole figure (getting up is not).
@@ -1687,7 +1687,7 @@ impl Render {
                         // BOXING HOOK: put down by fists, drawn as a pose
                         Some(f) => {
                             let mut gait = floor_gait(f, rd.t, self.time + h.id as f32);
-                            gait.fast = fall_fast(f, fight_fast(sim.boxing.fighter(h.id)));
+                            gait.fast = fall_fast(f, fight_fast(crate::fight::of(sim).fighter(h.id)));
                             guard_follow(g, &mut gait, dt);
                             gait.near = (h.x - cam.x).hypot(h.z - cam.z) < crate::face::NEAR;
                             pose_human(scene, g, &gait, dt);
@@ -1705,10 +1705,10 @@ impl Render {
                     gait.t = self.time + h.id as f32;
                     gait.dead = h.dead;
                     gait.near = (h.x - cam.x).hypot(h.z - cam.z) < crate::face::NEAR;
-                    gait.fast = fight_fast(sim.boxing.fighter(h.id));
+                    gait.fast = fight_fast(crate::fight::of(sim).fighter(h.id));
                     stay_pose(&mut gait, g, h, sim.acting.perf(h.id), dt);
                     // BOXING HOOK: squared up, punching, hit, getting up; a lookout on his phone
-                    if let Some(b) = crate::fight::human_pose(h, sim.boxing.fighter(h.id), crate::gang::of(sim).signal(h.id), gait.t).filter(|_| !h.dead) {
+                    if let Some(b) = crate::fight::human_pose(h, crate::fight::of(sim).fighter(h.id), crate::gang::of(sim).signal(h.id), gait.t).filter(|_| !h.dead) {
                         gait.boxing = Some(b);
                         gait.grip = [crate::gesture::H_FIST; 2];
                         gait.hands = Some((b.hands, b.w));
@@ -1730,8 +1730,8 @@ impl Render {
             }
             // (the snap measure of the people near the camera)
             let fast = match h.rag.as_ref().and_then(|rd| rd.script.as_ref()) {
-                Some(f) => fall_fast(f, fight_fast(sim.boxing.fighter(h.id))),
-                None => fight_fast(sim.boxing.fighter(h.id)),
+                Some(f) => fall_fast(f, fight_fast(crate::fight::of(sim).fighter(h.id))),
+                None => fight_fast(crate::fight::of(sim).fighter(h.id)),
             };
             if h.rag.as_ref().is_some_and(|rd| rd.script.is_none() || h.dead) {
                 g.meter.ragdoll(scene, &g.joints, self.time);
@@ -1989,7 +1989,7 @@ impl Render {
         gait.elev = elev;
         // (a man in the middle of a gesture or sat down has put the gun away; BOXING HOOK:
         // nothing in his hands unless he has drawn a gun)
-        gait.armed = board.is_none() && !carrying && !self.story_unarmed && !sim.boxing.fists && (p.perf.gesture == 0 && p.perf.pose == 0 || p.aim_t > 0.0);
+        gait.armed = board.is_none() && !carrying && !self.story_unarmed && !crate::fight::of(sim).fists && (p.perf.gesture == 0 && p.perf.pose == 0 || p.aim_t > 0.0);
         gait.weapon = p.weapon;
         gait.dead = p.dead;
         // STEALTH HOOK: crouched (not while swimming: then he is low in the water)
@@ -2027,7 +2027,7 @@ impl Render {
             gait.duck = -0.05 - 0.05 * (p.speed / 1.4).min(1.0);
             gait.grip = [crate::gesture::H_REINS; 2];
             gait.perf.gesture = 0;
-        } else if let Some(b) = crate::boxing::pose(&sim.boxing.me, self.time).filter(|_| board.is_none() && !p.dead && sim.boxing.fists) {
+        } else if let Some(b) = crate::boxing::pose(&crate::fight::of(sim).me, self.time).filter(|_| board.is_none() && !p.dead && crate::fight::of(sim).fists) {
             // BOXING HOOK: his hands up, the punch he is throwing, a slip, a hit
             gait.boxing = Some(b);
             gait.grip = [crate::gesture::H_FIST; 2];

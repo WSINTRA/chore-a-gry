@@ -16,6 +16,7 @@ use crate::world::*;
 use std::f32::consts::PI;
 use crate::grid::{CELL, cell_of, road_x, road_z};
 use crate::math::hash;
+use crate::matchday;
 
 /// What somebody at a place does.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -38,9 +39,9 @@ pub enum Act {
     /// until dusk: `busking`).
     Busk,
     /// Stands with a pint in a beer garden, facing the way the spot does (the screen, where there
-    /// is one: then a cheer or a groan when a goal goes in, `garden::gesture_for`).
+    /// is one: then a cheer or a groan when a goal goes in, `matchday::gesture_for`).
     Drink,
-    /// Sat at a picnic bench with a pint (on the spot, which is the seat: `garden::TABLES`).
+    /// Sat at a picnic bench with a pint (on the spot, which is the seat: `town::TABLES`).
     DrinkSat,
 }
 
@@ -135,6 +136,12 @@ impl Crowd {
     }
 
     /// Takes person `id`'s stay away, giving back what it was.
+    /// What the pubs' screens show at `time`: the match, with the goal asked for of it, if one
+    /// was (`goal`).
+    pub(crate) fn showing(&self, time: f32) -> matchday::Telly {
+        matchday::telly(time, self.goal)
+    }
+
     pub(crate) fn take_stay(&mut self, id: u32) -> Option<Stay> {
         self.stays.remove(&id)
     }
@@ -299,7 +306,7 @@ fn pub_spots(loc: Put, (cx, cz): (f32, f32), rot: [f32; 2], screen: bool) {
     // the drinkers in the beer garden (`garden.rs`, `town/pubs.rs`), afternoons and
     // evenings, none in the morning: on the benches of the picnic tables, and where the
     // pub has its screen, a crowd watching the match, all of them facing it
-    use crate::garden::{BENCH_OFF, SCREEN, TABLES};
+    use crate::town::{BENCH_OFF, SCREEN, TABLES};
     for (k, (x, z)) in TABLES.into_iter().enumerate() {
         for (j, dx) in [-0.45f32, 0.45].into_iter().enumerate() {
             // (the bench on the house side faces the far fence and the screen; without a
@@ -325,6 +332,16 @@ fn pub_spots(loc: Put, (cx, cz): (f32, f32), rot: [f32; 2], screen: bool) {
         loc(x, -29.2, o, Act::Lean, 0.7, if k == 0 { DAY | EVENING | NIGHT } else { EVENING | NIGHT });
     }
     loc(-20.8, -29.8, o + PI - 0.5, Act::Stand, 1.0, EVENING);
+}
+
+/// Who drinks in a beer garden: one of the ordinary townspeople (`look::TOWN`: the ten models,
+/// not the townsfolk with their prams and trolleys), a woman at one table spot in five and
+/// otherwise a man, by where they sit, at their own height.
+fn drinker_look(look: Look, x: f32, z: f32) -> Look {
+    const MEN: [u32; 8] = [0, 1, 2, 3, 4, 7, 8, 9];
+    let h = hash((x * 4.0).round() as i32, (z * 4.0).round() as i32, 957);
+    let model = if h % 5 == 0 { 5 + (h >> 8) % 2 } else { MEN[((h >> 8) % 8) as usize] };
+    Look::Town(look.to_u32() & 0xffff).wearing(model)
 }
 
 /// The horse fair's people (`place_spots`, on the map).
@@ -429,7 +446,7 @@ pub fn spots(ci: i32, cj: i32) -> Vec<Spot> {
     let mut v = vec![];
     for p in n.layout.places.iter().filter(|p| inside(p.x, p.z)) {
         if let Some(kind) = chore_map::plan::kind_of(&p.kind) {
-            v.extend(place_spots(kind, p.x, p.z, p.face, (ci, cj), crate::garden::has_screen(&p.name)));
+            v.extend(place_spots(kind, p.x, p.z, p.face, (ci, cj), crate::town::has_screen(&p.name)));
         }
     }
     // the fans walking to the match along the road in front of the football ground, on both
@@ -665,7 +682,7 @@ impl Sim {
             Act::Busk => Look::Folk(FolkId::Busker, (h.look.to_u32() >> 8) as u8),
             Act::Kick => h.look,
             // the drinkers: ordinary townspeople, mostly men
-            Act::Drink | Act::DrinkSat => crate::garden::drinker_look(h.look, s.x, s.z),
+            Act::Drink | Act::DrinkSat => drinker_look(h.look, s.x, s.z),
             _ => {
                 let l = crate::sim::folk_look(h.look, s.x, s.z);
                 let carts = matches!(l.folk(), Some(FolkId::Mum | FolkId::Pensioner));
@@ -779,8 +796,8 @@ impl Sim {
                             idle(h, s.face, dt);
                         }
                         // the match on the screen they are watching, if it is on
-                        let watching = crate::garden::on(self.hour) && crate::garden::screens().iter().any(|sc| (sc.x - s.x).hypot(sc.z - s.z) < crate::garden::RANGE);
-                        h.gesture = if watching { crate::garden::gesture_for(&crate::garden::showing(self), h.id) } else { crate::gesture::PINT };
+                        let watching = matchday::on(self.hour) && matchday::screens().iter().any(|sc| (sc.x - s.x).hypot(sc.z - s.z) < matchday::RANGE);
+                        h.gesture = if watching { matchday::gesture_for(&self.crowd.showing(self.time), h.id) } else { crate::gesture::PINT };
                     }
                 }
                 Act::Stand | Act::Queue | Act::Sit | Act::Lean => {
@@ -944,10 +961,9 @@ mod tests {
         // gunfire: they run like anyone else, and are back when it is over
         s.player.x = cx;
         s.player.z = cz - 6.0;
-        let fire = Input { fire: true, ..Default::default() };
-        // (BOXING HOOK: a gun drawn, not his fists)
-        s.boxing.has_gun = true;
-        s.boxing.fists = false;
+        // (BOXING HOOK: a gun, drawn with its number key, not his fists)
+        s.systems.fight.gun(&mut s);
+        let fire = Input { fire: true, weapon: Some(s.player.weapon), ..Default::default() };
         for _ in 0..20 {
             s.step(&fire, 1.0 / 30.0);
         }

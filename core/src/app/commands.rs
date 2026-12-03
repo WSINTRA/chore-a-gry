@@ -117,7 +117,7 @@ pub(super) fn cobs(sim: &mut Sim, word: &str, coat: u8) {
     for (k, (coat, marks)) in row.into_iter().enumerate() {
         let along = (k as f32 - (n - 1.0) / 2.0) * 3.2;
         let (hx, hz) = (x + fx * along + rx * 6.0, z + fz * along + rz * 6.0);
-        sim.spawn_horse(hx, hz, h, coat, marks);
+        crate::animals::with(sim, |a, s| a.spawn_horse(s, hx, hz, h, coat, marks));
     }
 }
 
@@ -295,19 +295,19 @@ impl App {
             "sheep" => {
                 let id = match self.photo {
                     Photo::Sheep(id, ..) => Some(id),
-                    _ => s.nearest_sheep(s.player.x, s.player.z).map(|i| s.sheep[i].id),
+                    _ => crate::animals::of(s).nearest_sheep(s.player.x, s.player.z).map(|i| crate::animals::of(s).sheep[i].id),
                 };
-                if let Some(q) = s.sheep.iter_mut().find(|q| Some(q.id) == id) {
+                if let Some(q) = crate::animals::mine(s).sheep.iter_mut().find(|q| Some(q.id) == id) {
                     if word == "walk" {
                         q.amble();
                     }
                 }
             }
             "course" => {
-                if let Some(i) = s.nearest_course() {
+                if let Some(i) = crate::animals::of(s).nearest_course(s) {
                     match word {
                         "cam" => self.photo = Photo::Course(g(0, 7.0), g(1, 1.3)),
-                        _ => s.courses[i].start(),
+                        _ => crate::animals::mine(s).courses[i].start(),
                     }
                 }
             }
@@ -398,7 +398,7 @@ impl App {
             // player (0 the nearest), followed as she moves
             "sheep" => {
                 let (px, pz) = (s.player.x, s.player.z);
-                let mut by: Vec<(f32, u32)> = s.sheep.iter().map(|q| ((q.x - px).hypot(q.z - pz), q.id)).collect();
+                let mut by: Vec<(f32, u32)> = crate::animals::of(s).sheep.iter().map(|q| ((q.x - px).hypot(q.z - pz), q.id)).collect();
                 by.sort_by(|a, b| a.0.total_cmp(&b.0));
                 match by.get(g(3, 0.0) as usize) {
                     Some(&(_, id)) => Photo::Sheep(id, g(0, 60.0).to_radians(), g(1, 3.5), g(2, 1.2)),
@@ -587,10 +587,10 @@ fn goto(s: &mut Sim, word: &str, a: &[f32]) {
     }
 }
 
-/// `goto <place>` (`Sim::find_place`), `goto strays`, `goto course`: out of any car and there,
+/// `goto <place>` (`animals::Animals::find_place`), `goto strays`, `goto course`: out of any car and there,
 /// the town built round him.
 fn goto_place(s: &mut Sim, word: &str) {
-    let found = if word == "strays" { crate::strays::viewpoint(s) } else { s.find_place(word) };
+    let found = if word == "strays" { crate::strays::viewpoint(s) } else { crate::animals::of(s).find_place(s, word) };
     if let Some((x, z, h)) = found {
         if let Some(i) = s.player_car() {
             s.cars[i].driver = Driver::None;
@@ -608,8 +608,8 @@ fn goto_place(s: &mut Sim, word: &str) {
         s.absorb_fresh_cells();
         if word == "course" {
             // now the field exists: stand a few steps off the men, facing them
-            if let Some(i) = s.nearest_course() {
-                let c = &s.courses[i];
+            if let Some(i) = crate::animals::of(s).nearest_course(s) {
+                let c = &crate::animals::of(s).courses[i];
                 let (x, z) = c.world(-3.2, 4.2);
                 let h = (c.spot.x - x).atan2(c.spot.z - z);
                 s.player.x = x;

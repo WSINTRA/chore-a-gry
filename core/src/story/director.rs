@@ -564,7 +564,7 @@ impl Director {
         let spots: Vec<(f32, f32)> = sc.cast.iter().filter_map(|p| run.marks.get(&p.mark).map(|m| (m.0, m.1))).collect();
         // no car left at the kerb on any of the scene's marks while it runs (`sim/parking.rs`)
         sim.cue(Cue::Town(TownCue::Kerbs(run.marks.values().map(|m| (m.0, m.1)).collect())));
-        let off: Vec<u32> = sim.people().iter().filter(|h| !(h.actor || h.kind != HKind::Ped || sim.boxing().fighter(h.id).is_some()) && spots.iter().any(|q| (h.x - q.0).hypot(h.z - q.1) < 5.0) && (jump || blind || !sim.in_sight(h.x, h.z, 1.0))).map(|h| h.id).collect();
+        let off: Vec<u32> = sim.people().iter().filter(|h| !(h.actor || h.kind != HKind::Ped || crate::fight::of(&**sim).fighter(h.id).is_some()) && spots.iter().any(|q| (h.x - q.0).hypot(h.z - q.1) < 5.0) && (jump || blind || !sim.in_sight(h.x, h.z, 1.0))).map(|h| h.id).collect();
         sim.cue(Cue::Town(TownCue::PeopleGone(&off)));
         if jump || blind {
             self.settle = true;

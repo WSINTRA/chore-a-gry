@@ -202,7 +202,7 @@ fn scenes_following_on_put_nothing_out_in_view() {
     assert!(d.st.flags.contains("cob.gone"), "the cob is gone from the start");
     // he is at the prison: the cob goes at once, nobody sees it
     run(&mut d, &mut sim, 0.2);
-    assert!(sim.horses.iter().filter(|h| h.spot.home).all(|h| h.away), "the cob is still on his tether");
+    assert!(crate::animals::of(&sim).horses.iter().filter(|h| h.spot.home).all(|h| h.away), "the cob is still on his tether");
     // to the walk home, and home, looking up The Green at the wagon and the mare
     for _ in 0..12 {
         if field(&d, "story_stage_id") == "home" {
@@ -649,28 +649,28 @@ fn a_story_fight_has_exchanges_and_the_losers_leave_him_be() {
         _ => unreachable!(),
     };
     assert_eq!(men.len(), 2);
-    sim.boxing.auto = true;
-    sim.boxing.edge = 2.0;
+    crate::fight::mine(&mut sim).auto = true;
+    crate::fight::mine(&mut sim).edge = 2.0;
     let n = num(&d, "story_n");
     let (mut t, mut hit) = (0.0, std::collections::BTreeSet::new());
     while num(&d, "story_n") == n && t < 150.0 {
-        let before: Vec<f32> = men.iter().map(|m| sim.boxing.fighter(*m).map_or(0.0, |f| f.daze)).collect();
+        let before: Vec<f32> = men.iter().map(|m| crate::fight::of(&sim).fighter(*m).map_or(0.0, |f| f.daze)).collect();
         run(&mut d, &mut sim, DT);
         for (k, m) in men.iter().enumerate() {
-            if sim.boxing.fighter(*m).is_some_and(|f| f.daze > before[k] + 0.02) {
+            if crate::fight::of(&sim).fighter(*m).is_some_and(|f| f.daze > before[k] + 0.02) {
                 hit.insert(*m);
             }
         }
         t += DT;
     }
-    assert!(num(&d, "story_n") > n, "the fight did not end in {t:.0} s: landed {} taken {}", sim.boxing.landed, sim.boxing.taken);
-    eprintln!("the fight: {t:.1} s, {} landed, {} taken, {} down", sim.boxing.landed, sim.boxing.taken, sim.boxing.kos);
+    assert!(num(&d, "story_n") > n, "the fight did not end in {t:.0} s: landed {} taken {}", crate::fight::of(&sim).landed, crate::fight::of(&sim).taken);
+    eprintln!("the fight: {t:.1} s, {} landed, {} taken, {} down", crate::fight::of(&sim).landed, crate::fight::of(&sim).taken, crate::fight::of(&sim).kos);
     assert!(t > 8.0, "over in {t:.1} s");
-    assert!(sim.boxing.landed >= 6, "only {} punches landed in {t:.0} s", sim.boxing.landed);
+    assert!(crate::fight::of(&sim).landed >= 6, "only {} punches landed in {t:.0} s", crate::fight::of(&sim).landed);
     assert_eq!(hit.len(), 2, "one of them was never touched");
     // it is over for them: he is not squared up, and they go off or stay down
     run(&mut d, &mut sim, 1.5);
-    assert!(!sim.boxing.lock, "still squared up to {}", sim.boxing.target);
+    assert!(!crate::fight::of(&sim).lock, "still squared up to {}", crate::fight::of(&sim).target);
     let (px, pz) = (sim.player.x, sim.player.z);
     let at = |sim: &Sim| men.iter().map(|m| sim.humans.iter().find(|h| h.id == *m).map(|h| ((h.x - px).hypot(h.z - pz), h.rag.is_some()))).collect::<Vec<_>>();
     let a0 = at(&sim);
@@ -679,7 +679,7 @@ fn a_story_fight_has_exchanges_and_the_losers_leave_him_be() {
         for (k, q) in at(&sim).iter().enumerate() {
             if let Some((dist, _)) = q {
                 assert!(*dist > 1.2, "a lad is on him {:.1} m away", dist);
-                assert!(sim.boxing.fighter(men[k]).is_none_or(|f| !f.hostile || f.out), "a lad is still after him");
+                assert!(crate::fight::of(&sim).fighter(men[k]).is_none_or(|f| !f.hostile || f.out), "a lad is still after him");
             }
         }
     }
@@ -997,7 +997,7 @@ fn the_camera_sees_past_nothing_in_the_way() {
     let (x0, z0) = (sim.player.x, sim.player.z);
     sim.cars.clear();
     sim.humans.clear();
-    sim.horses.clear();
+    crate::animals::mine(&mut sim).horses.clear();
     // looking along +x at a face 6 m off, over open ground (no walls there)
     let open = |x: f32, z: f32| sim.world.ray_boxes(crate::math::v3(x, ground_y(x, z) + 1.6, z), crate::math::v3(1.0, 0.0, 0.0), 6.5).is_none();
     let (x, z) = (0..80).map(|k| (x0 + (k % 9) as f32 * 4.0, z0 + (k / 9) as f32 * 4.0)).find(|&(x, z)| open(x, z)).expect("no open ground");
@@ -1123,12 +1123,12 @@ fn the_homecoming_has_its_bale_its_fire_and_the_cobs_out_in_the_intake() {
     let (hx, hz, _) = d.mark("horses").unwrap();
     // the loose cobs stay up on the ridge by their mark; the tethered ones graze the pitch's
     // edges, clear of the fire
-    let loose: Vec<(f32, f32)> = sim.horses.iter().filter(|h| (h.x - fx).hypot(h.z - fz) < 120.0 && h.spot.roam > 0.0).map(|h| (h.x, h.z)).collect();
+    let loose: Vec<(f32, f32)> = crate::animals::of(&sim).horses.iter().filter(|h| (h.x - fx).hypot(h.z - fz) < 120.0 && h.spot.roam > 0.0).map(|h| (h.x, h.z)).collect();
     assert!(loose.len() >= 2, "no cobs out on the ridge: {loose:?}");
     for (x, z) in loose {
         assert!((x - hx).hypot(z - hz) < 25.0, "a loose cob {:.0} m from its mark, {:.0} m from the fire", (x - hx).hypot(z - hz), (x - fx).hypot(z - fz));
     }
-    let tethered: Vec<(f32, f32)> = sim.horses.iter().filter(|h| (h.x - fx).hypot(h.z - fz) < 120.0 && h.spot.roam == 0.0).map(|h| (h.x, h.z)).collect();
+    let tethered: Vec<(f32, f32)> = crate::animals::of(&sim).horses.iter().filter(|h| (h.x - fx).hypot(h.z - fz) < 120.0 && h.spot.roam == 0.0).map(|h| (h.x, h.z)).collect();
     assert!(!tethered.is_empty(), "no cobs on their tethers at the camp");
     for (x, z) in tethered {
         assert!((x - fx).hypot(z - fz) > 4.0, "a tethered cob {:.1} m from the fire", (x - fx).hypot(z - fz));
@@ -1144,7 +1144,7 @@ fn the_cob_is_off_the_green_while_the_trap_burns() {
     let mut d = Director::default();
     assert!(d.start(&mut sim.cued(), "05-crossing-over", true), "{:?}", d.errors);
     run(&mut d, &mut sim, 0.5);
-    assert!(sim.horses.iter().filter(|h| h.spot.home).all(|h| h.away), "the cob is on his tether");
+    assert!(crate::animals::of(&sim).horses.iter().filter(|h| h.spot.home).all(|h| h.away), "the cob is on his tether");
     assert!(no_horse_by_the_burning_trap(&d, &sim), "05's trap was not put out");
     // he walks up to it: nothing to get on
     let t = d.vehicle("cart").and_then(|id| sim.cars.iter().find(|c| c.id == id)).map(|c| c.local(1.4, -0.7)).unwrap();
@@ -1160,7 +1160,7 @@ fn no_horse_by_the_burning_trap(d: &Director, sim: &Sim) -> bool {
     let Some(c) = d.vehicle("cart").and_then(|id| sim.cars.iter().find(|c| c.id == id)) else { return false };
     assert!(c.is_trap() && c.unhitched, "05's trap has a horse in its shafts");
     let near = |x: f32, z: f32| (x - c.x).hypot(z - c.z) < 8.0;
-    assert!(!sim.horses.iter().any(|h| !h.away && near(h.x, h.z)), "a horse stands by the burning trap");
+    assert!(!crate::animals::of(sim).horses.iter().any(|h| !h.away && near(h.x, h.z)), "a horse stands by the burning trap");
     assert!(!sim.cars.iter().any(|o| o.id != c.id && o.is_trap() && !o.unhitched && near(o.x, o.z)), "a horse and trap stands by the burning trap");
     true
 }
@@ -1355,7 +1355,7 @@ fn a_led_horse_walks_up_into_the_box_and_stays_away() {
         }
     }
     assert_eq!(field(&d, "story_stage_id"), "loadcob");
-    let cob = |sim: &Sim| sim.horses.iter().find(|h| h.spot.home).map(|h| (h.x, h.z, h.away, h.speed)).unwrap();
+    let cob = |sim: &Sim| crate::animals::of(sim).horses.iter().find(|h| h.spot.home).map(|h| (h.x, h.z, h.away, h.speed)).unwrap();
     let (x0, z0, away0, _) = cob(&sim);
     assert!(!away0, "the cob is not on his tether to begin with");
     let (bx, bz, _) = d.mark("boxin").unwrap();

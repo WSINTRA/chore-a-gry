@@ -66,7 +66,7 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   "close on abraham" shots frame Ladjo; "Say something, old man" is said to nobody. Two men (WebGL: a
   constable and a workman) stand by the kiosk through the call and the silent cut, one inside
   Ladjo (`ev/e003441.jpg`, `e004344.jpg`). Likely `core/src/story/director.rs` (`put abraham`
-  walking in from out of sight too late for a cut), `core/src/crowd.rs` (clear a cut's set).
+  walking in from out of sight too late for a cut), `core/src/sim/crowd.rs` (clear a cut's set).
   Fixed when: Abraham is in shots #0, #1, #3 and nobody else stands at the box.
   **Done.** Cause: Abraham was lost on the way (the actor removed while Ladjo searched the town;
   nothing put him back), and nothing cleared a cut's set, so the crowd's people waiting at the

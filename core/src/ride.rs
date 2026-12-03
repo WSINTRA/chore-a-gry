@@ -258,7 +258,7 @@ fn update(s: &mut Sim, dt: f32) {
     }
 }
 
-/// Snapshot fields (`animals_snapshot`; harness/docs/animals.md).
+/// Snapshot fields (after `animals::Animals::snapshot`; harness/docs/animals.md).
 pub(crate) fn snapshot(s: &Sim) -> String {
     let r = under_way(s).filter(|r| s.mount() == Mount::Riding(r.car));
     let c = r.and_then(|r| s.car_index(r.car)).map(|i| &s.cars[i]);

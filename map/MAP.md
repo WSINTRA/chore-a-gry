@@ -152,8 +152,8 @@ a fence or wall round the site with the gate in front, a name board, rows of par
 far map's boxes) is `places/kit.rs`, `SiteKit`. The bigger builders keep files of their own in
 `town/` and the kind's file calls them: the pubs in `town/pubs.rs` (a front with the name on
 the fascia to the road, to the car park and to the beer garden, a sign painted from the name; the
-beer garden's drinkers and, where `garden::SCREENS` says, its outdoor screen with the match on
-are `core/src/garden.rs`), Beck Lane Ground (`stadium.rs`), the supermarkets (`superstore.rs`),
+beer garden's drinkers and, where `town::SCREENS` says, its outdoor screen with the match on
+are `core/src/garden.rs`, `matchday.rs`), Beck Lane Ground (`stadium.rs`), the supermarkets (`superstore.rs`),
 the works (`works.rs`), the gatehouse (`gatehouse.rs`), the station (`station.rs`), the farms
 (`farm.rs`), the atching-place (`camp.rs`). A new kind of place is a new file and a line in the
 table; a word `network.txt` uses that names no kind is an empty site, square to the map.
@@ -191,7 +191,7 @@ on the `market`, a match-day fare goes to the `football` ground, a cob is driven
 `horses` field to the `fair`, hay comes from a `farm`. Where a vehicle pulls up for a place is
 the near lane of the road its front looks at (`Net::place_spot`, `spots.rs`).
 
-A place also has its people (`core/src/crowd.rs`, `place_spots`): traders and browsers at the
+A place also has its people (`core/src/sim/crowd.rs`, `place_spots`): traders and browsers at the
 `market`'s stalls, queues at the `busstation`, drinkers at a `pub`, queues at the turnstiles,
 stewards, and fans in scarves along the road in front (match days: afternoons and evenings) at
 the `football` ground, dealers at the `fair`, holders on the

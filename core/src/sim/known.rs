@@ -109,12 +109,6 @@ pub trait Known {
     fn jobs(&self) -> &crate::jobs::Jobs;
     /// Where to stand at the nearest job board to him.
     fn nearest_board(&self) -> (f32, f32);
-    /// The fights: who is squared up to whom, a fair fight under way and its result.
-    fn boxing(&self) -> &crate::fight::Boxing;
-    /// Whether the police came and whoever was fighting him walked off.
-    fn police_broke_it_up(&self) -> bool;
-    /// The horses on the greens and in the pastures.
-    fn horses(&self) -> &[crate::animals::Horse];
 }
 
 impl Known for Sim {
@@ -189,14 +183,5 @@ impl Known for Sim {
     }
     fn nearest_board(&self) -> (f32, f32) {
         Sim::nearest_board(self)
-    }
-    fn boxing(&self) -> &crate::fight::Boxing {
-        &self.boxing
-    }
-    fn police_broke_it_up(&self) -> bool {
-        Sim::police_broke_it_up(self)
-    }
-    fn horses(&self) -> &[crate::animals::Horse] {
-        &self.horses
     }
 }

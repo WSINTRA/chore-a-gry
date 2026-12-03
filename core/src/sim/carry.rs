@@ -170,8 +170,8 @@ fn half_width(look: Look) -> f32 {
 
 /// The busker's case, open on the pavement in front of him (`crowd::busk_case`, drawn by
 /// `render/folk.rs`): 1.2 m long across his front, its lid leant back towards him.
-pub fn case_at(spot: &crate::crowd::Spot) -> Capsule {
-    let (x, z, face) = crate::crowd::busk_case(spot);
+pub fn case_at(spot: &crate::sim::crowd::Spot) -> Capsule {
+    let (x, z, face) = crate::sim::crowd::busk_case(spot);
     Capsule { a: world_of(x, z, face, (0.33, -0.08)), b: world_of(x, z, face, (-0.33, -0.08)), r: 0.28 }
 }
 
@@ -205,7 +205,7 @@ pub(crate) const STEPS: &[(Phase, Step)] = &[(Phase::Contact, |s, _, _| s.gear_v
 impl Sim {
     /// The busker's case for each busker at his place: (his id, where it lies).
     pub(crate) fn cases(&self) -> Vec<(u32, Capsule)> {
-        self.humans.iter().filter_map(|h| self.crowd.stay(h.id).filter(|s| s.spot.act == crate::crowd::Act::Busk).map(|s| (h.id, case_at(&s.spot)))).collect()
+        self.humans.iter().filter_map(|h| self.crowd.stay(h.id).filter(|s| s.spot.act == crate::sim::crowd::Act::Busk).map(|s| (h.id, case_at(&s.spot)))).collect()
     }
 
     /// Whoever and whatever is in the way of somebody going along (ux, uz): the player on foot and

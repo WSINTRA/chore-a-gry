@@ -9,7 +9,7 @@
 //! question 3).
 use crate::footing::{self, Asker, Hint};
 use crate::boxing::{Fighter, Style};
-use crate::crowd::{Act, Spot, Stay};
+use crate::sim::crowd::{Act, Spot, Stay};
 use crate::roads::P;
 use crate::sim::{Ai, CarKind, Driver, Event, Fx, GangCue, HKind, Kept, Known, Look, Phase, Reply, Sim, Step, CAR_COLORS};
 use crate::world::*;
@@ -381,9 +381,9 @@ pub(crate) fn cue(s: &mut Sim, c: GangCue) -> Reply {
         GangCue::Disband => {
             let gone: Vec<u32> = s.cars.iter().filter(|c| of(s).motor(c.id) != 0 && c.driver != Driver::Player).map(|c| c.id).collect();
             s.cars.retain(|c| !gone.contains(&c.id));
-            let lads: Vec<u32> = s.humans.iter().filter(|h| !h.actor && s.boxing.fighter(h.id).is_some_and(|f| f.gang)).map(|h| h.id).collect();
+            let lads: Vec<u32> = s.humans.iter().filter(|h| !h.actor && crate::fight::of(s).fighter(h.id).is_some_and(|f| f.gang)).map(|h| h.id).collect();
             for id in &lads {
-                s.boxing.set_fighter(*id, None);
+                crate::fight::mine(s).set_fighter(*id, None);
             }
             s.humans.retain(|h| !lads.contains(&h.id));
         }
@@ -446,7 +446,7 @@ pub(crate) fn hunt(s: &Sim, id: u32) -> Option<f32> {
 
 impl Gang {
     fn lads(&self, sim: &Sim) -> usize {
-        sim.humans.iter().filter(|h| !h.dead && h.rag.is_none() && sim.boxing.fighter(h.id).is_some_and(|f| f.gang && f.hostile && !f.out && !f.leave)).count()
+        sim.humans.iter().filter(|h| !h.dead && h.rag.is_none() && crate::fight::of(sim).fighter(h.id).is_some_and(|f| f.gang && f.hostile && !f.out && !f.leave)).count()
     }
 
     fn motors_out(&self, sim: &Sim) -> Vec<usize> {
@@ -480,11 +480,13 @@ impl Gang {
                 ai.ignore = 2.0;
             }
         }
-        for h in sim.humans.iter_mut() {
-            if let Some(f) = sim.boxing.fighter_mut(h.id).filter(|f| f.gang && f.hostile && !f.bout) {
-                f.leave = true;
+        crate::fight::with(sim, |b, s| {
+            for h in s.humans.iter_mut() {
+                if let Some(f) = b.fighter_mut(h.id).filter(|f| f.gang && f.hostile && !f.bout) {
+                    f.leave = true;
+                }
             }
-        }
+        });
         if !why.is_empty() && self.say_backed_off() {
             sim.show(Fx::Toast(why.to_string()));
         }
@@ -494,7 +496,7 @@ impl Gang {
     /// the floor for good.
     fn lad_beaten(&mut self, sim: &mut Sim, i: usize) {
         self.beaten += 1;
-        let name = sim.boxing.fighter(sim.humans[i].id).map_or("", |f| f.name);
+        let name = crate::fight::of(sim).fighter(sim.humans[i].id).map_or("", |f| f.name);
         if let Some(t) = turfs().iter().position(|t| !name.is_empty() && t.boss == name) {
             self.boss_beaten(t);
             sim.jobs.rep += 2;
@@ -600,7 +602,7 @@ impl Gang {
                 h.look = if hash(ti as i32, ci as i32, 912) % 2 == 0 { Look::town(8, 0) } else { Look::town(0, 2) }.taller(ci as u32 % 3);
                 h.heading = c.2;
                 h.y = footing::at(c.0, c.1, Asker::Walker, Hint::NONE).y;
-                sim.crowd.set_stay(h.id, Some(Stay { cell: cell_of(c.0, c.1), idx: u16::MAX - 1, spot: Spot { x: c.0, z: c.1, face: c.2, act: Act::Lean, r: 1.0, when: 15, kit: crate::crowd::Kit::Plain }, to: (c.0, c.1), t: 2.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
+                sim.crowd.set_stay(h.id, Some(Stay { cell: cell_of(c.0, c.1), idx: u16::MAX - 1, spot: Spot { x: c.0, z: c.1, face: c.2, act: Act::Lean, r: 1.0, when: 15, kit: crate::sim::crowd::Kit::Plain }, to: (c.0, c.1), t: 2.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
                 let id = h.id;
                 self.lookouts.push(Lookout { turf: ti, corner: ci, id, call: 0.0, cd: 0.0, los_t: 0.0, sees: false });
                 self.corner_cd.insert((ti, ci), 90.0);
@@ -615,7 +617,7 @@ impl Gang {
             l.cd -= dt;
             let (hx, hz, fit) = {
                 let h = &sim.humans[hi];
-                (h.x, h.z, !h.dead && h.rag.is_none() && h.panic <= 0.0 && sim.boxing.fighter(h.id).map_or(true, |f| !f.out && f.daze < 0.3))
+                (h.x, h.z, !h.dead && h.rag.is_none() && h.panic <= 0.0 && crate::fight::of(sim).fighter(h.id).map_or(true, |f| !f.out && f.daze < 0.3))
             };
             let d = (hx - px).hypot(hz - pz);
             l.los_t -= dt;
@@ -675,21 +677,23 @@ impl Gang {
             break;
         }
         let Some(p) = pick else { return };
-        let boss = turf.filter(|t| lvl >= 3 && self.boss_down[*t] <= 0.0 && !sim.humans.iter().any(|h| sim.boxing.fighter(h.id).is_some_and(|f| f.name == turfs()[*t].boss)));
+        let boss = turf.filter(|t| lvl >= 3 && self.boss_down[*t] <= 0.0 && !sim.humans.iter().any(|h| crate::fight::of(sim).fighter(h.id).is_some_and(|f| f.name == turfs()[*t].boss)));
         let style = match boss {
             Some(t) => turfs()[t].style,
             None => [Style::Brawler, Style::Brawler, Style::Boxer, Style::Coward, Style::BigLad][(self.sent as usize + sim.rngs.gang.idx(2)) % 5],
         };
-        let i = sim.spawn_fighter(style, p[0], p[1]);
-        let h = &mut sim.humans[i];
-        let f = sim.boxing.fighter_mut(h.id).unwrap();
-        f.gang = true;
-        if let Some(t) = boss {
-            f.name = turfs()[t].boss;
-            h.look = turfs()[t].look;
-        } else {
-            h.look = Look::Town([8, 0, 18, 9, 30][(h.id % 5) as usize]);
-        }
+        let i = crate::fight::with(sim, |b, s| b.spawn_fighter(s, style, p[0], p[1]));
+        crate::fight::with(sim, |b, s| {
+            let h = &mut s.humans[i];
+            let f = b.fighter_mut(h.id).unwrap();
+            f.gang = true;
+            if let Some(t) = boss {
+                f.name = turfs()[t].boss;
+                h.look = turfs()[t].look;
+            } else {
+                h.look = Look::Town([8, 0, 18, 9, 30][(h.id % 5) as usize]);
+            }
+        });
         self.sent += 1;
     }
 
@@ -800,10 +804,11 @@ impl Gang {
         for k in 0..n {
             let side = if k % 2 == 0 { 1.0 } else { -1.0 };
             let style = [Style::Brawler, Style::Boxer, Style::BigLad][(self.sent as usize) % 3];
-            let j = sim.spawn_fighter(style, x + lx * 2.0 * side, z + lz * 2.0 * side);
+            let j = crate::fight::with(sim, |b, s| b.spawn_fighter(s, style, x + lx * 2.0 * side, z + lz * 2.0 * side));
             let hm = &mut sim.humans[j];
             hm.look = Look::Town([8, 0, 18, 9, 30][(hm.id % 5) as usize]);
-            sim.boxing.fighter_mut(hm.id).unwrap().gang = true;
+            let lad = hm.id;
+            crate::fight::mine(sim).fighter_mut(lad).unwrap().gang = true;
             self.sent += 1;
         }
         sim.snd("door", x, z, 0.8);
@@ -827,7 +832,7 @@ impl Gang {
                 }
             }
         }
-        if self.boxed > 5.0 && sim.humans.iter().any(|h| h.rag.is_none() && sim.boxing.fighter(h.id).is_some_and(|f| f.gang && f.hostile && !f.out) && (h.x - px).hypot(h.z - pz) < 4.5) {
+        if self.boxed > 5.0 && sim.humans.iter().any(|h| h.rag.is_none() && crate::fight::of(sim).fighter(h.id).is_some_and(|f| f.gang && f.hostile && !f.out) && (h.x - px).hypot(h.z - pz) < 4.5) {
             self.dragged_out();
             sim.show(Fx::Toast("THEY HAVE YOU OUT OF THE SEAT".into()));
             sim.exit_car();
@@ -933,7 +938,7 @@ impl Gang {
                 hm.look = Look::town(8, 0);
                 hm.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
                 hm.heading = (px - x).atan2(pz - z);
-                sim.crowd.set_stay(hm.id, Some(Stay { cell: cell_of(x, z), idx: u16::MAX - 1, spot: Spot { x, z, face: hm.heading, act: Act::Stand, r: 1.0, when: 15, kit: crate::crowd::Kit::Plain }, to: (x, z), t: 2.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
+                sim.crowd.set_stay(hm.id, Some(Stay { cell: cell_of(x, z), idx: u16::MAX - 1, spot: Spot { x, z, face: hm.heading, act: Act::Stand, r: 1.0, when: 15, kit: crate::sim::crowd::Kit::Plain }, to: (x, z), t: 2.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
                 let id = hm.id;
                 self.lookouts.push(Lookout { turf, corner: usize::MAX, id, call: 0.0, cd: 0.0, los_t: 0.0, sees: false });
             }
@@ -1095,7 +1100,7 @@ mod tests {
         for _ in 0..(25 * 30) {
             s.step(&Input::default(), 1.0 / 30.0);
             mine(&mut s).threat = of(&s).threat.max(3.0);
-            s.boxing.me.daze = 0.0;
+            crate::fight::mine(&mut s).me.daze = 0.0;
             // (nor a police car passing in the traffic and seeing the fight: that lets him go too,
             // and it is the ground this is about)
             (s.heat.points, s.heat.level) = (0.0, 0);
@@ -1122,7 +1127,7 @@ mod tests {
         for _ in 0..(15 * 30) {
             s.step(&Input::default(), 1.0 / 30.0);
             mine(&mut s).threat = of(&s).threat.max(2.0);
-            s.boxing.me.daze = 0.0;
+            crate::fight::mine(&mut s).me.daze = 0.0;
         }
         assert!(of(&s).lads(&s) > 0);
         s.crime(0.0, 1);
@@ -1173,7 +1178,7 @@ mod tests {
             // (nothing else on the road)
             let his: Vec<u32> = s.cars.iter().filter(|c| of(&s).motor(c.id) > 0).map(|c| c.id).collect();
             s.cars.retain(|c| c.id == id || his.contains(&c.id));
-            s.humans.retain(|h| s.boxing.fighter(h.id).is_some());
+            crate::fight::with(&mut s, |b, s| s.humans.retain(|h| b.fighter(h.id).is_some()));
             let cars = of(&s).motors_out(&s);
             let (hp1, me) = s.cars.iter().find(|c| c.id == id).map_or((0.0, (0.0, 0.0)), |c| (c.hp, (c.x, c.z)));
             if cars.iter().any(|i| (s.cars[*i].x - me.0).hypot(s.cars[*i].z - me.1) < 6.5) {
