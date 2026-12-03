@@ -282,6 +282,8 @@ place hide "The Camp, Raven Gill" -2556,-1566
 place gate "The Moor Lane" -1858,-1256
 # by the way over the moor to the camp (`town/places/wayside.rs`: a word of each name says what
 # is built): from the viaduct's north end along Viaduct Road, up Raven Howe Road, down the lane
+# the cattle grid where Raven Howe Road leaves the walled intakes for the bank and the moor
+place grid "Howe Bank Grid" -1715.4,-989.3
 place wayside "Viaduct End Seat" -1375,-1024
 place wayside "Moor Milestone" -1450,-1058.5
 place wayside "Hagg Side Bield" -1520,-1076
@@ -294,6 +296,8 @@ place wayside "Raven Gill Cairn" -2055,-1337
 place wayside "Howe Moor Butts" -2111,-1419
 place wayside "Gill Fold" -2217,-1389
 place wayside "Raven Gill Barn" -2274,-1457
+place wayside "Howe Moss Passing Place" -2141.6,-1375.3
+place wayside "Gill Side Passing Place" -2251.9,-1416.2
 
 # Speed humps (roads/humps.rs): the residential streets that have them, a line a street; with
 # `cushions`, pairs of speed cushions instead of round-top humps.

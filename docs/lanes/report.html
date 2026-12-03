@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Country lanes: what the research found</title>
+<style>
+/* One reading column, wide tables scrolling in their own boxes. No external requests: system
+   fonts only. Light and dark by the reader's setting. */
+:root {
+  --bg: #f4f4f1; --panel: #ffffff; --ink: #1b1f1d; --soft: #57605b; --line: #d6dad6; --wash: #e9ece8;
+  --link: #1c6b52; --have: #1f7a5a; --part: #a86a00; --miss: #b3372f;
+  --text: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --mono: ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #121614; --panel: #1a201d; --ink: #e7ece9; --soft: #a0aea7; --line: #303a35; --wash: #232b27;
+  --link: #5ccaa0; --have: #5ccaa0; --part: #e0a84a; --miss: #f0786e; color-scheme: dark } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.6 var(--text); }
+.wrap { max-width: 58rem; margin: 0 auto; padding: 1.5rem 16px 4rem; display: flex; flex-direction: column; gap: 2.2rem; }
+h1, h2, h3 { line-height: 1.2; margin: 0; font-weight: 650; }
+h1 { font-size: clamp(1.8rem, 5vw, 2.5rem); }
+h2 { font-size: 1.45rem; padding-top: 0.6rem; border-top: 2px solid var(--ink); }
+h3 { font-size: 1.08rem; margin-top: 0.6rem; }
+p, ul, ol { margin: 0; max-width: 70ch; }
+li { margin: 0.25rem 0; }
+section { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
+.lede { font-size: 1.08rem; color: var(--soft); }
+nav { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); padding: 0.5rem 0; display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; font-size: 0.86rem; }
+nav a { color: var(--soft); text-decoration: none; } nav a:hover, nav a:focus-visible { color: var(--ink); text-decoration: underline; }
+a { color: var(--link); overflow-wrap: anywhere; }
+code { font: 0.86em var(--mono); background: var(--wash); padding: 0.05em 0.3em; border-radius: 3px; overflow-wrap: anywhere; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { background: var(--wash); font-weight: 600; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+.note { border-left: 3px solid var(--part); background: var(--panel); padding: 0.6rem 0.9rem; }
+.u { color: var(--part); font-size: 0.82em; white-space: nowrap; }
+.sw { display: inline-block; width: 0.9em; height: 0.9em; border: 1px solid var(--line); vertical-align: -0.1em; margin-right: 0.3em; }
+ol.src { font-size: 0.86rem; max-width: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>Country lanes: what the research found</h1>
+<p class="lede">What makes the lanes of the North York Moors, the North Pennines and the Dales fringe look the way they do, in numbers that can be built, and what the game takes from it. Written 2026-12-03 for <code>harness/tasks/visual/country-lanes.md</code>.</p>
+</header>
+<nav>
+<a href="#short">In short</a><a href="#walls">Walls</a><a href="#lanes">Lanes</a><a href="#holloways">Sunken lanes</a><a href="#verges">Verges</a><a href="#bridges">Bridges</a><a href="#grids">Grids and gates</a><a href="#signs">Posts and stones</a><a href="#moor">Open moor</a><a href="#realtime">Real-time</a><a href="#game">For the game</a><a href="#gaps">Not verified</a><a href="#sources">Sources</a>
+</nav>
+
+<section id="short">
+<h2>In short</h2>
+<ul>
+<li><b>The wall is the lane.</b> An upland lane reads as English because of what stands either side of it: a dry-stone wall about 1.4 m high, twice as wide at the foot as at the top, with a row of stones on edge along it, never level, never clean, and broken here and there.</li>
+<li><b>Where the walls stop matters as much.</b> Enclosed land (the intake) is walled; the open moor is not. The road crosses the moor wall at a cattle grid with a gate beside it, and beyond it sheep lie on the tarmac.</li>
+<li><b>Nothing is kerbed, lined or straight.</b> Tarmac frays into the verge. The least used lanes have grass down the middle. Tracks are two ruts and a grass crown between walls.</li>
+<li><b>August in a heatwave is dry.</b> Lichen is pale grey and ochre, moss is browned off, bracken is at full height and deep green, heather is in flower, mat grass is bleached to straw, tar bleeds black in the wheel tracks.</li>
+<li><b>Cheaply:</b> one tiling stone texture on a battered strip that follows the ground, a separate row of coping stones drawn only near by, a plain ridge further off and a dark line on the distant map.</li>
+</ul>
+<p class="note">Figures marked <span class="u">unverified</span> were not confirmed from a source in this pass: they are starting points for the art, and are listed again at the end. Every search was generic; nothing of this project was sent anywhere.</p>
+</section>
+
+<section id="walls">
+<h2>Dry-stone walls</h2>
+<div class="scroll"><table>
+<tr><th>Thing</th><th>Figure</th><th>Source</th></tr>
+<tr><td>Shape</td><td>An A: base width half the height, top (under the cope) half the base, never under 0.30 m and better 0.35 m</td><td>[1]</td></tr>
+<tr><td>Batter</td><td>1 in 6 for irregular stone to 1 in 10 for flat, regular stone</td><td>[5]</td></tr>
+<tr><td>Height</td><td>About 1.2 m to the top of the cope for cattle; 1.6 m and more for moorland sheep. North York Moors walls 1.2 to 1.5 m, base from about 0.69 m</td><td>[2] [6]</td></tr>
+<tr><td>A wall to build</td><td>1.4 m high, 0.70 m at the foot, 0.35 to 0.40 m at the top, the cope another 0.20 to 0.25 m <span class="u">cope height unverified</span></td><td></td></tr>
+<tr><td>Throughs</td><td>Usually two rows, at about 0.6 m and 1.2 m, a through every 0.5 to 0.7 m, staggered; three rows in many North Yorkshire walls. Flush, or standing 25 to 150 mm proud of one or both faces</td><td>[2] [3]</td></tr>
+<tr><td>Coverband</td><td>In northern sandstone country a whole row of throughs often lies directly under the cope, sometimes proud of the face: a strong mark of the region</td><td>[3]</td></tr>
+<tr><td>Cope</td><td>On the Moors: large flat slabs, irregular blocks on their sides, or regular blocks; buck-and-doe (castellated) is rare there. In the Dales: big stones on edge or at an angle</td><td>[6] [8]</td></tr>
+<tr><td>Kinds</td><td>Double walls (two faces and a packed core) and, on remoter farms and the moor, single walls one stone thick. Cut stone laid lengthways "brick fashion"; the stone mostly thick</td><td>[6] [7]</td></tr>
+<tr><td>Colour</td><td>Sandstone in the north of the Moors, oolitic limestone in the south. Sooty grey to dark brown on gritstone and Coal Measures sandstone; clean grey-white on limestone</td><td>[4] [6]</td></tr>
+</table></div>
+<h3>What is in a wall</h3>
+<div class="scroll"><table>
+<tr><th>Thing</th><th>Figure</th><th>Source</th></tr>
+<tr><td>Cripple hole (hogg hole, lunky, sheep creep)</td><td>0.45 to 0.60 m wide, 0.60 m high, under a lintel at least 100 mm thick</td><td>[9]</td></tr>
+<tr><td>Smoots</td><td>Rabbit: about 0.10 m wide, 0.25 to 0.45 m high. Badger: 0.18 to 0.20 by 0.30 m. Water: as wide as the stream</td><td>[9]</td></tr>
+<tr><td>Stoops (stone gateposts)</td><td>About 1.8 m long, 0.6 m in the ground, so 1.15 to 1.2 m showing; 50 mm between stoop and wall head. About 0.30 by 0.20 m across <span class="u">section unverified</span></td><td>[10]</td></tr>
+<tr><td>Slip-rail stoops</td><td>Older "stang stoops" with four or five holes or grooves for loose rails; the North Yorkshire form an L-shaped rebate</td><td>[10] [11]</td></tr>
+<tr><td>Step stile</td><td>Throughs standing 0.30 m and more out of the face as steps</td><td>[12]</td></tr>
+<tr><td>Squeeze stile</td><td>A gap of no more than about 0.25 m between two stone pillars</td><td>[13]</td></tr>
+<tr><td>Wall end (cheek, wall head)</td><td>A squared upright end of long tie stones and runners alternately <span class="u">partly verified</span></td><td></td></tr>
+</table></div>
+<h3>How they age</h3>
+<ul>
+<li>Acid sandstone and gritstone carry grey and white crustose lichens; limestone carries orange and gold rings. Lichens are grey to brown dry and greener wet, so a heatwave wall is pale grey and ochre with its moss browned off. [14]</li>
+<li><span class="u">unverified</span> A gap is a V down to a stub with its stones in a fan at the foot. Lengths belly and lean; copes go missing; gaps are stopped with a hurdle or a pallet; a strand of wire on short posts runs along the top or just inside.</li>
+</ul>
+</section>
+
+<section id="lanes">
+<h2>Single-track lanes</h2>
+<ul>
+<li><b>Width.</b> No national figure. One Dales lane is recorded at 3.6 to 5.0 m of surface; 2.7 to 3.5 m of tarmac for a moor lane <span class="u">unverified</span>. Across a passing place the paved width is 5.5 m, or 6.0 m where buses and farm vehicles run; widening on both sides is preferred. [15]</li>
+<li><b>Passing places</b> may be little longer than a car, at whatever spacing lets one be seen from the next. [16]</li>
+<li><b>The sign.</b> The older white diamond reading PASSING PLACE was still the common one in the late 1990s; the white square came with the 1994 regulations. Black-and-white banded posts here and there. The plate's size was not found. [16] [17]</li>
+<li><b>Gradient signs.</b> Percentages from 1975, with old ratio signs left until worn out: in the 1990s both "25%" and "1:4" stood. [18] [19]</li>
+<li><b>The surface</b> is surface dressing: sprayed bitumen and rolled chippings, done again every 8 to 15 years. The bitumen softens in hot weather: shiny, bleeding black wheel tracks. [20] [21] [22]</li>
+<li><span class="u">unverified</span> Loose chippings drift to the edges and the middle; darker square patches; black ribbons of sealant along cracks and round patches; a strip of grass or moss down the middle of the least used; edges that fray into the verge. No kerbs and no lines.</li>
+</ul>
+</section>
+
+<section id="holloways">
+<h2>Sunken lanes and hedge banks</h2>
+<ul>
+<li>A holloway is often more than 3 m and as much as 5 m below the land beside it, and one vehicle wide. [23] [24]</li>
+<li>Its shady banks carry ferns and ivy, with ash and beech on top (a southern survey [25]); on a northern moor edge expect bracken, bilberry, hawthorn, rowan and bare sandstone <span class="u">unverified</span>.</li>
+<li>A hedge bank is as wide at the foot as it is high and half that at the top: 0.9 m at the foot, 0.7 m at the top, 1.1 m high, for one. Those figures are Cornish, Welsh and Highland, not the North East's. [26] [27]</li>
+<li><span class="u">unverified</span> A moor-edge lane is 1 to 2.5 m down, with a wall on top of the bank on one side or both.</li>
+</ul>
+</section>
+
+<section id="verges">
+<h2>Verges</h2>
+<div class="scroll"><table>
+<tr><th>Plant</th><th>Height</th><th>In an August heatwave</th><th>Source</th></tr>
+<tr><td>Bracken</td><td>1 to 2 m</td><td><span class="sw" style="background:#3f6b2a"></span>full height, deep green (russet by autumn); a fifth of the national park is under it</td><td>[29] [30] [32]</td></tr>
+<tr><td>Bell heather</td><td>low</td><td><span class="sw" style="background:#8c2f6b"></span>deep red-purple, June to September, on the drier ground</td><td>[28]</td></tr>
+<tr><td>Ling</td><td>low</td><td><span class="sw" style="background:#9a6aa8"></span>the purple carpet of late summer <span class="u">peak unverified</span></td><td>[28]</td></tr>
+<tr><td>Bilberry</td><td>0.2 to 0.6 m</td><td><span class="sw" style="background:#4f7a3a"></span>bright green</td><td>[31]</td></tr>
+<tr><td>Gorse</td><td>1 to 2.5 m <span class="u">unverified</span></td><td><span class="sw" style="background:#2f4a26"></span>dark, a few yellow flowers; common on roadsides and moor edges</td><td></td></tr>
+<tr><td>Foxglove</td><td>1 to 1.5 m <span class="u">unverified</span></td><td><span class="sw" style="background:#a8588f"></span>the last flowers at the tip, seed spikes below</td><td></td></tr>
+<tr><td>Rosebay willowherb</td><td>1 to 1.5 m <span class="u">unverified</span></td><td><span class="sw" style="background:#c0508a"></span>magenta spires</td><td></td></tr>
+<tr><td>Cow parsley</td><td>about 1 m <span class="u">unverified</span></td><td><span class="sw" style="background:#9a8a62"></span>brown skeletons by August</td><td></td></tr>
+<tr><td>Mat grass, purple moor grass, rushes</td><td>0.1 to 0.3 m; tussocks 0.4 to 0.8 m; 0.5 to 1 m <span class="u">unverified</span></td><td><span class="sw" style="background:#c9bd8a"></span>bleached straw; <span class="sw" style="background:#3c5a30"></span>rushes dark green</td><td></td></tr>
+</table></div>
+</section>
+
+<section id="bridges">
+<h2>Bridges and fords</h2>
+<ul>
+<li>Packhorse bridges are under 1.8 m wide with low parapets or none, to clear the panniers. [33]</li>
+<li>Small Dales road bridges are listed as rubble, a single segmental arch, "slightly hump-backed", the parapet's coping rounded or ridged. A Moors example: one arch of about 15 m, dated 1619, a peaked parapet. [35] [36] [37] [38]</li>
+<li>Clapper bridges are stone slabs on piers, often one slab, else two to five spans. [34]</li>
+<li>A ford has its warning triangle and a depth board; boards in feet suit the 1990s. [39] [40]</li>
+<li><span class="u">unverified</span> Parapets 0.3 to 0.6 m (packhorse), 0.9 to 1.1 m (road); spans of 3 to 6 m over a beck. Nothing was found on stone culverts: treat one as a big water smoot.</li>
+</ul>
+</section>
+
+<section id="grids">
+<h2>Cattle grids and gates</h2>
+<div class="scroll"><table>
+<tr><th>Thing</th><th>Figure</th><th>Source</th></tr>
+<tr><td>Cattle grid</td><td>The road's width and 0.1 m (3.6 to 5.6 m) across; about 2.6 m along the road; 130 mm between bars; a pit about 0.4 m deep (modern makers' figures; the standard itself is paywalled)</td><td>[41] [42] [43]</td></tr>
+<tr><td>Where</td><td>Where the road crosses the wall or fence onto open moor or common</td><td>[46]</td></tr>
+<tr><td>The gate beside it</td><td>Needed where there is a right of way; a bridle gate is 1.525 m wide and more</td><td>[44] [45]</td></tr>
+<tr><td>Timber five-bar gate</td><td>About 1.2 m high; 2.4 to 4.2 m wide, commonly 3.0, 3.3, 3.6 m; rails 75 by 25 mm; a diamond or a single diagonal brace; the top rail often tapered</td><td>[47] [48] [49]</td></tr>
+<tr><td>Galvanised steel gate</td><td>Seven tubular rails, about 1.145 m high, widths in steps of a foot</td><td>[50]</td></tr>
+<tr><td>Kissing gate</td><td>Room inside for a 1 m cylinder; the gap 1.0 to 1.1 m</td><td>[51]</td></tr>
+</table></div>
+</section>
+
+<section id="signs">
+<h2>Posts and stones</h2>
+<ul>
+<li><b>Fingerposts.</b> From 1933 black-and-white banded posts with black capitals on white fingers, the authority's name on the post or on a round finial; a pre-war one near York still has its round top plate with the riding's name cast in it. [52] [53]</li>
+<li><b>Mileposts.</b> About a hundred cast-iron ones from one foundry survive in the riding: an early triangular kind 0.36 m wide with raised pointing hands, a county kind with a round top, and a later plain kind 0.56 m wide. White with black letters <span class="u">unverified</span>. [54]</li>
+<li><b>Guide stoops.</b> Ordered by the justices in 1711: plain four-sided standing stones with place names roughly cut and carved pointing hands. 1 to 1.5 m <span class="u">unverified</span>. [55]</li>
+<li><b>Wayside crosses.</b> One famous cross is gritstone and about 3 m tall on a rough base; another is a squat whitewashed block with a wheel head and no shaft. A shaft in a socket stone is the usual form. [56] [57] [58]</li>
+<li><b>Snow poles.</b> Guidance says only that they are edge markers "of considerably greater height" than the 1 m post. Timber, 2 to 2.5 m, banded black and white, 20 to 50 m apart on exposed stretches <span class="u">unverified</span>. [59]</li>
+</ul>
+</section>
+
+<section id="moor">
+<h2>Open moor, tracks and green lanes</h2>
+<ul>
+<li>The sheep are Swaledale and Blackface, hefted to their moor with no fence. They lie on the tarmac and the verges; lambs bolt across to their mothers. [60] [61]</li>
+<li>Enclosure roads were set out between walls much wider than a cart, to spare the ground under droves: 5.5 m for an occupation road and 8.2 m for a carriage road in one award. That is where the wide grass verges come from. [62] [63]</li>
+<li><span class="u">unverified</span> A green lane is two ruts about 1.5 m apart with a grass crown, in a strip 3 to 5 m wide between walls.</li>
+</ul>
+</section>
+
+<section id="realtime">
+<h2>How it is built in real time</h2>
+<ul>
+<li><b>Along a curve.</b> Walls and fences are meshes deformed or laid along a spline in every engine's tools; one generator lays staggered courses along a curve with the coping as a row of its own. [64] [67] [68] [69]</li>
+<li><b>On a slope.</b> A fence generator's write-up cuts the run into stepped sections by slope and found that simpler than shearing each. For a wall, shearing the courses with the ground while the copes stay upright is nearer the real thing (an inference from it). [66]</li>
+<li><b>Against repetition.</b> A moss mask in vertex colour or a second set of coordinates, blended by the height map so that moss lies in the joints; stochastic texturing; bigger stones at the foot and the ends; loose detail meshes. [65] [71] [72] [73]</li>
+<li><b>Road edges.</b> Either a strip of mesh laid over the edge with its outer side cut out by alpha, or decals that blend tarmac into grass, drawn after the road to avoid flicker. [70] [74]</li>
+<li>No talk or paper specific to dry-stone walls was found, and nothing on impostors for them: a far wall as a plain ribbon is this report's own suggestion.</li>
+</ul>
+</section>
+
+<section id="game">
+<h2>What the game takes from it</h2>
+<p>The game already had a dry-stone wall (<code>map/src/town/drystone.rs</code>: battered, sunk into the ground, a cope of stones on edge, a tumbled length), used at the trig points and the wayside folds, field walls between the fields, hedgerows, small stone bridges over the becks and twelve things by the way to the camp. It had nothing along the lanes themselves. The work is to put the lane's edges there.</p>
+<div class="scroll"><table>
+<tr><th>From the research</th><th>In the game</th></tr>
+<tr><td>Walls line enclosed land, not the open moor</td><td>Each side of each lane and track outside the town is walled, hedged or left open by what the land beside it is: the moor is open, the intakes are walled, the lowland is hedged on a bank</td></tr>
+<tr><td>1.4 m, an A, a cope of stones each its own</td><td>The existing wall, a little higher for the roadside, its cope drawn stone by stone only near by and as a ridge further off; a far-map line</td></tr>
+<tr><td>Coverband, throughs, styles by district</td><td>A style a length of wall, chosen by where it is: stones on edge, leaning, slabs with a coverband, buck-and-doe rarely</td></tr>
+<tr><td>Gaps, missing copes, stoops and gates</td><td>Tumbled lengths spilling into the field (never the road); a gateway with stone stoops and a five-bar gate into each field; squared wall ends at junctions</td></tr>
+<tr><td>Lanes fray; tracks have a grass crown</td><td>A cut-out strip over each edge of the tarmac and down the middle of a track: the carriageway and where anything stands on it are unchanged</td></tr>
+<tr><td>August verges</td><td>Bracken, foxglove, rosebay, cow parsley skeletons, rushes and bleached grass at the wall foot, by the land</td></tr>
+<tr><td>The moor wall and its grid</td><td>A cattle grid with a bridle gate where the moor road leaves enclosed land</td></tr>
+<tr><td>Passing places and their diamond sign</td><td>On the single-track moor lane</td></tr>
+</table></div>
+<p>The widths of the roads do not change: a lane is 5.6 m of tarmac that the traffic uses two abreast, a track 3.4 m. Narrowness comes from what is put beside them. The tasks, with what is left for later and the questions for the author, are in <code>harness/tasks/visual/country-lanes.md</code>.</p>
+</section>
+
+<section id="gaps">
+<h2>Not verified</h2>
+<ul>
+<li>Not reachable: the national park's own walling specification and a second park's walling guide (refused), a road-sign wiki (blocks automated readers), the British Standards for cattle grids and gates (paywalled).</li>
+<li>Not found: the passing-place plate's size; a specification for snow poles; parapet heights of small bridges; the cattle-grid warning sign and 1990s grid sizes; the hunting gate's size; most verge plants' heights; coping stones' heights; what overbanding and a frayed edge measure; the classic 9 to 12 m width of an enclosure road.</li>
+</ul>
+</section>
+
+<section id="sources">
+<h2>Sources</h2>
+<ol class="src">
+<li><a href="https://conservationhandbooks.com/?p=569">Dry stone walling: principles (base and top)</a></li>
+<li><a href="https://conservationhandbooks.com/?p=560">Dry stone walling: heights and throughs</a></li>
+<li><a href="https://conservationhandbooks.com/dry-stone-walling-introduction/variations-in-walling/throughstones/">Throughstones and coverbands</a></li>
+<li><a href="https://conservationhandbooks.com/dry-stone-walling-introduction/walls-in-the-landscape/characteristic-regional-walls/">Characteristic regional walls</a></li>
+<li><a href="https://www.masonrymagazine.com/blog/2018/11/01/dry-stone-walls-principles-of-structurally-sound-construction/">Dry stone walls: principles of sound construction (batter)</a></li>
+<li><a href="https://wallsandhedges.blogspot.com/2011/04/north-yorks-moors-walls.html">North York Moors walls (a waller's notes)</a></li>
+<li><a href="https://www.northyorkmoors.org.uk/nature-recovery/traditional-boundaries/dry-stone-walls">North York Moors National Park: dry stone walls</a></li>
+<li><a href="https://dalesdiscoveries.com/365/70-dry-stone-walls">Dales dry stone walls</a></li>
+<li><a href="https://conservationhandbooks.com/?p=618">Cripple holes and smoots</a></li>
+<li><a href="https://conservationhandbooks.com/dry-stone-walling-introduction/standard-wall-furniture/gates/">Gates and stoops in walls</a></li>
+<li><a href="https://archive.yorkshiredales.org.uk/looking-after/whatneedslookingafter/heritage/dales-historic-features/pole-gateposts">Pole gateposts of the Dales</a></li>
+<li><a href="https://conservationhandbooks.com/?p=2339">Stone stiles</a></li>
+<li><a href="https://en.wikipedia.org/wiki/Stile">Stile</a></li>
+<li><a href="https://britishlichensociety.org.uk/sites/default/files/document-downloads/Dobson-Field-Guide-Churchyard.pdf">British Lichen Society: churchyard field guide</a></li>
+<li><a href="https://www.nottinghamshire.gov.uk/media/q5khno41/310-historic-single-track-lanes.pdf">Historic single-track lanes (a county's design note)</a></li>
+<li><a href="https://en.wikipedia.org/wiki/Single-track_road">Single-track road</a></li>
+<li><a href="https://www.sabre-roads.org.uk/wiki/index.php?title=WS1">Road-sign wiki: single track road (by search summary only)</a></li>
+<li><a href="https://api.parliament.uk/historic-hansard/written-answers/1983/jul/25/road-signs">Hansard 1983: gradient signs in percentages</a></li>
+<li><a href="https://www.sabre-roads.org.uk/wiki/index.php?title=583">Road-sign wiki: steep hill (by search summary only)</a></li>
+<li><a href="https://somerset.gov.uk/roads-travel-and-parking/surface-dressing">Surface dressing (Somerset)</a></li>
+<li><a href="https://www.dorsetcouncil.gov.uk/w/surface-dressing">Surface dressing (Dorset)</a></li>
+<li><a href="https://www.derbyshire.gov.uk/transport-roads/roads-traffic/road-maintenance/road-surfacing">Road surfacing (Derbyshire)</a></li>
+<li><a href="https://www.designingbuildings.co.uk/wiki/Hollow_way">Hollow way</a></li>
+<li><a href="https://nationaltrust.org.uk/discover/history/gardens-landscapes/what-are-sunken-lanes">What are sunken lanes?</a></li>
+<li><a href="https://www.dorsetcouncil.gov.uk/w/vegetation-and-fungi-survey-and-assessment-of-dinah-s-hollow-melbury-abbas">A holloway's vegetation survey</a></li>
+<li><a href="https://conservationhandbooks.com/?p=601">Hedge bank proportions</a></li>
+<li><a href="https://www.pembrokeshirecoast.wales/wp-content/uploads/2020/04/hedgebank_leaflet.pdf">Hedge bank leaflet</a></li>
+<li><a href="https://www.northyorkmoors.org.uk/wildlife-and-habitats/moorland/all-about-heather">All about heather</a></li>
+<li><a href="https://www.rhs.org.uk/plants/119104/pteridium-aquilinum/details">Bracken (RHS)</a></li>
+<li><a href="https://www.wildlifetrusts.org/node/315">Bracken (Wildlife Trusts)</a></li>
+<li><a href="https://personalpages.manchester.ac.uk/staff/julia.mcmorrow/veg_glossary.htm">Upland vegetation glossary (bilberry)</a></li>
+<li><a href="https://www.yorkshirepost.co.uk/news/environment/moors-menace-in-need-of-close-management-1813868">Bracken on the moors (newspaper)</a></li>
+<li><a href="https://en.wikipedia.org/wiki/Packhorse_bridge">Packhorse bridge</a></li>
+<li><a href="https://en.wikipedia.org/wiki/Clapper_bridge">Clapper bridge</a></li>
+<li><a href="https://historicengland.org.uk/listing/the-list/list-entry/1148573">A packhorse bridge's listing</a></li>
+<li><a href="https://ancientmonuments.uk/119212-beggars-bridge-glaisdale">The same bridge's span</a></li>
+<li><a href="https://historicengland.org.uk/listing/the-list/list-entry/1132237">A Dales beck bridge's listing</a></li>
+<li><a href="https://historicengland.org.uk/listing/the-list/list-entry/1167202">Another small bridge's listing</a></li>
+<li><a href="https://startsafety.uk/products/ford-ahead-post-mount-sign-dia-554">Ford warning sign</a></li>
+<li><a href="https://ukma.org.uk/road-signage/metric-road-signs">Metric road signs and ford depth boards</a></li>
+<li><a href="https://knowledge.bsigroup.com/products/specification-for-cattle-grids">BS 4008, cattle grids (title page only)</a></li>
+<li><a href="https://next.shropshire.gov.uk/media/110lg1qb/sd-1800-01-cattle-grid-single.pdf">A county's cattle-grid drawing</a></li>
+<li><a href="https://mhyva.mcveighparker.com/wp/wp-content/uploads/2020/07/VNo.1-2020-26-Tonne-Cattle-Grids.pdf">A maker's cattle-grid sheet</a></li>
+<li><a href="https://www.bhs.org.uk/media/l0dmwjqn/cattle-grids-0626.pdf">Cattle grids and riders</a></li>
+<li><a href="https://www.gov.uk/government/publications/common-land-guidance-sheet-10-highways-and-cattle-grids">Common land guidance sheet 10: highways and cattle grids</a></li>
+<li><a href="https://en.wikipedia.org/wiki/Cattle_grid">Cattle grid</a></li>
+<li><a href="https://www.peakdistrict.gov.uk/__data/assets/pdf_file/0023/64643/fieldgates.pdf">Field gates (a national park's guide)</a></li>
+<li><a href="https://www.diy.com/departments/diamond-brace-wooden-field-gate-3-0m-wide-x-1-2m-high/5056633120887_BQ.prd">A diamond-brace field gate's listing</a></li>
+<li><a href="https://www.jamessmithfencing.co.uk/3-65m-12ft-estate-gate">A 12 ft gate's listing</a></li>
+<li><a href="https://firstfence.co.uk/5-0ft-wide-7-rail-galvanised-farm-gate-leaf">A seven-rail galvanised gate's listing</a></li>
+<li><a href="https://www.chilterns.org.uk/wp-content/uploads/2025/07/Understanding-gaps-gates-and-stiles-Sept-2024.pdf">Gaps, gates and stiles</a></li>
+<li><a href="https://www.countrylife.co.uk/out-and-about/in-focus-fingerposts-and-what-they-mean-235335">Fingerposts and what they mean</a></li>
+<li><a href="https://her.york.gov.uk/Monument/MYO4119">A pre-war signpost's record</a></li>
+<li><a href="https://www.yorkshiremilestones.co.uk/?p=104">Cast-iron mileposts of the riding</a></li>
+<li><a href="https://www.yorkshiremilestones.co.uk/2020/09/05/handstones-guide-stoops-on-the-north-york-moors/">Handstones: guide stoops on the moors</a></li>
+<li><a href="https://historicengland.org.uk/listing/the-list/list-entry/1148563">A moor cross's listing</a></li>
+<li><a href="https://historicengland.org.uk/listing/the-list/list-entry/1012894">An older cross's listing</a></li>
+<li><a href="https://ancientmonuments.uk/111107-white-cross-boundary-marker-known-as-fat-betty-on-danby-moor-danby">A white boundary cross</a></li>
+<li><a href="https://www.sabre-roads.org.uk/wiki/index.php?title=560">Road-sign wiki: edge markers and snow poles (by search summary only)</a></li>
+<li><a href="https://www.yorkshirepost.co.uk/country-and-farming/the-farmer-turned-driving-instructor-who-is-protecting-moorland-sheep-2869318">Moorland sheep and the roads (newspaper)</a></li>
+<li><a href="https://en.wikipedia.org/wiki/Swaledale_sheep">Swaledale sheep</a></li>
+<li><a href="https://edemocracy.northyorks.gov.uk/documents/s38557/Opposed%20Definitive%20Map%20Modification%20Order.pdf">Enclosure road widths in an order</a></li>
+<li><a href="https://commons.wikimedia.org/wiki/File:Enclosure_Road,_Lazonby.jpg">An enclosure road (photograph and caption)</a></li>
+<li><a href="https://forums.unrealengine.com/t/priapos-dry-stone-wall-generator-procedural-geometry-nodes-game-ready-fbx/2851259">A dry-stone wall generator (forum post)</a></li>
+<li><a href="https://www.cgtrader.com/3d-models/architectural/other/drystone-wall-modular">A modular dry-stone wall (listing and review)</a></li>
+<li><a href="https://masonstevenson-dev.github.io/posts/2024-07-19-FencegenProjectBreakdown">A fence generator's breakdown</a></li>
+<li><a href="https://docs.unity3d.com/Packages/com.unity.template.test-track@1.0/manual/RoadTool.html">A road tool's manual</a></li>
+<li><a href="https://docs.unrealengine.com/4.27/en-US/Resources/ContentExamples/Landscapes/1_2">Landscape spline tools</a></li>
+<li><a href="https://documentation.beamng.com/world_editor/tools/mesh_spline_tool/">A mesh spline tool</a></li>
+<li><a href="https://developer.unigine.com/forum/topic/5256-mesh-decal-road-edge-blending">Mesh decals for road edges (forum)</a></li>
+<li><a href="https://www.cryengine.com/docs/static/engines/cryengine-5/categories/23756816/pages/29450135">Blend layers</a></li>
+<li><a href="https://polycount.com/discussion/comment/2756879">Modular walls and vertex paint (forum)</a></li>
+<li><a href="https://unity.com/blog/engine-platform/procedural-stochastic-texturing-in-unity">Procedural stochastic texturing</a></li>
+<li><a href="https://gamedev.net/forums/topic/691182-3d-decals-for-roads-on-terrain/5351749">Decals for roads on terrain (forum)</a></li>
+</ol>
+</section>
+</div>
+</body>
+</html>

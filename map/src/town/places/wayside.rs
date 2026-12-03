@@ -3,7 +3,7 @@
 //! heather with nothing to steer by. What is built is said by a word of the place's name
 //! (`THINGS`): a sheepfold, a milestone, a cairn, a line of grouse butts, a roofless barn, snow
 //! poles along the road, a spring's trough, a bield (a wall for sheep to stand behind), a seat,
-//! a boundary stone, peat stacks. Each is solid, stands where its line puts it (turned to the
+//! a boundary stone, peat stacks, a passing place. Each is solid, stands where its line puts it (turned to the
 //! nearest road), and has no name on the page's map (`graph::map_json`) and none in
 //! `app::place_at`: scenery, not somewhere.
 use super::*;
@@ -43,6 +43,7 @@ const THINGS: &[Thing] = &[
     ("seat", seat),
     ("stone", stone),
     ("peat", peat),
+    ("passing", passing),
 ];
 
 fn thing(pl: &Place) -> Option<&'static Thing> {
@@ -258,6 +259,50 @@ fn peat(g: &mut Gen, p: P, d: P) {
         }
     }
     block(g, off(p, d, -2.6, 0.0), d, v3(11.0, 0.5, 0.5), 0.12, 0.3, 0x2a221b, false);
+}
+
+/// A passing place on a single-track road: a bay worn bare beside the carriageway on the
+/// place's side, a dozen metres long and tapered at both ends, and at its back the sign of the
+/// time, a plain white diamond on a post (`docs/lanes/report.html`, "Passing places"). The bay
+/// lies on the ground as the verge does; only the post is solid.
+fn passing(g: &mut Gen, p: P, d: P) {
+    let n = roads::net();
+    let Some(h) = n.nearest(p[0], p[1], 80.0) else { return };
+    let ed = &n.edges[h.edge as usize];
+    let half = ed.class.half();
+    let side = if roads::dot(left(roads::along(&ed.pts, &ed.cum, h.s).1), d) < 0.0 { 1.0 } else { -1.0 };
+    let tex_id = if ed.class == roads::Class::Track { crate::tex::T_BANK } else { crate::tex::T_TARMAC };
+    let (tu, tv) = crate::tex::tile_m(tex_id);
+    let l = g.lift;
+    const LEN: f32 = 13.0;
+    const WIDE: f32 = 2.5;
+    let row = |k: i32| {
+        let t = k as f32 / 6.0;
+        let s = (h.s + (t - 0.5) * LEN).clamp(0.0, ed.len);
+        let (q, dir) = roads::along(&ed.pts, &ed.cum, s);
+        // (full width over the middle half, drawn in to nothing at each end)
+        let w = WIDE * (1.0 - ((t - 0.5).abs() * 4.0 - 1.0).clamp(0.0, 1.0)).max(0.05);
+        [half - 0.3, half + w].map(|o| {
+            let c = add(q, mul(left(dir), side * o));
+            v3(c[0], ground_y(c[0], c[1]) + 0.035 - l, c[1])
+        })
+    };
+    for k in 0..6 {
+        let (a, b) = (row(k), row(k + 1));
+        let q = [a[0], b[0], b[1], a[1]];
+        let uv = q.map(|v| (v.x / tu, v.z / tv));
+        let geo = g.p.tex(tex_id);
+        if (q[1] - q[0]).cross(&(q[2] - q[0])).y >= 0.0 { geo.quad(q, uv) } else { geo.quad([q[3], q[2], q[1], q[0]], [uv[3], uv[2], uv[1], uv[0]]) }
+    }
+    // the sign, at the place's point, its face to the road
+    on_ground(g, p[0], p[1], |g| {
+        let turn = UnitQuaternion::from_axis_angle(&Vector3::y_axis(), d[0].atan2(d[1]));
+        g.p.col(0x8d9094).cuboid_m(&(tr(p[0], 0.85, p[1]) * turn.to_homogeneous()), v3(0.07, 1.7, 0.07), (1.0, 1.0, 1.0));
+        let plate = turn * UnitQuaternion::from_axis_angle(&Vector3::z_axis(), std::f32::consts::FRAC_PI_4);
+        let c = add(p, mul(d, 0.05));
+        g.p.col(0xe9e8e2).cuboid_m(&(tr(c[0], 1.72, c[1]) * plate.to_homogeneous()), v3(0.46, 0.46, 0.02), (1.0, 1.0, 1.0));
+        g.c.colliders.push(Collider { min_x: p[0] - 0.06, max_x: p[0] + 0.06, min_z: p[1] - 0.06, max_z: p[1] + 0.06, h: 1.95, los: false });
+    });
 }
 
 #[cfg(test)]

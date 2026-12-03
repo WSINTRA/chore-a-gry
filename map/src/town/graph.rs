@@ -102,6 +102,14 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
     for e in n.edges_in(x0 - 14.0, z0 - 14.0, x0 + CELL + 14.0, z0 + CELL + 14.0) {
         edge_surface(&mut g, n, gr, e, x0, z0);
     }
+    // what stands along the country lanes: walls, hedge banks, gateways (`graph/roadside.rs`)
+    layers::mark(&g, Layer::Country);
+    for e in n.edges_in(x0 - 14.0, z0 - 14.0, x0 + CELL + 14.0, z0 + CELL + 14.0) {
+        roadside::roadside(&mut g, n, e, x0, z0);
+        roadside::wear(&mut g, n, gr, e, x0, z0);
+        roadside::verge_plants(&mut g, n, gr, e, x0, z0);
+    }
+    layers::mark(&g, Layer::Ground);
     for ni in n.nodes_in(x0, z0, x0 + CELL, z0 + CELL) {
         if inside(x0, z0, [n.nodes[ni as usize].x, n.nodes[ni as usize].z]) {
             node_surface(&mut g, n, gr, ni);
@@ -523,3 +531,6 @@ mod wheels;
 mod lxing;
 // the speed humps as they are drawn (`roads::humps`)
 mod humps;
+// what stands along the country lanes: walls, hedge banks, gateways
+mod roadside;
+pub(super) use roadside::roadside_far;

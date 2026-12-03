@@ -64,25 +64,25 @@ pub(crate) fn swatch_uv(s: u8) -> (f32, f32) {
 }
 
 /// What is painted: the image, where the current cell is, and whether it wraps across (a body).
-struct Paint {
-    im: Img,
-    ox: f32,
-    oy: f32,
-    wrap: bool,
+pub(super) struct Paint {
+    pub(super) im: Img,
+    pub(super) ox: f32,
+    pub(super) oy: f32,
+    pub(super) wrap: bool,
 }
 
 /// A little stream of numbers for laying out a cell (the same every time).
-fn rnd(i: u32, salt: u32) -> f32 {
+pub(super) fn rnd(i: u32, salt: u32) -> f32 {
     h2(i as i32, salt as i32, 983)
 }
 
 impl Paint {
-    fn at(&mut self, c: (u8, u8), wrap: bool) {
+    pub(super) fn at(&mut self, c: (u8, u8), wrap: bool) {
         self.ox = c.0 as f32 * CELL;
         self.oy = c.1 as f32 * CELL;
         self.wrap = wrap;
     }
-    fn index(&self, x: i32, y: i32) -> Option<usize> {
+    pub(super) fn index(&self, x: i32, y: i32) -> Option<usize> {
         let n = CELL as i32;
         let x = if self.wrap { x.rem_euclid(n) } else { x };
         if !(0..n).contains(&x) || !(0..n).contains(&y) {
@@ -91,7 +91,7 @@ impl Paint {
         Some((self.oy as usize + y as usize) * SIZE + self.ox as usize + x as usize)
     }
     /// Sets a texel of the current cell (cell pixel coordinates).
-    fn put(&mut self, x: i32, y: i32, c: C3, h: f32) {
+    pub(super) fn put(&mut self, x: i32, y: i32, c: C3, h: f32) {
         if let Some(i) = self.index(x, y) {
             self.im.c[i] = c;
             self.im.hg[i] = h;
@@ -99,7 +99,7 @@ impl Paint {
         }
     }
     /// Clears the current cell to `c` (cut away, or solid when `solid`), at height `h`.
-    fn clear(&mut self, c: u32, h: f32, solid: bool) {
+    pub(super) fn clear(&mut self, c: u32, h: f32, solid: bool) {
         for y in 0..CELL as i32 {
             for x in 0..CELL as i32 {
                 let i = self.index(x, y).unwrap();
@@ -114,7 +114,7 @@ impl Paint {
     /// (`depth` deep, 0..1); `teeth` serrates it. Shaded paler along the midrib, darker to the
     /// edge, by `shade` overall, its height `lift` over what is under it.
     #[allow(clippy::too_many_arguments)]
-    fn leaf(&mut self, base: (f32, f32), tip: (f32, f32), w: f32, col: u32, round: f32, lobes: f32, depth: f32, teeth: f32, shade: f32, lift: f32, seed: u32) {
+    pub(super) fn leaf(&mut self, base: (f32, f32), tip: (f32, f32), w: f32, col: u32, round: f32, lobes: f32, depth: f32, teeth: f32, shade: f32, lift: f32, seed: u32) {
         let (dx, dy) = (tip.0 - base.0, tip.1 - base.1);
         let len = dx.hypot(dy).max(1.0);
         let (ax, ay) = (dx / len, dy / len);
@@ -149,7 +149,7 @@ impl Paint {
     }
     /// A stem or a strap: a thick line from `a` to `b`, tapering from `w0` to `w1`.
     #[allow(clippy::too_many_arguments)]
-    fn stalk(&mut self, a: (f32, f32), b: (f32, f32), w0: f32, w1: f32, col: u32, lift: f32, seed: u32) {
+    pub(super) fn stalk(&mut self, a: (f32, f32), b: (f32, f32), w0: f32, w1: f32, col: u32, lift: f32, seed: u32) {
         let (dx, dy) = (b.0 - a.0, b.1 - a.1);
         let len = dx.hypot(dy).max(0.5);
         let col = hx(col);
@@ -170,7 +170,7 @@ impl Paint {
     }
     /// A curved stem through three points (a quadratic: `a`, bent towards `m`, to `b`).
     #[allow(clippy::too_many_arguments)]
-    fn strap(&mut self, a: (f32, f32), m: (f32, f32), b: (f32, f32), w0: f32, w1: f32, col: u32, lift: f32, seed: u32) {
+    pub(super) fn strap(&mut self, a: (f32, f32), m: (f32, f32), b: (f32, f32), w0: f32, w1: f32, col: u32, lift: f32, seed: u32) {
         const N: usize = 8;
         let q = |t: f32| {
             let s = 1.0 - t;
@@ -181,7 +181,7 @@ impl Paint {
             self.stalk(q(t0), q(t1), w0 + (w1 - w0) * t0, w0 + (w1 - w0) * t1, col, lift, seed);
         }
     }
-    fn blob(&mut self, c: (f32, f32), r: f32, col: u32, lift: f32, seed: u32) {
+    pub(super) fn blob(&mut self, c: (f32, f32), r: f32, col: u32, lift: f32, seed: u32) {
         let col = hx(col);
         for y in (c.1 - r - 1.0) as i32..=(c.1 + r + 1.0) as i32 {
             for x in (c.0 - r - 1.0) as i32..=(c.0 + r + 1.0) as i32 {
@@ -196,7 +196,7 @@ impl Paint {
         }
     }
     /// A five-petalled flower (a dog rose, a bramble's), `r` across, its middle yellow.
-    fn flower(&mut self, c: (f32, f32), r: f32, col: u32, lift: f32, seed: u32) {
+    pub(super) fn flower(&mut self, c: (f32, f32), r: f32, col: u32, lift: f32, seed: u32) {
         let col = hx(col);
         let turn = rnd(seed, 3) * TAU;
         for y in (c.1 - r - 1.0) as i32..=(c.1 + r + 1.0) as i32 {
@@ -215,7 +215,7 @@ impl Paint {
     }
     /// A flat head of tiny flowers (elder, cow parsley), `r` across: a dome of cream dots on
     /// thin rays from the stalk below.
-    fn umbel(&mut self, c: (f32, f32), r: f32, col: u32, ray: u32, lift: f32, seed: u32) {
+    pub(super) fn umbel(&mut self, c: (f32, f32), r: f32, col: u32, ray: u32, lift: f32, seed: u32) {
         for k in 0..9 {
             let a = -PI * 0.92 + PI * 0.84 * k as f32 / 8.0;
             let tip = (c.0 + a.cos() * r, c.1 + a.sin() * r * 0.45);

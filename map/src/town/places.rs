@@ -34,6 +34,7 @@ mod football;
 mod gasworks;
 mod gate;
 mod green;
+mod grid;
 mod harbour;
 mod hide;
 mod horses;
@@ -122,6 +123,7 @@ pub(in crate::town) const KINDS: &[&PlaceKind] = &[
     &newbuild::KIND,
     &spire::KIND,
     &wayside::KIND,
+    &grid::KIND,
 ];
 
 /// A frame at a point of another frame, facing the same way.
