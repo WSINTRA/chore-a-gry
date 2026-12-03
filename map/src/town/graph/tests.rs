@@ -510,7 +510,7 @@ const GOLDEN: &[(&str, &str, u64)] = &[
     ("howe top", "far",
         0x5441a958f1a17445),
     ("blea rigg mine", "ground",
-        0x0534458670e7f932),
+        0xd94528508687e9df),
     ("blea rigg mine", "carriageway",
         0xdca7ca5d39243938),
     ("blea rigg mine", "pavements",

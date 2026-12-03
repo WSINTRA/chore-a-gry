@@ -1,0 +1,471 @@
+# The ride to the camp (harness/tasks/moor-ride.md): the trap driven from the town's edge up Viaduct Road and Raven Howe Road to the gate below the mast, down Raven Gill Lane to the camp and back again, put on its lane every 50 m and trotted on from there (on the lane `car_kmh` says nothing stopped it; on the roads their own traffic is about, and a car behind may nudge it, so it is not held to that there: the test `moor_ride_tests` drives the whole way steered, on empty roads, and holds it to no knock and no step), a shot every 100 m; then the lane at first light, as scene 12 drives it
+hud off
+time 13
+tp -1310 -548 1.57
+wait 3
+spawn trap 2
+mount
+until on_trap == true 4
+cartp -1322.6 -596.9 -3.142
+key w down
+wait 5.5
+key w up
+cartp -1322.6 -646.9 -3.142
+key w down
+orbit 180 9 3.0 1.4
+wait 4
+shot out-1602m-viaduct-road
+wait 1.2
+key w up
+cartp -1322.6 -695.5 -3.142
+key w down
+wait 5.5
+key w up
+cartp -1322.6 -745.5 -3.142
+key w down
+orbit 75 10 2.4 1.2
+wait 4
+shot out-1700m-viaduct-road
+wait 1.2
+key w up
+cartp -1322.6 -795.4 -3.142
+key w down
+wait 5.5
+key w up
+cartp -1322.6 -845.4 -3.142
+key w down
+orbit 180 9 3.0 1.4
+wait 4
+shot out-1800m-viaduct-road
+wait 1.2
+key w up
+cartp -1322.6 -895.5 -3.145
+key w down
+wait 5.5
+key w up
+cartp -1322.2 -945.5 -3.147
+key w down
+orbit 75 10 2.4 1.2
+wait 4
+shot out-1900m-viaduct-road
+wait 1.2
+key w up
+cartp -1323.8 -995.1 -3.007
+key w down
+wait 5.5
+key w up
+cartp -1352.4 -1035.1 -2.032
+key w down
+orbit 180 9 3.0 1.4
+wait 4
+shot out-2001m-viaduct-road
+wait 1.2
+key w up
+cartp -1399.8 -1045.1 -1.616
+key w down
+wait 5.5
+key w up
+cartp -1449.7 -1045.1 -1.536
+key w down
+orbit 75 10 2.4 1.2
+wait 4
+shot out-2100m-viaduct-road
+wait 1.2
+key w up
+cartp -1499.5 -1042.4 -1.514
+key w down
+wait 5.5
+key w up
+cartp -1549.5 -1040.3 -1.536
+key w down
+orbit 180 9 3.0 1.4
+wait 4
+shot out-2200m-viaduct-road
+wait 1.2
+key w up
+cartp -1599.6 -1039.4 -1.586
+key w down
+wait 5.5
+key w up
+cartp -1649.7 -1042.5 -1.659
+key w down
+orbit 75 10 2.4 1.2
+wait 4
+shot out-2300m-viaduct-road
+wait 1.2
+key w up
+cartp -1698.5 -1050.9 -2.449
+key w down
+wait 5.5
+key w up
+cartp -1717.9 -1096.2 -2.641
+key w down
+orbit 180 9 3.0 1.4
+wait 4
+shot out-2401m-raven-howe-road
+wait 1.2
+key w up
+cartp -1744.9 -1137.9 -2.513
+key w down
+wait 5.5
+key w up
+cartp -1775.2 -1177.7 -2.485
+key w down
+orbit 75 10 2.4 1.2
+wait 4
+shot out-2500m-raven-howe-road
+wait 1.2
+key w up
+cartp -1804.9 -1217.8 -2.451
+key w down
+wait 5.5
+key w up
+expect street ~ Raven Howe Road
+# through the gateposts and down the lane to the camp
+cartp -1844.3 -1251.9 -1.749
+key w down
+orbit 180 9 3.0 1.4
+wait 4
+shot down-0m-raven-gill-lane
+wait 1.2
+expect car_kmh > 10
+key w up
+cartp -1894.0 -1262.9 -1.906
+key w down
+wait 5.5
+expect car_kmh > 10
+key w up
+cartp -1939.6 -1283.4 -2.044
+key w down
+orbit 75 10 2.4 1.2
+wait 4
+shot down-102m-raven-gill-lane
+wait 1.2
+expect car_kmh > 10
+key w up
+cartp -1983.8 -1306.7 -2.060
+key w down
+wait 5.5
+expect car_kmh > 10
+key w up
+cartp -2027.1 -1331.7 -2.116
+key w down
+orbit 180 9 3.0 1.4
+wait 4
+shot down-202m-raven-gill-lane
+wait 1.2
+expect car_kmh > 10
+key w up
+cartp -2070.9 -1355.9 -2.009
+key w down
+wait 5.5
+expect car_kmh > 10
+key w up
+cartp -2117.5 -1373.6 -1.880
+key w down
+orbit 75 10 2.4 1.2
+wait 4
+shot down-302m-raven-gill-lane
+wait 1.2
+expect car_kmh > 10
+key w up
+cartp -2165.3 -1388.3 -1.874
+key w down
+wait 5.5
+expect car_kmh > 10
+key w up
+cartp -2212.6 -1404.8 -1.939
+key w down
+orbit 180 9 3.0 1.4
+wait 4
+shot down-402m-raven-gill-lane
+wait 1.2
+expect car_kmh > 10
+key w up
+cartp -2258.9 -1423.4 -1.966
+key w down
+wait 5.5
+expect car_kmh > 10
+key w up
+cartp -2304.8 -1443.2 -1.990
+key w down
+orbit 75 10 2.4 1.2
+wait 4
+shot down-502m-raven-gill-lane
+wait 1.2
+expect car_kmh > 10
+key w up
+cartp -2350.1 -1464.4 -2.035
+key w down
+wait 5.5
+expect car_kmh > 10
+key w up
+cartp -2394.6 -1487.3 -2.045
+key w down
+orbit 180 9 3.0 1.4
+wait 4
+shot down-602m-raven-gill-lane
+wait 1.2
+expect car_kmh > 10
+key w up
+cartp -2439.4 -1509.3 -2.016
+key w down
+wait 5.5
+expect car_kmh > 10
+key w up
+cartp -2484.7 -1530.7 -2.009
+key w down
+orbit 75 10 2.4 1.2
+wait 4
+shot down-702m-raven-gill-lane
+wait 1.2
+expect car_kmh > 10
+key w up
+wait 2
+expect on_trap == true
+expect place ~ The Camp
+# and back: up the lane, down Raven Howe Road, and over Hagg Beck
+cartp -2530.0 -1552.0 1.130
+key w down
+orbit 180 9 3.0 1.4
+wait 4
+shot up-0m-raven-gill-lane
+wait 1.2
+expect car_kmh > 10
+key w up
+cartp -2483.8 -1530.3 1.132
+key w down
+wait 5.5
+expect car_kmh > 10
+key w up
+cartp -2440.4 -1509.8 1.126
+key w down
+orbit 75 10 2.4 1.2
+wait 4
+shot up-100m-raven-gill-lane
+wait 1.2
+expect car_kmh > 10
+key w up
+cartp -2395.5 -1487.7 1.097
+key w down
+wait 5.5
+expect car_kmh > 10
+key w up
+cartp -2351.0 -1464.9 1.107
+key w down
+orbit 180 9 3.0 1.4
+wait 4
+shot up-200m-raven-gill-lane
+wait 1.2
+expect car_kmh > 10
+key w up
+cartp -2305.8 -1443.6 1.152
+key w down
+wait 5.5
+expect car_kmh > 10
+key w up
+cartp -2259.9 -1423.8 1.175
+key w down
+orbit 75 10 2.4 1.2
+wait 4
+shot up-300m-raven-gill-lane
+wait 1.2
+expect car_kmh > 10
+key w up
+cartp -2213.5 -1405.1 1.203
+key w down
+wait 5.5
+expect car_kmh > 10
+key w up
+cartp -2166.4 -1388.6 1.268
+key w down
+orbit 180 9 3.0 1.4
+wait 4
+shot up-400m-raven-gill-lane
+wait 1.2
+expect car_kmh > 10
+key w up
+cartp -2116.6 -1373.3 1.259
+key w down
+wait 5.5
+expect car_kmh > 10
+key w up
+cartp -2071.8 -1356.3 1.133
+key w down
+orbit 75 10 2.4 1.2
+wait 4
+shot up-500m-raven-gill-lane
+wait 1.2
+expect car_kmh > 10
+key w up
+cartp -2026.3 -1331.2 1.025
+key w down
+wait 5.5
+expect car_kmh > 10
+key w up
+cartp -1982.9 -1306.3 1.082
+key w down
+orbit 180 9 3.0 1.4
+wait 4
+shot up-602m-raven-gill-lane
+wait 1.2
+expect car_kmh > 10
+key w up
+cartp -1938.8 -1282.9 1.100
+key w down
+wait 5.5
+expect car_kmh > 10
+key w up
+cartp -1893.1 -1262.6 1.245
+key w down
+orbit 75 10 2.4 1.2
+wait 4
+shot up-702m-raven-gill-lane
+wait 1.2
+expect car_kmh > 10
+key w up
+cartp -1827.7 -1244.5 0.815
+key w down
+orbit 180 9 3.0 1.4
+wait 4
+shot home-0m-raven-howe-road
+wait 1.2
+key w up
+cartp -1794.2 -1208.5 0.622
+key w down
+wait 5.5
+key w up
+cartp -1764.5 -1168.4 0.659
+key w down
+orbit 75 10 2.4 1.2
+wait 4
+shot home-100m-raven-howe-road
+wait 1.2
+key w up
+cartp -1734.6 -1128.2 0.603
+key w down
+wait 5.5
+key w up
+cartp -1709.2 -1084.9 0.429
+key w down
+orbit 180 9 3.0 1.4
+wait 4
+shot home-201m-raven-howe-road
+wait 1.2
+key w up
+cartp -1680.3 -1050.4 1.480
+key w down
+wait 5.5
+key w up
+cartp -1630.6 -1046.1 1.495
+key w down
+orbit 75 10 2.4 1.2
+wait 4
+shot home-301m-viaduct-road
+wait 1.2
+key w up
+cartp -1580.9 -1044.6 1.586
+key w down
+wait 5.5
+key w up
+cartp -1531.0 -1046.2 1.609
+key w down
+orbit 180 9 3.0 1.4
+wait 4
+shot home-401m-viaduct-road
+wait 1.2
+key w up
+expect on_trap == true
+expect heat == 0
+expect car_hp > 40
+# first light: the lane as scene 12 drives it at 05:00; the lane and the trap are seen
+time 5
+cartp -1844.3 -1251.9 -1.749
+key w down
+orbit 75 10 2.4 1.2
+wait 4
+shot dawn-0m-raven-gill-lane
+wait 1.2
+expect car_kmh > 10
+key w up
+cartp -1894.0 -1262.9 -1.906
+key w down
+wait 5.5
+expect car_kmh > 10
+key w up
+cartp -1939.6 -1283.4 -2.044
+key w down
+wait 5.5
+expect car_kmh > 10
+key w up
+cartp -1983.8 -1306.7 -2.060
+key w down
+wait 5.5
+expect car_kmh > 10
+key w up
+cartp -2027.1 -1331.7 -2.116
+key w down
+orbit 180 9 3.0 1.4
+wait 4
+shot dawn-202m-raven-gill-lane
+wait 1.2
+expect car_kmh > 10
+key w up
+cartp -2070.9 -1355.9 -2.009
+key w down
+wait 5.5
+expect car_kmh > 10
+key w up
+cartp -2117.5 -1373.6 -1.880
+key w down
+wait 5.5
+expect car_kmh > 10
+key w up
+cartp -2165.3 -1388.3 -1.874
+key w down
+wait 5.5
+expect car_kmh > 10
+key w up
+cartp -2212.6 -1404.8 -1.939
+key w down
+orbit 75 10 2.4 1.2
+wait 4
+shot dawn-402m-raven-gill-lane
+wait 1.2
+expect car_kmh > 10
+key w up
+cartp -2258.9 -1423.4 -1.966
+key w down
+wait 5.5
+expect car_kmh > 10
+key w up
+cartp -2304.8 -1443.2 -1.990
+key w down
+wait 5.5
+expect car_kmh > 10
+key w up
+cartp -2350.1 -1464.4 -2.035
+key w down
+wait 5.5
+expect car_kmh > 10
+key w up
+cartp -2394.6 -1487.3 -2.045
+key w down
+orbit 180 9 3.0 1.4
+wait 4
+shot dawn-602m-raven-gill-lane
+wait 1.2
+expect car_kmh > 10
+key w up
+cartp -2439.4 -1509.3 -2.016
+key w down
+wait 5.5
+expect car_kmh > 10
+key w up
+cartp -2484.7 -1530.7 -2.009
+key w down
+wait 5.5
+expect car_kmh > 10
+key w up
+expect on_trap == true
+state end

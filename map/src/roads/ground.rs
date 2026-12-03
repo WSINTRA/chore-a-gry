@@ -1022,7 +1022,11 @@ impl Ground {
                     };
                     // the level reaches over the bank's top, so that the ground (drawn on a
                     // four-metre lattice) meets it wherever it does
-                    level = l.filter(|_| d < edge + BANK_TOP * 2.0);
+                    // (and no further: past the bank's top the land may fall away under the
+                    // level, and a square of the lattice with a corner out there was drawn as
+                    // water standing in the air beside the beck: Hagg Beck's, in sheets down
+                    // the hill above Raven Howe Road, P73)
+                    level = l.filter(|_| d < edge + BANK_TOP);
                     floor = l.map(|l| {
                         let (bedl, top) = (l - beck_depth(w.width), l + BANK_OVER);
                         if d < edge {
@@ -1130,12 +1134,25 @@ impl Ground {
             }
         });
         let (mut wmax, mut sum, mut wsum) = (0.0f32, 0.0f32, 0.0f32);
+        // (the same for the roads that cross a beck on a small bridge here: `cut_to`, below)
+        let (mut bmax, mut bsum, mut bwsum) = (0.0f32, 0.0f32, 0.0f32);
         // how far outside the nearest road's own corridor (carriageway and pavements) the point is
         let mut out = f32::MAX;
         for &(e, d, s) in &found[..nf] {
             // (a bridge's deck: the ground goes on under it, the road or railway below between
             // the abutments and the beck's channel under a small bridge)
-            if self.under_deck(e, s, like) || self.over_beck(e, s) {
+            if self.under_deck(e, s, like) {
+                continue;
+            }
+            if self.over_beck(e, s) {
+                let c = net.edges[e as usize].class;
+                let w = 1.0 - smooth01((d - c.corridor() - FLAT) / SHOULDER);
+                if w > 0.0 {
+                    let w3 = w * w * w / (0.5 + d).powi(3);
+                    bmax = bmax.max(w);
+                    bsum += w3 * self.profile(net, e, s);
+                    bwsum += w3;
+                }
                 continue;
             }
             let c = net.edges[e as usize].class;
@@ -1166,14 +1183,27 @@ impl Ground {
                 }
             }
         });
+        // A small bridge's road fills nothing (the channel runs on under it), but where the
+        // land beside the channel stands over the road it is cut down to it, as any road's
+        // cutting is: Viaduct Road crosses Hagg Beck on the skew along a hillside, and the hill
+        // on its uphill side, left ungraded for the length of the span, stood half a metre over
+        // the pavement and the near lane (M19).
+        let cut_to = |y: f32| if bwsum > 0.0 { y.min(y + (bsum / bwsum - y) * bmax) } else { y };
         if wsum <= 0.0 {
-            return land;
+            return cut_to(land);
         }
         let graded = land + (sum / wsum - land) * wmax;
         // a beck's channel is not filled by the grading of a road beside it: outside the road's
         // own corridor it is cut again (a road over a beck goes over it on a small bridge,
         // `BeckSpan`, and does not grade it at all)
-        if cut > 0.0 && land < graded { graded + (land - graded) * smooth01((out - 0.5) / 2.0) } else { graded }
+        let y = cut_to(if cut > 0.0 && land < graded { graded + (land - graded) * smooth01((out - 0.5) / 2.0) } else { graded });
+        // nor is its bank cut away by a road that runs beside it lower than its water (Raven
+        // Howe Road climbs under Hagg Beck's ledge: the beck's water stood in sheets over the
+        // road's cutting, P73): outside the road's own corridor the bank stands again
+        match floor {
+            Some(f) if y < f && out < f32::MAX => y + (f - y) * smooth01((out - 0.5) / 2.0),
+            _ => y,
+        }
     }
 
     /// The ground at a point: graded to the roads (`graded_as`), and then let down wherever the
@@ -1831,7 +1861,12 @@ pub fn water_level(x: f32, z: f32) -> Option<(f32, Body)> {
     if n.layout.area_at([x, z]).is_some_and(|a| n.layout.areas[a].kind == "basin") {
         return Some((SEA_Y, Body::Harbour));
     }
-    ground().beck(n, x, z).1.map(|l| (l, Body::Beck))
+    // (no beck's water on a road beside it that is lower than it, nor on the foot of the bank
+    // between them, `graded_as`: only where the road goes over the beck)
+    let g = ground();
+    let l = g.beck(n, x, z).1?;
+    let on_road = n.nearest(x, z, 24.0).is_some_and(|h| h.d < n.edges[h.edge as usize].class.corridor() + 2.5 && !g.over_beck(h.edge, h.s) && !g.on_span(h.edge, h.s) && g.profile(n, h.edge, h.s) < l + 0.5);
+    (!on_road).then_some((l, Body::Beck))
 }
 
 /// How a beck runs at a point of its channel (see `Ground::flow`).

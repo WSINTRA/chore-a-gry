@@ -90,7 +90,11 @@ pub(super) fn ground_cover(n: &Net, gr: &ground::Ground, p: P) -> usize {
                 let beyond = h.d - c.corridor();
                 // how far the road stands above the land it crosses here
                 let lifted = gr.profile(n, h.edge, h.s) - ground::base(p[0], p[1]);
-                let reach = if lifted > 1.2 { 13.0 + lifted * 1.2 } else { 2.6 };
+                // (not on the open moor, where a road along a hillside stands that far over
+                // the land on its downhill side for a mile, and the heather comes up to the
+                // verge: Raven Howe Road ran between stripes of lawn and moor as the land
+                // rolled past the 1.2 m; a real embankment there is `raised`, above)
+                let reach = if lifted > 1.2 && t != T_MOOR { 13.0 + lifted * 1.2 } else { 2.6 };
                 if beyond < reach { T_GRASS } else { t }
             }
             None => t,
