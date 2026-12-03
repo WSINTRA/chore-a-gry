@@ -5,8 +5,6 @@
 # through `sim::Mine`; the harness and the tests by `sim::Rig`.
 animals.rs 1
 render/vardergfx.rs 1
-scramblers.rs 1
 app/photo.rs 7
 render/animq.rs 8
-farmyard.rs 24
 fight.rs 177

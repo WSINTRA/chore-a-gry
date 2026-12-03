@@ -152,7 +152,7 @@ fn he_gets_on_the_tractor_and_the_quad_with_the_use_key() {
         let open = crate::roads::named::find("The Green").expect("no Green");
         s.stand(open.cx, open.cz, 0.0);
         s.cars.clear();
-        let id = put(&mut s, &FarmKitSpot { kit: kit_of(kind), x: open.cx, z: open.cz, h: 0.0, color: 1, cab: false, load: false, stock: false });
+        let id = put(&mut s, &FarmKitSpot { kit: kit_of(kind), x: open.cx, z: open.cz, h: 0.0, color: 1, cab: false, load: false, stock: false }).id();
         let i = s.car_index(id).unwrap();
         s.seat_player(i);
         let mut best = 0.0f32;
@@ -188,11 +188,11 @@ fn a_tractor_picks_up_a_trailer_tows_it_and_drops_it() {
     s.humans.clear();
     let mut f = Farmyard::default();
     let spot = |kit: FarmKit, z: f32| FarmKitSpot { kit, x: open.cx, z: open.cz + z, h: 0.0, color: 1, cab: false, load: true, stock: false };
-    let t = put(&mut s, &spot(FarmKit::Tractor, 0.0));
+    let t = put(&mut s, &spot(FarmKit::Tractor, 0.0)).id();
     // the trailer in line behind it, its ring 1.2 m short of the pin
     let (ring, _) = trailer::ring_axle();
     let pin = trailer::pin(CarKind::Tractor).unwrap();
-    let r = put(&mut s, &spot(FarmKit::Trailer, pin - 1.2 - ring));
+    let r = put(&mut s, &spot(FarmKit::Trailer, pin - 1.2 - ring)).id();
     let ti = s.car_index(t).unwrap();
     s.seat_player(ti);
     run(&mut s, &mut f, &Input::default(), 0.5, 12.0);
@@ -256,8 +256,8 @@ fn on_the_front(load: Option<bool>) -> (Sim, Farmyard, u32, Option<u32>) {
     s.humans.clear();
     let mut f = Farmyard::default();
     let spot = |kit: FarmKit, back: f32, load: bool| FarmKitSpot { kit, x: p[0] - hd.sin() * back, z: p[1] - hd.cos() * back, h: hd, color: 1, cab: false, load, stock: false };
-    let t = put(&mut s, &spot(FarmKit::Tractor, 0.0, false));
-    let r = load.map(|l| put(&mut s, &spot(FarmKit::Trailer, trailer::ring_axle().0 - trailer::pin(CarKind::Tractor).unwrap(), l)));
+    let t = put(&mut s, &spot(FarmKit::Tractor, 0.0, false)).id();
+    let r = load.map(|l| put(&mut s, &spot(FarmKit::Trailer, trailer::ring_axle().0 - trailer::pin(CarKind::Tractor).unwrap(), l)).id());
     let ti = s.car_index(t).unwrap();
     s.seat_player(ti);
     if let Some(r) = r {

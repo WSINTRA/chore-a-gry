@@ -792,8 +792,8 @@ impl Scram {
             // `moto off`: the nearest lad on a bike is knocked off it (as if hit)
             "off" => {
                 let (px, pz) = (s.him().x, s.him().z);
-                let cars = s.cars();
-                if let Some(i) = (0..cars.len()).filter(|i| cars[*i].is_moto() && cars[*i].rider.is_some()).min_by(|a, b| (cars[*a].x - px).hypot(cars[*a].z - pz).total_cmp(&(cars[*b].x - px).hypot(cars[*b].z - pz))) {
+                let all = s.cars();
+                if let Some(i) = (0..all.len()).filter(|i| all[*i].is_moto() && all[*i].rider.is_some()).min_by(|a, b| (all[*a].x - px).hypot(all[*a].z - pz).total_cmp(&(all[*b].x - px).hypot(all[*b].z - pz))) {
                     self.rider_off(s, i, true, true);
                 }
             }

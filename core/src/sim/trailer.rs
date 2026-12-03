@@ -5,6 +5,8 @@
 //! drawbar), it follows the tractor's pin on its own axle: `follow` is the whole of the towing,
 //! a pivot at the pin and wheels that do not slide sideways, bent no further than `MAX_BEND`
 //! (past that it is dragged round: backing it is as awkward as backing a trailer is).
+//! A tow from step to step is `Sim::hitch`, `Sim::tow` and `Sim::unhitch`: the two vehicles' own
+//! mechanics, for whoever says what is towing what.
 use super::*;
 
 /// Its optional parts (`Car::trim`): two round bales on the deck, a slatted stock box on it
@@ -79,6 +81,99 @@ pub fn follow(pin: (f32, f32), tow_h: f32, at: (f32, f32), h: f32) -> ((f32, f32
     let bend = wrap_angle(want - tow_h).clamp(-MAX_BEND, MAX_BEND);
     let nh = tow_h + bend;
     ((pin.0 - ring * nh.sin(), pin.1 - ring * nh.cos()), nh)
+}
+
+/// A trailer on a tractor: their numbers, and where the trailer was last put (the middle of its
+/// bed and its heading). It follows the pin from there, not from where a step of the
+/// simulation has carried it since (a vehicle with nobody in it, moved bodily with the tractor).
+/// And the tractor as the last step left it: where it stood and how it was turned (it is put
+/// back there when a wall stops the trailer), and its speed ahead (what it gains or loses of
+/// that in a step is shared with the trailer's weight). Whoever says what is towing what
+/// (`farmyard.rs`) keeps it from step to step.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) struct Tow {
+    pub(crate) tractor: u32,
+    pub(crate) trailer: u32,
+    pub(crate) at: (f32, f32),
+    pub(crate) h: f32,
+    pub(crate) from: (f32, f32, f32),
+    pub(crate) vf: f32,
+}
+
+/// How a step of a tow came out (`Sim::tow`).
+pub(crate) enum Towed {
+    /// The tractor or the trailer has gone from the town.
+    Gone,
+    /// One of them is wrecked, or the tractor has no pin: it cannot go on.
+    Over,
+    /// Still on: the tow as this step leaves it.
+    On(Tow),
+}
+
+impl Sim {
+    /// Trailer `r` goes on tractor `t` (their numbers) where they stand, its leg up: the tow
+    /// as it begins, if both are about.
+    pub(crate) fn hitch(&mut self, t: u32, r: u32) -> Option<Tow> {
+        let (from, vf) = self.car(t).map(|c| ((c.x, c.z, c.h), c.fwd()))?;
+        let c = self.car_mut(r)?;
+        c.trim |= HITCHED;
+        c.pristine = false;
+        Some(Tow { tractor: t, trailer: r, at: (c.x, c.z), h: c.h, from, vf })
+    }
+
+    /// A trailer is off whatever towed it, stood where it is with its leg down, if about.
+    pub(crate) fn unhitch(&mut self, r: u32) {
+        if let Some(c) = self.car_mut(r) {
+            c.trim &= !HITCHED;
+            c.vx = 0.0;
+            c.vz = 0.0;
+        }
+    }
+
+    /// One step of a tow, after the vehicles have moved: the trailer put on the tractor's pin
+    /// (`follow`) and carried at its pace, the tractor feeling its weight; or, with a wall in
+    /// the trailer's way that it was clear of, both stopped where the last step left them (a
+    /// crash is heard). `weightless`: it weighs nothing and nothing stops it (the harness's, to
+    /// compare).
+    pub(crate) fn tow(&mut self, w: Tow, weightless: bool, dt: f32) -> Towed {
+        let (Some(ti), Some(ri)) = (self.car_index(w.tractor), self.car_index(w.trailer)) else { return Towed::Gone };
+        if self.cars[ti].wreck || self.cars[ri].wreck {
+            return Towed::Over;
+        }
+        let Some(pin) = pin_at(&self.cars[ti]) else { return Towed::Over };
+        let (at, h) = follow(pin, self.cars[ti].h, w.at, w.h);
+        if !weightless && fouls(&self.world, at, h) && !fouls(&self.world, w.at, w.h) {
+            // a wall in the trailer's way (and it was clear of it): it stops where it was,
+            // and the tractor with it, put back where the last step left it
+            let tc = &mut self.cars[ti];
+            let hit = tc.speed();
+            (tc.x, tc.z, tc.h) = w.from;
+            (tc.vx, tc.vz, tc.yaw_rate) = (0.0, 0.0, 0.0);
+            let rc = &mut self.cars[ri];
+            (rc.x, rc.z, rc.h) = (w.at.0, w.at.1, w.h);
+            (rc.vx, rc.vz) = (0.0, 0.0);
+            if hit > 1.5 {
+                self.show(Fx::Sound { name: "crash", vol: (hit / 12.0).min(1.0) });
+            }
+            Towed::On(Tow { vf: 0.0, ..w })
+        } else {
+            // the tractor feels its weight: what it has gained or lost of its speed ahead
+            // this step is shared with the trailer (its pace flat out is its own)
+            let tc = &mut self.cars[ti];
+            let (sh, ch) = (tc.h.sin(), tc.h.cos());
+            let now = tc.fwd();
+            let vf = w.vf + (now - w.vf) / (1.0 + if weightless { 0.0 } else { weight(self.cars[ri].trim) });
+            let tc = &mut self.cars[ti];
+            tc.vx += (vf - now) * sh;
+            tc.vz += (vf - now) * ch;
+            let (tv, from) = ((tc.vx, tc.vz), (tc.x, tc.z, tc.h));
+            let rc = &mut self.cars[ri];
+            (rc.x, rc.z, rc.h) = (at.0, at.1, h);
+            (rc.vx, rc.vz) = tv;
+            rc.odo += tv.0 * h.sin() * dt + tv.1 * h.cos() * dt;
+            Towed::On(Tow { at, h, from, vf, ..w })
+        }
+    }
 }
 
 #[cfg(test)]
