@@ -555,8 +555,8 @@ parallel with the other ∥ tasks of its batch (separate files).
     `render/{cars,people,traps}.rs`, `sim.rs`.
   - Done when: those 34 hook comments fall to 10 or fewer; told goldens are unchanged; `ride`, `moto`, `mount`, `job-*` and `gang` scenarios pass.
   - Size M. Risk medium. Do before the next vehicle-like feature.
-- [ ] **M26 Feature state outside `Sim`, then the knot (author's decision).** **(a) done
-  2026-12-02; (b) open, the author's decision.** (a), measured on `ffae0af0` before → after
+- [x] **M26 Feature state outside `Sim`, then the knot (author's decision).** **(a) done
+  2026-12-02; (b) done 2026-12-02 (below (a)).** (a), measured on `ffae0af0` before → after
   (`run_all.sh`; main had moved since this review, so 30 was the start, not 24):
   - the check: `tools/maint/knot.py`, run by `run_all.sh` after `modgraph.py`. The modules of
     the large cycle are named in `tools/maint/knot.txt`; a module not on the list in the cycle
@@ -608,7 +608,118 @@ parallel with the other ∥ tasks of its batch (separate files).
     streaming and the police's timer.) `ride`, `driven` and `scramblers` stay in the cycle
     whatever they keep while they are in `STEPS`, read by `sim` through `feature.rs`: the
     same cut as the finding above.
-  The entry as it was written (its (b) stands):
+  **(b) done 2026-12-02**, measured on `296af02d` before → after (`run_all.sh`; a scratch
+  count of calls beside it). The story no longer writes the simulation: it asks, by a cue.
+  - measured first, and every write classed before any code:
+
+    | what the story did to `Sim` | field writes and `&mut` calls | the cue it is now |
+    |---|---|---|
+    | told him something: a toast, a sound, flames and smoke, the use key's line, "my state moved" (`jobs.dirty`) | 36 | `Cue::Show(Fx)`, `Prompt`, `StoryMoved`; a dev jump's `Hush` |
+    | his purse and his work: cash, reputation, a job begun, called, dropped, forgotten, its marker moved | 26 | `Pay`, `Rep`, `Purse`, `Cue::Job(JobCue)` (7) |
+    | the town round a scene: the hold on the police and the shield, where the horses keep out, roads shut and a cut's set, kerbs kept free, the town's cars, people and strays cleared | 30 | `Cue::Town(TownCue)` (11) |
+    | the horses: cob and mare away, settled, led, fed | 8 | `Cue::Horse(HorseCue)` (4) |
+    | fights and Mallone's lot: a bout, a street fight, its men, the chase and its motors | 27 | `Cue::Fight(FightCue)` (10) |
+    | a driver beside him: started, ended, her face | 3 | `Cue::Driver(DriverCue)` (3) |
+    | props put down and taken up; the ground made before something is put on it; a line in passing asked for and taken (`bark_ask`) | 21 | `Cue::Prop(PropCue)` (2), `Ground`, `Bark`, `Barks` |
+    | the scene's vehicles: brought out, adopted, released, parked, driven by a timeline, doors, burnt | 32 | `NewCar` (with `CarRole`), `Cue::Car(id, CarCue)` (9) |
+    | the scene's people: brought out, put on a point, walked, posed, a face, taken back from a fight | 33 | `NewCast`, `Cue::Cast(id, CastCue)` (7) |
+    | the player staged: teleported, sat in a vehicle or beside a driver, walked by a scene or an action, turned, his face and gesture, played as one of the cast | 95 (lines: the blocks wrote him a field a line) | `Cue::Him(HimCue)` (16) |
+    | play's camera: swung round him, handed back | 4 | `CameraYaw`, `CameraBack` |
+
+    One commit a group, in that order (the camera last, after the staging), then the
+    compiler's hold (below), the rename, the `feature.rs` split, a tidy and this entry.
+  - **the cue** (`core/src/sim/cue.rs`, the simulation's own, so that it does not depend on
+    the story): `enum Cue`, 83 things that can be asked in 10 groups (14 plain and nine
+    sub-enums, `HimCue`, `CastCue`, `CarCue`, `PropCue`, `FightCue`, `DriverCue`, `TownCue`,
+    `HorseCue`, `JobCue`), in the scene's terms, not the records': "put her on this point, up
+    off the floor" (`CastCue::Put { on: Put::Up }`), not `rag`, `y`, `vy`, `kx`, `kz`. One
+    entry point, `Cued::cue(Cue) -> Reply`; a reply is the id of whom or what was brought out
+    (`Reply::Id`), whether it could be done (`Yes`: a horse to lead, a way by road for the
+    driver), or the line in passing taken (`Bark`). The story's 156 field writes (`cohesion.py`)
+    and 70 calls of 31 `&mut self` methods of `Sim` became 184 cues: things it had
+    written out more than once are asked in one place (the teleport; a prop given its id and
+    height; the kerb cleared for a vehicle; "the ground there is made", five times; Mallone's
+    motors and lads gone, twice; he goes with the vehicle he is in, four times). The story no
+    longer asks the ground for a height to stand anybody at: `footing` is used in
+    `story/director` only by its camera.
+  - **the read view, and who owns it**: `sim::Cued<'a>`, which the simulation exposes. It is
+    a `&Sim` to read (`Deref`, no `DerefMut`) and `cue` to change, so a write to a field of
+    `Sim` from `story/`, or a call of a method of it that takes `&mut self`, does not compile
+    (the tenth commit changed the type the director's 96 functions take and nothing else:
+    the nine before it had left no write). The simulation's, not the story's: a view the
+    story owned would be a trait the simulation implements, and the simulation would depend
+    on the story again; and the dev menu, the eggs or a second director can be given the same
+    thing. **It is read-only, not yet small**: the story reads 13 of `Sim`'s 61 fields at 251
+    places (`player` 122, `cam` 28, `cars` 25, `humans` 23, `jobs` 22, `world`, `boxing`,
+    `props`, `record`, `horses`, `driven`, `heat`, `closed`) and asks it 11 questions at 37
+    (`in_sight` 17, `player_car` 7, `down_fade`, `driven_car`, `closed_between_to`, ...).
+    Narrowing that to "where he is, who is where, what he is on (`Sim::mount`), what the
+    camera sees" is the next step, and the one a crate split waits on (below).
+  - **when a cue is applied, which is not what this entry's brief said**: at once, as it is
+    given, in the order given, at the director's turn in the frame (`App::frame`:
+    `Sim::step`, then `Director::update`), not queued for one point of the next step. The
+    director reads back what it has staged in the same turn (the id of whom it put out, where
+    he stands after a teleport, whether the camera can see a mark it has just cleared), and
+    the scene is posed and the snapshot written before the next step: a queue would move
+    every staging by a frame, and the goldens with it. The order is therefore exactly the old
+    order of writes, which is why nothing moved.
+  - `StoryHold` is `sim::Asked` and `Sim`'s field of it `asked` (its own commit: the type in
+    13 places, the field in 59, four task notes): what is asked of the town's answer to him
+    and stays asked (the story's three by `TownCue::Hold`, the dev menu's three), where a cue
+    is asked once.
+  - **the knot**: `feature.rs` held what every feature uses and the step lists the
+    simulation reads, and also the list of every feature and the director's type (in `Cx`).
+    The list is now the shell's (`app::features::all`, `core/src/app/features.rs`: the same
+    list and order; CLAUDE.md names it), `Cx` holds the story as the `StoryView` it already
+    offered (the story's own feature has its director back through `StoryView::any`), and
+    `prejudice.rs` finds places by `roads::named`. **The large cycle 29 → 26 of 60: `story`,
+    `radio` and `farmyard` left** (`knot.txt`, three lines out); mutual pairs 43 → 31.
+    `story` is now used by `app` and `radio` only, and uses the simulation one way.
+  - numbers (`run_all.sh`): the story's field writes into `Sim` 156 → 0 (`cohesion.py` still
+    shows 2 for `story/data.rs`: a `Scene` it calls `s`, as before) and its `&mut` calls
+    70 → 0; outside writes to `Sim` 935 → 781 with `sim/cue.rs` counted as the simulation's
+    own (it is the simulation doing what it was asked; `cohesion.py` `SIM_OWN`), 843 with
+    it counted outside; `Sim` fields 61 → 61; `Sim` methods 377 in 30 files → 378 in 31
+    (`cued`); the cycle and pairs as above; score 6.81 → 6.82 (dependencies 4.9 → 5.1; the
+    two sub-scores this moved most, mutual pairs and outside writes, are at zero already).
+  - **behaviour unchanged**: the full tests after commits 1, 4, 6, 8, 10, 12 and the last (map
+    159, core 430 passed each time, as at the start; 2, 3, 5, 7, 9 and 11 were type-checked
+    with the tests and are covered by the next run, not run one by one), with every told, tile and texture
+    golden, the director's tests, M24's rule tests and the feel tests as they were: no golden
+    file is in the diff.
+    The client built from the last commit; every `story-*` scenario (21, `story-actions`
+    among them), `days`, `days-clock`, `days-job-night`, `sleep`, `clock`, `transitions`,
+    `eggs`, `ride-along` and `smoke` pass every check (30 scenarios, 683 checks, no page
+    error, `story_errors` 0 wherever it is reported). `gang` was not run (2 of 19 fail on
+    main already).
+  - nothing is deliberately different in play. In code: a cue to somebody or something that
+    has gone is a no-op where the story's `if let Some(h) = ...find(...)` was; and a step
+    the scene gives him at no pace adds nothing to his stride where three of the old blocks
+    did not touch it.
+  - writes that are not cues, and why: the story's tests (`director/tests.rs` and the
+    `#[cfg(test)]` modules of `act.rs`, `bed.rs`, `days.rs`, `jump.rs`, `story.rs`) make the
+    `Sim` they test against, step it and set it up by hand (about 190 writes, 210 places
+    that hand it to the director with `sim.cued()`): test set-up, behind `#[cfg(test)]`. The
+    dev jump (`story jump`, `jump.rs`) needed four cues of its own that play does not use
+    (`Purse`, `Hush`, `HimCue::Mend`, `CarRole::Plain`): kept as cues, named for what they
+    are, rather than a second way in.
+  - not done: the read view narrowed (above); `bark_ask` is still a field the features set
+    directly (`ride.rs`, `scramblers.rs`, `eggs/yardman.rs`: they are `impl Sim` or hold
+    `&mut Sim`), the story's side of it is the two cues; a CLAUDE.md line for agents ("a
+    scene needs something new of the town: a new `Cue` in `sim/cue.rs`") is the author's to
+    add.
+  - **before `story` and `sim` could be two crates**: (1) the read view: `Cued` derefs to
+    `Sim`, whose fields are `pub(crate)`; across a crate line the story needs the 13 fields
+    and 11 questions above as a real interface (the records it reads, `Player`, `Car`,
+    `Human`, have `pub(crate)` fields too). (2) the cue types are `pub(crate)` and name
+    `boxing::Style`, `jobs::{JobKind, Mode}`, `gesture::Perform`, `Fx`, `Look`: public types
+    of a `chore_sim`. (3) `story` also uses `jobs`, `bus`, `gesture`, `record`, `boxing`,
+    `act`, `varder`, `face`, `look` directly (one way; they would be in `chore_sim` or
+    below it) and `feature`, `js`, `json` (the shell's side: `story::Scenes` and its
+    snapshot would stay with the shell or go behind `Feature`). (4) `radio` reads
+    `story::data` (the music list). (5) the story's tests step a real `Sim`: they go with
+    whichever crate can see both.
+  The entry as it was written:
   - Problem: the cycle grows by one module per feature (risk 1).
   - Change:
     - (a) Now: a CLAUDE.md rule plus a `modgraph` check that fails when the largest cycle
@@ -777,13 +888,13 @@ parallel with the other ∥ tasks of its batch (separate files).
 
 **Then:** M25 and M23 (one at a time: both touch feet and heights), M28 alongside. M26(a) now as a
 rule, M26(b) when decided. M31 whenever the Studio is idle.
-(M25 and M26(a) done 2026-12-02.)
+(M25, M26(a) and M26(b) done 2026-12-02.)
 
 **For the author to decide:**
 
-1. **The sim/feature/story knot (M26b):** option A, cues from the director, as recommended
-   before. Until it is decided, the knot grows by about one module per feature. M26(a) is the
-   holding rule.
+1. **The sim/feature/story knot (M26b):** decided and done 2026-12-02 (option A, cues from the
+   director): `story` is out of the knot. What is left of it is the features in `STEPS`, and
+   the story's read view of `Sim` before a crate split (M26's entry).
 2. **Should the goldens pin counts of scene nodes at all?** M21 isolates them. Dropping them
    leaves the `gfx` contract tests and the playthrough to judge scene growth.
 3. **Keep runtime texture generation beside the baked KTX2 (M32)?**
