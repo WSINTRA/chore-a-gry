@@ -11,7 +11,7 @@ use crate::footing::{self, Asker, Hint};
 use crate::boxing::{Fighter, Style};
 use crate::crowd::{Act, Spot, Stay};
 use crate::roads::P;
-use crate::sim::{Ai, CarKind, Driver, Fx, HKind, Look, Phase, Sim, Step, CAR_COLORS};
+use crate::sim::{Ai, CarKind, Driver, Event, Fx, HKind, Kept, Look, Phase, Sim, Step, CAR_COLORS};
 use crate::world::*;
 use std::f32::consts::PI;
 use std::fmt::Write as _;
@@ -970,31 +970,16 @@ impl Sim {
         }
     }
 
-    /// What a save keeps of all this: the ground he knows, his fair-fight record, the fights he
-    /// has been shown the key strip in and how long since his last fight (`fight.rs`); what
-    /// the features keep for themselves (`Systems::kept`: the run record, `rr=`); and the
-    /// secrets he has found (`clocks.rs`).
-    pub fn extra_save(&self) -> String {
-        let s = format!("gk={};bw={};bl={};pm={};bk={};bg={:.0}{}", self.gang.known, self.boxing.wins, self.boxing.losses, self.prej.mayhem, self.boxing.keys_shown, self.boxing.gap, self.kept_save());
-        // (the secrets he has found, only once he has: a game without saves as it always did)
-        if self.finds == 0 { s } else { format!("{s};fd={}", self.finds) }
-    }
+}
 
-    pub fn extra_load(&mut self, s: &str) {
-        for kv in s.split(';') {
-            let Some((k, v)) = kv.split_once('=') else { continue };
-            match k {
-                "gk" => self.gang.known = v.parse().unwrap_or(0),
-                "bw" => self.boxing.wins = v.parse().unwrap_or(0),
-                "bl" => self.boxing.losses = v.parse().unwrap_or(0),
-                "pm" => self.prej.mayhem = v.parse().unwrap_or(0),
-                "bk" => self.boxing.keys_shown = v.parse().unwrap_or(0),
-                "bg" => self.boxing.gap = v.parse().unwrap_or(0.0),
-                "fd" => self.finds = v.parse().unwrap_or(0),
-                _ => self.kept_load(k, v),
-            }
-        }
-        self.gang.dirty = true;
+/// What a save keeps of Mallone's (`app::systems::KEPT`): the ground he knows.
+pub(crate) const KEPT: Kept = Kept { key: "gk", save: |s| Some(s.gang.known.to_string()), load: |s, v| s.gang.known = v.parse().unwrap_or(0) };
+
+/// What the simulation says that is Mallone's to hear (`app::systems::HEARS`): a game
+/// loaded, and what the page is told of him is told again.
+pub(crate) fn hear(s: &mut Sim, ev: &Event) {
+    if let Event::Loaded = ev {
+        s.gang.dirty = true;
     }
 }
 

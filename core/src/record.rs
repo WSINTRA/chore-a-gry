@@ -12,7 +12,7 @@
 //! jobs done) and copied from the story's flags (the fight on The Green, the fair, Mallone's
 //! van, the viaduct). It is this file's own: the simulation keeps it with the world
 //! (`sim::Parts`) and has no field or method for it; anything else reads it with `of`. It is
-//! saved with the game (`KEPT`: `rr=` in the save). Satire on the paper, never on Ladjo's people: no slur is
+//! saved with the game (`KEPT`: `rr=` in `Sim::extra_save`). Satire on the paper, never on Ladjo's people: no slur is
 //! in any headline (the test reads them against `story/rules.txt`).
 use crate::sim::{Event, Harm, Kept, Known, Sim};
 use std::collections::BTreeMap;
@@ -50,7 +50,7 @@ pub(crate) fn hear(s: &mut Sim, ev: &Event) {
     }
 }
 
-/// The record in a save (`app::systems::KEPT`).
+/// The record in a save (`app::systems::KEPT`): `rr=`.
 pub(crate) const KEPT: Kept = Kept { key: "rr", save: |s| Some(of(s).save()), load: |s, v| *mine(s) = RunRecord::load(v) };
 
 /// The most front pages the Gazette prints for a run, and the fewest.

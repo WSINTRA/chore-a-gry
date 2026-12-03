@@ -1142,6 +1142,7 @@ parallel with the other ∥ tasks of its batch (separate files).
     | (c1) `fx`: `Sim::show` | 54 | 343 (27) | 616 (75) | 13 | 18 |
     | (c2a) `sim::Known`; `Cued` is its questions | 54 | 343 (27) | 616 (64) | 13 | 18 |
     | (d1) `record` out of `Sim` | 53 | 345 (27) | 615 (64) | **12** | 17 |
+    | (d2a) the features' save is the list | 53 | 343 (27) | 615 (64) | 12 | 17 |
 
     Score 6.9 → 7.2 at the last commit (dependencies and encapsulation; 7.1 before the docs that named `bus.rs` were mended). Fields: `systems` in; `force_trap`,
     `trap_seen`, `trap_max`, `trap_cam`, `trap_pops` out (`Pops::traps`; `force_trap` a
@@ -1269,11 +1270,18 @@ parallel with the other ∥ tasks of its batch (separate files).
       read it with `record::of(&dyn Known)` (the story's four places; `Known::record()` is
       gone and `Known::parts()` is there for this), and only `record.rs` can write it.
       **A feature can add to the save**: `sim::Kept` (`key`, `save`, `load`), listed in
-      `app::systems::KEPT` and written after the simulation's own (`Sim::kept_save`,
-      `kept_load`): `rr=` is the first, in the place in the line it had. (`finds` can
-      follow it there: `fd=`.) `Parts` stays for this kind of state, as the design said:
-      an event is heard from `&mut Sim` at any time, so what hears it is kept where
+      `app::systems::KEPT`. `Parts` stays for this kind of state, as the design said: an
+      event is heard from `&mut Sim` at any time, so what hears it is kept where
       `&mut Sim` reaches.
+    - **(d2a) the features' part of the save is that list**: `Sim::extra_save` and
+      `extra_load` were two methods in `gang.rs` that named the gang's, the fights', the
+      prejudice's, the record's and the secrets' fields. They are the simulation's
+      (`sim/systems.rs`) and name nobody: each `key=value` is its feature's `Kept`
+      (`gang::KEPT` `gk`; `fight::KEPT_WON`, `_LOST`, `_KEYS`, `_GAP` `bw bl bk bg`;
+      `prejudice::KEPT` `pm`; `record::KEPT` `rr`; `clocks::KEPT` `fd`, only once he has
+      found one), in `app::systems::KEPT` in the order the line has always had, so a save
+      is the same bytes. A game taken in is said (`Event::Loaded`), which is how Mallone's
+      panel is told again (`gang::hear`).
   - **What is left**, in order:
     2. (c2-c4) `humans` (27 files), `cars` (39), `player` (59): the reads by question and
        the handles by id of the design above; `Cued` narrowed from "all of `Sim`" to that

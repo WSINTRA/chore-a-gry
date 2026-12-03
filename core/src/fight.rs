@@ -15,7 +15,7 @@ use crate::boxing::{Fighter, Hit, Move, Style, RISE};
 use crate::ragdoll::fall::{self, Fall};
 use crate::crowd::{Act, Spot, Stay};
 use crate::math::{V3, v3};
-use crate::sim::{Fx, HKind, Human, Input, Look, Phase, Prompt, Sim, Step};
+use crate::sim::{Fx, HKind, Human, Input, Kept, Look, Phase, Prompt, Sim, Step};
 use crate::math::lerp_angle;
 use crate::world::*;
 use std::f32::consts::PI;
@@ -434,6 +434,12 @@ const BILL: [(Style, &str, i64); 4] = [(Style::Coward, "Dobber", 15), (Style::Br
 pub(crate) const STEPS: &[(Phase, Step)] = &[(Phase::Features, |s, _, dt| s.update_boxing(dt)), (Phase::Camera, |s, inp, dt| s.box_camera(inp, dt))];
 /// BOXING's prompt (`app::systems::PROMPTS`): a fight to be had.
 pub(crate) const PROMPTS: &[Prompt] = &[|s| s.box_prompt()];
+/// What a save keeps of the fights (`app::systems::KEPT`): his fair fights won and lost, the
+/// fights he has been shown the key strip in, and how long since his last fight.
+pub(crate) const KEPT_WON: Kept = Kept { key: "bw", save: |s| Some(s.boxing.wins.to_string()), load: |s, v| s.boxing.wins = v.parse().unwrap_or(0) };
+pub(crate) const KEPT_LOST: Kept = Kept { key: "bl", save: |s| Some(s.boxing.losses.to_string()), load: |s, v| s.boxing.losses = v.parse().unwrap_or(0) };
+pub(crate) const KEPT_KEYS: Kept = Kept { key: "bk", save: |s| Some(s.boxing.keys_shown.to_string()), load: |s, v| s.boxing.keys_shown = v.parse().unwrap_or(0) };
+pub(crate) const KEPT_GAP: Kept = Kept { key: "bg", save: |s| Some(format!("{:.0}", s.boxing.gap)), load: |s, v| s.boxing.gap = v.parse().unwrap_or(0.0) };
 
 impl Sim {
     // ------------------------------------------------------------------ the player's hands

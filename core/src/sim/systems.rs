@@ -22,13 +22,13 @@ pub(crate) struct Systems {
     /// Who answers the story's cue for a driver beside him (`DriverCue`): one of the cues is
     /// not the simulation's own to do.
     pub(crate) driver: fn(&mut Sim, DriverCue) -> Reply,
-    /// What is saved with the game beside the simulation's own (`Sim::kept_save`): each, in
-    /// this order.
+    /// What is saved with the game beside the simulation's own (`Sim::extra_save`): each,
+    /// in this order.
     pub(crate) kept: &'static [Kept],
 }
 
-/// Something of a feature's that is saved with the game: `;key=value` in the save, after
-/// the simulation's own. A new one goes at the end (`Systems::kept`).
+/// Something of a feature's that is saved with the game: `key=value` in the save, after
+/// the simulation's own and the story's. A new one goes at the end (`Systems::kept`).
 pub(crate) struct Kept {
     /// Its key in the save: two letters, like the rest.
     pub(crate) key: &'static str,
@@ -65,6 +65,8 @@ pub(crate) enum Event {
     Wanted { from: u8, to: u8 },
     /// A job of this kind (`JobKind::key`) is done and paid.
     Paid(&'static str),
+    /// A saved game has been taken in (`Sim::extra_load`).
+    Loaded,
 }
 
 /// Somebody told of an `Event`.
@@ -78,22 +80,23 @@ impl Sim {
         }
     }
 
-    /// What the features keep with a save (`Systems::kept`), as it goes into one: `;key=value`
-    /// for each that has something.
-    pub(crate) fn kept_save(&self) -> String {
-        let mut s = String::new();
-        for k in self.systems.kept {
-            if let Some(v) = (k.save)(self) {
-                s.push_str(&format!(";{}={}", k.key, v));
-            }
-        }
-        s
+    /// What a save keeps of the features (`Systems::kept`: the ground he knows of Mallone's,
+    /// his fair-fight record, the run record, the secrets he has found): `key=value` for each
+    /// that has something, `;` between, in the list's order.
+    pub fn extra_save(&self) -> String {
+        let each = self.systems.kept.iter().filter_map(|k| (k.save)(self).map(|v| format!("{}={}", k.key, v)));
+        each.collect::<Vec<_>>().join(";")
     }
 
-    /// Takes in a `key=value` of a save if it is one of the features' (`Systems::kept`).
-    pub(crate) fn kept_load(&mut self, key: &str, v: &str) {
-        if let Some(k) = self.systems.kept.iter().find(|k| k.key == key) {
-            (k.load)(self, v);
+    /// Takes a save in: each `key=value` that is one of the features', by whoever keeps it
+    /// (anything else in the line is somebody else's), and then all are told (`Event::Loaded`).
+    pub fn extra_load(&mut self, s: &str) {
+        for kv in s.split(';') {
+            let Some((key, v)) = kv.split_once('=') else { continue };
+            if let Some(k) = self.systems.kept.iter().find(|k| k.key == key) {
+                (k.load)(self, v);
+            }
         }
+        self.tell(Event::Loaded);
     }
 }

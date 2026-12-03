@@ -45,8 +45,18 @@ const PROMPTS: &[&[Prompt]] = &[
 
 /// Who is told what happens in the middle of a step (`sim::Event`, `Sim::tell`): each, at
 /// once, in this order. A new one goes at the end.
-const HEARS: &[Hear] = &[crate::ride::hear, crate::scramblers::hear, crate::record::hear];
+const HEARS: &[Hear] = &[crate::ride::hear, crate::scramblers::hear, crate::record::hear, crate::gang::hear];
 
-/// What the features save with the game (`sim::Kept`, `Sim::kept_save`): each, in this
-/// order, after the simulation's own. A new one goes at the end.
-const KEPT: &[Kept] = &[crate::record::KEPT];
+/// What the features save with the game (`sim::Kept`, `Sim::extra_save`): each its own
+/// `key=value`, in this order in the line (the order the save has always had: not sorted,
+/// though a save is read by key). A new one goes at the end.
+const KEPT: &[Kept] = &[
+    crate::gang::KEPT,
+    crate::fight::KEPT_WON,
+    crate::fight::KEPT_LOST,
+    crate::prejudice::KEPT,
+    crate::fight::KEPT_KEYS,
+    crate::fight::KEPT_GAP,
+    crate::record::KEPT,
+    crate::clocks::KEPT,
+];

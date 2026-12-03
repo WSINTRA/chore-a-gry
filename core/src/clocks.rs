@@ -15,7 +15,7 @@
 use crate::feature::{Cx, Feature};
 use crate::math::{smooth01, v3, V3};
 use crate::roads;
-use crate::sim::{Fx, Sim};
+use crate::sim::{Fx, Kept, Sim};
 
 /// Where the clocks stand and how they lie (`town::softclocks`).
 pub(crate) use crate::town::softclocks::{keeps_clear, layout, Dial, Support, CLEAR};
@@ -27,6 +27,9 @@ const HUSH: f32 = 30.0;
 const FIND: f32 = 7.0;
 /// `Sim::finds`: the clocks found.
 pub(crate) const FOUND_CLOCKS: u32 = 1;
+/// The secrets he has found in a save (`app::systems::KEPT`): `fd=`, only once he has found
+/// one (a game without is saved as it always was).
+pub(crate) const KEPT: Kept = Kept { key: "fd", save: |s| (s.finds != 0).then(|| s.finds.to_string()), load: |s, v| s.finds = v.parse().unwrap_or(0) };
 
 /// The limping tick: the seconds between one tick and the next, round and round (a clock that
 /// has gone soft keeps poor time).

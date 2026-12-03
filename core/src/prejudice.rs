@@ -16,7 +16,7 @@
 //! headlines are the town's voice, in the world, not the game's. Hooks are marked
 //! `PREJUDICE HOOK`.
 use crate::footing::{self, Asker, Hint};
-use crate::sim::{Ai, Driver, Fx, HKind, Look, Phase, Prompt, Sim, Step};
+use crate::sim::{Ai, Driver, Fx, HKind, Kept, Look, Phase, Prompt, Sim, Step};
 use crate::math::lerp_angle;
 use std::fmt::Write as _;
 use crate::grid::cell_of;
@@ -138,6 +138,8 @@ impl Prejudice {
 pub(crate) const STEPS: &[(Phase, Step)] = &[(Phase::Features, |s, _, dt| s.update_prejudice(dt))];
 /// PREJUDICE's prompt (`app::systems::PROMPTS`): a shop door.
 pub(crate) const PROMPTS: &[Prompt] = &[|s| s.shop_prompt()];
+/// What a save keeps of it (`app::systems::KEPT`): the ordinary people he has hurt.
+pub(crate) const KEPT: Kept = Kept { key: "pm", save: |s| Some(s.prej.mayhem.to_string()), load: |s, v| s.prej.mayhem = v.parse().unwrap_or(0) };
 
 impl Sim {
     /// PREJUDICE HOOK (`crime`): the same act draws more heat for him. Now and then the HUD
