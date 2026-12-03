@@ -135,11 +135,8 @@ impl Sim {
         }
         self.player.dead = true;
         self.busted = busted;
-        // (nicked: whoever keeps count is told)
-        if busted {
-            self.tell(Event::Nicked);
-        }
-        self.job_fail(if busted { "Nicked, and the muskra's kept the lot" } else { "You were in no state to finish it" });
+        // (whoever keeps count of his arrests is told, and whoever had work for him)
+        self.tell(Event::Out { nicked: busted });
         self.respawn_t = 4.5;
         self.player.board = None;
         if let Some(i) = self.player_car() {

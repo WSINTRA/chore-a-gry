@@ -54,7 +54,7 @@ impl Feature for Dev {
             // `dev copgrass 0`: the police after him are not slowed by grass (as before); `1`
             // (the game's way): they bog down in it as he does
             "copgrass" => self.cops_fly_grass = !on,
-            "save" => s.jobs.dirty = true,
+            "save" => s.progress.stale(),
             _ => crate::js::error(&format!("dev: \"{line}\" (dev god|noheat|copgrass 1|0, dev save)")),
         }
         self.hand(s);

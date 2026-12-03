@@ -18,7 +18,7 @@
 
 ## Snapshot fields
 
-Jobs and progression (`Sim::jobs_snapshot`, `core/src/jobs.rs`): `rep tier jobs_done owned upgrades`
+Jobs and progression (`Jobs::jobs_snapshot`, `core/src/jobs.rs`): `rep tier jobs_done owned upgrades`
 (`owned` is a bit mask: 1 hot hatch, 2 van, 4 4x4; `upgrades`: 1 springs, 2 tune), `kit` (what he
 has bought at the wagon's yard, G7, a bit mask: 1 feed, 2 harness, 4 trap wheel, 8 paint and
 brass for the varder, 16 a second cob; the yard sells no motors), `at_board` and

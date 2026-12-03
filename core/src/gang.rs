@@ -456,7 +456,7 @@ impl Gang {
     /// Raises the threat to at least a level (`alert`).
     fn raise(&mut self, sim: &mut Sim, level: f32, turf: Option<usize>) {
         if self.alert(level, turf) {
-            sim.jobs.dirty = true;
+            sim.progress.stale();
         }
     }
 
@@ -499,8 +499,8 @@ impl Gang {
         let name = crate::fight::of(sim).fighter(sim.humans[i].id).map_or("", |f| f.name);
         if let Some(t) = turfs().iter().position(|t| !name.is_empty() && t.boss == name) {
             self.boss_beaten(t);
-            sim.jobs.rep += 2;
-            sim.jobs.dirty = true;
+            sim.progress.rep += 2;
+            sim.progress.stale();
             sim.show(Fx::Toast(format!("{} WON'T FORGET THAT. NOR WILL {}", name.to_uppercase(), turfs()[t].name.to_uppercase())));
         }
         // every one of them dealt with: that is the end of it, for a while

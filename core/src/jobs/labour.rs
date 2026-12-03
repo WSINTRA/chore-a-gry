@@ -10,7 +10,7 @@
 use super::*;
 use crate::town::site_spots as spots;
 
-/// The ids of the site's board: its marker's and its prop's (`Sim::board_put`).
+/// The ids of the site's board: its marker's and its prop's (`board_put`).
 pub(super) const BOARD_IDS: (u32, u32) = (12_900_001, 12_900_002);
 /// How far over a loaded skip may go before the load is on the ground (0 down, 1 right over).
 const TIPPED: f32 = 0.25;
@@ -121,31 +121,31 @@ mod tests {
         s.stand(b.stand().0, b.stand().1, 0.0);
         s.cars.clear();
         s.humans.clear();
-        assert!(s.job_start(JobKind::Labour, 1, Some((b.x, b.z))));
-        let id = s.jobs.active.as_ref().unwrap().car.expect("a dumper for the job");
+        assert!(with(&mut s, |j, s| j.job_start(s, JobKind::Labour, 1, Some((b.x, b.z)))));
+        let id = on(&s).unwrap().car.expect("a dumper for the job");
         let i = s.car_index(id).unwrap();
         assert_eq!(s.cars[i].kind, CarKind::Dumper);
         s.seat_player(i);
         s.player.car = Some(id);
         run(&mut s, 0.3);
-        assert_eq!(s.jobs.active.as_ref().unwrap().stage, 1, "up on the dumper");
+        assert_eq!(on(&s).unwrap().stage, 1, "up on the dumper");
         (s, id)
     }
 
     /// The dumper put on the job's nearest target, stopped, until that target is done.
     fn pull_up(s: &mut Sim, id: u32) {
-        let before = s.jobs.active.as_ref().map(|j| (j.stage, j.cur().map_or(0, |st| st.targets.iter().filter(|t| !t.done).count())));
-        s.job_goto();
+        let before = on(s).map(|j| (j.stage, j.cur().map_or(0, |st| st.targets.iter().filter(|t| !t.done).count())));
+        with(s, |j, s| j.job_goto(s));
         let i = s.car_index(id).unwrap();
         (s.cars[i].vx, s.cars[i].vz, s.cars[i].hb) = (0.0, 0.0, true);
         for _ in 0..40 {
             run(s, 0.2);
-            let now = s.jobs.active.as_ref().map(|j| (j.stage, j.cur().map_or(0, |st| st.targets.iter().filter(|t| !t.done).count())));
+            let now = on(s).map(|j| (j.stage, j.cur().map_or(0, |st| st.targets.iter().filter(|t| !t.done).count())));
             if now != before {
                 return;
             }
         }
-        panic!("the dumper pulled up and nothing came of it: {}", s.jobs_snapshot());
+        panic!("the dumper pulled up and nothing came of it: {}", of(s).jobs_snapshot(s));
     }
 
     /// The board stands at the site office, clear of everything, and offers the labouring and
@@ -182,14 +182,14 @@ mod tests {
         let (mut s, id) = on_the_job();
         let cash = s.player.cash;
         pull_up(&mut s, id);
-        assert_eq!(s.jobs.active.as_ref().unwrap().stage, 2, "loaded");
+        assert_eq!(on(&s).unwrap().stage, 2, "loaded");
         for left in [2, 1] {
             pull_up(&mut s, id);
-            let j = s.jobs.active.as_ref().unwrap();
+            let j = on(&s).unwrap();
             assert_eq!((j.stages[2].targets.iter().filter(|t| !t.done).count(), j.items), (left, 3 - left as u32));
         }
         pull_up(&mut s, id);
-        assert_eq!(s.jobs.last, "done:labour");
+        assert_eq!(of(&s).last, "done:labour");
         assert!(s.player.cash > cash + 20, "paid {}", s.player.cash - cash);
         assert!(!s.cars[s.car_index(id).unwrap()].job);
     }
@@ -203,13 +203,13 @@ mod tests {
         let i = s.car_index(id).unwrap();
         s.cars[i].tip = 1.0;
         run(&mut s, 0.3);
-        assert!(s.jobs.active.is_some(), "lost with nothing in the skip");
+        assert!(of(&s).active.is_some(), "lost with nothing in the skip");
         s.cars[i].trim &= !dumper::TIPPED;
         s.cars[i].tip = 0.0;
         pull_up(&mut s, id);
         s.cars[i].tip = 0.6;
         run(&mut s, 0.2);
-        assert_eq!(s.jobs.last, "failed:labour");
+        assert_eq!(of(&s).last, "failed:labour");
     }
 
     /// The dumper wrecked with the load on: the job goes on, on foot.
@@ -222,12 +222,12 @@ mod tests {
         s.player.car = None;
         s.cars[i].wreck = true;
         run(&mut s, 0.2);
-        let j = s.jobs.active.as_ref().expect("the job was lost with the dumper");
+        let j = on(&s).expect("the job was lost with the dumper");
         assert!(j.car.is_none() && j.stages[2].targets.iter().all(|t| t.mode == Mode::Foot));
         for _ in 0..3 {
-            s.job_goto();
+            with(&mut s, |j, s| j.job_goto(s));
             run(&mut s, 2.0);
         }
-        assert_eq!(s.jobs.last, "done:labour");
+        assert_eq!(of(&s).last, "done:labour");
     }
 }

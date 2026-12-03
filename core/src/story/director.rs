@@ -6,8 +6,8 @@
 //! titles), and tells the page what to show.
 use super::data::*;
 use super::places;
-use crate::jobs::{JobKind, Mode};
-use crate::sim::{CarCue, CarKind, CarRole, CastCue, Cue, Cued, Driver, DriverCue, FightCue, Fx, GangCue, HKind, HimCue, HorseCue, Input, JobCue, Known, PropCue, Put, Sim, Still, TownCue};
+use crate::jobs::JobKind;
+use crate::sim::{CarCue, CarKind, CarRole, CastCue, Cue, Cued, Driver, DriverCue, FightCue, Fx, GangCue, HKind, HimCue, HorseCue, Input, JobCue, Known, Mode, PropCue, Put, Sim, Still, TownCue};
 use crate::math::lerp_angle;
 use crate::world::ground_y;
 use std::collections::{BTreeMap, BTreeSet};
@@ -602,7 +602,7 @@ impl Director {
             sim.cue(Cue::Town(TownCue::Shut(vec![])));
             sim.cue(Cue::Fight(FightCue::NoBackdrop));
             self.leave_behind(sim, &run, linger);
-            if sim.job().is_some_and(|j| j.kind == JobKind::Story) {
+            if crate::jobs::on(&**sim).is_some_and(|j| j.kind == JobKind::Story) {
                 sim.cue(Cue::Job(JobCue::Cancel));
             }
         }
@@ -963,7 +963,7 @@ impl Director {
             Phase::Cut(_) => self.open_cut_set(sim),
             Phase::Chase { .. } => {
                 sim.cue(Cue::Gang(GangCue::CallOff));
-                if sim.job().is_some_and(|j| j.kind == JobKind::Story) {
+                if crate::jobs::on(&**sim).is_some_and(|j| j.kind == JobKind::Story) {
                     sim.cue(Cue::Job(JobCue::Cancel));
                 }
             }
@@ -1144,7 +1144,7 @@ impl Director {
         let Some(run) = self.run.as_ref() else { return };
         let sc = &story().scenes[run.sc];
         let Some(st) = sc.stages.get(run.stage) else { return };
-        if sim.job().is_some_and(|j| j.kind == JobKind::Story) {
+        if crate::jobs::on(&**sim).is_some_and(|j| j.kind == JobKind::Story) {
             sim.cue(Cue::Job(JobCue::Cancel));
         }
         let ph = std::mem::replace(&mut self.run.as_mut().unwrap().phase, Phase::Enter);
@@ -1286,7 +1286,7 @@ impl Director {
                 }
                 Phase::Ride { talk: Some(t), .. } => sub = t.line.as_ref().and_then(|l| line(&l.0, &l.1)),
                 // (the job's panel says it; a stage waiting to set its job up again says it here)
-                Phase::Job { .. } | Phase::Approach { .. } | Phase::Chase { .. } if sim.job().is_some() => obj.clear(),
+                Phase::Job { .. } | Phase::Approach { .. } | Phase::Chase { .. } if crate::jobs::on(sim).is_some() => obj.clear(),
                 _ => {}
             }
         }

@@ -199,7 +199,7 @@ impl Prejudice {
     /// His standing at a shop: where it began, what honest work and the estate's regard have
     /// added, what hurting people has taken away.
     pub(crate) fn shop_standing(&self, sim: &Sim, k: usize) -> i32 {
-        shops()[k].base + (sim.jobs.done as i32 / 2).min(3) + self.estate.clamp(-3, 3) + (self.fair_wins as i32).min(1) - self.mayhem as i32 * 2
+        shops()[k].base + (sim.progress.done as i32 / 2).min(3) + self.estate.clamp(-3, 3) + (self.fair_wins as i32).min(1) - self.mayhem as i32 * 2
     }
 
     /// "refuse", "watch" or "serve".
@@ -708,13 +708,13 @@ mod tests {
         let far = shops().iter().position(|q| q.base < 0).expect("a shop that does not know him");
         assert_eq!(of(&s).shop_mode(&s, k), "watch", "at home he is served and watched");
         assert_eq!(of(&s).shop_mode(&s, far), "refuse", "on Mallone's estate he is not served");
-        s.jobs.done = 6;
+        s.progress.done = 6;
         mine(&mut s).estate = 1;
         assert_eq!(of(&s).shop_mode(&s, k), "serve", "honest work and the estate's regard: served like anybody");
         mine(&mut s).mayhem = 2;
         assert_eq!(of(&s).shop_mode(&s, k), "watch", "hurting people shuts doors again");
         mine(&mut s).mayhem = 0;
-        s.jobs.done = 0;
+        s.progress.done = 0;
         mine(&mut s).estate = 0;
         // at the door: somebody comes out, and F buys
         let sh = &shops()[k];

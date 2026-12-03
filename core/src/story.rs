@@ -387,12 +387,12 @@ cut look
             sim.step(&inp, dt);
             d.update(&mut sim.cued(), dt);
             // a gry job: on to the trap and home
-            if sim.jobs.active.as_ref().is_some_and(|j| j.kind == crate::jobs::JobKind::Gry) && (t * 4.0) as i32 % 8 == 0 {
+            if crate::jobs::on(&sim).is_some_and(|j| j.kind == crate::jobs::JobKind::Gry) && (t * 4.0) as i32 % 8 == 0 {
                 if sim.player.car.is_none() {
-                    sim.job_goto();
+                    crate::jobs::with(&mut sim, |j, s| j.job_goto(s));
                     sim.mount_nearest();
                 } else {
-                    sim.job_goto();
+                    crate::jobs::with(&mut sim, |j, s| j.job_goto(s));
                 }
             }
             t += dt;

@@ -45,6 +45,7 @@ pub mod crowd;
 mod cue;
 mod hunt;
 pub use cue::Cued;
+pub use cue::Mode;
 pub(crate) use cue::{CarCue, CarRole, CastCue, Cue, DriverCue, FightCue, GangCue, Handed, HimCue, HorseCue, JobCue, PropCue, Put, Reply, Still, TownCue};
 mod way;
 mod rescue;
@@ -56,12 +57,15 @@ pub(crate) use rngs::Rngs;
 mod parts;
 /// The systems the simulation is handed to run.
 mod systems;
-pub(crate) use systems::{Event, Fighting, Hear, Kept, Solid, Stood, Systems};
+pub(crate) use systems::{Event, Fighting, Hear, Kept, Keys, Solid, Stood, Systems};
 /// POPS: what comes or goes near the camera in view (the harness's `pops`).
 pub(crate) mod pops;
 mod shown;
 /// What may be known of it from outside: the questions.
 mod known;
+pub(crate) mod progress;
+pub use progress::Progress;
+pub(crate) use progress::{KIT_COB, KIT_FEED, KIT_HARNESS, KIT_PAINT, KIT_WHEEL, UP_SPRINGS};
 pub use known::{Him, Known, Shot};
 #[cfg(test)]
 mod traffic_tests;
@@ -158,8 +162,8 @@ pub struct Sim {
     pub(crate) prompt: &'static str,
     pub(crate) district: String,
     pub(crate) discovered: std::collections::HashSet<String>,
-    /// Jobs and progression (see jobs.rs).
-    pub(crate) jobs: crate::jobs::Jobs,
+    /// His standing and belongings, and the note that they want saving (`sim/progress.rs`).
+    pub(crate) progress: Progress,
     /// Horses on greens and in pastures, and the coursing fields (see animals.rs).
     /// The level crossings closed for a train (`signals.rs`); the signals run on `time` alone.
     pub(crate) closings: crate::roads::signals::Closings,
@@ -275,7 +279,7 @@ impl Sim {
             prompt: "",
             district: String::new(),
             discovered: Default::default(),
-            jobs: Default::default(),
+            progress: Default::default(),
             closings: Default::default(),
             next_id: 1,
             closed: vec![],
@@ -305,7 +309,7 @@ impl Sim {
         let id = s.spawn_car(CarKind::Sports, kerb, 16.0, 0.0, 0xb01c1c);
         if let Some(c) = s.car_mut(id) {
             c.pristine = false;
-            s.jobs.set_own(id, 1);
+            c.own = 1;
         }
         for _ in 0..16 {
             s.spawn_traffic(true);
@@ -392,7 +396,6 @@ impl Sim {
     pub(crate) fn absorb_fresh_cells(&mut self) {
         let fresh = std::mem::take(&mut self.world.fresh);
         for k in fresh {
-            self.board_spawn(k);
             self.tell(Event::Fresh(k));
             self.parking.absorb(k);
             let (parked, picks, props) = match self.world.cells.get(&k) {
@@ -455,7 +458,7 @@ impl Sim {
             let pcar = self.player.car;
             let lvl = self.heat.level;
             for c in self.cars.iter_mut() {
-                if Some(c.id) == pcar || ((self.jobs.own_of(c.id) > 0 || c.job) && !c.wreck) {
+                if Some(c.id) == pcar || ((c.own > 0 || c.job) && !c.wreck) {
                     continue;
                 }
                 let d = (c.x - px).hypot(c.z - pz);
@@ -544,14 +547,9 @@ impl Sim {
     /// The player, from the keys.
     fn step_player(&mut self, inp: &Input, dt: f32) {
         if !self.player.dead {
-            // at a work board the number keys pick from its list instead of changing weapon
-            let mut pin = *inp;
-            if self.board_open() {
-                pin.weapon = None;
-                pin.wheel = 0;
-            }
-            // BOXING HOOK: tests and the harness can let him fight by himself (`box auto`)
-            let pin = self.systems.fight.keys(self, &pin);
+            // (whoever has his keys first: at a work board the number keys pick from its list
+            // instead of changing weapon; the tests and the harness can let him fight by himself)
+            let pin = self.keys_for(inp);
             self.update_player(&pin, dt);
         }
     }
@@ -845,6 +843,8 @@ pub(crate) const STEPS: &[(Phase, Step)] = &[
     (Phase::Hazards, |s, _, dt| s.update_rockets(dt)),
     (Phase::Hazards, |s, _, dt| s.update_pickups(dt)),
     (Phase::Manage, |s, _, dt| s.manage(dt)),
+    // (his progress watched for something to save: where it has always been, before the turn of the work)
+    (Phase::Jobs, |s, _, dt| s.watch_progress(dt)),
     (Phase::Heat, |s, _, dt| s.step_heat(dt)),
     (Phase::Prompts, |s, _, _| s.step_prompts()),
     (Phase::Camera, |s, inp, dt| s.update_camera(inp, dt)),

@@ -354,7 +354,10 @@ fn green_gone(h: &Horse, (cob, mare): (bool, bool)) -> Option<bool> {
 /// `app::systems`).
 pub(crate) fn cue(s: &mut Sim, c: HorseCue) -> Reply {
     match c {
-        HorseCue::Away { cob, mare } => (s.jobs.cob_away, s.jobs.mare_away) = (cob, mare),
+        HorseCue::Away { cob, mare } => {
+            let a = mine(s);
+            (a.cob_away, a.mare_away) = (cob, mare);
+        }
         HorseCue::Settle => with(s, |a, s| a.settle_cob(s)),
         HorseCue::Lead { horse, to } => return Reply::Yes(mine(s).lead_horse(horse, to.0, to.1)),
         HorseCue::Feed(x, z) => mine(s).feed_horses(x, z),
@@ -391,6 +394,10 @@ pub struct Animals {
     pub(crate) horses: Vec<Horse>,
     pub(crate) sheep: Vec<Sheep>,
     pub(crate) courses: Vec<Course>,
+    /// STORY HOOK: the story has the cob away from his tether (`story::Director`, flag `cob.gone`).
+    pub(crate) cob_away: bool,
+    /// STORY HOOK: the story has Maureen's mare away from her tether on The Green (`mare.gone`).
+    pub(crate) mare_away: bool,
 }
 
 /// To read (no tile has come in yet: none).
@@ -491,9 +498,9 @@ impl Animals {
         // the player's cob is not on its tether while somebody has made off with it; he goes, or
         // comes back, only while nobody can see the tether (never in front of the player)
         // (and Maureen's mare likewise, while the story has her away: `mare.gone`)
-        let chored = sim.gry_chored();
+        let chored = self.cob_away || crate::jobs::of(sim).gry_chored();
         self.second_cob(sim);
-        let gone = (chored, sim.jobs.mare_away);
+        let gone = (chored, self.mare_away);
         // (hay put down for a horse: `feed`)
         let bales: Vec<(f32, f32)> = if self.horses.iter().any(|h| h.feed.is_some()) { sim.props.iter().filter(|p| p.kind == crate::world::PropKind::Bale && p.state == 0).map(|p| (p.x, p.z)).collect() } else { vec![] };
         let unseen: Vec<bool> = self.horses.iter().map(|h| h.led.is_none() && green_gone(h, gone).is_some_and(|g| h.away != g) && !sim.in_sight(h.x, h.z, 1.5)).collect();
@@ -563,10 +570,10 @@ impl Animals {
         self.horses_keep_clear(sim, dt);
     }
 
-    /// The second cob bought at the wagon's yard (G7, `jobs::KIT_COB`): tethered beside his
+    /// The second cob bought at the wagon's yard (G7, `KIT_COB`): tethered beside his
     /// own, put there while nobody can see the spot.
     fn second_cob(&mut self, sim: &mut Sim) {
-        if sim.jobs.kit & crate::jobs::KIT_COB != 0 {
+        if sim.progress.kit & crate::sim::KIT_COB != 0 {
             if let Some((cell, home)) = self.horses.iter().find(|h| h.spot.home).map(|h| (h.cell, h.spot)) {
                 let (x, z) = (home.x - 2.6, home.z + 1.6);
                 if !self.horses.iter().any(|h| (h.spot.x - x).abs() < 0.1 && (h.spot.z - z).abs() < 0.1) && !sim.in_sight(x, z, 1.5) {
@@ -765,7 +772,7 @@ impl Animals {
     /// Puts the cob where the story or the job says at once, seen or not: for a cut, a jump
     /// or a fresh start, when the picture changes anyway (`story::Director`).
     pub(crate) fn settle_cob(&mut self, sim: &mut Sim) {
-        let gone = (sim.gry_chored(), sim.jobs.mare_away);
+        let gone = (self.cob_away || crate::jobs::of(sim).gry_chored(), self.mare_away);
         for h in self.horses.iter_mut().filter(|h| h.led.is_none()) {
             if let Some(g) = green_gone(h, gone) {
                 if !g {
@@ -1025,14 +1032,14 @@ mod tests {
         let mid = crate::math::v3(x, ground_y(x, z) + 1.0, z);
         with(&mut s, |a, s| a.update_animals(s, 1.0 / 60.0));
         assert!(s.world.solid_at(mid, 0.1), "the cob on its tether is not solid");
-        s.jobs.cob_away = true;
+        mine(&mut s).cob_away = true;
         with(&mut s, |a, s| a.settle_cob(s));
         with(&mut s, |a, s| a.update_animals(s, 1.0 / 60.0));
         assert!(of(&s).horses.iter().any(|h| h.spot.home && h.away));
         assert!(!s.world.solid_at(mid, 0.1), "a box is left where the cob stood");
         let (mut px, mut pz) = (x + 0.3, z);
         assert!(s.world.collide_circle(&mut px, &mut pz, 0.3).is_none(), "he cannot walk where the cob stood");
-        s.jobs.cob_away = false;
+        mine(&mut s).cob_away = false;
         with(&mut s, |a, s| a.settle_cob(s));
         with(&mut s, |a, s| a.update_animals(s, 1.0 / 60.0));
         with(&mut s, |a, s| a.update_animals(s, 1.0 / 60.0));

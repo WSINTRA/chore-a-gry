@@ -33,7 +33,7 @@ pub(crate) fn mine(s: &mut Sim) -> &mut RunRecord {
 pub(crate) fn hear(s: &mut Sim, ev: &Event) {
     match *ev {
         Event::Harmed { id, police, how, dead } => mine(s).harm(id, police, how, dead),
-        Event::Nicked => {
+        Event::Out { nicked: true } => {
             let r = mine(s);
             r.arrests += 1;
             r.dirty = true;
@@ -494,7 +494,7 @@ impl crate::feature::Feature for Record {
         }
         if r.dirty {
             r.dirty = false;
-            sim.jobs.dirty = true;
+            sim.progress.stale();
         }
     }
 }

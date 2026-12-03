@@ -237,8 +237,8 @@ pub(crate) const POSES: &[(Pass, Pose)] = &[
     (Pass::Around, |r, cx| r.sync_animals(cx.scene, cx.sim, cx.dt)),
     (Pass::Street, |r, cx| {
         cx.board = cx.sim.board_view();
-        cx.rider = cx.sim.rider_view();
-        cx.load = cx.sim.load_view();
+        cx.rider = crate::jobs::of(cx.sim).rider_view(cx.sim);
+        cx.load = crate::jobs::of(cx.sim).load_view(cx.sim);
         cx.seats = Some(r.sync_cars(cx.scene, cx.sim, cx.lamps_on, cx.board, &cx.rider, &cx.load, cx.dt));
     }),
     (Pass::Street, |r, cx| r.sync_humans(cx.scene, cx.sim, cx.dt)),
@@ -1594,20 +1594,20 @@ mod tests {
         let c = s.cars.iter_mut().find(|c| c.id == id).unwrap();
         c.driver = Driver::Player;
         s.player.car = Some(id);
-        assert!(s.job_start(JobKind::Lift, 3, None));
+        assert!(crate::jobs::with(&mut s, |j, s| j.job_start(s, JobKind::Lift, 3, None)));
         run(&mut s, &mut scene, &mut r, 9.0);
-        assert!(s.rider_view().is_some_and(|v| v.state == RiderState::Seated), "{:?}", s.rider_view());
-        s.job_cancel();
+        assert!(crate::jobs::of(&s).rider_view(&s).is_some_and(|v| v.state == RiderState::Seated), "{:?}", crate::jobs::of(&s).rider_view(&s));
+        crate::jobs::with(&mut s, |j, s| j.job_cancel(s));
         // scrap and hay put a load on the roof
         for kind in [JobKind::Scrap, JobKind::Hay] {
-            if s.job_start(kind, 1, None) {
-                if let Some(j) = s.jobs.active.as_mut() {
+            if crate::jobs::with(&mut s, |j, s| j.job_start(s, kind, 1, None)) {
+                if let Some(j) = crate::jobs::mine(&mut s).active.as_mut() {
                     j.load = vec![PropKind::Fridge, PropKind::Washer, PropKind::Cooker, PropKind::Bale];
                     j.car = Some(id);
                     j.carrying = true;
                 }
                 run(&mut s, &mut scene, &mut r, 0.3);
-                s.job_cancel();
+                crate::jobs::with(&mut s, |j, s| j.job_cancel(s));
                 run(&mut s, &mut scene, &mut r, 0.1);
             }
         }

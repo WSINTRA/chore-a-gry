@@ -576,7 +576,7 @@ impl Sim {
         let mut bd = 4.4f32;
         // (the vehicle a job wants him in counts a step and a half nearer: by the chored trap
         // with a bike left lying beside it, F takes the trap)
-        let wanted = self.jobs.active.as_ref().and_then(|j| j.car);
+        let wanted = (self.systems.sought)(self);
         for (i, c) in self.cars.iter().enumerate() {
             if c.wreck || c.burn >= 0.0 || c.held || c.unhitched {
                 continue;

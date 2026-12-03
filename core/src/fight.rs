@@ -525,10 +525,13 @@ pub(crate) fn hear(s: &mut Sim, ev: &Event) {
 /// The fights as the step asks for them in its middle (`sim::Fighting`, `app::systems`).
 pub(crate) struct Hands;
 
+/// His keys pressed for him while the harness or a test lets him fight by himself (`box
+/// auto`; `app::systems::KEYS`).
+pub(crate) fn keys(s: &mut Sim, inp: &Input) -> Input {
+    with(s, |b, s| b.box_auto(s, inp))
+}
+
 impl Fighting for Hands {
-    fn keys(&self, s: &mut Sim, inp: &Input) -> Input {
-        with(s, |b, s| b.box_auto(s, inp))
-    }
     fn hands(&self, s: &mut Sim, inp: &Input, dt: f32) -> bool {
         with(s, |b, s| {
             b.box_weapon_keys(s, inp);
@@ -1102,7 +1105,7 @@ impl Boxing {
         b.me.up = on_foot && b.fists && (b.lock || b.up_t > 0.0 || b.me.mv.is_some());
         if b.keys_clock(dt) {
             // (the save remembers that he has been shown the keys)
-            sim.jobs.dirty = true;
+            sim.progress.stale();
         }
     }
 
@@ -1341,7 +1344,7 @@ impl Boxing {
 
     /// The venue the player is standing at, if a fight can be had there now.
     pub(crate) fn bout_offer(&mut self, sim: &mut Sim) -> Option<usize> {
-        if self.bout.is_some() || !self.on_foot(sim) || sim.heat.level > 0 || self.street_t > 0.0 || sim.jobs.active.is_some() {
+        if self.bout.is_some() || !self.on_foot(sim) || sim.heat.level > 0 || self.street_t > 0.0 || crate::jobs::on(sim).is_some() {
             return None;
         }
         let (px, pz) = (sim.player.x, sim.player.z);
@@ -1535,8 +1538,8 @@ impl Boxing {
                         self.result = "won";
                         if !b.story {
                             sim.player.cash += b.purse;
-                            sim.jobs.rep += 3;
-                            sim.jobs.dirty = true;
+                            sim.progress.rep += 3;
+                            sim.progress.stale();
                             self.tell(sim, Event::FairWon);
                             sim.show(Fx::Big("OUT".into(), format!("The purse is yours: \u{a3}{}. Your name goes round", b.purse)));
                             sim.show(Fx::Sound { name: "discover", vol: 1.0 });
@@ -2630,7 +2633,7 @@ mod tests {
     fn a_fair_fight_is_counted_and_pays_a_purse() {
         let mut s = sim();
         s.hour = 14.0;
-        let (cash, rep) = (s.player.cash, s.jobs.rep);
+        let (cash, rep) = (s.player.cash, s.progress.rep);
         with(&mut s, |b, s| b.start_bout(s, -30.0, -43.0, "The Green", Style::Coward, "Dobber", 15, false));
         assert!(of(&s).watchers() >= 8, "a ring of onlookers: {}", of(&s).watchers());
         mine(&mut s).auto = true;
@@ -2650,7 +2653,7 @@ mod tests {
         assert_eq!(of(&s).result, "won", "the player's corner beats the first man on the bill (last: {})", of(&s).last);
         assert!(counted >= 9, "he was counted out: the count reached {counted}");
         assert_eq!(s.player.cash, cash + 15);
-        assert!(s.jobs.rep > rep, "standing gained");
+        assert!(s.progress.rep > rep, "standing gained");
         assert!(!s.humans.iter().any(|h| h.dead), "nobody died of it");
         assert_eq!(s.heat.level, 0, "a fair fight is nobody's business but theirs");
         // the ring breaks up
