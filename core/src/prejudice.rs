@@ -226,7 +226,7 @@ impl Prejudice {
     }
 
     fn free_for_search(&self, sim: &Sim) -> bool {
-        sim.player.car.is_none() && sim.player.rag.is_none() && !sim.player.dead && sim.player.board.is_none() && sim.heat.level == 0 && !self.hold && sim.boxing.bout.is_none() && sim.boxing.street_t <= 0.0 && crate::gang::of(sim).threat < 1.0
+        sim.player.car.is_none() && sim.player.rag.is_none() && !sim.player.dead && sim.player.board.is_none() && sim.heat.level == 0 && !self.hold && crate::fight::of(sim).bout.is_none() && crate::fight::of(sim).street_t <= 0.0 && crate::gang::of(sim).threat < 1.0
     }
 
     /// Begins a stop-and-search: the constable gets out of a panda car that has pulled up
@@ -355,11 +355,11 @@ impl Prejudice {
                 if self.search.as_ref().unwrap().t > 6.0 {
                     self.searches += 1;
                     self.clock += 1.0 / 3.0;
-                    if sim.boxing.has_gun {
+                    if crate::fight::of(sim).has_gun {
                         let fine = sim.player.cash.clamp(0, 50);
                         sim.player.cash -= fine;
-                        sim.boxing.has_gun = false;
-                        sim.boxing.fists = true;
+                        crate::fight::mine(sim).has_gun = false;
+                        crate::fight::mine(sim).fists = true;
                         self.found += 1;
                         sim.show(Fx::Toast(format!("THEY FOUND THE GUN. IT'S GONE, AND \u{a3}{} WITH IT", fine)));
                         sim.show(Fx::Sound { name: "fail", vol: 0.6 });
@@ -421,7 +421,7 @@ impl Prejudice {
             self.shop = None;
             return;
         };
-        if sim.humans[hi].rag.is_some() || sim.boxing.fighter(sim.humans[hi].id).is_some() {
+        if sim.humans[hi].rag.is_some() || crate::fight::of(sim).fighter(sim.humans[hi].id).is_some() {
             return;
         }
         let door_d = (px - s.x).hypot(pz - s.z);
@@ -477,8 +477,8 @@ impl Prejudice {
                 }
                 sim.player.cash -= 2;
                 sim.player.hp = 100.0;
-                sim.boxing.me.daze = 0.0;
-                sim.boxing.me.stamina = 1.0;
+                crate::fight::mine(sim).me.daze = 0.0;
+                crate::fight::mine(sim).me.stamina = 1.0;
                 self.served += 1;
                 sim.show(Fx::Toast(if mode == "watch" { "SERVED, AND WATCHED ALL THE WAY TO THE DOOR. -\u{a3}2".into() } else { "\"THE USUAL?\" SERVED LIKE ANYBODY. -\u{a3}2".to_string() }));
                 sim.show(Fx::Sound { name: "pickup", vol: 0.8 });
@@ -527,7 +527,7 @@ impl Prejudice {
             p.refused,
             p.mayhem,
             HEADLINES[p.headline()],
-            sim.boxing.has_gun,
+            crate::fight::of(sim).has_gun,
         )
     }
 
@@ -673,7 +673,7 @@ mod tests {
     #[test]
     fn a_search_costs_time_and_finds_a_gun_and_walking_off_is_an_offence() {
         let mut s = sim();
-        s.boxing.has_gun = true;
+        crate::fight::mine(&mut s).has_gun = true;
         s.player.cash = 80;
         with(&mut s, |p, s| p.search_begin(s, None));
         let mut searched = false;
@@ -685,7 +685,7 @@ mod tests {
         assert!(searched, "the constable got to him and searched him");
         assert_eq!(of(&s).searches, 1);
         assert!(of(&s).clock > 0.3, "it cost him time: {} h", of(&s).clock);
-        assert!(!s.boxing.has_gun && s.boxing.fists && of(&s).found == 1, "the gun was found and taken");
+        assert!(!crate::fight::of(&s).has_gun && crate::fight::of(&s).fists && of(&s).found == 1, "the gun was found and taken");
         assert_eq!(s.player.cash, 30);
         assert_eq!(s.heat.level, 0, "standing for it is no crime");
         assert!(of(&s).search.is_none() && of(&s).search_cd > 60.0, "and it is over, for a while");

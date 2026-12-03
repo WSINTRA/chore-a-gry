@@ -159,7 +159,7 @@ fn a_lad_knocked_off_comes_for_him_and_leaves_his_bike() {
     assert!(h.rag.is_some(), "he was not knocked off");
     assert!(s.heat.level >= 1, "knocking him off was no crime");
     steps(&mut s, 4.0);
-    assert!(s.boxing.fighter(hid).is_some(), "he did not come for him");
+    assert!(crate::fight::of(&s).fighter(hid).is_some(), "he did not come for him");
     assert_eq!(kept(&s).offs, 1);
     // the others are riled
     assert!(kept(&s).riders.iter().all(|r| r.mode == Mode::Buzz || r.mode == Mode::Lap));

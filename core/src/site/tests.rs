@@ -174,7 +174,7 @@ fn the_watchman_walks_his_round_and_minds_nobody() {
     let w = site.watch.as_ref().unwrap();
     let g = s.humans.iter().find(|q| q.id == w.id).unwrap();
     assert!((g.x - start.0).hypot(g.z - start.1) > 8.0, "the watchman is not walking his round");
-    assert!(s.boxing.fighter(w.id).is_none(), "the watchman squared up to him");
+    assert!(crate::fight::of(&s).fighter(w.id).is_none(), "the watchman squared up to him");
     let d = site.dog.unwrap();
     let g = s.humans.iter().find(|q| q.id == w.id).unwrap();
     assert!((d.x - g.x).hypot(d.z - g.z) < 2.0, "the dog is off his heel");

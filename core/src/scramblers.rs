@@ -739,7 +739,7 @@ impl Scram {
         }
         for (id, who) in hostile {
             if !s.asked.stand_down {
-                s.make_hostile(id, Style::Brawler, "a lad off his bike");
+                crate::fight::with(s, |b, s| b.make_hostile(s, id, Style::Brawler, "a lad off his bike"));
             }
             self.bark_cd = 0.0;
             self.bark(s, who, Say::Angry);

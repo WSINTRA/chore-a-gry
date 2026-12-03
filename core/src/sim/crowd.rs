@@ -961,10 +961,9 @@ mod tests {
         // gunfire: they run like anyone else, and are back when it is over
         s.player.x = cx;
         s.player.z = cz - 6.0;
-        let fire = Input { fire: true, ..Default::default() };
-        // (BOXING HOOK: a gun drawn, not his fists)
-        s.boxing.has_gun = true;
-        s.boxing.fists = false;
+        // (BOXING HOOK: a gun, drawn with its number key, not his fists)
+        s.systems.fight.gun(&mut s);
+        let fire = Input { fire: true, weapon: Some(s.player.weapon), ..Default::default() };
         for _ in 0..20 {
             s.step(&fire, 1.0 / 30.0);
         }

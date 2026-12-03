@@ -477,7 +477,7 @@ impl crate::feature::Feature for Record {
     /// something changed.
     fn after_story(&mut self, cx: &mut crate::feature::Cx) {
         let (st, sim) = cx.split();
-        let (losses, searches) = (sim.boxing.losses, crate::prejudice::of(sim).searches);
+        let (losses, searches) = (crate::fight::of(sim).losses, crate::prejudice::of(sim).searches);
         let r = mine(sim);
         let on = |f: &str| st.flag(f);
         let was = (r.green, r.fair, r.van, r.viaduct);

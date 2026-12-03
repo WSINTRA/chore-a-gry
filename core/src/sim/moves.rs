@@ -625,11 +625,11 @@ impl Sim {
     pub(crate) fn foot(&mut self, inp: &Input, dt: f32) {
         self.foot_afresh();
         // BOXING HOOK: squared up to a man, forward is towards him (not the camera's way)
-        let box_frame = self.box_frame();
+        let box_frame = self.systems.fight.frame(self);
         let st = Steer::new(box_frame.unwrap_or(self.cam.yaw), inp, &self.player);
         let (roll, jump_now) = self.foot_keys(inp, box_frame.is_some(), dt);
         // (and with his hands up he moves as a fighter does: no faster than his stance allows)
-        let box_top = self.box_speed(1.0e6, inp.sprint);
+        let box_top = self.systems.fight.top(self, 1.0e6, inp.sprint);
         // (a bale in his arms: a steady walk, no running with it)
         let box_top = if self.player.carry { box_top.min(CARRY_V) } else { box_top };
 
@@ -697,7 +697,7 @@ impl Sim {
             jump_now = false;
             if roll != 0 {
                 let kind = if roll & 1 != 0 { 1 } else if roll & 2 != 0 { 2 } else { 3 };
-                self.boxing.me.evade(kind);
+                self.tell(Event::Slipped(kind));
                 roll = 0;
             }
         }

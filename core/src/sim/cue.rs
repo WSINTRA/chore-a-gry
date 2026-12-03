@@ -598,7 +598,6 @@ fn cast(s: &mut Sim, id: u32, c: CastCue) {
     match c {
         CastCue::Adopt => h.actor = true,
         CastCue::Mine => {
-            s.boxing.set_fighter(id, None);
             h.actor = true;
             h.panic = 0.0;
             s.tell(Event::CastTaken(id));

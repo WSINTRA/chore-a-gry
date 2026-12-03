@@ -905,8 +905,7 @@ impl Sim {
             p.weapon = (p.weapon as i32 + inp.wheel.signum()).rem_euclid(4) as usize;
         }
         // BOXING HOOK: a gun only if he has one; the fire buttons are his fists otherwise
-        self.box_weapon_keys(inp);
-        let fists = self.box_input(inp, dt);
+        let fists = self.systems.fight.hands(self, inp, dt);
         if self.player.rag.is_some() {
             self.player.fire_latch = inp.fire;
             self.player.board = None;

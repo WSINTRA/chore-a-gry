@@ -15,7 +15,7 @@
 
 ## Snapshot fields
 
-Fists (`Sim::boxing_snapshot`, `core/src/fight.rs`): `fists` (no gun drawn), `box_lock` (squared up),
+Fists (`Boxing::boxing_snapshot`, `core/src/fight.rs`): `fists` (no gun drawn), `box_lock` (squared up),
 `box_stance box_stamina box_guard box_daze` (his, 0..1; at 1 of daze he goes down), `box_move` (the
 punch he is throwing), `box_block`, `box_last` (what became of the last punch: `jab:clean`,
 `cross:blocked`, `hook:slipped`, `body:counter`, `you-hit`, `ko` ...), `box_foes` (men after him and

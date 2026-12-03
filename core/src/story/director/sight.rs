@@ -420,7 +420,7 @@ pub(super) fn clear_set(run: &Run, sim: &mut Cued, all: bool) {
     let people: Vec<u32> = sim
         .people()
         .iter()
-        .filter(|h| h.kind == HKind::Ped && !h.actor && sim.boxing().fighter(h.id).is_none() && !run.actors.iter().any(|a| a.id == h.id) && sim.in_closed_to(h.x, h.z, false) && (all || !sim.in_sight(h.x, h.z, 1.0)))
+        .filter(|h| h.kind == HKind::Ped && !h.actor && crate::fight::of(&**sim).fighter(h.id).is_none() && !run.actors.iter().any(|a| a.id == h.id) && sim.in_closed_to(h.x, h.z, false) && (all || !sim.in_sight(h.x, h.z, 1.0)))
         .map(|h| h.id)
         .collect();
     sim.cue(Cue::Town(TownCue::PeopleGone(&people)));
@@ -479,7 +479,7 @@ impl Director {
         run.cut_set = pts.len();
         sim.cue(Cue::Town(TownCue::ShutToo(pts.iter().map(|p| (p.0, p.1, SET_R, false)).collect())));
         clear_set(run, sim, true);
-        let gone: Vec<u32> = sim.people().iter().filter(|h| !h.actor && sim.boxing().fighter(h.id).is_none() && !run.actors.iter().any(|a| a.id == h.id) && pts.iter().any(|p| (h.x - p.0).hypot(h.z - p.1) < SET_R)).map(|h| h.id).collect();
+        let gone: Vec<u32> = sim.people().iter().filter(|h| !h.actor && crate::fight::of(&**sim).fighter(h.id).is_none() && !run.actors.iter().any(|a| a.id == h.id) && pts.iter().any(|p| (h.x - p.0).hypot(h.z - p.1) < SET_R)).map(|h| h.id).collect();
         sim.cue(Cue::Town(TownCue::PeopleGone(&gone)));
         sim.cue(Cue::Town(TownCue::Strays { pts: &pts, r: SET_R, all: true }));
     }

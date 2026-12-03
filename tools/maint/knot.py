@@ -7,6 +7,10 @@ comes to depend on it while it depends on the simulation: a feature's state kept
 `Sim`, or its behaviour as `impl Sim` (CLAUDE.md, "Working in parallel"). Keep the state in a
 struct the feature holds and it stays out.
 
+The other cycles (the simulation's was the largest until M34 cut it below them) are held the
+same way, a line each in cycles.txt: it stops if one of them has a module that is not on its
+line, or if there is a cycle that has no line.
+
 It also stops when what it reads has moved (M29): no graph, no cycle with `sim` in it, a name in
 knot.txt that is no longer a module, or one that has left the cycle (take its line out, so that
 it cannot come back unseen).
@@ -22,6 +26,8 @@ from common import OUT
 HERE = os.path.dirname(os.path.abspath(__file__))
 PIN = os.path.join(HERE, 'knot.txt')
 FIX = 'tools/maint/knot.txt'
+OTHERS = os.path.join(HERE, 'cycles.txt')
+FIX_OTHERS = 'tools/maint/cycles.txt'
 
 
 def pinned():
@@ -31,6 +37,13 @@ def pinned():
     if not names:
         sys.exit(f'knot.py: {FIX} names no module.')
     return names
+
+
+def others():
+    """The cycles beside the simulation's, each the set of modules on its line."""
+    if not os.path.isfile(OTHERS):
+        sys.exit(f'knot.py: {FIX_OTHERS} is gone: the other dependency cycles, a line each, the modules with spaces between.')
+    return [set(ln.split()) for ln in open(OTHERS, encoding='utf-8') if ln.strip() and not ln.startswith('#')]
 
 
 def main():
@@ -50,9 +63,15 @@ def main():
         sys.exit('knot.py: no dependency cycle has `sim` in it. Either the knot is cut (then delete this check and say so '
                  'in docs/MAINTENANCE_REVIEW.md) or modgraph.py no longer reads the code as it is: look before trusting it.')
     knot = set(knots[0])
-    largest = max(len(c) for c in g['comp_cycles'])
-    if len(knot) != largest:
-        sys.exit(f'knot.py: a cycle of {largest} modules is larger than the one `sim` is in ({len(knot)}): a new knot. See out/modgraph.md, "Cycles".')
+    known = others()
+    for c in g['comp_cycles']:
+        if 'sim' in c:
+            continue
+        if not any(set(c) <= k for k in known):
+            near = max(known, key=lambda k: len(k & set(c)), default=set())
+            new = sorted(set(c) - near) if near & set(c) else sorted(c)
+            sys.exit(f'knot.py: ANOTHER CYCLE HAS GROWN OR BEGUN: {", ".join(sorted(c))} (not on a line of {FIX_OTHERS}: {", ".join(new)}). '
+                     'See out/modgraph.md, "Cycles", for the items each way; cut one direction. Do not add the name to the file.')
     joined = sorted(knot - set(pin))
     left = sorted(set(pin) - knot)
     if joined:

@@ -707,8 +707,7 @@ impl Sim {
                         p.ammo[2] += 16;
                         p.ammo[3] += 4;
                         // BOXING HOOK: a gun found is a gun carried (and drawn with the number keys)
-                        let first = !self.boxing.has_gun;
-                        self.boxing.has_gun = true;
+                        let first = self.systems.fight.gun(self);
                         Some(if first { "A GUN. THE NUMBER KEYS DRAW IT, G PUTS IT AWAY".to_string() } else { "AMMO".to_string() })
                     }
                     PickKind::Cash => {

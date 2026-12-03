@@ -2,6 +2,5 @@
 # tools/maint/knot.py stops the run if another joins. Lines only ever come out of this file.
 animals
 feature
-fight
 jobs
 sim

@@ -329,7 +329,7 @@ impl Site {
             (h.x, h.z, h.heading)
         };
         // down, or in a fight (`fight.rs` has him: he was hit): he stands where he is
-        let still = sim.humans[hi].dead || sim.humans[hi].rag.is_some() || sim.boxing.fighter(w.id).is_some();
+        let still = sim.humans[hi].dead || sim.humans[hi].rag.is_some() || crate::fight::of(sim).fighter(w.id).is_some();
         if !still {
             let round = self.plan.as_ref().and_then(|p| p.as_ref()).map_or(&[][..], |p| &p.round[..]);
             let (mut vx, mut vz) = (0.0, 0.0);

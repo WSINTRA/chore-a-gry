@@ -5,7 +5,7 @@
 //! and makes the simulation with the list (`Sim::with`); the step runs what it was given.
 //! Plain data and function pointers: the step costs what a call by name did and keeps
 //! nothing of its own for them.
-use super::{Handed, Harm, Phase, Prompt, Reply, Sim, Step, Use};
+use super::{Handed, Harm, Human, Input, Phase, Prompt, Reply, Sim, Step, Use};
 
 /// The systems a simulation runs (`Sim::with`).
 pub(crate) struct Systems {
@@ -42,6 +42,34 @@ pub(crate) struct Systems {
     /// the one with this id is after him, and then from how near, in sight of him, it stops
     /// chasing as a police car does and boxes him in (`Sim::box_in`), metres.
     pub(crate) hunt: fn(&Sim, u32) -> Option<f32>,
+    /// Who has the fighting with fists (`Fighting`): his hands when no gun is in them, and
+    /// anybody squared up to him.
+    pub(crate) fight: &'static dyn Fighting,
+}
+
+/// The fighting with fists, as the step meets it in its middle: what his keys and his feet
+/// are for while his hands are up, and who of the people is a fighter's to move. One answer
+/// each, by whoever the shell listed (`Systems::fight`); what the fights are told (a slip, a
+/// man taken back by a scene) goes by `Event` like the rest.
+pub(crate) trait Fighting: Sync {
+    /// The keys as he is about to be stepped: as they are, or pressed for him (the harness
+    /// and the tests let him fight by himself).
+    fn keys(&self, s: &mut Sim, inp: &Input) -> Input;
+    /// What the keys ask of his hands this step, on foot or not: a gun drawn only if he has
+    /// one, squaring up, his guard, a punch. Whether the fire button is his fists' and not a
+    /// gun's.
+    fn hands(&self, s: &mut Sim, inp: &Input, dt: f32) -> bool;
+    /// Squared up to a man on foot: the heading that is forward for him (towards the man,
+    /// not the camera's way).
+    fn frame(&self, s: &Sim) -> Option<f32>;
+    /// How fast he may move on foot, of `sp`, with his hands as they are (rocked or getting
+    /// up: not at all).
+    fn top(&self, s: &Sim, sp: f32, sprint: bool) -> f32;
+    /// A gun found is a gun carried. Whether it is his first.
+    fn gun(&self, s: &mut Sim) -> bool;
+    /// One step of this person, if they are a fighter in a fight just now (in place of what
+    /// they would do in the street); false: they are not, and carry on as anybody.
+    fn moves(&self, s: &mut Sim, h: &mut Human, dt: f32) -> bool;
 }
 
 /// Something solid to a walker that the map does not have (a door shut on him): the point
@@ -109,6 +137,9 @@ pub(crate) enum Event {
     LeftOnFloor,
     /// Somebody (by id) is taken back by a scene from a fight or a ride (`CastCue::Mine`).
     CastTaken(u32),
+    /// Squared up to a man he rolled or ducked: a slip (1 to his left, 2 to his right, 3 a
+    /// duck).
+    Slipped(u8),
 }
 
 /// Somebody told of an `Event`.

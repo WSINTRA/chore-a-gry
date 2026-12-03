@@ -173,7 +173,7 @@ impl Extra {
             }
         }
         // the ring
-        let want = sim.ring_at().map(|(x, z)| ((x.round() as i32, z.round() as i32), x, z));
+        let want = crate::fight::with(sim, |b, s| b.ring_at(s)).map(|(x, z)| ((x.round() as i32, z.round() as i32), x, z));
         if self.ring.as_ref().map(|r| r.0) != want.map(|w| w.0) {
             if let Some((_, h)) = self.ring.take() {
                 scene.remove(h);

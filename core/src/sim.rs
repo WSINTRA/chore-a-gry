@@ -56,7 +56,7 @@ pub(crate) use rngs::Rngs;
 mod parts;
 /// The systems the simulation is handed to run.
 mod systems;
-pub(crate) use systems::{Event, Hear, Kept, Solid, Stood, Systems};
+pub(crate) use systems::{Event, Fighting, Hear, Kept, Solid, Stood, Systems};
 /// POPS: what comes or goes near the camera in view (the harness's `pops`).
 pub(crate) mod pops;
 mod shown;
@@ -191,8 +191,6 @@ pub struct Sim {
     pub(crate) crowd: crate::sim::crowd::Crowd,
     /// STORY HOOK: how a story scene has the townspeople act (`gesture.rs`).
     pub(crate) acting: crate::gesture::Acting,
-    /// BOXING HOOK: fists, fair fights, street fights (`fight.rs`).
-    pub(crate) boxing: crate::fight::Boxing,
     /// GANG HOOK: Mallone's organisation (`gang.rs`).
     /// The secrets he has found, one bit each (`clocks::FOUND_CLOCKS`); saved as `fd=`.
     pub(crate) finds: u32,
@@ -298,7 +296,6 @@ impl Sim {
             hour: 6.25,
             crowd: Default::default(),
             acting: Default::default(),
-            boxing: Default::default(),
             finds: 0,
             parts: Default::default(),
             parking: Default::default(),
@@ -617,7 +614,7 @@ impl Sim {
                 pin.wheel = 0;
             }
             // BOXING HOOK: tests and the harness can let him fight by himself (`box auto`)
-            let pin = self.box_auto(&pin);
+            let pin = self.systems.fight.keys(self, &pin);
             self.update_player(&pin, dt);
         }
     }
@@ -719,7 +716,7 @@ impl Sim {
                 Self::move_human(&self.world, &mut h, 0.0, 0.0, dt);
             } else if h.actor {
                 // STORY HOOK: a story scene's people are moved by the director (story/director.rs)
-            } else if self.boxing.fighter(h.id).is_some() && self.fighter_update(&mut h, dt) {
+            } else if self.systems.fight.moves(self, &mut h, dt) {
                 // BOXING HOOK: squared up or fighting (fight.rs)
             } else if h.posted {
                 // STEALTH HOOK: the warehouse's guards are moved by stealth.rs
@@ -1572,7 +1569,7 @@ mod tests {
     fn rampage_escalates_heat() {
         let mut s = Sim::new(11);
         // (BOXING HOOK: he has a gun to draw)
-        s.boxing.has_gun = true;
+        s.systems.fight.gun(&mut s);
         let mut inp = Input { fire: true, weapon: Some(3), ..Default::default() };
         let mut max_level = 0;
         for f in 0..(60 * 90) {

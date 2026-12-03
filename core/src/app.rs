@@ -290,7 +290,7 @@ impl App {
         let s = &self.sim;
         let p = &s.player;
         let car = s.player_car().map(|i| &s.cars[i]);
-        let (weapon, ammo) = s.in_hand();
+        let (weapon, ammo) = crate::fight::of(s).in_hand(s);
         let mut o = String::with_capacity(512);
         let _ = write!(
             o,
@@ -517,11 +517,11 @@ impl App {
         // two (`Boxing::hitstop`, seconds of game time: in fixed-step mode exactly that many
         // frames, and under `speed` as much longer as everything else): the world is not
         // stepped and nothing in it moves, while the page, the story and the sound go on
-        let frozen = self.sim.boxing.hitstop > 0.0 && dt > 0.0;
+        let frozen = crate::fight::of(&self.sim).hitstop > 0.0 && dt > 0.0;
         if frozen {
             // (what is left of it under a frame's worth is not held another frame)
-            let left = self.sim.boxing.hitstop - dt;
-            self.sim.boxing.hitstop = if left < dt * 0.25 { 0.0 } else { left };
+            let left = crate::fight::of(&self.sim).hitstop - dt;
+            crate::fight::mine(&mut self.sim).hitstop = if left < dt * 0.25 { 0.0 } else { left };
         }
         let dt_world = if frozen { 0.0 } else { dt };
         if js::active() && dt > 0.0 && !frozen {
