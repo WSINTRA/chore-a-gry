@@ -73,7 +73,7 @@ fn route(a: u32, b: u32) -> Vec<u32> {
     path
 }
 
-/// DRIVEN's system in the step (`feature::STEPS`): a ride.
+/// DRIVEN's system in the step (`app::systems::STEPS`): a ride.
 pub(crate) const STEPS: &[(Phase, Step)] = &[(Phase::Features, |s, _, dt| update(s, dt))];
 
 impl Driven {

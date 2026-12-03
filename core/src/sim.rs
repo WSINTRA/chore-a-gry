@@ -49,6 +49,9 @@ mod rngs;
 pub(crate) use rngs::Rngs;
 /// What the features keep with the world, each its own.
 mod parts;
+/// The systems the simulation is handed to run.
+mod systems;
+pub(crate) use systems::Systems;
 /// POPS: what comes or goes near the camera in view (the harness's `pops`).
 pub(crate) mod pops;
 #[cfg(test)]
@@ -108,6 +111,8 @@ pub enum Fx {
 }
 
 pub struct Sim {
+    /// The systems it runs: handed in by whoever made it (`Sim::with`; `sim/systems.rs`).
+    systems: &'static Systems,
     pub(crate) world: World,
     /// The dice, a stream for each subsystem (`rngs.rs`).
     pub(crate) rngs: Rngs,
@@ -220,8 +225,10 @@ const DISTRICT_MARGIN: f32 = 8.0;
 // ---------------------------------------------------------------------------------------------
 
 impl Sim {
-    pub fn new(seed: u32) -> Self {
+    /// A simulation that runs these systems (the shell's list: `app/systems.rs`).
+    pub(crate) fn with(seed: u32, systems: &'static Systems) -> Self {
         let mut s = Sim {
+            systems,
             world: World::new(crate::town::gen_cell),
             rngs: Rngs::new(seed),
             time: 0.0,
@@ -569,11 +576,11 @@ impl Sim {
     // ---------------- main step ----------------
 
     /// One step of play: the systems of every phase (`Phase::ALL`, in order), each phase's in
-    /// the order they are registered (`feature::STEPS`).
+    /// the order they were handed in (`Systems::steps`).
     pub fn step(&mut self, inp: &Input, dt: f32) {
         let dt = dt.clamp(0.0005, 0.05);
         for phase in Phase::ALL {
-            for systems in crate::feature::STEPS {
+            for systems in self.systems.steps {
                 for &(p, run) in *systems {
                     if p == phase {
                         run(self, inp, dt);
@@ -762,7 +769,7 @@ impl Sim {
         }
     }
 
-    /// What the use key would do (`prompt`; a feature's, `feature::PROMPTS`, before the
+    /// What the use key would do (`prompt`; a feature's, `Systems::prompts`, before the
     /// vehicle's), and a new patch found.
     fn step_prompts(&mut self) {
         self.prompt = "";
@@ -801,7 +808,7 @@ impl Sim {
                     };
                 }
                 // the features' (a fight to be had, a shop door ...): the first that has one
-                if let Some(p) = crate::feature::PROMPTS.iter().flat_map(|s| s.iter()).find_map(|f| f(self)) {
+                if let Some(p) = self.systems.prompts.iter().flat_map(|s| s.iter()).find_map(|f| f(self)) {
                     self.prompt = p;
                 }
             }
@@ -834,7 +841,7 @@ impl Sim {
 }
 
 /// The phases of a step (`Sim::step`), in the order they run. A system names its phase when it
-/// registers (`feature::STEPS`); within a phase the systems run in the order they are
+/// registers (`Systems::steps`); within a phase the systems run in the order they are
 /// registered. The told golden (`app/tests.rs`) pins the order: add a phase only where the
 /// order needs one, and say what is in it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -892,7 +899,7 @@ impl Phase {
 /// (clamped, seconds).
 pub(crate) type Step = fn(&mut Sim, &Input, f32);
 
-/// A feature's prompt for the use key, if it has one now (`feature::PROMPTS`).
+/// A feature's prompt for the use key, if it has one now (`Systems::prompts`).
 pub(crate) type Prompt = fn(&mut Sim) -> Option<&'static str>;
 
 /// The simulation's own systems.
@@ -916,6 +923,17 @@ pub(crate) const STEPS: &[(Phase, Step)] = &[
     // cut's step brought on is part of the new picture)
     (Phase::End, |s, _, _| s.watch_pops()),
 ];
+
+/// For the tests: a simulation with the whole game's systems, as the shell makes it. (In test
+/// code only: the simulation itself does not know the list.)
+#[cfg(test)]
+mod whole {
+    impl super::Sim {
+        pub fn new(seed: u32) -> Self {
+            Self::with(seed, &crate::app::systems::ALL)
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -1785,5 +1803,29 @@ mod tests {
             println!("{l}");
         }
         assert!(found.is_empty(), "{} cars pushing on drove into a car at the kerb", found.len());
+    }
+
+    /// The step's time, for comparing two builds (M34: the step is handed its systems): the
+    /// town as it starts, nobody at the keys, the best of seven runs of 3,000 steps.
+    ///     cargo test -p chore_core --release step_bench -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn step_bench() {
+        let inp = Input::default();
+        let mut best = f64::MAX;
+        let mut sum = 0.0f64;
+        for _ in 0..7 {
+            let mut s = Sim::new(11);
+            for _ in 0..600 {
+                s.step(&inp, 1.0 / 60.0);
+            }
+            let t = std::time::Instant::now();
+            for _ in 0..3000 {
+                s.step(&inp, 1.0 / 60.0);
+            }
+            best = best.min(t.elapsed().as_secs_f64() / 3000.0);
+            sum += (s.player.x + s.cars.iter().map(|c| c.x).sum::<f32>()) as f64;
+        }
+        println!("step_bench: {:.2} us a step (best of 7 x 3000), check {sum:.3}", best * 1.0e6);
     }
 }

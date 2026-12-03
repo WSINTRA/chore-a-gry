@@ -1,0 +1,44 @@
+//! The systems the simulation is made with (`Sim::with`): the declared order of play. The
+//! simulation runs what it is handed and names none of them (`sim/systems.rs`); the list is
+//! the shell's, as the list of features is (`app/features.rs`).
+//!
+//! A system of the step is a `(sim::Phase, fn(&mut Sim, &Input, dt))` in a `STEPS` list in
+//! its own file (`gang.rs`: `(Phase::Features, |s, _, dt| s.update_gang(dt))`), and a prompt
+//! for the use key a `fn(&mut Sim) -> Option<&'static str>` in a `PROMPTS` list; a new feature
+//! adds its lists to `STEPS` or `PROMPTS` below, at the end, and does not edit `Sim::step`.
+//! Phases run in order and, within one, the systems in the order of these lists.
+use crate::sim::{Phase, Prompt, Step, Systems};
+
+/// The whole game's systems.
+pub(crate) static ALL: Systems = Systems { steps: STEPS, prompts: PROMPTS };
+
+/// The systems of the simulation's step (`Sim::step`), each file's own list, in registration
+/// order. The step runs the phases in order (`sim::Phase::ALL`) and, within a phase, the systems
+/// in this order: these lists one after another, each from its first entry. The told golden
+/// (`app/tests.rs`) pins it: do not reorder; add a new list at the end and give its systems the
+/// phase they belong to (a new phase in `sim::Phase` only where the order needs one).
+const STEPS: &[&[(Phase, Step)]] = &[
+    crate::sim::STEPS,
+    crate::fight::STEPS,
+    crate::gang::STEPS,
+    crate::prejudice::STEPS,
+    crate::driven::STEPS,
+    crate::stealth::STEPS,
+    crate::sim::carry::STEPS,
+    crate::animals::STEPS,
+    crate::jobs::STEPS,
+    crate::scramblers::STEPS,
+    crate::ride::STEPS,
+];
+
+/// The features' prompts for the use key (`Sim::prompt`), each file's own list: the first that
+/// has one wins, over the vehicle's. A new list goes at the end, unless its prompt must win
+/// over another's (say so beside it).
+const PROMPTS: &[&[Prompt]] = &[
+    // a fight to be had, before a door he could go in at
+    crate::fight::PROMPTS,
+    // a shop door
+    crate::prejudice::PROMPTS,
+    // the warehouse's doors and things
+    crate::stealth::PROMPTS,
+];

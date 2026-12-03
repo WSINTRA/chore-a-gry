@@ -30,7 +30,7 @@ pub(crate) const HOP: f32 = 2.6;
 /// Getting off any faster than this (m/s) throws him: a tumble in the road.
 pub(crate) const THROWN: f32 = 4.0;
 
-/// The ride system in the step (`feature::STEPS`).
+/// The ride system in the step (`app::systems::STEPS`).
 pub(crate) const STEPS: &[(Phase, Step)] = &[(Phase::Features, |s, _, dt| update(s, dt))];
 
 /// Who says the greeting: the trap's driver, a man or a woman (`story/scenes/ride-along.txt`).

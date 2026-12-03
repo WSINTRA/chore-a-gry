@@ -399,7 +399,7 @@ impl App {
     pub fn new() -> Self {
         let mut scene = Scene::new();
         let render = render::Render::new(&mut scene);
-        let mut sim = Sim::new(SEED);
+        let mut sim = Sim::with(SEED, &systems::ALL);
         // (the frame builds the tiles, one at a time: `frame`)
         sim.tiles_each_step = 0;
         let saved = js::load();
@@ -675,5 +675,6 @@ pub(crate) mod commands;
 mod features;
 pub(crate) mod perf;
 mod photo;
+pub(crate) mod systems;
 #[cfg(test)]
 mod tests;

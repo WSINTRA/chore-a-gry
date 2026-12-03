@@ -369,7 +369,7 @@ impl Gang {
     }
 }
 
-/// GANG's system in the step (`feature::STEPS`): Mallone's lookouts and lads.
+/// GANG's system in the step (`app::systems::STEPS`): Mallone's lookouts and lads.
 pub(crate) const STEPS: &[(Phase, Step)] = &[(Phase::Features, |s, _, dt| s.update_gang(dt))];
 
 impl Sim {

@@ -361,7 +361,7 @@ fn green_gone(h: &Horse, (cob, mare): (bool, bool)) -> Option<bool> {
     }
 }
 
-/// The animals' system in the step (`feature::STEPS`).
+/// The animals' system in the step (`app::systems::STEPS`).
 pub(crate) const STEPS: &[(Phase, Step)] = &[(Phase::Animals, |s, _, dt| s.update_animals(dt))];
 
 impl Sim {

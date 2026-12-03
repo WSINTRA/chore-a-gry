@@ -35,9 +35,10 @@ Where things live:
   the features and the story, the code that poses the scene every
   frame (`render.rs`, `beasts.rs`: all animation), and the shell the client runs (`app.rs`: the
   frame, snapshot, HUD, audio; `app/commands.rs`: its harness commands; `feature.rs`: how a feature
-  is wired into it, each from its own file and listed in `app/features.rs`, and the declared order of the step's systems: a new
+  is wired into it, each from its own file and listed in `app/features.rs`; `app/systems.rs`: the declared order of the step's systems,
+  which the simulation is handed and does not name: a new
   system registers `(Phase, fn)` in a `STEPS` (or `PROMPTS`) list in its own file and adds that
-  list in `feature.rs`, and its posing a `(Pass, fn)` in a `POSES` list in its `render/` file,
+  list in `app/systems.rs`, and its posing a `(Pass, fn)` in a `POSES` list in its `render/` file,
   added to `render::POSING`; neither edits `Sim::step` nor `Render::sync`; `js.rs`: the page
   bridge).
   All unit tests are in the two crates: `cargo test --workspace --release` (one crate's:
@@ -67,7 +68,7 @@ Working in parallel (several agents' branches are merged the same day; these kee
 - The story does not write into `Sim`: the director holds a `sim::Cued` (reads, and one way in,
   `cue`). A scene that needs something new of the town adds a `Cue` in `core/src/sim/cue.rs`, in
   the scene's terms and in the group it belongs to, not a field write or a `&mut` call.
-- A feature is a file of its own and one line in each list it joins (`app::features::all`, `STEPS`,
+- A feature is a file of its own and one line in each list it joins (`app::features::all`, `app::systems`' `STEPS`,
   `render::POSING`, `places::KINDS`): a line an entry, at the end where the order is behaviour;
   `mod` lines in alphabetical order; a new task a new file in its `harness/tasks/` folder.
 - The told goldens (`core/src/app/golden/*.told`) are a line a field and no hash, so branches that
