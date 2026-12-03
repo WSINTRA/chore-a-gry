@@ -1044,9 +1044,10 @@ parallel with the other ∥ tasks of its batch (separate files).
     | `prej`, `gang`, `stealth`, `strays`, `boxing`, `jobs` | 14, 20, 24, 40, 46, 42 methods | 152 to 456 uses each | large: each is a part with methods of its own type (as `Scram`) once the step can hand it the world |
 - [ ] **M34 `Sim` is handed its systems.** Begun 2026-12-02: step 4 of the route away from the
   `Sim` god object. **Slices (a) to (i3) done: the knot is gone (26 modules to none: the
-  simulation is in no dependency cycle); (c), the core's interface, is begun** ("As built",
-  "(c) as built", "(f) and (g) as built", "(h) as built", "(i) as built" and "What is left",
-  at the end).
+  simulation is in no dependency cycle); (c), the core's interface, is begun, and (j), its
+  people, vehicles and player behind questions, verbs and one handle, is 640 of 1,049 places
+  on** ("As built", "(c) as built", "(f) and (g) as built", "(h) as built", "(i) as built",
+  "(j) ... the design", "(j) as built" and "What is left", at the end).
   The design first, as measured on `f65fcc6d` before any code.
   - **What holds the knot, asked of the graph** (`modgraph.py`'s edges with the items that
     make them, and the cycle again with an edge taken out). 26 modules, 30 mutual pairs. Three
@@ -1687,11 +1688,11 @@ parallel with the other ∥ tasks of its batch (separate files).
     - **Left open on purpose: the posing view.** The renderer reads everything of every
       person and vehicle every frame, and all of him (his moves, his fall, his boarding,
       his gesture): a question each would be the record again, slower. `Sim::posing() ->
-      Posing { him: &Player, people: &[Human], cars: &[Car] }` (`sim/posing.rs`), read-only,
+      Posing { him: &Player, people: &[Human], vehicles: &[Car] }` (`sim/posing.rs`), read-only,
       for `render/` and the shell's snapshot, HUD and photo mode, which tell the page the
       same things. Not on `Known`: the story cannot reach it. About 90 places.
     - **The back door: `sim::Rig`** (`sim/rig.rs`): `sim.rig()` hands the harness all three
-      to change as it likes (`him`, `folk`, `motors`), for `app/commands.rs` (87), the
+      to change as it likes (`him`, `people`, `vehicles`), for `app/commands.rs` (87), the
       features' own harness commands (`gang`, `prejudice`, `stealth`, `scramblers`,
       `farmyard`, `plant`, `jobs`' `job goto`: some dozens of places), `puppets.rs`,
       `carrying.rs`, `dev.rs`'s god mode, the start position from the page (`app.rs`), and
@@ -1703,31 +1704,129 @@ parallel with the other ∥ tasks of its batch (separate files).
       and the yard man, then a feature a commit upward by size; the seat verbs with `ride`,
       `driven`, `scramblers`; the fight last, by whoever has it. The step's time is taken
       after the first readers and after `Mine`.
+  - **(j) as built** (2026-12-03, from main `d90f51d6`; a commit a slice; the full tests on the
+    Studio after each: map 164, core 440 passed; no golden file, snapshot, baseline or save pin
+    in any diff):
+
+    | after | `Sim` fields | `Sim` methods (files) | outside writes (files) | direct uses of the three outside `sim/` (files) | score |
+    |---|---|---|---|---|---|
+    | the start (`d90f51d6`), and the ratchet (`ca370883`) | 45 | 162 (21) | 384 (67) | 1,049 (42) | 7.7 |
+    | (j1) the small readers (`b09b9e23`) | 45 | 162 (21) | 384 (65) | 999 (34) | 7.7 |
+    | (j2) strays, animals, plant, farmyard, site read by question (`8b0ab3bd`) | 45 | 162 (21) | 384 (65) | 897 (33) | 7.7 |
+    | (j3) jobs, prejudice, ride, driven read by question (`00b291ba`) | 45 | 162 (21) | 384 (65) | 808 (33) | 7.7 |
+    | (j4) gang, stealth, scramblers read by question (`5e9b984c`) | 45 | 162 (21) | 384 (65) | 691 (33) | 7.7 |
+    | (j5) the posing view: `render/`, the snapshot (`873fb0e1`) | 45 | 163 (22) | 384 (63) | 620 (23) | 7.6 |
+    | (j6) the rig: the harness's commands (`1c8b7329`) | 45 | 164 (23) | 335 (63) | 493 (18) | 7.7 |
+    | (j7) `pay`, `mend`, `played_as`, `nudge_him`, the dumper's two (`c52ed152`) | 45 | 170 (25) | 326 (65) | 473 (16) | 7.7 |
+    | (j8) `Mine`: the site, the yard man (`0e9741b6`) | 45 | 175 (26) | 321 (66) | 459 (14) | 7.7 |
+    | (j9) prejudice's constable, panda car, shopkeeper (`3edf1de3`) | 45 | 176 (26) | 312 (66) | 436 (13) | 7.7 |
+    | (j10) the jobs' garage and harness helpers (`b4c6d12c`) | 45 | 177 (26) | 304 (66) | 425 (12) | 7.7 |
+    | (j11) the drive beside a driver (`383267af`) | 45 | 179 (26) | 295 (65) | 409 (11) | 7.7 |
+
+    - **What the numbers do and do not say.** The score's count of `Sim`'s methods takes
+      every `impl Sim` function, so each verb and each way in costs it one (162 to 179: at
+      (j5) the one more took the score over a rounding, 7.7 to 7.6, and the writes that
+      went at (j6) brought it back); `Known`'s questions, a trait, it does not count. Its
+      count of outside writes does not see a write made through the rig (the 49 that went
+      at (j6) are the harness's, still writes, behind one name). The count that holds the
+      line is the ratchet's.
+    - **Reads (j1 to j4)**: 358 places in 23 files changed by a script, a field read for
+      the question that answers it at the same place (`s.player.x` to `s.him().x`,
+      `!s.player.rag.is_none()` to `s.him().down`, `s.cars.iter()` to `s.cars().iter()`,
+      `s.player_car().map(|i| &s.cars[i])` to `s.his_car()`), so the value read and the
+      moment it is read are the same. Four places would not borrow (a question borrows the
+      whole simulation, a field only itself) and stayed for the slice that changes what
+      they are in. No question was added, as designed. Outside `sim/` and the story the
+      questions are now asked at: `him()` 192 lines, `cars()` 45, `people()` 31,
+      `his_car()` 14, `person(id)` 10, `car(id)` 5.
+    - **The posing view (j5)**, `Sim::posing()`: 54 lines in `render/` (ten files),
+      `app.rs`'s snapshot and HUD, and the animals' snapshot of how he is getting on.
+      `app/photo.rs` did not go: the photo modes write the camera while they read a person
+      or a vehicle, so it waits for (c5).
+    - **The rig (j6, j9, j10)**, `Sim::rig()`: 62 lines: `app/commands.rs` 41,
+      `puppets.rs` 5, `jobs.rs` 5 (`job goto`, `approach`, `board`), `app.rs` 4 (the start
+      position), `dev.rs` 3, `prejudice.rs` 3 (`prej`'s stand), `carrying.rs` 1. In
+      `puppets.rs` two pairs of lines changed places (a puppet's record is written before
+      its performance is noted in the acting table; neither reads the other).
+    - **The verbs as built** (`sim/verbs.rs` unless said), with the places that call each:
+
+      | verb | callers |
+      |---|---|
+      | `pay(n)` | 7: jobs 4 (the stake, the pay twice, the yard), prejudice 2, `Cue::Pay` |
+      | `mend()` | 3: prejudice's pasty, the warehouse's start, `HimCue::Mend` |
+      | `played_as(look)` | 2: the Genie on, the Genie off |
+      | `nudge_him(x, z)` | 2: out of a horse, out of a sheep |
+      | `ride_in(car)` | 1: `driven::start` |
+      | `alight(x, z)` | 2: `driven::end`, `HimCue::Alight` (the same six lines, word for word) |
+      | `mend_car(id)` | 2: the yard's repair, the new wheel |
+      | `tip_lever()`, `work_skips(dt)` (`sim/dumper.rs`) | 1 each: `plant.rs` |
+
+      **Proposed and not built**: `crouch`, `stand_him`, `sit_him`/`set_him_down` (the
+      ride's), `throw_him`, `guest`, `clear_cars`, the tow: each waits for its feature
+      (`stealth`, `ride`, `scramblers`, `gang` and `jobs/run`, `farmyard`), below.
+      `dev.rs`'s god mode went by the rig and not `mend()`: it holds his health at no less
+      than whole, which is not the same if the harness has set it higher.
+    - **`sim::Mine<T>` as built** (`sim/mine.rs`): `bring(record) -> Mine<T>` (1: the
+      site, whose people have ids of its own and take none of the dice),
+      `bring_person(kind, x, z) -> Mine<Human>` (3: the yard man, the constable, the
+      shopkeeper), `take_on::<T>(id) -> Option<Mine<T>>` (3: the panda car, the vehicle a
+      scene hands the ride, twice), `mine(m) -> Option<&mut T>` (15), `mine_in_town(m)`
+      (3: the person with the walls, for `move_human`, where each feature took the person
+      out of the list and put them back), `send_off(m)` (3). No `bring_car` yet: nobody
+      converted brings a vehicle in. A handle is made in `sim/mine.rs` only (the field is
+      private to it). **`take_on` is as strong as the caller is honest**: anything about
+      can be taken on by id, so it is the word to look for in review, not a lock; `driven`
+      takes its vehicle on again at each call by the mark it carries, having no state of
+      its own to keep the handle in.
+    - **The step's time** (`step_bench`, the Studio; slot `simcore-base` holds
+      `d90f51d6`'s `core/` and `map/`, put there by hand). After (j9), three each turn
+      about: before 538.8, 538.4, 537.9 us, after 538.8, 538.0, 539.9. After (j11): before
+      537.7, 538.5, 537.7, after 537.7, 537.8, 538.5: best against best 0.0%, the checksum
+      the same on all twelve (-53447.119). Another agent's work had the machine before
+      both sets (the load average read 17 falling to 3 to 5 over each); the numbers did not
+      move with it. A copy of `Him` for each `him()` costs nothing that shows: the
+      questions are called on the simulation itself and compiled in place.
+    - **The proof** (at `383267af`, against `d90f51d6`): the full tests after
+      every commit (map 164, core 440; (j4)'s run was under way when a compile check of
+      the next slice was sent over the same slot, so its pass is the next commit's too:
+      checks have had a slot of their own, `simcore-chk`, since); the step's time, above;
+      the WebGPU client builds; `animq` against the reference: every movement's score the
+      same, none worse, none better, do no harm all pass; scenarios on that client, all ok
+      with 0 errors, 908 of 908 checks: `smoke gang strays stealth boxing fair-fight eggs
+      trap mount-trap moto-mount scramblers ride-along traffic-traps moor-ride ride-on
+      humps warehouse` (7 of 7: its `fps > 50` limit held), the fifteen `job-*` and the
+      twenty-one `story-*` (53 scenarios).
+    - **Tried and put back**: `app/photo.rs` by the posing view (above); `animals.rs`'s
+      one place left (`horse_roam` is handed the vehicles while the animals hold their own
+      dice out of the simulation: a question borrows all of it).
   - **What is left**, in order (no knot; the simulation names no feature):
-    1. (c2-c4 for the features) `humans`, `cars`, `player` private to the core: a feature
-       keeps direct hold of the people and vehicles it brings in; everything else it reads
-       by `Known` and changes by a cue or a verb. **Not begun** (it was the fourth thing
-       asked of (i), if time remained: it did not). Places outside `sim/` that name the
-       three fields on a simulation, tests apart (a count by pattern, 2026-12-03, after
-       (i3); `humans` / `cars` / `player`), smallest first, which is the order to take them
-       in: `render/folk.rs` 1/0/0, `ride_on.rs` 0/1/0, `story/director.rs` 0/1/0,
-       `director/camera.rs` 0/1/0, `director/jump.rs` 0/1/0, `busker.rs` 0/0/2, `radio.rs`
-       0/1/1, `render.rs` 0/1/1, `render/doors.rs` 1/0/1, `render/far.rs` 0/0/2,
-       `render/stealthgfx.rs` 0/0/2, `render/traps.rs` 0/0/2, `director/stage.rs` 0/2/0,
-       `render/motos.rs` 0/2/1, `director/sight.rs` 0/3/0, `clocks.rs` 0/0/4, `dev.rs`
-       0/0/4, `eggs/mushroom.rs` 0/0/4, `garden.rs` 2/0/2, `jobs/labour.rs` 0/2/2,
-       `render/cars.rs` 0/3/1, `eggs.rs` 0/0/5, `signals.rs` 0/1/4, `app/photo.rs` 1/2/4,
-       `eggs/yardman.rs` 3/0/4, `carrying.rs` 3/0/5, `render/animq.rs` 1/6/1,
-       `render/eggs.rs` 0/0/8, `plant.rs` 0/8/7, `eggs/genie.rs` 0/0/16, `driven.rs`
-       0/11/7, `puppets.rs` 8/0/12, `render/people.rs` 1/4/19, `site.rs` 17/0/8, `app.rs`
-       3/12/14, `jobs.rs` 0/9/22, `animals.rs` 0/6/29, `farmyard.rs` 0/28/7, `strays.rs`
-       1/6/32, `ride.rs` 0/22/21, `prejudice.rs` 19/7/27, `jobs/run.rs` 2/30/34, `gang.rs`
-       17/30/24, `stealth.rs` 12/5/60, `app/commands.rs` 9/13/65, `scramblers.rs` 4/51/41,
-       `fight.rs` 75/4/98: 1,056 places in 47 files (the tests name them too,
-       mostly to set a scene: they want a test kit of the core's, not `Known`). Most
-       of the small ones are "where is he" (`s.player.x`, `.z`), which `Known::him()`
-       answers now; `dev.rs` writes his health (a cue or a verb), `signals.rs` counts
-       stopped cars (a question).
+    1. (j, going on) `humans`, `cars`, `player` private to the core. 409 places in 11
+       files (`tools/maint/direct.txt`), in the order to take them:
+       - `stealth.rs` 40: two more fields of `Him` (`crouch`, `swim`: 9 reads) and
+         `Sim::crouch(on)`; the guards and the van by `Mine` (`spawn` at about 560, the
+         reset's `retain`); the store room (`back_in_store`) is `stand_him` if its
+         effects are given a verb of their own (it leaves the brake as it is and turns
+         the camera its own way, unlike `HimCue::Teleport`); its harness command by the
+         rig; `sim.player.ammo = [0; 4]` wants a `disarm()`.
+       - `jobs/run.rs` 30: the job's vans and the fare by `Mine`; `cars.retain` at four
+         places is `clear_cars(ids)`; `job = true` on what he drives a verb.
+       - `ride.rs` 34: `up`, `off` (both ways) and the driver taking the reins again are
+         the simulation's own workings of him (`Board`, `Ragdoll`, `kx`) in a feature's
+         file: they move into `sim/` whole as `sit_him`/`set_him_down`, with `guest`.
+       - `gang.rs` 39: the lads and lookouts (`Mine<Human>`, registered with the fights by
+         `id()`), the motors (`bring_car`, `Mine<Car>`); two harness commands by the rig.
+       - `scramblers.rs` 48: the bikes by `Mine<Car>`; `throw_player` into `sim/` as
+         `throw_him`; four harness commands by the rig.
+       - `farmyard.rs` 24: the tow, beside `sim/trailer.rs`, as one verb.
+       - `app/photo.rs` 7, with the camera, (c5).
+       - `animals.rs` 1 (above); `render/vardergfx.rs` 1, which is not a use at all (the
+         renderer's own figure, named through `r` and not `self`: the count is by
+         pattern).
+       - `fight.rs` 177 and `render/animq.rs` 8: another branch's until it is merged; the
+         fighters are `Mine<Human>` or taken on.
+       Then the tests outside `sim/` (they name the fields at some hundreds of places:
+       reads by `Known` and `posing()`, writes by `rig()`; the tests inside `sim/` see the
+       fields whatever their visibility), and the three fields `pub(in crate::sim)`.
     2. (c5) `cam` and `world`.
     `Parts` can go for a feature when nothing is told to it or asked of it in the middle of
     a step (then the feature holds its state, as `eggs.rs` does); for `record`,
