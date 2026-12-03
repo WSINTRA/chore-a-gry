@@ -3,6 +3,7 @@
 //! `gesture.rs`'s and `face.rs`'s; here is who has been made to act and how it is put on them.
 use crate::footing::{self, Asker, Hint};
 use crate::gesture::{seat, Perform, GESTURES, HANDS, POSES};
+use crate::sim::Known;
 
 /// Somebody the harness is making act (`act ...`, harness/README.md): the face, gestures and
 /// hands of any figure, for close-ups without a story scene.
@@ -76,11 +77,11 @@ impl Puppets {
             "off" => {
                 for p in self.list.drain(..) {
                     if p.id == 0 {
-                        sim.player.perf = Perform::default();
-                    } else if let Some(h) = sim.humans.iter_mut().find(|h| h.id == p.id) {
-                        sim.acting.set_perf(h.id, Perform::default());
+                        sim.rig().him.perf = Perform::default();
+                    } else if let Some(h) = sim.rig().people.iter_mut().find(|h| h.id == p.id) {
                         h.actor = false;
                         h.pose = 0;
+                        sim.acting.set_perf(p.id, Perform::default());
                     }
                 }
                 return;
@@ -88,8 +89,8 @@ impl Puppets {
             "player" => vec![0],
             "all" => self.list.iter().map(|p| p.id).collect(),
             "ped" => {
-                let (x, z) = (sim.player.x, sim.player.z);
-                sim.humans.iter().filter(|h| !h.dead).min_by(|a, b| (a.x - x).hypot(a.z - z).total_cmp(&(b.x - x).hypot(b.z - z))).map(|h| h.id).into_iter().collect()
+                let (x, z) = (sim.him().x, sim.him().z);
+                sim.people().iter().filter(|h| !h.dead).min_by(|a, b| (a.x - x).hypot(a.z - z).total_cmp(&(b.x - x).hypot(b.z - z))).map(|h| h.id).into_iter().collect()
             }
             _ => vec![],
         };
@@ -126,7 +127,7 @@ impl Puppets {
                 "cam" => {
                     // (the bearing is fixed now, from the way they face: it does not swing round
                     // after them if they turn)
-                    let facing = if id == 0 { sim.player.heading } else { sim.humans.iter().find(|h| h.id == id).map_or(0.0, |h| h.heading) };
+                    let facing = if id == 0 { sim.him().heading } else { sim.people().iter().find(|h| h.id == id).map_or(0.0, |h| h.heading) };
                     p.cam = (w(3) != "off").then(|| (facing + w(3).parse::<f32>().unwrap_or(0.0).to_radians(), w(4).parse().unwrap_or(0.8), w(5).parse().unwrap_or(1.62)));
                     // `cam <deg> <dist> <height> <x> <z>`: looking at a point beside them (a hand)
                     let (s, c) = facing.sin_cos();
@@ -140,7 +141,7 @@ impl Puppets {
                 }
                 _ => {}
             }
-            if let Some(h) = sim.humans.iter_mut().find(|h| h.id == id) {
+            if let Some(h) = sim.rig().people.iter_mut().find(|h| h.id == id) {
                 // the game leaves them where they are
                 h.actor = true;
                 h.speed = 0.0;
@@ -155,16 +156,16 @@ impl Puppets {
         let newest = self.list.iter().rev().find(|p| p.id != 0).map(|p| p.id);
         let eyes = |sim: &crate::sim::Sim, id: u32| -> Option<[f32; 3]> {
             if id == 0 {
-                return Some([sim.player.x, sim.player.y + 1.66, sim.player.z]);
+                return Some([sim.him().x, sim.him().y + 1.66, sim.him().z]);
             }
-            let h = sim.humans.iter().find(|h| h.id == id)?;
+            let h = sim.people().iter().find(|h| h.id == id)?;
             let up = seat(h.pose).map_or(1.62, |s| s.0 + 0.74);
             Some([h.x, h.y.max(footing::at(h.x, h.z, Asker::Feet, Hint::at(h.y)).y) + up, h.z])
         };
         // the camera first, so that a look at it finds it where it will be drawn from
         for p in &self.list {
             if let Some((a, dist, up)) = p.cam {
-                let (x, y, z) = if p.id == 0 { (sim.player.x, sim.player.y, sim.player.z) } else { sim.humans.iter().find(|h| h.id == p.id).map_or((0.0, 0.0, 0.0), |h| (h.x, h.y.max(footing::at(h.x, h.z, Asker::Feet, Hint::at(h.y)).y), h.z)) };
+                let (x, y, z) = if p.id == 0 { (sim.him().x, sim.him().y, sim.him().z) } else { sim.people().iter().find(|h| h.id == p.id).map_or((0.0, 0.0, 0.0), |h| (h.x, h.y.max(footing::at(h.x, h.z, Asker::Feet, Hint::at(h.y)).y), h.z)) };
                 let (x, z) = (x + p.cam_at.0, z + p.cam_at.2);
                 sim.cam.target = crate::math::v3(x, y + up, z);
                 sim.cam.pos = crate::math::v3(x + a.sin() * dist, y + up, z + a.cos() * dist);
@@ -185,7 +186,7 @@ impl Puppets {
             p.perf.wide = wide;
             p.perf.mouth = p.viseme.map_or_else(Default::default, |v| v.shape());
             let Some(me) = eyes(sim, p.id) else { continue };
-            let heading = if p.id == 0 { sim.player.heading } else { sim.humans.iter().find(|h| h.id == p.id).map_or(0.0, |h| h.heading) };
+            let heading = if p.id == 0 { sim.him().heading } else { sim.people().iter().find(|h| h.id == p.id).map_or(0.0, |h| h.heading) };
             let ahead = |yaw: f32, pitch: f32| Some([me[0] + (heading + yaw).sin() * 3.0, me[1] + pitch * 3.0, me[2] + (heading + yaw).cos() * 3.0]);
             p.perf.look = match p.look.as_str() {
                 "player" => eyes(sim, 0),
@@ -202,10 +203,10 @@ impl Puppets {
         }
         for (id, perf) in out {
             if id == 0 {
-                sim.player.perf = perf;
-            } else if let Some(h) = sim.humans.iter_mut().find(|h| h.id == id) {
-                sim.acting.set_perf(h.id, perf);
+                sim.rig().him.perf = perf;
+            } else if let Some(h) = sim.rig().people.iter_mut().find(|h| h.id == id) {
                 h.speed = 0.0;
+                sim.acting.set_perf(id, perf);
             }
         }
     }

@@ -2,7 +2,7 @@
 //! the harness's handle on it, `folkwalk` and the `gear_*` snapshot fields.
 use crate::feature::{Cx, Feature, StoryView};
 use crate::footing::{self, Asker, Hint};
-use crate::sim::{gear_at, FolkId, HKind, Human, Look, Sim};
+use crate::sim::{FolkId, HKind, Human, Known, Look, Sim, gear_at};
 use crate::roads::on_carriageway;
 
 /// The harness's side of it (harness/docs/game.md): `folkwalk` sends one of the townsfolk
@@ -47,11 +47,11 @@ impl Feature for Carrying {
         let a: Vec<f32> = args.iter().skip(1).filter_map(|v| v.parse().ok()).collect();
         let g = |i: usize, d: f32| a.get(i).copied().unwrap_or(d);
         let s = &mut *cx.sim;
-        let (h, px, pz) = (s.player.heading, s.player.x, s.player.z);
+        let (h, px, pz) = (s.him().heading, s.him().x, s.him().z);
         let at = |ahead: f32, right: f32| (px + h.sin() * ahead - h.cos() * right, pz + h.cos() * ahead + h.sin() * right);
         let (from, to) = (at(g(0, 8.0), g(1, 0.0)), at(g(2, -6.0), g(3, 0.0)));
         let i = s.spawn_human(HKind::Ped, from.0, from.1);
-        let w = &mut s.humans[i];
+        let w = &mut s.rig().people[i];
         w.look = Look::Folk(k, 3);
         w.heading = (to.0 - from.0).atan2(to.1 - from.1);
         w.y = footing::at(from.0, from.1, Asker::Walker, Hint::NONE).y;
@@ -69,10 +69,10 @@ impl Feature for Carrying {
         if self.settle > 0 {
             self.settle -= 1;
         } else {
-            self.worst = self.worst.max(s.gear_overlap(s.player.x, s.player.z, 40.0));
+            self.worst = self.worst.max(s.gear_overlap(s.him().x, s.him().z, 40.0));
         }
         let Some((id, to)) = self.walker else { return };
-        match s.humans.iter().find(|h| h.id == id) {
+        match s.people().iter().find(|h| h.id == id) {
             Some(w) => {
                 // (on the way there: from then on she is on her own way, which crosses roads)
                 if self.nearest > 1.5 {
@@ -89,7 +89,7 @@ impl Feature for Carrying {
     }
 
     fn snapshot(&self, sim: &Sim, _story: &dyn StoryView) -> String {
-        let w = self.walker.and_then(|(id, _)| sim.humans.iter().find(|h| h.id == id));
+        let w = self.walker.and_then(|(id, _)| sim.people().iter().find(|h| h.id == id));
         let (speed, wait, rock) = w.map_or((-1.0, 0.0, 0.0), |w| (w.speed, w.give.wait, w.give.rock));
         let to = if w.is_some() { self.nearest } else { -1.0 };
         format!(

@@ -421,14 +421,14 @@ impl App {
             story.start(&mut sim.cued(), &id, true);
         }
         if js::dbg(0) > 0.5 {
-            sim.player.x = js::dbg(1);
-            sim.player.z = js::dbg(2);
-            sim.player.y = footing::at(sim.player.x, sim.player.z, Asker::Walker, Hint::NONE).y;
+            sim.rig().him.x = js::dbg(1);
+            sim.rig().him.z = js::dbg(2);
+            sim.rig().him.y = footing::at(sim.him().x, sim.him().z, Asker::Walker, Hint::NONE).y;
             sim.cam.yaw = js::dbg(3);
-            sim.player.heading = js::dbg(3) + std::f32::consts::PI;
+            sim.rig().him.heading = js::dbg(3) + std::f32::consts::PI;
             // every cell round the new start is made now, as `Sim::new` does for the usual one,
             // so the first frame drawn is complete and nothing arrives a cell a frame after it
-            sim.world.ensure(sim.player.x, sim.player.z, 10_000);
+            sim.world.ensure(sim.him().x, sim.him().z, 10_000);
             sim.absorb_fresh_cells();
             if js::dbg(4) > 0.5 {
                 lineup(&mut sim);

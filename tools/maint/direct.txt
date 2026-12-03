@@ -6,17 +6,13 @@
 render/vardergfx.rs 1
 eggs/genie.rs 2
 eggs/yardman.rs 2
-dev.rs 4
 animals.rs 6
 plant.rs 6
 app/photo.rs 7
-app.rs 8
-carrying.rs 8
 render/animq.rs 8
 jobs.rs 11
 site.rs 12
 driven.rs 16
-puppets.rs 20
 farmyard.rs 24
 prejudice.rs 26
 jobs/run.rs 33
@@ -24,5 +20,4 @@ ride.rs 34
 gang.rs 39
 stealth.rs 41
 scramblers.rs 48
-app/commands.rs 87
 fight.rs 177

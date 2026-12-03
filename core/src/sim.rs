@@ -70,6 +70,8 @@ pub use known::{Him, Known, Shot};
 /// The town as the renderer and the shell's snapshot read it: everything, to look at.
 mod posing;
 pub use posing::Posing;
+/// The back door for the harness's commands and the tests.
+mod rig;
 #[cfg(test)]
 mod traffic_tests;
 #[cfg(test)]
