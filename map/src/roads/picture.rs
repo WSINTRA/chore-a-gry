@@ -186,6 +186,23 @@ fn fill_of(c: Class) -> u32 {
     }
 }
 
+/// The rectangle of the map being drawn, and at how many pixels to the metre.
+#[derive(Clone, Copy)]
+struct View {
+    x0: f32,
+    z0: f32,
+    x1: f32,
+    z1: f32,
+    scale: f32,
+}
+
+impl View {
+    /// Whether any of the box `b` (its least x and z, its greatest) is in view.
+    fn seen(&self, b: (f32, f32, f32, f32)) -> bool {
+        b.2 >= self.x0 && b.0 <= self.x1 && b.3 >= self.z0 && b.1 <= self.z1
+    }
+}
+
 /// The map of a rectangle at `scale` pixels to the metre. `labels`: 0 none, 1 places and main
 /// roads, 2 every street.
 pub fn render(net: &Net, x0: f32, z0: f32, x1: f32, z1: f32, scale: f32, labels: u8) -> Image {
@@ -196,49 +213,7 @@ pub fn render(net: &Net, x0: f32, z0: f32, x1: f32, z1: f32, scale: f32, labels:
     for y in (0..im.h).step_by(step) {
         for x in (0..im.w).step_by(step) {
             let p = [x0 + (x as f32 + step as f32 * 0.5) / scale, z0 + (y as f32 + step as f32 * 0.5) / scale];
-            let c = match lay.land(p) {
-                Land::Sea => 0x9cc4dc,
-                Land::Area(a) => match lay.areas[a as usize].kind.as_str() {
-                    "basin" => 0x9cc4dc,
-                    "wood" => 0x9fc08a,
-                    "cemetery" | "allotments" => 0xc4d8a8,
-                    "works" | "docks" | "prison" | "lot" | "market" | "station" => 0xd6d0cc,
-                    "carpark" => 0xc8c4c8,
-                    "newbuild" => 0xcdbb9c,
-                    "sands" => 0xf0e2b0,
-                    _ => 0xb9dba0,
-                },
-                Land::District(d) => match lay.districts[d as usize].pattern {
-                    layout::Pattern::Works => 0xe3dce4,
-                    layout::Pattern::Centre => 0xf3e6da,
-                    layout::Pattern::Terraces => 0xefe9e0,
-                    _ => 0xf0eee6,
-                },
-                Land::Country => {
-                    let r = crate::terrain::ruggedness(p[0], p[1]);
-                    // a hill's cover (`hill::Hill::cover`)
-                    let hill = lay.hills.iter().find_map(|h| h.cover(p, super::ground::base_under_hills(p[0], p[1])));
-                    if let Some(c) = hill.filter(|c| *c != super::hill::Cover::Field) {
-                        use super::hill::Cover::*;
-                        match c {
-                            Wood => 0x6f9a5c,
-                            Bracken => 0xb7c27e,
-                            Heather => 0xb59aa6,
-                            Bare => 0xd9c7a0,
-                            Rock => 0xa49a8c,
-                            Field => 0,
-                        }
-                    } else if p[0] > lay.shore(p[1]) - 62.0 {
-                        0xf0e2b0
-                    } else if r > 0.5 {
-                        0xd8cfa8
-                    } else if r > 0.25 {
-                        0xdfe2b8
-                    } else {
-                        0xe4edcf
-                    }
-                }
-            };
+            let c = land_colour(lay, p);
             for dy in 0..step {
                 for dx in 0..step {
                     im.set((x + dx) as i32, (y + dy) as i32, c);
@@ -246,7 +221,8 @@ pub fn render(net: &Net, x0: f32, z0: f32, x1: f32, z1: f32, scale: f32, labels:
             }
         }
     }
-    let seen = |b: (f32, f32, f32, f32)| b.2 >= x0 && b.0 <= x1 && b.3 >= z0 && b.1 <= z1;
+    let v = View { x0, z0, x1, z1, scale };
+    let seen = |b: (f32, f32, f32, f32)| v.seen(b);
     for w in &lay.water {
         im.line(&w.pts, w.width.max(1.5 / scale), 0x7fb2d6);
     }
@@ -297,7 +273,65 @@ pub fn render(net: &Net, x0: f32, z0: f32, x1: f32, z1: f32, scale: f32, labels:
     }
     // roads: casings first, then fills, minor classes under major
     let ids = net.edges_in(x0 - 40.0, z0 - 40.0, x1 + 40.0, z1 + 40.0);
-    let mut order = ids.clone();
+    draw_roads(&mut im, net, &ids, &v);
+    if labels > 0 {
+        draw_labels(&mut im, net, &ids, &v, labels);
+    }
+    im
+}
+
+/// The colour of the land at `p`: sea, moor, fields, the districts tinted by kind.
+fn land_colour(lay: &layout::Layout, p: P) -> u32 {
+    match lay.land(p) {
+        Land::Sea => 0x9cc4dc,
+        Land::Area(a) => match lay.areas[a as usize].kind.as_str() {
+            "basin" => 0x9cc4dc,
+            "wood" => 0x9fc08a,
+            "cemetery" | "allotments" => 0xc4d8a8,
+            "works" | "docks" | "prison" | "lot" | "market" | "station" => 0xd6d0cc,
+            "carpark" => 0xc8c4c8,
+            "newbuild" => 0xcdbb9c,
+            "sands" => 0xf0e2b0,
+            _ => 0xb9dba0,
+        },
+        Land::District(d) => match lay.districts[d as usize].pattern {
+            layout::Pattern::Works => 0xe3dce4,
+            layout::Pattern::Centre => 0xf3e6da,
+            layout::Pattern::Terraces => 0xefe9e0,
+            _ => 0xf0eee6,
+        },
+        Land::Country => {
+            let r = crate::terrain::ruggedness(p[0], p[1]);
+            // a hill's cover (`hill::Hill::cover`)
+            let hill = lay.hills.iter().find_map(|h| h.cover(p, super::ground::base_under_hills(p[0], p[1])));
+            if let Some(c) = hill.filter(|c| *c != super::hill::Cover::Field) {
+                use super::hill::Cover::*;
+                match c {
+                    Wood => 0x6f9a5c,
+                    Bracken => 0xb7c27e,
+                    Heather => 0xb59aa6,
+                    Bare => 0xd9c7a0,
+                    Rock => 0xa49a8c,
+                    Field => 0,
+                }
+            } else if p[0] > lay.shore(p[1]) - 62.0 {
+                0xf0e2b0
+            } else if r > 0.5 {
+                0xd8cfa8
+            } else if r > 0.25 {
+                0xdfe2b8
+            } else {
+                0xe4edcf
+            }
+        }
+    }
+}
+
+/// The roads `ids` and the junctions in view: casings first, then fills, minor classes under
+/// major.
+fn draw_roads(im: &mut Image, net: &Net, ids: &[u32], v: &View) {
+    let View { x0, z0, x1, z1, scale } = *v;
+    let mut order = ids.to_vec();
     order.sort_by_key(|e| std::cmp::Reverse(net.edges[*e as usize].class.rank()));
     for pass in 0..2 {
         for &e in &order {
@@ -339,43 +373,47 @@ pub fn render(net: &Net, x0: f32, z0: f32, x1: f32, z1: f32, scale: f32, labels:
             }
         }
     }
-    if labels > 0 {
-        // one label per named road at the middle of its longest edge in view
-        let mut best: Vec<Option<(f32, P)>> = vec![None; net.names.len()];
-        for &e in &ids {
-            let ed = &net.edges[e as usize];
-            if ed.name == 0 || (labels < 2 && ed.class.rank() > 3) {
-                continue;
-            }
-            let m = ed.at(ed.len * 0.5).0;
-            if m[0] < x0 + 30.0 || m[0] > x1 - 30.0 || m[1] < z0 + 10.0 || m[1] > z1 - 10.0 {
-                continue;
-            }
-            if best[ed.name as usize].map_or(true, |b| ed.len > b.0) {
-                best[ed.name as usize] = Some((ed.len, m));
-            }
+}
+
+/// The names: of each named road among `ids` (`labels` 1: only the main roads), the areas, the
+/// districts and the places.
+fn draw_labels(im: &mut Image, net: &Net, ids: &[u32], v: &View, labels: u8) {
+    let View { x0, z0, x1, z1, scale } = *v;
+    let (lay, seen) = (&net.layout, |b: (f32, f32, f32, f32)| v.seen(b));
+    // one label per named road at the middle of its longest edge in view
+    let mut best: Vec<Option<(f32, P)>> = vec![None; net.names.len()];
+    for &e in ids {
+        let ed = &net.edges[e as usize];
+        if ed.name == 0 || (labels < 2 && ed.class.rank() > 3) {
+            continue;
         }
-        let size = if scale >= 1.5 { 2 } else { 1 };
-        for (k, b) in best.iter().enumerate() {
-            if let Some((_, m)) = b {
-                im.text(*m, &net.names[k], size, 0x303030, 0xffffff);
-            }
+        let m = ed.at(ed.len * 0.5).0;
+        if m[0] < x0 + 30.0 || m[0] > x1 - 30.0 || m[1] < z0 + 10.0 || m[1] > z1 - 10.0 {
+            continue;
         }
-        for a in &lay.areas {
-            if seen(a.bb) && !a.name.is_empty() {
-                im.text(poly_centroid(&a.poly), &a.name, size, 0x2a5a2a, 0xffffff);
-            }
-        }
-        for d in &lay.districts {
-            if seen(d.bb) && labels < 2 {
-                im.text(poly_centroid(&d.poly), &d.name, size + 1, 0x7a4a6a, 0xffffff);
-            }
-        }
-        for p in &lay.places {
-            im.text([p.x, p.z], &p.name, size, 0x8a1a3a, 0xffffff);
+        if best[ed.name as usize].map_or(true, |b| ed.len > b.0) {
+            best[ed.name as usize] = Some((ed.len, m));
         }
     }
-    im
+    let size = if scale >= 1.5 { 2 } else { 1 };
+    for (k, b) in best.iter().enumerate() {
+        if let Some((_, m)) = b {
+            im.text(*m, &net.names[k], size, 0x303030, 0xffffff);
+        }
+    }
+    for a in &lay.areas {
+        if seen(a.bb) && !a.name.is_empty() {
+            im.text(poly_centroid(&a.poly), &a.name, size, 0x2a5a2a, 0xffffff);
+        }
+    }
+    for d in &lay.districts {
+        if seen(d.bb) && labels < 2 {
+            im.text(poly_centroid(&d.poly), &d.name, size + 1, 0x7a4a6a, 0xffffff);
+        }
+    }
+    for p in &lay.places {
+        im.text([p.x, p.z], &p.name, size, 0x8a1a3a, 0xffffff);
+    }
 }
 
 #[cfg(test)]

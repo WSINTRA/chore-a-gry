@@ -384,6 +384,142 @@ fn all_beck_levels(net: &Net, g: &Ground) -> (Vec<Vec<Option<f32>>>, Vec<Vec<f32
         .unzip()
 }
 
+/// Each road's long profile, a height at each of its points, and each junction's height: the
+/// land along the road, smoothed (more for faster roads), and pinned to one height where roads
+/// meet.
+fn long_profiles(net: &Net) -> (Vec<Vec<f32>>, Vec<f32>) {
+    let mut ys: Vec<Vec<f32>> = net
+        .edges
+        .iter()
+        .map(|e| {
+            let raw: Vec<f32> = e.pts.iter().map(|p| base(p[0], p[1])).collect();
+            let win = match e.class {
+                Class::Dual | Class::A => 14,
+                Class::Main | Class::Street => 7,
+                Class::Track | Class::Path => 2,
+                _ => 5,
+            };
+            let n = raw.len();
+            let mut v = raw;
+            for _ in 0..2 {
+                let q = v.clone();
+                for k in 0..n {
+                    let (a, b) = (k.saturating_sub(win), (k + win).min(n - 1));
+                    v[k] = q[a..=b].iter().sum::<f32>() / (b - a + 1) as f32;
+                }
+            }
+            v
+        })
+        .collect();
+    let node_y: Vec<f32> = net
+        .nodes
+        .iter()
+        .map(|n| {
+            // the most important road through decides
+            let best = n.out.iter().map(|o| net.edges[o.0 as usize].class.rank()).min().unwrap_or(0);
+            let v: Vec<f32> = n.out.iter().filter(|o| net.edges[o.0 as usize].class.rank() == best).map(|&(e, at_b)| if at_b { *ys[e as usize].last().unwrap() } else { ys[e as usize][0] }).collect();
+            v.iter().sum::<f32>() / v.len().max(1) as f32
+        })
+        .collect();
+    // Each road is pinned to its junctions' heights and eases from there to its own line
+    // over half of what is left of it (at most 48 m), so that the corrections from the two
+    // ends never overlap. From where it is pinned: the junction's middle, where the roads
+    // meet in a plain junction (whose surface is drawn through the heights of the roads' ends,
+    // `town::graph::node_surface`), and where its own strip begins at a roundabout or a
+    // turning head, which are drawn level (`profile` puts it at that height there exactly,
+    // whatever the points are: pinned at the middle only, a road met a roundabout's ring a
+    // step up or down).
+    for (i, e) in net.edges.iter().enumerate() {
+        let v = &mut ys[i];
+        let (ta, tb) = ends(net, e);
+        let (ya, yb) = (node_y[e.a as usize], node_y[e.b as usize]);
+        let (da, db) = (ya - along_y(e, v, ta), yb - along_y(e, v, tb));
+        let reach = ((tb - ta) * 0.5).min(48.0).max(0.5);
+        for (k, y) in v.iter_mut().enumerate() {
+            let s = e.cum[k];
+            *y = if s <= ta {
+                ya
+            } else if s >= tb {
+                yb
+            } else {
+                *y + da * (1.0 - smooth01((s - ta) / reach)) + db * (1.0 - smooth01((tb - s) / reach))
+            };
+        }
+    }
+    (ys, node_y)
+}
+
+/// The bridges: lifts the road that goes over to clear what is under it, level across the span
+/// and down again on embankments either side.
+fn lift_over_decks(net: &Net, ys: &mut [Vec<f32>], decks: &[Deck]) {
+    for d in decks.iter().filter(|d| d.viaduct) {
+        // level from the land at one abutment to the land at the other, and the road either
+        // side eased onto it
+        let e = &net.edges[d.e as usize];
+        let ys_e = &mut ys[d.e as usize];
+        let (s0, s1) = (d.s - d.half, d.s + d.half);
+        let at = |v: &[f32], s: f32| {
+            let n = v.len();
+            let f = (s / e.len.max(1e-3)).clamp(0.0, 1.0) * (n - 1) as f32;
+            let k = (f as usize).min(n - 2);
+            v[k] + (v[k + 1] - v[k]) * (f - k as f32)
+        };
+        let (y0, y1) = (base(e.at(s0).0[0], e.at(s0).0[1]), base(e.at(s1).0[0], e.at(s1).0[1]));
+        let (o0, o1) = (y0 - at(ys_e, s0), y1 - at(ys_e, s1));
+        const EASE: f32 = 50.0;
+        for k in 0..ys_e.len() {
+            let s = e.cum[k];
+            if s >= s0 && s <= s1 {
+                ys_e[k] = y0 + (y1 - y0) * (s - s0) / (s1 - s0).max(1e-3);
+            } else if s < s0 && s0 - s < EASE {
+                ys_e[k] += o0 * (1.0 - smooth01((s0 - s) / EASE));
+            } else if s > s1 && s - s1 < EASE {
+                ys_e[k] += o1 * (1.0 - smooth01((s - s1) / EASE));
+            }
+        }
+    }
+    for d in decks.iter().filter(|d| !d.viaduct) {
+        let e = &net.edges[d.e as usize];
+        let ys_e = &mut ys[d.e as usize];
+        let at = {
+            let n = ys_e.len();
+            let f = (d.s / e.len.max(1e-3)).clamp(0.0, 1.0) * (n - 1) as f32;
+            let k = (f as usize).min(n - 2);
+            ys_e[k] + (ys_e[k + 1] - ys_e[k]) * (f - k as f32)
+        };
+        let lift = (d.under_y + DECK_CLEAR - at).max(0.0);
+        let ramp = if e.class == Class::Dual { 150.0f32 } else { 115.0 }.min(d.s - d.half - 8.0).min(e.len - d.s - d.half - 8.0).max(20.0);
+        for k in 0..ys_e.len() {
+            let ds = ((e.cum[k] - d.s).abs() - d.half).max(0.0);
+            if ds < ramp {
+                ys_e[k] += lift * (0.5 + 0.5 * (std::f32::consts::PI * ds / ramp).cos());
+            }
+        }
+    }
+}
+
+/// The stopping places (each by its area's number): level at the mean of the land inside them.
+fn pitch_levels(net: &Net) -> Vec<(usize, f32)> {
+    let mut pitches = vec![];
+    for (i, a) in net.layout.areas.iter().enumerate().filter(|a| a.1.kind == "pitch") {
+        let (mut sum, mut n) = (0.0f32, 0usize);
+        let mut z = a.bb.1;
+        while z <= a.bb.3 {
+            let mut x = a.bb.0;
+            while x <= a.bb.2 {
+                if poly_contains(&a.poly, [x, z]) {
+                    sum += base(x, z);
+                    n += 1;
+                }
+                x += 4.0;
+            }
+            z += 4.0;
+        }
+        pitches.push((i, if n > 0 { sum / n as f32 } else { base(a.bb.0, a.bb.1) }));
+    }
+    pitches
+}
+
 impl Ground {
     fn new(net: &Net) -> Ground {
         let mut wgrid: HashMap<(i32, i32), Vec<(u16, u32)>> = HashMap::new();
@@ -399,133 +535,14 @@ impl Ground {
                 }
             }
         }
-        // each road's long profile: the land along it, smoothed (more for faster roads), and
-        // pinned to one height where roads meet
-        let mut ys: Vec<Vec<f32>> = net
-            .edges
-            .iter()
-            .map(|e| {
-                let raw: Vec<f32> = e.pts.iter().map(|p| base(p[0], p[1])).collect();
-                let win = match e.class {
-                    Class::Dual | Class::A => 14,
-                    Class::Main | Class::Street => 7,
-                    Class::Track | Class::Path => 2,
-                    _ => 5,
-                };
-                let n = raw.len();
-                let mut v = raw;
-                for _ in 0..2 {
-                    let q = v.clone();
-                    for k in 0..n {
-                        let (a, b) = (k.saturating_sub(win), (k + win).min(n - 1));
-                        v[k] = q[a..=b].iter().sum::<f32>() / (b - a + 1) as f32;
-                    }
-                }
-                v
-            })
-            .collect();
-        let node_y: Vec<f32> = net
-            .nodes
-            .iter()
-            .map(|n| {
-                // the most important road through decides
-                let best = n.out.iter().map(|o| net.edges[o.0 as usize].class.rank()).min().unwrap_or(0);
-                let v: Vec<f32> = n.out.iter().filter(|o| net.edges[o.0 as usize].class.rank() == best).map(|&(e, at_b)| if at_b { *ys[e as usize].last().unwrap() } else { ys[e as usize][0] }).collect();
-                v.iter().sum::<f32>() / v.len().max(1) as f32
-            })
-            .collect();
-        // Each road is pinned to its junctions' heights and eases from there to its own line
-        // over half of what is left of it (at most 48 m), so that the corrections from the two
-        // ends never overlap. From where it is pinned: the junction's middle, where the roads
-        // meet in a plain junction (whose surface is drawn through the heights of the roads' ends,
-        // `town::graph::node_surface`), and where its own strip begins at a roundabout or a
-        // turning head, which are drawn level (`profile` puts it at that height there exactly,
-        // whatever the points are: pinned at the middle only, a road met a roundabout's ring a
-        // step up or down).
-        for (i, e) in net.edges.iter().enumerate() {
-            let v = &mut ys[i];
-            let (ta, tb) = ends(net, e);
-            let (ya, yb) = (node_y[e.a as usize], node_y[e.b as usize]);
-            let (da, db) = (ya - along_y(e, v, ta), yb - along_y(e, v, tb));
-            let reach = ((tb - ta) * 0.5).min(48.0).max(0.5);
-            for (k, y) in v.iter_mut().enumerate() {
-                let s = e.cum[k];
-                *y = if s <= ta {
-                    ya
-                } else if s >= tb {
-                    yb
-                } else {
-                    *y + da * (1.0 - smooth01((s - ta) / reach)) + db * (1.0 - smooth01((tb - s) / reach))
-                };
-            }
-        }
+        let (mut ys, node_y) = long_profiles(net);
         // the bridges: lift the road that goes over to clear what is under it, level across
         // the span and down again on embankments either side
         let decks = find_decks(net, &ys);
-        for d in decks.iter().filter(|d| d.viaduct) {
-            // level from the land at one abutment to the land at the other, and the road either
-            // side eased onto it
-            let e = &net.edges[d.e as usize];
-            let ys_e = &mut ys[d.e as usize];
-            let (s0, s1) = (d.s - d.half, d.s + d.half);
-            let at = |v: &[f32], s: f32| {
-                let n = v.len();
-                let f = (s / e.len.max(1e-3)).clamp(0.0, 1.0) * (n - 1) as f32;
-                let k = (f as usize).min(n - 2);
-                v[k] + (v[k + 1] - v[k]) * (f - k as f32)
-            };
-            let (y0, y1) = (base(e.at(s0).0[0], e.at(s0).0[1]), base(e.at(s1).0[0], e.at(s1).0[1]));
-            let (o0, o1) = (y0 - at(ys_e, s0), y1 - at(ys_e, s1));
-            const EASE: f32 = 50.0;
-            for k in 0..ys_e.len() {
-                let s = e.cum[k];
-                if s >= s0 && s <= s1 {
-                    ys_e[k] = y0 + (y1 - y0) * (s - s0) / (s1 - s0).max(1e-3);
-                } else if s < s0 && s0 - s < EASE {
-                    ys_e[k] += o0 * (1.0 - smooth01((s0 - s) / EASE));
-                } else if s > s1 && s - s1 < EASE {
-                    ys_e[k] += o1 * (1.0 - smooth01((s - s1) / EASE));
-                }
-            }
-        }
-        for d in decks.iter().filter(|d| !d.viaduct) {
-            let e = &net.edges[d.e as usize];
-            let ys_e = &mut ys[d.e as usize];
-            let at = {
-                let n = ys_e.len();
-                let f = (d.s / e.len.max(1e-3)).clamp(0.0, 1.0) * (n - 1) as f32;
-                let k = (f as usize).min(n - 2);
-                ys_e[k] + (ys_e[k + 1] - ys_e[k]) * (f - k as f32)
-            };
-            let lift = (d.under_y + DECK_CLEAR - at).max(0.0);
-            let ramp = if e.class == Class::Dual { 150.0f32 } else { 115.0 }.min(d.s - d.half - 8.0).min(e.len - d.s - d.half - 8.0).max(20.0);
-            for k in 0..ys_e.len() {
-                let ds = ((e.cum[k] - d.s).abs() - d.half).max(0.0);
-                if ds < ramp {
-                    ys_e[k] += lift * (0.5 + 0.5 * (std::f32::consts::PI * ds / ramp).cos());
-                }
-            }
-        }
+        lift_over_decks(net, &mut ys, &decks);
         // roads that lie over each other, at one height (`meet`)
         meet::settle(net, &mut ys, &node_y, &decks);
-        // the stopping places: level at the mean of the land inside them
-        let mut pitches = vec![];
-        for (i, a) in net.layout.areas.iter().enumerate().filter(|a| a.1.kind == "pitch") {
-            let (mut sum, mut n) = (0.0f32, 0usize);
-            let mut z = a.bb.1;
-            while z <= a.bb.3 {
-                let mut x = a.bb.0;
-                while x <= a.bb.2 {
-                    if poly_contains(&a.poly, [x, z]) {
-                        sum += base(x, z);
-                        n += 1;
-                    }
-                    x += 4.0;
-                }
-                z += 4.0;
-            }
-            pitches.push((i, if n > 0 { sum / n as f32 } else { base(a.bb.0, a.bb.1) }));
-        }
+        let pitches = pitch_levels(net);
         let vbox = decks
             .iter()
             .enumerate()
