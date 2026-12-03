@@ -357,7 +357,7 @@ impl Prejudice {
                     self.clock += 1.0 / 3.0;
                     if crate::fight::of(sim).has_gun {
                         let fine = sim.him().cash.clamp(0, 50);
-                        sim.player.cash -= fine;
+                        sim.pay(-fine);
                         crate::fight::mine(sim).has_gun = false;
                         crate::fight::mine(sim).fists = true;
                         self.found += 1;
@@ -475,8 +475,8 @@ impl Prejudice {
                     sim.show(Fx::Toast("TWO POUND, AND YOU HAVEN'T GOT IT".into()));
                     return true;
                 }
-                sim.player.cash -= 2;
-                sim.player.hp = 100.0;
+                sim.pay(-2);
+                sim.mend();
                 crate::fight::mine(sim).me.daze = 0.0;
                 crate::fight::mine(sim).me.stamina = 1.0;
                 self.served += 1;

@@ -72,6 +72,8 @@ mod posing;
 pub use posing::Posing;
 /// The back door for the harness's commands and the tests.
 mod rig;
+/// What a feature asks of the people, the vehicles and him that are not its own.
+mod verbs;
 #[cfg(test)]
 mod traffic_tests;
 #[cfg(test)]

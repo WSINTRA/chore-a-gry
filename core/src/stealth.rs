@@ -620,7 +620,7 @@ impl Stealth {
             }
             self.van = Some(id);
         }
-        sim.player.hp = 100.0;
+        sim.mend();
         crate::fight::mine(sim).fists = true;
         crate::fight::mine(sim).has_gun = false;
         sim.player.ammo = [0; 4];

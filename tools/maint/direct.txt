@@ -4,20 +4,18 @@
 # fallen). Numbers only ever fall: read by `sim::Known`, change by a verb (`sim/verbs.rs`) or
 # through `sim::Mine`; the harness and the tests by `sim::Rig`.
 render/vardergfx.rs 1
-eggs/genie.rs 2
+animals.rs 2
 eggs/yardman.rs 2
-animals.rs 6
-plant.rs 6
 app/photo.rs 7
 render/animq.rs 8
-jobs.rs 11
+jobs.rs 10
 site.rs 12
 driven.rs 16
+prejudice.rs 23
 farmyard.rs 24
-prejudice.rs 26
-jobs/run.rs 33
+jobs/run.rs 30
 ride.rs 34
 gang.rs 39
-stealth.rs 41
+stealth.rs 40
 scramblers.rs 48
 fight.rs 177

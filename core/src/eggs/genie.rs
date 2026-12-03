@@ -107,7 +107,7 @@ impl Genie {
         }
         self.on = true;
         self.gone = true;
-        sim.player.look = Some(CastId::Genie);
+        sim.played_as(Some(CastId::Genie));
         puff(sim);
         sim.show(Fx::Sound { name: "discover", vol: 0.6 });
     }
@@ -119,7 +119,7 @@ impl Genie {
         }
         self.on = false;
         if sim.him().look == Some(CastId::Genie) {
-            sim.player.look = None;
+            sim.played_as(None);
             puff(sim);
         }
     }

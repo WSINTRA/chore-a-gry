@@ -456,7 +456,7 @@ fn apply(s: &mut Sim, c: Cue) -> Reply {
                 s.bark_ask = None;
             }
         }
-        Cue::Pay(n) => s.player.cash += n,
+        Cue::Pay(n) => s.pay(n),
         Cue::Rep(n) => s.progress.rep = (s.progress.rep + n).max(0),
         Cue::Purse { cash, rep } => {
             s.player.cash = cash;
@@ -571,7 +571,7 @@ fn him(s: &mut Sim, c: HimCue) {
         HimCue::Perf(p) => s.player.perf = p,
         HimCue::NoGesture => s.player.perf.gesture = 0,
         HimCue::Carry(on) => s.player.carry = on,
-        HimCue::Mend => s.player.hp = 100.0,
+        HimCue::Mend => s.mend(),
     }
 }
 

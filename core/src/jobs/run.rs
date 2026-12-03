@@ -145,7 +145,7 @@ impl Jobs {
 
     pub(super) fn job_begin(&mut self, sim: &mut Sim, mut job: Job, board: Option<&Board>) {
         self.job_cancel(sim);
-        sim.player.cash -= job.stake;
+        sim.pay(-job.stake);
         if job.kind.needs_van() {
             // your own van or 4x4 if it is to hand (or whatever van you are sat in); else a lend of one
             let pid = sim.mount().drives();
@@ -307,7 +307,7 @@ impl Jobs {
             notes.push(format!("{} {:.0}%", job.cond_label.to_lowercase(), c * 100.0));
         }
         let before = tier(sim);
-        sim.player.cash += pay;
+        sim.pay(pay);
         sim.progress.rep += job.rep;
         sim.progress.done += 1;
         self.paid(job.kind.key(), pay + job.earned);
@@ -651,7 +651,7 @@ pub(super) fn target_done(sim: &mut Sim, job: &mut Job, ti: usize) {
         Act::Drop => {
             let frac = job.timer.unwrap_or(0.0) / job.timer_total.max(1.0);
             let tip = (job.pay as f32 * frac.clamp(0.0, 1.0)) as i64;
-            sim.player.cash += job.pay + tip;
+            sim.pay(job.pay + tip);
             job.earned += job.pay + tip;
             job.items += 1;
             toast(sim, match (job.kind, tip > 0) {

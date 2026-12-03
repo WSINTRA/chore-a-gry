@@ -40,8 +40,9 @@ pub(crate) struct Plant {
 /// Works the tip lever of the dumper he is on: the skip over, or back. False if he is not
 /// on one.
 pub(crate) fn tip_lever(sim: &mut Sim) -> bool {
-    let Some(i) = sim.player_car().filter(|i| sim.cars[*i].kind == CarKind::Dumper && !sim.cars[*i].wreck) else { return false };
-    sim.cars[i].trim ^= dumper::TIPPED;
+    if !sim.tip_lever() {
+        return false;
+    }
     sim.show(Fx::Sound { name: "latch", vol: 0.5 });
     true
 }
@@ -53,13 +54,11 @@ impl Plant {
         let dt = (sim.time - self.last_t).clamp(0.0, 0.1);
         self.last_t = sim.time;
         self.stand(sim);
-        if !self.hinted && sim.player_car().is_some_and(|i| sim.cars[i].kind == CarKind::Dumper) {
+        if !self.hinted && sim.his_car().is_some_and(|c| c.kind == CarKind::Dumper) {
             self.hinted = true;
             sim.show(Fx::Toast("T TIPS THE SKIP".into()));
         }
-        for c in sim.cars.iter_mut().filter(|c| c.kind == CarKind::Dumper) {
-            dumper::tip(c, dt);
-        }
+        sim.work_skips(dt);
     }
 
     /// The spots near him: a dumper put on each when the ground there is made, forgotten when
@@ -68,9 +67,8 @@ impl Plant {
         let slots = self.slots.get_or_insert_with(|| crate::town::dumper_spots().into_iter().map(|spot| Slot { spot, car: None, gone: false }).collect());
         let (px, pz) = (sim.him().x, sim.him().z);
         for s in slots.iter_mut().filter(|s| !s.gone && (s.spot.x - px).hypot(s.spot.z - pz) < NEAR) {
-            match s.car.map(|id| sim.car_index(id)) {
-                Some(Some(i)) => {
-                    let c = &sim.cars[i];
+            match s.car.map(|id| sim.car(id)) {
+                Some(Some(c)) => {
                     if c.driver == Driver::Player {
                         s.gone = true;
                         self.taken += 1;

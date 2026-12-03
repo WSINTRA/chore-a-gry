@@ -615,8 +615,7 @@ impl Animals {
                     let (dx, dz) = (sim.him().x - qx, sim.him().z - qz);
                     let d = dx.hypot(dz);
                     if d < 0.85 && d > 1e-3 {
-                        sim.player.x = qx + dx / d * 0.85;
-                        sim.player.z = qz + dz / d * 0.85;
+                        sim.nudge_him(qx + dx / d * 0.85, qz + dz / d * 0.85);
                     }
                 }
             }
@@ -729,8 +728,7 @@ impl Animals {
                 let d = dx.hypot(dz);
                 let r = 0.6 * s.spot.scale;
                 if d < r && d > 1e-3 {
-                    sim.player.x = s.x + dx / d * r;
-                    sim.player.z = s.z + dz / d * r;
+                    sim.nudge_him(s.x + dx / d * r, s.z + dz / d * r);
                 }
             }
         }

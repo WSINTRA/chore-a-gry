@@ -843,7 +843,7 @@ fn yard_buy(sim: &mut Sim, item: Yard) {
         sim.show(Fx::Sound { name: "click", vol: 1.0 });
         return;
     }
-    sim.player.cash -= price;
+    sim.pay(-price);
     match item {
         Yard::Repair(id, _) => {
             if let Some(c) = sim.cars.iter_mut().find(|c| c.id == id) {
