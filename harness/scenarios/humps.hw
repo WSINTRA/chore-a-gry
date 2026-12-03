@@ -1,0 +1,83 @@
+# Speed humps (map/src/roads/humps.rs, harness/tasks/moor-ride.md): a round-top hump on Gorse Avenue and a pair of cushions on Bilsdale Way as they are drawn, a car stood on one (lifted and tipped by it), driven over one at a crawl and at speed (it is carried over, not stopped or hurt), and a man walked over one.
+dev noheat 1
+dev god 1
+hud off
+time 13
+
+# --- the hump, its triangles and the sign, from above and from the road
+tp -30 92 1.571
+wait 3
+aerial 10 14 90
+wait 1
+shot hump-above
+tp -23.4 92.2 1.571
+wait 1
+state walker-on-the-hump
+
+# --- a car stood before it, with its front wheels on it, astride it, and past it
+tp -62 95 1.571
+wait 1
+spawn hatch
+mount
+until in_car == true 4
+cartp lane -45 90 1.571
+wait 1.5
+state car-on-the-flat
+expect car_tilt < 3.5
+cartp lane -25.2 91.5 1.571
+wait 1.5
+orbit 90 6 1.4 1.0
+shot car-front-wheels-up
+state car-front-wheels-up
+cartp lane -23.4 91.5 1.571
+wait 1.5
+state car-astride
+expect car_y > 2.5
+expect car_y < 2.56
+cartp lane -12 91.5 1.571
+wait 1.5
+state car-past
+
+# --- over it at a crawl
+cartp lane -40 90 1.571
+wait 0.5
+key w down
+wait 0.8
+key w up
+wait 4
+state crawl-after
+expect car_hp > 84
+expect x > -22
+
+# --- and at speed
+cartp lane -70 89 1.571
+wait 0.5
+key w down
+wait 3.4
+shot at-speed
+state at-speed
+key w up
+key s down
+wait 2.5
+key s up
+state at-speed-after
+expect car_hp > 84
+expect x > -20
+
+# --- the cushions on Bilsdale Way
+cartp lane -440.3 -68 0.15
+wait 3
+aerial 12 16 171
+wait 1
+shot cushions-above
+key w down
+wait 1.9
+key w up
+wait 1.2
+key space down
+wait 1.5
+key space up
+state cushions-after
+expect car_hp > 84
+expect z > -40
+state end

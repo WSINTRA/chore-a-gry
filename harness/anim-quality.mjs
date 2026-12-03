@@ -26,7 +26,8 @@
 // Options: --headed, --capped (the browser's 60 frames a second: by default it draws as fast as
 // it can; the game steps 1/60 s a frame either way, so the measures are the same), --quality
 // low|medium|high (low by default: the picture is not what is measured), --frames (keep every
-// frame of every movement in out/animq/<name>/frames/, for looking into one)
+// frame of every movement in out/animq/<name>/frames/, for looking into one), --query wind=0 (more
+// for the page's address: a rule off, `harness/docs/blend.md`)
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -40,6 +41,8 @@ import { compareRuns, tableMd, printHeadline, strip } from './animq/report.mjs'
 import { regimes } from './animq/feel.mjs'
 
 const { argv, flag, has } = options()
+// more for the page's address (--query wind=0)
+const MORE = flag('query', null)
 const OUT = path.join(HARNESS, 'out', 'animq')
 const read = (f) => JSON.parse(fs.readFileSync(f, 'utf8'))
 
@@ -127,7 +130,7 @@ for (const b of batches) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
   let errors = []
   onErrors(page, (t) => errors.push(t.slice(0, 300)), (e) => errors.push('PAGEERROR ' + e.slice(0, 300)))
-  await openGame(page, base, { query: `quality=${quality}`, timeout: 240000 })
+  await openGame(page, base, { query: `quality=${quality}${MORE ? '&' + MORE : ''}`, timeout: 240000 })
   await install(page)
   await record(page, [...SETUP.map((c) => ['cmd', c]), ['wait', 0.8]])
   for (const m of list) {

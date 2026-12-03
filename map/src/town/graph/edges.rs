@@ -389,6 +389,9 @@ pub(super) fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0
     layers::mark(g, Layer::Carriageway);
     let sec_at = |s: f32| r.sec_at(s);
     give_way_lines(g, &r);
+    // its speed humps, if its street has them (`roads::humps`, `graph/humps.rs`)
+    super::humps::edge_humps(g, n, gr, e, x0, z0);
+    layers::mark(g, Layer::Carriageway);
     let town_class = matches!(c, Class::Main | Class::Street | Class::Estate | Class::Terrace) || c == Class::Dual;
     // a zebra crossing with its beacons on the longer streets, here and there
     let zs = ed.ta + run * 0.5;

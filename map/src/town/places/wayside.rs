@@ -8,7 +8,7 @@
 //! `app::place_at`: scenery, not somewhere.
 use super::*;
 use crate::roads::layout::Place;
-use crate::roads::{self, add, dot, left, mul, sub, unit, Net, P};
+use crate::roads::{self, add, left, mul, sub, unit, Net, P};
 use crate::town::drystone::wall;
 use crate::town::far::col;
 
@@ -284,7 +284,7 @@ mod tests {
                 assert!(roads::dist(p, [q.x, q.z]) > 40.0, "\"{}\" and \"{}\" are on top of one another", pl.name, q.name);
             }
             let d = to_road(n, p);
-            assert!((dot(d, d) - 1.0).abs() < 1e-3);
+            assert!((roads::dot(d, d) - 1.0).abs() < 1e-3);
         }
     }
 

@@ -373,6 +373,10 @@ pub(crate) fn edge_spots(e: u32) -> Vec<KerbSpot> {
             if gr.on_span(e, at) || gr.on_span(e, at - 8.0) || gr.on_span(e, at + 8.0) {
                 continue;
             }
+            // nobody is left stood on a speed hump (`roads::humps`)
+            if roads::humps::on(e).iter().any(|h| (at - h.s).abs() < (sp.len + h.len()) * 0.5 + 0.5) {
+                continue;
+            }
             // not on a bend it would stick out of
             let (_, d0) = ed.at(at - sp.len * 0.5);
             let (_, d1) = ed.at(at + sp.len * 0.5);

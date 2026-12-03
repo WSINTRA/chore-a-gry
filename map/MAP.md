@@ -74,6 +74,19 @@ to the nearest road. Lanes are generated out to about 6 km from the town (beyond
 the ends of the A-roads at 4 km, the country has no roads). Street names come from `streets.txt` (a name that ends as that kind of
 street does), then from word lists.
 
+Speed humps: a `humps "<street>" [cushions]` line gives a residential street (an estate road or
+a terrace; not an `unadopted` one) round-top humps, 3.7 m long and 9 cm high, kerb to kerb but
+for the gutters, about every 70 m, 18 m and more from its junctions and only where the road
+runs straight; with `cushions`, a pair of speed cushions (1.7 m wide, 7.5 cm high), one in each
+lane. `roads/humps.rs` says where they are and how high the road stands at a point of one
+(`rise`); `town/graph/humps.rs` draws them from it with the white triangles on each ramp and a
+warning triangle on a post where the street is come into from one without; `town::road_top`
+and `wheel_top` hand `footing` the same shape (for a wheel as a kerb under the tyre, so a
+vehicle is lifted and tipped by it, `sim::parking::kerb_lift`), and the traffic takes them at
+`humps::SPEED` (15 mph; `sim/graph.rs`, `hump_ahead`). The streets generated are listed, with
+the humps there are, by `cargo test -p chore_map --release residential_streets -- --ignored
+--nocapture`. Scenario `humps`.
+
 ### Plots: what stands along the roads
 
 Plots are laid along both sides of every edge by its district's kind (`layout::plots`):
@@ -164,6 +177,7 @@ table; a word `network.txt` uses that names no kind is an empty site, square to 
 | `folly` | the shooting box (`places/folly.rs`): a little domed stone prospect house on the point, its doorway down its hill (away from the nearest `hill`'s summit), dark inside, door and shutters gone; it wants a `pitch` area for its terrace; a stand-in always drawn in `place_far` |
 | `gate` | gateposts: moved onto the nearest road's centre line (a lane, where it leaves a bigger road), two stone pillars either side of it with a few yards of dry-stone wall off each; its face looks along the lane, away from the road |
 | `phonebox` | a red kiosk (the `PhoneBox` prop), lit after dark by its own ceiling lamp and a spill of light from the door (its panes are real glass, their own surface: `assets/MAPS.md` "Glass"): moved to the back of the pavement of the nearest road that traffic uses, its door to the road |
+| `wayside` | a small thing stood beside a road, chosen by a word of its name (`places/wayside.rs`): `seat`, `milestone`, `bield` (a cross of walling), `trough`, `poles` (snow poles), `stone` (a standing stone), `peat` (stacks), `cairn`, `butts`, `fold`, `barn`; solid, off every road's corridor, and not named on the map or the HUD. The twelve there are line the way to the camp (`harness/tasks/moor-ride.md`) |
 | `door` | a name on somebody's front door: moved onto the front door of the nearest council house (`Semi`, `Row` plots), its face to the road; nothing is built (`place` stands you on the pavement looking at it) |
 | `newbuild` | a volume builder's estate going up on its `newbuild` area (`places/newbuild.rs`): a name on the area, as the fair is; its roads are the network's `unadopted` estate roads, off the street by a bell-mouth. The site is `town/newbuild.rs`, planned once from the network and built tile by tile from `graph::areas` (the kind's own builder has nothing to do): plots along both sides of the estate roads, a house on each at the stage its distance from the gate gives it, from lived in to pegged out (`newbuild/house.rs`), two show homes on the road front; printed hoarding along the council's road and mesh panels round the rest, the gate, the sales cabin, the compound and the second phase (`newbuild/yard.rs`); its heaps are `rise` lines, topsoil on the ground. A house going up is walked into and its scaffold climbed (`footing`'s `WORKS`). `harness/tasks/building-site/`. Duck Pond Meadow, Harker Properties', on Whinney Ings inside Garth Road's curve: `place duck pond` stands you on Meadow Way inside the gate |
 | `docks` | Mallone's warehouse and the docks round it on the staithe (`map/src/docks.rs`, `town/docks.rs`): the point is the middle of the warehouse's floor, which is square to the map with its loading bays to the south; the whole of it must stand inside one 80 m tile (a test checks), and the harbour basin's edge must run 37 m south of the point |

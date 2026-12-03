@@ -12,6 +12,7 @@ pub mod build;
 pub mod bus;
 pub mod ground;
 pub mod hill;
+pub mod humps;
 pub mod named;
 pub mod layout;
 pub mod patterns;

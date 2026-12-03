@@ -321,3 +321,44 @@ fn the_traffic_stops_at_red_and_goes_on_green() {
     assert!(through >= 3, "cars go through on the greens ({through})");
     assert!(stood >= 2, "cars stand at the line on red ({stood})");
 }
+
+/// The traffic takes a speed hump at fifteen miles an hour (`roads::humps`, `graph::hump_ahead`):
+/// watched on Gorse Avenue and Beck Drive, no car that is not frightened is over its middle at
+/// more than `humps::SPEED` and a little, cars do go over them, and they are quicker between.
+#[test]
+fn the_traffic_slows_for_the_speed_humps() {
+    use crate::roads::humps;
+    let n = crate::roads::net();
+    let (mut over, mut fastest, mut between) = (0usize, 0.0f32, 0.0f32);
+    let mut seen: std::collections::HashSet<(u32, u32, usize)> = Default::default();
+    for (seed, x, z) in [(3u32, -5.0f32, 95.0f32), (4, -5.0, 95.0), (5, -220.0, -190.0), (6, -220.0, -190.0)] {
+        let mut s = Sim::new(seed);
+        s.stand(x, z, 0.0);
+        // (a car is put into the traffic already going, wherever that is: counted once it has
+        // been driving five seconds)
+        let mut since: std::collections::HashMap<u32, u32> = Default::default();
+        for step in 0..90 * 60 {
+            s.step(&Input::default(), 1.0 / 60.0);
+            for c in s.cars.iter().filter(|c| c.driver == Driver::Ai && !c.wreck && !c.is_trap() && c.ai.as_ref().is_some_and(|a| a.panic <= 0.0)) {
+                if step - *since.entry(c.id).or_insert(step) < 300 {
+                    continue;
+                }
+                let Some(hit) = n.nearest_where(c.x, c.z, 4.0, |e, _| !humps::on(e).is_empty()) else { continue };
+                match humps::on(hit.edge).iter().position(|h| (h.s - hit.s).abs() < 0.6) {
+                    Some(k) => {
+                        if seen.insert((seed, c.id, k)) {
+                            over += 1;
+                        }
+                        fastest = fastest.max(c.speed());
+                    }
+                    None if humps::on(hit.edge).iter().all(|h| (h.s - hit.s).abs() > 25.0) => between = between.max(c.speed()),
+                    None => {}
+                }
+            }
+        }
+    }
+    println!("{over} cars over a hump, the fastest at {fastest:.1} m/s; between them up to {between:.1} m/s");
+    assert!(over >= 4, "only {over} cars went over a hump");
+    assert!(fastest < humps::SPEED + 0.8, "a car took a hump at {fastest:.1} m/s");
+    assert!(between > humps::SPEED + 1.0, "the traffic is no quicker between the humps: {between:.1} m/s");
+}

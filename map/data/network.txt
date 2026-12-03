@@ -294,6 +294,14 @@ place wayside "Raven Gill Cairn" -2055,-1337
 place wayside "Howe Moor Butts" -2111,-1419
 place wayside "Gill Fold" -2217,-1389
 place wayside "Raven Gill Barn" -2274,-1457
+
+# Speed humps (roads/humps.rs): the residential streets that have them, a line a street; with
+# `cushions`, pairs of speed cushions instead of round-top humps.
+humps "Beck Drive"
+humps "Forge Road"
+humps "Gorse Avenue"
+humps "Crag Road" cushions
+humps "Bilsdale Way" cushions
 place phonebox "The Phone Box, Kiln Garth" -667,-645
 # safe houses on the Garth (beat 11): the front doors of houses, moved onto the nearest one
 place door "Maureen's door" -96,-75

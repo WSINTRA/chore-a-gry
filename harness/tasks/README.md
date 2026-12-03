@@ -38,3 +38,4 @@ does not meet in one file; tick a task and write what was done in the file it is
 | [eggs.md](eggs.md) | The eggs: the mushroom and the clock trees, the bag of dust and the Genie, the man by the yard (scenario `eggs`) |
 | [animation.md](animation.md) | Animation: how the characters move, by measure (`anim-quality.mjs`, `harness/docs/animq.md`): the root and the camera, the gait, feet planted, transitions, actions; tasks AN1–AN18 (report in `docs/animation/report.html`) |
 | [fight.md](fight.md) | Fights: the fair fight and fighting in general, from research into boxing games (fist on target, footwork, input buffer, opponents that react, hit pause, ring camera); tasks F1–F18 (report in `docs/fight/report.html`) |
+| [moor-ride.md](moor-ride.md) | The ride to the camp: the moor road's bugs, the cob's longer canter (rule `wind`), "ride on", the wayside scenery and the speed humps (scenarios `moor-ride`, `ride-on`, `humps`) |

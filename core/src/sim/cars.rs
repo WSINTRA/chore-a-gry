@@ -970,6 +970,11 @@ impl Sim {
         if s > l - 24.0 {
             tgt = tgt.min(if trap { 3.4 } else if panic { 9.0 } else { 7.5 });
         }
+        // a speed hump ahead is taken at fifteen miles an hour (`roads::humps`; not by somebody
+        // frightened)
+        if !panic && graph::hump_ahead(ai, s) {
+            tgt = tgt.min(crate::roads::humps::SPEED);
+        }
         // the bus pulls up at its stop on the way in to a junction, and stands a while
         let mut halt = false;
         if let Some(st) = ai.bus.filter(|_| !panic).and_then(crate::bus::bus_stop_at) {

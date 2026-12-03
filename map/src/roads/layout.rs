@@ -133,6 +133,9 @@ pub struct Layout {
     pub(crate) rises: Vec<Rise>,
     /// Authored hills on the land (`hill::Hill`): The Quarry.
     pub hills: Vec<super::hill::Hill>,
+    /// The streets with speed humps (`humps "<street>" [cushions]`, `roads::humps`): the
+    /// street's name, and whether they are pairs of cushions.
+    pub humps: Vec<(String, bool)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -425,6 +428,15 @@ fn parse(text: &str, ctx: &mut Ctx) -> Result<Parsed, String> {
                 let name = w.get(2).ok_or_else(|| err("a place needs a name"))?.clone();
                 let p = w.get(3).and_then(|t| pt(t)).ok_or_else(|| err("a place needs a point"))?;
                 out.layout.places.push(Place { half: site_half(&kind), kind, name, x: p[0], z: p[1], face: [0.0, 1.0] });
+            }
+            "humps" => {
+                let name = w.get(1).ok_or_else(|| err("humps needs a street's name"))?.clone();
+                let cushions = match w.get(2).map(|s| s.as_str()) {
+                    None => false,
+                    Some("cushions") => true,
+                    Some(_) => return Err(err("humps \"<street>\" [cushions]")),
+                };
+                out.layout.humps.push((name, cushions));
             }
             k => return Err(err(&format!("unknown keyword '{}'", k))),
         }

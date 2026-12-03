@@ -117,14 +117,14 @@ fn panels(g: &mut Gen, n: &Net, gr: &ground::Ground, c: &Crossing) {
 
 /// A flat convex shape on a sign, in the sign's frame: `pts` as the viewer in front sees them
 /// (u to their right, v up), `z` in front of the sign's face.
-fn shape(g: &mut Gen, f: &F, hex: u32, pts: &[(f32, f32)], z: f32) {
+pub(super) fn shape(g: &mut Gen, f: &F, hex: u32, pts: &[(f32, f32)], z: f32) {
     let v = |p: (f32, f32)| f.v(-p.0, p.1, -z);
     for k in 1..pts.len() - 1 {
         g.p.col(hex).quad2([v(pts[0]), v(pts[k]), v(pts[k + 1]), v(pts[k + 1])], [(0.0, 0.0); 4]);
     }
 }
 
-fn rect(g: &mut Gen, f: &F, hex: u32, u0: f32, u1: f32, v0: f32, v1: f32, z: f32) {
+pub(super) fn rect(g: &mut Gen, f: &F, hex: u32, u0: f32, u1: f32, v0: f32, v1: f32, z: f32) {
     shape(g, f, hex, &[(u0, v0), (u1, v0), (u1, v1), (u0, v1)], z);
 }
 

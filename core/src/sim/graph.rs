@@ -173,6 +173,14 @@ pub(super) fn cruise(ai: &Ai) -> f32 {
     n.edge_between(ai.fi.max(0) as u32, ai.ti.max(0) as u32).map_or(9.0, |e| n.edges[e as usize].class.speed().min(17.0))
 }
 
+/// Is there a speed hump just ahead of a driver `s` metres along its road, or under it
+/// (`roads::humps`)? It is taken at `humps::SPEED`.
+pub(super) fn hump_ahead(ai: &Ai, s: f32) -> bool {
+    let Some(lg) = leg(ai) else { return false };
+    let here = if lg.fwd { s } else { roads::net().edges[lg.e as usize].len - s };
+    roads::humps::ahead(lg.e, here, lg.fwd).is_some()
+}
+
 impl Sim {
     /// STORY HOOK: does edge `e` run through a stretch a story scene keeps clear of everything
     /// (`Sim::closed`)?

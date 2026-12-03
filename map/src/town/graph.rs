@@ -224,8 +224,18 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
 pub(crate) fn wheel_top(x: f32, z: f32) -> Option<(f32, f32)> {
     let (hi, kerbed, level) = laid_kerbed(roads::net(), x, z, true)?;
     // (where a carriageway is laid a wheel is on it, whatever paving of another road's runs
-    // over its edge)
-    Some((hi, if level { 0.0 } else { kerbed - hi }))
+    // over its edge; a speed hump is a kerb under the tyre, so that a vehicle is lifted and
+    // tipped by the ones its wheels are on, `sim::parking::kerb_lift`)
+    Some((hi, if level { hump_at(roads::net(), x, z) } else { kerbed - hi }))
+}
+
+/// How high a speed hump stands over the carriageway at a point (`roads::humps`): nothing but
+/// on one.
+fn hump_at(n: &Net, x: f32, z: f32) -> f32 {
+    if n.layout.humps.is_empty() {
+        return 0.0;
+    }
+    n.nearest_where(x, z, 7.0, |e, _| !roads::humps::on(e).is_empty()).map_or(0.0, |h| roads::humps::rise(h.edge, h.s, h.off))
 }
 
 /// The top of what the road builders lay at a point, the height a foot or a wheel stands at on
@@ -240,7 +250,8 @@ pub(crate) fn wheel_top(x: f32, z: f32) -> Option<(f32, f32)> {
 /// stands on the ground under it).
 pub(crate) fn road_top(x: f32, z: f32) -> (Surface, Option<f32>) {
     let n = roads::net();
-    (n.surface(x, z).0, laid(n, x, z, false))
+    // (feet are on a speed hump where there is one)
+    (n.surface(x, z).0, laid(n, x, z, false).map(|y| y + hump_at(n, x, z)))
 }
 
 /// `road_top`'s height, the highest of what is laid at the point: for feet the tops as they
@@ -510,3 +521,5 @@ mod wheels;
 
 /// The level crossings: panels, barriers, lights, signs (`signals.rs` says where and when).
 mod lxing;
+// the speed humps as they are drawn (`roads::humps`)
+mod humps;
