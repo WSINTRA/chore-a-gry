@@ -38,6 +38,10 @@ pub(crate) struct Systems {
     /// What else he cannot walk through beside the map's own and the vehicles (`Solid`: the
     /// warehouse's store room door): each, in this order.
     pub(crate) solid: &'static [Solid],
+    /// Whose a vehicle after him is when it is not the police's (Mallone's motors): whether
+    /// the one with this id is after him, and then from how near, in sight of him, it stops
+    /// chasing as a police car does and boxes him in (`Sim::box_in`), metres.
+    pub(crate) hunt: fn(&Sim, u32) -> Option<f32>,
 }
 
 /// Something solid to a walker that the map does not have (a door shut on him): the point
@@ -95,6 +99,16 @@ pub(crate) enum Event {
     Seeded(u32),
     /// He has fired a shot from here.
     Shot { x: f32, z: f32 },
+    /// A vehicle after him that is not the police's (`Systems::hunt`), at this index, has
+    /// pulled up by him: its men get out.
+    HuntOut(usize),
+    /// One of somebody's men (`Fighter::gang`), the person at this index, is put on the floor
+    /// by him and stays there.
+    ManDown(usize),
+    /// Those who had him down have left him on the floor.
+    LeftOnFloor,
+    /// Somebody (by id) is taken back by a scene from a fight or a ride (`CastCue::Mine`).
+    CastTaken(u32),
 }
 
 /// Somebody told of an `Event`.

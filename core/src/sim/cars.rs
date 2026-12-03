@@ -838,9 +838,10 @@ impl Sim {
         ai.ignore -= dt;
 
         // GANG HOOK: one of Mallone's motors chases whatever the police heat
-        let gang = self.gang.motor(self.cars[i].id) == 1;
+        let hunt = if ai.chase { self.hunt(self.cars[i].id) } else { None };
+        let gang = hunt.is_some();
         let chase = ai.chase && (self.heat.level > 0 || gang) && !self.player.dead;
-        let Pedals { mut throttle, mut steer, mut hb, deploy, gang_out, back_off, pace } = if chase { self.car_chase(i, &mut ai, &me, gang, dt) } else { self.car_traffic(i, &mut ai, &me, dt) };
+        let Pedals { mut throttle, mut steer, mut hb, deploy, gang_out, back_off, pace } = if chase { self.car_chase(i, &mut ai, &me, hunt, dt) } else { self.car_traffic(i, &mut ai, &me, dt) };
 
         if deploy {
             self.cars[i].ai = Some(ai);
@@ -850,7 +851,7 @@ impl Sim {
         if gang_out {
             // GANG HOOK: pulled up by him: the lads get out
             self.cars[i].ai = Some(ai);
-            self.gang_deploy(i);
+            self.tell(Event::HuntOut(i));
             return;
         }
         let rs = self.rngs.key(self.cars[i].id, self.time, 0x0c42).sign();
@@ -889,7 +890,8 @@ impl Sim {
 
     /// A police car (or one of Mallone's motors) after him: at him direct when it sees him close,
     /// else along the roads; at the third level of heat the police shoot from it.
-    fn car_chase(&mut self, i: usize, ai: &mut Ai, me: &AiCar, gang: bool, dt: f32) -> Pedals {
+    fn car_chase(&mut self, i: usize, ai: &mut Ai, me: &AiCar, hunt: Option<f32>, dt: f32) -> Pedals {
+        let gang = hunt.is_some();
         let (cx, cz, ch, vf) = (me.x, me.z, me.h, me.vf);
         let sp = me.kind.spec();
         let (px, pz) = (self.player.x, self.player.z);
@@ -906,10 +908,10 @@ impl Sim {
         }
         let ps = self.player.vx.hypot(self.player.vz);
         // (in a story's chase from further off: it is to be seen on his tail, not round the block)
-        if gang && ai.see && d < if self.gang.forced.is_some() { 75.0 } else { 48.0 } {
+        if ai.see && hunt.is_some_and(|near| d < near) {
             // GANG HOOK: close and in sight, it boxes him in rather than ramming him
             ai.direct = true;
-            let (t, s, h, o) = self.gang_drive(i);
+            let (t, s, h, o) = self.box_in(i);
             (out.throttle, out.steer, out.hb, out.gang_out) = (t, s, h, o);
         } else if ai.see && d < 55.0 && !gang {
             ai.direct = true;

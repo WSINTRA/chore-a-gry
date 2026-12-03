@@ -4,7 +4,6 @@ animals
 crowd
 feature
 fight
-gang
 garden
 jobs
 sim

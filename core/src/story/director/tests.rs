@@ -379,7 +379,7 @@ fn a_lost_chase_is_set_up_again_from_its_start() {
     let n = num(&d, "story_n");
     let from = (sim.player.x, sim.player.z);
     assert!(sim.player.car.is_some());
-    assert!(sim.gang.forced.is_some(), "the chase sends his motors");
+    assert!(crate::gang::of(&sim).forced.is_some(), "the chase sends his motors");
     // far off, down and out: the job is lost
     let (fx, fz) = (from.0 + 300.0, from.1 + 200.0);
     let car = sim.player.car.unwrap();
@@ -392,7 +392,7 @@ fn a_lost_chase_is_set_up_again_from_its_start() {
     sim.player.dead = true;
     sim.job_fail("You were in no state to finish it");
     d.update(&mut sim.cued(), DT);
-    assert!(sim.gang.forced.is_none(), "his motors are not called off when he goes down");
+    assert!(crate::gang::of(&sim).forced.is_none(), "his motors are not called off when he goes down");
     for _ in 0..120 {
         d.update(&mut sim.cued(), DT);
     }
@@ -404,7 +404,7 @@ fn a_lost_chase_is_set_up_again_from_its_start() {
     d.update(&mut sim.cued(), DT);
     assert_eq!((field(&d, "story_stage_id"), num(&d, "story_n"), field(&d, "story_mode")), ("chase".into(), n, "chase".into()));
     assert!(sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story), "the chase's job is not running again");
-    assert!(sim.gang.forced.is_some(), "no motors after him again");
+    assert!(crate::gang::of(&sim).forced.is_some(), "no motors after him again");
     assert!((sim.player.x - from.0).hypot(sim.player.z - from.1) < 40.0, "not put back where the chase began: {:.0},{:.0} not {:.0},{:.0}", sim.player.x, sim.player.z, from.0, from.1);
     let i = sim.player_car().expect("not put back in a motor");
     assert_eq!(sim.cars[i].kind, CarKind::Hatch);
@@ -429,7 +429,7 @@ fn a_chase_lost_by_going_down_wakes_once_behind_one_fade_and_runs_again() {
     skip_to(&mut d, &mut sim, "chase");
     let n = num(&d, "story_n");
     let from = (sim.player.x, sim.player.z);
-    assert!(sim.gang.forced.is_some(), "the chase sends his motors");
+    assert!(crate::gang::of(&sim).forced.is_some(), "the chase sends his motors");
     assert!(sim.asked.stand_down && !sim.asked.shield);
     run(&mut d, &mut sim, 0.5);
     // his motor blows up under him
@@ -468,7 +468,7 @@ fn a_chase_lost_by_going_down_wakes_once_behind_one_fade_and_runs_again() {
     assert_eq!(rises_after_peak, 0, "a second fade after the wake");
     assert_eq!(jumps, 1, "moved {jumps} times");
     assert_eq!((field(&d, "story_stage_id"), num(&d, "story_n"), field(&d, "story_mode")), ("chase".into(), n, "chase".into()));
-    assert!(sim.gang.forced.is_some(), "no motors after him again");
+    assert!(crate::gang::of(&sim).forced.is_some(), "no motors after him again");
     assert!((sim.player.x - from.0).hypot(sim.player.z - from.1) < 40.0, "not put back where the chase began");
     let i = sim.player_car().expect("not put back in a motor");
     assert_eq!(sim.cars[i].kind, CarKind::Hatch);
@@ -1811,7 +1811,7 @@ fn the_chase_up_to_the_allotments_has_his_motors_on_his_tail() {
         d.update(&mut sim.cued(), DT);
         t += DT;
         let (px, pz) = (sim.player.x, sim.player.z);
-        let motors: Vec<f32> = sim.cars.iter().filter(|c| sim.gang.motor(c.id) == 1).map(|c| (c.x - px).hypot(c.z - pz)).collect();
+        let motors: Vec<f32> = sim.cars.iter().filter(|c| crate::gang::of(&sim).motor(c.id) == 1).map(|c| (c.x - px).hypot(c.z - pz)).collect();
         most = most.max(motors.len());
         if t > 8.0 {
             worst = worst.max(motors.iter().copied().fold(f32::MAX, f32::min));

@@ -41,6 +41,7 @@ pub use carry::{case_at, gear_at, Capsule, Give};
 pub mod bus;
 /// CUES: what a director outside the simulation asks of it (the story).
 mod cue;
+mod hunt;
 pub use cue::Cued;
 pub(crate) use cue::{CarCue, CarRole, CastCue, Cue, DriverCue, FightCue, GangCue, Handed, HimCue, HorseCue, JobCue, PropCue, Put, Reply, Still, TownCue};
 mod way;
@@ -191,7 +192,6 @@ pub struct Sim {
     /// BOXING HOOK: fists, fair fights, street fights (`fight.rs`).
     pub(crate) boxing: crate::fight::Boxing,
     /// GANG HOOK: Mallone's organisation (`gang.rs`).
-    pub(crate) gang: crate::gang::Gang,
     /// The secrets he has found, one bit each (`clocks::FOUND_CLOCKS`); saved as `fd=`.
     pub(crate) finds: u32,
     /// What the features whose systems run inside the step keep with the world, each its
@@ -297,7 +297,6 @@ impl Sim {
             crowd: Default::default(),
             acting: Default::default(),
             boxing: Default::default(),
-            gang: Default::default(),
             finds: 0,
             parts: Default::default(),
             parking: Default::default(),

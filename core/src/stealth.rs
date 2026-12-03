@@ -516,7 +516,7 @@ fn mine(s: &mut Sim) -> &mut Stealth {
 /// change to whether he is held here, and whether the alarm is up, is made in here, and
 /// Mallone's lot are told how it stands after each (GANG HOOK: while he is held it is the
 /// guards who watch for him, and the threat is theirs to raise).
-pub(crate) fn with<R>(s: &mut Sim, f: impl FnOnce(&mut Stealth, &mut Sim) -> R) -> R {
+fn with<R>(s: &mut Sim, f: impl FnOnce(&mut Stealth, &mut Sim) -> R) -> R {
     let mut st = s.parts.lend::<Stealth>();
     let r = f(&mut st, s);
     crate::gang::watched_elsewhere(s, st.active().then_some(st.alarm));
@@ -605,7 +605,7 @@ impl Stealth {
     pub(crate) fn hold_him(&mut self, sim: &mut Sim) {
         self.patrols(sim);
         self.lock_in();
-        sim.gang_call_off();
+        crate::gang::call_off(sim);
         self.back_in_store(sim);
         // the van at the bays, keys in it
         let have_van = self.van.is_some_and(|id| sim.cars.iter().any(|c| c.id == id && !c.wreck));
@@ -852,7 +852,7 @@ impl Stealth {
                 // with the alarm up, Mallone's motors come once he is off the docks
                 if self.alarm && !self.chased && d > 95.0 {
                     self.chased = true;
-                    sim.gang_chase(2);
+                    crate::gang::chase(sim, 2);
                 }
             }
         }
@@ -1099,7 +1099,7 @@ impl Stealth {
         if !self.alarm && (alerted_seeing >= 2 || self.guards.iter().any(|g| g.seen_alert > 7.0)) {
             self.alarm = true;
             let turf = crate::gang::turfs().iter().position(|t| t.key == "docks");
-            sim.gang_alert(5.0, turf);
+            crate::gang::alert(sim, 5.0, turf);
             sim.show(Fx::Toast("THEY'VE RAISED THE ALARM".into()));
             sim.show(Fx::Sound { name: "heat", vol: 1.0 });
             for g in self.guards.iter_mut().filter(|g| !matches!(g.state, Aware::Down | Aware::Fighting)) {

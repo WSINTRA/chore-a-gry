@@ -3,14 +3,14 @@
 //! the shell's, as the list of features is (`app/features.rs`).
 //!
 //! A system of the step is a `(sim::Phase, fn(&mut Sim, &Input, dt))` in a `STEPS` list in
-//! its own file (`gang.rs`: `(Phase::Features, |s, _, dt| s.update_gang(dt))`), and a prompt
+//! its own file (`gang.rs`: `(Phase::Features, |s, _, dt| with(s, |g, s| g.update(s, dt)))`), and a prompt
 //! for the use key a `fn(&mut Sim) -> Option<&'static str>` in a `PROMPTS` list; a new feature
 //! adds its lists to `STEPS` or `PROMPTS` below, at the end, and does not edit `Sim::step`.
 //! Phases run in order and, within one, the systems in the order of these lists.
 use crate::sim::{Handed, Hear, Kept, Phase, Prompt, Reply, Sim, Solid, Step, Stood, Systems, Use};
 
 /// The whole game's systems.
-pub(crate) static ALL: Systems = Systems { steps: STEPS, prompts: PROMPTS, uses: USES, hears: HEARS, cue, weigh: crate::prejudice::weigh, kept: KEPT, stood: STOOD, solid: SOLID };
+pub(crate) static ALL: Systems = Systems { steps: STEPS, prompts: PROMPTS, uses: USES, hears: HEARS, cue, weigh: crate::prejudice::weigh, kept: KEPT, stood: STOOD, solid: SOLID, hunt: crate::gang::hunt };
 
 /// The systems of the simulation's step (`Sim::step`), each file's own list, in registration
 /// order. The step runs the phases in order (`sim::Phase::ALL`) and, within a phase, the systems

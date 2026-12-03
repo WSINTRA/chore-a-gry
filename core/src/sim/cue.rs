@@ -601,7 +601,7 @@ fn cast(s: &mut Sim, id: u32, c: CastCue) {
             s.boxing.set_fighter(id, None);
             h.actor = true;
             h.panic = 0.0;
-            s.gang.set_signal(id, 0);
+            s.tell(Event::CastTaken(id));
         }
         CastCue::Put { x, z, h: heading, on } => {
             h.x = x;

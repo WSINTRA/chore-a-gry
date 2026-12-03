@@ -755,7 +755,7 @@ impl Sim {
         self.snd("thud", x, z, 1.0);
         self.boxing.ko(hostile);
         if gang && stays {
-            self.gang_lad_beaten(i);
+            self.tell(Event::ManDown(i));
         }
         if let Some(b) = self.boxing.bout.as_mut() {
             if b.opp == self.humans[i].id && b.stage == BoutStage::Round {
@@ -812,7 +812,7 @@ impl Sim {
                 }
             }
             self.show(Fx::Toast(if took > 0 { format!("THEY LEFT YOU ON THE FLOOR AND WENT THROUGH YOUR POCKETS: -\u{a3}{}", took) } else { "THEY LEFT YOU ON THE FLOOR".into() }));
-            self.gang.threat = (self.gang.threat - 2.0).max(0.0);
+            self.tell(Event::LeftOnFloor);
         }
     }
 

@@ -242,7 +242,7 @@ pub(crate) fn of(s: &dyn Known) -> &Strays {
 }
 
 /// To write: this file's and its tests'.
-pub(crate) fn mine(s: &mut Sim) -> &mut Strays {
+fn mine(s: &mut Sim) -> &mut Strays {
     s.parts.own()
 }
 
