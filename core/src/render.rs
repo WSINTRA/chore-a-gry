@@ -844,7 +844,7 @@ impl Render {
     /// The street props near the player.
     fn sync_props(&mut self, scene: &mut Scene, sim: &Sim) {
         // street props (only the ones near the player get scene nodes)
-        let p = &sim.player;
+        let p = sim.posing().him;
         let mut seen: HashSet<u32> = HashSet::new();
         let (px, pz) = (p.x, p.z);
         for pr in &sim.props {
@@ -982,7 +982,7 @@ impl Render {
             self.apply_fx(scene, f);
         }
         let cam = sim.cam.pos;
-        self.fx.update(scene, &sim.cars, cam, dt);
+        self.fx.update(scene, sim.posing().vehicles, cam, dt);
         for list in [&mut self.tracers, &mut self.tracers_cop] {
             for t in list.iter_mut() {
                 if t.1 > 0.0 {

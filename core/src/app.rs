@@ -5,7 +5,7 @@
 use crate::footing::{self, Asker, Hint};
 use crate::feature::{Cx, Feature, Page};
 use crate::gfx::{Camera, Scene};
-use crate::sim::{self, Driver, Fx, HKind, Input, Sim};
+use crate::sim::{Driver, Fx, HKind, Input, Known, Sim, self};
 use crate::{jobs, js, render, world};
 use nalgebra::Vector3;
 use std::fmt::Write as _;
@@ -148,7 +148,7 @@ impl App {
     /// deepest a hoof in the shafts has been under it.
     fn ground_snapshot(&self) -> String {
         let s = &self.sim;
-        let (x, z) = (s.player.x, s.player.z);
+        let (x, z) = (s.posing().him.x, s.posing().him.z);
         format!(
             ",\"ground_rescues\":{},\"ground_rescue\":\"{}\",\"far_gap\":{:.2},\"cam_ground\":{:.2},\"hoof_sink\":{:.2}",
             s.rescues.count,
@@ -188,8 +188,8 @@ impl App {
     /// The snapshot the harness asserts on, as JSON (harness/docs/*.md, "Snapshot fields").
     pub(crate) fn snapshot_json(&self) -> String {
         let s = &self.sim;
-        let p = &s.player;
-        let car = s.player_car().map(|i| &s.cars[i]);
+        let p = s.posing().him;
+        let car = s.his_car();
         let mut o = String::with_capacity(512);
         let _ = write!(
             o,
@@ -228,11 +228,11 @@ impl App {
             car.map_or(0.0, |c| c.footing().normal().y.clamp(-1.0, 1.0).acos().to_degrees()),
             car.map_or(0.0, |c| crate::roads::ground::water_y(c.x, c.z).map_or(0.0, |w| (w - c.y()).max(0.0))),
             s.heat.level,
-            s.cars.len(),
-            s.humans.len(),
+            s.posing().vehicles.len(),
+            s.posing().people.len(),
             s.in_walls().count(),
             s.in_walls().next().map_or(String::new(), |h| format!("{} {:.1},{:.1}", s.who(h), h.x, h.z)),
-            s.humans.iter().filter(|h| h.kind != HKind::Ped).count(),
+            s.posing().people.iter().filter(|h| h.kind != HKind::Ped).count(),
             s.props.len(),
             s.world.cells.len(),
             s.district,
@@ -247,10 +247,10 @@ impl App {
             self.scene.len(),
             place_at(p.x, p.z).unwrap_or("").replace('"', "'"),
             world::street_at(p.x, p.z).unwrap_or("").replace('"', "'"),
-            s.parking.counts(&s.cars).0,
-            s.parking.counts(&s.cars).1,
+            s.parking.counts(s.posing().vehicles).0,
+            s.parking.counts(s.posing().vehicles).1,
             car.is_some_and(|c| c.kerb),
-            s.cars.iter().filter(|c| c.kerb && c.asleep && s.in_sight(c.x, c.z, c.kind.spec().len * 0.5)).count(),
+            s.posing().vehicles.iter().filter(|c| c.kerb && c.asleep && s.in_sight(c.x, c.z, c.kind.spec().len * 0.5)).count(),
             s.parking.gone_in_sight,
             s.pops.n,
             s.pops.last,
@@ -288,8 +288,8 @@ impl App {
     /// fields; the test `the_page_reads_the_hud_by_names_it_has` keeps the two in step.
     pub(crate) fn hud_json(&self) -> String {
         let s = &self.sim;
-        let p = &s.player;
-        let car = s.player_car().map(|i| &s.cars[i]);
+        let p = s.posing().him;
+        let car = s.his_car();
         let (weapon, ammo) = crate::fight::of(s).in_hand(s);
         let mut o = String::with_capacity(512);
         let _ = write!(
@@ -317,7 +317,7 @@ impl App {
         let mut blip = |k: &str, x: f32, z: f32| {
             let _ = write!(o, "{}[\"{k}\",{x:.0},{z:.0}]", if o.ends_with('[') { "" } else { "," });
         };
-        for c in &s.cars {
+        for c in s.posing().vehicles {
             if crate::gang::of(s).motor(c.id) == 1 && !c.wreck {
                 // GANG HOOK: one of Mallone's motors
                 blip("g", c.x, c.z);
@@ -328,7 +328,7 @@ impl App {
                 blip("v", c.x, c.z);
             }
         }
-        for h in &s.humans {
+        for h in s.posing().people {
             if h.kind != HKind::Ped && !h.dead && s.heat.level > 0 {
                 blip("o", h.x, h.z);
             }
@@ -354,12 +354,12 @@ impl App {
             "],\"street\":{},\"stamina\":{:.3},\"blown\":{},\"clock\":{},\"dayhint\":{}}}",
             crate::json::string(world::street_at(p.x, p.z).unwrap_or("")),
             // (with the reins of a trap, the cob's wind: `compare::Rule::Wind`)
-            match (s.player_car().map(|i| &s.cars[i]), p.car.is_some()) {
+            match (s.his_car(), p.car.is_some()) {
                 (Some(c), _) if c.kind == sim::CarKind::Trap && c.driver == Driver::Player && crate::compare::on(crate::compare::Rule::Wind) => c.wind,
                 (_, true) => 1.0,
                 _ => p.moves.stamina,
             },
-            match s.player_car().map(|i| &s.cars[i]) {
+            match s.his_car() {
                 Some(c) if c.kind == sim::CarKind::Trap && c.driver == Driver::Player && crate::compare::on(crate::compare::Rule::Wind) => c.blown,
                 _ => p.moves.blown,
             },
@@ -373,11 +373,11 @@ impl App {
 
     fn audio(&mut self) {
         let s = &self.sim;
-        let p = &s.player;
-        let car = s.player_car().map(|i| &s.cars[i]);
+        let p = s.posing().him;
+        let car = s.his_car();
         let mut siren = 0.0f32;
         if s.heat.level > 0 {
-            for c in &s.cars {
+            for c in s.posing().vehicles {
                 if c.kind.is_cop() && c.driver == Driver::Ai && !c.wreck {
                     let d = (c.x - p.x).hypot(c.z - p.z);
                     siren = siren.max((1.0 - d / 160.0).max(0.0));
@@ -392,7 +392,7 @@ impl App {
         // hooves and iron tyres: the trap being driven, or else the nearest one going by
         let trap = match car.filter(|c| c.is_trap()) {
             Some(c) => Some((c.fwd().abs(), 1.0)),
-            None => s.cars.iter().filter(|c| c.is_trap()).map(|c| (c.fwd().abs(), (1.0 - (c.x - p.x).hypot(c.z - p.z) / 55.0).max(0.0).powi(2) * 0.8)).max_by(|a, b| (a.1 * a.0.min(1.0)).total_cmp(&(b.1 * b.0.min(1.0)))),
+            None => s.posing().vehicles.iter().filter(|c| c.is_trap()).map(|c| (c.fwd().abs(), (1.0 - (c.x - p.x).hypot(c.z - p.z) / 55.0).max(0.0).powi(2) * 0.8)).max_by(|a, b| (a.1 * a.0.min(1.0)).total_cmp(&(b.1 * b.0.min(1.0)))),
         };
         let (v, vol) = trap.unwrap_or((0.0, 0.0));
         js::hooves(v, vol);
@@ -550,7 +550,7 @@ impl App {
         }
         self.each_feature(|f, cx| f.after_story(cx));
         // MOVES HOOK: the view widens a little in a sprint (sim/moves.rs)
-        self.sim.cam.fov = crate::story::director::GAME_FOV * if self.photo_off() { sim::moves::fov_scale(&self.sim.player) } else { 1.0 };
+        self.sim.cam.fov = crate::story::director::GAME_FOV * if self.photo_off() { sim::moves::fov_scale(self.sim.posing().him) } else { 1.0 };
         if let (Some((p, t, fov)), Photo::Off) = (self.story.camera, self.photo) {
             self.sim.cam.pos = Vector3::new(p[0], p[1], p[2]);
             self.sim.cam.target = Vector3::new(t[0], t[1], t[2]);

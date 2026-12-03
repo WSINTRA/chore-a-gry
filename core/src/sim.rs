@@ -67,6 +67,9 @@ pub(crate) mod progress;
 pub use progress::Progress;
 pub(crate) use progress::{KIT_COB, KIT_FEED, KIT_HARNESS, KIT_PAINT, KIT_WHEEL, UP_SPRINGS};
 pub use known::{Him, Known, Shot};
+/// The town as the renderer and the shell's snapshot read it: everything, to look at.
+mod posing;
+pub use posing::Posing;
 #[cfg(test)]
 mod traffic_tests;
 #[cfg(test)]

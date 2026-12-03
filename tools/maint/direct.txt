@@ -3,32 +3,22 @@
 # run if a file has more than its line or has some and no line, and lowers a line that has
 # fallen). Numbers only ever fall: read by `sim::Known`, change by a verb (`sim/verbs.rs`) or
 # through `sim::Mine`; the harness and the tests by `sim::Rig`.
-render/folk.rs 1
 render/vardergfx.rs 1
 eggs/genie.rs 2
 eggs/yardman.rs 2
-render.rs 2
-render/doors.rs 2
-render/far.rs 2
-render/stealthgfx.rs 2
-render/traps.rs 2
-render/motos.rs 3
 dev.rs 4
-render/cars.rs 4
 animals.rs 6
 plant.rs 6
 app/photo.rs 7
+app.rs 8
 carrying.rs 8
 render/animq.rs 8
-render/eggs.rs 8
 jobs.rs 11
 site.rs 12
 driven.rs 16
 puppets.rs 20
 farmyard.rs 24
-render/people.rs 24
 prejudice.rs 26
-app.rs 29
 jobs/run.rs 33
 ride.rs 34
 gang.rs 39
