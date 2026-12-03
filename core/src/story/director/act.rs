@@ -270,7 +270,7 @@ impl Director {
                 if let Some(run) = self.run.as_mut() {
                     run.props.push(id);
                 }
-                sim.feed_horses(x, z);
+                sim.cue(Cue::Horse(HorseCue::Feed(x, z)));
                 sim.cue(Cue::Show(Fx::Sound { name: "step", vol: 0.8 }));
             }
             _ => {}

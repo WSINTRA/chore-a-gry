@@ -453,7 +453,7 @@ pub(super) fn clear_set(run: &Run, sim: &mut Sim, all: bool) {
         .collect();
     sim.humans.retain(|h| !people.contains(&h.id));
     // and the stray dogs on it
-    sim.strays_clear(&[], 0.0, all);
+    sim.cue(Cue::Town(TownCue::Strays { pts: &[], r: 0.0, all }));
 }
 
 fn put_waiting(run: &mut Run, sim: &mut Sim, w: Waiting) {
@@ -505,11 +505,11 @@ impl Director {
         let (px, pz) = (sim.player.x, sim.player.z);
         pts.retain(|p| (p.0 - px).hypot(p.1 - pz) < 120.0);
         run.cut_set = pts.len();
-        sim.closed.extend(pts.iter().map(|p| (p.0, p.1, SET_R, false)));
+        sim.cue(Cue::Town(TownCue::ShutToo(pts.iter().map(|p| (p.0, p.1, SET_R, false)).collect())));
         clear_set(run, sim, true);
         let gone: Vec<u32> = sim.humans.iter().filter(|h| !h.actor && sim.boxing.fighter(h.id).is_none() && !run.actors.iter().any(|a| a.id == h.id) && pts.iter().any(|p| (h.x - p.0).hypot(h.z - p.1) < SET_R)).map(|h| h.id).collect();
         sim.humans.retain(|h| !gone.contains(&h.id));
-        sim.strays_clear(&pts, SET_R, true);
+        sim.cue(Cue::Town(TownCue::Strays { pts: &pts, r: SET_R, all: true }));
     }
 
     /// The cut scene is over: the roads through its set are open again (those the scene keeps
@@ -517,8 +517,7 @@ impl Director {
     pub(super) fn open_cut_set(&mut self, sim: &mut Sim) {
         let Some(run) = self.run.as_mut() else { return };
         let n = std::mem::take(&mut run.cut_set);
-        let keep = sim.closed.len().saturating_sub(n);
-        sim.closed.truncate(keep);
+        sim.cue(Cue::Town(TownCue::Reopen(n)));
         // (the game's camera comes back on a cut, at its own framing where he is now)
         self.hand_back(sim, false);
     }

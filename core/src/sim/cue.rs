@@ -45,6 +45,47 @@ pub enum Cue<'a> {
     Purse { cash: i64, rep: i32 },
     /// A job called, dropped or forgotten (`JobCue`).
     Job(JobCue<'a>),
+
+    // ---- the town about a scene
+    /// What the scene asks of the town round it: the police, the roads, the kerbs (`TownCue`).
+    Town(TownCue<'a>),
+    /// The horses on the greens (`HorseCue`).
+    Horse(HorseCue<'a>),
+}
+
+/// What a scene asks of the town round it.
+pub enum TownCue<'a> {
+    /// The town's answer to him while a scene runs: the police and Mallone's lookouts stood
+    /// down, him shielded (no hurt, no arrest, no hospital), and where he is put back if he
+    /// goes down. All off: the town as ever. (`Asked`, the first three.)
+    Hold { stand_down: bool, shield: bool, retry: Option<(f32, f32, f32)> },
+    /// Where the scene's people, he and its camera are (x, z, radius): the loose horses keep
+    /// out. All of them, each frame.
+    KeepClear(Vec<(f32, f32, f32)>),
+    /// The stretches of road the scene keeps clear (x, z, radius, traps only): no traffic or
+    /// passers-by are sent through them. All of them: none opens every road again.
+    Shut(Vec<(f32, f32, f32, bool)>),
+    /// These as well (a cut scene's set).
+    ShutToo(Vec<(f32, f32, f32, bool)>),
+    /// The last so many shut are open again (the cut scene is over).
+    Reopen(usize),
+    /// The marks no car is left at the kerb on while the scene runs. None: any again.
+    Kerbs(Vec<(f32, f32)>),
+    /// The stray dogs go from the roads kept clear and from round these points: out of sight,
+    /// or (`all`) at once.
+    Strays { pts: &'a [(f32, f32)], r: f32, all: bool },
+}
+
+/// What is asked of the horses (`animals.rs`).
+pub enum HorseCue<'a> {
+    /// The cob and Maureen's mare are away from their tethers on The Green, or back.
+    Away { cob: bool, mare: bool },
+    /// The cob is put where the story has him, at once (the picture has changed).
+    Settle,
+    /// One of the scene's horses is led to a point. Replies whether there was one to lead.
+    Lead { horse: &'a str, to: (f32, f32) },
+    /// A bale has been put down here: a tethered horse by it goes to it and eats.
+    Feed(f32, f32),
 }
 
 /// What is asked about the jobs (`jobs.rs`).
@@ -69,6 +110,15 @@ pub enum JobCue<'a> {
 pub enum Reply {
     /// Nothing to say.
     Done,
+    /// Whether it could be done.
+    Yes(bool),
+}
+
+impl Reply {
+    /// It was done (a cue that says it may not be).
+    pub fn yes(self) -> bool {
+        self == Reply::Yes(true)
+    }
 }
 
 fn apply(s: &mut Sim, c: Cue) -> Reply {
@@ -83,6 +133,33 @@ fn apply(s: &mut Sim, c: Cue) -> Reply {
             s.jobs.rep = rep;
         }
         Cue::Job(j) => job(s, j),
+        Cue::Town(t) => town(s, t),
+        Cue::Horse(h) => return horse(s, h),
+    }
+    Reply::Done
+}
+
+fn town(s: &mut Sim, c: TownCue) {
+    match c {
+        TownCue::Hold { stand_down, shield, retry } => (s.story.stand_down, s.story.shield, s.story.retry) = (stand_down, shield, retry),
+        TownCue::KeepClear(spots) => s.keep_clear = spots,
+        TownCue::Shut(roads) => s.closed = roads,
+        TownCue::ShutToo(roads) => s.closed.extend(roads),
+        TownCue::Reopen(n) => {
+            let keep = s.closed.len().saturating_sub(n);
+            s.closed.truncate(keep);
+        }
+        TownCue::Kerbs(marks) => s.keep_marks_clear(marks),
+        TownCue::Strays { pts, r, all } => s.strays_clear(pts, r, all),
+    }
+}
+
+fn horse(s: &mut Sim, c: HorseCue) -> Reply {
+    match c {
+        HorseCue::Away { cob, mare } => (s.jobs.cob_away, s.jobs.mare_away) = (cob, mare),
+        HorseCue::Settle => s.settle_cob(),
+        HorseCue::Lead { horse, to } => return Reply::Yes(s.lead_horse(horse, to.0, to.1)),
+        HorseCue::Feed(x, z) => s.feed_horses(x, z),
     }
     Reply::Done
 }

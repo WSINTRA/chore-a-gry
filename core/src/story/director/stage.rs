@@ -60,8 +60,7 @@ impl Director {
         self.veil = (self.veil - dt).max(0.0);
         // the flag `cob.gone` keeps the cob off his tether on The Green (as the gry job does),
         // and `mare.gone` Maureen's mare off hers
-        sim.jobs.cob_away = self.st.flags.contains("cob.gone");
-        sim.jobs.mare_away = self.st.flags.contains("mare.gone");
+        sim.cue(Cue::Horse(HorseCue::Away { cob: self.st.flags.contains("cob.gone"), mare: self.st.flags.contains("mare.gone") }));
         self.unseen(sim);
         // (the calendar turns at five whatever the story is doing: `days.rs`)
         self.calendar(sim);
@@ -80,7 +79,7 @@ impl Director {
                 sim.player.perf = Default::default();
             }
             if std::mem::take(&mut self.settle) {
-                sim.settle_cob();
+                sim.cue(Cue::Horse(HorseCue::Settle));
             }
             self.camera = None;
             self.control = false;
@@ -126,10 +125,9 @@ impl Director {
         }
         // (a flag set by a stage that has just begun counts from this frame; and on a jump or a
         // cut, when the picture changes anyway, the cob is put where the story says at once)
-        sim.jobs.cob_away = self.st.flags.contains("cob.gone");
-        sim.jobs.mare_away = self.st.flags.contains("mare.gone");
+        sim.cue(Cue::Horse(HorseCue::Away { cob: self.st.flags.contains("cob.gone"), mare: self.st.flags.contains("mare.gone") }));
         if std::mem::take(&mut self.settle) {
-            sim.settle_cob();
+            sim.cue(Cue::Horse(HorseCue::Settle));
         }
         self.move_actors(sim, dt);
         self.burn(sim, dt);
@@ -158,24 +156,26 @@ impl Director {
     /// down he is put back where the stage began. Outside a scene, nothing: the town as ever.
     pub(super) fn hold(&self, sim: &mut Sim) {
         // (the scene's three; what else is asked of the town is not the story's to change)
-        (sim.story.stand_down, sim.story.shield, sim.story.retry) = match self.run.as_ref() {
+        let (stand_down, shield, retry) = match self.run.as_ref() {
             Some(run) => (!matches!(run.phase, Phase::Escape), self.control, run.retry),
             None => (false, false, None),
         };
+        sim.cue(Cue::Town(TownCue::Hold { stand_down, shield, retry }));
         // the loose horses keep out of the way of the scene's people, him, and the camera that
         // a cut scene or a conversation has (`animals.rs`)
-        sim.keep_clear.clear();
+        let mut spots = vec![];
         if let Some(run) = self.run.as_ref() {
             for a in run.actors.iter().filter(|a| a.id != 0) {
                 if let Some(h) = sim.humans.iter().find(|h| h.id == a.id) {
-                    sim.keep_clear.push((h.x, h.z, 1.3));
+                    spots.push((h.x, h.z, 1.3));
                 }
             }
-            sim.keep_clear.push((sim.player.x, sim.player.z, 1.3));
+            spots.push((sim.player.x, sim.player.z, 1.3));
             if let Some((eye, _, _)) = self.camera {
-                sim.keep_clear.push((eye[0], eye[2], 1.6));
+                spots.push((eye[0], eye[2], 1.6));
             }
         }
+        sim.cue(Cue::Town(TownCue::KeepClear(spots)));
     }
 
     /// Runs the current stage. Returns true when it ended (so the next can begin at once).

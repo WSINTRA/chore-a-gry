@@ -8,7 +8,7 @@ use crate::footing::{self, Asker, Hint};
 use super::data::*;
 use super::places;
 use crate::jobs::{JobKind, Mode};
-use crate::sim::{gait_rate, CarKind, Cue, Driver, Fx, HKind, Input, JobCue, Sim};
+use crate::sim::{gait_rate, CarKind, Cue, Driver, Fx, HKind, HorseCue, Input, JobCue, Sim, TownCue};
 use crate::math::lerp_angle;
 use crate::world::ground_y;
 use std::collections::{BTreeMap, BTreeSet};
@@ -479,7 +479,7 @@ impl Director {
         }
         // the road the scene keeps clear: no traffic or passers-by are sent through it, and those
         // on it go once out of sight (or at the first cut: `sight.rs`)
-        sim.closed = sc.clear.iter().filter_map(|(m, r, traps, _)| marks.get(m).map(|p| (p.0, p.1, *r, *traps))).collect();
+        sim.cue(Cue::Town(TownCue::Shut(sc.clear.iter().filter_map(|(m, r, traps, _)| marks.get(m).map(|p| (p.0, p.1, *r, *traps))).collect())));
         let start = match &sc.start {
             Some(Start::Teleport(m)) => Some(m),
             Some(Start::At(m)) if jump => Some(m),
@@ -564,7 +564,7 @@ impl Director {
         // (only those out of sight: nobody vanishes in front of him)
         let spots: Vec<(f32, f32)> = sc.cast.iter().filter_map(|p| run.marks.get(&p.mark).map(|m| (m.0, m.1))).collect();
         // no car left at the kerb on any of the scene's marks while it runs (`sim/parking.rs`)
-        sim.keep_marks_clear(run.marks.values().map(|m| (m.0, m.1)).collect());
+        sim.cue(Cue::Town(TownCue::Kerbs(run.marks.values().map(|m| (m.0, m.1)).collect())));
         let off: Vec<u32> = sim.humans.iter().filter(|h| !(h.actor || h.kind != HKind::Ped || sim.boxing.fighter(h.id).is_some()) && spots.iter().any(|q| (h.x - q.0).hypot(h.z - q.1) < 5.0) && (jump || blind || !sim.in_sight(h.x, h.z, 1.0))).map(|h| h.id).collect();
         sim.humans.retain(|h| !off.contains(&h.id));
         if jump || blind {
@@ -599,8 +599,8 @@ impl Director {
             self.leave_phase(sim, ph);
         }
         if let Some(run) = self.run.take() {
-            sim.keep_marks_clear(vec![]);
-            sim.closed.clear();
+            sim.cue(Cue::Town(TownCue::Kerbs(vec![])));
+            sim.cue(Cue::Town(TownCue::Shut(vec![])));
             sim.boxing.backdrop = None;
             self.leave_behind(sim, &run, linger);
             if sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story) {
@@ -825,7 +825,7 @@ impl Director {
                 }
             }
             Effect::Lead(horse, m) => match self.mark(m) {
-                Some((x, z, _)) if sim.lead_horse(horse, x, z) => {}
+                Some((x, z, _)) if sim.cue(Cue::Horse(HorseCue::Lead { horse, to: (x, z) })).yes() => {}
                 _ => self.errors.push(format!("lead: no {} to lead to {}", horse, m)),
             },
             Effect::Label(w, on, secs) => self.labels.push(Label { word: w.clone(), on: on.clone(), t: *secs }),
