@@ -712,12 +712,6 @@ impl Render {
                 }
             }
         }
-        let gone: Vec<u32> = self.cars.keys().filter(|k| !seen.contains(k)).copied().collect();
-        for k in gone {
-            if let Some(g) = self.cars.remove(&k) {
-                scene.remove(g.root);
-            }
-        }
         let gone: Vec<u32> = self.traps.keys().filter(|k| !seen.contains(k)).copied().collect();
         for k in gone {
             if let Some(g) = self.traps.remove(&k) {
