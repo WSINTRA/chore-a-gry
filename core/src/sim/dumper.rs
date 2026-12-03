@@ -154,3 +154,11 @@ mod tests {
         assert!(c.tip < 0.6);
     }
 }
+
+/// Stands a dumper at (`x`, `z`) on the map, heading `h`, parked: the handbrake on, nobody
+/// on it, not in the traffic. The ground there must be made (a spot of
+/// `town::dumper_spots` is stood when it is, by `plant::Plant`). Returns the vehicle's number.
+pub(crate) fn park(sim: &mut super::Sim, x: f32, z: f32, h: f32) -> u32 {
+    // (its paint is baked into its model: no colour is the vehicle's own)
+    sim.spawn_car(super::CarKind::Dumper, x, z, h, 0xffffff)
+}

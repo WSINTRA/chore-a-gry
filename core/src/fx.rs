@@ -28,14 +28,13 @@ use crate::sim::CarKind;
 use crate::world::ground_y;
 use std::collections::HashMap;
 
-/// Seconds a car burns before it goes up (the simulation's fuse, `Sim::hurt_car`).
-pub const FUSE: f32 = 3.2;
+/// The simulation's own times of a burning car and its wreck, which the flames here follow:
+/// the fuse, when a wreck gives off only thin smoke, and when it is taken away (`sim/cars.rs`).
+pub use crate::sim::{FUSE, WRECK_GONE, WRECK_SMOULDER};
 /// Seconds after the explosion that a wreck is still in flames ...
 pub(crate) const WRECK_FLAMES: f32 = 55.0;
-/// ... and gives off thin smoke ...
-pub(crate) const WRECK_SMOULDER: f32 = 140.0;
-/// ... and when the simulation takes it away (`Sim::car_physics`).
-pub const WRECK_GONE: f32 = 170.0;
+/// (... then gives off thin smoke until the simulation takes it away: `WRECK_SMOULDER`,
+/// `WRECK_GONE`.)
 /// Where the `burn` command puts a wreck it makes: long burnt out, a last thread of smoke.
 pub const COLD_WRECK: f32 = 115.0;
 

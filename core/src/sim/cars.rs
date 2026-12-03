@@ -399,6 +399,14 @@ impl Car {
     }
 }
 
+/// Seconds a car burns before it goes up (`Sim::hurt_car`).
+pub const FUSE: f32 = 3.2;
+/// Seconds after the explosion from which a wreck gives off only thin smoke (the flames are
+/// `fx.rs`'s to draw): one at the kerb is then left asleep ...
+pub const WRECK_SMOULDER: f32 = 140.0;
+/// ... and when a wreck is taken away (`Sim::car_physics`).
+pub const WRECK_GONE: f32 = 170.0;
+
 /// Somebody sat up beside a vehicle's own driver (`Car::guest`).
 #[derive(Clone, Copy, Default, PartialEq, Debug)]
 pub struct Guest {
@@ -639,7 +647,7 @@ impl Sim {
                 return;
             }
             c.hp = 0.0;
-            c.burn = crate::fx::FUSE;
+            c.burn = FUSE;
             bail = c.driver == Driver::Ai;
         }
         if bail {
@@ -933,7 +941,7 @@ impl Sim {
             // the bus goes where its route goes; anyone else chooses a turning
             let n = match ai.bus {
                 Some(k) => {
-                    let (k2, n) = crate::bus::bus_next(k);
+                    let (k2, n) = crate::sim::bus::bus_next(k);
                     ai.bus = Some(k2);
                     ai.wait = 0.0;
                     n
@@ -970,8 +978,8 @@ impl Sim {
         }
         // the bus pulls up at its stop on the way in to a junction, and stands a while
         let mut halt = false;
-        if let Some(st) = ai.bus.filter(|_| !panic).and_then(crate::bus::bus_stop_at) {
-            if ai.wait < crate::bus::BUS_WAIT && s > st.s - 34.0 && s < st.s + 6.0 {
+        if let Some(st) = ai.bus.filter(|_| !panic).and_then(crate::sim::bus::bus_stop_at) {
+            if ai.wait < crate::sim::bus::BUS_WAIT && s > st.s - 34.0 && s < st.s + 6.0 {
                 if s > st.s - 3.0 {
                     halt = true;
                     ai.wait = if vf.abs() < 0.6 { ai.wait + dt } else { ai.wait.max(0.01) };
@@ -1126,7 +1134,7 @@ impl Sim {
             // or gets in, and then it is an ordinary car (off the kerb)
             let c = &mut self.cars[i];
             if c.asleep {
-                if c.driver == Driver::None && c.burn < 0.0 && c.pristine && c.vx == 0.0 && c.vz == 0.0 && (!c.wreck || c.wreck_t >= crate::fx::WRECK_SMOULDER) {
+                if c.driver == Driver::None && c.burn < 0.0 && c.pristine && c.vx == 0.0 && c.vz == 0.0 && (!c.wreck || c.wreck_t >= WRECK_SMOULDER) {
                     return;
                 }
                 c.asleep = false;
@@ -1220,10 +1228,10 @@ impl Sim {
                 if c.burn < 0.0 {
                     explode = true;
                 }
-            } else if c.wreck && !(c.kerb && c.wreck_t >= crate::fx::WRECK_SMOULDER) {
+            } else if c.wreck && !(c.kerb && c.wreck_t >= WRECK_SMOULDER) {
                 // (a cold wreck from the kerb stays as it is: it was not burnt here)
                 c.wreck_t += dt;
-                if c.wreck_t > crate::fx::WRECK_GONE {
+                if c.wreck_t > WRECK_GONE {
                     c.dead = true;
                 }
             }

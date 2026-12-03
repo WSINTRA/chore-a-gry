@@ -37,6 +37,8 @@ pub mod moves;
 /// CARRY: room for the pram, the trolley, the shopping and the busker's case.
 pub mod carry;
 pub use carry::{case_at, gear_at, Capsule, Give};
+/// The town bus: traffic on a route, with stops.
+pub mod bus;
 /// CUES: what a director outside the simulation asks of it (the story).
 mod cue;
 pub use cue::Cued;
@@ -471,7 +473,7 @@ impl Sim {
                 \"dog_kmh\":{:.0}",
             self.bus().map_or(-1.0, |b| (b.x - px).hypot(b.z - pz)),
             self.bus().and_then(|b| b.ai.as_ref()).map_or(0.0, |a| a.wait),
-            self.bus().filter(|b| b.speed() < 0.6).and_then(|b| b.ai.as_ref()).filter(|a| a.wait > 0.0).and_then(|a| a.bus).and_then(crate::bus::bus_stop_at).map_or("", |s| s.name),
+            self.bus().filter(|b| b.speed() < 0.6).and_then(|b| b.ai.as_ref()).filter(|a| a.wait > 0.0).and_then(|a| a.bus).and_then(crate::sim::bus::bus_stop_at).map_or("", |s| s.name),
             trap.is_some(),
             trap.map_or(-1, |c| horse_gait(c.fwd()) as i32),
             trap.map_or(0.0, |c| c.wind),

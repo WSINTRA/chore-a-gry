@@ -11,7 +11,6 @@ pub mod animals;
 pub mod app;
 mod beasts;
 pub mod boxing;
-pub mod bus;
 /// The busker's tune, heard near him in the market place.
 mod busker;
 mod clocks;
