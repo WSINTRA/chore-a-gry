@@ -182,7 +182,7 @@ impl Sim {
         }
         // LABOUR HOOK (`labour.rs`): one of the building site's dumpers
         if job.kind == JobKind::Labour {
-            self.labour_begin(&mut job);
+            super::labour::begin(self, &mut job);
         }
         if let Some(t) = job.stages[0].timer {
             job.timer = Some(t);
@@ -363,7 +363,7 @@ impl Sim {
         }
         // LABOUR HOOK (`labour.rs`): the dumper wrecked with the load on (the rest goes by
         // hand), or its skip tipped with the load aboard
-        if let Some(why) = self.labour_tick(job) {
+        if let Some(why) = super::labour::tick(self, job) {
             return Tick::Fail(why);
         }
         let car_i = job.car.and_then(|id| self.car_index(id));

@@ -59,46 +59,44 @@ pub(super) fn job_labour(j: &mut Job, origin: (f32, f32), seed: u32, tier: usize
     Some(())
 }
 
-impl Sim {
-    /// The job's dumper: the one he is on, or the nearest of the site's standing with nobody on
-    /// it; with none to hand, one is stood on the road where the blocks are loaded.
-    pub(super) fn labour_begin(&mut self, job: &mut Job) {
-        let Some(load) = spots::loading() else { return };
-        let pid = self.mount().drives();
-        let (px, pz) = (self.player.x, self.player.z);
-        let ok = |c: &&crate::sim::Car| c.kind == CarKind::Dumper && !c.wreck && c.burn < 0.0;
-        let mine = self.cars.iter().filter(ok).filter(|c| Some(c.id) == pid || (c.driver == Driver::None && (c.x - load[0]).hypot(c.z - load[1]) < TO_HAND)).min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz))).map(|c| c.id);
-        let id = mine.unwrap_or_else(|| {
-            // (facing on down the road, towards the plots)
-            let h = job.stages.get(2).and_then(|s| s.targets.first()).map_or(0.0, |t| (t.x - load[0]).atan2(t.z - load[1]));
-            crate::plant::park_dumper(self, load[0], load[1], h)
-        });
-        if let Some(c) = self.car_mut(id) {
-            c.job = true;
-            c.pristine = false;
-        }
-        job.car = Some(id);
+/// The job's dumper: the one he is on, or the nearest of the site's standing with nobody on
+/// it; with none to hand, one is stood on the road where the blocks are loaded.
+pub(super) fn begin(sim: &mut Sim, job: &mut Job) {
+    let Some(load) = spots::loading() else { return };
+    let pid = sim.mount().drives();
+    let (px, pz) = (sim.player.x, sim.player.z);
+    let ok = |c: &&crate::sim::Car| c.kind == CarKind::Dumper && !c.wreck && c.burn < 0.0;
+    let mine = sim.cars.iter().filter(ok).filter(|c| Some(c.id) == pid || (c.driver == Driver::None && (c.x - load[0]).hypot(c.z - load[1]) < TO_HAND)).min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz))).map(|c| c.id);
+    let id = mine.unwrap_or_else(|| {
+        // (facing on down the road, towards the plots)
+        let h = job.stages.get(2).and_then(|s| s.targets.first()).map_or(0.0, |t| (t.x - load[0]).atan2(t.z - load[1]));
+        crate::plant::park_dumper(sim, load[0], load[1], h)
+    });
+    if let Some(c) = sim.car_mut(id) {
+        c.job = true;
+        c.pristine = false;
     }
+    job.car = Some(id);
+}
 
-    /// Each step of the job, before its vehicle is looked at: how many plots are done; the
-    /// dumper wrecked or gone with the load on (the rest goes by hand); the skip tipped with
-    /// the load aboard (the reason the job is lost).
-    pub(super) fn labour_tick(&mut self, job: &mut Job) -> Option<String> {
-        if job.kind != JobKind::Labour || job.stage < 2 {
-            return None;
-        }
-        job.items = job.stages[2].targets.iter().filter(|t| t.done).count() as u32;
-        let id = job.car?;
-        match self.car_index(id).map(|i| &self.cars[i]) {
-            Some(c) if !c.wreck && c.burn < 0.0 => (c.tip > TIPPED).then(|| "Half the load is on the road".to_string()),
-            _ => {
-                job.car = None;
-                for t in job.stages[2].targets.iter_mut() {
-                    t.mode = Mode::Foot;
-                    t.stop = false;
-                }
-                None
+/// Each step of the job, before its vehicle is looked at: how many plots are done; the
+/// dumper wrecked or gone with the load on (the rest goes by hand); the skip tipped with
+/// the load aboard (the reason the job is lost).
+pub(super) fn tick(sim: &Sim, job: &mut Job) -> Option<String> {
+    if job.kind != JobKind::Labour || job.stage < 2 {
+        return None;
+    }
+    job.items = job.stages[2].targets.iter().filter(|t| t.done).count() as u32;
+    let id = job.car?;
+    match sim.car_index(id).map(|i| &sim.cars[i]) {
+        Some(c) if !c.wreck && c.burn < 0.0 => (c.tip > TIPPED).then(|| "Half the load is on the road".to_string()),
+        _ => {
+            job.car = None;
+            for t in job.stages[2].targets.iter_mut() {
+                t.mode = Mode::Foot;
+                t.stop = false;
             }
+            None
         }
     }
 }
