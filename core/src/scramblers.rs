@@ -826,7 +826,12 @@ impl Sim {
         let mounted = self.scram.mount.and_then(|(id, x, z, _)| self.car_index(id).map(|i| (&self.cars[i], x, z)));
         let nearest_rider = self.scram.riders.iter().min_by(|a, b| self.dist_to(a.id, px, pz).total_cmp(&self.dist_to(b.id, px, pz)));
         format!(
-            ",\"moto_on\":{},\"moto_kmh\":{:.0},\"moto_lean\":{:.1},\"moto_wheelie\":{:.1},\"moto_soft\":{},\"moto_thrown\":{},\"moto_near\":{:.1},\"motos\":{},\"moto_parked\":{},\"moto_down\":{},\"car_soft\":{},\"scram_rec\":\"{}\",\"scram_rec_dist\":{:.0},\"scram_riders\":{},\"scram_mode\":\"{}\",\"scram_moving\":{},\"scram_off\":{},\"scram_angry\":{},\"scram_bark\":\"{}\",\"scram_barks\":{},\"scram_pops\":{},\"dumps_gone\":{},\"moto_lock\":{:.1},\"moto_mount\":\"{}\",\"moto_shift\":{:.2},\"moto_mount_lean\":{:.1}",
+            ",\"moto_on\":{},\"moto_kmh\":{:.0},\"moto_lean\":{:.1},\"moto_wheelie\":{:.1},\"moto_soft\":{},\
+                \"moto_thrown\":{},\"moto_near\":{:.1},\"motos\":{},\"moto_parked\":{},\"moto_down\":{},\
+                \"car_soft\":{},\"scram_rec\":\"{}\",\"scram_rec_dist\":{:.0},\"scram_riders\":{},\
+                \"scram_mode\":\"{}\",\"scram_moving\":{},\"scram_off\":{},\"scram_angry\":{},\"scram_bark\":\"{}\",\
+                \"scram_barks\":{},\"scram_pops\":{},\"dumps_gone\":{},\"moto_lock\":{:.1},\"moto_mount\":\"{}\",\
+                \"moto_shift\":{:.2},\"moto_mount_lean\":{:.1}",
             mine.is_some(),
             mine.map_or(0.0, |c| c.speed() * 3.6),
             mine.map_or(0.0, |c| c.lean.to_degrees()),
@@ -859,7 +864,10 @@ impl Sim {
 
 /// The snapshot fields the scramblers add.
 pub(crate) const SNAPSHOT_KEYS: &[&str] = &[
-    "moto_on", "moto_kmh", "moto_lean", "moto_wheelie", "moto_soft", "moto_thrown", "moto_near", "motos", "moto_parked", "moto_down", "car_soft", "scram_rec", "scram_rec_dist", "scram_riders", "scram_mode", "scram_moving", "scram_off", "scram_angry", "scram_bark", "scram_barks", "scram_pops", "dumps_gone", "moto_lock", "moto_mount", "moto_shift", "moto_mount_lean",
+    "moto_on", "moto_kmh", "moto_lean", "moto_wheelie", "moto_soft", "moto_thrown", "moto_near", "motos",
+    "moto_parked", "moto_down", "car_soft", "scram_rec", "scram_rec_dist", "scram_riders", "scram_mode",
+    "scram_moving", "scram_off", "scram_angry", "scram_bark", "scram_barks", "scram_pops", "dumps_gone",
+    "moto_lock", "moto_mount", "moto_shift", "moto_mount_lean",
 ];
 
 /// The shell's handle on the bikes and the lads (`feature::Feature`).

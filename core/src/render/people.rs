@@ -430,7 +430,13 @@ pub(super) fn build_human(scene: &mut Scene, hs: &HumanSurf, scale: f32) -> Huma
     });
     // (the tab is Ladjo's, as the telephone receiver is: whoever has that has this)
     let tab = if hs.guns.iter().any(|(w, _)| *w == crate::models::RECEIVER) { tab_gfx(scene, head, hand, fingers[0].as_ref().and_then(|f| f.hand)) } else { None };
-    HumanGfx { root, body, leg, shin, arm, fore, gun, guns, head, hand, skin, scale, speed: 0.0, aim: 0.0, look: (0.0, 0.0), face, fingers, trunk, hunch: 1.0, carry: None, nod: (99.0, 0.0), act: -1.0, was: (0, 0.0), tab, joints: vec![], inertia: Default::default(), meter: Default::default(), crouch: Default::default(), seated: Default::default(), seat_was: 0, interrupt: false, draw: None, plain: None, guard: None, keep_up: false, hands_at: HandsAt::default(), lead: (0.0, 0.0) }.with_joints()
+    HumanGfx {
+        root, body, leg, shin, arm, fore, gun, guns, head, hand, skin, scale, speed: 0.0, aim: 0.0,
+        look: (0.0, 0.0), face, fingers, trunk, hunch: 1.0, carry: None, nod: (99.0, 0.0), act: -1.0, was: (0, 0.0),
+        tab, joints: vec![], inertia: Default::default(), meter: Default::default(), crouch: Default::default(),
+        seated: Default::default(), seat_was: 0, interrupt: false, draw: None, plain: None, guard: None,
+        keep_up: false, hands_at: HandsAt::default(), lead: (0.0, 0.0)
+    }.with_joints()
 }
 
 impl HumanGfx {
@@ -660,7 +666,13 @@ pub(super) fn floor_gait(f: &crate::ragdoll::fall::Fall, left: f32, t: f32) -> G
 impl Gait {
     /// Standing or walking on the ground.
     pub(super) fn on_foot(x: f32, y: f32, z: f32, heading: f32, phase: f32, speed: f32) -> Gait {
-        Gait { x, y, z, heading, phase, speed, aiming: false, elev: 0.0, armed: false, dead: false, look: (0.0, 0.0), t: 0.0, sit: [0.0; 2], seat: 0.0, rise: 0.0, duck: 0.0, hands: None, weapon: 0, drive: 0.0, shrink: 1.0, frame: None, sit_legs: (1.36, 1.28), perf: Default::default(), grip: [crate::gesture::H_RELAXED; 2], near: false, boxing: None, sneak: 0.0, floor: None, splay: 0.0, legs: None, fast: blend::Mask::NONE, turning: 0.0 }
+        Gait {
+            x, y, z, heading, phase, speed, aiming: false, elev: 0.0, armed: false, dead: false, look: (0.0, 0.0),
+            t: 0.0, sit: [0.0; 2], seat: 0.0, rise: 0.0, duck: 0.0, hands: None, weapon: 0, drive: 0.0, shrink: 1.0,
+            frame: None, sit_legs: (1.36, 1.28), perf: Default::default(), grip: [crate::gesture::H_RELAXED; 2],
+            near: false, boxing: None, sneak: 0.0, floor: None, splay: 0.0, legs: None, fast: blend::Mask::NONE,
+            turning: 0.0
+        }
     }
 }
 

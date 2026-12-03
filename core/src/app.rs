@@ -446,7 +446,11 @@ impl App {
         // (under the harness the clock starts stopped: `clock run` sets it going)
         let fixed_step = js::fixed_step();
         let day = crate::daytime::DayClock { running: !fixed_step, ..Default::default() };
-        let app = App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour, day, gfx: vec![], photo: Photo::Off, snap_t: 0.0, wall_t: 0.0, frames: 0, fps: 0.0, fixed_step, cap: Default::default(), clock: 0.0, story, puppets: Default::default(), last_ped: None, features };
+        let app = App {
+            sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0,
+            hour, day, gfx: vec![], photo: Photo::Off, snap_t: 0.0, wall_t: 0.0, frames: 0, fps: 0.0, fixed_step,
+            cap: Default::default(), clock: 0.0, story, puppets: Default::default(), last_ped: None, features
+        };
         let names: Vec<String> = app.commands().iter().map(|c| format!("\"{c}\"")).collect();
         js::commands(&format!("[{}]", names.join(",")));
         app

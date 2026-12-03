@@ -469,7 +469,11 @@ impl Sim {
             off,
         );
         sheep + &format!(
-            ",\"bus_dist\":{:.0},\"bus_wait\":{:.1},\"bus_stop\":\"{}\",\"on_trap\":{},\"gait\":{},\"wind\":{:.2},\"bolting\":{},\"car_broken\":{},\"boarding\":\"{}\",\"traps\":{},\"trap_dist\":{:.0},\"horses\":{},\"horses_loose\":{},\"horse_dist\":{:.0},\"horses_near\":{},\"trap_pops\":{},\"course\":\"{}\",\"course_runs\":{},\"course_gap\":{:.1},\"hare_out\":{},\"dog_kmh\":{:.0}",
+            ",\"bus_dist\":{:.0},\"bus_wait\":{:.1},\"bus_stop\":\"{}\",\"on_trap\":{},\"gait\":{},\
+                \"wind\":{:.2},\"bolting\":{},\"car_broken\":{},\"boarding\":\"{}\",\"traps\":{},\
+                \"trap_dist\":{:.0},\"horses\":{},\"horses_loose\":{},\"horse_dist\":{:.0},\"horses_near\":{},\
+                \"trap_pops\":{},\"course\":\"{}\",\"course_runs\":{},\"course_gap\":{:.1},\"hare_out\":{},\
+                \"dog_kmh\":{:.0}",
             self.bus().map_or(-1.0, |b| (b.x - px).hypot(b.z - pz)),
             self.bus().and_then(|b| b.ai.as_ref()).map_or(0.0, |a| a.wait),
             self.bus().filter(|b| b.speed() < 0.6).and_then(|b| b.ai.as_ref()).filter(|a| a.wait > 0.0).and_then(|a| a.bus).and_then(crate::bus::bus_stop_at).map_or("", |s| s.name),

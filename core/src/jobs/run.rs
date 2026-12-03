@@ -153,7 +153,9 @@ impl Sim {
             let (px, pz) = (self.player.x, self.player.z);
             // (a scrap round off the back of a trap is the old way of doing it; hot tarmac is not)
             let rag_and_bone = job.kind == JobKind::Scrap;
-            let mine = self.cars.iter().filter(|c| !c.wreck && c.burn < 0.0 && !c.broken() && (matches!(c.kind, CarKind::Van | CarKind::Jeep) || (rag_and_bone && c.is_trap() && Some(c.id) == pid)) && (Some(c.id) == pid || (self.jobs.own_of(c.id) > 0 && (c.x - px).hypot(c.z - pz) < 70.0))).min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz))).map(|c| c.id);
+            let mine = self.cars.iter().filter(|c| !c.wreck && c.burn < 0.0 && !c.broken() && (matches!(c.kind, CarKind::Van | CarKind::Jeep) || (rag_and_bone && c.is_trap() && Some(c.id) == pid)) && (Some(c.id) == pid || (self.jobs.own_of(c.id) > 0 && (c.x - px).hypot(c.z - pz) < 70.0)))
+                .min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz)))
+                .map(|c| c.id);
             let id = match mine {
                 Some(id) => id,
                 None => {
