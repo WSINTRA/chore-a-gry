@@ -35,14 +35,19 @@ author must choose by playing; do not land one of those on by default without hi
 **Where the code goes** (the codebase is mid-way to deep modules; a fight task must not add to
 the knot):
 
-- **Fight rules are functions of fighters, not methods of `Sim`.** The models are `resolve` and
-  `fighter_decide` in `fight.rs`: free functions of `&mut Fighter`, the other `&Fighter`, plain
-  values (a distance, a direction) and the fight's own dice (`sim.rngs.fight`). New rules go the
+- **Fight rules are functions of fighters, not methods of `Sim`.** The models are `resolve`
+  (`boxing/contact.rs`) and `fighter_decide` (`fight.rs`): free functions of `&mut Fighter`, the
+  other `&Fighter`, plain values (a distance, a direction) and the fight's own dice
+  (`sim.rngs.fight`). (Since M34 the fight is not `Sim`'s: its state, `Boxing`, is `fight.rs`'s
+  own, kept in `sim::Parts` and reached with `fight::of`, `mine` and `with`; `box_input`,
+  `update_boxing`, `fighter_update` are methods of `Boxing`, not of `Sim`; the step reaches the
+  fight through `sim::Fighting` / `fight::Hands`, and nothing in `sim/` names it.) New rules go the
   same way, each in a file of its own under `core/src/boxing/` (`buffer.rs`, `aim.rs`,
   `mind.rs`, `contact.rs`, `footwork.rs`, `ring.rs`, `tune.rs`), with a narrow `pub(crate)`
   interface and its unit tests beside it. `fight.rs` only gathers what they read and applies what
   they return.
-- **Nothing new on `Sim`.** No new field of `Sim`, no new `impl Sim` method. New state is a field
+- **Nothing new on `Sim`.** No new field of `Sim`, no new `impl Sim` method, nothing in `sim/`
+  that names the fight. New state is a field
   of `Fighter` (a man's) or of `Boxing` (the fight's), or a struct of its own held by one of
   them. Do not edit `Sim::step` or `Render::sync`: a new system is a `(Phase, fn)` in
   `fight::STEPS`, posing a `(Pass, fn)` in a `POSES` list.
