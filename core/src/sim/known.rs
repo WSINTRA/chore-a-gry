@@ -23,6 +23,9 @@ pub struct Him {
     pub(crate) heading: f32,
     /// His pace over the ground, metres a second.
     pub(crate) speed: f32,
+    /// The way he is going over the ground, metres a second each way.
+    pub(crate) vx: f32,
+    pub(crate) vz: f32,
     pub(crate) dead: bool,
     /// Off his feet: knocked down, thrown.
     pub(crate) down: bool,
@@ -115,7 +118,7 @@ pub trait Known {
 impl Known for Sim {
     fn him(&self) -> Him {
         let p = &self.player;
-        Him { x: p.x, y: p.y, z: p.z, heading: p.heading, speed: p.speed, dead: p.dead, down: p.rag.is_some(), car: p.car, boarding: p.board.is_some(), carry: p.carry, look: p.look, gesture: p.perf.gesture, gesture_t: p.perf.gesture_t, cash: p.cash, crouch: p.moves.crouch, swim: p.moves.swim, air: p.moves.state == moves::Move::Air, impact: p.moves.impact }
+        Him { x: p.x, y: p.y, z: p.z, heading: p.heading, speed: p.speed, vx: p.vx, vz: p.vz, dead: p.dead, down: p.rag.is_some(), car: p.car, boarding: p.board.is_some(), carry: p.carry, look: p.look, gesture: p.perf.gesture, gesture_t: p.perf.gesture_t, cash: p.cash, crouch: p.moves.crouch, swim: p.moves.swim, air: p.moves.state == moves::Move::Air, impact: p.moves.impact }
     }
     fn mount(&self) -> Mount {
         Sim::mount(self)

@@ -84,6 +84,19 @@ impl Sim {
         p.speed = 0.0;
     }
 
+    /// He is had out of the seat he drives from by somebody, at once: out of the vehicle as he
+    /// would get out of it, with none of the getting out.
+    pub(crate) fn haul_him_out(&mut self) {
+        self.exit_car();
+        self.player.board = None;
+    }
+
+    // ---- who is about
+    /// These people are out of the town at once.
+    pub(crate) fn clear_people(&mut self, ids: &[u32]) {
+        self.humans.retain(|h| !ids.contains(&h.id));
+    }
+
     // ---- a vehicle
     /// These vehicles are out of the town at once, whoever is in them.
     pub(crate) fn clear_cars(&mut self, ids: &[u32]) {

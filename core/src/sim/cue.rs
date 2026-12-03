@@ -765,7 +765,7 @@ fn town(s: &mut Sim, c: TownCue) {
         }
         TownCue::Kerb(x, z) => s.cars.retain(|c| !(c.driver == Driver::None && c.own == 0 && !c.job && (c.x - x).abs() < 5.0 && (c.z - z).abs() < 5.0)),
         TownCue::CarsGone(ids) => s.clear_cars(ids),
-        TownCue::PeopleGone(ids) => s.humans.retain(|h| !ids.contains(&h.id)),
+        TownCue::PeopleGone(ids) => s.clear_people(ids),
         TownCue::Tow => {
             let pc = s.player.car;
             let towed: Vec<u32> = s.cars.iter().filter(|c| c.burn >= 0.0 && Some(c.id) != pc && !c.job && c.own == 0).map(|c| c.id).collect();

@@ -8,6 +8,5 @@ render/vardergfx.rs 1
 app/photo.rs 7
 render/animq.rs 8
 farmyard.rs 24
-gang.rs 39
 scramblers.rs 48
 fight.rs 177
