@@ -640,20 +640,22 @@ parallel with the other ∥ tasks of its batch (separate files).
     task as a new file" to `harness/tasks/README.md`.
   - Done when: `docs.py` resolves every reference; ids unchanged.
   - Size S. Risk none.
-- [ ] **M28 Break the near-limit functions.** ∥ (by file) Partly done 2026-12-02: everything
-  but the five functions in files M25 and M26(a) were changing that day (below). Moves only: no
-  told, tile or texture golden moved, and the tests pass as before (428 core, 159 map).
-  Measured on `ffae0af` and after (`complexity.py`, every crate's non-test functions; the long
-  lines by a scratch count over the `.rs` of core, map, webgpu and `tools/maps` and the page's
-  `.js`, since `complexity.py` counts only those over 160):
+- [x] **M28 Break the near-limit functions.** ∥ (by file) Done 2026-12-02, in two goes: first
+  everything but the five functions in files M25 and M26(a) were changing that day, then those
+  five and the last long lines once both had landed (on `296af02d`). Moves only: no told, tile
+  or texture golden moved, and the tests pass as before (430 core, 159 map, run after each
+  commit).
+  Measured on `ffae0af`, after the first go, and at the end (`complexity.py`, every crate's
+  non-test functions; the long lines by a scratch count over the `.rs` of core, map, webgpu and
+  `tools/maps` and the page's `.js`, since `complexity.py` counts only those over 160):
 
-  | | before | after |
-  |---|---|---|
-  | functions over 150 lines | 24 | 10 |
-  | of them outside `tex` painters and building geometry | 19 | 5 |
-  | functions over 100 lines | 77 | 66 |
-  | the longest | 299 (`node_surface`) | 280 (`spire`, building geometry); outside those, 179 (`sync_cars`) |
-  | lines over 300 characters | 76 | 17 |
+  | | before | after the first go | at the end |
+  |---|---|---|---|
+  | functions over 150 lines | 24 | 10 | 5 |
+  | of them outside `tex` painters and building geometry | 19 | 5 | 0 |
+  | functions over 100 lines | 77 | 66 | 62 |
+  | the longest | 299 (`node_surface`) | 280 (`spire`); outside the exempt, 179 (`sync_cars`) | 280 (`spire`, building geometry); outside the exempt, 149 (`crowd::stay_update`) |
+  | lines over 300 characters | 76 | 17 | 9 (a story test's text and 8 of the page's: below) |
 
   - Split, each along the seam named (main had moved since the review, so the list is the one
     measured, not only the review's names):
@@ -680,12 +682,36 @@ parallel with the other ∥ tasks of its batch (separate files).
     - The long lines: 59 wrapped, 51 of Rust by a script that changes no token (it compares the
       tokens before and after; a long string is broken with a `\` continuation after a comma)
       and 4 of `main.js`, 2 of `beta.js` and 2 of `dev.js` broken by hand at spaces of code.
-  - **After M25 and M26(a)** (their files): `render/cars.rs::sync_cars` 179,
-    `jobs/run.rs::job_tick` 165, `sim/cars.rs::car_physics` 164 (it reads the dev switch
-    `self.dev.cops_fly_grass`, which M26(a) moves), `scramblers::ride_tick` 159,
-    `render/people.rs::sync_player` 152. And the long lines `gang.rs:203`, `jobs/run.rs:36`,
-    `render/people.rs:433` and `:663`, `scramblers.rs:802` and `:835`, `sim.rs:475`, and
-    `app.rs:427` (the `App` literal, which a new field would change).
+  - The second go (after M25 and M26(a)), a commit a function, each split where the code
+    already changed subject; the new functions are free ones that take what they need, or
+    methods of `Render`, none of `Sim` (377 methods before and after; the knot check passes):
+    - `render/cars.rs::sync_cars` 179 → 71, by phase: `doors_in_use` (whose doors are open,
+      of the sim, the boarding and the passenger), `rebuild_car`, `traffic_driver`,
+      `roll_wheels`, `swing_doors`, `Lights::pose` (the flash and the lamps are the frame's,
+      held once) and `drop_gone`.
+    - `jobs/run.rs::job_tick` 165 → 80, by phase: `cargo_wear` (of the job alone: says why it
+      is lost), `shed_scrap`, `stage_reached` (reads the sim: which target he is at, whether
+      it waits for the police to lose him, whether he has pulled up) and `leave_stage`.
+    - `scramblers.rs::ride_tick` 159 → 98, by phase: `next_mode` and `make_for` (of the lad
+      and plain numbers) and `keep_clear` (reads the sim: other bikes, what stands on the
+      rec, people).
+    - `render/people.rs::sync_player` 152 → 95: it chooses by where he is, and the on-foot
+      pose, half of it, is `player_on_foot`, which says where his hands are.
+    - `sim/cars.rs::car_physics` 164 → 104, by kind of vehicle and phase: `trap_paces`
+      (called as `moto::ride`, `tractor::drive`, `quad::ride` and `dumper::drive` already
+      were) and `hit_world` (the walls, a bridge's parapets and the east limit; says the
+      hardest blow).
+    - The eight long lines (`gang.rs`, `jobs/run.rs`, `render/people.rs` two,
+      `scramblers.rs` two, `sim.rs`, the `App` literal in `app.rs`) wrapped by the same
+      script, the tokens of each file compared before and after.
+    - Checked in play on the Studio (`806d23e6`): scenarios smoke, trap, mount-trap,
+      ride-along, scramblers, moto-mount, moto-ride, farm-vehicles, newbuild-dumper,
+      job-scrap, job-labour, job-lift, job-fair, job-hay and job-tarmac pass (292 checks of
+      292); `animq --batch vehicles,bike` scores as M25 recorded (car 85, trap 88,
+      ride-along 91, bike-front 68, bike-left 72, bike-right 82, bike-ride 92), do-no-harm
+      all pass.
+    - Seen and left (not a move): `sync_cars` looked for the cars that are gone twice, the
+      second time finding none; `drop_gone` has both loops as they were.
   - Left as they are: `spire` 280, `scrapyard` 205, `fair` 158 (building geometry),
     `paint_door` 176, `hoarding_atlas` 155 (`tex` painters); a story test's text
     (`story/data.rs:1467`); and 8 lines of the page that are text, not code (the debug-info
