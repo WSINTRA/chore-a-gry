@@ -532,7 +532,59 @@ parallel with the other ∥ tasks of its batch (separate files).
     task as a new file" to `harness/tasks/README.md`.
   - Done when: `docs.py` resolves every reference; ids unchanged.
   - Size S. Risk none.
-- [ ] **M28 Break the near-limit functions.** ∥ (by file)
+- [ ] **M28 Break the near-limit functions.** ∥ (by file) Partly done 2026-12-02: everything
+  but the five functions in files M25 and M26(a) were changing that day (below). Moves only: no
+  told, tile or texture golden moved, and the tests pass as before (428 core, 159 map).
+  Measured on `ffae0af` and after (`complexity.py`, every crate's non-test functions; the long
+  lines by a scratch count over the `.rs` of core, map, webgpu and `tools/maps` and the page's
+  `.js`, since `complexity.py` counts only those over 160):
+
+  | | before | after |
+  |---|---|---|
+  | functions over 150 lines | 24 | 10 |
+  | of them outside `tex` painters and building geometry | 19 | 5 |
+  | functions over 100 lines | 77 | 66 |
+  | the longest | 299 (`node_surface`) | 280 (`spire`, building geometry); outside those, 179 (`sync_cars`) |
+  | lines over 300 characters | 76 | 17 |
+
+  - Split, each along the seam named (main had moved since the review, so the list is the one
+    measured, not only the review's names):
+    - `node_surface` 299, by junction kind: `roundabout`, and `crossing` (plain, mini, signals)
+      with `corners` (the outline and each corner, no drawing), `corner_paving` and
+      `reservation_through`; a small `Junction` holds what they share.
+    - `edge_surface` 251, by part: `kerbed_stretch` (an ordinary road's bands and lines),
+      `give_way_lines`, `bus_stops`, `lights`, `bins`; a small `RoadEdge` with `sec_at`.
+    - `station` 233, by part: `line`, `building`, `canopy`, `foot_crossing`,
+      `boards_and_lamps`; the shared closures and numbers became methods of its `Plan`.
+    - `update_animals` 200, by animal: `update_horses`, with `second_cob`, `horse_roam` (a free
+      function) and `horses_keep_clear`.
+    - `fighter_update` 185, by phase: `fighter_stood_down`, `fighter_turn`, `fighter_decide` (a
+      free function of the fighter, the player's state and the dice); `box_command` 156, by
+      subcommand: `box_venue`, `box_foe`.
+    - `webgpu::load_step` 167, by stage: `begin`, `receive`, and the frame's heavy work.
+    - Found by the measurement: `picture::render` 183 (`land_colour`, `draw_roads`,
+      `draw_labels`), `Render::new` 180 (`sea_node`, `heli_nodes`), `Director::enter` 175
+      (`enter_cut`, `enter_fight`, `enter_passenger`), `crowd::place_spots` 163 (`market_spots`,
+      `pub_spots`, `fair_spots`, `pier_spots`), `Director::cut_advance` 162 (`cast_event`),
+      `App::frame` 155 (`read_input`, `step_world`, `tell_page`), `Ground::new` 155
+      (`long_profiles`, `lift_over_decks`, `pitch_levels`); and `layout::build` 128, which
+      wrapping its six long lines would have taken past 150 (`district_streets`).
+    - The long lines: 59 wrapped, 51 of Rust by a script that changes no token (it compares the
+      tokens before and after; a long string is broken with a `\` continuation after a comma)
+      and 4 of `main.js`, 2 of `beta.js` and 2 of `dev.js` broken by hand at spaces of code.
+  - **After M25 and M26(a)** (their files): `render/cars.rs::sync_cars` 179,
+    `jobs/run.rs::job_tick` 165, `sim/cars.rs::car_physics` 164 (it reads the dev switch
+    `self.dev.cops_fly_grass`, which M26(a) moves), `scramblers::ride_tick` 159,
+    `render/people.rs::sync_player` 152. And the long lines `gang.rs:203`, `jobs/run.rs:36`,
+    `render/people.rs:433` and `:663`, `scramblers.rs:802` and `:835`, `sim.rs:475`, and
+    `app.rs:427` (the `App` literal, which a new field would change).
+  - Left as they are: `spire` 280, `scrapyard` 205, `fair` 158 (building geometry),
+    `paint_door` 176, `hoarding_atlas` 155 (`tex` painters); a story test's text
+    (`story/data.rs:1467`); and 8 lines of the page that are text, not code (the debug-info
+    templates of `beta.js`, `dev.js` and `mobile.js`, two lines of HTML and one of CSS), where
+    a wrap changes the string or reads worse than the line.
+
+  The entry as it was written:
   - Problem: risk 6.
   - Change: `node_surface` and `edge_surface` (left over from M16) by junction and edge kind;
     `station` by part; `update_animals` by animal; `fighter_update`, `scramblers::ride_tick` and
