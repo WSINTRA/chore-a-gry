@@ -586,11 +586,12 @@ impl Stealth {
         }
     }
 
-    /// Takes the guards away and forgets everything.
+    /// Takes the guards away and forgets everything. Its own guards only: somebody posted by
+    /// another (`Human::posted`: the building site's watchman) is not the warehouse's to take.
     pub(crate) fn clear(&mut self, sim: &mut Sim) {
         let ids: Vec<u32> = self.guards.iter().map(|g| g.id).collect();
         for h in sim.humans.iter_mut() {
-            if ids.contains(&h.id) || h.posted {
+            if ids.contains(&h.id) {
                 h.remove = true;
             }
         }
@@ -1509,6 +1510,30 @@ impl crate::feature::Feature for Warehouse {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The warehouse reset takes its own guards out of the world and nobody else's: somebody
+    /// another feature has posted (the building site's watchman is marked the same way) stays
+    /// where he is, still posted.
+    #[test]
+    fn a_reset_takes_the_warehouses_guards_and_leaves_the_others_posted() {
+        let mut s = Sim::new(5);
+        s.humans.clear();
+        let (x, z) = docks::world(-30.0, 0.0);
+        let w = s.spawn_human(HKind::Ped, x, z);
+        s.humans[w].posted = true;
+        let watchman = s.humans[w].id;
+        let g = with(&mut s, |st, s| st.post_guard(s, -19.0, -6.0, 0.0, usize::MAX));
+        let guard = of(&s).guards[g].id;
+        assert!(s.humans.iter().any(|h| h.id == guard && h.posted), "the guard is not posted");
+        with(&mut s, |st, s| st.clear(s));
+        assert!(of(&s).guards.is_empty());
+        assert!(s.humans.iter().all(|h| h.id != guard), "the warehouse's guard is still about");
+        assert!(s.humans.iter().any(|h| h.id == watchman && h.posted), "the reset took somebody who was not the warehouse's");
+        // and its patrols set out again, which reset first, leave him too
+        with(&mut s, |st, s| st.patrols(s));
+        assert!(!of(&s).guards.is_empty());
+        assert!(s.humans.iter().any(|h| h.id == watchman && h.posted), "setting the patrols out took him");
+    }
 
     fn seen(dist: f32, light: f32, crouch: bool) -> Seen {
         Seen { dist, off: 0.1, light, crouch, fast: false, clear: true }
