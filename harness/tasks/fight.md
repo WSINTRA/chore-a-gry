@@ -346,7 +346,7 @@ the knot):
   six fighters. If the agreement is under 95% or the fights feel random to the author, leave
   it off and write what was learnt here. Size 6.
 
-- [ ] **F15 The right stick is his body (gamepad). (taste)** Squared up, the right stick only
+- [ ] **F15 (dropped 2026-12-03: the author keeps the buttons) The right stick is his body (gamepad). (taste)** Squared up, the right stick only
   swings the camera. Try it as the upper body: pushed left or right past half is a slip that
   way, pulled back a duck (the same `Fighter::evade`, through F3's buffer), each once a push
   (the stick must come back inside a third before another); the camera's swing moves to the
@@ -385,7 +385,7 @@ the knot):
   no presses he is up at 9 the first time (never worse than now for a player who does not know)
   and counted out the third. Must not change: opponents' get-ups; street fights. Size 3.
 
-- [ ] **F18 Fists on a touch screen (blocked: the game has no touch controls yet).** When the
+- [ ] **F18 (dropped 2026-12-03: no touch) Fists on a touch screen (blocked: the game has no touch controls yet).** When the
   touch controls exist (`mobile.js` says they are not ready), the fight's layer over them:
   squared up, the game already owns his facing, so the right half of the screen is the hands
   and body, with no pretend buttons for punches: a tap on its left or right side is the lead or
@@ -451,3 +451,26 @@ way of fighting (S23 in `story.md`).
 14. **A man who waits.** The styles are brawler, boxer, big lad and coward; boxing also knows
     the counter-puncher, who waits for a miss. A fifth style is a row in a table, but who in
     the story fights that way is the story's: no task until you say.
+
+## The author's answers (2026-12-03)
+
+The story stays as it is: these improve the fight's play and mechanics only. No new scene, no
+change to who fights whom or why, no new line of dialogue without the author asking.
+
+1. Hit pause (F7): as the report recommends (longer, scaled by the blow, a frame on a guard).
+2. Slower heavy punches for opponents (F6): yes.
+3. Ring-side camera in fair fights, the shoulder view kept for the street (F10): yes.
+4. Getting up (F17): bashing the button gets him up.
+5. A timed guard (F16): yes.
+6. Wear (F13): yes, and the other man's wind bar goes once his body tells it.
+7. The right stick as his body (F15): no, keep the buttons. F15 is dropped.
+8. A head punch costing the hand: no. Punches do not hurt the hand.
+9. Rounds or to a finish: as it is now (no rounds, a knockdown and a count of ten).
+10. Giving in: yes, for an opponent and for the player. A gesture; no new line unless the author
+    asks. Needs a task (F19).
+11. The onlookers reacting (step back, lean in, a noise on a clean blow): yes. Needs a task (F20),
+    within `docs/STORY.md`'s rules for how people are shown.
+12. Holding and wrestling: no holds.
+13. Touch (F18): no touch. F18 is dropped.
+14. A fifth style (the man who waits): no; do not over-complicate.
+
