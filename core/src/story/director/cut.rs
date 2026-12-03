@@ -1,7 +1,6 @@
 //! Cut scenes and the actors' performance: a cut scene played, sought and faded, and the scene's
 //! people acting their lines (gestures, faces, eyes, speech) and moving to their marks. Moved out
 //! of `director.rs` as it was (AGILE.md 10.3).
-use crate::footing::{self, Asker, Hint};
 use super::*;
 
 #[derive(Clone, Debug)]
@@ -223,7 +222,7 @@ impl Director {
                     } else if *cast == run.me {
                         let (x, z) = (sim.player.x, sim.player.z);
                         let h = face_heading(run, sim, face, (x, z), sim.player.heading);
-                        sim.player.heading = h;
+                        sim.cue(Cue::Him(HimCue::Face(h)));
                     }
                 }
             }
@@ -280,9 +279,7 @@ impl Director {
         }
         run.actors.retain(|a| a.id != 0);
         if sim.player.car.is_none() {
-            sim.player.x = c.player0.0;
-            sim.player.z = c.player0.1;
-            sim.player.heading = c.player0.2;
+            sim.cue(Cue::Him(HimCue::Back { x: c.player0.0, z: c.player0.1, heading: c.player0.2 }));
         }
         let fx_done = c.fx_done;
         *c = CutRun { paused: true, fx_done, ..CutRun::new(c.cut, c.start.clone(), c.player0) };
@@ -495,7 +492,7 @@ impl Director {
                     p.pose = 0;
                     p.hands = [0; 2];
                 }
-                sim.player.perf = p;
+                sim.cue(Cue::Him(HimCue::Perf(p)));
                 self.acted = true;
             } else if let Some(walking) = sim.humans.iter().find(|h| h.id == id).map(|h| h.speed > 0.0) {
                 if walking {
@@ -564,15 +561,7 @@ impl Director {
                 (x, z, lerp_angle(heading, want, (5.0 * dt).min(1.0)), 0.0)
             };
             if player {
-                let p = &mut sim.player;
-                p.x = nx;
-                p.z = nz;
-                p.y = footing::at(nx, nz, Asker::Walker, Hint::NONE).y;
-                p.heading = nh;
-                p.speed = speed;
-                p.phase += speed * dt * gait_rate(speed);
-                p.vx = 0.0;
-                p.vz = 0.0;
+                sim.cue(Cue::Him(HimCue::Step { x: nx, z: nz, heading: nh, speed, dt, still: Still::Shove }));
                 if speed == 0.0 && d <= 0.08 {
                     // arrived: Ladjo is the player again
                     if let Some(run) = self.run.as_mut() {

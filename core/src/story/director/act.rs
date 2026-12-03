@@ -4,7 +4,6 @@
 //! camera drawing in a little; Space skips it. What it leaves (a fire lit, a bale carried or put
 //! down) is done at its moment, or at once when it is skipped. And the fires lit so kept going
 //! from then on, over the scene's end and a reload (`kept_fires`).
-use crate::footing::{self, Asker, Hint};
 use super::*;
 use crate::gesture::{action_reach, BED, EXAMINE, KINDLE, KINDLE_CATCH, LIFT, LIFT_GRAB, PEER, RISE, SETDOWN, SETDOWN_LET};
 use crate::math::V3;
@@ -101,8 +100,7 @@ impl Director {
         let bear = act_bearing(sim, g, stand, (sim.cam.pos.x - stand.0, sim.cam.pos.z - stand.1));
         // (not walking off anywhere now)
         if sim.player.car.is_none() {
-            sim.player.moves.vx = 0.0;
-            sim.player.moves.vz = 0.0;
+            sim.cue(Cue::Him(HimCue::Halt));
         }
         // (`rise`: he is in the varder, at the foot of its steps as far as the town knows, and
         // comes out: no walk up to it)
@@ -126,61 +124,55 @@ impl Director {
         }
         // (on a trap or in a motor: down first)
         if sim.player.car.is_some() {
-            sim.exit_car();
+            sim.cue(Cue::Him(HimCue::GetDown));
             return (Phase::Act(a), false);
         }
         if sim.player.board.is_some() || sim.player.rag.is_some() || sim.player.dead {
             return (Phase::Act(a), false);
         }
         let len = crate::gesture::once(a.g).unwrap_or(3.0);
-        let p = &mut sim.player;
-        p.moves.vx = 0.0;
-        p.moves.vz = 0.0;
+        let (px, pz, ph) = (sim.player.x, sim.player.z, sim.player.heading);
         if a.t < 0.0 {
             // the last step: slowing into it, and turning to it
             a.walked += dt;
-            let (x, z) = *a.pos.get_or_insert((p.x, p.z));
-            (p.x, p.z) = (x, z);
-            let (dx, dz) = (a.stand.0 - p.x, a.stand.1 - p.z);
+            let (mut x, mut z) = *a.pos.get_or_insert((px, pz));
+            let (dx, dz) = (a.stand.0 - x, a.stand.1 - z);
             let d = dx.hypot(dz);
+            // (facing, at what pace, his legs moved over how long)
+            let (heading, speed, stride);
             if d > 0.03 && a.walked < 8.0 {
                 let want = (STEP_V).min(0.3 + d * 1.8);
                 let v = a.v + (want - a.v).clamp(-4.0 * dt, 3.0 * dt);
                 a.v = v;
                 let step = (v * dt).min(d);
-                p.x += dx / d * step;
-                p.z += dz / d * step;
-                a.pos = Some((p.x, p.z));
+                x += dx / d * step;
+                z += dz / d * step;
+                a.pos = Some((x, z));
                 // (facing where he walks, and the thing as he comes up to it)
                 let walk_h = dx.atan2(dz);
                 let k = smooth(d, 0.15, 0.6);
                 let face = lerp_angle(a.heading, walk_h, k);
-                p.heading = lerp_angle(p.heading, face, (7.0 * dt).min(1.0));
-                p.speed = v;
-                p.phase += v * dt * gait_rate(v);
+                heading = lerp_angle(ph, face, (7.0 * dt).min(1.0));
+                (speed, stride) = (v, dt);
             } else {
                 if a.walked >= 8.0 || d <= 0.03 {
-                    p.x = a.stand.0;
-                    p.z = a.stand.1;
+                    (x, z) = a.stand;
                     a.pos = Some(a.stand);
                 }
-                p.speed = 0.0;
-                let err = wrap(a.heading - p.heading);
-                p.heading = lerp_angle(p.heading, a.heading, (6.0 * dt).min(1.0));
+                let err = wrap(a.heading - ph);
+                let mut hd = lerp_angle(ph, a.heading, (6.0 * dt).min(1.0));
                 if err.abs() < 0.07 {
-                    p.heading = a.heading;
+                    hd = a.heading;
                     a.t = 0.0;
                     self.act_gesture(Some(a.g), 0.0);
                 }
+                heading = hd;
+                (speed, stride) = (0.0, 0.0);
             }
-            p.y = footing::at(p.x, p.z, Asker::Walker, Hint::NONE).y;
+            sim.cue(Cue::Him(HimCue::Step { x, z, heading, speed, dt: stride, still: Still::Moves }));
         } else {
             a.t += dt;
-            p.speed = 0.0;
-            p.heading = a.heading;
-            p.x = a.stand.0;
-            p.z = a.stand.1;
-            p.y = footing::at(p.x, p.z, Asker::Walker, Hint::NONE).y;
+            sim.cue(Cue::Him(HimCue::Step { x: a.stand.0, z: a.stand.1, heading: a.heading, speed: 0.0, dt: 0.0, still: Still::Moves }));
             self.act_gesture(Some(a.g), a.t);
             self.act_moments(sim, &mut a, dt);
         }
@@ -260,11 +252,11 @@ impl Director {
                         run.props.retain(|p| *p != id);
                     }
                 }
-                sim.player.carry = true;
+                sim.cue(Cue::Him(HimCue::Carry(true)));
                 sim.cue(Cue::Show(Fx::Sound { name: "step", vol: 0.6 }));
             }
             SETDOWN => {
-                sim.player.carry = false;
+                sim.cue(Cue::Him(HimCue::Carry(false)));
                 let (x, z) = a.at;
                 let id = sim.cue(Cue::Prop(PropCue::Put { kind: PropKind::Bale, at: (x, z), yaw: a.heading })).id();
                 if let Some(run) = self.run.as_mut() {
@@ -294,7 +286,7 @@ impl Director {
         if let Some(run) = self.run.as_mut() {
             run.ladjo.gesture_t = 10.0;
         }
-        sim.player.perf.gesture = 0;
+        sim.cue(Cue::Him(HimCue::NoGesture));
         // the picture goes back to play's camera, on the side of him the action's was, eased
         // (`camera.rs` `hand_back`)
         if !std::mem::replace(&mut a.handed, true) {

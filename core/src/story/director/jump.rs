@@ -240,7 +240,7 @@ impl Director {
             sim.cue(Cue::Purse { cash: b.cash, rep: b.rep });
         }
         self.days = Days::default();
-        sim.player.hp = 100.0;
+        sim.cue(Cue::Him(HimCue::Mend));
         if sim.jobs.active.is_some() {
             sim.cue(Cue::Job(JobCue::Cancel));
         }
@@ -302,7 +302,7 @@ impl Director {
                 let (x, z, h) = (sim.player.x, sim.player.z, sim.player.heading);
                 let col = crate::sim::CAR_COLORS[(sim.cars.len() * 5 + 3) % 12];
                 sim.cue(Cue::NewCar { kind: CarKind::Hatch, at: (x + h.cos() * 2.6, z - h.sin() * 2.6), yaw: h, colour: col, role: CarRole::Plain });
-                sim.mount_nearest();
+                sim.cue(Cue::Him(HimCue::Mount));
             }
             _ => {}
         }

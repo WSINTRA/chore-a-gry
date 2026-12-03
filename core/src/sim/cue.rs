@@ -66,6 +66,11 @@ pub(crate) enum Cue<'a> {
     /// Somebody else at the wheel with him beside them (`DriverCue`).
     Driver(DriverCue),
 
+    // ---- him
+    /// The player: put somewhere, sat in something, walked by the scene, played as somebody
+    /// else (`HimCue`).
+    Him(HimCue),
+
     // ---- the scene's people
     /// One of the scene's people, by their id: stood on a point, walked a step, given a face
     /// (`CastCue`).
@@ -86,6 +91,62 @@ pub(crate) enum Cue<'a> {
     /// The ground round a point is made now (somewhere across town he is about to be shown,
     /// or a vehicle put): its tiles, and what stands on them.
     Ground(f32, f32),
+}
+
+/// What is asked of the player.
+pub(crate) enum HimCue {
+    /// On a point at once, on his feet, facing a heading: out of whatever he was in (a bus he
+    /// rode keeps its driver) and up if he was down, play's camera behind him, the ground
+    /// there made.
+    Teleport { x: f32, z: f32, h: f32 },
+    /// The player is this one of the cast from now, or (`None`) Ladjo again where he was.
+    PlayAs(Option<CastId>),
+    /// On to the nearest vehicle at once.
+    Mount,
+    /// He gets down from what he is in.
+    GetDown,
+    /// Sat in this vehicle at once, as it stands.
+    Aboard(u32),
+    /// Out of what he is in (left with its brake on) and sat in this one, its seat at the
+    /// wheel empty for somebody else to drive (`DriverCue::Start`).
+    Beside(u32),
+    /// Down off a bus the scene held, on the ground at a point, still.
+    Alight { x: f32, z: f32 },
+    /// Where a scene's walking or its action has him this frame, on his feet: at a point on
+    /// the ground, facing a heading, at a pace (his legs keep time with it over `dt`), and
+    /// what of his own motion is stilled (`Still`).
+    Step { x: f32, z: f32, heading: f32, speed: f32, dt: f32, still: Still },
+    /// Back where he stood and faced when a cut scene began (the harness has sought in it).
+    Back { x: f32, z: f32, heading: f32 },
+    /// Turned to face a heading.
+    Face(f32),
+    /// Stopped in his tracks (a conversation that has him begins).
+    Stop,
+    /// What momentum his own moves had left him is gone (an action begins).
+    Halt,
+    /// His face, eyes, mouth, hands and gesture this frame (`gesture.rs`).
+    Perf(crate::gesture::Perform),
+    /// Whatever gesture he was held in, he is out of.
+    NoGesture,
+    /// A bale is in his arms, or is not.
+    Carry(bool),
+    /// He is whole again (a dev jump).
+    Mend,
+}
+
+/// What of his own motion a step the scene gives him stills.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Still {
+    /// Nothing (he is stood at the varder's steps, play his again).
+    No,
+    /// Any shove he had been given (walked as one of the scene's people).
+    Shove,
+    /// The momentum of his own moves (an action).
+    Moves,
+    /// That, and any fall (the walk to the varder's steps).
+    MovesFall,
+    /// That, and he is on the ground, in no move (in or out of bed).
+    Abed,
 }
 
 /// What is asked of one of the scene's people. Somebody who has gone is asked nothing.
@@ -265,6 +326,8 @@ pub(crate) enum JobCue<'a> {
     Forget,
     /// He is put where the one in hand wants him next (the harness's `story goto`).
     Goto,
+    /// The scene's own has its marker here now (whom he is to talk to has moved).
+    Marker(f32, f32),
     /// What a finished one left standing about goes now, seen or not.
     Clear,
 }
@@ -324,6 +387,7 @@ fn apply(s: &mut Sim, c: Cue) -> Reply {
         Cue::Horse(h) => return horse(s, h),
         Cue::Fight(f) => fight(s, f),
         Cue::Driver(d) => return driver(s, d),
+        Cue::Him(h) => him(s, h),
         Cue::Cast(id, c) => cast(s, id, c),
         Cue::NewCast { kind, look, at: (x, z), heading } => {
             let i = s.spawn_human(kind, x, z);
@@ -396,6 +460,114 @@ fn fight(s: &mut Sim, c: FightCue) {
             }
             s.humans.retain(|h| !lads.contains(&h.id));
         }
+    }
+}
+
+fn him(s: &mut Sim, c: HimCue) {
+    match c {
+        HimCue::Teleport { x, z, h } => {
+            // (out of whatever he is in; a bus he rode keeps its driver)
+            if let Some(i) = s.player_car() {
+                if s.cars[i].driver == Driver::Player {
+                    s.cars[i].driver = Driver::None;
+                }
+                s.cars[i].hb = true;
+            }
+            let p = &mut s.player;
+            p.car = None;
+            p.rag = None;
+            p.board = None;
+            p.x = x;
+            p.z = z;
+            p.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
+            p.heading = h;
+            p.speed = 0.0;
+            s.cam.yaw = h + PI;
+            s.world.ensure(x, z, 10_000);
+            s.absorb_fresh_cells();
+        }
+        HimCue::PlayAs(look) => s.play_as(look),
+        HimCue::Mount => s.mount_nearest(),
+        HimCue::GetDown => s.exit_car(),
+        HimCue::Aboard(id) => {
+            let Some(i) = s.car_index(id) else { return };
+            let c = &s.cars[i];
+            let (x, z, h, y) = (c.x, c.z, c.h, c.y());
+            let p = &mut s.player;
+            p.car = Some(id);
+            p.board = None;
+            p.rag = None;
+            p.x = x;
+            p.z = z;
+            p.y = y;
+            p.heading = h;
+            p.speed = 0.0;
+            p.vx = 0.0;
+            p.vz = 0.0;
+        }
+        HimCue::Beside(id) => {
+            if let Some(i) = s.player_car() {
+                s.cars[i].driver = Driver::None;
+                s.cars[i].hb = true;
+            }
+            s.player.board = None;
+            s.player.rag = None;
+            if let Some(c) = s.cars.iter_mut().find(|c| c.id == id) {
+                c.driver = Driver::None;
+                s.player.x = c.x;
+                s.player.z = c.z;
+            }
+            s.player.car = Some(id);
+        }
+        HimCue::Alight { x, z } => {
+            let p = &mut s.player;
+            p.car = None;
+            p.x = x;
+            p.z = z;
+            p.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
+            p.speed = 0.0;
+        }
+        HimCue::Step { x, z, heading, speed, dt, still } => {
+            let p = &mut s.player;
+            p.x = x;
+            p.z = z;
+            p.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
+            p.heading = heading;
+            p.speed = speed;
+            p.phase += speed * dt * gait_rate(speed);
+            match still {
+                Still::No => {}
+                Still::Shove => {
+                    p.vx = 0.0;
+                    p.vz = 0.0;
+                }
+                Still::Moves | Still::MovesFall | Still::Abed => {
+                    p.moves.vx = 0.0;
+                    p.moves.vz = 0.0;
+                    if still != Still::Moves {
+                        p.vy = 0.0;
+                    }
+                    if still == Still::Abed {
+                        p.moves.state = moves::Move::Ground;
+                    }
+                }
+            }
+        }
+        HimCue::Back { x, z, heading } => {
+            s.player.x = x;
+            s.player.z = z;
+            s.player.heading = heading;
+        }
+        HimCue::Face(h) => s.player.heading = h,
+        HimCue::Stop => s.player.speed = 0.0,
+        HimCue::Halt => {
+            s.player.moves.vx = 0.0;
+            s.player.moves.vz = 0.0;
+        }
+        HimCue::Perf(p) => s.player.perf = p,
+        HimCue::NoGesture => s.player.perf.gesture = 0,
+        HimCue::Carry(on) => s.player.carry = on,
+        HimCue::Mend => s.player.hp = 100.0,
     }
 }
 
@@ -609,6 +781,16 @@ fn job(s: &mut Sim, c: JobCue) {
         JobCue::Cancel => s.job_cancel(),
         JobCue::Forget => s.jobs.last.clear(),
         JobCue::Goto => s.job_goto(),
+        JobCue::Marker(x, z) => {
+            if let Some(j) = s.jobs.active.as_mut() {
+                if j.kind == crate::jobs::JobKind::Story {
+                    if let Some(t) = j.stages.get_mut(0).and_then(|s| s.targets.get_mut(0)) {
+                        t.x = x;
+                        t.z = z;
+                    }
+                }
+            }
+        }
         JobCue::Clear => s.job_leave_now(),
     }
 }

@@ -4,11 +4,10 @@
 //! scene's people on their marks and moves them, plays dialogue (subtitles, choices, recorded
 //! takes) and cut-scene timelines (camera shots, moves, poses, gestures, lines, sounds, fades,
 //! titles), and tells the page what to show.
-use crate::footing::{self, Asker, Hint};
 use super::data::*;
 use super::places;
 use crate::jobs::{JobKind, Mode};
-use crate::sim::{gait_rate, CarCue, CarKind, CarRole, CastCue, Cue, Driver, DriverCue, FightCue, Fx, HKind, HorseCue, Input, JobCue, PropCue, Put, Sim, TownCue};
+use crate::sim::{CarCue, CarKind, CarRole, CastCue, Cue, Driver, DriverCue, FightCue, Fx, HKind, HimCue, HorseCue, Input, JobCue, PropCue, Put, Sim, Still, TownCue};
 use crate::math::lerp_angle;
 use crate::world::ground_y;
 use std::collections::{BTreeMap, BTreeSet};
@@ -487,7 +486,7 @@ impl Director {
         };
         // PLAY-AS HOOK: whom the scene is played as (Ladjo unless it says `play`), before he is
         // moved: Ladjo is kept where he was while somebody else is played
-        sim.play_as(look_of(sc.me()));
+        sim.cue(Cue::Him(HimCue::PlayAs(look_of(sc.me()))));
         if let Some(&(x, z, h)) = start.and_then(|m| marks.get(m)) {
             teleport(sim, x, z, h);
         }
@@ -537,7 +536,7 @@ impl Director {
                     if let Some(c) = sim.cars.iter().find(|c| c.id == vid) {
                         let (cx, cz, ph) = (c.x, c.z, sim.player.heading);
                         teleport(sim, cx + 1.0, cz, ph);
-                        sim.mount_nearest();
+                        sim.cue(Cue::Him(HimCue::Mount));
                     }
                 } else if jump {
                     let hd = face_heading(&run, sim, &p.face, (x, z), h);
@@ -588,7 +587,7 @@ impl Director {
         self.back = None;
         self.end_run(sim, false);
         // (PLAY-AS HOOK: and the player is Ladjo again, where he was)
-        sim.play_as(None);
+        sim.cue(Cue::Him(HimCue::PlayAs(None)));
     }
 
     /// Ends the scene; `linger`: what is in view of its people, props and vehicles stays until
@@ -774,20 +773,8 @@ impl Director {
                 }
             }
             Effect::Board(v) => {
-                if let Some(i) = self.vehicle(v).and_then(|vid| sim.car_index(vid)) {
-                    let c = &sim.cars[i];
-                    let (id, x, z, h, y) = (c.id, c.x, c.z, c.h, c.y());
-                    let p = &mut sim.player;
-                    p.car = Some(id);
-                    p.board = None;
-                    p.rag = None;
-                    p.x = x;
-                    p.z = z;
-                    p.y = y;
-                    p.heading = h;
-                    p.speed = 0.0;
-                    p.vx = 0.0;
-                    p.vz = 0.0;
+                if let Some(vid) = self.vehicle(v).filter(|vid| sim.car_index(*vid).is_some()) {
+                    sim.cue(Cue::Him(HimCue::Aboard(vid)));
                     // (not walking anywhere now)
                     if let Some(run) = self.run.as_mut() {
                         run.actors.retain(|a| a.id != 0);
@@ -797,7 +784,7 @@ impl Director {
             Effect::Play(who) => {
                 // PLAY-AS HOOK: the player is somebody else from now (or Ladjo again): best under
                 // a fade or a dip, as Ladjo comes back where he was
-                sim.play_as(look_of(who));
+                sim.cue(Cue::Him(HimCue::PlayAs(look_of(who))));
                 if let Some(run) = self.run.as_mut() {
                     run.me = who.clone();
                     run.ladjo.cast = who.clone();
@@ -1185,7 +1172,7 @@ impl Director {
         let Some((x, z)) = sim.cars.iter().find(|c| c.id == vid).map(|c| (c.x, c.z)) else { return };
         let h = sim.player.heading;
         teleport(sim, x + 1.0, z, h);
-        sim.mount_nearest();
+        sim.cue(Cue::Him(HimCue::Mount));
     }
 
     /// `story linedur <take> <secs>`: the page has loaded a take and says how long it is.
@@ -1397,24 +1384,7 @@ pub(crate) fn look_of(who: &str) -> Option<crate::look::CastId> {
 }
 
 fn teleport(sim: &mut Sim, x: f32, z: f32, h: f32) {
-    // (out of whatever he is in; a bus he rode keeps its driver)
-    if let Some(i) = sim.player_car() {
-        if sim.cars[i].driver == Driver::Player {
-            sim.cars[i].driver = Driver::None;
-        }
-        sim.cars[i].hb = true;
-    }
-    let p = &mut sim.player;
-    p.car = None;
-    p.rag = None;
-    p.board = None;
-    p.x = x;
-    p.z = z;
-    p.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
-    p.heading = h;
-    p.speed = 0.0;
-    sim.cam.yaw = h + PI;
-    sim.cue(Cue::Ground(x, z));
+    sim.cue(Cue::Him(HimCue::Teleport { x, z, h }));
 }
 
 /// The heading someone at `at` has when told to face something.

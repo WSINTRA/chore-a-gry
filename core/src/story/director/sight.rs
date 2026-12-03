@@ -5,7 +5,6 @@
 //! someone in view is a walk, finished out of sight. A cut scene or a jump changes the picture
 //! anyway, so everything waiting is put out then. (`Sim::in_sight`, animals.rs, says what may be
 //! in the picture.)
-use crate::footing::{self, Asker, Hint};
 use super::*;
 
 /// Something of the scene still to be put out: its index in the scene's cast, props or vehicles.
@@ -381,12 +380,7 @@ impl Director {
             let c = &sim.cars[i];
             let d = crate::sim::door_local(c.kind, -1.0);
             let (x, z) = c.local(d.0, d.1);
-            let p = &mut sim.player;
-            p.car = None;
-            p.x = x;
-            p.z = z;
-            p.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
-            p.speed = 0.0;
+            sim.cue(Cue::Him(HimCue::Alight { x, z }));
         }
         let pc = sim.player.car;
         for (_, id) in &run.vehicles {

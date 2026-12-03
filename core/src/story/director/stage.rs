@@ -76,7 +76,7 @@ impl Director {
             }
             // (once, when a scene has ended: the harness's `act` may set it otherwise)
             if std::mem::take(&mut self.acted) {
-                sim.player.perf = Default::default();
+                sim.cue(Cue::Him(HimCue::Perf(Default::default())));
             }
             if std::mem::take(&mut self.settle) {
                 sim.cue(Cue::Horse(HorseCue::Settle));
@@ -118,7 +118,7 @@ impl Director {
                     self.follow_on(sim, &id);
                 } else {
                     // (PLAY-AS HOOK: with no scene to follow, the player is Ladjo again)
-                    sim.play_as(None);
+                    sim.cue(Cue::Him(HimCue::PlayAs(None)));
                 }
                 break;
             }
@@ -317,7 +317,7 @@ impl Director {
         if let Some(kind) = from.3 {
             let col = crate::sim::CAR_COLORS[(sim.cars.len() * 5 + 3) % 12];
             sim.cue(Cue::NewCar { kind, at: (x, z), yaw: h, colour: col, role: CarRole::Used });
-            sim.mount_nearest();
+            sim.cue(Cue::Him(HimCue::Mount));
         }
         sim.cue(Cue::Show(Fx::ClearBig));
         // (a new picture: whatever was waiting for him to look away goes out; the screen comes
@@ -488,18 +488,7 @@ impl Director {
             (Some((x, z, _)), Some(vid), Some(a)) => {
                 // she gets in at her door; he is sat beside her
                 sim.cue(Cue::Town(TownCue::PeopleGone(&[a.id])));
-                if let Some(i) = sim.player_car() {
-                    sim.cars[i].driver = Driver::None;
-                    sim.cars[i].hb = true;
-                }
-                sim.player.board = None;
-                sim.player.rag = None;
-                if let Some(c) = sim.cars.iter_mut().find(|c| c.id == vid) {
-                    c.driver = Driver::None;
-                    sim.player.x = c.x;
-                    sim.player.z = c.z;
-                }
-                sim.player.car = Some(vid);
+                sim.cue(Cue::Him(HimCue::Beside(vid)));
                 if !sim.cue(Cue::Driver(DriverCue::Start { car: vid, to: (x, z), look })).yes() {
                     self.errors.push(format!("passenger: no way by road to {}", mark));
                 }
@@ -531,7 +520,7 @@ impl Director {
         };
         let Some(dlg) = sc.dialogues.iter().position(|d| &d.id == id) else { return Phase::Wait(0.0) };
         if control && sim.player.car.is_none() {
-            sim.player.speed = 0.0;
+            sim.cue(Cue::Him(HimCue::Stop));
         }
         let mut t = Talk { dlg, item: 0, t: 0.0, dur: 0.0, line: None, choosing: None, control, aim: None };
         self.talk_next(sim, sc, &mut t, false);
@@ -644,7 +633,7 @@ impl Director {
         };
         if let Some((x, z, _)) = foot {
             if sim.player.car.is_some() && (x - sim.player.x).hypot(z - sim.player.z) < GET_DOWN && sim.player.speed.abs() < 2.5 {
-                sim.exit_car();
+                sim.cue(Cue::Him(HimCue::GetDown));
             }
         }
         let key = if kind == "story" { "story" } else { kind.as_str() };
@@ -671,19 +660,14 @@ impl Director {
         let Verb::Talk { cast, .. } = &st.verb else { return (Phase::Approach { down }, true) };
         let pos = self.actor_pos(sim, cast);
         // the marker follows them if they move
-        if let (Some((x, z, _)), Some(j)) = (pos, sim.jobs.active.as_mut()) {
-            if j.kind == JobKind::Story {
-                if let Some(t) = j.stages.get_mut(0).and_then(|s| s.targets.get_mut(0)) {
-                    t.x = x;
-                    t.z = z;
-                }
-            }
+        if let Some((x, z, _)) = pos {
+            sim.cue(Cue::Job(JobCue::Marker(x, z)));
         }
         let d = pos.map_or(f32::MAX, |(x, z, _)| (x - sim.player.x).hypot(z - sim.player.z));
         // pulled up by them on a trap or in a motor: he gets down to talk, and the talk
         // begins once he is down (nobody talks to a man through a windscreen)
         if sim.player.car.is_some() && d < GET_DOWN && sim.player.speed.abs() < 2.5 {
-            sim.exit_car();
+            sim.cue(Cue::Him(HimCue::GetDown));
             down = true;
         }
         let getting_down = sim.player.car.is_some() || sim.player.board.is_some();
@@ -739,7 +723,7 @@ impl Director {
             if let Some((x, z, _)) = self.talk_partner(sim, &t).and_then(|o| self.actor_pos(sim, &o)) {
                 let (dx, dz) = (x - sim.player.x, z - sim.player.z);
                 if dx.hypot(dz) > 0.3 {
-                    sim.player.heading = lerp_angle(sim.player.heading, dx.atan2(dz), (4.0 * dt).min(1.0));
+                    sim.cue(Cue::Him(HimCue::Face(lerp_angle(sim.player.heading, dx.atan2(dz), (4.0 * dt).min(1.0)))));
                 }
             }
         }
