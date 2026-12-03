@@ -1,0 +1,47 @@
+# Places outside `sim/` (tests apart) that name the simulation's `humans`, `cars` or `player`
+# directly, a file a line: file, count (tools/maint/direct.py makes and checks it: it stops the
+# run if a file has more than its line or has some and no line, and lowers a line that has
+# fallen). Numbers only ever fall: read by `sim::Known`, change by a verb (`sim/verbs.rs`) or
+# through `sim::Mine`; the harness and the tests by `sim::Rig`.
+render/folk.rs 1
+render/vardergfx.rs 1
+radio.rs 2
+render.rs 2
+render/doors.rs 2
+render/far.rs 2
+render/stealthgfx.rs 2
+render/traps.rs 2
+busker.rs 3
+render/motos.rs 3
+clocks.rs 4
+dev.rs 4
+eggs/mushroom.rs 4
+garden.rs 4
+jobs/labour.rs 4
+render/cars.rs 4
+eggs.rs 5
+signals.rs 5
+app/photo.rs 7
+eggs/yardman.rs 7
+carrying.rs 8
+render/animq.rs 8
+render/eggs.rs 8
+plant.rs 15
+driven.rs 16
+eggs/genie.rs 16
+puppets.rs 20
+render/people.rs 24
+site.rs 25
+app.rs 29
+jobs.rs 31
+animals.rs 35
+farmyard.rs 36
+strays.rs 39
+ride.rs 43
+prejudice.rs 53
+jobs/run.rs 66
+gang.rs 71
+stealth.rs 77
+app/commands.rs 87
+scramblers.rs 97
+fight.rs 177
