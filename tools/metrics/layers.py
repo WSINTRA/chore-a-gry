@@ -16,8 +16,8 @@ import os
 import sys
 
 LAYERS = [
-    # (coats, signfont: placed 2026-11-28, M29; they use nothing)
-    ("0 leaf", {"math", "grid", "sun", "json", "js", "(root)", "(map)", "coats", "signfont"}),
+    # (coats, signfont: placed 2026-11-28, M29; they use nothing; compare: 2026-12-02, the same)
+    ("0 leaf", {"math", "grid", "sun", "json", "js", "(root)", "(map)", "coats", "signfont", "compare"}),
     ("1 data and geometry", {"plan", "terrain", "roads", "world", "tex", "meshgen", "models", "gfx", "weather", "face", "look"}),
     ("2 town builders", {"town", "docks"}),
     # added 2026-11-28 (M23): what stands on the map, over the builders and under the simulation
@@ -27,7 +27,9 @@ LAYERS = [
                       # added 2026-11-28 (modules since M19): features and their data
                       "clocks", "signals", "scramblers", "ride", "dev", "act", "daytime", "varder",
                       # placed 2026-11-28 (M29: they had been skipped without a word)
-                      "eggs", "farmyard"}),
+                      "eggs", "farmyard",
+                      # placed 2026-12-02 (M26a: the run stopped on them): features
+                      "plant", "site"}),
     ("4 story", {"story"}),
     ("5 shell registry", {"feature"}),
     ("6 posing", {"render", "beasts"}),

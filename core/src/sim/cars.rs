@@ -122,6 +122,22 @@ impl CarKind {
     pub fn is_cop(self) -> bool {
         matches!(self, CarKind::Police | CarKind::Swat)
     }
+    /// How fast its wheel, reins or bars come round to where the stick asks, a second: a bike's
+    /// bars quicker than a wheel, a tractor's wheel heavy, a quad's bars quick.
+    pub(crate) fn steer_rate(self) -> f32 {
+        match self {
+            CarKind::Moto => moto::STEER_RATE,
+            CarKind::Tractor => tractor::STEER_RATE,
+            CarKind::Quad => quad::STEER_RATE,
+            CarKind::Dumper => dumper::STEER_RATE,
+            _ => 5.0,
+        }
+    }
+    /// Burnt out, it goes up: the blast's radius in metres, what it does at its middle, and
+    /// what it does to whoever is on it (a bike's small tank, not a car's: `moto::BLAST`).
+    pub(crate) fn blast(self) -> (f32, f32, f32) {
+        if self == CarKind::Moto { moto::BLAST } else { (9.0, 140.0, 250.0) }
+    }
     /// Sat on in the open and climbed up onto from either side, with no door: the trap, the
     /// tractor, the quad and the dumper.
     pub fn climbed(self) -> bool {
@@ -1008,7 +1024,7 @@ impl Sim {
         // lasts longer; a new harness, it comes back quicker; a better wheel, a knocked trap
         // does not go lame
         let kit = self.jobs.kit;
-        let cops_bog = !self.dev.cops_fly_grass;
+        let cops_bog = !self.story.cops_fly_grass;
         {
             let c = &mut self.cars[i];
             let sp = c.kind.spec();
@@ -1028,7 +1044,7 @@ impl Sim {
             let moto = c.kind == CarKind::Moto;
             // (grass, fields and the moor: a bike barely notices, a car bogs down; only what can
             // be off the road is asked, his own and the police after him: the traffic keeps to it)
-            // (DEV HOOK: `dev copgrass 0` lets them fly over it as they did, `dev.rs`)
+            // (`StoryHold::cops_fly_grass` lets them fly over it as they did)
             let after_him = cops_bog && c.kind.is_cop() && c.ai.as_ref().is_some_and(|a| a.chase);
             c.soft = (moto || c.driver == Driver::Player || after_him) && super::moto::soft_ground(c.x, c.z);
             let max = if c.soft && !moto { max * super::moto::soft_car(c.kind) } else { max };
@@ -1178,16 +1194,14 @@ impl Sim {
     }
 
     pub(crate) fn explode_car(&mut self, i: usize) {
-        let (x, z, p_hit, cop, was_player, moto) = {
+        let (x, z, p_hit, cop, was_player, (radius, dmg, on_it)) = {
             let c = &mut self.cars[i];
             c.wreck = true;
             c.burn = -1.0;
             c.wreck_t = 0.0;
             c.hp = 0.0;
-            (c.x, c.z, c.p_hit, c.kind.is_cop(), c.driver == Driver::Player, c.is_moto())
+            (c.x, c.z, c.p_hit, c.kind.is_cop(), c.driver == Driver::Player, c.kind.blast())
         };
-        // (SCRAMBLERS HOOK: a bike's small tank goes up, not a car's: `moto::BLAST`)
-        let (radius, dmg, on_it) = if moto { super::moto::BLAST } else { (9.0, 140.0, 250.0) };
         if was_player {
             self.exit_car();
             self.hurt_player(on_it);

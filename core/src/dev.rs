@@ -5,20 +5,30 @@
 use crate::feature::{Cx, Feature, StoryView};
 use crate::sim::Sim;
 
-/// What the dev menu has switched on (`Sim::dev`).
-#[derive(Clone, Copy, Debug, Default)]
-pub(crate) struct DevHold {
-    /// Nothing hurts him, and he never goes down (`Sim::hurt_player`, `Sim::end_run`).
-    pub(crate) god: bool,
-    /// No heat is raised, and any there is let go (`Sim::crime`, the step): no police.
-    pub(crate) no_heat: bool,
+/// What the dev menu has switched on, the `dev` commands and the `dev_*` snapshot fields
+/// (harness/docs/dev.md). The switches are kept here, by the shell (`App::new` adds this after
+/// the game's features), and the simulation knows nothing of a dev menu: it is told what is
+/// asked of it (`hand`), as the story's director tells it what a scene asks.
+#[derive(Default)]
+pub(crate) struct Dev {
+    /// Nothing hurts him, and he never goes down.
+    god: bool,
+    /// No heat is raised, and any there is let go: no police.
+    no_heat: bool,
     /// The police after him cross grass at their road pace, as they did before they were made
     /// to bog down in it as he does (`sim/cars.rs`): to compare the two in play.
-    pub(crate) cops_fly_grass: bool,
+    cops_fly_grass: bool,
 }
 
-/// The `dev` commands and the `dev_*` snapshot fields (harness/docs/dev.md).
-pub(crate) struct Dev;
+impl Dev {
+    /// Tells the simulation what the switches ask of it (`sim::StoryHold`): when one is
+    /// thrown, and before every step.
+    fn hand(&self, sim: &mut Sim) {
+        sim.story.unhurt = self.god;
+        sim.story.no_police = self.no_heat;
+        sim.story.cops_fly_grass = self.cops_fly_grass;
+    }
+}
 
 impl Feature for Dev {
     fn name(&self) -> &'static str {
@@ -35,31 +45,36 @@ impl Feature for Dev {
         let s = &mut cx.sim;
         match args.first().copied().unwrap_or("") {
             "god" => {
-                s.dev.god = on;
+                self.god = on;
                 if on {
                     s.player.hp = 100.0;
                 }
             }
-            "noheat" => s.dev.no_heat = on,
+            "noheat" => self.no_heat = on,
             // `dev copgrass 0`: the police after him are not slowed by grass (as before); `1`
             // (the game's way): they bog down in it as he does
-            "copgrass" => s.dev.cops_fly_grass = !on,
+            "copgrass" => self.cops_fly_grass = !on,
             "save" => s.jobs.dirty = true,
             _ => crate::js::error(&format!("dev: \"{line}\" (dev god|noheat|copgrass 1|0, dev save)")),
         }
+        self.hand(s);
+    }
+
+    fn input(&mut self, cx: &mut Cx, _inp: &mut crate::sim::Input) {
+        self.hand(cx.sim);
     }
 
     fn snapshot_keys(&self) -> &'static [&'static str] {
         &["dev_god", "dev_noheat"]
     }
 
-    fn snapshot(&self, sim: &Sim, _story: &dyn StoryView) -> String {
-        format!(",\"dev_god\":{},\"dev_noheat\":{}", sim.dev.god, sim.dev.no_heat)
+    fn snapshot(&self, _sim: &Sim, _story: &dyn StoryView) -> String {
+        format!(",\"dev_god\":{},\"dev_noheat\":{}", self.god, self.no_heat)
     }
 
     /// Invulnerable, he is kept at full health (a blow is not taken off at all: `hurt_player`).
     fn after_story(&mut self, cx: &mut Cx) {
-        if cx.sim.dev.god && !cx.sim.player.dead {
+        if self.god && !cx.sim.player.dead {
             cx.sim.player.hp = cx.sim.player.hp.max(100.0);
         }
     }
@@ -69,21 +84,55 @@ impl Feature for Dev {
 mod tests {
     use super::*;
 
+    /// Runs a `dev` command as the shell does.
+    fn cmd(d: &mut Dev, s: &mut Sim, line: &str) {
+        let mut story = crate::story::Director::default();
+        let mut hour = 12.0;
+        let args: Vec<&str> = line.split_whitespace().skip(1).collect();
+        d.command(&mut Cx::new(s, &mut story, &mut hour), line, &args);
+    }
+
     /// With `god` nothing hurts him or puts him down; with `noheat` a crime raises no heat.
     #[test]
     fn god_and_no_heat_keep_him_up_and_the_police_away() {
         let mut s = Sim::new(12);
-        s.dev.god = true;
+        let mut d = Dev::default();
+        cmd(&mut d, &mut s, "dev god 1");
         s.hurt_player(500.0);
         s.end_run(false);
         assert!(!s.player.dead && s.player.hp == 100.0);
-        s.dev.no_heat = true;
+        cmd(&mut d, &mut s, "dev noheat 1");
         s.crime(500.0, 3);
         assert_eq!(s.heat.level, 0);
-        s.dev = DevHold::default();
+        s.end_run(true);
+        assert!(!s.player.dead, "nicked with no police");
+        cmd(&mut d, &mut s, "dev god 0");
+        cmd(&mut d, &mut s, "dev noheat 0");
         s.crime(500.0, 3);
         assert!(s.heat.level >= 3);
         s.hurt_player(500.0);
         assert!(s.player.dead);
+    }
+
+    /// The switches are the menu's, not the story's: a scene's director setting what it asks of
+    /// the town every frame leaves them as they were thrown, and they are handed in again
+    /// before every step whatever has been done to the simulation's copy.
+    #[test]
+    fn the_switches_outlast_the_story_and_are_handed_in_every_step() {
+        let mut s = Sim::new(12);
+        let mut d = Dev::default();
+        let mut story = crate::story::Director::default();
+        cmd(&mut d, &mut s, "dev god 1");
+        cmd(&mut d, &mut s, "dev noheat 1");
+        cmd(&mut d, &mut s, "dev copgrass 0");
+        story.update(&mut s, 1.0 / 60.0);
+        assert!(s.story.unhurt && s.story.no_police && s.story.cops_fly_grass, "{:?}", s.story);
+        assert_eq!(d.snapshot(&s, &story), ",\"dev_god\":true,\"dev_noheat\":true");
+        s.story = Default::default();
+        let (mut hour, mut inp) = (12.0, crate::sim::Input::default());
+        d.input(&mut Cx::new(&mut s, &mut story, &mut hour), &mut inp);
+        assert!(s.story.unhurt && s.story.no_police && s.story.cops_fly_grass, "{:?}", s.story);
+        cmd(&mut d, &mut s, "dev copgrass 1");
+        assert!(!s.story.cops_fly_grass);
     }
 }

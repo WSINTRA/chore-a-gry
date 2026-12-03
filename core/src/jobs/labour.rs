@@ -64,14 +64,14 @@ impl Sim {
     /// it; with none to hand, one is stood on the road where the blocks are loaded.
     pub(super) fn labour_begin(&mut self, job: &mut Job) {
         let Some(load) = spots::loading() else { return };
-        let pid = self.driving_car();
+        let pid = self.mount().drives();
         let (px, pz) = (self.player.x, self.player.z);
         let ok = |c: &&crate::sim::Car| c.kind == CarKind::Dumper && !c.wreck && c.burn < 0.0;
         let mine = self.cars.iter().filter(ok).filter(|c| Some(c.id) == pid || (c.driver == Driver::None && (c.x - load[0]).hypot(c.z - load[1]) < TO_HAND)).min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz))).map(|c| c.id);
         let id = mine.unwrap_or_else(|| {
             // (facing on down the road, towards the plots)
             let h = job.stages.get(2).and_then(|s| s.targets.first()).map_or(0.0, |t| (t.x - load[0]).atan2(t.z - load[1]));
-            self.park_dumper(load[0], load[1], h)
+            crate::plant::park_dumper(self, load[0], load[1], h)
         });
         if let Some(c) = self.car_mut(id) {
             c.job = true;
@@ -201,7 +201,7 @@ mod tests {
     #[test]
     fn tipping_the_load_loses_the_job() {
         let (mut s, id) = on_the_job();
-        assert!(s.tip_lever());
+        assert!(crate::plant::tip_lever(&mut s));
         let i = s.car_index(id).unwrap();
         s.cars[i].tip = 1.0;
         run(&mut s, 0.3);

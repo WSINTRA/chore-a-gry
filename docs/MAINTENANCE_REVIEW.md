@@ -489,7 +489,62 @@ parallel with the other ∥ tasks of its batch (separate files).
   - Done when: the jump tests pass; adding a dummy `Effect` variant fails to compile in one
     place, not zero; `tests.py` lists none of the three as untested.
   - Size S. Risk low.
-- [ ] **M25 What he is on: one `Mount` for car, trap, ride-along and bike.**
+- [x] **M25 What he is on: one `Mount` for car, trap, ride-along and bike.** Done 2026-12-02,
+  measured on `ffae0af0` (main had moved: the hooks were 41, not 34). Before → after:
+  - `Sim::mount() -> Mount { Foot, Mounting(car), Driving(car), Astride(bike), Riding(trap),
+    Driven(car), Aboard(car) }` (`sim/people.rs`), and three questions asked of it:
+    `seated()` (the vehicle he is sat in or on, whoever drives), `drives()` (the one that counts
+    as his: any but a stranger's trap he rides along on) and `steers()` (the one his keys work:
+    not `Riding`, not `Driven`). It is the simulation's, not `Player`'s as this entry had it:
+    the answer takes the vehicle's driver and kind, the ride (`ride.rs`) and the story's driver
+    (`driven.rs`). Two states the entry did not name were already in the game and are variants:
+    `Driven` (beside one of the story's people) and `Aboard` (sat in something not his by a
+    scene's `board`: the bus). The tractor, the quad and the dumper are `Driving`: they differ
+    by `CarKind`, not in what he is to them.
+  - who asks it now: the prompt for F and the player's controls (`sim.rs`, `sim/people.rs`),
+    the gang's boxing in (`gang.rs`), the jobs (`jobs/run.rs` four places, `jobs/labour.rs`),
+    the Genie's rule (`eggs/genie.rs`: `steers()`), the eggs' "on foot" (`eggs.rs`), the
+    renderer's seats (`render/cars.rs`, the trap's and the car's; `render/motos.rs`, astride)
+    and the ride's own snapshot. `Sim::riding` and `Sim::driving_car` are deleted.
+  - getting on and off is one `How { Door, Step, Beside, Bike(way) }` on `Board`, for the three
+    flags `trap`, `ride`, `moto` (two of them hooks); the bike's own `moto::Mount` is now
+    `moto::Way`, so that `Mount` means one thing. What differs by the kind of vehicle is the
+    kind's: `CarKind::steer_rate`, `CarKind::blast` (a `match` in `update_player`, an `if` in
+    `explode_car`).
+  - `RIDE HOOK` / `MOTO HOOK` / `SCRAMBLERS HOOK` comments 41 (26 / 10 / 5) → 10 (5 / 2 / 3).
+    Of the 31 gone: 15 were special cases now asked of `Mount`, `How` or `CarKind`; 13 were
+    labels on `ride.rs`'s own functions (6) and on the renderer's seat, leg and pose data (7),
+    which are not special cases in shared code (the words stay, the tag goes); 3 were second
+    and third labels on one special case (the trap's driver making room). The 10 left are
+    where shared code still decides for itself that one feature applies: `Sim::ride` and
+    `Sim::scram` (state in `Sim`: M26), the prompt and `try_enter` at a trap with its driver
+    on it, `try_enter` and `exit_car` at a bike, the traffic's driver pulling up for him, the
+    trap's driver making room (render), and the lads on bikes in `hurt_car` and `bail_out`.
+  - `Sim` methods 371 → 370 (`riding`, `driving_car` out, `mount` in); score 6.77 → 6.77.
+  - behaviour unchanged, measured: the full tests (map 159, core 430 passed: 428 at the start,
+    one added with `dev`, one here), with every told, tile and texture golden and the feel
+    tests (`app/tests/feel.rs`) as they were (no golden file touched). 28 of 29 scenarios
+    pass on the Studio: ride-along, moto-mount, moto-ride, scramblers, mount-trap, trap,
+    traffic-traps, the fifteen job ones, days-job-night, eggs, farm-vehicles, newbuild-dumper,
+    smoke, devmenu. `gang` fails 2 of its 19 checks (`gang chase 2` brings no motors:
+    `gang_cars >= 2`, then `in_car == false`) and fails the same two on `ffae0af0` built
+    untouched: it was broken before this work and is not mended here.
+    animq, `--batch vehicles,bike`, this build beside `ffae0af0` built on the same machine:
+    car 85 / 85, trap 88 / 88, ride-along 91 / 91, bike-front 68 / 68, bike-left 72 / 72,
+    bike-right 82 / 82, bike-ride 92 / 92; do no harm passes. (ride-along has two outcomes
+    by where the traffic is: one batch run in two on this build read 80; run alone three
+    times on each build it read 82 every time, the 709 numbers under it differing between
+    the builds by no more than between two runs of one.)
+  - one thing is not as it was, on purpose, in a state play does not reach: with the story's
+    driver set (`Sim::driven`) while he sits in a different vehicle from hers, the old prompt
+    (`driven.is_some() && car.is_some()`) showed nothing and the Genie's rule did not count
+    him as at the wheel, though the controls (`driven.car == car`) were already his; all three
+    now go by the one answer (`Driving`).
+  - not done: the 74 `player_car()` and 170 `player.car` uses that ask only which vehicle, not
+    how he is on it, are as they were (they are `seated()` by another name; the next vehicle
+    feature should ask `mount()`); `scramblers.rs`'s own five "is it a bike he is on" tests
+    read the vehicle's kind, as before.
+  The entry as it was written:
   - Problem: "is he driving / is he on something / can he be boxed in" is answered by hook
     sites: 20 `RIDE HOOK`s in 8 files outside `ride.rs`, 14 `MOTO`/`SCRAMBLERS HOOK`s in 4 (risk 1).
   - Change: `Player::mount() -> Mount { Foot, Driving(car), Riding(trap, driver), Astride(bike),
@@ -500,7 +555,60 @@ parallel with the other ∥ tasks of its batch (separate files).
     `render/{cars,people,traps}.rs`, `sim.rs`.
   - Done when: those 34 hook comments fall to 10 or fewer; told goldens are unchanged; `ride`, `moto`, `mount`, `job-*` and `gang` scenarios pass.
   - Size M. Risk medium. Do before the next vehicle-like feature.
-- [ ] **M26 Feature state outside `Sim`, then the knot (author's decision).**
+- [ ] **M26 Feature state outside `Sim`, then the knot (author's decision).** **(a) done
+  2026-12-02; (b) open, the author's decision.** (a), measured on `ffae0af0` before → after
+  (`run_all.sh`; main had moved since this review, so 30 was the start, not 24):
+  - the check: `tools/maint/knot.py`, run by `run_all.sh` after `modgraph.py`. The modules of
+    the large cycle are named in `tools/maint/knot.txt`; a module not on the list in the cycle
+    stops the run, naming it and what ties it in; so does anything it reads having moved (no
+    graph, no cycle round `sim`, a listed name that is no module, one that has left: its line
+    is then taken out, so the list only shrinks). Each was tried against a broken input (7
+    cases). `layers.py` had been stopping the run on three unplaced modules (`compare`,
+    `plant`, `site`): placed; the upward edges read 25, not 22.
+  - `dev` out of `Sim`: `Dev` (`dev.rs`) keeps its three switches; `Sim` has no `dev` field,
+    no `DevHold`, no method for it. The simulation has to know three things wherever it is
+    (`hurt_player`, `end_run` and `crime` are called from 65 places, some outside the step, so
+    a parameter of the step cannot carry them): they are three plain asks (`unhurt`,
+    `no_police`, `cops_fly_grass`) beside the story's in the record it already keeps of what is
+    asked of it from outside (`sim::StoryHold`), which `Dev` hands in when a switch is thrown
+    and before every step (`Feature::input`), as the day's clock hands in `Sim::hour`. So the
+    state is `Dev`'s and the simulation's copy is three booleans it does not know the source
+    of: narrower than the field, but not nothing (the record's name, `StoryHold`, is now too
+    narrow for it; renaming it touches 72 places).
+  - **a finding: the rule alone does not keep a feature out of the cycle.** `feature.rs` holds
+    both the list of every feature (`feature::all`) and the step's lists that `Sim::step` reads
+    (`STEPS`, `PROMPTS`), so `sim` → `feature` → every feature → `sim`: `eggs`, `farmyard`,
+    `plant` and `site` keep their own state and are in the cycle all the same. `dev` left it
+    only because the shell now adds it (`App::new`, still last) rather than `feature::all`
+    naming it. Asked of `modgraph.json`: with `feature::all` in a module the simulation does
+    not read, the cycle is 27, not 29 (`farmyard` and `radio` leave; the rest are held by
+    other edges: the renderer naming them, `jobs` using `plant`). That move is small, but
+    CLAUDE.md names `feature::all` twice: the author's to make.
+  - the large cycle 30 → 29 of 59 (`dev` out); mutual pairs 45 → 43; `Sim` fields 62 → 61;
+    `Sim` methods 373 in 31 files → 371 in 30; outside writes 936 → 935; score 6.76 → 6.77.
+    No golden moved.
+  - what main added to `Sim` since this review, against the rule: **no field** (62 then, 62
+    before this work). The building site (`site.rs`), the farm's vehicles (`farmyard.rs`,
+    `sim/tractor.rs`, `quad.rs`, `trailer.rs`, `dumper.rs`, `pickup.rs`) and the eggs keep
+    their own state and add no `impl Sim` method. Two did: `plant.rs` (`park_dumper`,
+    `tip_lever`: moved now, plain functions of `plant.rs`) and `jobs/labour.rs` (below).
+  - what could move next, largest last (lines of the file; `impl Sim` methods; writes into
+    `Sim` from the file, `cohesion.py`):
+
+    | what | in `Sim` | size | how hard |
+    |---|---|---|---|
+    | `bark_ask` | 1 field | written in 4 files (`ride`, `scramblers`, `eggs/yardman`, `days`), taken by the director | a line asked for in passing: a cue in all but name, so it goes with (b) |
+    | `garden` | field `garden: garden::State`, 1 method | 413 lines, 1 write | small; the feature (`Garden`) could hold it |
+    | `jobs/labour.rs` | 2 methods (`labour_begin`, `labour_tick`) | 235 lines, 0 writes | the site's job, written as `jobs/run.rs` is (jobs are `Sim` state: 23 + 19 methods); moves with the jobs or not at all |
+    | `driven` | field `driven`, 7 methods | 302 lines, 12 writes | medium: `Sim::mount` and the traffic's driver read it |
+    | `ride` | field `ride: Rides`, 11 methods | 510 lines, 30 writes | medium: after M25 the rest reaches it at three calls (`ride_ask`, `ride_on`, `ride_halt`) and `Sim::mount` |
+    | `scramblers` | field `scram`, 14 methods, and 3 in `sim/moto/mount.rs` | 874 + 433 lines, 41 + 8 writes | large: the lads are `humans` and `cars` of the simulation, and getting on a bike writes `scram.mount` |
+
+    (`tiles_each_step` and `dispatch_t`, named in risk 1, are the simulation's own: tile
+    streaming and the police's timer.) `ride`, `driven` and `scramblers` stay in the cycle
+    whatever they keep while they are in `STEPS`, read by `sim` through `feature.rs`: the
+    same cut as the finding above.
+  The entry as it was written (its (b) stands):
   - Problem: the cycle grows by one module per feature (risk 1).
   - Change:
     - (a) Now: a CLAUDE.md rule plus a `modgraph` check that fails when the largest cycle
@@ -669,6 +777,7 @@ parallel with the other ∥ tasks of its batch (separate files).
 
 **Then:** M25 and M23 (one at a time: both touch feet and heights), M28 alongside. M26(a) now as a
 rule, M26(b) when decided. M31 whenever the Studio is idle.
+(M25 and M26(a) done 2026-12-02.)
 
 **For the author to decide:**
 

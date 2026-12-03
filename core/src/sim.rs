@@ -120,8 +120,6 @@ pub struct Sim {
     pub(crate) heat: Heat,
     /// STORY HOOK: the police stood down, him shielded, and where he goes back to (police.rs).
     pub(crate) story: StoryHold,
-    /// DEV HOOK: the dev menu's switches, invulnerable and no police (`dev.rs`); off in play.
-    pub(crate) dev: crate::dev::DevHold,
     /// PLAY-AS HOOK: Ladjo, put by while the player is somebody else (`Sim::play_as`).
     pub(crate) kept: Option<Box<people::Kept>>,
     /// Seconds of the fade back in after going down (`down_fade`).
@@ -267,7 +265,6 @@ impl Sim {
             heli: Heli::default(),
             heat: Heat::default(),
             story: StoryHold::default(),
-            dev: Default::default(),
             kept: None,
             wake_t: 0.0,
             tiles_each_step: 1,
@@ -594,8 +591,8 @@ impl Sim {
         self.heat.busting = false;
         // STORY HOOK: a scene's beats stand the police down: what heat there was is let go
         // quietly (the cars stop chasing, the officers go back to being people, the chopper leaves)
-        // (DEV HOOK: and with the dev menu's no-police switch, `dev.rs`)
-        if (self.story.stand_down || self.dev.no_heat) && self.heat.level > 0 {
+        // (and with no police asked for: `StoryHold::no_police`)
+        if (self.story.stand_down || self.story.no_police) && self.heat.level > 0 {
             self.clear_heat(None);
         }
         self.wake_t = (self.wake_t - dt).max(0.0);
@@ -766,11 +763,12 @@ impl Sim {
     fn step_prompts(&mut self) {
         self.prompt = "";
         if !self.player.dead {
-            if self.driven.is_some() && self.player.car.is_some() {
+            let mount = self.mount();
+            if matches!(mount, Mount::Driven(_)) {
                 // DRIVEN HOOK: a passenger: nothing to do with his hands
-            } else if self.riding() {
-                // RIDE HOOK: up beside somebody else's driver: F gets him down at any pace (the
-                // driver pulls up for him first)
+            } else if matches!(mount, Mount::Riding(_)) {
+                // up beside somebody else's driver: F gets him down at any pace (the driver
+                // pulls up for him first)
                 self.prompt = "Get down";
             } else if let Some(i) = self.player_car() {
                 if self.player.speed < 2.0 {
@@ -927,6 +925,37 @@ mod tests {
         for h in &s.humans {
             assert!(h.x.is_finite() && h.z.is_finite(), "human nan");
         }
+    }
+
+    /// What he is on (`Sim::mount`): on his feet, getting in, at the wheel, sat in something
+    /// whose driver is not him, getting out, astride a bike; and what each of the three
+    /// questions makes of it. (Up beside a trap's driver: `ride.rs`; driven: `driven.rs`.)
+    #[test]
+    fn what_he_is_on_is_one_answer() {
+        let mut s = Sim::new(5);
+        s.cars.clear();
+        s.humans.clear();
+        s.spawn_t = 1.0e9;
+        let asks = |s: &Sim| (s.mount().seated(), s.mount().drives(), s.mount().steers());
+        assert_eq!((s.mount(), asks(&s)), (Mount::Foot, (None, None, None)));
+        let (x, z) = (s.player.x, s.player.z);
+        let car = s.spawn_car(CarKind::Hatch, x + 2.5, z, 0.0, 0xffffff);
+        s.try_enter();
+        assert_eq!((s.mount(), asks(&s)), (Mount::Mounting(car), (None, None, None)));
+        let i = s.car_index(car).unwrap();
+        s.seat_player(i);
+        assert_eq!((s.mount(), asks(&s)), (Mount::Driving(car), (Some(car), Some(car), Some(car))));
+        // (as a scene sits him on a bus: its own driver keeps the wheel, the keys are still his)
+        s.cars[i].driver = Driver::Ai;
+        assert_eq!((s.mount(), asks(&s)), (Mount::Aboard(car), (Some(car), Some(car), Some(car))));
+        s.cars[i].driver = Driver::Player;
+        s.exit_car();
+        assert_eq!(s.mount(), Mount::Mounting(car));
+        s.player.board = None;
+        let bike = s.spawn_car(CarKind::Moto, x, z + 3.0, 0.0, 0xffffff);
+        let j = s.car_index(bike).unwrap();
+        s.seat_player(j);
+        assert_eq!((s.mount(), asks(&s)), (Mount::Astride(bike), (Some(bike), Some(bike), Some(bike))));
     }
 
     #[test]

@@ -620,7 +620,7 @@ pub(super) struct Gait {
     /// The joints moving fast on purpose this frame (a punch, a roll): the blending leaves them
     /// sharp (`blend::Settle::fast`).
     pub(super) fast: blend::Mask,
-    /// MOTO HOOK: each leg (left, right) set outright, (thigh forward, knee bend, thigh turned
+    /// Each leg (left, right) set outright, (thigh forward, knee bend, thigh turned
     /// out towards +x), taken over the rest by the weight given: getting on and off a bike, a
     /// foot put down off its peg (`render/motos.rs`).
     pub(super) legs: Option<([(f32, f32, f32); 2], [f32; 2])>,
@@ -1227,7 +1227,7 @@ fn leg_angles(g: &HumanGfx, p: &Gait, m: &Motion, act: &crate::gesture::Body) ->
         }
         // (astride: the knees out)
         splay[kx] += sx * p.splay;
-        // MOTO HOOK: a leg set outright (on or off a bike, a foot down)
+        // a leg set outright (on or off a bike, a foot down)
         if let Some((lg, w)) = p.legs {
             let w = w[kx];
             th += (lg[kx].0 - th) * w;
@@ -1882,7 +1882,7 @@ impl Render {
             pose_human(scene, &mut self.player, &gait, dt);
             player_hands = Some((id, hand_world(&gait, &hands.0)));
         } else if let Some((hip, h)) = ride {
-            // RIDE HOOK: sat beside somebody else driving a trap: no reins, his hands in his lap,
+            // sat beside somebody else driving a trap: no reins, his hands in his lap,
             // looking where the camera looks
             let mut gait = Gait::on_foot(hip.x, hip.y, hip.z, h, 0.0, 0.0);
             gait.sit = [1.0, 1.0];
@@ -1905,7 +1905,7 @@ impl Render {
             pose_human(scene, &mut self.player, &gait, dt);
         } else if let Some((frame, kind, steer)) = in_car {
             // at the wheel: in the seat, hands on the wheel, glancing where the camera looks
-            // (SCRAMBLERS HOOK: astride a bike, hands on the grips: `render/motos.rs`)
+            // (astride a bike, hands on the grips: `render/motos.rs`)
             let pitch = sim.player_car().map_or(0.0, |i| sim.cars[i].pitch);
             let mut gait = match kind {
                 CarKind::Moto => self.player_on_moto(frame, steer, pitch).unwrap_or_else(|| seated_gait(seat_local(kind), Some(steer), frame, self.time)),
@@ -1920,7 +1920,7 @@ impl Render {
             gait.near = self.cam_near(frame.0);
             pose_human(scene, &mut self.player, &gait, dt);
         } else if let Some(mut gait) = board.filter(|b| b.moto.is_some() && b.stage != BoardStage::Approach && p.rag.is_none() && p.car.is_none()).and_then(|b| self.player_mount(sim, &b)) {
-            // MOTO HOOK: getting on or off a bike, past the walk round to it (`render/motos.rs`)
+            // getting on or off a bike, past the walk round to it (`render/motos.rs`)
             gait.perf = Perform { gesture: 0, pose: 0, hands: [0; 2], ..sim.player.perf };
             gait.near = self.cam_near(v3(p.x, p.y, p.z));
             pose_human(scene, &mut self.player, &gait, dt);

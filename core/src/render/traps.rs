@@ -21,7 +21,7 @@ pub(super) struct TrapGfx {
     pub(super) horse_points: HorsePoints,
     /// BOXING HOOK: built charred (burnt by Mallone's lads, `story` `burn`).
     pub(super) charred: bool,
-    /// RIDE HOOK: how far the driver has shifted along the seat to make room (0..1).
+    /// How far the driver has shifted along the seat to make room (0..1).
     pub(super) shift: f32,
 }
 
@@ -186,7 +186,7 @@ impl Render {
             let sink = pts.hooves.iter().map(|h| footing::at(h.x, h.z, Asker::Feet, Hint::on(level)).y - h.y).fold(f32::MIN, f32::max);
             self.hoof_sink = self.hoof_sink.max(sink);
         }
-        // the seat, on the right of the box (RIDE HOOK: the driver moves along it to make room)
+        // the seat, on the right of the box (the driver moves along it to make room)
         let seat = seat_local(CarKind::Trap);
         g.shift += ((if ride.is_some() { 1.0 } else { 0.0 }) - g.shift).clamp(-dt * 2.5, dt * 2.5);
         let (fs, fc) = (g.cart_h.sin(), g.cart_h.cos());
@@ -206,7 +206,7 @@ impl Render {
             gait.hands = Some(h);
             gait.grip = [crate::gesture::H_REINS; 2];
             gait.near = near_cam(cam, hip);
-            // (RIDE HOOK: he looks round at whoever is climbing up beside him, and says hello)
+            // (he looks round at whoever is climbing up beside him, and says hello)
             if let Some(t) = ride {
                 let k = crate::math::smooth01(t / 0.6) * (1.0 - crate::math::smooth01((t - 3.2) / 0.8));
                 gait.look = (0.75 * k, -0.1 * k);

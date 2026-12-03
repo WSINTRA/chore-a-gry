@@ -428,6 +428,9 @@ impl App {
         }
         js::places(&crate::town::map_json());
         let (mut features, mut hour) = (crate::feature::all(), DEFAULT_HOUR);
+        // the dev menu's switches (`?dev=1`, executor-wasm/dev.js): last, so that its
+        // invulnerability tops him up after everything else this frame
+        features.push(Box::new(crate::dev::Dev::default()));
         debug_assert!(
             features.iter().enumerate().all(|(i, f)| features[..i].iter().all(|g| g.name() != f.name()) && f.commands().iter().all(|c| !COMMANDS.contains(c)) && f.snapshot_keys().iter().all(|k| !SNAPSHOT_KEYS.contains(k))),
             "two features of one name, or a feature's command or snapshot field the shell's too"

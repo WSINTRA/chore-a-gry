@@ -234,6 +234,9 @@ mod tests {
         s.player.z = p[1];
         s.mount_nearest();
         assert!(s.driven_start(id, (to.x, to.z), Look::Town(5)));
+        // (what he is on: hers to drive, his for the gang and the jobs, his hands in his lap)
+        let m = s.mount();
+        assert_eq!((m, m.seated(), m.drives(), m.steers()), (crate::sim::Mount::Driven(id), Some(id), Some(id), None));
         let start = (p[0] - to.x).hypot(p[1] - to.z);
         let mut inp = Input::default();
         // the player's own hands do nothing to it
