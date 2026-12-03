@@ -10,8 +10,19 @@
 | `box venue [name]` / `box bout [style] [name]` | stand in the ring of a fair-fight venue (the Fair Field, `behind <pub>`; the nearest without a name) / and start the fight on the bill there (or with a style) |
 | `box auto on\|off` / `box edge <f>` | the player fights by himself (walks in, jab, cross, hook, body, guard up for what he sees coming) / what his punches are worth, as a factor |
 | `box lock` / `box ko [back\|front\|left\|right]` / `box gun 0\|1` / `box wind <f>` / `box daze <f>` / `box foe wind\|daze\|guard <f>` | square up to the nearest / put the man he is squared up to on the floor (the way a blow would: back off a straight punch, front off a body shot, to his left or right off a hook) / give or take a gun / set his own or his man's wind, head (0 clear .. 1 down) or guard |
-| `box foe near [s]` / `box foe block [s]` / `box foe up [s]` | (for looking at the moves) the man he is squared up to stood a step in front of him, facing him, throwing nothing and reading nothing for `s` seconds / holding his guard up for `s` seconds / getting up off the floor in `s` seconds |
+| `box foe near [s] [d]` / `box foe block [s]` / `box foe up [s]` / `box foe throw <move>` | (for looking at the moves) the man he is squared up to stood a step in front of him, facing him, throwing nothing and reading nothing for `s` seconds (his feet are his own: he comes to his own distance); with a distance `d`, stood `d` metres off (middle to middle) and held there for the `s` seconds, turning to face him and no more / holding his guard up for `s` seconds / getting up off the floor in `s` seconds / throwing that punch (`jab`, `cross`, `hook`, `body`, `shove`) now, if he is free to (which he throws is else his dice's: `spar-taken` in `harness/animq/suite.mjs`) |
 | `box ped [look]` | a passer-by (`ped`'s looks) a step in front of him, facing him, and him squared up to them: somebody who was never in it, to be hit |
+
+## Rules
+
+Rules of the fight that can be turned off to compare (`rule <name> 0`, the page's `?<name>=0`, the
+dev menu; `harness/docs/blend.md`), each a task of `harness/tasks/fight.md`:
+
+| Rule | On (the default) | Off |
+| --- | --- | --- |
+| `aim` (F4) | a punch's hand goes to the man it will land on: his chin, or his lower ribs for a body shot, as he stands and as tall as he is, a fist short of his surface and no further than the arm reaches with the trunk leant in behind it; it follows him up to the punch's moment and stays where it met him; a punch at nobody, or at a man out of its reach or arc, keeps the book's line (`core/src/boxing/aim.rs`). Drawing only: who is hit, when and how hard are the same | the hand goes to the book's fixed point in the thrower's own space |
+| `react` (F5) | an opponent takes the player's punch in a moment after it starts (by style, `boxing/tune.rs` `react`: boxer 0.17 to 0.24 s, brawler 0.26 to 0.36, big lad 0.30 to 0.42, coward 0.24 to 0.34; longer tired or rocked) and only then slips it or gets his hands up, so a jab is never answered by sight (a boxer who has seen two in 2 s holds his guard); a man whose turn it is starts no punch from outside the camera's view (he comes round into it) or within 0.5 s of another man's landing (`core/src/boxing/mind.rs`) | if the player's punch is on its way when he next thinks (0.2 to 0.5 s apart), dice decide a slip or a guard at once; view and other men's blows are not asked |
+| `buffer` (F3) | a punch, a shove or a slip pressed while he cannot act on it (a punch on its way out or back, a slip, a stagger, a stumble, the moment after a miss) is kept 8 frames (`boxing/tune.rs`, `buffer`) and done on the first step he is free; a later press takes its place; a press made while the picture is held on a blow is kept through the hold (`core/src/boxing/buffer.rs`) | only a punch pressed after the last one's moment follows on, however long before the hand is back; a press in a slip, a stagger or a hold is lost |
 
 ## Snapshot fields
 

@@ -35,14 +35,19 @@ author must choose by playing; do not land one of those on by default without hi
 **Where the code goes** (the codebase is mid-way to deep modules; a fight task must not add to
 the knot):
 
-- **Fight rules are functions of fighters, not methods of `Sim`.** The models are `resolve` and
-  `fighter_decide` in `fight.rs`: free functions of `&mut Fighter`, the other `&Fighter`, plain
-  values (a distance, a direction) and the fight's own dice (`sim.rngs.fight`). New rules go the
+- **Fight rules are functions of fighters, not methods of `Sim`.** The models are `resolve`
+  (`boxing/contact.rs`) and `fighter_decide` (`fight.rs`): free functions of `&mut Fighter`, the
+  other `&Fighter`, plain values (a distance, a direction) and the fight's own dice
+  (`sim.rngs.fight`). (Since M34 the fight is not `Sim`'s: its state, `Boxing`, is `fight.rs`'s
+  own, kept in `sim::Parts` and reached with `fight::of`, `mine` and `with`; `box_input`,
+  `update_boxing`, `fighter_update` are methods of `Boxing`, not of `Sim`; the step reaches the
+  fight through `sim::Fighting` / `fight::Hands`, and nothing in `sim/` names it.) New rules go the
   same way, each in a file of its own under `core/src/boxing/` (`buffer.rs`, `aim.rs`,
   `mind.rs`, `contact.rs`, `footwork.rs`, `ring.rs`, `tune.rs`), with a narrow `pub(crate)`
   interface and its unit tests beside it. `fight.rs` only gathers what they read and applies what
   they return.
-- **Nothing new on `Sim`.** No new field of `Sim`, no new `impl Sim` method. New state is a field
+- **Nothing new on `Sim`.** No new field of `Sim`, no new `impl Sim` method, nothing in `sim/`
+  that names the fight. New state is a field
   of `Fighter` (a man's) or of `Boxing` (the fight's), or a struct of its own held by one of
   them. Do not edit `Sim::step` or `Render::sync`: a new system is a `(Phase, fn)` in
   `fight::STEPS`, posing a `(Pass, fn)` in a `POSES` list.
@@ -61,12 +66,29 @@ the knot):
 | `be-hit` | `head_yaw_max_deg` 119.9; `limit_worst_deg` 34.9 (neck); `snaps` 3 (task AN18 in `animation.md`) |
 | `npc-knockdown` | `intersect_max_cm` 6.7 (feet crossed); `snaps` 5 |
 | a punch (AN5's note) | `hand_off_cm` 23 |
-| every combat movement | foot slide not measured (`feet` has `penetration_cm` only); fist to target not measured |
+| every combat movement | foot slide not measured (`feet` has `penetration_cm` only); fist to target not measured (until F1: the rows below) |
+| `spar-range` `fist_gap_cm` at a punch's moment (F1, `animq/baselines/fight.json`; near edge 0.79 m / middle / far edge of its reach, middle to middle) | jab 10.8 / 11.7 / 29.2; cross 13.7 / 13.3 / 36.9; hook 9.4 / 18.5 / 30.0; body -12.7 (inside him) / 1.8 / 20.2. All twelve count. `hand_off_cm` 23.5, `snaps` 27, `intersect_max_cm` 0.9 |
+| `spar-footwork` squared up, `slide_cm_per_step` / `slide_pct` (F1) | in and out 23.6 / 66; round to his left 108 / 107; to his right 110 / 108; behind a guard: in and out 41.6 / 67; left 113 / 115; right 115 / 118 (a steady gait's band: at most 2 cm, 5%) |
+| `spar-follow` (F1, for F3) | a cross pressed 8 frames before a jab's hand is back: thrown, `latency_s` 0.033 from the first free frame; a jab pressed 6 frames before a slip is over: not thrown |
+| scenarios (F1) | `boxing` 15/15, `fair-fight` 11/11 (`box auto`, `box edge 2.5`: `won` 15.8 s of the game's clock after the `round` state, 4 landed, 0 taken), `fight-feel` 17/17, `smoke` 8/8 |
 | code | jab lands at 9 frames, cross 16, hook 18 (× pace 0.92 to 1.28); reach 1.14 to 1.38 m middle to middle; hit pause 2 / 3 / 4 frames; slip safe 0.04 to 0.36 s of 0.44 |
 
 ## The tasks
 
-- [ ] **F1 A baseline for fights, and two measures the harness lacks.** Nothing in the game
+- [x] **F1 A baseline for fights, and two measures the harness lacks.** Done 2026-12-03. The
+  probe's `f` (a punch in flight: who, whom at, which, how far to its moment, the frame it lands,
+  what became of it, the point thrown at as drawn and how far his surface is from it);
+  `measure.mjs` `punches` (`fist_gap_cm`), `analyse.mjs` `squared` (a steady gait's foot checks
+  over each part of the footwork) and `follows`; `combat` gains `spar-footwork`, `spar-range` and
+  (for F3, a movement of its own so that the four old ones stay as the reference has them, not
+  an addition to `guard-punch`) `spar-follow`, last in the batch. `box foe near <s> <d>` puts him
+  `d` off and holds him there (`Fighter::held`, the harness's alone: `near` without a distance
+  never held him still, he walked to his own range, so two lines of `fighter_update` read it).
+  Measured: the four old movements exactly as `reference.json` (92 / 87 / 93 / 93, no check
+  moved); two runs of the batch the same in every measure; the numbers are in the table above
+  (far edge 20 to 37 cm short, as expected; a body shot from toe to toe 12.7 cm inside him;
+  squared up, the feet slide all the way: over 100 cm a step round him). No golden moved.
+  As it was written: Nothing in the game
   changes. (a) The probe (`core/src/render/animq.rs`) gives, for the player and for the fighters
   near him, the punch in flight, whether this is the frame it lands and what became of it, and
   the point it was thrown at (the other man's head or ribs as drawn). `harness/animq/measure.mjs`
@@ -109,7 +131,22 @@ the knot):
   `impl Sim` method was added. Must not change: any number, any outcome, the order of draws from
   `rngs.fight` (the goldens say). No rule (a move of code). Size 4.
 
-- [ ] **F3 A press is remembered.** Today a punch pressed during the wind-up of the last one,
+- [x] **F3 A press is remembered.** Done 2026-12-03. `boxing/buffer.rs` (`Buffer`, `Ask`,
+  `press`, `take`), `Fighter::buf`, `Tune::buffer` (8 frames); `box_input` presses and takes with
+  the rule `buffer` on (the old queue, untouched, with it off); `Fists::input` hears his keys
+  while the picture is held on a blow, where the world is not stepped and they went unread.
+  Measured against `fight.json`: `spar-follow` "jab after a slip" thrown 0 -> 1, `latency_s`
+  0.017; "cross after a jab" thrown as before, the cross in flight two frames after the jab's
+  last (the frame between is the one the hand comes back in: he is free from the next, as with
+  the old queue; 0.033 by the measure, both); every other movement the same (87 / 92 / 93 / 93 /
+  85 / 77); in `spar-follow` the pose checks of joint limits fell (`limit_frames_pct` 4 -> 8.1):
+  there is one more jab in it, drawn as a jab is. `boxing` 15/15, `fair-fight` 11/11 (`won` 15.8 s
+  after `round`, as the baseline), `fight-feel` 17/17, `smoke` 8/8. No golden moved. To know:
+  the buffer is stricter than the queue it replaces in one case, as this task's own test
+  asks: a follow-up pressed more than 8 frames before the hand is back (the queue kept any
+  press after the punch's moment, up to 13 frames for a jab) is now let go; and a follow-up now
+  gets the step in behind it and holds his hands up, as a punch pressed when free always did
+  (the queue's did not). As it was written: Today a punch pressed during the wind-up of the last one,
   during a slip, a stagger, a stumble or the 0.22 s after a miss is lost; only a press after the
   last punch's moment is queued (`box_input`: `me.mv_t > m.spec().hit`). `boxing/buffer.rs`:
   `struct Buffer { want: Option<(Ask, f32)> }` on `Fighter` (`Ask`: a move or a slip's kind),
@@ -126,7 +163,50 @@ the knot):
   0.017. Must not change: a punch's times and costs, what opponents do, `box auto`'s fights
   (the harness fighter presses only when free). Size 2.
 
-- [ ] **F4 The fist goes to the man.** A punch's hand goal is a fixed point in the thrower's own
+- [x] **F4 The fist goes to the man.** Done 2026-12-03. `boxing/aim.rs`: the two men as a
+  punch has them (`Stood`: place, heading, size, hunch and the trunk, head and knees his
+  `BoxPose` gives, worked out as `render/people.rs` draws them: a test in `render/animq.rs`
+  holds the two together to 2 cm), `Aim` (his chin and lower ribs in the thrower's space, and
+  how much of the punch goes to him: all inside the reach test's range and arc, fading to the
+  book's line over 0.25 m and 0.4 rad past it), `reach` and `lean_in` (he leans in up to 0.35
+  rad, since 0.42, to get there; the hand of his guard goes with his head). `boxing::pose_aimed` beside
+  `pose` (which is `pose_aimed` with no aim: the simulation's callers are as they were);
+  `fight::aim_of_him` / `aim_of_man` give the aim to the two hooks, following the man up to the
+  punch's moment and keeping where he was from then (kept on the drawn figure: the fist stays
+  where it met him and does not go after a man knocked back). Rule `aim` (off: the book's
+  goals). Measured against `fight.json`, `spar-range` `fist_gap_cm` near / mid / far: jab 10.8 /
+  11.7 / 29.2 -> 0.5 / 1.9 / 23.2; cross 13.7 / 13.3 / 36.9 -> 4.2 / 5.2 / 31.4; hook 9.4 /
+  18.5 / 30.0 -> 0.1 / 0.7 / 5.4; body -12.7 / 1.8 / 20.2 -> -0.3 / 0.1 / 10.5. `hand_off_cm`
+  23.5 -> 0.92; snaps in `guard-punch` 5 -> 0, `spar-range` 27 -> 6; the player's
+  `intersect_max_cm` as the baseline in every movement (0.5 / 1 / 0.9 / 0.8); a fist is never
+  inside the head by more than 0.1 cm (`fist_gap_min_cm`). Overall 86 -> 89. With `aim=0` every
+  movement measures as before F4. `boxing` 15/15, `fair-fight` 11/11 (`box_landed` 4,
+  `box_taken` 0, two knockouts, `won` 15.8 s after `round`, as the baseline: the simulation
+  does not read the aimed pose), `fight-feel` 17/17, `smoke` 8/8. No golden moved. After the merge
+  of main (the same day; `fight.json` retaken with the three rules off, which measures as the
+  first one did but for `spar-follow`, and gains `spar-taken`): the three things left open
+  above are closed. (1) The cross, 4.2 / 5.2 cm at the near edge and the middle: at a punch's
+  moment the man is looked at once more, as the blow has him, and that had his knees where the
+  blow puts them while they are drawn easing there (his head 3.8 cm lower in `aim.rs` than
+  drawn): he is now taken on the knees he had (`Stood::on_the_knees_of`); and in the middle
+  the shoulder worked out, leant and turned right in, is 3 cm behind the one drawn, so the arm
+  stopped short of a man it could touch: the hand is asked 3 cm past the worked-out reach
+  (`SHOULDER_OUT`) and the lean in is up to 0.42 rad. Cross 2.0 / 1.9 cm; every punch at the
+  near edge and the middle within 2 (`hand_off_cm` 2.3, 5 allowed). (2) A man's own lead hand
+  in his head: two punches, neither the one guessed. The body shot at any range: the book's
+  own pose (5.5 cm with `aim=0` too, `spar-taken`; it was not in the first baseline because
+  `be-hit`'s boxer threw none), the hand held by the chin and the head folded down onto it.
+  And the cross from the far edge (`be-hit`, 1.31 m): F4's lean in, the head going further
+  than the hand. With `aim` on the hand of his guard is now kept 17 cm off the line up through
+  his head (`Trunk::off_his_head`), and a man he would still not reach with the whole lean is
+  leant at with half of it. `spar-taken`: 5.2 -> 0; `be-hit`: 0.5 and 2.6 (2.9 with `aim=0`);
+  `npc-knockdown` 0; a test in `render/animq.rs` holds it as drawn. (3) `neck_yaw` in
+  `spar-range` is 14 degrees past its limit (11 before F4): the head held level against the
+  deeper lean; not changed. To know: a man who has slipped is aimed at where he was, not where
+  his head went (the miss keeps its line); a body shot's fist is on his ribs at its moment and
+  he then folds over it (`fist_gap_min_cm` -12, as before F4); the far edge is F8's (jab 24,
+  cross 33 cm). As it was
+  written: A punch's hand goal is a fixed point in the thrower's own
   space (`boxing::swing`: jab `(0.03, 1.46, 0.98)`, cross `(0, 1.45, 1.02)`, hook's end
   `(-0.12, 1.46, 0.62)`, body `(-0.02, 1.02, 0.92)`) wherever the other man is and however tall.
   `boxing/aim.rs`: `struct Aim { head: V3, ribs: V3 }` (the other man's chin and lower ribs in
@@ -149,7 +229,41 @@ the knot):
   `fair-fight` the same with the rule on and off: the fight's dice are untouched); the poses
   of a punch thrown at nobody. Size 4. After F1.
 
-- [ ] **F5 An opponent reacts like a man.** He decides at his next "think" (0.2 to 0.5 s apart),
+- [x] **F5 An opponent reacts like a man.** Done 2026-12-03. `boxing/mind.rs`: `think` (what
+  was `fight::fighter_decide`, in its two halves `answer` and `attack`, the dice in the same
+  order), `watch` (every step of his turn: the player's punch, from the step it starts inside
+  its reach and in front of him, is taken in once after `Tune::react`'s time for his style, ×
+  1.3 tired, × 1.5 dazed over 0.5, and only then are his `slip` and `block` dice thrown; a
+  second jab inside 2 s has a boxer hold his guard 1.2 s: `Fighter::saw_jab`), `Geom` (what
+  `fight.rs` gathers: `Boxing::geom`, with `in_view` from the camera's level look, 0.75 rad
+  either side, and `quiet` from `Boxing::taken_by`, the last man to land on him and how long
+  ago). With the rule on a man whose turn it is starts no punch out of view (he strafes the
+  way that brings him into it) or within 0.5 s of another man's landing. Rule `react` (off:
+  the dice at his think, as before; animq with `react=0` measures as F4 did). Unit tests: of
+  2,000 jabs at each style none is slipped by a slip started after it; a boxer slips 40 to 55%
+  of crosses from the far edge and no jabs; a big lad never slips; `fight::tests` pass
+  (`several_men_take_turns` on its seeds). `boxing` 15/15, `fair-fight` 11/11 (`won` 16.3 s
+  after `round`; 15.8 before), `fight-feel` 17/17, `smoke` 8/8. No golden moved. Changed from
+  what is written below: the boxer's and the player's style's time is 0.17 to 0.24 s, not 0.20
+  to 0.28: a cross is on him 0.28 s after it starts and a slip is safe from 0.04 s in, so
+  with 0.20 to 0.28 a boxer slipped 22% of crosses (437 of 2,000), not the 40 to 55% asked,
+  and `fight-feel` failed (no punch was blocked in its minute); 0.17 is still past a jab
+  (0.16 s). The other styles' times are as written. After the merge of main: `fight-feel` failed 5 runs of 6 with the rule on (6 of 6 with
+  `react=0`): `watch` was called from `fighter_turn`, which is not run while a man is
+  staggered or stepping back from a blow, so a man hit clean started his time to take the
+  next punch in when he had his feet again and was always too late, each blow leaving him
+  nothing for the next, to the floor. `watch` now runs every step of his turn whatever he is
+  doing, his time counts from when the punch started, and an answer due while he cannot move
+  is given on the first step he can (a unit test holds it). `fight-feel` 6 of 6, twice.
+  To know: `fight-feel`'s `until box_last ~ blocked` is met by `you-blocked` as well (the
+  player's own guard), which is how some of its runs passed before. Animq `be-hit` is another
+  fight with the rule on (in the baseline's 6 s the two boxers throw six crosses from 1.3 m; with the rule on five,
+  and a hook from 1.09 m that lands) and scores 93 -> 84 for it: the player's head turned by
+  the hook (`head_yaw_max_deg` 72 -> 106 on the frames after it lands: the book's reaction to a
+  hook, the same with `aim=0`, and 116 in `spar-taken` with every rule off). What a punch
+  taken looks like is measured by `spar-taken`, where the man is told which to throw (`box foe
+  throw <move>`): there the rules on are better than off (83 -> 87; `head_yaw_max_deg` 116 ->
+  101, a man's hand in his own head 5.2 cm -> 0). As it was written: He decides at his next "think" (0.2 to 0.5 s apart),
   and if the player's punch is then on its way, dice decide a slip or a guard at once: so he
   can answer a jab a frame after it starts, or stand through a slow hook he never "thought"
   during. People need about 0.2 s for one expected thing and 0.4 s to choose (report 4.1).

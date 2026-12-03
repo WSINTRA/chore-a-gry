@@ -104,6 +104,78 @@ fn the_hit_pause_holds_the_world_for_its_frames() {
     assert!(most <= 4.0 * crate::fight::HITSTOP_FRAME + 1e-6 && most >= 2.0 * crate::fight::HITSTOP_FRAME - 1e-6, "the longest pause {} frames", most / crate::fight::HITSTOP_FRAME);
 }
 
+/// A press is remembered (the rule `buffer`, `boxing/buffer.rs`): a jab pressed in the last
+/// frames of a slip is thrown as the slip ends, and a cross pressed while the picture is held on
+/// a blow, the key let go before it moves again, is thrown when his hand is back; with the rule
+/// off neither is, as before it.
+#[test]
+fn a_press_he_cannot_act_on_yet_is_thrown_when_he_is_free() {
+    use crate::boxing::Move;
+    use crate::compare::{self, Rule};
+    let run = |rule: bool| -> (bool, bool) {
+        compare::set(Rule::Buffer, rule);
+        let mut a = App::new();
+        a.fixed_step = true;
+        for c in ["dev noheat 1", "dev god 1", "time 11", "tp -40 -30 0", "box spar brawler 1"] {
+            a.command(c);
+        }
+        for _ in 0..20 {
+            a.frame(1.0 / 60.0);
+        }
+        a.command("box lock");
+        a.command("box foe near 30 1.0");
+        for _ in 0..30 {
+            a.frame(1.0 / 60.0);
+        }
+        let mv = |a: &App| crate::fight::of(&a.sim).me.mv;
+        // a slip, and a jab pressed (and let go) six frames before it is over
+        a.pressed = js::K_SLIP;
+        a.frame(1.0 / 60.0);
+        assert!(crate::fight::of(&a.sim).me.slip != 0);
+        let mut jab = false;
+        for k in 0..45 {
+            a.keys = if (20..23).contains(&k) { js::K_FIRE } else { 0 };
+            a.frame(1.0 / 60.0);
+            assert!(mv(&a).is_none() || crate::fight::of(&a.sim).me.slip == 0, "nothing is thrown before the slip is over");
+            jab |= mv(&a) == Some(Move::Jab);
+        }
+        for _ in 0..60 {
+            a.frame(1.0 / 60.0);
+        }
+        // a jab; five frames before his hand is back the picture is held three frames, and in
+        // the first of them he taps for a cross
+        a.command("box wind 1");
+        a.keys = js::K_FIRE;
+        a.frame(1.0 / 60.0);
+        a.keys = 0;
+        assert_eq!(mv(&a), Some(Move::Jab));
+        let total = Move::Jab.spec().total;
+        let mut cross = false;
+        let mut tapped = false;
+        for _ in 0..80 {
+            let me = &crate::fight::of(&a.sim).me;
+            if !tapped && me.mv == Some(Move::Jab) && (total - me.mv_t) * me.mv_slow <= 5.0 / 60.0 {
+                crate::fight::mine(&mut a.sim).hitstop = 3.0 * crate::fight::HITSTOP_FRAME;
+                a.keys = js::K_ALT;
+                tapped = true;
+            } else {
+                a.keys = 0;
+                if !tapped {
+                    // (the jab's own pause is not what is looked at here)
+                    crate::fight::mine(&mut a.sim).hitstop = 0.0;
+                }
+            }
+            a.frame(1.0 / 60.0);
+            cross |= mv(&a) == Some(Move::Cross);
+        }
+        assert!(tapped);
+        compare::set(Rule::Buffer, true);
+        (jab, cross)
+    };
+    assert_eq!(run(true), (true, true), "kept, and thrown when he is free");
+    assert_eq!(run(false), (false, false), "with the rule off both are lost, as they were");
+}
+
 /// The harness's runners: each passes a step to the game when the game names it a command
 /// (`hw.commands`), unless it is one of the runner's own steps (a `case '...'` of its own).
 const RUNNERS: &[(&str, &str)] = &[

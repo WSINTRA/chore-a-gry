@@ -11,7 +11,8 @@
 //   node hw.mjs serve [port]               serve the game for playing by hand
 //
 // Options for run/do: --size 1280x720  --name <out folder>  --headed  --browser firefox|webkit
-// --query <params> (more of the page's address, for `do`; a scenario says it with `#@ query`)
+// --query <params> (more of the page's address: `--query react=0` runs with a rule off; a
+// scenario says its own with `#@ query`, and a run's is added to it)
 // --device <Playwright device name> (a phone or tablet emulated: its screen, pixel ratio, touch and
 // user agent; a scenario says it with `#@ device Pixel 7`; `size` steps still resize the window)
 // (the game is the WebGPU client; runs write to out/webgpu/<scenario>/. `--client webgpu` is still
@@ -239,6 +240,8 @@ const [w, h] = flag('size', '1280x720').split('x').map(Number)
 const outName = flag('name', null)
 // --device <Playwright device name>: a phone or tablet emulated (else a scenario's `#@ device`)
 const device = flag('device', '')
+// --query <params>: more of the page's address (added to a scenario's own `#@ query`)
+const query = flag('query', '')
 const [command, ...rest] = argv
 const server = (port) => serve({ port, web: WEB, mounts: { '/__out/': OUT } })
 
@@ -259,7 +262,7 @@ if (command === 'build') {
   const queryOf = (text) => text.split('\n').map((l) => /^#@ query (.+)$/.exec(l.trim())).filter(Boolean).map((m) => m[1].trim()).join('&')
   // (and its `#@ device <name>` line, a phone or tablet to emulate)
   const deviceOf = (text) => ((/^#@ device (.+)$/m.exec(text) || [])[1] || '').trim()
-  const jobs = command === 'do' ? [{ name: outName || 'adhoc', steps: parseSteps(rest.join(' ')), query: flag('query', ''), device }] : rest.map((s) => { const text = fs.readFileSync(findScenario(s), 'utf8'); return { name: path.basename(s).replace(/\.hw$/, ''), steps: parseSteps(text), query: queryOf(text), device: device || deviceOf(text) } })
+  const jobs = command === 'do' ? [{ name: outName || 'adhoc', steps: parseSteps(rest.join(' ')), query, device }] : rest.map((s) => { const text = fs.readFileSync(findScenario(s), 'utf8'); return { name: path.basename(s).replace(/\.hw$/, ''), steps: parseSteps(text), query: [queryOf(text), query].filter(Boolean).join('&'), device: device || deviceOf(text) } })
   if (!jobs.length) { console.error('nothing to run'); process.exit(2) }
   needBuild(WEB)
   const { server: srv, base } = await server()

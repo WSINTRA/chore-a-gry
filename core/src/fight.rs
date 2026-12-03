@@ -6,10 +6,14 @@
 //! onlookers with a referee's count. `boxing.rs` has the fighter's state, the moves and the
 //! poses. Hooks in `sim.rs` are marked `BOXING HOOK`.
 use crate::footing::{self, Asker, Hint};
+use crate::boxing::aim::{Aim, Stood};
+use crate::boxing::buffer::Ask;
 use crate::boxing::contact::{land, Landed, Side};
+use crate::compare::{self, Rule};
 pub(crate) use crate::boxing::contact::Outcome;
 #[cfg(test)]
 use crate::boxing::contact::resolve;
+use crate::boxing::mind::{self, Geom};
 use crate::boxing::tune::TUNE;
 use crate::boxing::{Fighter, Hit, Move, Style, RISE};
 use crate::ragdoll::fall::{self, Fall};
@@ -139,6 +143,9 @@ pub struct Boxing {
     /// A story fight's set piece (`backdrop <mark>` in a scene): where the camera looks, so
     /// that what is there (the viaduct's lit town) is behind the far man.
     pub(crate) backdrop: Option<(f32, f32)>,
+    /// The last man whose punch landed clean on the player, and the seconds since (`mind.rs`:
+    /// nobody else starts one on its heels).
+    taken_by: (u32, f32),
     /// The hit-pause: seconds the picture holds on a blow that landed clean (2 to 4 frames;
     /// `App::frame` does not step the world while it lasts, in fixed-step mode a frame each).
     pub(crate) hitstop: f32,
@@ -223,6 +230,21 @@ impl Boxing {
         p
     }
 
+    /// What he presses for while the picture is held on a blow (`Fists::input`): his fists'
+    /// keys as `box_input` reads them, kept for the first step after.
+    fn held_presses(&mut self, inp: &Input) {
+        let (fire, alt) = self.presses(inp.fire, inp.alt);
+        if !self.fists {
+            return;
+        }
+        if let Some(mv) = punch_asked(inp, fire, alt, self.lock || self.me.up) {
+            self.me.buf.press(Ask::Move(mv));
+        }
+        if let Some(kind) = slip_asked(inp, self.lock) {
+            self.me.buf.press(Ask::Slip(kind));
+        }
+    }
+
     /// The harness's fighter has pressed for him: the keys count as let go.
     fn auto_pressed(&mut self) {
         self.fire_was = false;
@@ -245,6 +267,7 @@ impl Boxing {
         self.nolock -= dt;
         self.up_t -= dt;
         self.action += dt;
+        self.taken_by.1 = (self.taken_by.1 + dt).min(99.0);
     }
 
     /// The man he is squared up to is out of reach and nobody near to turn to: after a moment
@@ -388,6 +411,7 @@ impl Default for Boxing {
             cam_yaw: 0.0,
             nudge: v3(0.0, 0.0, 0.0),
             backdrop: None,
+            taken_by: (0, 99.0),
             hitstop: 0.0,
             keys_shown: 0,
             gap: 0.0,
@@ -697,10 +721,11 @@ impl Boxing {
 
     /// BOXING HOOK (`update_player`, on foot or not): what the keys ask of his hands. Returns
     /// true when the fire button is his fists' and not a gun's.
-    pub(crate) fn box_input(&mut self, sim: &mut Sim, inp: &Input, _dt: f32) -> bool {
+    pub(crate) fn box_input(&mut self, sim: &mut Sim, inp: &Input, dt: f32) -> bool {
         let fists = self.fists;
         let (fire, alt) = self.presses(inp.fire, inp.alt);
         if !self.on_foot(sim) {
+            self.me.buf.clear();
             return fists;
         }
         // The fight keys are only the fight's while his hands are up (squared up, just thrown a
@@ -719,22 +744,36 @@ impl Boxing {
             }
         }
         if !self.fists {
+            self.me.buf.clear();
             return false;
         }
         let me = &mut self.me;
         me.block = inp.jump && self.lock && me.mv.is_none() && me.stagger <= 0.0 && me.stumble <= 0.0 && me.broken <= 0.0;
-        let mut want = None;
-        if fire {
-            want = Some(if inp.sprint { Move::Hook } else { Move::Jab });
+        let want = punch_asked(inp, fire, alt, hands_up);
+        if compare::on(Rule::Buffer) {
+            // a press is remembered (`boxing/buffer.rs`): the last of this step's is what he
+            // wants, and it is done on the first step he is free (this one, if he is)
+            if let Some(mv) = want {
+                me.buf.press(Ask::Move(mv));
+            }
+            if let Some(kind) = slip_asked(inp, self.lock) {
+                me.buf.press(Ask::Slip(kind));
+            }
+            let free = me.free();
+            match me.buf.take(free, dt) {
+                Some(Ask::Slip(kind)) => {
+                    me.evade(kind);
+                }
+                Some(Ask::Move(mv)) => {
+                    if me.throw(mv) {
+                        self.punch_begun(sim, mv);
+                    }
+                }
+                None => {}
+            }
+            return true;
         }
-        if alt {
-            want = Some(if inp.sprint { Move::Body } else { Move::Cross });
-        }
-        if inp.shove && hands_up {
-            want = Some(Move::Shove);
-        }
-        if inp.slip && self.lock {
-            let kind = if inp.strafe < -0.5 { 1 } else if inp.strafe > 0.5 { 2 } else { 3 };
+        if let Some(kind) = slip_asked(inp, self.lock) {
             me.evade(kind);
         }
         if let Some(mv) = want {
@@ -744,16 +783,22 @@ impl Boxing {
                     me.queue = Some(mv);
                 }
             } else {
-                self.up_t = 2.2;
-                // a step in behind the punch
-                if mv != Move::Shove {
-                    let h = sim.player.heading;
-                    sim.player.kx += h.sin() * 1.3;
-                    sim.player.kz += h.cos() * 1.3;
-                }
+                self.punch_begun(sim, mv);
             }
         }
         true
+    }
+
+    /// He has started a punch or a shove at a press: his hands stay up after it, and he
+    /// steps in behind a punch.
+    fn punch_begun(&mut self, sim: &mut Sim, mv: Move) {
+        self.up_t = 2.2;
+        // a step in behind the punch
+        if mv != Move::Shove {
+            let h = sim.player.heading;
+            sim.player.kx += h.sin() * 1.3;
+            sim.player.kz += h.cos() * 1.3;
+        }
     }
 
     /// The man to square up to: the nearest who is after him, else the nearest in front.
@@ -797,6 +842,7 @@ impl Boxing {
         f.daze = 0.5;
         f.mv = None;
         f.queue = None;
+        f.buf.clear();
         f.token = false;
         f.block = false;
         f.stagger = 0.0;
@@ -846,6 +892,7 @@ impl Boxing {
         b.me.daze = 0.45;
         b.me.mv = None;
         b.me.queue = None;
+        b.me.buf.clear();
         b.me.block = false;
         b.me.stagger = 0.0;
         b.me.stumble = 0.0;
@@ -920,10 +967,21 @@ impl Boxing {
         let hold = sim.player.rag.is_some() || sim.player.dead || sim.player.car.is_some() || bout.is_some_and(|b| b.2 != BoutStage::Round);
         f.up = d < 14.0;
         f.block_t = (f.block_t - dt).max(0.0);
+        f.held = (f.held - dt).max(0.0);
         let (mut vx, mut vz) = (0.0f32, 0.0f32);
         let (ux, uz) = (dx / d, dz / d);
+        // the punch coming at him, taken in as a man takes it in (the rule `react`,
+        // `boxing/mind.rs`): he sees it whatever he is doing, rocked on his heels by the last
+        // one too, and answers it when he can
+        if f.token && !hold && compare::on(Rule::React) {
+            let geom = self.geom(sim, h, d);
+            mind::watch(&mut f, &self.me, &mut sim.rngs.fight, &geom, dt);
+        }
         if f.stagger > 0.0 || f.stumble > 0.0 || f.rise > 0.25 {
             f.block = false;
+        } else if f.held > 0.0 {
+            // the harness has him stand where it put him (`box foe near <s> <d>`)
+            f.block = f.block_t > 0.0;
         } else if hold {
             // he waits: a step back from a man on the floor
             f.block = false;
@@ -1000,7 +1058,7 @@ impl Boxing {
     }
 
     /// A fighter whose turn it is: his footwork about the player (the speed he moves at is
-    /// returned), what he thinks to do every so often (`fighter_decide`), and a coward's way
+    /// returned), what he thinks to do every so often (`mind::think`), and a coward's way
     /// out. `to` is the way to the player and how far.
     fn fighter_turn(&mut self, sim: &mut Sim, h: &mut Human, f: &mut Fighter, to: (f32, f32, f32), dt: f32) -> (f32, f32) {
         let (dx, dz, d) = to;
@@ -1038,10 +1096,13 @@ impl Boxing {
             vz *= 0.35;
         }
         f.block = f.block_t > 0.0 || (f.resting && d < 2.2);
+        // his head (`boxing/mind.rs`): what he does when he has thought
+        let react = compare::on(Rule::React);
+        let geom = self.geom(sim, h, d);
         f.think -= dt;
         if f.think <= 0.0 {
             f.think = st.think * sim.rngs.fight.range(0.8, 1.3) * if f.tired() { 1.4 } else { 1.0 };
-            fighter_decide(f, &self.me, &mut sim.rngs.fight, d);
+            mind::think(f, &self.me, &mut sim.rngs.fight, &geom, react);
         }
         // a coward who sees the others go down, or has been caught, wants out (a story's
         // coward, egged on, only once he has been caught himself: he has his go first)
@@ -1051,6 +1112,32 @@ impl Boxing {
             h.threat = (px, pz);
         }
         (vx, vz)
+    }
+
+    /// What the man `h`, `d` metres from the player, is given of the moment to think with
+    /// (`mind::Geom`): whether the player is in front of him, whether the camera sees him (and
+    /// the way round the player into its view), and whether another man's punch has just landed.
+    fn geom(&self, sim: &Sim, h: &Human, d: f32) -> Geom {
+        let t = &TUNE.react;
+        let p = sim.him();
+        let in_front = wrap_angle((p.x - h.x).atan2(p.z - h.z) - h.heading).abs() <= TUNE.reach.arc;
+        // the way the camera looks, level, and how far off it he and the player are
+        let cam = &sim.cam;
+        let looks = (cam.target.x - cam.pos.x).atan2(cam.target.z - cam.pos.z);
+        let off = |x: f32, z: f32| wrap_angle((x - cam.pos.x).atan2(z - cam.pos.z) - looks);
+        let mine = off(h.x, h.z);
+        // (round the player the way that takes him toward the middle of the picture: his
+        // strafe is across the way to the player, to his own right when it is 1)
+        let to_right = (p.z - h.z, -(p.x - h.x));
+        let nearer = off(h.x + to_right.0 * 0.1, h.z + to_right.1 * 0.1).abs() < mine.abs();
+        Geom {
+            d,
+            in_front,
+            // (a camera not yet set looks nowhere: he is not held back for it)
+            in_view: mine.abs() <= t.view || (cam.target - cam.pos).norm() < 1e-3,
+            round: if nearer { 1.0 } else { -1.0 },
+            quiet: self.taken_by.0 == h.id || self.taken_by.1 >= t.after_landed,
+        }
     }
 
     // ------------------------------------------------------------------ the step
@@ -1964,7 +2051,10 @@ impl Boxing {
         }
     }
 
-    /// `box foe wind|daze|guard|near|block|up <f>`: the man the player is squared up to.
+    /// `box foe wind|daze|guard|near|block|up <f>`, `box foe throw <move>`: the man the player
+    /// is squared up to. `near <s> <d>`, with a distance, stands him `d` metres in front of the
+    /// player and holds him there for the `s` seconds (without one: a step in front, his feet
+    /// his own); `throw jab|cross|hook|body|shove` has him throw that now, if he can.
     fn box_foe(&mut self, sim: &mut Sim, args: &[&str]) {
         let a = |i: usize| args.get(i).copied().unwrap_or("");
         let num = |i: usize, d: f32| a(i).parse::<f32>().unwrap_or(d);
@@ -1980,6 +2070,13 @@ impl Boxing {
                     f.mv = None;
                     f.queue = None;
                     f.follow = None;
+                    f.held = if a(3).is_empty() { 0.0 } else { num(2, 2.0) };
+                }
+                // that punch, now (for looking at one taken: which he throws is else his dice's)
+                "throw" => {
+                    if let Some(mv) = [Move::Jab, Move::Cross, Move::Hook, Move::Body, Move::Shove].into_iter().find(|m| m.spec().name == a(2)) {
+                        f.throw(mv);
+                    }
                 }
                 // his guard held up for a while (for looking at a blocked punch)
                 "block" => {
@@ -1998,9 +2095,10 @@ impl Boxing {
         if a(1) == "near" {
             if let Some(i) = self.human_index(sim, self.target) {
                 let (px, pz, ph) = (sim.player.x, sim.player.z, sim.player.heading);
+                let d = num(3, 1.15);
                 let h = &mut sim.humans[i];
-                h.x = px + ph.sin() * 1.15;
-                h.z = pz + ph.cos() * 1.15;
+                h.x = px + ph.sin() * d;
+                h.z = pz + ph.cos() * d;
                 h.heading = ph + PI;
                 h.kx = 0.0;
                 h.kz = 0.0;
@@ -2009,76 +2107,27 @@ impl Boxing {
     }
 }
 
-/// What a fighter whose turn it is does when he has thought (`Boxing::fighter_turn`): out of the
-/// way of a blow of the player's (`me`) he sees coming, or his guard up; else a punch of his
-/// own, by what he has seen of the player and his style, thrown if the player `d` off is in
-/// its reach.
-fn fighter_decide(f: &mut Fighter, me: &Fighter, rng: &mut crate::math::Rng, d: f32) {
-    let st = f.style.spec();
-let coming = me.mv.filter(|m| !me.mv_done && d < m.spec().reach + 0.15);
-let r = rng.f();
-if let (Some(mv), true) = (coming, f.free()) {
-    // he sees it coming: out of the way of it if he is that sort, or his hands up
-    if r < st.slip && !f.tired() {
-        let kind = match mv {
-            Move::Hook => 3,
-            Move::Body | Move::Shove => 0,
-            _ => {
-                if rng.chance(0.5) { 1 } else { 2 }
-            }
-        };
-        if kind == 0 {
-            f.block_t = 0.5;
-        } else {
-            f.evade(kind);
-        }
-    } else if r < st.slip + st.block {
-        f.block_t = 0.6;
+/// The punch or shove the keys ask for this step (`fire`, `alt`: pressed this step, not held):
+/// the lead hand, the rear, with the run key the hook and the body shot; the shove only while
+/// his hands are up.
+fn punch_asked(inp: &Input, fire: bool, alt: bool, hands_up: bool) -> Option<Move> {
+    let mut want = None;
+    if fire {
+        want = Some(if inp.sprint { Move::Hook } else { Move::Jab });
     }
-} else if f.free() && !f.resting && f.block_t <= 0.0 {
-    let open = me.whiff > 0.0 || me.stagger > 0.0 || me.broken > 0.0;
-    let pick = if let Some(m) = f.follow.take() {
-        m
-    } else if open {
-        if r < 0.6 { Move::Cross } else { Move::Hook }
-    } else if me.block || f.saw_block > 1.2 {
-        // he reads a high guard: under it, or push it about, or round the side
-        if r < 0.5 { Move::Body } else if r < 0.75 { Move::Shove } else { Move::Hook }
-    } else if f.saw_slip > 0.0 {
-        if r < 0.5 { Move::Hook } else { Move::Body }
-    } else {
-        match f.style {
-            Style::Boxer | Style::Ladjo => {
-                if r < 0.55 {
-                    if rng.chance(0.5) {
-                        f.follow = Some(Move::Cross);
-                    }
-                    Move::Jab
-                } else if r < 0.8 {
-                    Move::Cross
-                } else {
-                    Move::Body
-                }
-            }
-            Style::Brawler => {
-                if r < 0.45 { Move::Hook } else if r < 0.8 { Move::Cross } else if r < 0.9 { Move::Jab } else { Move::Shove }
-            }
-            Style::BigLad => {
-                if r < 0.4 { Move::Cross } else if r < 0.65 { Move::Hook } else if r < 0.9 { Move::Shove } else { Move::Body }
-            }
-            _ => {
-                if r < 0.7 { Move::Jab } else { Move::Shove }
-            }
-        }
-    };
-    // the brawler swings from a shade too far off; the others wait for the range
-    let slack = if f.style == Style::Brawler { 0.1 } else { -0.04 };
-    if d <= pick.spec().reach + slack {
-        f.throw(pick);
-    } else if d <= Move::Jab.spec().reach - 0.04 && f.style != Style::BigLad {
-        f.throw(Move::Jab);
+    if alt {
+        want = Some(if inp.sprint { Move::Body } else { Move::Cross });
     }
+    if inp.shove && hands_up {
+        want = Some(Move::Shove);
+    }
+    want
 }
+
+/// The slip the keys ask for this step, squared up (`lock`): to the side he is moving, else a
+/// duck (`Fighter::evade`'s kinds).
+fn slip_asked(inp: &Input, lock: bool) -> Option<u8> {
+    (inp.slip && lock).then(|| if inp.strafe < -0.5 { 1 } else if inp.strafe > 0.5 { 2 } else { 3 })
 }
 
 fn e_half(e: u32) -> f32 {
@@ -2145,6 +2194,9 @@ pub(crate) fn punch_lands(b: &mut Boxing, s: &mut Sim, by: Thrower, mv: Move) {
             }
             let hit = land(&mut af, &mut b.me, mv, 1.0, side);
             b.set_fighter(id, Some(af));
+            if hit.clean.is_some() {
+                b.taken_by = (id, 0.0);
+            }
             (d, (px - hx) / d.max(0.01), (pz - hz) / d.max(0.01), hit, None)
         }
     };
@@ -2291,13 +2343,110 @@ fn fall_kind(f: &Fighter) -> fall::FallKind {
 
 /// What the renderer needs to pose somebody who is fighting, or a lookout on his phone:
 /// `boxing::pose` of their state. BOXING HOOK (`render.rs`).
-pub fn human_pose(h: &Human, fighter: Option<&Fighter>, signal: u8, t: f32) -> Option<crate::boxing::BoxPose> {
+pub fn human_pose(h: &Human, fighter: Option<&Fighter>, signal: u8, t: f32, aim: Option<Aim>) -> Option<crate::boxing::BoxPose> {
     if let Some(f) = fighter {
-        if let Some(p) = crate::boxing::pose(f, t) {
+        if let Some(p) = crate::boxing::pose_aimed(f, t, aim.as_ref()) {
             return Some(p);
         }
     }
     (signal == 1 && h.speed < 0.1).then(|| crate::boxing::phone_pose(t))
+}
+
+/// How far past a punch's reach, metres, and past the arc it lands in, radians, the hand stops
+/// going to the man it will miss and keeps the book's line (`aim`).
+const AIM_FADE: (f32, f32) = (0.25, 0.4);
+
+/// A fighter as he would stand had he not slipped.
+fn unslipped(f: &Fighter) -> Fighter {
+    Fighter { slip: 0, ..f.clone() }
+}
+
+/// The man a punch is on its way to, as he stood when last looked at, how much of the punch
+/// goes to him (`Aim::w`), and whether that was at the punch's moment or after (he is not
+/// looked at again): what the renderer keeps of a punch from frame to frame (`aim_of_him`,
+/// `aim_of_man`).
+pub(crate) type Aimed = Option<(Stood, f32, bool)>;
+
+/// The player as a punch has him (`boxing::aim`), posed at the clock `t`: where he stands, as
+/// tall as he is, and as his fighting pose holds him. A slip is left out: a punch thrown at a
+/// man who slips goes where he was.
+pub(crate) fn stood_him(s: &Sim, t: f32) -> Stood {
+    let b = of(s);
+    let p = s.him();
+    let pose = Some(&b.me).filter(|_| b.fists).and_then(|f| crate::boxing::pose(&unslipped(f), t));
+    let y = p.y.max(footing::at(p.x, p.z, Asker::Feet, Hint::at(p.y)).y);
+    // (he is drawn at full size, with the whole of the hunch: `render::people`)
+    Stood::new(v3(p.x, y, p.z), p.heading, 1.0, 1.0, pose.as_ref())
+}
+
+/// A man the same way, posed at the clock `t` (his own: `render::people` gives each man a clock
+/// of his own).
+pub(crate) fn stood_man(s: &Sim, h: &Human, t: f32) -> Stood {
+    let pose = of(s).fighter(h.id).and_then(|f| crate::boxing::pose(&unslipped(f), t));
+    let y = h.y.max(footing::at(h.x, h.z, Asker::Feet, Hint::at(h.y)).y);
+    Stood::new(v3(h.x, y, h.z), h.heading, h.look.size(), h.look.hunch(), pose.as_ref())
+}
+
+/// How much of a punch of reach `reach` goes to a man `d` off and `off` radians off the way
+/// its thrower faces: all of it where it will land (`punch_lands`' test), none well past that.
+fn aim_w(reach: f32, d: f32, off: f32) -> f32 {
+    let t = &TUNE.reach;
+    let past = |x: f32, over: f32| 1.0 - crate::math::smooth01((x / over).clamp(0.0, 1.0));
+    past(d - reach - t.slack, AIM_FADE.0) * past(off - t.arc, AIM_FADE.1)
+}
+
+/// Where the player's punch is thrown (the rule `aim`): at the man in front of it, the one it
+/// will land on (`man_in_front`), as he is drawn at the render's clock `t`, up to the punch's
+/// moment; from then where he was at it (`kept`: the fist stays where it met him, and does not
+/// go after a man it has knocked back). None when he throws nothing, at nobody, or with the
+/// rule off: the punch goes where the book has it.
+pub(crate) fn aim_of_him(s: &Sim, t: f32, kept: &mut Aimed) -> Option<Aim> {
+    let b = of(s);
+    let Some(mv) = b.me.mv.filter(|_| compare::on(Rule::Aim) && b.fists) else {
+        *kept = None;
+        return None;
+    };
+    let done = b.me.mv_done;
+    if !done || kept.is_some_and(|k| !k.2) {
+        let reach = mv.spec().reach;
+        let p = s.him();
+        let now = man_in_front(b, s, reach + AIM_FADE.0).map(|i| {
+            let h = &s.people()[i];
+            let (d, off) = ((h.x - p.x).hypot(h.z - p.z), wrap_angle((h.x - p.x).atan2(h.z - p.z) - p.heading).abs());
+            (stood_man(s, h, t + h.id as f32), aim_w(reach, d, off), done)
+        });
+        // (at its moment he is looked at once more, as the blow has him: his head and his
+        // shoulders go with it at once, his knees are eased to where it puts them
+        // (`render::people::settle_figure`) and are still where they were; how much of it was
+        // going to him is as it was)
+        *kept = match (now, *kept) {
+            (Some(n), Some(k)) if done => Some((n.0.on_the_knees_of(&k.0), k.1, true)),
+            (None, Some(k)) if done => Some((k.0, k.1, true)),
+            _ => now,
+        };
+    }
+    let (him, w, _) = (*kept)?;
+    Some(Aim::of(&stood_him(s, t), &him, w))
+}
+
+/// Where the punch of the man `h` is thrown: at the player, if he is on his feet in front of
+/// it. `kept` and None as `aim_of_him`.
+pub(crate) fn aim_of_man(s: &Sim, h: &Human, t: f32, kept: &mut Aimed) -> Option<Aim> {
+    let b = of(s);
+    let Some((mv, done)) = b.fighter(h.id).and_then(|f| f.mv.map(|mv| (mv, f.mv_done))).filter(|_| compare::on(Rule::Aim)) else {
+        *kept = None;
+        return None;
+    };
+    if !done {
+        let p = s.him();
+        let (d, off) = ((p.x - h.x).hypot(p.z - h.z), wrap_angle((p.x - h.x).atan2(p.z - h.z) - h.heading).abs());
+        let w = if b.on_foot(s) { aim_w(mv.spec().reach, d, off) } else { 0.0 };
+        *kept = (w > 0.0).then(|| (stood_him(s, t), w, false));
+    } else if let Some(k) = kept.as_mut().filter(|k| !k.2) {
+        *k = (stood_him(s, t).on_the_knees_of(&k.0), k.1, true);
+    }
+    let (him, w, _) = (*kept)?;
+    Some(Aim::of(&stood_man(s, h, t + h.id as f32), &him, w))
 }
 
 pub fn v3z() -> V3 {
@@ -2334,6 +2483,15 @@ impl crate::feature::Feature for Fists {
             return;
         }
         with(cx.sim, |b, s| b.box_command(s, args));
+    }
+
+    /// While the picture is held on a blow the world is not stepped and his keys would go
+    /// unread: a press made then is kept (`boxing/buffer.rs`; its clock does not run while no
+    /// step is taken) and is done when the picture lets go.
+    fn input(&mut self, cx: &mut crate::feature::Cx, inp: &mut Input) {
+        if of(&*cx.sim).hitstop > 0.0 && compare::on(Rule::Buffer) {
+            mine(cx.sim).held_presses(inp);
+        }
     }
 
     fn snapshot_keys(&self) -> &'static [&'static str] {

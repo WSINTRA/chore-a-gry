@@ -30,6 +30,7 @@ pub(crate) fn resolve(att: &mut Fighter, vic: &mut Fighter, mv: Move, extra: f32
         let hard = (vic.mv.is_some() && !vic.mv_done) || vic.tired();
         vic.mv = None;
         vic.queue = None;
+        vic.buf.clear();
         vic.follow = None;
         vic.stagger = vic.stagger.max(if hard { r.shove_stagger.1 } else { r.shove_stagger.0 });
         vic.take(Hit::Shove, if hard { r.shove_shows.1 } else { r.shove_shows.0 });
@@ -104,6 +105,7 @@ pub(crate) fn resolve(att: &mut Fighter, vic: &mut Fighter, mv: Move, extra: f32
             vic.mv = None;
         }
         vic.queue = None;
+        vic.buf.clear();
         vic.follow = None;
     }
     if d >= r.stagger_at {

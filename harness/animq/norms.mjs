@@ -152,6 +152,8 @@ export const POSE = {
   head_yaw_max_deg: most(80, 110, 'human', 'joint-limits'),
   hand_off_cm: most(2, 10, 'chosen', null, 'a hand where posing meant it to be: on the reins, the bars, a handle, the gun'),
   prop_gap_cm: most(2, 10, 'chosen', null, 'a hand on the thing it holds, as that is drawn'),
+  fist_gap_cm: band([-3, 4], [-8, 20], 'chosen', null, 'at its moment a punch that counted has the fist on the man: not short of him, not inside him'),
+  counted: least(1, 0, 'chosen', null, 'a punch thrown from inside its reach counts'),
 }
 
 export const CAMERA = {

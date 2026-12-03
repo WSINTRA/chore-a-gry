@@ -14,6 +14,11 @@
 //   jitter: true    played with uneven frame times: only the drawn root against the simulation
 //                   and the camera's framing are measured (the rest assume an even step)
 //   others: 'walkers' | 'fighters' | 'drivers'  the people near him are measured too
+//   squared: [[from mark, to mark, name]]  squared up to a man: his feet over each part
+//   punches: true   his punches are what it is of: each must count, with the fist on the man
+//   follows: [{ name, move, press, end, free? }]  a punch pressed (at the mark `press`) while he
+//             could not throw it: is it thrown by the mark `end`, and how long after he was free
+//             (after his last punch, or at the mark `free`)
 
 const GREEN = [['cmd', 'tp -40 -30 0'], ['cmd', 'look 0 0.28']]
 // a clear run: the nearest open ground with nothing within 26 m, stood 22 m short of its middle
@@ -28,6 +33,31 @@ const script = (steps, place = GREEN, settle = 1.2) => [
 const press = (key, secs = 0.1) => [['down', key], ['wait', secs], ['up', key]]
 const act = (g, secs) => [['mark', g], ['cmd', `act player gesture ${g}`], ['wait', secs], ['mark', `${g}-off`], ['cmd', 'act player gesture none'], ['wait', 1.5]]
 const action = (g, secs, title, needs) => ({ id: g, title, steps: script([...act(g, secs), ['cmd', 'act off']]), transitions: [{ name: 'take up', at: g, to: 1.5, kind: 'pose', via: 'cmd' }, { name: 'let go', at: `${g}-off`, to: 1.5, kind: 'pose', via: 'cmd' }], needs })
+
+// a fresh fight on The Green (after the sparring before it in the batch): on his feet, nobody
+// after him, his wind back
+const SPAR = [...GREEN, ['until', 'ragdoll', '==', 'false', 8], ['cmd', 'box clear'], ['cmd', 'box wind 1'], ['wait', 0.5]]
+// The punches of `spar-range`: the keys of each, how far off it still counts (its reach, middle
+// to middle: `boxing/tune.rs`) and how far his step in behind it has carried him by its moment
+// (the knock of 1.3 m/s dying away at 3 a second, over its time to land at his pace).
+const PUNCHES = { jab: [['fire'], 1.32, 0.15], cross: [['alt'], 1.38, 0.23], hook: [['shift', 'fire'], 1.14, 0.25], body: [['shift', 'alt'], 1.2, 0.24] }
+/// The nearest a punch is thrown from in `spar-range`: toe to toe, metres middle to middle.
+const TOE_TO_TOE = 0.8
+// each punch at the near edge, the middle and the far edge of its reach: the man stood (and
+// held: `box foe near <s> <d>`) so far off that he is that far away at its moment
+const sparRange = () => Object.entries(PUNCHES).flatMap(([name, [keys, reach, step]]) =>
+  [['near', TOE_TO_TOE], ['mid', (TOE_TO_TOE + reach) / 2], ['far', reach - 0.01]].flatMap(([where, d]) => [
+    ['cmd', 'box foe daze 0'], ['cmd', 'box wind 1'], ['cmd', `box foe near 3 ${(d + step).toFixed(3)}`], ['wait', 0.25],
+    ['mark', `${name}-${where}`], ...keys.map((k) => ['down', k]), ['wait', 0.1], ...keys.map((k) => ['up', k]), ['wait', 1.1],
+  ]))
+
+// each of an opponent's punches taken, from a metre and from toe to toe: the man held there
+// (`box foe near <s> <d>`) and told which to throw (`box foe throw <move>`), both men fresh for
+// each, so the same punches are thrown whatever his dice or his head would have had him do
+const sparTaken = () => [['mid', 1.0], ['near', TOE_TO_TOE]].flatMap(([where, d]) => ['jab', 'cross', 'hook', 'body'].flatMap((name) => [
+  ['cmd', 'box daze 0'], ['cmd', 'box wind 1'], ['cmd', 'box foe daze 0'], ['cmd', 'box foe wind 1'], ['cmd', `box foe near 3 ${d}`], ['wait', 0.4],
+  ['mark', `${name}-${where}`], ['cmd', `box foe throw ${name}`], ['wait', 1.3],
+]))
 
 export const SETUP = ['hud off', 'dev noheat 1', 'dev god 1', 'time 11']
 
@@ -148,6 +178,45 @@ export const BATCHES = {
     {
       id: 'npc-knockdown', title: 'A man put down, and getting up',
       steps: script([['cmd', 'box spar brawler 1'], ['wait', 0.3], ['cmd', 'box lock'], ['cmd', 'box foe near 6'], ['wait', 0.8], ['mark', 'ko'], ['cmd', 'box ko back'], ['wait', 0.6], ['cmd', 'box foe up 1.5'], ['wait', 3.4]]),
+      fast: true, others: 'fighters',
+    },
+    // F1 (harness/tasks/fight.md): squared up to a man who is held where he is put
+    {
+      id: 'spar-footwork', title: 'Squared up: in, out, round him each way; the same behind a guard',
+      steps: script([
+        ['cmd', 'box spar brawler 1'], ['wait', 0.3], ['cmd', 'box lock'], ['cmd', 'box foe near 40 1.6'], ['wait', 1.0],
+        ['mark', 'in-out'], ...press('w', 0.3), ['wait', 0.4], ...press('s', 0.3), ['wait', 0.5],
+        ['mark', 'left'], ...press('a', 4.0), ['wait', 0.5], ['mark', 'right'], ...press('d', 4.0), ['wait', 0.5],
+        ['mark', 'guard'], ['down', 'space'], ['wait', 0.4],
+        ['mark', 'guard-in-out'], ...press('w', 0.5), ['wait', 0.4], ...press('s', 0.5), ['wait', 0.5],
+        ['mark', 'guard-left'], ...press('a', 6.5), ['wait', 0.5], ['mark', 'guard-right'], ...press('d', 6.5), ['wait', 0.5],
+        ['mark', 'done'], ['up', 'space'], ['wait', 0.6],
+      ], SPAR),
+      squared: [['in-out', 'left', 'in and out'], ['left', 'right', 'round to his left'], ['right', 'guard', 'round to his right'], ['guard-in-out', 'guard-left', 'guard: in and out'], ['guard-left', 'guard-right', 'guard: round to his left'], ['guard-right', 'done', 'guard: round to his right']],
+      others: 'fighters',
+    },
+    {
+      id: 'spar-range', title: 'A jab, a cross, a hook and a body shot from the near edge, the middle and the far edge of its reach',
+      steps: script([['cmd', 'box spar brawler 1'], ['wait', 0.3], ['cmd', 'box lock'], ['cmd', 'box foe near 3 1.2'], ['wait', 1.0], ...sparRange()], SPAR),
+      fast: true, others: 'fighters', punches: true,
+    },
+    {
+      id: 'spar-taken', title: 'A jab, a cross, a hook and a body shot taken, from a metre and from toe to toe',
+      steps: script([['cmd', 'box spar boxer 1'], ['wait', 0.3], ['cmd', 'box lock'], ['cmd', 'box foe near 3 1.0'], ['wait', 1.0], ...sparTaken()], SPAR),
+      fast: true, others: 'fighters', punches: true,
+    },
+    // (F3) presses made while he cannot act on them: a cross 6 frames before a jab's hand is
+    // back (22 frames after it is pressed), and a jab 6 frames before a slip is over (27 frames)
+    {
+      id: 'spar-follow', title: 'A cross pressed as a jab comes back, a jab pressed as a slip ends',
+      steps: script([
+        ['cmd', 'box spar brawler 1'], ['wait', 0.3], ['cmd', 'box lock'], ['cmd', 'box foe near 9 1.1'], ['wait', 1.0],
+        ['mark', 'jab'], ['down', 'fire'], ['wait', 6 / 60], ['up', 'fire'], ['wait', 10 / 60],
+        ['mark', 'press-cross'], ...press('alt', 0.1), ['wait', 1.2],
+        ['mark', 'slip'], ['tap', 'c'], ['wait', 21 / 60],
+        ['mark', 'press-jab'], ['down', 'fire'], ['wait', 6 / 60], ['mark', 'slip-over'], ['up', 'fire'], ['wait', 1.2], ['mark', 'done'],
+      ], SPAR),
+      follows: [{ name: 'cross after a jab', move: 'cross', press: 'press-cross', end: 'slip' }, { name: 'jab after a slip', move: 'jab', press: 'press-jab', end: 'done', free: 'slip-over' }],
       fast: true, others: 'fighters',
     },
   ],
