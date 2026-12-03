@@ -1071,19 +1071,15 @@ mod tests {
         s.player.x = qx + 2.5;
         s.player.z = qz;
         let mut fled = 0.0f32;
-        // (she has seen him at some time as she goes: by the end she may be a metre past where
-        // she minds him, which turns on what the traffic near by was doing)
-        let mut alert = false;
         for k in 0..(60 * 6) {
             s.step(&Input::default(), 1.0 / 60.0);
-            alert |= s.sheep.iter().any(|q| q.alert);
             fled = fled.max(s.sheep.iter().map(|q| q.speed).fold(0.0, f32::max));
             if k % 30 == 0 {
                 check(&s);
             }
         }
         assert!(fled > 1.5, "nobody ran: {fled} m/s");
-        assert!(alert);
+        assert!(s.sheep.iter().any(|q| q.alert));
     }
 
     /// Where an animal's nose, middle or rump (`half` m before and behind its middle, `r` round
