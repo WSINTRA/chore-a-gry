@@ -6,7 +6,7 @@
 //! onlookers with a referee's count. `boxing.rs` has the fighter's state, the moves and the
 //! poses. Hooks in `sim.rs` are marked `BOXING HOOK`.
 use crate::footing::{self, Asker, Hint};
-use crate::boxing::contact::{land, Side};
+use crate::boxing::contact::{land, Landed, Side};
 pub(crate) use crate::boxing::contact::Outcome;
 #[cfg(test)]
 use crate::boxing::contact::resolve;
@@ -1969,34 +1969,18 @@ pub(crate) enum Thrower {
 /// A punch has reached its moment: whoever is in front of it takes it. The one place a blow
 /// lands, whoever threw it: who it reaches is found here, what it does to the two fighters is
 /// `boxing::contact::land`'s to say (`Landed`), and this puts that into the world (the
-/// sounds, the picture held and the camera shaken, the man knocked along its way) with what
-/// only one side does: the player's blow on somebody who was doing nothing to him is a crime;
-/// a man's on the player hurts, and may put him down.
+/// sounds, the picture held and the camera shaken: `blow_shows`) with what only one side does
+/// (`on_a_man`, `on_him`).
 pub(crate) fn punch_lands(s: &mut Sim, by: Thrower, mv: Move) {
     let t = &TUNE.reach;
     let sp = mv.spec();
-    let (px, pz, ph) = (s.player.x, s.player.z, s.player.heading);
+    let (px, pz) = (s.player.x, s.player.z);
     let his = by == Thrower::Him;
     let side = if his { Side::His } else { Side::Theirs };
     // the man: the one in front of the player's punch, or the one whose punch it is
     let i = match by {
         Thrower::Him => {
-            let mut best: Option<(usize, f32)> = None;
-            for (i, h) in s.humans.iter().enumerate() {
-                if h.dead || h.rag.is_some() {
-                    continue;
-                }
-                let d = (h.x - px).hypot(h.z - pz);
-                let off = wrap_angle((h.x - px).atan2(h.z - pz) - ph).abs();
-                if d > sp.reach + t.slack || off > t.arc {
-                    continue;
-                }
-                let score = d + if s.boxing.lock && h.id == s.boxing.target { t.squared_up } else { 0.0 };
-                if best.map_or(true, |b| score < b.1) {
-                    best = Some((i, score));
-                }
-            }
-            let Some((i, _)) = best else {
+            let Some(i) = man_in_front(s, sp.reach) else {
                 s.boxing.me.whiff = side.miss_open();
                 s.boxing.last = format!("{}:miss", sp.name);
                 return;
@@ -2038,7 +2022,40 @@ pub(crate) fn punch_lands(s: &mut Sim, by: Thrower, mv: Move) {
             (d, (px - hx) / d.max(0.01), (pz - hz) / d.max(0.01), hit, None)
         }
     };
-    // what it does in the world, whoever's it is
+    blow_shows(s, his, mv, &hit, (hx, hz), (dx, dz));
+    match vf {
+        Some((vf, innocent)) => on_a_man(s, i, vf, innocent, &hit, (dx, dz)),
+        None => on_him(s, &hit, d, (dx, dz)),
+    }
+}
+
+/// The man in front of the player's punch, if it reaches anybody: the nearest within its
+/// reach and the arc in front of him, the man he is squared up to before another.
+fn man_in_front(s: &Sim, reach: f32) -> Option<usize> {
+    let t = &TUNE.reach;
+    let (px, pz, ph) = (s.player.x, s.player.z, s.player.heading);
+    let mut best: Option<(usize, f32)> = None;
+    for (i, h) in s.humans.iter().enumerate() {
+        if h.dead || h.rag.is_some() {
+            continue;
+        }
+        let d = (h.x - px).hypot(h.z - pz);
+        let off = wrap_angle((h.x - px).atan2(h.z - pz) - ph).abs();
+        if d > reach + t.slack || off > t.arc {
+            continue;
+        }
+        let score = d + if s.boxing.lock && h.id == s.boxing.target { t.squared_up } else { 0.0 };
+        if best.map_or(true, |b| score < b.1) {
+            best = Some((i, score));
+        }
+    }
+    best.map(|b| b.0)
+}
+
+/// What a blow that reached a man does in the world, whoever's it is (`his`: the player's):
+/// what is heard where the man stands at (`hx`, `hz`), what the harness is told, and for a
+/// clean one the count, the picture held and the camera shaken. It goes along (`dx`, `dz`).
+fn blow_shows(s: &mut Sim, his: bool, mv: Move, hit: &Landed, (hx, hz): (f32, f32), (dx, dz): (f32, f32)) {
     s.boxing.action = 0.0;
     for &(name, vol) in &hit.sounds {
         if his {
@@ -2050,9 +2067,7 @@ pub(crate) fn punch_lands(s: &mut Sim, by: Thrower, mv: Move) {
     if !his && hit.clean.is_some() {
         s.fx.push(Fx::Hurt);
     }
-    s.boxing.last = format!("{}:{}", sp.name, hit.say);
-    let mut knock = hit.knock;
-    let down = hit.clean.is_some_and(|c| c.down);
+    s.boxing.last = format!("{}:{}", mv.spec().name, hit.say);
     if let Some(c) = hit.clean {
         if his {
             s.boxing.landed += 1;
@@ -2064,22 +2079,33 @@ pub(crate) fn punch_lands(s: &mut Sim, by: Thrower, mv: Move) {
             s.cam.shake = s.cam.shake.max(k);
         }
     }
-    // and what only one side does
-    let Some((mut vf, innocent)) = vf else {
-        if hit.outcome == (Outcome::Blocked { broke: true }) {
-            s.fx.push(Fx::Toast("GUARD BROKEN".into()));
-        }
-        if down {
-            s.player_down(dx, dz, d);
-            knock = 0.0;
-        }
-        if knock > 0.0 {
-            s.player.kx += dx * knock;
-            s.player.kz += dz * knock;
-            hit.rock(&mut s.boxing.me, local_dir(dx, dz, s.player.heading));
-        }
-        return;
-    };
+}
+
+/// What only a man's blow on the player does: the toast for a guard broken, the player put
+/// down, or knocked along the blow's way (`dx`, `dz`) from `d` metres off.
+fn on_him(s: &mut Sim, hit: &Landed, d: f32, (dx, dz): (f32, f32)) {
+    let mut knock = hit.knock;
+    if hit.outcome == (Outcome::Blocked { broke: true }) {
+        s.fx.push(Fx::Toast("GUARD BROKEN".into()));
+    }
+    if hit.clean.is_some_and(|c| c.down) {
+        s.player_down(dx, dz, d);
+        knock = 0.0;
+    }
+    if knock > 0.0 {
+        s.player.kx += dx * knock;
+        s.player.kz += dz * knock;
+        hit.rock(&mut s.boxing.me, local_dir(dx, dz, s.player.heading));
+    }
+}
+
+/// What only the player's blow on man `i` does (`vf`: his fighter, out of the fight's keeping
+/// while the blow was worked out, put back here): a coward or a bystander has had enough,
+/// he is knocked along the blow's way (`dx`, `dz`), hitting somebody who was doing nothing
+/// to him (`innocent`) is a crime, and a man with no more in him goes down.
+fn on_a_man(s: &mut Sim, i: usize, mut vf: Box<Fighter>, innocent: bool, hit: &Landed, (dx, dz): (f32, f32)) {
+    let (px, pz) = (s.player.x, s.player.z);
+    let (kind, id) = (s.humans[i].kind, s.humans[i].id);
     if hit.clean.is_some() {
         // a coward has had enough the first time he is properly hit; anybody who was
         // never in it runs
@@ -2096,9 +2122,9 @@ pub(crate) fn punch_lands(s: &mut Sim, by: Thrower, mv: Move) {
             vf.cower = vf.cower_len;
         }
     }
-    if knock > 0.0 {
-        s.humans[i].kx += dx * knock;
-        s.humans[i].kz += dz * knock;
+    if hit.knock > 0.0 {
+        s.humans[i].kx += dx * hit.knock;
+        s.humans[i].kz += dz * hit.knock;
         hit.rock(&mut vf, local_dir(dx, dz, s.humans[i].heading));
     }
     if innocent {
@@ -2113,7 +2139,7 @@ pub(crate) fn punch_lands(s: &mut Sim, by: Thrower, mv: Move) {
         s.scare(px, pz, 9.0);
     }
     s.boxing.set_fighter(id, Some(vf));
-    if down {
+    if hit.clean.is_some_and(|c| c.down) {
         s.knock_down(i, dx, dz);
     }
 }
