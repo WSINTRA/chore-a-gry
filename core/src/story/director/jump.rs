@@ -229,11 +229,11 @@ impl Director {
             },
             None => None,
         };
-        let kept = keep.then(|| (self.st.clone(), sim.player.cash, sim.jobs.rep));
+        let kept = keep.then(|| (self.st.clone(), sim.him().cash, sim.jobs().rep));
         if keep {
             self.stop(sim);
         } else {
-            let b = before(si, sim.record.pages().len());
+            let b = before(si, sim.record().pages().len());
             // (forgets the scene under way and the story with it; Ladjo himself again)
             self.reset(sim);
             self.st = b.st;
@@ -241,7 +241,7 @@ impl Director {
         }
         self.days = Days::default();
         sim.cue(Cue::Him(HimCue::Mend));
-        if sim.jobs.active.is_some() {
+        if sim.job().is_some() {
             sim.cue(Cue::Job(JobCue::Cancel));
         }
         sim.cue(Cue::Job(JobCue::Forget));
@@ -297,10 +297,10 @@ impl Director {
         let Some(run) = self.run.as_ref() else { return };
         let Some(st) = story().scenes[run.sc].stages.get(run.stage) else { return };
         match &st.verb {
-            Verb::Ride { vehicle, .. } if sim.player.car.is_none() => self.mount(sim, vehicle),
-            Verb::Drive { .. } | Verb::Chase { .. } if sim.player.car.is_none() => {
-                let (x, z, h) = (sim.player.x, sim.player.z, sim.player.heading);
-                let col = crate::sim::CAR_COLORS[(sim.cars.len() * 5 + 3) % 12];
+            Verb::Ride { vehicle, .. } if sim.him().car.is_none() => self.mount(sim, vehicle),
+            Verb::Drive { .. } | Verb::Chase { .. } if sim.him().car.is_none() => {
+                let (x, z, h) = (sim.him().x, sim.him().z, sim.him().heading);
+                let col = crate::sim::CAR_COLORS[(sim.cars().len() * 5 + 3) % 12];
                 sim.cue(Cue::NewCar { kind: CarKind::Hatch, at: (x + h.cos() * 2.6, z - h.sin() * 2.6), yaw: h, colour: col, role: CarRole::Plain });
                 sim.cue(Cue::Him(HimCue::Mount));
             }
@@ -316,7 +316,7 @@ impl Director {
         let Some(run) = self.run.as_ref() else { return };
         let st = &story().scenes[run.sc].stages[run.stage];
         if matches!(run.phase, Phase::Approach { .. }) {
-            if sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story) {
+            if sim.job().is_some_and(|j| j.kind == JobKind::Story) {
                 sim.cue(Cue::Job(JobCue::Cancel));
             }
             let ph = self.talk(sim, st, true);
@@ -326,7 +326,7 @@ impl Director {
         }
         self.talk_out(sim);
         match &st.verb {
-            Verb::Ride { vehicle, .. } if sim.player.car.is_none() => self.mount(sim, vehicle),
+            Verb::Ride { vehicle, .. } if sim.him().car.is_none() => self.mount(sim, vehicle),
             // whom he follows is where they were going
             Verb::Follow { cast, mark } => {
                 if let (Some((x, z, _)), Some(run)) = (self.mark(mark), self.run.as_mut()) {
@@ -343,7 +343,7 @@ impl Director {
             self.goto(sim);
         }
         self.skip(sim);
-        if matches!(st.verb, Verb::Job { .. }) && sim.jobs.active.is_some() {
+        if matches!(st.verb, Verb::Job { .. }) && sim.job().is_some() {
             sim.cue(Cue::Job(JobCue::Cancel));
         }
         sim.cue(Cue::Job(JobCue::Forget));

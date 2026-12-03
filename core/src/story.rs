@@ -19,7 +19,7 @@ pub use crate::roads::named as places;
 
 pub use director::Director;
 
-use crate::sim::{Cue, Cued, Sim};
+use crate::sim::{Cue, Cued, Known, Sim};
 
 /// A harness command `story ...` (see harness/docs/story.md). Returns false when it is not one.
 pub fn command(d: &mut Director, sim: &mut Cued, args: &[&str]) -> bool {
@@ -76,7 +76,7 @@ pub fn command(d: &mut Director, sim: &mut Cued, args: &[&str]) -> bool {
         }
         "tp" => d.tp_mark(sim, a(1)),
         "list" => crate::js::panel("dev", &d.dev_list()),
-        "want" => d.set_want(sim, a(1)),
+        "want" => d.set_want(&**sim, a(1)),
         _ => return false,
     }
     true
@@ -154,7 +154,7 @@ impl crate::feature::Feature for Scenes {
 
     fn snapshot(&self, sim: &Sim, story: &dyn crate::feature::StoryView) -> String {
         // (PLAY-AS HOOK: whom the player is: the cast member with his look, Ladjo by default)
-        let me = sim.player.look.and_then(|l| data::story().cast.iter().find(|c| c.look == data::Look::Wears(crate::look::Look::Cast(l)))).map_or("ladjo", |c| c.id.as_str());
+        let me = sim.him().look.and_then(|l| data::story().cast.iter().find(|c| c.look == data::Look::Wears(crate::look::Look::Cast(l)))).map_or("ladjo", |c| c.id.as_str());
         format!("{},\"story_me\":\"{}\"", story.snapshot(), me)
     }
 

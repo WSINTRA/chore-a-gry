@@ -57,6 +57,9 @@ pub(crate) use systems::{Event, Hear, Systems};
 /// POPS: what comes or goes near the camera in view (the harness's `pops`).
 pub(crate) mod pops;
 mod shown;
+/// What may be known of it from outside: the questions.
+mod known;
+pub use known::{Him, Known, Shot};
 #[cfg(test)]
 mod traffic_tests;
 #[cfg(test)]

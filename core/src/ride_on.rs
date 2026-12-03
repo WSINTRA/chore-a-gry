@@ -17,7 +17,7 @@
 //! camera behind it), as a scene's own moves do.
 use crate::feature::{Cx, Feature, Page, StoryView};
 use crate::roads::{self, dist, P};
-use crate::sim::{CarCue, CarKind, Cue, Input, Mount, Sim};
+use crate::sim::{CarCue, CarKind, Cue, Input, Known, Mount, Sim};
 
 /// The story's flag that says he has been to the camp with the trap.
 const MADE: &str = "approach.camp";
@@ -227,19 +227,19 @@ impl Default for RideOn {
 }
 
 /// The trap he is driving, fit to go on: not broken, the horse not bolting.
-fn his_trap(s: &Sim) -> Option<&crate::sim::Car> {
+fn his_trap(s: &dyn Known) -> Option<&crate::sim::Car> {
     let Mount::Driving(id) = s.mount() else { return None };
-    s.cars.iter().find(|c| c.id == id && c.kind == CarKind::Trap && !c.broken() && !c.wreck && c.bolt <= 0.0)
+    s.cars().iter().find(|c| c.id == id && c.kind == CarKind::Trap && !c.broken() && !c.wreck && c.bolt <= 0.0)
 }
 
 /// Nobody is after him and he is in nothing: no police, none of Mallone's, no fight, no job,
 /// no cut scene or conversation.
-fn at_peace(s: &Sim) -> bool {
-    !s.player.dead && s.heat.level == 0 && s.gang.level() == 0 && s.boxing.bout.is_none() && s.boxing.street_t <= 0.0 && s.jobs.active.is_none() && !s.asked.shield
+fn at_peace(s: &dyn Known) -> bool {
+    !s.him().dead && s.wanted() == 0 && s.gang().level() == 0 && s.boxing().bout.is_none() && s.boxing().street_t <= 0.0 && s.job().is_none() && !s.shielded()
 }
 
 impl RideOn {
-    fn look(&mut self, sim: &Sim, story: &dyn StoryView) -> Option<(End, u32, f32)> {
+    fn look(&mut self, sim: &dyn Known, story: &dyn StoryView) -> Option<(End, u32, f32)> {
         if !story.flag(MADE) || story.dip_black().is_some() || !at_peace(sim) {
             return None;
         }
@@ -291,7 +291,7 @@ impl Feature for RideOn {
             return;
         };
         self.offered_t += dt;
-        let stood = sim.cars.iter().find(|c| c.id == id).is_some_and(|c| c.speed() < STOOD);
+        let stood = sim.car(id).is_some_and(|c| c.speed() < STOOD);
         if !(stood && inp.jump && inp.fwd.abs() < 0.1) {
             self.held = 0.0;
             return;

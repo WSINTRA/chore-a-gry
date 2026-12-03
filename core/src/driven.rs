@@ -14,7 +14,7 @@
 //! ends it by a cue (`DriverCue`) and asks how it goes with `car` and `done`.
 use crate::footing::{self, Asker, Hint};
 use crate::roads;
-use crate::sim::{Ai, Driven, Driver, DriverCue, Look, Phase, Reply, Sim, Step};
+use crate::sim::{Ai, Driven, Driver, DriverCue, Known, Look, Phase, Reply, Sim, Step};
 
 /// The quickest way along roads that carry traffic from junction `a` to junction `b`.
 fn route(a: u32, b: u32) -> Vec<u32> {
@@ -176,13 +176,13 @@ fn update(s: &mut Sim, dt: f32) {
 }
 
 /// The vehicle the player is being driven in, and who is at its wheel.
-pub fn car(s: &Sim) -> Option<(u32, Look)> {
-    s.cars.iter().find_map(|c| c.driven.as_ref().map(|d| (c.id, d.look)))
+pub fn car(s: &dyn Known) -> Option<(u32, Look)> {
+    s.cars().iter().find_map(|c| c.driven.as_ref().map(|d| (c.id, d.look)))
 }
 
 /// Has it pulled up where it was going?
-pub fn done(s: &Sim) -> bool {
-    s.cars.iter().find(|c| c.driven.is_some()).map_or(true, |c| c.driven.as_ref().is_some_and(|d| d.arrived) && c.speed() < 0.6)
+pub fn done(s: &dyn Known) -> bool {
+    s.cars().iter().find(|c| c.driven.is_some()).map_or(true, |c| c.driven.as_ref().is_some_and(|d| d.arrived) && c.speed() < 0.6)
 }
 
 /// What the driver is doing with her face (she speaks in the ride's dialogue).

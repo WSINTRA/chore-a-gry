@@ -1140,6 +1140,7 @@ parallel with the other ∥ tasks of its batch (separate files).
     | (b3) `fx`, `plant`, `bus`, the test files, `Crowd::goal` | 54 | 339 (26) | 717 (73) | **14** | 19 |
     | (b3) `driven` | 54 | 339 (26) | 717 (73) | **13** | 18 |
     | (c1) `fx`: `Sim::show` | 54 | 343 (27) | 616 (75) | 13 | 18 |
+    | (c2a) `sim::Known`; `Cued` is its questions | 54 | 343 (27) | 616 (64) | 13 | 18 |
 
     Score 6.9 → 7.2 at the last commit (dependencies and encapsulation; 7.1 before the docs that named `bus.rs` were mended). Fields: `systems` in; `force_trap`,
     `trap_seen`, `trap_max`, `trap_cam`, `trap_pops` out (`Pops::traps`; `force_trap` a
@@ -1212,6 +1213,50 @@ parallel with the other ∥ tasks of its batch (separate files).
       (the Genie's puff of smoke read `&sim.player` across the calls: his place is copied
       first); nothing is pushed in another order. Outside writes 717 to 616 (the tool
       counts `sim/shown.rs`'s own two as outside: it is not in its list of `Sim`'s files).
+    - **(c2a) the questions, and the story held to them**: `sim::Known` (`sim/known.rs`), a
+      trait the simulation implements: what may be read of it from outside, by question.
+      `Cued` no longer derefs to `Sim` but to `dyn Known`, so **the director cannot name a
+      field of `Sim`** (the compiler holds it; before, it read 16 of them at about 320
+      places). Taken by consumer, not field by field as the order above had it, because a
+      field cannot be closed until its last reader is converted (the fight alone reads
+      `humans` at 94 places, by index), while a consumer can be closed now: the story is
+      the one the rule was written for, and its reads are what the questions were designed
+      from. The questions, with the places in the story, `ride_on.rs` and `driven.rs` that
+      ask each:
+      - *him*: `him() -> Him` (122: a copy of what an onlooker could say: place, heading,
+        pace, dead, down, the vehicle he is in, boarding, carrying, played as whom, his
+        gesture, his cash; not `&Player`), `mount()` (2), `his_car()` (7), `down_fade()` (3);
+      - *who and what is about*: `person(id)` (19) and `car(id)` (11), found by id and never
+        by a place in a list; `people()` (4), `cars()` (11), `props()` (5), in the order
+        they came;
+      - *the picture*: `shot()` (28: play's camera, a copy), `fov_scale()` (1),
+        `in_sight(x, z, r)` (17);
+      - *the town*: `world()` (8: what is solid, the map's own questions; (c5) narrows it),
+        `wanted()` (3), `shielded()`, `any_closed()`, `in_closed_to` (2),
+        `closed_between_to` (2);
+      - *what the features still keep in `Sim`*, read whole and each to go from the trait
+        when its feature's state leaves: `job()` (15), `jobs()` (8), `nearest_board()`,
+        `boxing()` (8), `police_broke_it_up()`, `gang()`, `record()` (4), `horses()` (2).
+      Twenty-six in all for some 290 places; `in_sight`, `mount`, `down_fade` and the three
+      of the roads kept clear hand on to the simulation's own methods of the same name, the
+      rest are the trait's own. The records answered with (`Human`, `Car`, `Prop`) are the
+      simulation's, to read: who it is, where, how it stands. **Deep where it counts**:
+      what is hidden is how the simulation keeps things (which list, what order, which
+      index: `player_car()`'s index and `cars[i]` are gone from the story, as is every
+      `iter().find(|h| h.id == id)`), and the player's workings; what is not hidden is
+      what a person or a vehicle is.
+      **Whether features and the story share the handle: the read side yes, the write side
+      no.** A feature asks the same questions (`ride_on.rs`'s three readers and
+      `driven::car`, `done` take `&dyn Known` now; the trait is in scope with `sim::*`), so
+      "who is that" has one answer and one place to change. The story's one way in, `cue`,
+      stays the story's and the shell's features' (it acts at its turn in the frame, after
+      the step, in a scene's terms); a feature in the step works on its own cast by
+      `&mut`, by the ids it brought out (the author's decision: option B), and that is not
+      a cue. A reader handed a `Cued` passes `&**sim` (47 places): the questions alone.
+      Reads from outside `Sim`'s files 2,866 to 2,606, files touching its fields 75 to 64.
+      The tool does not count the trait's 26 methods among `Sim`'s 343.
+      **Not done here**: the features (`fight.rs`, `gang.rs`, `stealth.rs` and the rest)
+      still name `humans`, `cars` and `player`; those fields stay `pub(crate)`.
   - **What is left**, in order:
     2. (c2-c4) `humans` (27 files), `cars` (39), `player` (59): the reads by question and
        the handles by id of the design above; `Cued` narrowed from "all of `Sim`" to that

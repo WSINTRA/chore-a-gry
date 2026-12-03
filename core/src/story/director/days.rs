@@ -76,9 +76,9 @@ const BED: (&str, &str) = ("days-chores", "bed");
 
 /// He can nod off where he is: on his own time, not on a job, not with the police after him, not
 /// down (else he stays up until he is).
-fn can_doze(sim: &Sim) -> bool {
-    let p = &sim.player;
-    sim.jobs.active.is_none() && sim.heat.level == 0 && !p.dead && p.rag.is_none()
+fn can_doze(sim: &dyn Known) -> bool {
+    let p = sim.him();
+    sim.job().is_none() && sim.wanted() == 0 && !p.dead && !p.down
 }
 
 /// The flags the calendar sets (the checker counts them as set: `check::flags_set`).
@@ -314,14 +314,14 @@ impl Director {
         // still up when the calendar turned at `DOZE`, and on his own time: he nods off where he
         // is (no going up into the varder; he wakes there, and a scene the new day has made
         // ready begins under the same dip: `night`)
-        if self.days.unslept && can_doze(sim) {
+        if self.days.unslept && can_doze(&**sim) {
             self.days.dozed = true;
             self.dip_to(None, true);
             return;
         }
         // a scene the day has made ready (05 on its evening; a telling after a lesson; 06 when
         // the days have run out): once a job in hand is done, never across it
-        if sim.jobs.active.is_none() {
+        if sim.job().is_none() {
             if let Some(s) = self.next_scene() {
                 let id = s.id.clone();
                 self.days.fair = false;
@@ -333,8 +333,8 @@ impl Director {
             return;
         }
         // F where he stands: an errand's start, or the bed
-        let p = &sim.player;
-        if p.car.is_some() || p.dead || p.rag.is_some() || sim.jobs.active.is_some() {
+        let p = sim.him();
+        if p.car.is_some() || p.dead || p.down || sim.job().is_some() {
             return;
         }
         let (px, pz) = (p.x, p.z);
@@ -453,7 +453,7 @@ impl Director {
 
     /// `story want <errand|bed|board>` (the harness): where `story goto` takes him with no
     /// scene on (the playthrough walks there and presses F, as a player would).
-    pub(crate) fn set_want(&mut self, sim: &Sim, w: &str) {
+    pub(crate) fn set_want(&mut self, sim: &dyn Known, w: &str) {
         let at = match w {
             "" | "none" => None,
             "bed" => self.bed().map(|m| (m.0, m.1)),
@@ -496,7 +496,7 @@ impl Director {
                 }
             }
         }
-        let at = sim.jobs.at_board;
+        let at = sim.jobs().at_board;
         if at == self.days.board {
             return;
         }
