@@ -7,10 +7,10 @@
 //! for the use key a `fn(&mut Sim) -> Option<&'static str>` in a `PROMPTS` list; a new feature
 //! adds its lists to `STEPS` or `PROMPTS` below, at the end, and does not edit `Sim::step`.
 //! Phases run in order and, within one, the systems in the order of these lists.
-use crate::sim::{Phase, Prompt, Step, Systems};
+use crate::sim::{Hear, Phase, Prompt, Step, Systems};
 
 /// The whole game's systems.
-pub(crate) static ALL: Systems = Systems { steps: STEPS, prompts: PROMPTS };
+pub(crate) static ALL: Systems = Systems { steps: STEPS, prompts: PROMPTS, hears: HEARS };
 
 /// The systems of the simulation's step (`Sim::step`), each file's own list, in registration
 /// order. The step runs the phases in order (`sim::Phase::ALL`) and, within a phase, the systems
@@ -42,3 +42,7 @@ const PROMPTS: &[&[Prompt]] = &[
     // the warehouse's doors and things
     crate::stealth::PROMPTS,
 ];
+
+/// Who is told what happens in the middle of a step (`sim::Event`, `Sim::tell`): each, at
+/// once, in this order. A new one goes at the end.
+const HEARS: &[Hear] = &[crate::ride::hear];

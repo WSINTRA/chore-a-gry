@@ -5,7 +5,7 @@
 //! and makes the simulation with the list (`Sim::with`); the step runs what it was given.
 //! Plain data and function pointers: the step costs what a call by name did and keeps
 //! nothing of its own for them.
-use super::{Phase, Prompt, Step};
+use super::{Phase, Prompt, Sim, Step};
 
 /// The systems a simulation runs (`Sim::with`).
 pub(crate) struct Systems {
@@ -16,4 +16,32 @@ pub(crate) struct Systems {
     /// The prompts for the use key (`Sim::prompt`), each file's own list: the first that has
     /// one wins, over the vehicle's.
     pub(crate) prompts: &'static [&'static [Prompt]],
+    /// Who is told what happens in the middle of a step (`Sim::tell`): each, at once, in this
+    /// order.
+    pub(crate) hears: &'static [Hear],
+}
+
+/// What happens to him or a vehicle in the middle of a step (or of a cue, or a harness
+/// command) that is not the simulation's to settle: it says so (`Sim::tell`) in its own terms,
+/// and whoever was listed to hear it (`Systems::hears`) acts on it there and then, before the
+/// simulation goes on. A new one goes at the end.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum Event {
+    /// He has climbed up and sat down beside the driver of the vehicle at this index (the end
+    /// of getting on `How::Beside`).
+    SatBeside(usize),
+    /// The use key, sat beside a driver (`Mount::Riding`).
+    GuestUse,
+}
+
+/// Somebody told of an `Event`.
+pub(crate) type Hear = fn(&mut Sim, &Event);
+
+impl Sim {
+    /// Tells whoever listens what has just happened (`Systems::hears`), at once and in order.
+    pub(crate) fn tell(&mut self, ev: Event) {
+        for hear in self.systems.hears {
+            hear(self, &ev);
+        }
+    }
 }

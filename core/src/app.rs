@@ -268,7 +268,7 @@ impl App {
             crate::daytime::lamps_on(self.hour),
             self.ground_snapshot() + &self.animq_snapshot(),
             self.blend_snapshot(),
-            s.animals_snapshot(),
+            s.animals_snapshot() + &crate::ride::snapshot(s),
             // the features' fields
             self.features.iter().map(|f| f.snapshot(s, &self.story)).collect::<String>(),
         );

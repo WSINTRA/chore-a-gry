@@ -51,7 +51,7 @@ pub(crate) use rngs::Rngs;
 mod parts;
 /// The systems the simulation is handed to run.
 mod systems;
-pub(crate) use systems::Systems;
+pub(crate) use systems::{Event, Hear, Systems};
 /// POPS: what comes or goes near the camera in view (the harness's `pops`).
 pub(crate) mod pops;
 #[cfg(test)]
@@ -490,7 +490,7 @@ impl Sim {
             c.map_or(0.0, |c| c.closest),
             c.map_or(false, |c| c.hare_out),
             c.map_or(0.0, |c| c.dog.speed * 3.6),
-        ) + &crate::ride::snapshot(self)
+        )
     }
 
     // ---------------- population ----------------
@@ -785,8 +785,14 @@ impl Sim {
                 let near = self.cars.iter().enumerate().filter(|(_, c)| !c.wreck && c.burn < 0.0 && !c.unhitched).map(|(i, c)| ((c.x - px).hypot(c.z - pz), c.kind, i)).filter(|c| c.0 < 4.4).min_by(|a, b| a.0.total_cmp(&b.0));
                 if let Some((_, kind, i)) = near {
                     self.prompt = match kind {
-                        // RIDE HOOK: somebody else's trap, with them on it: a ride, not a theft
-                        CarKind::Trap if crate::ride::offered(self, i) => crate::ride::prompt(self, i),
+                        // somebody else's trap, with them on it: a ride, not a theft
+                        CarKind::Trap if self.cars[i].gives_rides() => {
+                            if trap_driver_woman(self.cars[i].id) {
+                                "Get up beside her"
+                            } else {
+                                "Get up beside him"
+                            }
+                        }
                         CarKind::Trap => "Get on the trap",
                         CarKind::Moto => "Get on the bike",
                         CarKind::Tractor => "Get up on the tractor",

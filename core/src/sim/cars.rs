@@ -277,6 +277,10 @@ pub struct Car {
     /// sets it off and ends it; the traffic's driver asks it the next turning and whether to
     /// pull up).
     pub(crate) driven: Option<Box<crate::driven::Driven>>,
+    /// He is sat up beside its own driver, who has the reins and goes where he was going
+    /// (`Mount::Riding`). Whoever sat him there (told `Event::SatBeside`: `ride.rs`) sets it
+    /// and takes it away; the traffic's driver asks it whether to pull up.
+    pub(crate) guest: Option<Guest>,
     /// STORY HOOK: how far a cut scene holds its nearside front door open, 0..1.
     pub(crate) door: f32,
     /// Extra top speed and pull as a fraction (engine tune).
@@ -378,6 +382,10 @@ impl Car {
     pub fn broken(&self) -> bool {
         self.kind == CarKind::Trap && self.hp <= 0.0
     }
+    /// A trap with somebody else driving it: F asks for a ride, it does not take it.
+    pub fn gives_rides(&self) -> bool {
+        self.is_trap() && self.driver == Driver::Ai && self.ai.is_some() && !self.broken() && !self.wreck && !self.held
+    }
     /// A point given in the vehicle's frame (metres to its right, metres forward) in the world.
     pub fn local(&self, right: f32, fwd: f32) -> (f32, f32) {
         let (sh, ch) = (self.h.sin(), self.h.cos());
@@ -391,10 +399,23 @@ impl Car {
     }
 }
 
+/// Somebody sat up beside a vehicle's own driver (`Car::guest`).
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+pub struct Guest {
+    /// He has asked to get down: the driver pulls up for him.
+    pub(crate) down: bool,
+}
+
 /// Who drives a trap (or any vehicle) in the traffic: a townsperson's look, by the vehicle's
 /// number (the renderer's driver, and the ride-along's greeting, `ride.rs`).
 pub fn trap_driver_look(id: u32) -> Look {
     Look::Town(id.wrapping_mul(2654435761) >> 8)
+}
+
+/// The traffic's driver of vehicle `id` is a woman (the town's models 5 and 6): "her" in
+/// the prompt, and who says the ride-along's greeting.
+pub fn trap_driver_woman(id: u32) -> bool {
+    matches!(trap_driver_look(id).town_model(), Some(5 | 6))
 }
 
 /// Where the driver sits, in the vehicle's frame: (metres right of the centre line, metres ahead
@@ -534,6 +555,13 @@ impl Sim {
         let rad = sp.w * 0.56;
         self.cars.push(Car { id, kind, color, x, z, h, hp: sp.hp, burn: -1.0, hb: true, pristine: true, rad, off: sp.len / 2.0 - rad, wind: 1.0, ..Default::default() });
         id
+    }
+
+    /// The driver of vehicle `i` pulls up and waits for him: while he climbs up beside them or
+    /// down (`How::Beside`), and when he has asked to get down (`Guest::down`).
+    pub fn halts_for_guest(&self, i: usize) -> bool {
+        let c = &self.cars[i];
+        self.player.board.as_ref().is_some_and(|b| b.how == How::Beside && b.car == c.id) || c.guest.is_some_and(|g| g.down)
     }
 
     /// Harness: an NPC horse and trap on a lane near the player.
@@ -970,8 +998,9 @@ impl Sim {
         if !trap {
             out.steer = (out.steer + self.kerb_nudge(i, me).clamp(-0.6, 0.6) * 1.5).clamp(-1.0, 1.0);
         }
-        // she has got him there: it pulls up (RIDE HOOK: and for him to climb up or down)
-        if self.cars[i].driven.as_ref().is_some_and(|d| d.arrived) || crate::ride::halt(self, i) {
+        // she has got him there: it pulls up (and for him to climb up beside its driver or
+        // down, or when he has asked to get down: `Car::halts_for_guest`)
+        if self.cars[i].driven.as_ref().is_some_and(|d| d.arrived) || self.halts_for_guest(i) {
             halt = true;
         }
         if blocked {
