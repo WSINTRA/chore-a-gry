@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A town hall for Skelby: the research and the site</title>
+<style>
+/* One reading column, wide tables scrolling in their own boxes. No external requests: system
+   fonts only. Light and dark by the reader's setting. */
+:root {
+  --bg: #f4f4f1; --panel: #ffffff; --ink: #1b1f1d; --soft: #57605b; --line: #d6dad6; --wash: #e9ece8;
+  --link: #1c6b52; --have: #1f7a5a; --part: #a86a00; --miss: #b3372f;
+  --stone: #b7a88c; --slate: #6c7772; --glass: #2a3338; --dial: #efead8; --sea: #9cc3d6; --road: #cfd2cc; --mainroad: #e2b354; --green: #b9d7a4;
+  --text: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --mono: ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #121614; --panel: #1a201d; --ink: #e7ece9; --soft: #a0aea7; --line: #303a35; --wash: #232b27;
+  --link: #5ccaa0; --have: #5ccaa0; --part: #e0a84a; --miss: #f0786e;
+  --stone: #7d705a; --slate: #46504c; --glass: #101517; --dial: #d9d3bf; --sea: #2c4a5a; --road: #3a433e; --mainroad: #8a6c2c; --green: #2f4a2c; color-scheme: dark } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.6 var(--text); }
+.wrap { max-width: 58rem; margin: 0 auto; padding: 1.5rem 16px 4rem; display: flex; flex-direction: column; gap: 2.2rem; }
+h1, h2, h3 { line-height: 1.2; margin: 0; font-weight: 650; }
+h1 { font-size: clamp(1.8rem, 5vw, 2.5rem); }
+h2 { font-size: 1.45rem; padding-top: 0.6rem; border-top: 2px solid var(--ink); }
+h3 { font-size: 1.08rem; margin-top: 0.6rem; }
+p, ul, ol { margin: 0; max-width: 70ch; }
+li { margin: 0.25rem 0; }
+section { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
+.lede { font-size: 1.08rem; color: var(--soft); }
+a { color: var(--link); }
+nav { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); padding: 0.5rem 0; display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; font-size: 0.86rem; }
+nav a { color: var(--soft); text-decoration: none; }
+nav a:hover { color: var(--link); }
+.box { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+th, td { text-align: left; vertical-align: top; padding: 0.45rem 0.65rem; border-bottom: 1px solid var(--line); }
+th { background: var(--wash); font-weight: 600; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.n, th.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+code { font: 0.86em var(--mono); background: var(--wash); padding: 0.05em 0.3em; border-radius: 4px; }
+figure { margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+figcaption { font-size: 0.86rem; color: var(--soft); max-width: 70ch; }
+.dia { width: 100%; height: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.tag { font-size: 0.74rem; font-weight: 600; padding: 0.05rem 0.4rem; border-radius: 4px; white-space: nowrap; border: 1px solid currentColor; }
+.src { color: var(--have); } .est { color: var(--part); } .non { color: var(--miss); }
+.sw { display: inline-block; width: 1.1em; height: 1.1em; border-radius: 3px; border: 1px solid var(--line); vertical-align: -0.2em; margin-right: 0.35em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>A town hall for Skelby</h1>
+<p class="lede">Research into Middlesbrough Town Hall, what its kind of Gothic is made of, and where a hall inspired by it should stand in Skelby once a model exists. Nothing is built or changed by this report.</p>
+</header>
+
+<nav>
+<a href="#answer">The answer</a><a href="#history">History</a><a href="#style">Style and elements</a><a href="#colour">Materials and colour</a><a href="#dims">Dimensions</a><a href="#setting">Setting</a><a href="#peers">Comparable halls</a><a href="#skelby">Skelby's hall</a><a href="#sites">The sites</a><a href="#choice">Recommendation</a><a href="#cost">Cost</a><a href="#gaps">Not found</a><a href="#sources">Sources</a>
+</nav>
+
+<section id="answer">
+<h2>The answer</h2>
+<div class="box">
+<p><strong>Put it at the head of Bank Top</strong>, on the north side of the High Street where it becomes Staithe Bank, beside Bank Top Gardens: a 60 m site whose middle lands at about <code>(-344, -597)</code>, the hall facing a little west of south onto the signals at <code>(-320, -552)</code>, the clock tower on its south-east corner at about <code>(-322, -571)</code>.</p>
+<ul>
+<li>Bank Top runs 312 m dead straight at the tower. It is the only main-street T-junction in the centre with nothing standing at its head.</li>
+<li>The High Street falls 13.6 m in 560 m towards it, so the tower stands over the roofs at the foot of the town's spine with the sea behind it. Staithe Bank climbs 9 m to it from the Front.</li>
+<li>The gardens are already there beside it, as the square and gardens are beside the real one.</li>
+<li>No story place is touched. The Ship Launch (scene 08) is its neighbour 60 m east and gains a backdrop.</li>
+<li>The map change is small: a new place kind and one <code>place</code> line. It was tried on the build machine, not committed: the site settles there and about nineteen generated terrace plots give way.</li>
+</ul>
+<p>Skelby's hall is its own building at about 0.85 of the real one's height: a 44.5 m tower against 51.8 m, a six-bay hall against eight, a U of offices against a full quadrangle. The style, the dark stone, the green slate and the side tower are what it takes from Middlesbrough.</p>
+</div>
+<p>Each fact below is marked <span class="tag src">sourced</span>, <span class="tag est">estimate</span> (mine, from photographs or map data, with the method) or <span class="tag non">not found</span>.</p>
+</section>
+
+<section id="history">
+<h2>History</h2>
+<ul>
+<li><strong>Architect.</strong> George Gordon Hoskins of Darlington; contractor E. Atkinson. <span class="tag src">sourced</span> <a href="https://www.hidden-teesside.co.uk/2013/12/20/middlesbrough-town-hall-plaques/">Hidden Teesside, the plaques</a></li>
+<li><strong>Competition.</strong> Launched in 1882; Hoskins's entry, under the motto "Law and Order", was chosen in 1883, with Alfred Waterhouse as assessor. <span class="tag src">sourced</span> <a href="https://boxoffice.middlesbrough.gov.uk/middlesbrough-town-hall/your-visit-to-middlesbrough-town-hall/history-of-middlesbrough-town-hall">council history page</a>, <a href="https://www.archiseek.com/tag/gg-hoskins/">Archiseek</a>. Wikipedia's article on Hoskins gives 1877 for the win, which conflicts; the number of entries was not found.</li>
+<li><strong>Dates.</strong> Foundation stone 24 October 1883; the ball finial fixed on the spire 29 December 1887; opened 23 January 1889 by the Prince and Princess of Wales, the Princess setting the clock going. <span class="tag src">sourced</span> Hidden Teesside; <a href="https://en.wikipedia.org/wiki/Middlesbrough_Town_Hall">Wikipedia</a></li>
+<li><strong>Cost.</strong> £130,000. <span class="tag src">sourced</span> Wikipedia</li>
+<li><strong>Clock and bells.</strong> Clock by R. Richardson of Middlesbrough; one hour bell and four quarter bells by Taylor of Loughborough. <span class="tag src">sourced</span> Wikipedia</li>
+<li><strong>What it replaced.</strong> The Old Town Hall of 1846 in the first town's market place: Italianate, red brick, five bays, with a separate clock tower. The new hall moved the civic centre south to the newer grid by the station road. <span class="tag src">sourced</span> <a href="https://en.wikipedia.org/wiki/Old_Town_Hall,_Middlesbrough">Wikipedia, Old Town Hall</a></li>
+<li><strong>What it held.</strong> The council's offices, a police station with cells, a courtroom, a library, the water board, a fire station and a concert hall, in one envelope. <span class="tag src">sourced</span> council history page</li>
+<li><strong>What it was built to say.</strong> A town that had been a farm sixty years before spent £130,000 on one of the last large Gothic town halls in England. The "Ironopolis" and "infant Hercules" phrases belong to the town in general; no source ties them to this building. <span class="tag non">not found</span> as a statement about the hall</li>
+<li><strong>Listing.</strong> Grade II*, list entry 1136659, "Town Hall and Municipal Buildings", first listed 17 July 1968. <span class="tag src">sourced</span> <a href="https://britishlistedbuildings.co.uk/101136659-town-hall-and-municipal-buildings-central-ward">British Listed Buildings</a> (a mirror of the list entry: Historic England's own page refused the fetch)</li>
+<li><strong>Since.</strong> The courts left in 1973; a 1970s Civic Centre was joined to the east face by a bridge; closed 2016 to 2018 for a £7.7 m restoration that opened the courtroom, cells, fire station and the glass-roofed carriage driveway. <span class="tag src">sourced</span> council history page; <a href="https://en.wikipedia.org/wiki/Teesside_Crown_Court">Wikipedia, Teesside Crown Court</a></li>
+</ul>
+</section>
+
+<section id="style">
+<h2>Style and elements</h2>
+<p>The list entry calls it "French Gothic", with "Domestic Revival" elevations to the courtyard. <span class="tag src">sourced</span> The phrase "13th century style suitably adapted to modern requirements" was looked for and <span class="tag non">not found</span> in any source read. What "French" means here is visible in the photographs: steep pavilion roofs with iron cresting at the corners, a slender flèche on the ridge, plate and geometric tracery, and a stone spire with gablets.</p>
+<p>The element list is from the list entry as mirrored (paraphrased there, so not quoted) and checked against four photographs on Wikimedia Commons.</p>
+<div class="scroll"><table>
+<tr><th>Element</th><th>What it is on the real hall</th><th>What matters for a model</th></tr>
+<tr><td>Plan</td><td>Municipal offices round four sides of a courtyard; the hall block across the north side, fronting Corporation Road; the long west side on Albert Road. <span class="tag src">sourced</span></td><td>Two characters in one block: a tall single-storey hall and two-storey offices.</td></tr>
+<tr><td>Hall front</td><td>One tall storey over a basement, eight bays, between two-storey-and-attic end pavilions that project a little. <span class="tag src">sourced</span></td><td>The rhythm: pavilion, bays, pavilion.</td></tr>
+<tr><td>Hall windows</td><td>Pointed, three lights; the tall middle ones with geometric tracery: two lancets under a big foiled circle. <span class="tag src">sourced</span></td><td>The circle in the head reads at 200 m. The mullions do not.</td></tr>
+<tr><td>Buttresses</td><td>Octagonal, enriched, between the bays, with pyramidal caps standing above a balustraded parapet. <span class="tag src">sourced</span></td><td>A row of small spikes along the eaves: the skyline's teeth.</td></tr>
+<tr><td>Statues</td><td>Four, under canopies on the buttress offsets: Music, Painting, Literature, Commerce, by W. Margetson of Chelsea (the entry spells it "Margeston"). A St George and the Dragon over a side porch. <span class="tag src">sourced</span></td><td>Skelby's are its own subjects, and no saint.</td></tr>
+<tr><td>Porch</td><td>A flat-roofed two-bay porch at the middle of the hall front, stairs up either side behind arcaded balustrades, shouldered doorways in its returns. <span class="tag src">sourced</span></td><td>The twin stair is the entrance's signature.</td></tr>
+<tr><td>Centre gable</td><td>A crocketed gable over the middle two bays with a rose window, small blind oculi beside it and pinnacles. <span class="tag src">sourced</span></td><td>Reads from far off as a dark triangle with a round eye.</td></tr>
+<tr><td>Hall roof</td><td>Steep, with gabled dormers, half-hipped louvred vents, and an octagonal iron ridge lantern with a spirelet. <span class="tag src">sourced</span> In the photographs the lantern is pale, nearly white, against the slate. <span class="tag est">estimate</span></td><td>The pale flèche is the second vertical after the tower.</td></tr>
+<tr><td>Pavilions</td><td>Octagonal clasping buttresses with pinnacles; three joined sashes under pointed arches on each floor; a gabled attic dormer; French pavilion roofs with ornamental iron cresting. <span class="tag src">sourced</span></td><td>Truncated pyramids of slate with a spiky iron crown.</td></tr>
+<tr><td>Clock tower</td><td>Three stages, buttressed as the front; louvred belfry windows; clock faces with enriched spandrels; an arcaded parapet; a stone spire with pinnacles, gablets and bands, to a ball finial. It rises from the roof of the Albert Road return, close to the corner with Corporation Road. <span class="tag src">sourced</span> (the side from the photographs)</td><td>Square shaft, tall paired lancets, four white dials, four corner pinnacles, a short stone spire. Off-centre.</td></tr>
+<tr><td>Side entrances</td><td>Gabled porches up nine steps on the returns, a rose window over each; gabled gateways with two-leaf iron gates into the courtyard. <span class="tag src">sourced</span></td><td>The carriage arch: a pointed arch with iron gates, shut.</td></tr>
+<tr><td>Office ranges</td><td>Two storeys, pavilions at all four corners, a canted traceried oriel in the middle of the south face. <span class="tag src">sourced</span></td><td>Quieter: arcaded sashes, a string course, dormers.</td></tr>
+<tr><td>Courtyard</td><td>Mullion-and-transom windows, plainer. <span class="tag src">sourced</span></td><td>Plain walling is enough.</td></tr>
+<tr><td>Inside</td><td>A hall of 1,190 seats under a double hammerbeam roof with carved dragons; a crypt below for 600. <span class="tag src">sourced</span></td><td>Not modelled.</td></tr>
+</table></div>
+</section>
+
+<section id="colour">
+<h2>Materials and colour</h2>
+<ul>
+<li><strong>Stone.</strong> Sandstone ashlar. <span class="tag src">sourced</span> The quarry was <span class="tag non">not found</span>.</li>
+<li><strong>Roofs.</strong> Lakeland slate (the green-grey Westmorland kind), with iron cresting and an iron ridge lantern. <span class="tag src">sourced</span> list entry mirror</li>
+<li><strong>How dark it is.</strong> Very. In a 2005 photograph the whole building is brown-black, darkest on the tower and under every cornice; in 2018 and 2019 photographs after the restoration it is still dark brown with black crusts, pale only where rain washes it and on sunlit faces. <span class="tag est">estimate</span> from the photographs linked under <a href="#sources">Sources</a>. No record of a full stone clean was found.</li>
+<li><strong>The 1990s.</strong> No dated 1990s photograph could be opened (a 1991 press photograph exists; its page is gone). Since it was soot-dark in 2005, it was at least as dark in the 1990s. <span class="tag est">estimate</span></li>
+<li><strong>Street clutter in the photographs.</strong> Traffic signals on the corner, blue-painted lamp columns (2005), council notice boards in the ground-floor window bays, a bus shelter on the hall front, bollards, flags on short poles off the pavilion roofs, and aerials on the tower. <span class="tag est">estimate</span> (observed 2005 to 2019, taken back to the 1990s)</li>
+</ul>
+<div class="scroll"><table>
+<tr><th>Surface</th><th>Colour</th><th>Note</th></tr>
+<tr><td>Stone, general</td><td><span class="sw" style="background:#4a4038"></span><code>#4a4038</code></td><td>the sooted brown that most of the walling is</td></tr>
+<tr><td>Stone, crusted</td><td><span class="sw" style="background:#2b2623"></span><code>#2b2623</code></td><td>under cornices and sills, in tracery, the tower above the roofs, the sheltered side of every buttress</td></tr>
+<tr><td>Stone, rain-washed</td><td><span class="sw" style="background:#7a6a55"></span><code>#7a6a55</code></td><td>tops of string courses, the weather side of the tower's corners, plinth splash zone</td></tr>
+<tr><td>Stone, sunlit clean</td><td><span class="sw" style="background:#a08a66"></span><code>#a08a66</code></td><td>the palest it gets: new repairs, a replaced finial. Use sparingly</td></tr>
+<tr><td>Slate</td><td><span class="sw" style="background:#5c6660"></span><code>#5c6660</code></td><td>green-grey, in diminishing courses; lichen and moss on north slopes</td></tr>
+<tr><td>Lead and flashings</td><td><span class="sw" style="background:#7d8286"></span><code>#7d8286</code></td><td>ridges, valleys, dormer cheeks</td></tr>
+<tr><td>Ironwork</td><td><span class="sw" style="background:#1f2420"></span><code>#1f2420</code></td><td>cresting, gates, railings: black-green paint, rust <span class="sw" style="background:#6a3a22"></span><code>#6a3a22</code> at the joints</td></tr>
+<tr><td>Clock dials</td><td><span class="sw" style="background:#e9e4d2"></span><code>#e9e4d2</code></td><td>opal white, black numerals and hands</td></tr>
+<tr><td>Flèche</td><td><span class="sw" style="background:#d8d2bd"></span><code>#d8d2bd</code></td><td>pale painted lantern under a slate spirelet</td></tr>
+<tr><td>Window frames</td><td><span class="sw" style="background:#d9d4c4"></span><code>#d9d4c4</code></td><td>off-white sashes; glass dark <span class="sw" style="background:#1c2226"></span><code>#1c2226</code></td></tr>
+<tr><td>Doors</td><td><span class="sw" style="background:#3b2a1e"></span><code>#3b2a1e</code></td><td>dark oak, iron strap hinges</td></tr>
+<tr><td>Pigeon streaks</td><td><span class="sw" style="background:#cfcabb"></span><code>#cfcabb</code></td><td>below ledges and statue canopies</td></tr>
+</table></div>
+</section>
+
+<section id="dims">
+<h2>Dimensions</h2>
+<p>Only the tower's height is published. The plan sizes are measured here from the building's outline in OpenStreetMap; the heights are scaled off photographs against the 170 ft tower and are good to about a tenth.</p>
+<div class="scroll"><table>
+<tr><th>What</th><th class="n">Real hall</th><th>How known</th><th class="n">Skelby's hall</th></tr>
+<tr><td>Tower, ground to finial</td><td class="n">170 ft, 51.8 m</td><td><span class="tag src">sourced</span> one Geograph caption, repeated by Co-Curate</td><td class="n">44.5 m</td></tr>
+<tr><td>Whole block</td><td class="n">55.5 x 95 m</td><td><span class="tag est">estimate</span> OSM outline, relation 12439081</td><td class="n">54 x 48 m</td></tr>
+<tr><td>Courtyard</td><td class="n">28 x 29 m</td><td><span class="tag est">estimate</span> OSM inner ring</td><td class="n">22 x 18 m</td></tr>
+<tr><td>Office range depth</td><td class="n">about 14 m</td><td><span class="tag est">estimate</span> OSM</td><td class="n">11.5 to 12 m</td></tr>
+<tr><td>Hall block, front by depth</td><td class="n">55.5 x about 50 m</td><td><span class="tag est">estimate</span> OSM: what lies north of the courtyard</td><td class="n">45.5 x 16 m</td></tr>
+<tr><td>Hall bay</td><td class="n">about 4.8 m</td><td><span class="tag est">estimate</span> eight bays in 38.5 m between 8.5 m pavilions</td><td class="n">5 m, six bays</td></tr>
+<tr><td>Hall eaves / ridge</td><td class="n">about 15 / 26 m</td><td><span class="tag est">estimate</span> photographs</td><td class="n">13 / 22.6 m</td></tr>
+<tr><td>Pavilion cornice / roof top</td><td class="n">about 16 / 24 m</td><td><span class="tag est">estimate</span> photographs</td><td class="n">14 / 21.5 m</td></tr>
+<tr><td>Tower shaft</td><td class="n">about 8.5 m square</td><td><span class="tag est">estimate</span> photographs</td><td class="n">8.5 m square</td></tr>
+<tr><td>Clock dial, diameter / centre</td><td class="n">about 2.7 m / 38 m up</td><td><span class="tag est">estimate</span> photographs</td><td class="n">2.4 m / 32.6 m</td></tr>
+<tr><td>Spire springing</td><td class="n">about 41 m</td><td><span class="tag est">estimate</span> photographs</td><td class="n">35 m</td></tr>
+<tr><td>Office storey</td><td class="n">about 5 m floor to floor</td><td><span class="tag est">estimate</span> photographs</td><td class="n">4.6 m</td></tr>
+<tr><td>Hall interior</td><td class="n">1,190 seats</td><td><span class="tag src">sourced</span> Wikipedia; its length and width <span class="tag non">not found</span></td><td class="n">none</td></tr>
+</table></div>
+</section>
+
+<section id="setting">
+<h2>Setting</h2>
+<ul>
+<li>The block is an island in the grid of the Victorian new town: Corporation Road, the east-west shopping street, on the north; Albert Road, the street from the railway station, on the west. <span class="tag src">sourced</span> Co-Curate, list entry. Dunning Street and Russell Street are the other two sides. <span class="tag est">estimate</span> from the OSM address and an image title</li>
+<li>The tower stands by the corner of the two main streets, so it is seen along both and ends neither squarely. Walking up Albert Road from the station it stands to one side of the street ahead, over the roofs. <span class="tag est">estimate</span> from the photographs</li>
+<li>The open space is to the south and east: Victoria Square and its gardens in the 1990s, Centre Square since 2006. Round it gathered the Carnegie library (1912), the law courts (1973), the Civic Centre (1973), the combined court (1991) and in 1993 the Bottle of Notes. <span class="tag src">sourced</span> <a href="https://co-curate.ncl.ac.uk/centre-square-middlesbrough">Co-Curate, Centre Square</a>; Wikipedia</li>
+<li>A 1970s office tower stands just up Albert Road, taller than the clock tower and visible in every long view of it. <span class="tag est">estimate</span> from a Commons photograph</li>
+</ul>
+<p><strong>The type.</strong> A northern industrial town's Victorian hall takes a whole block where the shopping street meets the street from the station. Its tower is the tallest thing in the centre that is not a chimney. It keeps a garden or square on one side, which later collects the library, the courts and the memorials. It is blackened by the industry that paid for it. <span class="tag est">estimate</span> (a reading of the three comparables below)</p>
+</section>
+
+<section id="peers">
+<h2>Comparable halls</h2>
+<div class="scroll"><table>
+<tr><th>Hall</th><th>Architect, dates</th><th class="n">Tower</th><th>Typical of the type</th><th>Not like Middlesbrough</th></tr>
+<tr><td><a href="https://en.wikipedia.org/wiki/Manchester_Town_Hall">Manchester</a></td><td>Waterhouse, 1868 to 1877</td><td class="n">85 m</td><td>Gothic block round courts, clock tower, dark stone</td><td>tower in the middle of the main front; English 13th-century detail</td></tr>
+<tr><td><a href="https://en.wikipedia.org/wiki/Rochdale_Town_Hall">Rochdale</a></td><td>Crossland, 1866 to 1871; tower by Waterhouse, 1887</td><td class="n">58 m</td><td>great hall under a hammerbeam roof, tower at one end, the nearest in size</td><td>stands free by a river, not in a street grid</td></tr>
+<tr><td><a href="https://en.wikipedia.org/wiki/Bradford_City_Hall">Bradford</a></td><td>Lockwood and Mawson, 1870 to 1873</td><td class="n">61 m</td><td>statues along the front, tower over the town</td><td>Venetian campanile; a row of monarchs, not allegories</td></tr>
+</table></div>
+<p><strong>Particular to Middlesbrough:</strong> it is late; its roofs are French, with pavilion tops and iron cresting; its tower is short and to one side; the hall is shown as a block of its own in front of the offices; and its figures are the arts and commerce.</p>
+</section>
+
+<section id="skelby">
+<h2>Skelby's hall</h2>
+<p>Inspired by, not copied: Skelby is smaller than Middlesbrough and its hall is its own.</p>
+<figure>
+<svg viewBox="0 0 624 416" role="img" aria-label="Front elevation sketch of the proposed Skelby town hall with its named elements and heights" class="dia d-elev">
+<style>.d-elev .st{fill:var(--stone);stroke:var(--ink);stroke-width:1}.d-elev .rf{fill:var(--slate);stroke:var(--ink);stroke-width:1}.d-elev .gl{fill:var(--glass)}.d-elev .ln{stroke:var(--soft);stroke-width:.8;fill:none}.d-elev .dm{stroke:var(--link);stroke-width:.8;fill:none}.d-elev .t{font:11px var(--text);fill:var(--ink)}.d-elev .ts{font:10px var(--text);fill:var(--soft)}.d-elev .td{font:10px var(--mono);fill:var(--link)}</style>
+<line x1="0" y1="376.0" x2="624.0" y2="376.0" class="ln"/>
+<polygon points="184.0,272.0 424.0,272.0 424.0,195.2 184.0,195.2" class="rf"/>
+<rect x="184.0" y="272.0" width="240.0" height="104.0" class="st"/>
+<polygon points="299.2,195.2 308.8,195.2 308.8,174.4 299.2,174.4" class="st"/>
+<polygon points="296.8,174.4 311.2,174.4 304.0,140.0" class="rf"/>
+<polygon points="264.0,272.0 344.0,272.0 304.0,204.0" class="st"/>
+<circle cx="304.0" cy="251.2" r="12.0" class="gl"/>
+<path d="M192.8,347.2 V304.3 Q192.8,288.6 204.0,286.4 Q215.2,288.6 215.2,304.3 V347.2 Z" class="gl"/>
+<circle cx="204.0" cy="300.8" r="6.4" fill="none" stroke="var(--stone)" stroke-width="1.5"/>
+<line x1="204.0" y1="347.2" x2="204.0" y2="307.2" stroke="var(--stone)" stroke-width="1.5"/>
+<path d="M232.8,347.2 V304.3 Q232.8,288.6 244.0,286.4 Q255.2,288.6 255.2,304.3 V347.2 Z" class="gl"/>
+<circle cx="244.0" cy="300.8" r="6.4" fill="none" stroke="var(--stone)" stroke-width="1.5"/>
+<line x1="244.0" y1="347.2" x2="244.0" y2="307.2" stroke="var(--stone)" stroke-width="1.5"/>
+<path d="M272.8,347.2 V304.3 Q272.8,288.6 284.0,286.4 Q295.2,288.6 295.2,304.3 V347.2 Z" class="gl"/>
+<circle cx="284.0" cy="300.8" r="6.4" fill="none" stroke="var(--stone)" stroke-width="1.5"/>
+<line x1="284.0" y1="347.2" x2="284.0" y2="307.2" stroke="var(--stone)" stroke-width="1.5"/>
+<path d="M312.8,347.2 V304.3 Q312.8,288.6 324.0,286.4 Q335.2,288.6 335.2,304.3 V347.2 Z" class="gl"/>
+<circle cx="324.0" cy="300.8" r="6.4" fill="none" stroke="var(--stone)" stroke-width="1.5"/>
+<line x1="324.0" y1="347.2" x2="324.0" y2="307.2" stroke="var(--stone)" stroke-width="1.5"/>
+<path d="M352.8,347.2 V304.3 Q352.8,288.6 364.0,286.4 Q375.2,288.6 375.2,304.3 V347.2 Z" class="gl"/>
+<circle cx="364.0" cy="300.8" r="6.4" fill="none" stroke="var(--stone)" stroke-width="1.5"/>
+<line x1="364.0" y1="347.2" x2="364.0" y2="307.2" stroke="var(--stone)" stroke-width="1.5"/>
+<path d="M392.8,347.2 V304.3 Q392.8,288.6 404.0,286.4 Q415.2,288.6 415.2,304.3 V347.2 Z" class="gl"/>
+<circle cx="404.0" cy="300.8" r="6.4" fill="none" stroke="var(--stone)" stroke-width="1.5"/>
+<line x1="404.0" y1="347.2" x2="404.0" y2="307.2" stroke="var(--stone)" stroke-width="1.5"/>
+<rect x="180.4" y="262.4" width="7.2" height="113.6" class="st"/>
+<polygon points="179.6,262.4 188.4,262.4 184.0,248.0" class="rf"/>
+<rect x="220.4" y="262.4" width="7.2" height="113.6" class="st"/>
+<polygon points="219.6,262.4 228.4,262.4 224.0,248.0" class="rf"/>
+<rect x="260.4" y="262.4" width="7.2" height="113.6" class="st"/>
+<polygon points="259.6,262.4 268.4,262.4 264.0,248.0" class="rf"/>
+<rect x="300.4" y="262.4" width="7.2" height="113.6" class="st"/>
+<polygon points="299.6,262.4 308.4,262.4 304.0,248.0" class="rf"/>
+<rect x="340.4" y="262.4" width="7.2" height="113.6" class="st"/>
+<polygon points="339.6,262.4 348.4,262.4 344.0,248.0" class="rf"/>
+<rect x="380.4" y="262.4" width="7.2" height="113.6" class="st"/>
+<polygon points="379.6,262.4 388.4,262.4 384.0,248.0" class="rf"/>
+<rect x="420.4" y="262.4" width="7.2" height="113.6" class="st"/>
+<polygon points="419.6,262.4 428.4,262.4 424.0,248.0" class="rf"/>
+<rect x="268.0" y="339.2" width="64.0" height="36.8" class="st"/>
+<path d="M280.0,376.0 V359.0 Q280.0,350.1 286.4,348.8 Q292.8,350.1 292.8,359.0 V376.0 Z" class="gl"/>
+<path d="M307.2,376.0 V359.0 Q307.2,350.1 313.6,348.8 Q320.0,350.1 320.0,359.0 V376.0 Z" class="gl"/>
+<polygon points="232.0,376.0 268.0,376.0 268.0,352.0" class="st"/>
+<polygon points="332.0,376.0 368.0,376.0 332.0,352.0" class="st"/>
+<rect x="120.0" y="264.0" width="64.0" height="112.0" class="st"/>
+<polygon points="122.4,264.0 181.6,264.0 171.2,204.0 132.8,204.0" class="rf"/>
+<line x1="132.8" y1="199.2" x2="171.2" y2="199.2" stroke="var(--ink)" stroke-width="1" stroke-dasharray="2 2"/>
+<path d="M130.8,358.4 V337.9 Q130.8,330.6 136.0,329.6 Q141.2,330.6 141.2,337.9 V358.4 Z" class="gl"/>
+<path d="M146.8,358.4 V337.9 Q146.8,330.6 152.0,329.6 Q157.2,330.6 157.2,337.9 V358.4 Z" class="gl"/>
+<path d="M162.8,358.4 V337.9 Q162.8,330.6 168.0,329.6 Q173.2,330.6 173.2,337.9 V358.4 Z" class="gl"/>
+<path d="M130.8,312.0 V291.5 Q130.8,284.2 136.0,283.2 Q141.2,284.2 141.2,291.5 V312.0 Z" class="gl"/>
+<path d="M146.8,312.0 V291.5 Q146.8,284.2 152.0,283.2 Q157.2,284.2 157.2,291.5 V312.0 Z" class="gl"/>
+<path d="M162.8,312.0 V291.5 Q162.8,284.2 168.0,283.2 Q173.2,284.2 173.2,291.5 V312.0 Z" class="gl"/>
+<polygon points="142.4,264.0 161.6,264.0 152.0,235.2" class="st"/>
+<path d="M148.8,261.6 V252.3 Q148.8,247.8 152.0,247.2 Q155.2,247.8 155.2,252.3 V261.6 Z" class="gl"/>
+<rect x="424.0" y="264.0" width="60.0" height="112.0" class="st"/>
+<polygon points="426.4,264.0 481.6,264.0 471.2,204.0 436.8,204.0" class="rf"/>
+<line x1="436.8" y1="199.2" x2="471.2" y2="199.2" stroke="var(--ink)" stroke-width="1" stroke-dasharray="2 2"/>
+<path d="M432.8,358.4 V337.9 Q432.8,330.6 438.0,329.6 Q443.2,330.6 443.2,337.9 V358.4 Z" class="gl"/>
+<path d="M448.8,358.4 V337.9 Q448.8,330.6 454.0,329.6 Q459.2,330.6 459.2,337.9 V358.4 Z" class="gl"/>
+<path d="M464.8,358.4 V337.9 Q464.8,330.6 470.0,329.6 Q475.2,330.6 475.2,337.9 V358.4 Z" class="gl"/>
+<path d="M432.8,312.0 V291.5 Q432.8,284.2 438.0,283.2 Q443.2,284.2 443.2,291.5 V312.0 Z" class="gl"/>
+<path d="M448.8,312.0 V291.5 Q448.8,284.2 454.0,283.2 Q459.2,284.2 459.2,291.5 V312.0 Z" class="gl"/>
+<path d="M464.8,312.0 V291.5 Q464.8,284.2 470.0,283.2 Q475.2,284.2 475.2,291.5 V312.0 Z" class="gl"/>
+<polygon points="444.4,264.0 463.6,264.0 454.0,235.2" class="st"/>
+<path d="M450.8,261.6 V252.3 Q450.8,247.8 454.0,247.2 Q457.2,247.8 457.2,252.3 V261.6 Z" class="gl"/>
+<rect x="484.0" y="96.0" width="68.0" height="280.0" class="st"/>
+<path d="M498.0,196.0 V156.3 Q498.0,149.0 503.2,148.0 Q508.4,149.0 508.4,156.3 V196.0 Z" class="gl"/>
+<path d="M527.6,196.0 V156.3 Q527.6,149.0 532.8,148.0 Q538.0,149.0 538.0,156.3 V196.0 Z" class="gl"/>
+<path d="M509.2,376.0 V354.9 Q509.2,342.6 518.0,340.8 Q526.8,342.6 526.8,354.9 V376.0 Z" class="gl"/>
+<rect x="482.4" y="132.8" width="71.2" height="9.6" class="st"/>
+<circle cx="518.0" cy="115.2" r="9.6" fill="var(--dial)" stroke="var(--ink)"/>
+<path d="M518.0,115.2 V108.0 M518.0,115.2 H523.2" stroke="var(--ink)" stroke-width="1.2"/>
+<rect x="482.4" y="78.4" width="9.6" height="17.6" class="st"/>
+<polygon points="481.6,78.4 492.8,78.4 487.2,59.2" class="rf"/>
+<rect x="544.0" y="78.4" width="9.6" height="17.6" class="st"/>
+<polygon points="543.2,78.4 554.4,78.4 548.8,59.2" class="rf"/>
+<polygon points="491.2,96.0 544.8,96.0 518.0,27.2" class="st"/>
+<circle cx="518.0" cy="23.2" r="3" fill="var(--ink)"/>
+<polygon points="511.2,86.4 524.8,86.4 518.0,67.2" class="rf"/>
+<line x1="304.0" y1="140.0" x2="248.0" y2="96.0" class="ln"/>
+<text x="245.0" y="99.5" class="t" text-anchor="end">iron and timber flèche on the ridge</text>
+<line x1="304.0" y1="212.0" x2="248.0" y2="120.0" class="ln"/>
+<text x="245.0" y="123.5" class="t" text-anchor="end">crocketed centre gable, wheel window</text>
+<line x1="224.0" y1="224.0" x2="248.0" y2="144.0" class="ln"/>
+<text x="245.0" y="147.5" class="t" text-anchor="end">steep slate roof, about 52 degrees</text>
+<line x1="152.0" y1="197.6" x2="248.0" y2="168.0" class="ln"/>
+<text x="245.0" y="171.5" class="t" text-anchor="end">French pavilion roof, iron cresting</text>
+<text x="120.0" y="388.8" class="ts">pavilion</text><text x="224.0" y="388.8" class="ts">hall: six 5 m bays, porch to bays 3 and 4</text><text x="425.6" y="388.8" class="ts">pavilion</text><text x="499.2" y="388.8" class="ts">tower</text>
+<line x1="518.0" y1="27.2" x2="456.0" y2="12.8" class="ln"/>
+<text x="453.0" y="16.3" class="t" text-anchor="end">stone spire, gablets, ball finial</text>
+<line x1="487.2" y1="68.0" x2="456.0" y2="43.2" class="ln"/>
+<text x="453.0" y="46.7" class="t" text-anchor="end">corner pinnacles</text>
+<line x1="508.8" y1="115.2" x2="456.0" y2="73.6" class="ln"/>
+<text x="453.0" y="77.1" class="t" text-anchor="end">four dials, 2.4 m</text>
+<line x1="503.2" y1="168.0" x2="456.0" y2="104.0" class="ln"/>
+<text x="453.0" y="107.5" class="t" text-anchor="end">louvred belfry lancets</text>
+<line x1="556.8" y1="376.0" x2="569.6" y2="376.0" class="dm"/><text x="572.0" y="379.5" class="td">0</text>
+<line x1="556.8" y1="272.0" x2="569.6" y2="272.0" class="dm"/><text x="572.0" y="275.5" class="td">13</text>
+<line x1="556.8" y1="195.2" x2="569.6" y2="195.2" class="dm"/><text x="572.0" y="198.7" class="td">22.6</text>
+<line x1="556.8" y1="132.8" x2="569.6" y2="132.8" class="dm"/><text x="572.0" y="136.3" class="td">30</text>
+<line x1="556.8" y1="96.0" x2="569.6" y2="96.0" class="dm"/><text x="572.0" y="99.5" class="td">35</text>
+<line x1="556.8" y1="20.0" x2="569.6" y2="20.0" class="dm"/><text x="572.0" y="23.5" class="td">44.5 m</text>
+<line x1="120.0" y1="403.2" x2="552.0" y2="403.2" class="dm"/><text x="336.0" y="415.2" class="td" text-anchor="middle">54 m overall (45.5 m of front range, tower 8.5 m square)</text>
+</svg>
+<figcaption>The south front as proposed, to scale. Heights in metres above the forecourt. The tower stands 3.5 m forward of the front on the downhill corner.</figcaption>
+</figure>
+<div class="scroll"><table>
+<tr><th>Kept from the real hall</th><th>Changed, so that it is Skelby's</th></tr>
+<tr><td>French Gothic: pointed traceried windows, capped buttresses, steep green slate, pavilion roofs with iron cresting, a pale flèche</td><td>Six hall bays, not eight; one centre gable with a plain eight-spoke wheel window, not the real rose's pattern</td></tr>
+<tr><td>A square clock tower to one side, with paired belfry lancets, four dials, corner pinnacles and a stone spire</td><td>On the front corner and standing forward, not over a side roof; 44.5 m, not 51.8 m; one band of gablets on the spire, not two</td></tr>
+<tr><td>A porch with twin stairs on the hall front</td><td>Four arches wide and plainer; no shouldered doorways</td></tr>
+<tr><td>Four figures under canopies</td><td>Other subjects (the author's choice: see the open questions); no St George</td></tr>
+<tr><td>Offices round a court behind, a gated carriage arch</td><td>A U of three ranges, not a quadrangle with four corner pavilions; no oriel</td></tr>
+<tr><td>Soot-dark sandstone</td><td>The town's own stone texture, darkened</td></tr>
+<tr><td></td><td>No name, arms, motto, date stone or inscription from the real building; shields are blank. No 1970s bridge or annexe</td></tr>
+</table></div>
+<p>The full list of masses, parts, counts and sizes is <code>docs/townhall/MODEL_BRIEF.md</code>.</p>
+</section>
+
+<section id="sites">
+<h2>The sites</h2>
+<p>Skelby is strung along one road. Moor Road comes in from the west, becomes the High Street at the Beck Lane signals (22.4 m up), falls east through the centre to the Bank Top signals (8.8 m) and goes down Staithe Bank to the Coast Road roundabout at the sea. The market, post office and church lie north of the High Street inside the loop of Church Street; the bus station, a pub and a supermarket lie south of it. The moor is to the north-west: Howe Top at 82 m, the mast at 99 m.</p>
+<figure>
+<svg viewBox="0 0 823 479" role="img" aria-label="Skelby from the moor to the sea with the three candidate sites and the sight lines to each" class="dia d-town">
+<style>.d-town .sea{fill:var(--sea)}.d-town .rd{fill:none;stroke:var(--road);stroke-linecap:round;stroke-linejoin:round}.d-town .rm{stroke:var(--mainroad)}.d-town .bk{fill:none;stroke:var(--sea);stroke-width:2}.d-town .sl{stroke:var(--miss);stroke-width:1.4;stroke-dasharray:5 3;fill:none}.d-town .sl2{stroke:var(--part);stroke-width:1.2;stroke-dasharray:3 3;fill:none}.d-town .t{font:11px var(--text);fill:var(--ink)}.d-town .ts{font:10px var(--text);fill:var(--soft)}.d-town .site{stroke:var(--ink);stroke-width:1.2}.d-town .h{font:9.5px var(--mono);fill:var(--soft)}</style>
+<rect x="807" y="0" width="16" height="479" class="sea"/>
+<polyline class="bk" points="25.2,176.4 29.0,175.4 33.9,174.1 39.7,172.4 46.3,170.6 53.3,168.7 60.6,166.8 67.9,165.0 75.1,163.5 82.0,162.4 88.2,161.7 94.0,161.5 99.6,161.6 105.1,162.0 110.4,162.6 115.8,163.4 121.1,164.3 126.4,165.3 131.7,166.3 137.2,167.2 142.8,168.0 148.5,168.9 154.4,170.0 160.3,171.2 166.2,172.5 172.2,173.8 178.2,174.9 184.1,175.8 190.0,176.4 195.9,176.7 201.6,176.4 207.3,175.5 212.9,173.8 218.6,171.6 224.1,169.1 229.7,166.4 235.2,163.8 240.6,161.4 245.9,159.4 251.1,158.1 256.2,157.5 261.2,157.8 266.1,159.0 270.9,160.7 275.6,162.9 280.3,165.2 284.9,167.7 289.4,170.0 293.8,172.0 298.1,173.5 302.4,174.3 306.5,174.5 310.5,174.3 314.3,173.7 318.1,172.9 321.8,171.8 325.5,170.6 329.2,169.4 333.0,168.1 336.9,166.9 341.0,165.9 345.3,164.8 349.6,163.5 354.0,162.0 358.5,160.4 363.0,158.9 367.6,157.6 372.2,156.5 376.9,155.7 381.6,155.3 386.4,155.4 391.2,156.3 396.2,157.8 401.1,160.0 406.2,162.5 411.3,165.1 416.4,167.7 421.5,170.2 426.6,172.2 431.7,173.6 436.8,174.3 441.8,174.0 446.9,173.0 451.9,171.4 457.0,169.3 462.0,167.1 467.0,164.8 472.1,162.8 477.1,161.1 482.2,159.9 487.2,159.6 492.2,160.2 497.3,161.5 502.3,163.4 507.4,165.8 512.4,168.3 517.4,170.7 522.5,173.0 527.5,174.8 532.6,176.0 537.6,176.4 542.6,175.8 547.7,174.3 552.7,172.2 557.8,169.7 562.8,166.9 567.8,164.2 572.9,161.7 577.9,159.6 583.0,158.1 588.0,157.5 593.1,157.9 598.2,159.0 603.4,160.8 608.6,163.1 613.7,165.5 618.8,168.0 623.9,170.3 628.9,172.3 633.7,173.7 638.4,174.3 643.0,174.2 647.4,173.4 651.7,172.2 656.0,170.6 660.1,168.8 664.2,166.9 668.3,165.2 672.3,163.6 676.4,162.4 680.4,161.7 684.5,161.5 688.8,161.6 693.2,161.9 697.6,162.4 701.9,163.1 706.0,163.8 709.8,164.5 713.4,165.1 716.4,165.6 719.0,165.9 721.1,166.0 722.7,166.0 723.8,165.9 724.7,165.7 725.2,165.5 725.6,165.3 725.9,165.1 726.1,164.9 726.3,164.7 726.6,164.6"/>
+<polyline class="rd rm" stroke-width="4.5" points="42.0,325.5 45.0,325.7 48.9,326.0 53.4,326.4 58.5,326.8 64.0,327.2 69.8,327.6 75.7,328.0 81.5,328.3 87.1,328.4 92.4,328.4 97.3,328.3 101.8,328.0 106.2,327.7 110.5,327.2 115.0,326.7 119.6,326.2 124.6,325.7 130.0,325.1 136.1,324.7 142.8,324.2 150.3,323.9 158.6,323.5 167.4,323.1 176.7,322.8 186.4,322.4 196.2,322.1 206.2,321.7 216.0,321.4 225.8,321.1 235.2,320.9 244.9,320.6 255.2,320.4 265.8,320.2 276.6,320.0 287.2,319.8 297.3,319.7 306.7,319.5 315.0,319.4 322.1,319.3 327.6,319.2"/>
+<polyline class="rd rm" stroke-width="4.5" points="327.6,319.2 330.6,319.4 334.5,319.7 339.0,320.1 344.1,320.5 349.6,321.0 355.4,321.4 361.3,321.8 367.1,322.2 372.7,322.4 378.0,322.6 383.0,322.6 388.1,322.6 393.1,322.5 398.2,322.4 403.2,322.2 408.2,322.0 413.3,321.7 418.3,321.5 423.4,321.2 428.4,320.9 433.4,320.5 438.5,320.1 443.5,319.6 448.6,319.1 453.6,318.5 458.6,318.0 463.7,317.5 468.7,317.1 473.8,316.8 478.8,316.7 483.9,316.7 489.1,316.7 494.4,316.9 499.8,317.2 505.0,317.5 510.2,317.8 515.3,318.2 520.2,318.5 524.8,318.9 529.2,319.2 533.4,319.5 537.5,319.9 541.6,320.3 545.5,320.6 549.1,321.0 552.6,321.4 555.7,321.8 558.5,322.1 560.9,322.4 562.8,322.6"/>
+<polyline class="rd rm" stroke-width="4.5" points="562.8,322.6 565.0,322.2 567.9,321.6 571.2,321.0 575.0,320.2 579.1,319.5 583.4,318.7 587.8,318.0 592.2,317.4 596.5,317.0 600.6,316.7 604.6,316.6 608.8,316.6 613.0,316.7 617.3,317.0 621.6,317.3 625.9,317.6 630.2,318.0 634.4,318.4 638.6,318.8 642.6,319.2 646.6,319.6 650.5,320.2 654.4,320.8 658.2,321.4 662.0,322.1 665.8,322.7 669.5,323.3 673.2,323.7 676.8,324.1 680.4,324.2 684.0,324.2 687.6,324.1 691.1,323.8 694.6,323.4 698.1,323.0 701.5,322.5 704.8,322.0 708.0,321.6 711.1,321.2 714.0,320.9 716.8,320.6 719.7,320.4 722.4,320.2 725.1,320.0 727.6,319.8 730.0,319.7 732.2,319.5 734.1,319.4 735.8,319.3 737.1,319.2"/>
+<polyline class="rd rm" stroke-width="4.5" points="321.3,745.5 321.7,741.7 322.2,736.8 322.8,731.1 323.4,724.7 324.1,717.7 324.9,710.3 325.6,702.8 326.3,695.1 327.0,687.6 327.6,680.4 328.2,673.3 328.8,666.0 329.5,658.5 330.2,650.9 330.8,643.3 331.4,635.5 331.9,627.8 332.3,620.1 332.5,612.4 332.6,604.8 332.6,597.2 332.3,589.7 331.9,582.1 331.5,574.6 330.9,567.0 330.3,559.4 329.6,551.9 328.9,544.3 328.3,536.8 327.6,529.2 326.9,521.6 326.1,514.1 325.2,506.5 324.2,499.0 323.3,491.4 322.4,483.8 321.6,476.3 320.9,468.7 320.4,461.2 320.0,453.6 319.9,446.0 320.0,438.2 320.2,430.4 320.6,422.6 321.0,414.8 321.5,407.0 322.0,399.4 322.5,392.0 323.0,384.9 323.4,378.0 323.8,371.2 324.3,364.2 324.7,357.3 325.2,350.4 325.7,343.9 326.2,337.7 326.6,332.0 327.0,326.9 327.3,322.6 327.6,319.2"/>
+<polyline class="rd rm" stroke-width="4.5" points="340.2,321.7 340.2,318.0 340.3,313.3 340.4,307.6 340.5,301.3 340.6,294.5 340.7,287.4 340.8,280.2 340.9,273.2 341.0,266.5 341.0,260.4 341.1,254.6 341.2,248.8 341.3,243.1 341.5,237.4 341.6,231.8 341.7,226.3 341.8,220.9 341.8,215.7 341.9,210.6 341.9,205.8 341.9,201.2 341.9,196.9 341.9,192.7 341.8,188.8 341.8,184.9 341.7,181.2 341.6,177.4 341.4,173.6 341.3,169.8 341.0,165.9 340.8,161.9 340.5,157.9 340.2,153.9 339.8,149.8 339.5,145.8 339.0,141.8 338.6,137.8 338.1,133.8 337.5,129.9 336.8,126.0 336.1,122.1 335.3,118.3 334.4,114.5 333.5,110.7 332.5,107.0 331.5,103.2 330.5,99.5 329.5,95.7 328.5,92.0 327.6,88.2 326.7,84.5 325.9,80.9 325.2,77.4 324.4,73.9 323.6,70.3 322.8,66.7 322.0,63.0 321.1,59.0 320.2,54.9 319.2,50.4 318.1,45.4 316.7,39.7 315.3,33.5 313.9,27.1 312.4,20.7 310.9,14.5 309.6,8.7 308.4,3.5 307.4,-0.9 306.6,-4.2"/>
+<polyline class="rd rm" stroke-width="4.5" points="428.4,320.9 428.7,324.3 429.1,328.6 429.5,333.8 430.0,339.5 430.5,345.8 431.1,352.3 431.6,358.9 432.2,365.6 432.8,372.0 433.4,378.0 434.1,383.8 434.7,389.7 435.4,395.6 436.1,401.6 436.8,407.6 437.5,413.5 438.2,419.4 438.9,425.3 439.5,431.1 440.2,436.8 440.7,442.4 441.2,447.7 441.6,453.0 442.0,458.1 442.4,463.3 442.9,468.6 443.3,473.9 443.9,479.5 444.5,485.3 445.2,491.4 446.1,498.2 447.1,505.7 448.3,513.8 449.5,522.2 450.8,530.5 452.0,538.6 453.1,546.1 454.2,552.8 455.1,558.5 455.7,562.8"/>
+<polyline class="rd rm" stroke-width="4.5" points="714.8,29.4 715.0,34.5 715.1,41.3 715.3,49.4 715.5,58.5 715.8,68.1 716.0,78.0 716.2,87.9 716.5,97.3 716.7,105.9 716.9,113.4 717.1,119.9 717.3,125.8 717.5,131.3 717.7,136.5 717.9,141.4 718.0,146.1 718.3,150.8 718.5,155.6 718.7,160.6 719.0,165.9 719.4,171.4 719.7,177.0 720.0,182.7 720.3,188.4 720.7,194.1 721.1,199.9 721.5,205.6 722.0,211.3 722.6,217.0 723.2,222.6 724.0,228.2 724.8,233.9 725.8,239.5 726.8,245.2 727.8,250.8 728.9,256.4 729.9,261.8 730.8,267.1 731.7,272.3 732.5,277.2 733.1,281.8 733.7,286.1 734.3,290.2 734.8,294.1 735.2,297.9 735.6,301.8 736.0,305.8 736.4,309.9 736.7,314.4 737.1,319.2 737.5,324.3 737.8,329.7 738.2,335.2 738.6,340.9 738.9,346.8 739.2,352.8 739.4,358.9 739.6,365.2 739.6,371.5 739.6,378.0 739.5,384.6 739.2,391.3 738.9,398.2 738.5,405.2 738.0,412.4 737.6,419.6 737.1,427.0 736.6,434.4 736.2,441.9 735.8,449.4 735.5,457.4 735.2,466.1 734.9,475.2 734.6,484.5 734.3,493.8 734.1,502.6 733.9,510.9 733.6,518.2 733.5,524.4 733.3,529.2"/>
+<polyline class="rd rm" stroke-width="4.5" points="-42.0,310.8 42.0,325.5"/>
+<polyline class="rd rm" stroke-width="4.5" points="42.0,325.5 41.5,330.9 40.7,337.7 39.6,345.9 38.5,355.0 37.4,364.9 36.4,375.2 35.6,385.7 35.2,396.2 35.2,406.3 35.7,415.8 36.9,425.4 38.8,435.6 41.2,446.3 43.9,457.0 46.9,467.6 49.8,477.8 52.6,487.2 55.2,495.6 57.3,502.7 58.8,508.2"/>
+<polyline class="rd " stroke-width="2.4" points="646.8,319.6 647.3,323.1 647.8,327.6 648.5,332.8 649.3,338.7 650.2,345.1 651.0,351.8 651.9,358.6 652.8,365.4 653.6,371.9 654.4,378.0 655.1,383.9 655.8,389.8 656.6,395.7 657.3,401.7 658.0,407.6 658.7,413.6 659.4,419.5 660.0,425.3 660.6,431.1 661.1,436.8 661.5,442.7 661.9,448.9 662.2,455.2 662.5,461.6 662.8,467.8 663.0,473.7 663.2,479.2 663.3,484.0 663.5,488.2 663.6,491.4"/>
+<polyline class="rd " stroke-width="2.4" points="562.8,322.6 562.6,326.3 562.4,331.2 562.2,336.9 561.9,343.3 561.6,350.3 561.3,357.6 561.1,365.0 560.8,372.4 560.5,379.6 560.3,386.4 560.1,393.3 559.9,400.7 559.7,408.4 559.5,416.3 559.3,424.0 559.1,431.4 559.0,438.3 558.8,444.4 558.7,449.6 558.6,453.6"/>
+<polyline class="rd " stroke-width="2.4" points="529.2,319.2 529.4,317.2 529.8,314.6 530.3,311.6 530.8,308.2 531.4,304.5 531.8,300.7 532.2,296.7 532.5,292.9 532.7,289.1 532.6,285.6 532.3,282.2 532.0,278.6 531.7,275.0 531.2,271.4 530.6,267.8 529.8,264.2 528.9,260.8 527.8,257.6 526.5,254.7 525.0,252.0 523.3,249.6 521.3,247.4 519.1,245.3 516.8,243.5 514.3,241.8 511.6,240.2 508.8,238.8 505.9,237.5 502.9,236.3 499.8,235.2 496.5,234.2 493.0,233.3 489.4,232.5 485.5,231.8 481.6,231.3 477.7,230.9 473.7,230.6 469.7,230.6 465.8,230.7 462.0,231.0 458.1,231.5 454.0,232.0 449.8,232.8 445.6,233.6 441.5,234.7 437.5,235.9 433.8,237.4 430.4,239.2 427.4,241.2 425.0,243.6 423.2,246.4 421.9,249.5 420.9,253.0 420.3,256.8 420.0,260.8 419.9,265.0 419.9,269.2 420.0,273.4 420.0,277.5 420.0,281.4 420.0,285.4 420.2,289.8 420.5,294.3 420.9,298.8 421.4,303.3 421.9,307.6 422.3,311.6 422.8,315.1 423.1,318.1 423.4,320.5"/>
+<polyline class="rd " stroke-width="2.4" points="735.8,449.4 733.5,449.1 730.5,448.7 727.0,448.2 723.0,447.7 718.8,447.1 714.3,446.5 709.8,445.9 705.4,445.3 701.1,444.8 697.2,444.4 693.5,443.9 690.0,443.4 686.5,442.9 683.1,442.4 679.7,441.9 676.3,441.5 672.7,441.2 669.0,440.9 665.2,440.9 661.1,441.0 656.8,441.3 652.4,441.9 647.8,442.5 643.1,443.4 638.3,444.3 633.4,445.2 628.4,446.1 623.4,447.0 618.3,447.9 613.2,448.6 608.0,449.2 602.8,450.0 597.4,450.7 592.0,451.4 586.6,452.1 581.1,452.7 575.5,453.2 569.9,453.5 564.3,453.7 558.6,453.6 552.9,453.2 547.1,452.6 541.3,451.8 535.4,450.9 529.5,449.8 523.6,448.6 517.6,447.5 511.7,446.3 505.7,445.3 499.8,444.4 493.9,443.5 487.9,442.5 481.9,441.5 475.9,440.5 469.9,439.5 463.9,438.7 458.0,437.9 452.0,437.3 446.1,436.9 440.2,436.8 434.3,436.9 428.5,437.3 422.8,437.9 417.1,438.7 411.3,439.5 405.6,440.5 399.8,441.5 394.0,442.5 388.2,443.5 382.2,444.4 375.9,445.3 369.0,446.2 361.9,447.3 354.7,448.4 347.5,449.5 340.6,450.5 334.3,451.5 328.6,452.3 323.8,453.0 320.0,453.6"/>
+<polyline class="rd " stroke-width="2.4" points="341.5,193.2 345.1,193.0 349.9,192.7 355.5,192.3 361.9,191.9 368.7,191.4 375.8,191.0 382.9,190.6 390.1,190.2 396.9,190.0 403.2,189.8 409.2,189.8 415.1,189.9 421.1,190.1 426.9,190.4 432.8,190.7 438.6,191.0 444.5,191.2 450.3,191.4 456.1,191.5 462.0,191.5 467.9,191.4 473.8,191.1 479.6,190.7 485.5,190.3 491.4,189.8 497.3,189.3 503.2,188.9 509.0,188.5 514.9,188.3 520.8,188.2 526.7,188.2 532.6,188.4 538.6,188.6 544.5,189.0 550.5,189.4 556.4,189.8 562.3,190.1 568.1,190.4 573.9,190.6 579.6,190.7 585.3,190.6 590.9,190.4 596.6,190.1 602.1,189.8 607.7,189.4 613.2,189.0 618.6,188.7 623.9,188.4 629.1,188.2 634.2,188.2 639.2,188.2 644.1,188.3 648.8,188.4 653.5,188.6 658.1,188.8 662.7,189.1 667.2,189.5 671.6,189.8 676.0,190.2 680.4,190.7 684.9,191.2 689.6,191.9 694.4,192.6 699.2,193.4 703.9,194.2 708.3,195.0 712.4,195.7 716.0,196.4 719.1,197.0 721.6,197.4"/>
+<polyline class="rd " stroke-width="2.4" points="640.5,319.2 640.3,315.8 640.1,311.4 639.8,306.3 639.6,300.6 639.2,294.3 638.9,287.7 638.6,280.9 638.2,274.0 637.9,267.1 637.6,260.4 637.2,253.4 636.9,245.7 636.5,237.4 636.1,229.0 635.7,220.6 635.3,212.5 635.0,204.9 634.7,198.2 634.4,192.5 634.2,188.2"/>
+<polyline class="rd " stroke-width="2.4" points="142.8,324.2 142.8,321.9 142.8,319.0 142.8,315.5 142.8,311.6 142.8,307.4 142.8,303.0 142.8,298.5 142.8,294.0 142.8,289.7 142.8,285.6 142.8,281.8 142.8,278.1 142.8,274.5 142.8,270.8 142.8,267.2 142.8,263.4 142.8,259.4 142.8,255.2 142.8,250.6 142.8,245.7 142.8,240.2 142.8,234.2 142.8,227.8 142.8,221.1 142.8,214.2 142.8,207.3 142.8,200.6 142.8,194.2 142.8,188.2 142.8,182.7 142.8,177.7 142.8,172.8 142.9,168.2 142.9,163.8 143.0,159.7 143.0,155.7 143.0,152.1 143.0,148.7 142.9,145.6 142.8,142.8 142.7,140.4 142.5,138.4 142.4,136.7 142.2,135.3 142.0,134.2 141.8,133.2 141.5,132.2 141.2,131.4 140.8,130.4 140.3,129.4 139.7,128.2 139.1,127.2 138.5,126.1 137.8,125.2 137.1,124.2 136.2,123.3 135.4,122.5 134.4,121.6 133.4,120.9 132.3,120.1 131.1,119.4 130.0,118.8 128.7,118.2 127.4,117.6 126.0,117.1 124.6,116.6 123.0,116.2 121.3,115.8 119.5,115.4 117.6,115.1 115.5,114.8 113.4,114.6 111.1,114.4 108.7,114.3 106.2,114.2 103.6,114.2 100.9,114.2 98.1,114.2 95.3,114.2 92.4,114.2 89.4,114.3 86.2,114.4 82.9,114.6 79.6,114.8 76.1,115.0 72.6,115.2 69.1,115.4 65.7,115.6 62.2,115.8 58.8,115.9 55.3,116.0 51.5,116.2 47.7,116.3 43.7,116.4 39.9,116.4 36.2,116.5 32.8,116.6 29.8,116.7 27.2,116.7 25.2,116.8"/>
+<polyline class="rd " stroke-width="2.4" points="716.9,113.4 714.3,113.4 710.9,113.5 706.9,113.5 702.5,113.6 697.6,113.6 692.5,113.7 687.3,113.8 682.1,113.9 676.9,114.1 672.0,114.2 667.2,114.5 662.3,114.8 657.3,115.2 652.2,115.7 647.1,116.1 642.0,116.5 636.9,116.9 631.8,117.2 626.7,117.5 621.6,117.6 616.6,117.7 611.5,117.8 606.5,117.8 601.4,117.9 596.4,117.8 591.4,117.7 586.3,117.4 581.3,116.9 576.2,116.3 571.2,115.5 566.2,114.4 561.1,112.9 556.1,111.3 551.0,109.4 546.0,107.5 541.0,105.5 535.9,103.6 530.9,101.8 525.8,100.1 520.8,98.7 515.8,97.4 510.7,96.1 505.7,94.9 500.6,93.7 495.6,92.7 490.6,91.7 485.5,91.0 480.5,90.5 475.4,90.3 470.4,90.3 465.3,90.8 460.2,91.7 455.0,93.1 449.8,94.6 444.7,96.3 439.6,98.1 434.5,99.7 429.5,101.1 424.7,102.2 420.0,102.9 415.5,103.1 411.1,102.9 406.9,102.5 402.8,101.8 398.7,101.1 394.6,100.3 390.6,99.6 386.5,99.0 382.3,98.7 378.0,98.7 373.4,99.1 368.4,99.7 363.2,100.6 357.9,101.6 352.7,102.6 347.7,103.7 343.0,104.8 338.9,105.8 335.4,106.5 332.6,107.1"/>
+<polyline class="rd " stroke-width="2.4" points="723.2,222.6 724.5,222.3 726.0,221.9 727.9,221.3 730.1,220.7 732.3,220.1 734.7,219.5 737.0,219.1 739.3,218.9 741.5,218.9 743.4,219.2 745.2,219.8 747.0,220.6 748.8,221.6 750.6,222.7 752.2,224.0 753.9,225.5 755.4,227.1 756.9,228.9 758.2,230.9 759.4,233.1 760.4,235.4 761.3,237.8 762.1,240.3 762.9,243.0 763.5,245.9 764.0,249.0 764.5,252.4 764.9,256.1 765.3,260.2 765.7,264.6 765.9,269.1 766.1,273.6 766.2,278.1 766.3,282.8 766.2,288.0 766.2,293.7 766.1,300.1 766.1,307.5 766.1,315.9 766.1,325.5 766.1,337.2 766.2,351.4 766.2,367.4 766.3,384.4 766.3,401.8 766.4,418.8 766.4,434.9 766.4,449.3 766.5,461.4 766.5,470.4"/>
+<polyline class="rd " stroke-width="1" points="532.6,285.6 534.1,285.4 536.0,285.1 538.2,284.8 540.7,284.4 543.5,284.0 546.4,283.6 549.4,283.2 552.5,282.9 555.6,282.5 558.6,282.2 561.6,282.0 564.8,281.8 568.0,281.6 571.3,281.4 574.7,281.3 578.1,281.1 581.6,281.0 585.1,280.8 588.6,280.7 592.2,280.6 595.8,280.4 599.4,280.3 603.1,280.1 606.8,280.0 610.6,279.9 614.4,279.8 618.2,279.6 622.1,279.5 626.0,279.4 630.0,279.3 634.1,279.2 638.3,279.1 642.6,279.0 646.9,278.9 651.3,278.8 655.6,278.7 659.9,278.6 664.1,278.5 668.1,278.5 672.0,278.5 675.7,278.5 679.4,278.5 682.9,278.6 686.4,278.6 689.7,278.7 693.0,278.8 696.3,278.9 699.4,278.9 702.5,278.9 705.6,278.9 708.7,278.8 711.8,278.7 715.0,278.5 718.1,278.3 721.1,278.1 724.0,277.9 726.6,277.6 728.9,277.5 730.9,277.3 732.5,277.2"/>
+<line x1="558.6" y1="453.6" x2="562.0" y2="314.6" class="sl"/>
+<line x1="327.6" y1="319.2" x2="562.0" y2="314.6" class="sl"/>
+<line x1="737.1" y1="319.2" x2="562.0" y2="314.6" class="sl"/>
+<line x1="42.0" y1="33.6" x2="562.0" y2="314.6" class="sl"/>
+<line x1="793.8" y1="336.0" x2="562.0" y2="314.6" class="sl"/>
+<line x1="142.8" y1="218.4" x2="562.0" y2="314.6" class="sl"/>
+<line x1="323.4" y1="428.4" x2="326.3" y2="312.1" class="sl2"/>
+<line x1="42.0" y1="325.5" x2="326.3" y2="312.1" class="sl2"/>
+<line x1="142.8" y1="218.4" x2="326.3" y2="312.1" class="sl2"/>
+<line x1="327.6" y1="319.2" x2="435.1" y2="330.1" class="sl2"/>
+<line x1="562.8" y1="322.6" x2="435.1" y2="330.1" class="sl2"/>
+<rect x="431.8" y="287.3" width="26.9" height="26.9" fill="var(--wash)" class="site"/><text x="435.2" y="284.7" class="ts">market</text>
+<rect x="493.5" y="250.3" width="26.9" height="26.9" fill="var(--wash)" class="site"/><text x="484.9" y="245.8" class="ts">St Hilda's</text>
+<rect x="394.0" y="327.2" width="26.9" height="26.9" fill="var(--wash)" class="site"/><text x="341.4" y="346.6" class="ts">bus station</text>
+<rect x="575.0" y="283.9" width="26.9" height="26.9" fill="var(--wash)" class="site"/><text x="580.4" y="279.4" class="ts">Ship Launch</text>
+<rect x="360.4" y="115.5" width="26.9" height="26.9" fill="var(--wash)" class="site"/><text x="333.8" y="162.9" class="ts">football ground</text>
+<rect x="667.4" y="82.3" width="26.9" height="26.9" fill="var(--wash)" class="site"/><text x="646.8" y="77.8" class="ts">power station</text>
+<rect x="116.3" y="325.5" width="26.9" height="26.9" fill="var(--wash)" class="site"/><text x="109.8" y="362.9" class="ts">station</text>
+<rect x="766.1" y="115.1" width="26.9" height="26.9" fill="var(--wash)" class="site"/><text x="717.5" y="150.5" class="ts">warehouse</text>
+<rect x="540.1" y="291.1" width="25.2" height="25.2" fill="var(--miss)" class="site"/><text x="570.7" y="339.7" class="t">A  Bank Top head</text>
+<rect x="301.6" y="287.3" width="26.9" height="26.9" fill="var(--part)" class="site"/><text x="245.0" y="282.7" class="t">B  The Heights corner</text>
+<rect x="435.5" y="328.9" width="26.9" height="26.9" fill="var(--part)" class="site"/><text x="435.0" y="370.3" class="t">C  facing the market</text>
+<circle cx="42.0" cy="33.6" r="3" fill="var(--ink)"/><text x="50.0" y="29.6" class="ts">Howe Top, 82 m: 1.4 km to A</text>
+<circle cx="793.8" cy="336.0" r="3" fill="var(--ink)"/><text x="799.8" y="350.0" class="ts">pier</text>
+<circle cx="558.6" cy="453.6" r="3" fill="var(--ink)"/><text x="566.6" y="467.6" class="ts">312 m, on axis</text>
+<circle cx="142.8" cy="218.4" r="3" fill="var(--ink)"/><text x="68.8" y="222.4" class="ts">viaduct deck</text>
+<text x="67.2" y="310.8" class="h" text-anchor="middle">20.9 m</text>
+<text x="352.8" y="310.8" class="h" text-anchor="middle">22.4</text>
+<text x="394.8" y="310.8" class="h" text-anchor="middle">18.0</text>
+<text x="722.4" y="310.8" class="h" text-anchor="middle">0</text>
+<text x="180.6" y="309.9" class="ts">Moor Road</text>
+<text x="478.8" y="337.6" class="ts">High Street</text>
+<text x="617.4" y="309.9" class="ts">Staithe Bank</text>
+<text x="277.2" y="589.6" class="ts">Langrigg Road</text>
+<text x="449.4" y="539.2" class="ts">Carr Lane</text>
+<text x="567.0" y="425.8" class="ts">Bank Top</text>
+<text x="744.2" y="425.8" class="ts">Coast Road</text>
+<text x="348.6" y="81.4" class="ts">Beck Lane</text>
+<text x="8.4" y="12.6" class="ts">north is up; heights in metres along the spine road; squares are sites to scale</text>
+</svg>
+<figcaption>Drawn from <code>map/data/network.txt</code>. Red: sight lines to the tower at site A. Amber: to B and C. Grey squares are places the story or the town already has.</figcaption>
+</figure>
+<div class="scroll"><table>
+<tr><th></th><th>A. Bank Top head</th><th>B. The Heights corner</th><th>C. Facing the market</th></tr>
+<tr><th>Where</th><td>north side of the High Street / Staithe Bank at the Bank Top signals; site centre <code>(-344, -597)</code></td><td>north side of Moor Road / High Street at the Beck Lane signals; site centre <code>(-910, -604)</code></td><td>south side of the High Street at Carr Lane; site centre <code>(-591, -505)</code></td></tr>
+<tr><th>There now</th><td>about nineteen generated terrace and shop plots along the High Street and Church Street; the middle of the block is empty</td><td>open grass between the tower blocks and the junction: nothing gives way</td><td>The Wagon and Horses, its car park and bowling green, which would have to move or go</td></tr>
+<tr><th>Ground</th><td>9.3 m at the middle; falls 1.9 m west to east across the site, level north to south</td><td>24.4 m, the highest ground in the centre; nearly level</td><td>16.3 m; falls gently east</td></tr>
+<tr><th>Footprint</th><td>60 m site fits between the High Street and Staithe Steps (tried: 64 m does not)</td><td>64 m site fits (tried)</td><td>64 m site, the pub's own</td></tr>
+<tr><th>Roads that end on the tower</th><td>Bank Top, 312 m, on axis. The High Street descends to it for 560 m with the tower 15 m left of the road's line. Staithe Bank climbs to it for 415 m</td><td>Langrigg Road, about 300 m, if the tower is squeezed into the 30 m between Beck Lane and the flats; Moor Road passes its front</td><td>none end on it; the High Street passes it; Church Street's west arm looks at it from the north</td></tr>
+<tr><th>Faces; a square</th><td>south across the junction, in the sun; Bank Top Gardens against its east side; room for a 12 m forecourt</td><td>south across the junction; no open space but the flats' grass behind</td><td>north, in its own shadow all day; the Market Place across the road is its square</td></tr>
+<tr><th>The centre</th><td>its east end: 110 m from St Hilda's, 180 m from the post office, 260 m from the market. It turns the church, the gardens and the hall into a civic end of the High Street</td><td>its west gate, beside the 1960s flats and across from Kwik Valu; 300 m from the market</td><td>its middle, opposite the market and beside the bus station</td></tr>
+<tr><th>Story places</th><td>none touched. The Ship Launch (scene 08) is next door and keeps its site; the phone box is 350 m off</td><td>none touched; none near</td><td>the market (scenes 06, 08), the bus station and the phone box are within 100 m and would all get the hall in shot; a pub and its job board are lost</td></tr>
+<tr><th>Traffic</th><td>the 12 Circular passes the door; its stops (High Street, Bank Top) are 150 m either side and stay</td><td>the busiest junction; nothing changes</td><td>the busiest pavements; the pub's car park entrance goes</td></tr>
+<tr><th>From the moor</th><td>tower top at 53 m above the sea, 1.4 km from Howe Top, at the far end of the High Street with the sea behind; 550 m from the pier, dead ahead up the bank</td><td>tower top at 69 m, the highest point in town, 1.1 km from Howe Top; but the flats behind it are taller and it stands in front of them</td><td>tower top at 61 m, in the thick of the roofs</td></tr>
+<tr><th>Frame cost</th><td>250 m east of the heaviest spot in the game (<code>centre-street</code>)</td><td>light: little else is drawn there</td><td>on the heaviest spot</td></tr>
+<tr><th>Verdict</th><td><strong>recommended</strong></td><td>second: free and high, but the wrong end of town and upstaged by the flats</td><td>rejected: disturbs story places, loses a pub, faces north</td></tr>
+</table></div>
+<p>The Market Place itself, the obvious place for a market town's hall, is a story location and was not considered.</p>
+</section>
+
+<section id="choice">
+<h2>Recommendation</h2>
+<figure>
+<svg viewBox="0 0 684 576" role="img" aria-label="Plan of the recommended site at the head of Bank Top with the hall footprint, the tower and the sight lines" class="dia d-site">
+<style>.d-site .rd{fill:none;stroke:var(--road);stroke-linecap:butt;stroke-linejoin:round}.d-site .rm{stroke:var(--mainroad)}.d-site .gd{fill:var(--green)}.d-site .st{fill:var(--wash);stroke:var(--soft);stroke-width:1;stroke-dasharray:4 3}.d-site .bd{fill:var(--stone);stroke:var(--ink);stroke-width:1.2}.d-site .tw{fill:var(--miss);stroke:var(--ink);stroke-width:1.2}.d-site .sl{stroke:var(--miss);stroke-width:1.4;stroke-dasharray:6 4;fill:none}.d-site .t{font:12px var(--text);fill:var(--ink)}.d-site .ts{font:11px var(--text);fill:var(--soft)}.d-site .td{font:10.5px var(--mono);fill:var(--link)}.d-site .go{fill:none;stroke:var(--miss);stroke-width:1.2}</style>
+<polygon class="gd" points="390.0,66.0 570.0,66.0 585.0,336.0 405.0,348.0"/>
+<polyline class="rd rm" stroke-width="45" points="-1320.0,456.0 -1298.6,457.6 -1271.0,459.8 -1238.5,462.6 -1201.9,465.6 -1162.5,468.8 -1121.3,471.8 -1079.3,474.7 -1037.8,477.1 -997.6,479.0 -960.0,480.0 -924.0,480.3 -888.0,480.2 -852.0,479.6 -816.0,478.7 -780.0,477.4 -744.0,475.8 -708.0,474.1 -672.0,472.1 -636.0,470.1 -600.0,468.0 -564.0,465.5 -528.0,462.4 -492.0,458.8 -456.0,455.0 -420.0,451.1 -384.0,447.4 -348.0,444.0 -312.0,441.2 -276.0,439.1 -240.0,438.0 -203.5,437.8 -166.1,438.4 -128.2,439.7 -90.2,441.5 -52.5,443.6 -15.4,446.1 20.8,448.6 55.7,451.2 88.9,453.7 120.0,456.0 149.9,458.3 179.5,460.8 208.4,463.5 236.2,466.3 262.5,469.1 287.0,471.8 309.4,474.4 329.3,476.6 346.3,478.5 360.0,480.0"/>
+<polyline class="rd rm" stroke-width="45" points="360.0,480.0 375.9,477.2 396.2,473.3 420.2,468.6 447.1,463.3 476.2,457.9 506.9,452.5 538.3,447.5 569.8,443.2 600.6,440.0 630.0,438.0 658.9,437.3 688.6,437.5 718.7,438.4 749.3,440.0 780.0,442.1 810.7,444.6 841.3,447.4 871.4,450.3 901.1,453.2 930.0,456.0 958.3,459.1 986.4,463.0 1014.2,467.4 1041.6,472.0 1068.8,476.6 1095.6,481.1 1122.2,485.0 1148.4,488.4 1174.3,490.7 1200.0,492.0 1225.6,492.0 1251.1,490.8 1276.6,488.8 1301.8,486.1 1326.6,483.0 1350.8,479.6 1374.5,476.2 1397.3,473.0 1419.2,470.2 1440.0,468.0 1460.3,466.3 1480.4,464.6 1500.2,463.1 1519.3,461.8 1537.5,460.5 1554.5,459.4 1570.0,458.3 1583.8,457.4 1595.5,456.7 1605.0,456.0"/>
+<polyline class="rd " stroke-width="39" points="360.0,480.0 358.9,507.0 357.5,541.6 355.7,582.5 353.8,628.4 351.8,678.0 349.6,730.0 347.5,783.1 345.5,836.0 343.6,887.4 342.0,936.0 340.5,985.2 339.0,1038.1 337.6,1093.4 336.2,1149.3 334.9,1204.5 333.6,1257.4 332.5,1306.5 331.5,1350.3 330.7,1387.3 330.0,1416.0"/>
+<polyline class="rd " stroke-width="39" points="120.0,456.0 121.8,441.7 124.5,423.4 127.9,401.6 131.6,377.3 135.4,351.0 138.9,323.5 141.8,295.6 143.8,267.8 144.7,241.1 144.0,216.0 142.3,191.5 140.2,166.1 137.5,140.2 134.1,114.2 129.8,88.5 124.4,63.4 117.9,39.2 110.1,16.3 100.9,-4.9 90.0,-24.0 77.5,-41.3 63.5,-57.1 48.1,-71.7 31.4,-85.0 13.5,-97.1 -5.5,-108.2 -25.4,-118.4 -46.2,-127.7 -67.8,-136.2 -90.0,-144.0 -113.4,-151.2 -138.3,-157.7 -164.6,-163.4 -191.8,-168.2 -219.8,-172.1 -248.1,-175.0 -276.6,-176.7 -304.9,-177.1 -332.8,-176.3 -360.0,-174.0 -387.7,-170.7 -416.8,-166.6 -446.8,-161.5 -477.0,-155.3 -506.6,-147.8 -535.1,-138.7 -561.7,-128.0 -585.9,-115.4 -606.9,-100.8 -624.0,-84.0 -637.1,-64.3 -646.8,-41.7 -653.4,-16.5 -657.7,10.6 -660.0,39.2 -660.9,68.7 -660.8,98.7 -660.3,128.5 -659.9,157.8 -660.0,186.0 -659.9,214.8 -658.7,245.7 -656.5,277.8 -653.6,310.3 -650.2,342.4 -646.8,373.1 -643.3,401.5 -640.2,426.9 -637.7,448.4 -636.0,465.0"/>
+<polyline class="rd " stroke-width="9" points="144.0,216.0 154.8,214.5 168.4,212.5 184.4,210.2 202.4,207.6 222.0,204.8 242.8,201.9 264.4,199.1 286.4,196.4 308.4,194.0 330.0,192.0 351.7,190.3 374.1,188.8 397.1,187.4 420.7,186.2 444.8,185.1 469.2,184.0 494.1,183.0 519.2,182.0 544.5,181.0 570.0,180.0 595.7,179.0 621.6,178.0 647.8,177.0 674.4,176.0 701.2,175.1 728.4,174.2 755.8,173.4 783.6,172.6 811.7,171.8 840.0,171.0 869.1,170.2 899.0,169.5 929.7,168.7 960.7,168.0 991.9,167.2 1022.9,166.6 1053.5,166.0 1083.4,165.6 1112.3,165.2 1140.0,165.0 1166.6,165.0 1192.6,165.3 1217.9,165.7 1242.6,166.3 1266.8,166.9 1290.3,167.4 1313.4,167.9 1336.0,168.2 1358.2,168.3 1380.0,168.0 1402.0,167.4 1424.5,166.4 1447.2,165.1 1469.5,163.7 1491.0,162.2 1511.3,160.7 1530.0,159.2 1546.7,157.9 1560.8,156.8 1572.0,156.0"/>
+<polygon class="st" points="447.0,204.0 639.0,216.0 645.0,402.0 453.0,390.0"/>
+<polygon class="st" points="188.6,424.6 367.6,444.4 387.4,265.4 208.4,245.6"/>
+<polygon class="go" points="156.0,396.0 324.0,414.0 321.0,441.0 153.0,423.0"/>
+<polygon class="go" points="165.0,216.0 207.0,216.0 210.0,387.0 168.0,387.0"/>
+<polygon class="bd" points="205.5,408.3 341.2,423.3 346.5,375.6 210.8,360.6"/>
+<polygon class="bd" points="210.8,360.6 246.6,364.6 255.8,281.1 220.0,277.1"/>
+<polygon class="bd" points="312.2,371.8 346.5,375.6 355.7,292.1 321.4,288.3"/>
+<polygon class="bd" points="252.5,310.9 318.1,318.2 321.4,288.3 255.8,281.1"/>
+<polygon class="bd" points="259.4,426.4 283.2,429.0 284.6,417.1 260.7,414.4"/>
+<polygon class="tw" points="340.1,433.8 365.4,436.6 368.2,411.2 342.9,408.4"/>
+<line x1="334.2" y1="576.0" x2="354.1" y2="422.5" class="sl"/>
+<line x1="0.0" y1="448.5" x2="354.1" y2="422.5" class="sl"/>
+<line x1="684.0" y1="444.0" x2="354.1" y2="422.5" class="sl"/>
+<text x="12.0" y="492.0" class="ts" text-anchor="start">High Street (falls east, 18 m to 8.8 m)</text>
+<text x="450.0" y="489.0" class="ts" text-anchor="start">Staithe Bank, down to the sea</text>
+<text x="372.0" y="564.0" class="ts" text-anchor="start">Bank Top</text>
+<text x="24.0" y="96.0" class="ts" text-anchor="start">Church Street</text>
+<text x="420.0" y="171.0" class="ts" text-anchor="start">Staithe Steps (path)</text>
+<text x="411.0" y="120.0" class="ts" text-anchor="start">Bank Top Gardens</text>
+<text x="471.0" y="318.0" class="ts" text-anchor="start">The Ship Launch</text>
+<text x="471.0" y="339.0" class="ts" text-anchor="start">(its site; untouched)</text>
+<text x="264.0" y="384.0" class="t" text-anchor="middle">hall</text>
+<text x="285.0" y="321.0" class="ts" text-anchor="middle">court</text>
+<text x="288.0" y="276.0" class="ts" text-anchor="middle">offices</text>
+<text x="384.0" y="405.0" class="td" text-anchor="start">tower (-322, -571)</text>
+<text x="384.0" y="424.5" class="td" text-anchor="start">ground 8.8 m</text>
+<text x="222.0" y="237.0" class="td" text-anchor="start">60 m site, centre (-344, -597)</text>
+<text x="12.0" y="366.0" class="ts" text-anchor="start">houses that</text>
+<text x="12.0" y="384.0" class="ts" text-anchor="start">give way (red)</text>
+<text x="12.0" y="30.0" class="ts" text-anchor="start">north is up; 3 px to the metre; ground 10.4 m (SW corner) to 8.7 m (SE)</text>
+</svg>
+<figcaption>Site A from the map's own data, with the site where the layout put it when tried. Red dashes: the lines of Bank Top, the High Street and Staithe Bank to the tower. Red outlines: the two terrace rows that give way.</figcaption>
+</figure>
+<h3>Why here</h3>
+<ul>
+<li><strong>The tower closes a street.</strong> Bank Top's centre line, carried on from <code>(-326, -400)</code> through the signals at <code>(-320, -552)</code>, reaches the back of the north pavement at about <code>x = -319</code>. The tower's middle is 3 m from that line.</li>
+<li><strong>The town's spine leads down to it.</strong> From the Beck Lane signals a walker's eye is at 24 m; the tower's finial is at 53 m, 560 m away and 15 m left of the road's line, so its top half stands clear over three-storey shops. From the Front it is the thing at the top of the bank.</li>
+<li><strong>The gardens are its square.</strong> Bank Top Gardens touches the site's east side, as the real hall keeps its gardens on one side.</li>
+<li><strong>It is where such a hall was put.</strong> Middlesbrough's stands off the old market, at a corner of the shopping street and the street from the station, tower by the corner. Site A is the same arrangement.</li>
+<li><strong>The slope helps.</strong> The ground falls 1.9 m to the tower's corner, so the plinth is deepest under the tower and the twin stair has something to climb.</li>
+</ul>
+<h3>Placement</h3>
+<div class="scroll"><table>
+<tr><th>What</th><th>Map coordinates</th><th>Note</th></tr>
+<tr><td>The line in <code>network.txt</code></td><td class="n"><code>place townhall "Skelby Town Hall" -344,-600</code></td><td>the layout stands it back from the High Street</td></tr>
+<tr><td>Site as laid (tried)</td><td class="n">centre (-344, -597), 60 m square</td><td>corners (-377, -570) SW, (-317, -564) SE, (-311, -624) NE, (-371, -630) NW</td></tr>
+<tr><td>Front</td><td class="n">faces about 6 degrees west of south</td><td>square to the High Street there; the game's stand point is (-348, -563)</td></tr>
+<tr><td>Ground</td><td class="n">9.3 m at the centre</td><td>10.4 SW, 8.7 SE, 10.8 NW, 8.7 NE</td></tr>
+<tr><td>Front range</td><td class="n">45.5 x 16 m</td><td>6 m back from the site's front, so the forecourt is about 10 m deep from the pavement</td></tr>
+<tr><td>Tower</td><td class="n">centre (-322, -571), 8.5 m square</td><td>ground 8.8 m; finial at 53 m above the sea</td></tr>
+<tr><td>Office wings and court</td><td class="n">to 50 m back from the site's front</td><td>leaves a 10 m yard along the houses of Staithe Steps</td></tr>
+</table></div>
+<h3>What the map change is</h3>
+<ol>
+<li><code>map/src/roads/sites.rs</code>, <code>SITES</code>: one line at the end, <code>Site { name: "townhall", half: 30.0, ..Site::FREE_SITE }</code>. A 64 m site does not fit: the layout keeps every edge 10.4 m from a road's centre line, the Staithe Steps path included, and with 64 m it stood the site back 80 m to the far side of the path.</li>
+<li><code>map/src/town/places.rs</code>: <code>mod townhall;</code> and <code>&amp;townhall::KIND</code> at the end of <code>KINDS</code>; the new file <code>map/src/town/places/townhall.rs</code> with the builder, the far stand-in and <code>skyline: true</code>.</li>
+<li><code>map/data/network.txt</code>: the <code>place</code> line above, at the end of the file.</li>
+<li>Optional, for the author: draw Bank Top Gardens (line 124) down to the pavement between the hall and The Ship Launch. Three generated houses are left standing there between the tower and the gardens; the gardens' outline is the simplest way to take them out. It moves the gardens' trees.</li>
+<li>What moves by itself: the nine or so plots of the High Street's north side between Church Street and the signals, and the ten or so of Church Street's east side between the High Street and the Steps. The row facing Staithe Steps stays, and so does one house at the Church Street corner. Lamps, bins and kerb cars elsewhere are keyed to where they are and do not move.</li>
+<li>The told goldens whose fields the map moves are re-blessed ("the map moved"); <code>map/MAP.md</code> gains the kind's row.</li>
+</ol>
+</section>
+
+<section id="cost">
+<h2>Cost</h2>
+<ul>
+<li><strong>How to build it.</strong> As the prison gatehouse is built: the plain walling and roof slopes in code, in the town's tiling stone and slate, and everything carved as a baked Blender kit of parts set along the walls. One 2048 atlas spread over 6,000 m² of building would give about 26 texels to the metre; tiling textures give the walls the density the houses have, and the atlas is spent on tracery, the tower's top and the figures.</li>
+<li><strong>Triangles.</strong> About 25,000 in the file and at most 60,000 as placed, bays repeated. The shipped models run from 2,900 (the phone box) through 5,700 (the gatehouse's dressings) to 47,700 (the wagon); the centre already draws 5.2 million a frame at <code>centre-street</code>, so the hall is about one per cent of that.</li>
+<li><strong>Textures.</strong> One 2048 atlas with its normal and roughness maps, as the gatehouse has. Texture memory is the tighter budget (about 625 MB in the centre), so not two.</li>
+<li><strong>Levels of detail.</strong> Full within its tile's range (320 m). Small parts (cresting, crockets, railings, lamps, figures) near by only, as the farms' small things are. Beyond 320 m a stand-in of about ten boxes and a four-sided spire, lying inside the real walls, with the four dials as lit specks after dark. <code>skyline: true</code>, as Beck Lane Ground has, so the tower is drawn from the moor and the pier wherever the camera is.</li>
+<li><strong>Inside.</strong> Nothing. Doors and gates are shut; the court is seen only from the air and is plain walling and flags.</li>
+<li><strong>Solid.</strong> Six oriented boxes (front range, tower, two wings, rear range, porch) and the two stair flanks; the court is closed by them. No new footing: nobody stands on it but the forecourt's paving, which the site lays.</li>
+<li><strong>Frame rate.</strong> Measure <code>centre-street</code> and <code>high-street-night</code> before and after, and a new spot at the Bank Top signals looking at the front; the Air must hold what it holds now.</li>
+</ul>
+</section>
+
+<section id="gaps">
+<h2>Not found, and estimated</h2>
+<ul>
+<li>Historic England's own page for the list entry would not load; its text is from two mirrors, paraphrased by the fetch, so nothing here is quoted from it.</li>
+<li>The "13th century" wording, Pevsner's text, the quarry, any stone-cleaning date, the hall's inside dimensions, the frontage and storey heights, the number of competition entries, and any 1990s photograph.</li>
+<li>All plan dimensions are measured from OpenStreetMap; all heights but the tower's are scaled from photographs.</li>
+<li>The 1990s look is taken back from 2005 to 2019 photographs.</li>
+<li>Sight lines in Skelby are worked from the map's heights and road lines, not shot in the game: there is no model to shoot.</li>
+<li>The site's position is from a trial on the build machine with an empty 60 m site; the list of plots that give way is read off the roads picture before and after.</li>
+</ul>
+</section>
+
+<section id="sources">
+<h2>Sources</h2>
+<ul>
+<li><a href="https://historicengland.org.uk/listing/the-list/list-entry/1136659">Historic England, list entry 1136659</a> (refused the fetch), mirrored at <a href="https://britishlistedbuildings.co.uk/101136659-town-hall-and-municipal-buildings-central-ward">British Listed Buildings</a></li>
+<li><a href="https://en.wikipedia.org/wiki/Middlesbrough_Town_Hall">Wikipedia, Middlesbrough Town Hall</a>; <a href="https://en.wikipedia.org/wiki/George_Gordon_Hoskins">George Gordon Hoskins</a>; <a href="https://en.wikipedia.org/wiki/Old_Town_Hall,_Middlesbrough">Old Town Hall</a>; <a href="https://en.wikipedia.org/wiki/Teesside_Crown_Court">Teesside Crown Court</a></li>
+<li><a href="https://boxoffice.middlesbrough.gov.uk/middlesbrough-town-hall/your-visit-to-middlesbrough-town-hall/history-of-middlesbrough-town-hall">Middlesbrough Council, history of the Town Hall</a></li>
+<li><a href="https://www.hidden-teesside.co.uk/2013/12/20/middlesbrough-town-hall-plaques/">Hidden Teesside, the Town Hall's plaques</a></li>
+<li><a href="https://www.archiseek.com/tag/gg-hoskins/">Archiseek, G. G. Hoskins</a></li>
+<li><a href="https://co-curate.ncl.ac.uk/middlesbrough-town-hall">Co-Curate, Middlesbrough Town Hall</a>; <a href="https://co-curate.ncl.ac.uk/centre-square-middlesbrough">Centre Square</a></li>
+<li><a href="https://www.openstreetmap.org/relation/12439081">OpenStreetMap, relation 12439081</a>: the outline the plan sizes are measured from (© OpenStreetMap contributors, ODbL)</li>
+<li><a href="https://en.wikipedia.org/wiki/Manchester_Town_Hall">Manchester</a>, <a href="https://en.wikipedia.org/wiki/Rochdale_Town_Hall">Rochdale</a>, <a href="https://en.wikipedia.org/wiki/Bradford_City_Hall">Bradford</a></li>
+</ul>
+<h3>Photographs (linked, not stored)</h3>
+<ul>
+<li><a href="https://commons.wikimedia.org/wiki/File:Middlesbrough_Town_Hall_-_geograph.org.uk_-_11105.jpg">The tower and the corner pavilion, 2005</a>: the soot, the dials, the tower's stages</li>
+<li><a href="https://commons.wikimedia.org/wiki/File:Middlesbrough_Town_Hall_And_Municipal_Buildings.jpg">The corner from across the junction, 2018</a>: the best single view of the masses</li>
+<li><a href="https://commons.wikimedia.org/wiki/File:Middlesbrough_Town_Hall_-_Corporation_Road.jpg">The hall front on Corporation Road</a>: the porch and stairs, the tracery, two of the figures, the flèche</li>
+<li><a href="https://commons.wikimedia.org/wiki/File:Middlesbrough_Town_Hall_and_Albert_Road.jpg">Along Albert Road</a>: the tower over the trees with the office tower beyond</li>
+<li><a href="https://commons.wikimedia.org/wiki/Category:Middlesbrough_Town_Hall">Wikimedia Commons, the whole category</a></li>
+<li><a href="https://britainfromabove.org.uk/en/image/EPW010120">Britain from Above, 1924</a>: the block and Victoria Square from the air</li>
+<li><a href="https://britishlistedbuildings.co.uk/101136659-town-hall-and-municipal-buildings-central-ward/photos">British Listed Buildings, photographs</a></li>
+</ul>
+</section>
+</div>
+</body>
+</html>
