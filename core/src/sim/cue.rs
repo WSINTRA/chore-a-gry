@@ -548,14 +548,7 @@ fn him(s: &mut Sim, c: HimCue) {
             }
             s.player.car = Some(id);
         }
-        HimCue::Alight { x, z } => {
-            let p = &mut s.player;
-            p.car = None;
-            p.x = x;
-            p.z = z;
-            p.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
-            p.speed = 0.0;
-        }
+        HimCue::Alight { x, z } => s.alight(x, z),
         HimCue::Step { x, z, heading, speed, dt, still } => step(&mut s.player, (x, z), heading, speed, dt, still),
         HimCue::Back { x, z, heading } => {
             s.player.x = x;

@@ -7,7 +7,6 @@ animals.rs 1
 render/vardergfx.rs 1
 app/photo.rs 7
 render/animq.rs 8
-driven.rs 16
 farmyard.rs 24
 jobs/run.rs 30
 ride.rs 34

@@ -33,6 +33,21 @@ impl Sim {
         self.player.z = z;
     }
 
+    /// He is sat in a vehicle that somebody else drives, where he is: nothing else of him moves.
+    pub(crate) fn ride_in(&mut self, car: u32) {
+        self.player.car = Some(car);
+    }
+
+    /// He is out of what he was sat in and on his feet at a point, stood still.
+    pub(crate) fn alight(&mut self, x: f32, z: f32) {
+        let p = &mut self.player;
+        p.car = None;
+        p.x = x;
+        p.z = z;
+        p.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
+        p.speed = 0.0;
+    }
+
     // ---- a vehicle
     /// A vehicle is made as good as it ever was, if still about.
     pub(crate) fn mend_car(&mut self, id: u32) {
