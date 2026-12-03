@@ -12,6 +12,11 @@ use crate::math::{V3, v3};
 use crate::ragdoll::fall;
 use std::f32::consts::PI;
 
+/// A blow landing: the rules, and what follows from them.
+pub(crate) mod contact;
+/// The fight's numbers.
+pub(crate) mod tune;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Move {
     /// The lead (left) hand, straight and quick.
@@ -26,6 +31,8 @@ pub enum Move {
     Shove,
 }
 
+/// What a move is (the numbers: `tune::TUNE`).
+#[derive(Clone, Copy)]
 pub(crate) struct MoveSpec {
     pub(crate) name: &'static str,
     /// Seconds from starting it to the moment it lands, and until the hand is back.
@@ -56,12 +63,13 @@ impl Move {
     }
 
     pub(crate) fn spec(self) -> MoveSpec {
+        let t = &tune::TUNE;
         match self {
-            Move::Jab => MoveSpec { name: "jab", hit: 0.15, total: 0.38, reach: 1.32, daze: 0.07, stamina: 0.045, guard: 0.12, high: true },
-            Move::Cross => MoveSpec { name: "cross", hit: 0.27, total: 0.63, reach: 1.38, daze: 0.15, stamina: 0.09, guard: 0.24, high: true },
-            Move::Hook => MoveSpec { name: "hook", hit: 0.30, total: 0.72, reach: 1.14, daze: 0.21, stamina: 0.13, guard: 0.34, high: true },
-            Move::Body => MoveSpec { name: "body", hit: 0.28, total: 0.64, reach: 1.2, daze: 0.10, stamina: 0.09, guard: 0.0, high: false },
-            Move::Shove => MoveSpec { name: "shove", hit: 0.18, total: 0.50, reach: 1.25, daze: 0.0, stamina: 0.06, guard: 0.10, high: false },
+            Move::Jab => t.jab,
+            Move::Cross => t.cross,
+            Move::Hook => t.hook,
+            Move::Body => t.body,
+            Move::Shove => t.shove,
         }
     }
 }
@@ -113,6 +121,8 @@ pub enum Style {
     Ladjo,
 }
 
+/// What a kind of man is (the numbers: `tune::TUNE`).
+#[derive(Clone, Copy)]
 pub(crate) struct StyleSpec {
     pub(crate) name: &'static str,
     /// Walking speed in his stance, m/s.
@@ -139,14 +149,14 @@ pub(crate) struct StyleSpec {
 
 impl Style {
     pub(crate) fn spec(self) -> StyleSpec {
-        use crate::look::Look;
+        let t = &tune::TUNE;
         match self {
-            Style::Brawler => StyleSpec { name: "brawler", speed: 2.3, think: 0.34, range: 1.0, hurt: 1.0, power: 1.1, pace: 1.0, cost: 1.35, slip: 0.05, block: 0.3, ups: 1, look: Look::town(8, 0) },
-            Style::Boxer => StyleSpec { name: "boxer", speed: 2.5, think: 0.22, range: 1.22, hurt: 0.95, power: 0.95, pace: 0.92, cost: 0.85, slip: 0.5, block: 0.35, ups: 1, look: Look::town(3, 0) },
-            Style::BigLad => StyleSpec { name: "big lad", speed: 1.7, think: 0.45, range: 1.05, hurt: 0.55, power: 1.45, pace: 1.28, cost: 1.1, slip: 0.0, block: 0.5, ups: 2, look: Look::town(7, 7) },
-            Style::Coward => StyleSpec { name: "coward", speed: 2.6, think: 0.3, range: 1.5, hurt: 1.3, power: 0.8, pace: 1.0, cost: 1.0, slip: 0.1, block: 0.6, ups: 0, look: Look::town(0, 0) },
-            Style::Ladjo => StyleSpec { name: "ladjo", speed: 2.5, think: 0.2, range: 1.15, hurt: 0.8, power: 1.1, pace: 0.95, cost: 0.9, slip: 0.3, block: 0.4, ups: 2, look: Look::town(0, 0) },
-            Style::Bystander => StyleSpec { name: "bystander", speed: 2.0, think: 0.5, range: 2.0, hurt: 1.6, power: 0.6, pace: 1.1, cost: 1.0, slip: 0.0, block: 0.2, ups: 0, look: Look::town(0, 0) },
+            Style::Brawler => t.brawler,
+            Style::Boxer => t.boxer,
+            Style::BigLad => t.big_lad,
+            Style::Coward => t.coward,
+            Style::Ladjo => t.ladjo,
+            Style::Bystander => t.bystander,
         }
     }
     pub fn from_key(s: &str) -> Option<Style> {

@@ -85,7 +85,15 @@ the knot):
   feel record byte for byte, the told goldens but for the new probe fields). No rule (nothing
   changes in play). Size 4.
 
-- [ ] **F2 One place where a blow lands.** `Sim::player_punch_lands` and `Sim::npc_punch_lands`
+- [x] **F2 One place where a blow lands.** Done 2026-12-02 (maintenance task M33, a move of
+  code): `boxing/contact.rs` has `resolve` and `land(att, vic, mv, edge, side) -> Landed
+  { outcome, knock, sounds, say, clean }` (no `Sim`); `fight::punch_lands(sim, Thrower, mv)`, a
+  free function, finds who is in front and applies it for either side; `Sim::player_punch_lands`,
+  `npc_punch_lands` and `box_say` are gone (two tests that called the first call `punch_lands`).
+  `boxing/tune.rs` has the one table, `TUNE`: the moves, the styles, `resolve`'s numbers
+  (`Rules`), reach, knock, the pause and nudge, and the two sides' sounds and shake (`Blow`).
+  Values unchanged; no golden moved. As it was written:
+  **F2 One place where a blow lands.** `Sim::player_punch_lands` and `Sim::npc_punch_lands`
   are two near-copies (about 100 lines each): find who is in front, `resolve`, then sounds, the
   hit pause, the shake, the knock, the steps, the toast. Make it one: `boxing/contact.rs` has
   `struct Landed { outcome, knock, steps, sounds, pause_frames, shake, nudge }` and

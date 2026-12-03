@@ -1,0 +1,200 @@
+//! The fight's numbers, in one table (`TUNE`): what each move is (`Move::spec`), what each kind
+//! of man is (`Style::spec`), the rules of a punch arriving (`contact::resolve`) and what a blow
+//! that has landed does round the two men (`contact::land`, `fight::punch_lands`). A change of
+//! feel is a change here; the code that reads them has no numbers of its own.
+use super::{MoveSpec, StyleSpec};
+use crate::look::Look;
+
+/// Every number of a blow.
+pub(crate) struct Tune {
+    // ---- the moves
+    pub(crate) jab: MoveSpec,
+    pub(crate) cross: MoveSpec,
+    pub(crate) hook: MoveSpec,
+    pub(crate) body: MoveSpec,
+    pub(crate) shove: MoveSpec,
+    // ---- the men
+    pub(crate) brawler: StyleSpec,
+    pub(crate) boxer: StyleSpec,
+    pub(crate) big_lad: StyleSpec,
+    pub(crate) coward: StyleSpec,
+    pub(crate) ladjo: StyleSpec,
+    pub(crate) bystander: StyleSpec,
+    /// The rules of a punch arriving.
+    pub(crate) rules: Rules,
+    /// Who a punch reaches.
+    pub(crate) reach: Reach,
+    /// How hard a man is knocked along the blow's way.
+    pub(crate) knock: Knock,
+    /// The picture held on a clean blow, and the fight camera knocked by it.
+    pub(crate) pause: Pause,
+    /// What the player's blow on a man sounds and looks like, and a man's on the player.
+    pub(crate) his: Blow,
+    pub(crate) theirs: Blow,
+}
+
+/// The rules of one punch arriving on a man in reach (`contact::resolve`).
+pub(crate) struct Rules {
+    /// A punch that is slipped leaves the man who threw it open this long, seconds.
+    pub(crate) slipped_open: f32,
+    /// A shove: how long he staggers (an ordinary one, one that catches him mid-swing or
+    /// tired), how much of it shows in his body (the same two), and how long the hard one
+    /// has him off balance.
+    pub(crate) shove_stagger: (f32, f32),
+    pub(crate) shove_shows: (f32, f32),
+    pub(crate) shove_stumble: f32,
+    /// A punch on the guard: the part of its daze that comes through, the most a guarded man
+    /// is dazed by it, and the guard taken off by which it shows in full.
+    pub(crate) block_daze: f32,
+    pub(crate) block_daze_most: f32,
+    pub(crate) block_shows: f32,
+    /// The guard gone: how long it stays gone, how long he staggers, how long he is knocked
+    /// about by it.
+    pub(crate) broken: f32,
+    pub(crate) broken_stagger: f32,
+    pub(crate) broken_stumble: f32,
+    /// A clean punch counts for this much more on a man caught mid-swing or just after he
+    /// has missed (a counter).
+    pub(crate) counter: f32,
+    /// A body shot on a man with his guard up counts for this much.
+    pub(crate) body_on_guard: f32,
+    /// A body shot on a man ducking counts for this much.
+    pub(crate) body_on_duck: f32,
+    /// A clean punch on a man already staggering counts for this much.
+    pub(crate) on_stagger: f32,
+    /// Two clean ones close together: within this long of the last, seconds, and the second
+    /// at least this much daze.
+    pub(crate) quick: (f32, f32),
+    /// The wind a body shot takes, by the power of it.
+    pub(crate) body_wind: f32,
+    /// At this much daze in one blow (or two quick ones) he stumbles: off balance for
+    /// `stumble.0` seconds and `stumble.2` more for each unit of daze over `stumble.1`,
+    /// `stumble.3` at most; not begun again while more than `stumble_keeps` of that is left.
+    pub(crate) stumble_at: f32,
+    pub(crate) stumble: (f32, f32, f32, f32),
+    pub(crate) stumble_keeps: f32,
+    /// At this much daze in one blow (or any counter) the punch he was throwing is stopped,
+    /// and whatever he meant to follow it with.
+    pub(crate) stops_at: f32,
+    /// At this much daze in one blow he staggers, this long.
+    pub(crate) stagger_at: f32,
+    pub(crate) stagger: f32,
+    /// A man whose daze reaches this goes down.
+    pub(crate) down_at: f32,
+}
+
+/// Who a punch reaches: the man in front of it.
+pub(crate) struct Reach {
+    /// A punch lands this much beyond its move's reach, metres.
+    pub(crate) slack: f32,
+    /// And on a man no more than this far off the way its thrower faces, radians.
+    pub(crate) arc: f32,
+    /// The man the player is squared up to counts this much nearer than he is, metres.
+    pub(crate) squared_up: f32,
+}
+
+/// How hard a man is knocked along the blow's way, m/s (the simulation carries him a third of
+/// it), and the steps he takes to keep his feet.
+pub(crate) struct Knock {
+    /// A punch on the guard.
+    pub(crate) blocked: f32,
+    /// A shove.
+    pub(crate) shoved: f32,
+    /// A clean punch: this, and this for each unit of daze it did.
+    pub(crate) clean: (f32, f32),
+    /// The knock over this is how far his feet shuffle, metres.
+    pub(crate) carried: f32,
+    /// The steps of that shuffle: on his feet, and off balance.
+    pub(crate) steps: (u8, u8),
+}
+
+/// The hit pause: the frames the picture holds on a clean blow, and how far the fight camera
+/// is knocked along its way.
+pub(crate) struct Pause {
+    /// Frames held: a jab, a heavy punch, one that puts a man down.
+    pub(crate) frames: (f32, f32, f32),
+    /// The camera knocked along the blow, metres: a heavy punch, one that puts a man down;
+    /// and down by this.
+    pub(crate) nudge: (f32, f32),
+    pub(crate) nudge_y: f32,
+}
+
+/// What a blow sounds and looks like, by whose it is. A sound's loudness is `.0` and `.1` for
+/// each unit of daze the blow did, `.2` at most.
+pub(crate) struct Blow {
+    /// A punch that reaches nobody leaves its thrower open this long, seconds.
+    pub(crate) miss_open: f32,
+    /// Knuckles on forearms: the guard held, the guard broken.
+    pub(crate) block_vol: (f32, f32),
+    /// The feet of a man shoved.
+    pub(crate) shove_vol: f32,
+    /// The crack of the knuckles, the thud of it going in, the breath out of a man hit in
+    /// the body.
+    pub(crate) punch_vol: (f32, f32, f32),
+    pub(crate) thud_vol: (f32, f32, f32),
+    pub(crate) oof_vol: (f32, f32, f32),
+    /// The least the camera shakes at a heavy blow or one that puts a man down: this, and
+    /// this for each unit of daze.
+    pub(crate) shake: (f32, f32),
+}
+
+pub(crate) static TUNE: Tune = Tune {
+    jab: MoveSpec { name: "jab", hit: 0.15, total: 0.38, reach: 1.32, daze: 0.07, stamina: 0.045, guard: 0.12, high: true },
+    cross: MoveSpec { name: "cross", hit: 0.27, total: 0.63, reach: 1.38, daze: 0.15, stamina: 0.09, guard: 0.24, high: true },
+    hook: MoveSpec { name: "hook", hit: 0.30, total: 0.72, reach: 1.14, daze: 0.21, stamina: 0.13, guard: 0.34, high: true },
+    body: MoveSpec { name: "body", hit: 0.28, total: 0.64, reach: 1.2, daze: 0.10, stamina: 0.09, guard: 0.0, high: false },
+    shove: MoveSpec { name: "shove", hit: 0.18, total: 0.50, reach: 1.25, daze: 0.0, stamina: 0.06, guard: 0.10, high: false },
+    brawler: StyleSpec { name: "brawler", speed: 2.3, think: 0.34, range: 1.0, hurt: 1.0, power: 1.1, pace: 1.0, cost: 1.35, slip: 0.05, block: 0.3, ups: 1, look: Look::town(8, 0) },
+    boxer: StyleSpec { name: "boxer", speed: 2.5, think: 0.22, range: 1.22, hurt: 0.95, power: 0.95, pace: 0.92, cost: 0.85, slip: 0.5, block: 0.35, ups: 1, look: Look::town(3, 0) },
+    big_lad: StyleSpec { name: "big lad", speed: 1.7, think: 0.45, range: 1.05, hurt: 0.55, power: 1.45, pace: 1.28, cost: 1.1, slip: 0.0, block: 0.5, ups: 2, look: Look::town(7, 7) },
+    coward: StyleSpec { name: "coward", speed: 2.6, think: 0.3, range: 1.5, hurt: 1.3, power: 0.8, pace: 1.0, cost: 1.0, slip: 0.1, block: 0.6, ups: 0, look: Look::town(0, 0) },
+    ladjo: StyleSpec { name: "ladjo", speed: 2.5, think: 0.2, range: 1.15, hurt: 0.8, power: 1.1, pace: 0.95, cost: 0.9, slip: 0.3, block: 0.4, ups: 2, look: Look::town(0, 0) },
+    bystander: StyleSpec { name: "bystander", speed: 2.0, think: 0.5, range: 2.0, hurt: 1.6, power: 0.6, pace: 1.1, cost: 1.0, slip: 0.0, block: 0.2, ups: 0, look: Look::town(0, 0) },
+    rules: Rules {
+        slipped_open: 0.42,
+        shove_stagger: (0.3, 0.7),
+        shove_shows: (0.8, 1.3),
+        shove_stumble: 0.5,
+        block_daze: 0.1,
+        block_daze_most: 0.95,
+        block_shows: 0.24,
+        broken: 1.5,
+        broken_stagger: 0.9,
+        broken_stumble: 0.55,
+        counter: 1.45,
+        body_on_guard: 0.7,
+        body_on_duck: 1.4,
+        on_stagger: 1.2,
+        quick: (0.55, 0.06),
+        body_wind: 0.12,
+        stumble_at: 0.18,
+        stumble: (0.42, 0.1, 1.2, 0.65),
+        stumble_keeps: 0.5,
+        stops_at: 0.09,
+        stagger_at: 0.14,
+        stagger: 0.28,
+        down_at: 1.0,
+    },
+    reach: Reach { slack: 0.05, arc: 1.0, squared_up: -2.0 },
+    knock: Knock { blocked: 0.8, shoved: 4.2, clean: (0.6, 9.0), carried: 3.0, steps: (2, 3) },
+    pause: Pause { frames: (2.0, 3.0, 4.0), nudge: (0.07, 0.12), nudge_y: -0.02 },
+    his: Blow {
+        miss_open: 0.22,
+        block_vol: (0.75, 1.0),
+        shove_vol: 1.0,
+        punch_vol: (0.45, 2.0, 1.0),
+        // (the thud of his own is not held down: it is heard by how far off it is)
+        thud_vol: (0.5, 2.5, f32::INFINITY),
+        oof_vol: (0.5, 3.0, 1.0),
+        shake: (0.1, 0.5),
+    },
+    theirs: Blow {
+        miss_open: 0.3,
+        block_vol: (0.8, 1.0),
+        shove_vol: 1.0,
+        punch_vol: (0.5, 2.0, 1.0),
+        thud_vol: (0.5, 2.5, 1.0),
+        oof_vol: (0.5, 3.0, 1.0),
+        shake: (0.15, 0.8),
+    },
+};
