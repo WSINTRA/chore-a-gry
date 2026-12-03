@@ -44,7 +44,7 @@ impl StraysGfx {
 
     pub(super) fn sync(&mut self, scene: &mut Scene, sim: &Sim, mats: &Mats, surf: &RigSurf, cam: V3, time: f32, dt: f32) {
         let mut seen = std::collections::HashSet::new();
-        for d in sim.strays.dogs() {
+        for d in crate::strays::of(sim).dogs() {
             seen.insert(d.id);
             let dist = (d.x - cam.x).hypot(d.z - cam.z);
             if dist > VIEW {

@@ -226,7 +226,7 @@ impl Prejudice {
     }
 
     fn free_for_search(&self, sim: &Sim) -> bool {
-        sim.player.car.is_none() && sim.player.rag.is_none() && !sim.player.dead && sim.player.board.is_none() && sim.heat.level == 0 && !self.hold && sim.boxing.bout.is_none() && sim.boxing.street_t <= 0.0 && sim.gang.threat < 1.0
+        sim.player.car.is_none() && sim.player.rag.is_none() && !sim.player.dead && sim.player.board.is_none() && sim.heat.level == 0 && !self.hold && sim.boxing.bout.is_none() && sim.boxing.street_t <= 0.0 && crate::gang::of(sim).threat < 1.0
     }
 
     /// Begins a stop-and-search: the constable gets out of a panda car that has pulled up

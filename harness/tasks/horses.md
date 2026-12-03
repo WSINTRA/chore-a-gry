@@ -69,7 +69,7 @@
   is done to the horse). Traffic brakes for them, they hop out of the way and never go under a
   wheel. Own ids and dice: the told stream changed only by the new snapshot fields (TOLD_DUMP
   diff). Come on and go only out of sight (`stray_pops` 0); cut sets and roads kept clear by a
-  scene lose them (`Sim::strays_clear`); one mesh each beyond 55 m. Scenario `strays`
+  scene lose them (`TownCue::Strays`); one mesh each beyond 55 m. Scenario `strays`
   (`trotting-*`, `close-sniffing`, `close-sitting`, `close-scratching`, `close-lying`,
   `crossing-car-coming`, `crossing-car-by`, `crossing-over*`, `far`, `chasing-*`, `barking*`,
   `scattering*`); `strays_off`, `strays_hit`, `stray_pops` stay 0. Core tests in

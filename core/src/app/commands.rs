@@ -418,7 +418,7 @@ impl App {
             // `watch stray [deg dist height k]`: round the `k`th nearest stray dog
             "stray" => {
                 let (px, pz) = (s.player.x, s.player.z);
-                let mut by: Vec<(f32, u32)> = s.strays.dogs().map(|q| ((q.x - px).hypot(q.z - pz), q.id)).collect();
+                let mut by: Vec<(f32, u32)> = crate::strays::of(s).dogs().map(|q| ((q.x - px).hypot(q.z - pz), q.id)).collect();
                 by.sort_by(|a, b| a.0.total_cmp(&b.0));
                 match by.get(g(3, 0.0) as usize) {
                     Some(&(_, id)) => Photo::Stray(id, g(0, 60.0).to_radians(), g(1, 3.0), g(2, 1.0)),
@@ -590,7 +590,7 @@ fn goto(s: &mut Sim, word: &str, a: &[f32]) {
 /// `goto <place>` (`Sim::find_place`), `goto strays`, `goto course`: out of any car and there,
 /// the town built round him.
 fn goto_place(s: &mut Sim, word: &str) {
-    let found = if word == "strays" { s.stray_stand() } else { s.find_place(word) };
+    let found = if word == "strays" { crate::strays::viewpoint(s) } else { s.find_place(word) };
     if let Some((x, z, h)) = found {
         if let Some(i) = s.player_car() {
             s.cars[i].driver = Driver::None;

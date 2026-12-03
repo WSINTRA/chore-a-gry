@@ -460,7 +460,7 @@ impl Sim {
         self.player.cd = w.rate;
         // STEALTH HOOK: everybody in the warehouse hears a shot
         let (px, pz) = (self.player.x, self.player.z);
-        self.stealth.noise(crate::stealth::NoiseKind::Gun, px, pz);
+        self.tell(Event::Shot { x: px, z: pz });
         self.player.aim_t = 0.8;
         let car = self.player_car();
         let o = self.cam.pos;

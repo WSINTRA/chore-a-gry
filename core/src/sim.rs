@@ -41,8 +41,9 @@ pub use carry::{case_at, gear_at, Capsule, Give};
 pub mod bus;
 /// CUES: what a director outside the simulation asks of it (the story).
 mod cue;
+mod hunt;
 pub use cue::Cued;
-pub(crate) use cue::{CarCue, CarRole, CastCue, Cue, DriverCue, FightCue, HimCue, HorseCue, JobCue, PropCue, Put, Reply, Still, TownCue};
+pub(crate) use cue::{CarCue, CarRole, CastCue, Cue, DriverCue, FightCue, GangCue, Handed, HimCue, HorseCue, JobCue, PropCue, Put, Reply, Still, TownCue};
 mod way;
 mod rescue;
 pub use rescue::Rescues;
@@ -53,7 +54,7 @@ pub(crate) use rngs::Rngs;
 mod parts;
 /// The systems the simulation is handed to run.
 mod systems;
-pub(crate) use systems::{Event, Hear, Kept, Systems};
+pub(crate) use systems::{Event, Hear, Kept, Solid, Stood, Systems};
 /// POPS: what comes or goes near the camera in view (the harness's `pops`).
 pub(crate) mod pops;
 mod shown;
@@ -161,8 +162,6 @@ pub struct Sim {
     pub(crate) horses: Vec<crate::animals::Horse>,
     pub(crate) sheep: Vec<crate::animals::Sheep>,
     pub(crate) courses: Vec<crate::animals::Course>,
-    /// The stray dogs of the terraces (see strays.rs).
-    pub(crate) strays: crate::strays::Strays,
     /// The level crossings closed for a train (`signals.rs`); the signals run on `time` alone.
     pub(crate) closings: crate::roads::signals::Closings,
     next_id: u32,
@@ -193,14 +192,12 @@ pub struct Sim {
     /// BOXING HOOK: fists, fair fights, street fights (`fight.rs`).
     pub(crate) boxing: crate::fight::Boxing,
     /// GANG HOOK: Mallone's organisation (`gang.rs`).
-    pub(crate) gang: crate::gang::Gang,
     /// The secrets he has found, one bit each (`clocks::FOUND_CLOCKS`); saved as `fd=`.
     pub(crate) finds: u32,
     /// What the features whose systems run inside the step keep with the world, each its
     /// own (`sim/parts.rs`): the simulation holds them and cannot see into them.
     pub(crate) parts: parts::Parts,
     /// STEALTH HOOK: the warehouse's guards, dogs, doors and distractions (`stealth.rs`).
-    pub(crate) stealth: crate::stealth::Stealth,
     /// The cars left at the kerbs of the loaded cells (`sim/parking.rs`).
     pub(crate) parking: parking::Parking,
     /// A line somebody in the world asks to say in passing: (who, the line's key in a `barks`
@@ -285,7 +282,6 @@ impl Sim {
             horses: vec![],
             sheep: vec![],
             courses: vec![],
-            strays: Default::default(),
             closings: Default::default(),
             next_id: 1,
             closed: vec![],
@@ -301,10 +297,8 @@ impl Sim {
             crowd: Default::default(),
             acting: Default::default(),
             boxing: Default::default(),
-            gang: Default::default(),
             finds: 0,
             parts: Default::default(),
-            stealth: Default::default(),
             parking: Default::default(),
             bark_ask: None,
         };
@@ -725,7 +719,7 @@ impl Sim {
                 // STORY HOOK: a story scene's people are moved by the director (story/director.rs)
             } else if self.boxing.fighter(h.id).is_some() && self.fighter_update(&mut h, dt) {
                 // BOXING HOOK: squared up or fighting (fight.rs)
-            } else if self.stealth.is_guard(h.id) {
+            } else if h.posted {
                 // STEALTH HOOK: the warehouse's guards are moved by stealth.rs
             } else if h.kind == HKind::Ped {
                 self.ped_update(&mut h, dt);

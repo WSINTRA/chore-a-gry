@@ -5,7 +5,7 @@
 //! and makes the simulation with the list (`Sim::with`); the step runs what it was given.
 //! Plain data and function pointers: the step costs what a call by name did and keeps
 //! nothing of its own for them.
-use super::{DriverCue, Harm, Phase, Prompt, Reply, Sim, Step, Use};
+use super::{Handed, Harm, Phase, Prompt, Reply, Sim, Step, Use};
 
 /// The systems a simulation runs (`Sim::with`).
 pub(crate) struct Systems {
@@ -22,16 +22,34 @@ pub(crate) struct Systems {
     /// Who is told what happens in the middle of a step (`Sim::tell`): each, at once, in this
     /// order.
     pub(crate) hears: &'static [Hear],
-    /// Who answers the story's cue for a driver beside him (`DriverCue`): one of the cues is
-    /// not the simulation's own to do.
-    pub(crate) driver: fn(&mut Sim, DriverCue) -> Reply,
+    /// Who does a cue that is a feature's (`Handed`: a job called, a horse led, a fight, a
+    /// driver beside him), and answers it: one way out for all of them, whose each is being
+    /// the lister's to say.
+    pub(crate) cue: fn(&mut Sim, Handed) -> Reply,
     /// What an act counts for with the police when it is his (`Sim::crime`): the points it
     /// would be for anybody, and the points it is.
     pub(crate) weigh: fn(&mut Sim, f32) -> f32,
     /// What is saved with the game beside the simulation's own (`Sim::extra_save`): each,
     /// in this order.
     pub(crate) kept: &'static [Kept],
+    /// Who else stands about that is neither a person nor a vehicle of the simulation's
+    /// (`Stood`: the stray dogs): each says where its own are, in this order.
+    pub(crate) stood: &'static [Stood],
+    /// What else he cannot walk through beside the map's own and the vehicles (`Solid`: the
+    /// warehouse's store room door): each, in this order.
+    pub(crate) solid: &'static [Solid],
+    /// Whose a vehicle after him is when it is not the police's (Mallone's motors): whether
+    /// the one with this id is after him, and then from how near, in sight of him, it stops
+    /// chasing as a police car does and boxes him in (`Sim::box_in`), metres.
+    pub(crate) hunt: fn(&Sim, u32) -> Option<f32>,
 }
+
+/// Something solid to a walker that the map does not have (a door shut on him): the point
+/// of a circle of this radius is pushed out of it.
+pub(crate) type Solid = fn(&Sim, &mut f32, &mut f32, f32);
+
+/// Somebody who says where each of their own stands now: its id and place, one call each.
+pub(crate) type Stood = fn(&Sim, &mut dyn FnMut(u32, f32, f32));
 
 /// Something of a feature's that is saved with the game: `key=value` in the save, after
 /// the simulation's own and the story's. A new one goes at the end (`Systems::kept`).
@@ -77,6 +95,20 @@ pub(crate) enum Event {
     FairWon,
     /// He has hit somebody who was doing nothing to him.
     Mayhem,
+    /// The game's dice are thrown again from this seed (`Sim::reseed`).
+    Seeded(u32),
+    /// He has fired a shot from here.
+    Shot { x: f32, z: f32 },
+    /// A vehicle after him that is not the police's (`Systems::hunt`), at this index, has
+    /// pulled up by him: its men get out.
+    HuntOut(usize),
+    /// One of somebody's men (`Fighter::gang`), the person at this index, is put on the floor
+    /// by him and stays there.
+    ManDown(usize),
+    /// Those who had him down have left him on the floor.
+    LeftOnFloor,
+    /// Somebody (by id) is taken back by a scene from a fight or a ride (`CastCue::Mine`).
+    CastTaken(u32),
 }
 
 /// Somebody told of an `Event`.
@@ -88,6 +120,33 @@ impl Sim {
         for hear in self.systems.hears {
             hear(self, &ev);
         }
+    }
+
+    /// Whether anybody else's (`Systems::stood`) stands where `check` says: what a driver
+    /// waits for beside the people.
+    pub(super) fn others_in(&self, check: impl Fn(f32, f32) -> bool) -> bool {
+        let mut any = false;
+        for stood in self.systems.stood {
+            stood(self, &mut |_, x, z| any = any || check(x, z));
+        }
+        any
+    }
+
+    /// A walker of radius `r` at this point is put out of what else is solid
+    /// (`Systems::solid`).
+    pub(super) fn kept_out(&self, x: &mut f32, z: &mut f32, r: f32) {
+        for solid in self.systems.solid {
+            solid(self, x, z, r);
+        }
+    }
+
+    /// Everybody else's (`Systems::stood`) about now: id and place, in the list's order.
+    pub(super) fn others(&self) -> Vec<(u32, f32, f32)> {
+        let mut all = vec![];
+        for stood in self.systems.stood {
+            stood(self, &mut |id, x, z| all.push((id, x, z)));
+        }
+        all
     }
 
     /// F on foot: whether one of the listed takes it (`Systems::uses`), the first that does.

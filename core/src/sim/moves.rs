@@ -29,6 +29,8 @@ pub(crate) const JUMP_STAND: f32 = 2.2;
 pub(crate) const JUMP_SPRINT: f32 = 2.9;
 /// The crouch before he leaves the ground.
 pub const CROUCH_T: f32 = 0.12;
+/// How fast he creeps, crouched (m/s).
+const CROUCH_V: f32 = 1.9;
 /// Horizontal pull he has in the air, m/s².
 pub(crate) const AIR_ACCEL: f32 = 5.0;
 /// A dodge roll: how long, how fast it starts (it slows to about half), and for how much of it
@@ -316,7 +318,7 @@ fn pace(m: &mut Moves, inp: &Input, st: &Steer, box_top: f32, hs: f32, dt: f32) 
     let top = if m.sprinting { if m.blown { BLOWN } else { SPRINT } } else { WALK * st.push } * st.wade;
     let top = top.min(box_top);
     // STEALTH: crouched he creeps
-    let top = if m.crouch && !m.sprinting { top.min(crate::stealth::CROUCH_V) } else { top };
+    let top = if m.crouch && !m.sprinting { top.min(CROUCH_V) } else { top };
     if moving { (st.mx * top, st.mz * top) } else { (0.0, 0.0) }
 }
 
@@ -727,7 +729,7 @@ impl Sim {
         // STEALTH HOOK: the store room's door, while it is locked
         {
             let (mut x, mut z) = (self.player.x, self.player.z);
-            self.stealth_doors(&mut x, &mut z, RADIUS);
+            self.kept_out(&mut x, &mut z, RADIUS);
             self.player.x = x;
             self.player.z = z;
         }

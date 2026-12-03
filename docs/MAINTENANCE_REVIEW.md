@@ -1043,8 +1043,9 @@ parallel with the other ∥ tasks of its batch (separate files).
     | `record` | 1 field | 7 files write what he did | medium: a cue or an event, read by the Gazette |
     | `prej`, `gang`, `stealth`, `strays`, `boxing`, `jobs` | 14, 20, 24, 40, 46, 42 methods | 152 to 456 uses each | large: each is a part with methods of its own type (as `Scram`) once the step can hand it the world |
 - [ ] **M34 `Sim` is handed its systems.** Begun 2026-12-02: step 4 of the route away from the
-  `Sim` god object. **Slices (a) and (b) done: the knot is 13 modules, from 26; (c), the
-  core's interface, is begun** ("As built", "(c) as built" and "What is left", at the end).
+  `Sim` god object. **Slices (a) to (g3) done: the knot is 7 modules, from 26; (c), the
+  core's interface, is begun** ("As built", "(c) as built", "(f) and (g) as built" and "What
+  is left", at the end).
   The design first, as measured on `f65fcc6d` before any code.
   - **What holds the knot, asked of the graph** (`modgraph.py`'s edges with the items that
     make them, and the cycle again with an edge taken out). 26 modules, 30 mutual pairs. Three
@@ -1146,6 +1147,15 @@ parallel with the other ∥ tasks of its batch (separate files).
     | (d2b) `prejudice` out of `Sim` | 52 | 331 (26) | 584 (64) | **11** | 16 |
     | (d3) `gesture` under the simulation | 52 | 331 (26) | 584 (64) | **10** | 15 |
     | (e) `sim` names no `feature` | 52 | 331 (26) | 584 (65) | 10 | 14 |
+    | (f) a feature's cue is handed on | 52 | 331 (26) | 596 (65) | 10 | 14 |
+    | (g1) `strays` out of `Sim` | 51 | 293 (25) | 586 (65) | **9** | 13 |
+    | (g2) `stealth` out of `Sim` | 50 | 270 (24) | 548 (65) | **8** | 12 |
+    | (g3) `gang` out of `Sim` | 49 | 254 (24) | 524 (66) | **7** | 11 |
+
+    (g3)'s commit message says 252 methods in 23 files and a score of 7.4: it was measured
+    before the new file `sim/hunt.rs` (`Sim::hunt`, `Sim::box_in`) was in git's index, which
+    is where the tool lists files from. With it the methods are 254 in 24 files and the
+    score is 7.3, as at (e): the fields gone are worth less to it than a rounding.
 
     Score 6.9 → 7.2 at the last commit (dependencies and encapsulation; 7.1 before the docs that named `bus.rs` were mended). Fields: `systems` in; `force_trap`,
     `trap_seen`, `trap_max`, `trap_cam`, `trap_pops` out (`Pops::traps`; `force_trap` a
@@ -1333,33 +1343,134 @@ parallel with the other ∥ tasks of its batch (separate files).
     one check, `fps > 50` (41 and 47 in two runs), and fails the same check on a client
     built from `ea1aaf22` (47): a frame-rate limit of that scenario on that machine, not
     of this work.
+  - **(f) and (g) as built** (2026-12-03, from main `17dde4f1`; a commit a slice, the full
+    tests on the Studio after each: map 164, core 437 passed, no golden file in any diff):
+    - **(f) a feature's cue** (the author's decision: one entry, not events, because some
+      cues answer). The cues that are a feature's to do are `sim::Handed`, a group each (the
+      jobs', the horses', the fights', Mallone's lot's, a driver beside him, the strays sent
+      off), and go out by one entry of `Systems`, `cue`, which took the place of `driver`:
+      `app::systems::cue` says whose each group is (`jobs::cue`, `animals::cue`,
+      `fight::cue`, `gang::cue`, `driven::cue`, `strays::cue`) and the feature does it and
+      answers (`Reply`). The bodies moved as they were out of `sim/cue.rs`. `FightCue`'s three
+      for Mallone's lot are `GangCue` (five places in the director); what the story's own
+      words asked of the jobs' state (`StoryMoved`, `Rep`, `Purse`) goes the same way
+      (`JobCue::Stale`, `JobCue::Rep`). Outside writes rose by 12: the bodies count as
+      outside now that they are in the features' files, and fall again as each field goes.
+      **Still in `sim/cue.rs` by name**: the kerb and the tow asking the jobs whose a car is
+      (`jobs.own_of`), and `CastCue::Mine` clearing the fight's mark on somebody
+      (`boxing.set_fighter`); they go with `jobs` and `fight`.
+    - **(g1) `strays`** (1 field, 40 methods): the dogs are `strays.rs`'s own in `Parts`, its
+      methods its own functions handed the simulation, read with `strays::of`. Handed:
+      **who else stands about** beside the simulation's people and vehicles,
+      `Systems::stood` (`app::systems::STOOD`: each says where its own are, by a call each),
+      which the traffic's driver waits for (`Sim::others_in`, was `stray_in`) and the watch
+      for things coming and going in view lists (`Sim::others`); the dogs' step is their own
+      entry of `STEPS` (it was the last line of `update_animals`; no other system has that
+      phase, so the order is the same); their dice are thrown when the seed is told
+      (`Event::Seeded`, at `Sim::reseed`). `on_carriageway` is the roads'
+      (`chore_map::roads`).
+    - **(g2) `stealth`** (1 field, 24 methods): `Stealth`'s own methods handed the
+      simulation, read with `stealth::of`. Handed: `Event::Shot` (everybody in the warehouse
+      hears it); **what else is solid to a walker**, `Systems::solid`
+      (`app::systems::SOLID`: the store room's door), asked by `Sim::kept_out` where
+      `stealth_doors` was; and **`Human::posted`**, who the pavements' AI leaves alone,
+      set by whoever posts somebody (the warehouse's guards, the building site's watchman).
+      *This puts back on `Human` what Epic 10.4f took off it* (`guard`, to a table of ids
+      in `Stealth` that the people's step asked for every person): it is two features' and
+      the step's, and a table asked from the step is what tied the step to the feature.
+      `CROUCH_V` is the moves' own. The gang no longer asks the warehouse whether he is held
+      there: the warehouse says so after each change (`gang::watched_elsewhere`, in
+      `stealth::with`), so `stealth` names `gang` and not the other way about.
+    - **(g3) `gang`** (1 field, 17 methods): `Gang`'s own methods handed the simulation, read
+      with `gang::of`; `Known::gang()` is gone; the warehouse uses three verbs
+      (`gang::alert`, `chase`, `call_off`). Handed: **whose a vehicle after him is when it
+      is not the police's**, `Systems::hunt` (`gang::hunt`): whether this one is after him
+      and from how near it boxes him in; asked by the traffic's driver only of a car that
+      chases at all (it asked `gang.motor` of every car). The boxing-in has nothing of
+      Mallone's in it and is the driver's own (`sim/hunt.rs`, `Sim::box_in`: `gang_drive`
+      as it was). Four more events at the places of the calls and writes they replace:
+      `HuntOut` (the lads get out), `ManDown` and `LeftOnFloor` (told by `fight.rs`),
+      `CastTaken` (`CastCue::Mine`).
+    - **The rule that came out of these three**: what the step asks of a feature in its
+      middle is one of four things, and each has its list or entry: something *told*
+      (`Event`), something *asked of everybody listed* (`stood`, `solid`, `uses`,
+      `prompts`), a *single answer by whoever was listed* (`hunt`, `weigh`, `cue`), or
+      *data on the person or vehicle* when it is asked for every one of them every step
+      (`Human::posted`, as `Car::guest` and `Car::driven`): a table kept by the feature
+      and asked through `Parts` costs a hash every time, which is nothing for a cue and
+      too much per person per step.
+    - **`Parts` and being taken out**: a part is out while its feature works on it
+      (`with`), and asking for it then stops the game (`Parts::kept`), where
+      `mem::take` used to hand back an empty one silently. Nothing in the tests, the
+      scenarios or the movement runs asks for one that is out; it is the thing to look at
+      first if a new call from inside a feature's step ends in that message.
+  - **Proof that nothing in play changed, (f) to (g3)** (2026-12-03, the Studio, on
+    `c141c2ea` against `17dde4f1`, where these slices began): the full tests after every
+    commit (map 164, core 437), no told, tile or texture golden and no baseline in any
+    diff. The step: `step_bench` three times each, turn about (slot `simcore-base` holds
+    `17dde4f1`'s sources): before 535.0, 532.9, 520.8 us, after 521.5, 520.4, 520.1 us
+    (another agent's build had the machine for the first two pairs: load 16); best against
+    best -0.1%, the checksum the same on all six (-53447.119). The handed lists cost
+    nothing that shows: the dogs are asked for through `Parts` once for a car's look
+    ahead as they were through the field, and `hunt` only of a car that chases. The
+    animq, all 46 movements: every measured number the same as the reference (23,164
+    compared; the three that differ are one check's limit and its words, `guard-punch`
+    "no slower than the build before", worked out from whichever reference it is run
+    against, as before); nothing worse, nothing better, do no harm: all pass. Scenarios on
+    the client built from `c141c2ea`: `smoke gang boxing fair-fight job-scrap eggs trap
+    ride-along moor-ride ride-on humps strays stealth` pass every check (281 of 281) and
+    all 21 `story-*` (387 of 387), no page error in any; `warehouse` fails one check of
+    seven, `fps > 50` (50 this run; 41 and 47 before, and 47 on a client built from
+    `ea1aaf22`): that scenario's frame-rate limit on that machine, as recorded above.
   - **Looked at and left** (M33's small candidates): `finds` is one number two features
     share (the clocks and the mushroom) and the save keeps: it has no better home than the
     world. `acting` is what the story's cues write and the renderer reads, the simulation's
     to carry. `closings` is read by the traffic itself (`sim/graph.rs`), so it is the
     simulation's, and `signals.rs` is its one writer.
-  - **What is left**, in order:
-    1. **A feature's cue.** `sim/cue.rs` still calls the fight's, the gang's, the jobs', the
-       animals' and the strays' methods by name to do what a scene asks (about twenty
-       calls). One more thing handed, as the driver is (`Systems::driver`): the cue goes to
-       whoever was listed for it. This is what lets the rest of the typed fields go.
-    2. The typed fields, each as `record` and `prejudice` went (state in `Parts`, read with
-       `of`, methods of its own type handed the simulation): `strays` (also needs
-       `on_carriageway` moved to the roads' side, and "who else stands here" asked of a
-       list, for `sim/cars.rs` and `sim/pops.rs`), `stealth`, `gang`, `crowd` with `garden`,
-       `fight`/`boxing`, `jobs`, `animals`. `feature` leaves the knot with the last of them.
-    3. (c2-c4 for the features) `humans`, `cars`, `player` private: the features' reads of
+  - **What is left**, in order (the knot is `animals`, `crowd`, `feature`, `fight`,
+    `garden`, `jobs`, `sim`; `sim` names `animals`, `crowd`, `fight` and `jobs`):
+    1. **`crowd` with `garden`: a decision first.** The people at places are not a feature
+       beside the simulation: `Crowd::stay(id)` is asked of every person every step by the
+       people's own step (`sim/people.rs`, `sim.rs`, `sim/carry.rs`), `crowd_manage` and
+       `stay_update` are called from inside it, and `Stay`, `Spot`, `Act` and `Kit` are
+       used by the fight, the gang, the site, the busker and the renderer. Two ways, the
+       author's to choose: (A) count it as what it is, the simulation's own
+       (`sim/crowd.rs`, as `bus` went), and cut `crowd` -> `garden` (ten places: the pub
+       tables' geometry, the drinkers' look and their cheer at a goal), so that `garden`
+       is a feature over it; or (B) `Stay` back on `Human` as the simulation's data (what
+       Epic 10.4 took off it), the blocks filled and the waiting list a part of
+       `crowd.rs` in `Parts`, and its two calls a `STEPS` entry and a hand-on. (A) is
+       smaller and is what the code says it is.
+    2. **`fight`/`boxing`**: 1 field read from ten files. In `sim/` by name:
+       `fighter_update` in the people's step, six `box_*` calls in the player's and the
+       camera's, `boxing.has_gun` (a pickup), `boxing.me.evade` (the moves), and
+       `CastCue::Mine`. `Known::boxing()` and `police_broke_it_up()` go with it.
+    3. **`jobs`**: in `sim/` by name: `jobs.own_of(id)` (three places: whose a car is, for
+       the kerb, the tow and the tidy-up: data on the car, `Car::job`, is the likely
+       answer), `jobs.kit` (the trap's wind), the car a job wants (`sim/people.rs`),
+       `job_fail`, and `JobKind`, `Mode`, the three `KIT_*` in the cue's types and the
+       trap's (they become the simulation's, as `Driven` did). `Known::job()`, `jobs()`,
+       `nearest_board()` go with it.
+    4. **`animals`**: three fields (`horses`, `sheep`, `courses`), 13 places in `sim/`
+       (the pops' lists, which `Systems::stood` now carries for the dogs; the snapshot
+       line in `sim.rs`; `Known::horses()`).
+       `feature` leaves the knot with the last of these.
+    5. (c2-c4 for the features) `humans`, `cars`, `player` private: the features' reads of
        what is not theirs by `Known` (two files do now), their changes by verbs. `fight.rs`
        alone reads `humans` at 94 places by index, and the tests set fields: this is the
        long one, a feature a slice.
-    4. (c5) `cam` and `world`.
+    6. (c5) `cam` and `world`.
     `Parts` can go for a feature when nothing is told to it or asked of it in the middle of
-    a step (then the feature holds its state, as `eggs.rs` does); for `record` and
-    `prejudice` that is not so, and it stays.
-  - **For the author to decide**: (1) step 1 above: one `Systems` entry for features' cues,
-    or the cues told as events (an event has no answer, and some cues answer); (2) whether
-    `bus` folded into `sim/` is right, or it should be a system of its own; (3) `ride-along`
-    scores 93 in the retaken reference where M34/MR13 wrote 80: not looked into here.
+    a step (then the feature holds its state, as `eggs.rs` does); for `record`,
+    `prejudice`, `strays`, `stealth` and `gang` that is not so, and it stays.
+  - **For the author to decide**: (1) `crowd`: (A) or (B) above; (2) whether `Human::posted`
+    back on `Human` is right (it reverses Epic 10.4f for the reason given under (g2)), or
+    the step should ask a list who moves each person; (3) whether `bus` folded into `sim/`
+    is right, or it should be a system of its own; (4) `ride-along` scores 93 in the
+    retaken reference where M34/MR13 wrote 80: not looked into here; (5) the sheep test
+    loosened with the speed humps (`b203af81`): the assertion it
+    had (one alert on the last frame) holds on main as it is now and is put back
+    (`c141c2ea`); nothing to decide unless it turns again with the map.
 
 **Recommended first batch** (all ∥, separate files, about two days):
 

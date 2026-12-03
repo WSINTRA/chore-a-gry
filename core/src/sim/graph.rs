@@ -546,7 +546,7 @@ pub(super) fn next_target(rng: &mut Rng, h: &mut Human) {
     // metre or more back along it, so that nobody's way ends in the road and the next one runs
     // along it)
     for k in 1..=6 {
-        if !crate::strays::on_carriageway(p[0], p[1]) {
+        if !crate::roads::on_carriageway(p[0], p[1]) {
             break;
         }
         let back = if toward_b { -(k as f32) } else { k as f32 };

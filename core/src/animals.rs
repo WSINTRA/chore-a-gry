@@ -1,7 +1,7 @@
 //! Animals that are not vehicles: cobs tethered on greens and loose in pastures, sheep grazing
 //! the pastures and the moor, and the coursing on the fields (a running dog slipped after a hare,
 //! which always gets away). The simulation moves them; render.rs gives them legs.
-use crate::sim::{horse_stride, Phase, Sim, Step};
+use crate::sim::{horse_stride, HorseCue, Phase, Reply, Sim, Step};
 use crate::world::*;
 use std::f32::consts::PI;
 use crate::math::{Rng, hash, wrap_angle};
@@ -361,6 +361,18 @@ fn green_gone(h: &Horse, (cob, mare): (bool, bool)) -> Option<bool> {
     }
 }
 
+/// What a scene asks of the horses (`sim::HorseCue`: the simulation hands it on,
+/// `app::systems`).
+pub(crate) fn cue(s: &mut Sim, c: HorseCue) -> Reply {
+    match c {
+        HorseCue::Away { cob, mare } => (s.jobs.cob_away, s.jobs.mare_away) = (cob, mare),
+        HorseCue::Settle => s.settle_cob(),
+        HorseCue::Lead { horse, to } => return Reply::Yes(s.lead_horse(horse, to.0, to.1)),
+        HorseCue::Feed(x, z) => s.feed_horses(x, z),
+    }
+    Reply::Done
+}
+
 /// The animals' system in the step (`app::systems::STEPS`).
 pub(crate) const STEPS: &[(Phase, Step)] = &[(Phase::Animals, |s, _, dt| s.update_animals(dt))];
 
@@ -426,7 +438,6 @@ impl Sim {
                 c.step(rng, dt);
             }
         }
-        self.update_strays(dt);
     }
 
     /// The horses: off and back on their tethers unseen, led, fed, roaming, and kept clear of
@@ -1060,19 +1071,15 @@ mod tests {
         s.player.x = qx + 2.5;
         s.player.z = qz;
         let mut fled = 0.0f32;
-        // (she has seen him at some time as she goes: by the end she may be a metre past where
-        // she minds him, which turns on what the traffic near by was doing)
-        let mut alert = false;
         for k in 0..(60 * 6) {
             s.step(&Input::default(), 1.0 / 60.0);
-            alert |= s.sheep.iter().any(|q| q.alert);
             fled = fled.max(s.sheep.iter().map(|q| q.speed).fold(0.0, f32::max));
             if k % 30 == 0 {
                 check(&s);
             }
         }
         assert!(fled > 1.5, "nobody ran: {fled} m/s");
-        assert!(alert);
+        assert!(s.sheep.iter().any(|q| q.alert));
     }
 
     /// Where an animal's nose, middle or rump (`half` m before and behind its middle, `r` round

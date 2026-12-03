@@ -318,7 +318,7 @@ impl App {
             let _ = write!(o, "{}[\"{k}\",{x:.0},{z:.0}]", if o.ends_with('[') { "" } else { "," });
         };
         for c in &s.cars {
-            if s.gang.motor(c.id) == 1 && !c.wreck {
+            if crate::gang::of(s).motor(c.id) == 1 && !c.wreck {
                 // GANG HOOK: one of Mallone's motors
                 blip("g", c.x, c.z);
             } else if c.kind.is_cop() && !c.wreck && c.driver == Driver::Ai {

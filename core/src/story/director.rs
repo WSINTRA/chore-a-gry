@@ -7,7 +7,7 @@
 use super::data::*;
 use super::places;
 use crate::jobs::{JobKind, Mode};
-use crate::sim::{CarCue, CarKind, CarRole, CastCue, Cue, Cued, Driver, DriverCue, FightCue, Fx, HKind, HimCue, HorseCue, Input, JobCue, Known, PropCue, Put, Sim, Still, TownCue};
+use crate::sim::{CarCue, CarKind, CarRole, CastCue, Cue, Cued, Driver, DriverCue, FightCue, Fx, GangCue, HKind, HimCue, HorseCue, Input, JobCue, Known, PropCue, Put, Sim, Still, TownCue};
 use crate::math::lerp_angle;
 use crate::world::ground_y;
 use std::collections::{BTreeMap, BTreeSet};
@@ -962,7 +962,7 @@ impl Director {
             }
             Phase::Cut(_) => self.open_cut_set(sim),
             Phase::Chase { .. } => {
-                sim.cue(Cue::Fight(FightCue::CallOff));
+                sim.cue(Cue::Gang(GangCue::CallOff));
                 if sim.job().is_some_and(|j| j.kind == JobKind::Story) {
                     sim.cue(Cue::Job(JobCue::Cancel));
                 }

@@ -10,7 +10,7 @@
 
 ## Snapshot fields
 
-Mallone (`Sim::gang_snapshot`, `core/src/gang.rs`): `gang_threat` (0-5, its own, not police heat)
+Mallone (`Gang::snapshot`, `core/src/gang.rs`): `gang_threat` (0-5, its own, not police heat)
 and `gang_threat_f`, `gang_turf` (whose ground he is on: `beckfoot docks howe carr`), `gang_known`,
 `gang_cars gang_car_dist gang_lads gang_lookouts gang_seen` (a lookout has him and is on the phone),
 `gang_backing` (they are letting him go), `gang_calls`, `gang_last`, `gang_front` (the front he is at).

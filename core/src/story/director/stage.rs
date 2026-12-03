@@ -307,8 +307,8 @@ impl Director {
     /// point is the chase's spot) and the wake from black covers it: no second move, no second
     /// fade.
     pub(super) fn chase_again(&mut self, sim: &mut Cued, from: (f32, f32, f32, Option<CarKind>)) {
-        sim.cue(Cue::Fight(FightCue::CallOff));
-        sim.cue(Cue::Fight(FightCue::Disband));
+        sim.cue(Cue::Gang(GangCue::CallOff));
+        sim.cue(Cue::Gang(GangCue::Disband));
         let (x, z, h) = chase_spot(from);
         let woke = sim.down_fade() > 0.0;
         if sim.him().car.is_some() || (sim.him().x - x).hypot(sim.him().z - z) > 0.5 {
@@ -405,7 +405,7 @@ impl Director {
             },
             Verb::Chase { cars, mark, r } => match self.mark(mark) {
                 Some((x, z, _)) => {
-                    sim.cue(Cue::Fight(FightCue::Chase(*cars)));
+                    sim.cue(Cue::Gang(GangCue::Chase(*cars)));
                     self.story_job(sim, st, (x, z), *r, Mode::Drive, None, 0.6);
                     let car = sim.his_car().map(|c| c.kind);
                     Phase::Chase { retry: 0.0, from: (sim.him().x, sim.him().z, sim.him().heading, car) }
@@ -818,7 +818,7 @@ impl Director {
             // stand about while he is down; once he is on his feet again the chase is set
             // up again from its start, with fresh motors after him
             if retry == 0.0 {
-                sim.cue(Cue::Fight(FightCue::CallOff));
+                sim.cue(Cue::Gang(GangCue::CallOff));
             }
             // gone down, he wakes where the chase is set up again (`Sim::respawn` reads
             // the stage's retry point), so `chase_again` has nothing to move

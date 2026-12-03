@@ -113,8 +113,6 @@ pub trait Known {
     fn boxing(&self) -> &crate::fight::Boxing;
     /// Whether the police came and whoever was fighting him walked off.
     fn police_broke_it_up(&self) -> bool;
-    /// Mallone's organisation.
-    fn gang(&self) -> &crate::gang::Gang;
     /// The horses on the greens and in the pastures.
     fn horses(&self) -> &[crate::animals::Horse];
 }
@@ -197,9 +195,6 @@ impl Known for Sim {
     }
     fn police_broke_it_up(&self) -> bool {
         Sim::police_broke_it_up(self)
-    }
-    fn gang(&self) -> &crate::gang::Gang {
-        &self.gang
     }
     fn horses(&self) -> &[crate::animals::Horse] {
         &self.horses

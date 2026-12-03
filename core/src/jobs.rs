@@ -9,7 +9,7 @@
 //! Work is found at boards: the wagon on the green, and a noticeboard on roughly one block in
 //! eight. Money buys vehicles and upgrades at the wagon; a good name unlocks better work.
 use crate::footing::{self, Asker, Hint};
-use crate::sim::{door_local, gait_rate, seat_local, CarKind, Driver, Fx, Input, Phase, PickKind, Pickup, Prop, Sim, Step};
+use crate::sim::{door_local, gait_rate, seat_local, CarKind, Driver, Fx, Input, JobCue, Phase, PickKind, Pickup, Prop, Reply, Sim, Step};
 use crate::math::lerp_angle;
 use std::f32::consts::PI;
 use crate::world::*;
@@ -359,6 +359,34 @@ fn money(v: i64) -> String {
 // ---------------------------------------------------------------------------------------------
 // Simulation side
 // ---------------------------------------------------------------------------------------------
+
+/// What a scene asks about the jobs (`sim::JobCue`: the simulation hands it on,
+/// `app::systems`).
+pub(crate) fn cue(s: &mut Sim, c: JobCue) -> Reply {
+    match c {
+        JobCue::Start(kind, seed) => {
+            s.job_start(kind, seed, None);
+        }
+        JobCue::Story { title, text, at, r, mode, car, dwell } => s.job_story(title, text, at.0, at.1, r, mode, car, dwell),
+        JobCue::Cancel => s.job_cancel(),
+        JobCue::Forget => s.jobs.last.clear(),
+        JobCue::Goto => s.job_goto(),
+        JobCue::Marker(x, z) => {
+            if let Some(j) = s.jobs.active.as_mut() {
+                if j.kind == JobKind::Story {
+                    if let Some(t) = j.stages.get_mut(0).and_then(|s| s.targets.get_mut(0)) {
+                        t.x = x;
+                        t.z = z;
+                    }
+                }
+            }
+        }
+        JobCue::Stale => s.jobs.dirty = true,
+        JobCue::Rep { n, set } => s.jobs.rep = if set { n } else { (s.jobs.rep + n).max(0) },
+        JobCue::Clear => s.job_leave_now(),
+    }
+    Reply::Done
+}
 
 /// The jobs' system in the step (`app::systems::STEPS`).
 pub(crate) const STEPS: &[(Phase, Step)] = &[(Phase::Jobs, |s, inp, dt| s.update_jobs(inp, dt))];

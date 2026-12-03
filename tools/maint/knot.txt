@@ -4,9 +4,6 @@ animals
 crowd
 feature
 fight
-gang
 garden
 jobs
 sim
-stealth
-strays

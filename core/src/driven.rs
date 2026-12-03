@@ -7,7 +7,7 @@
 //! What it keeps (`sim::Driven`, plain data beside `Car`) is the vehicle's, not the
 //! simulation's: `Car::driven`, put there by `start` and taken off by `end`, with the vehicle
 //! if it goes. The simulation does not call in here: the story's cue for a driver is handed
-//! on to `cue` (`Systems::driver`). The rest of the simulation asks
+//! on to `cue` (`Systems::cue`). The rest of the simulation asks
 //! the vehicle, not this file: the traffic's driver which turning is next and whether to pull
 //! up (`Driven::next`, `arrived`), `Sim::mount` whether somebody is taking him somewhere in it
 //! (`Mount::Driven`), the renderer who is at the wheel (`look`, `perf`). The story starts and
@@ -63,7 +63,7 @@ fn route(a: u32, b: u32) -> Vec<u32> {
 pub(crate) const STEPS: &[(Phase, Step)] = &[(Phase::Features, |s, _, dt| update(s, dt))];
 
 /// The story's cue for a driver beside him (`sim::DriverCue`), which the simulation hands on
-/// to whoever was listed to answer it (`app::systems`: `Systems::driver`).
+/// to whoever was listed to answer it (`app::systems`: `Systems::cue`).
 pub(crate) fn cue(s: &mut Sim, c: DriverCue) -> Reply {
     match c {
         DriverCue::Start { car, to, look } => return Reply::Yes(start(s, car, to, look)),

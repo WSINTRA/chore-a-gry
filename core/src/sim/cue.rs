@@ -85,8 +85,10 @@ pub(crate) enum Cue<'a> {
     Horse(HorseCue<'a>),
 
     // ---- fights, Mallone's lot, and a driver for him
-    /// A fair fight, a street fight, a chase (`FightCue`).
+    /// A fair fight, a street fight (`FightCue`).
     Fight(FightCue<'a>),
+    /// Mallone's motors and his lads (`GangCue`).
+    Gang(GangCue),
     /// Somebody else at the wheel with him beside them (`DriverCue`).
     Driver(DriverCue),
 
@@ -261,7 +263,7 @@ pub(crate) enum PropCue {
     Take(u32),
 }
 
-/// What is asked of the fights and of Mallone's lot (`fight.rs`, `gang.rs`).
+/// What is asked of the fights (`fight.rs`).
 pub(crate) enum FightCue<'a> {
     /// A fair fight with one of the scene's people at a point, the ring named for its `place`;
     /// `again`: one he lost, taken again now he has his breath back.
@@ -280,6 +282,10 @@ pub(crate) enum FightCue<'a> {
     Again(&'a [u32]),
     /// This one is done with him: nobody is squared up to him.
     Release(u32),
+}
+
+/// What is asked of Mallone's lot (`gang.rs`).
+pub(crate) enum GangCue {
     /// So many of Mallone's motors are sent after him.
     Chase(u32),
     /// And they are called off.
@@ -358,6 +364,11 @@ pub(crate) enum JobCue<'a> {
     Forget,
     /// He is put where the one in hand wants him next (the harness's `story goto`).
     Goto,
+    /// What is offered him is worked out again (`Cue::StoryMoved`).
+    Stale,
+    /// His name with those who give work, up or down (`Cue::Rep`), or (`set`) set outright
+    /// (`Cue::Purse`).
+    Rep { n: i32, set: bool },
     /// The scene's own has its marker here now (whom he is to talk to has moved).
     Marker(f32, f32),
     /// What a finished one left standing about goes now, seen or not.
@@ -400,11 +411,34 @@ impl Reply {
     }
 }
 
+/// A cue that is not the simulation's own to do: a feature's, handed on to it with what it
+/// answers (`Systems::cue`: the shell lists whose each group is). The story asks for these
+/// as it asks for any other (`Cue`); the simulation does not know who does them.
+pub(crate) enum Handed<'a> {
+    /// The jobs' (`jobs.rs`).
+    Job(JobCue<'a>),
+    /// The horses' (`animals.rs`).
+    Horse(HorseCue<'a>),
+    /// The fights' (`fight.rs`).
+    Fight(FightCue<'a>),
+    /// Mallone's lot's (`gang.rs`).
+    Gang(GangCue),
+    /// A driver beside him (`driven.rs`).
+    Driver(DriverCue),
+    /// The stray dogs' (`TownCue::Strays`).
+    Strays { pts: &'a [(f32, f32)], r: f32, all: bool },
+}
+
+/// Hands a feature's cue to whoever was listed for it.
+fn hand(s: &mut Sim, c: Handed) -> Reply {
+    (s.systems.cue)(s, c)
+}
+
 fn apply(s: &mut Sim, c: Cue) -> Reply {
     match c {
         Cue::Show(fx) => s.fx.push(fx),
         Cue::Prompt(text) => s.prompt = text,
-        Cue::StoryMoved => s.jobs.dirty = true,
+        Cue::StoryMoved => return hand(s, Handed::Job(JobCue::Stale)),
         Cue::Hush => s.unshow(|f| matches!(f, Fx::Toast(_) | Fx::Sound { .. } | Fx::Big(..))),
         Cue::Bark(who, key) => s.bark_ask = Some((who, key)),
         Cue::Barks => return Reply::Bark(s.bark_ask.take()),
@@ -414,16 +448,17 @@ fn apply(s: &mut Sim, c: Cue) -> Reply {
             }
         }
         Cue::Pay(n) => s.player.cash += n,
-        Cue::Rep(n) => s.jobs.rep = (s.jobs.rep + n).max(0),
+        Cue::Rep(n) => return hand(s, Handed::Job(JobCue::Rep { n, set: false })),
         Cue::Purse { cash, rep } => {
             s.player.cash = cash;
-            s.jobs.rep = rep;
+            return hand(s, Handed::Job(JobCue::Rep { n: rep, set: true }));
         }
-        Cue::Job(j) => job(s, j),
+        Cue::Job(j) => return hand(s, Handed::Job(j)),
         Cue::Town(t) => town(s, t),
-        Cue::Horse(h) => return horse(s, h),
-        Cue::Fight(f) => fight(s, f),
-        Cue::Driver(d) => return driver(s, d),
+        Cue::Horse(h) => return hand(s, Handed::Horse(h)),
+        Cue::Fight(f) => return hand(s, Handed::Fight(f)),
+        Cue::Gang(g) => return hand(s, Handed::Gang(g)),
+        Cue::Driver(d) => return hand(s, Handed::Driver(d)),
         Cue::Him(h) => him(s, h),
         Cue::Cast(id, c) => cast(s, id, c),
         Cue::NewCast { kind, look, at: (x, z), heading } => {
@@ -446,60 +481,6 @@ fn apply(s: &mut Sim, c: Cue) -> Reply {
         Cue::CameraBack => s.camera_hand_back(),
     }
     Reply::Done
-}
-
-fn fight(s: &mut Sim, c: FightCue) {
-    match c {
-        FightCue::Bout { man, at, place, style, name, again } => {
-            if again {
-                s.boxing.me.daze = 0.0;
-            }
-            s.bout_with(man, at.0, at.1, place, style, name);
-        }
-        FightCue::EndBout => s.end_bout(),
-        FightCue::Hostile { man, style, name } => {
-            s.make_hostile(man, style, name);
-            if let Some(f) = s.boxing.fighter_mut(man) {
-                f.story = true;
-            }
-            if let Some(h) = s.humans.iter_mut().find(|h| h.id == man) {
-                h.actor = false;
-                let mut perf = crate::gesture::Perform::default();
-                perf.face = crate::face::EXPRESSIONS.iter().position(|e| *e == "angry").unwrap_or(0) as u8;
-                s.acting.set_perf(h.id, perf);
-            }
-        }
-        FightCue::Fists { backdrop } => {
-            s.boxing.me.downs = 0;
-            s.boxing.fists = true;
-            s.boxing.backdrop = backdrop;
-        }
-        FightCue::NoBackdrop => s.boxing.backdrop = None,
-        FightCue::Again(men) => {
-            for &id in men {
-                if let Some(f) = s.humans.iter().find(|h| h.id == id).and_then(|h| s.boxing.fighter_mut(h.id)) {
-                    if !f.out {
-                        f.leave = false;
-                        f.hostile = true;
-                        f.calm = 0.0;
-                    }
-                }
-            }
-            s.boxing.me.downs = 0;
-        }
-        FightCue::Release(id) => s.boxing_release(id),
-        FightCue::Chase(cars) => s.gang_chase(cars),
-        FightCue::CallOff => s.gang_call_off(),
-        FightCue::Disband => {
-            let gone: Vec<u32> = s.cars.iter().filter(|c| s.gang.motor(c.id) != 0 && c.driver != Driver::Player).map(|c| c.id).collect();
-            s.cars.retain(|c| !gone.contains(&c.id));
-            let lads: Vec<u32> = s.humans.iter().filter(|h| !h.actor && s.boxing.fighter(h.id).is_some_and(|f| f.gang)).map(|h| h.id).collect();
-            for id in &lads {
-                s.boxing.set_fighter(*id, None);
-            }
-            s.humans.retain(|h| !lads.contains(&h.id));
-        }
-    }
 }
 
 fn him(s: &mut Sim, c: HimCue) {
@@ -620,7 +601,7 @@ fn cast(s: &mut Sim, id: u32, c: CastCue) {
             s.boxing.set_fighter(id, None);
             h.actor = true;
             h.panic = 0.0;
-            s.gang.set_signal(id, 0);
+            s.tell(Event::CastTaken(id));
         }
         CastCue::Put { x, z, h: heading, on } => {
             h.x = x;
@@ -767,11 +748,6 @@ fn prop(s: &mut Sim, c: PropCue) -> Reply {
     }
 }
 
-/// A driver beside him is another system's to give (`Systems::driver`: the shell's list).
-fn driver(s: &mut Sim, c: DriverCue) -> Reply {
-    (s.systems.driver)(s, c)
-}
-
 fn town(s: &mut Sim, c: TownCue) {
     match c {
         TownCue::Hold { stand_down, shield, retry } => (s.asked.stand_down, s.asked.shield, s.asked.retry) = (stand_down, shield, retry),
@@ -783,7 +759,9 @@ fn town(s: &mut Sim, c: TownCue) {
             s.closed.truncate(keep);
         }
         TownCue::Kerbs(marks) => s.keep_marks_clear(marks),
-        TownCue::Strays { pts, r, all } => s.strays_clear(pts, r, all),
+        TownCue::Strays { pts, r, all } => {
+            hand(s, Handed::Strays { pts, r, all });
+        }
         TownCue::Kerb(x, z) => s.cars.retain(|c| !(c.driver == Driver::None && s.jobs.own_of(c.id) == 0 && !c.job && (c.x - x).abs() < 5.0 && (c.z - z).abs() < 5.0)),
         TownCue::CarsGone(ids) => s.cars.retain(|c| !ids.contains(&c.id)),
         TownCue::PeopleGone(ids) => s.humans.retain(|h| !ids.contains(&h.id)),
@@ -792,38 +770,5 @@ fn town(s: &mut Sim, c: TownCue) {
             let towed: Vec<u32> = s.cars.iter().filter(|c| c.burn >= 0.0 && Some(c.id) != pc && !c.job && s.jobs.own_of(c.id) == 0).map(|c| c.id).collect();
             s.cars.retain(|c| !towed.contains(&c.id));
         }
-    }
-}
-
-fn horse(s: &mut Sim, c: HorseCue) -> Reply {
-    match c {
-        HorseCue::Away { cob, mare } => (s.jobs.cob_away, s.jobs.mare_away) = (cob, mare),
-        HorseCue::Settle => s.settle_cob(),
-        HorseCue::Lead { horse, to } => return Reply::Yes(s.lead_horse(horse, to.0, to.1)),
-        HorseCue::Feed(x, z) => s.feed_horses(x, z),
-    }
-    Reply::Done
-}
-
-fn job(s: &mut Sim, c: JobCue) {
-    match c {
-        JobCue::Start(kind, seed) => {
-            s.job_start(kind, seed, None);
-        }
-        JobCue::Story { title, text, at, r, mode, car, dwell } => s.job_story(title, text, at.0, at.1, r, mode, car, dwell),
-        JobCue::Cancel => s.job_cancel(),
-        JobCue::Forget => s.jobs.last.clear(),
-        JobCue::Goto => s.job_goto(),
-        JobCue::Marker(x, z) => {
-            if let Some(j) = s.jobs.active.as_mut() {
-                if j.kind == crate::jobs::JobKind::Story {
-                    if let Some(t) = j.stages.get_mut(0).and_then(|s| s.targets.get_mut(0)) {
-                        t.x = x;
-                        t.z = z;
-                    }
-                }
-            }
-        }
-        JobCue::Clear => s.job_leave_now(),
     }
 }

@@ -14,7 +14,7 @@
 
 ## Snapshot fields
 
-Stealth (`Sim::stealth_snapshot`, `core/src/stealth.rs`): `stealth` (guards or the captivity are
+Stealth (`Stealth::snapshot`, `core/src/stealth.rs`): `stealth` (guards or the captivity are
 on), `guards` (standing), `guard_states` and `guard_sus` (each guard's state, `patrol suspicious
 investigating alert searching fighting down`, and his meter 0..1, comma separated), `g0_state ..
 g3_state`, `g0_sus`, `g0_dist` (metres to him), `g0_lx g0_lz` (where he is in the warehouse's

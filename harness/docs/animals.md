@@ -103,7 +103,7 @@ scatters them along the street, and they come back after a while. A horse and tr
 their street is run after on the pavement, barked at, and given up after a few seconds; nothing is
 done to the horse. Traffic brakes for a dog ahead of it (`car_ai`), and a dog hops out of the way
 of anything coming at it. A story scene's cut set and the road it keeps clear lose their strays
-(`Sim::strays_clear`), and they keep out of its people's and camera's ground. Within 55 m of the
+(`TownCue::Strays`), and they keep out of its people's and camera's ground. Within 55 m of the
 camera a dog is posed part by part (`beasts::animate_stray`), out to 170 m drawn as one mesh
 standing, mid-stride or lying (`beasts::dog_whole`). Scenario `strays`.
 

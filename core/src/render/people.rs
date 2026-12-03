@@ -1708,7 +1708,7 @@ impl Render {
                     gait.fast = fight_fast(sim.boxing.fighter(h.id));
                     stay_pose(&mut gait, g, h, sim.acting.perf(h.id), dt);
                     // BOXING HOOK: squared up, punching, hit, getting up; a lookout on his phone
-                    if let Some(b) = crate::fight::human_pose(h, sim.boxing.fighter(h.id), sim.gang.signal(h.id), gait.t).filter(|_| !h.dead) {
+                    if let Some(b) = crate::fight::human_pose(h, sim.boxing.fighter(h.id), crate::gang::of(sim).signal(h.id), gait.t).filter(|_| !h.dead) {
                         gait.boxing = Some(b);
                         gait.grip = [crate::gesture::H_FIST; 2];
                         gait.hands = Some((b.hands, b.w));
