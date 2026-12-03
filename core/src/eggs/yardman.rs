@@ -2,12 +2,12 @@
 //! (`CastId::Yardman`, assets/people.py `yardman`) stands on the pavement by the scrapyard's
 //! fence, looking at the road. When Ladjo walks up to him he turns to him and says one thing,
 //! the author's line (`story/scenes/eggs.txt`, said in passing as the boards' regulars' are:
-//! `Sim::bark_ask`, played by the story's director), and says it again only when Ladjo has been
+//! `Cue::Bark`, played by the story's director), and says it again only when Ladjo has been
 //! away and come back. He means it: he is stood and posed as anybody is, and nothing here makes
 //! light of him. (His likeness to Abraham is deliberate and unexplained: leave it so.)
 use crate::feature::StoryView;
 use crate::look::{CastId, Look};
-use crate::sim::{HKind, Sim};
+use crate::sim::{Cue, HKind, Sim};
 
 /// His name in `story/cast.txt`, and his line's key in the `barks` scene `eggs`.
 pub(crate) const WHO: &str = "yardman";
@@ -85,15 +85,13 @@ impl YardMan {
                 self.asking -= 1.0;
                 if self.asking <= 0.0 {
                     self.asking = 45.0;
-                    sim.bark_ask = Some((WHO, LINE));
+                    sim.cued().cue(Cue::Bark(WHO, LINE));
                 }
             }
         } else {
             self.asking = 0.0;
             // (not said later, when he has gone)
-            if sim.bark_ask == Some((WHO, LINE)) {
-                sim.bark_ask = None;
-            }
+            sim.cued().cue(Cue::BarkBack(WHO, LINE));
         }
     }
 }
@@ -137,7 +135,7 @@ mod tests {
         assert!(s.bark_ask.is_none(), "not from across the road");
         // walked up to: he turns, and asks to say it
         s.stand(x + h.sin() * 2.0, z + h.cos() * 2.0, 0.0);
-        s.bark_ask = None;
+        s.cued().cue(Cue::Barks);
         y.tick(&mut s, &d);
         assert_eq!(s.bark_ask, Some((WHO, LINE)));
         // the director says it: heard, counted once

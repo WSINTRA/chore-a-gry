@@ -20,7 +20,7 @@
 use crate::footing::{self, Asker, Hint};
 use crate::math::v3;
 use crate::ragdoll::Ragdoll;
-use crate::sim::{door_local, passenger_local, Board, CarKind, Driver, Fx, How, Mount, Phase, Sim, Step};
+use crate::sim::{door_local, passenger_local, Board, CarKind, Cue, Driver, Fx, How, Mount, Phase, Sim, Step};
 
 /// At this pace or slower (a walk, m/s) he hops down where he is; faster, the driver pulls up.
 pub(crate) const HOP: f32 = 2.6;
@@ -116,7 +116,7 @@ impl Sim {
         let who = speaker(id);
         let key = GREETINGS[who][(id.wrapping_mul(2246822519) >> 16) as usize % 3];
         if !self.asked.stand_down {
-            self.bark_ask = Some((SPEAKERS[who], key));
+            self.cued().cue(Cue::Bark(SPEAKERS[who], key));
             self.ride.bark = key;
         }
     }

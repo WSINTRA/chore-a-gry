@@ -62,6 +62,9 @@ pub(crate) enum Cue<'a> {
     Bark(&'static str, &'static str),
     /// The line in passing that was asked for, taken (`Reply::Bark`): the story says it.
     Barks,
+    /// That line is not wanted after all, if it is still the one asked for and has not been
+    /// taken (whoever was to say it has been left behind).
+    BarkBack(&'static str, &'static str),
 
     // ---- his purse and his work
     /// Cash paid him (taken, if less than nothing).
@@ -403,6 +406,11 @@ fn apply(s: &mut Sim, c: Cue) -> Reply {
         Cue::Hush => s.fx.retain(|f| !matches!(f, Fx::Toast(_) | Fx::Sound { .. } | Fx::Big(..))),
         Cue::Bark(who, key) => s.bark_ask = Some((who, key)),
         Cue::Barks => return Reply::Bark(s.bark_ask.take()),
+        Cue::BarkBack(who, key) => {
+            if s.bark_ask == Some((who, key)) {
+                s.bark_ask = None;
+            }
+        }
         Cue::Pay(n) => s.player.cash += n,
         Cue::Rep(n) => s.jobs.rep = (s.jobs.rep + n).max(0),
         Cue::Purse { cash, rep } => {

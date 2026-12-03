@@ -14,7 +14,7 @@
 //! no `STEPS`; their prompt for F depends on that state, so it is put over the simulation's
 //! own once the step is done (`after_story`), not asked through `PROMPTS`. Of the simulation
 //! they use what was there: `Sim::finds` (found once, saved), `Player::look` (whom he is drawn
-//! as), `Sim::bark_ask` (a line in passing). None of the three is saved: a game loaded is
+//! as), `Cue::Bark` (a line in passing). None of the three is saved: a game loaded is
 //! Ladjo's, under ordinary trees.
 use crate::feature::{Cx, Feature, StoryView};
 use crate::sim::{Input, Sim};

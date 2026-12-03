@@ -205,6 +205,8 @@ pub struct Sim {
     pub(crate) scram: crate::scramblers::Scram,
     /// A line somebody in the world asks to say in passing: (who, the line's key in a `barks`
     /// scene); the story's director says it when nothing else is being said (`days.rs`).
+    /// Asked for, taken and taken back by a cue (`Cue::Bark`, `Barks`, `BarkBack`), by the
+    /// features as by the story: nothing else writes it.
     pub(crate) bark_ask: Option<(&'static str, &'static str)>,
 }
 

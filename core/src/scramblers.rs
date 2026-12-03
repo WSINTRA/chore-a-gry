@@ -447,7 +447,7 @@ impl Sim {
             return;
         }
         let key = say.key(who);
-        self.bark_ask = Some((who, key));
+        self.cued().cue(crate::sim::Cue::Bark(who, key));
         self.scram.last_bark = key;
         self.scram.barks += 1;
         self.scram.bark_cd = 9.0;
