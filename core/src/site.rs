@@ -31,7 +31,7 @@ use crate::footing::{self, Asker, Hint};
 use crate::grid::cell_of;
 use crate::look::{Look, WORKMAN};
 use crate::math::{hash, lerp_angle};
-use crate::sim::{HKind, Human, Prop, Sim};
+use crate::sim::{HKind, Human, Known, Prop, Sim};
 use crate::stealth;
 use crate::town::site_spots::{self as spots, SiteSpot};
 use crate::world::PropKind;
@@ -182,7 +182,7 @@ impl Site {
         let dt = (sim.time - self.last_t).clamp(0.0, 0.1);
         self.last_t = sim.time;
         let Some(plan) = self.plan.get_or_insert_with(Plan::new) else { return };
-        let (px, pz) = (sim.player.x, sim.player.z);
+        let (px, pz) = (sim.him().x, sim.him().z);
         let d = (px - plan.gate.0).hypot(pz - plan.gate.1);
         self.open = works_open(hour);
         self.selling = (SALES.0..SALES.1).contains(&hour) && !sales_shut_today(story);
@@ -195,7 +195,7 @@ impl Site {
             self.on_site = false;
             return;
         }
-        self.on_site = !sim.player.dead && spots::on_site(px, pz);
+        self.on_site = !sim.him().dead && spots::on_site(px, pz);
         self.manage_t -= dt;
         if self.manage_t <= 0.0 || self.now {
             self.manage_t = 0.5;
@@ -234,7 +234,7 @@ impl Site {
         let sales = plan.sales.iter_mut().map(|h| (h, selling, usize::MAX));
         for (hand, want, k) in plan.hands.iter_mut().enumerate().map(|(k, h)| (h, open, k)).chain(sales) {
             let s = hand.spot;
-            match hand.id.map(|id| (id, sim.humans.iter().position(|h| h.id == id))) {
+            match hand.id.map(|id| (id, sim.people().iter().position(|h| h.id == id))) {
                 // (let go with his ground, as the crowds are)
                 Some((id, None)) => {
                     sim.crowd.set_stay(id, None);
@@ -275,7 +275,7 @@ impl Site {
         let hut = plan.round.first().copied();
         self.made = count;
         // the watchman
-        match self.watch.as_ref().map(|w| (w.id, sim.humans.iter().position(|h| h.id == w.id))) {
+        match self.watch.as_ref().map(|w| (w.id, sim.people().iter().position(|h| h.id == w.id))) {
             Some((id, None)) => self.stand_down(sim, id),
             Some((id, Some(i))) => {
                 let h = &sim.humans[i];
@@ -320,7 +320,7 @@ impl Site {
     /// The watchman's step: his round, and his dog at heel.
     fn watch_tick(&mut self, sim: &mut Sim, dt: f32) {
         let Some(mut w) = self.watch.take() else { return };
-        let Some(hi) = sim.humans.iter().position(|h| h.id == w.id) else {
+        let Some(hi) = sim.people().iter().position(|h| h.id == w.id) else {
             self.watch = Some(w);
             return;
         };
@@ -416,10 +416,10 @@ impl Site {
             // his round begun again (back to his hut first); put on if he is not about, whatever
             // the hour (he goes again with the next turn of the people if it is not his)
             ["watch", ..] => {
-                let (px, pz, ph) = (sim.player.x, sim.player.z, sim.player.heading);
+                let (px, pz, ph) = (sim.him().x, sim.him().z, sim.him().heading);
                 let d = n(1, 12.0);
                 let (x, z, h) = (px + ph.sin() * d, pz + ph.cos() * d, ph + std::f32::consts::PI);
-                match self.watch.as_ref().and_then(|w| sim.humans.iter().position(|q| q.id == w.id)) {
+                match self.watch.as_ref().and_then(|w| sim.people().iter().position(|q| q.id == w.id)) {
                     Some(i) => {
                         let q = &mut sim.humans[i];
                         (q.x, q.z, q.heading) = (x, z, h);
@@ -441,10 +441,10 @@ impl Site {
 
     /// The snapshot fields (harness/docs/site.md).
     fn fields(&self, sim: &Sim) -> String {
-        let (px, pz) = (sim.player.x, sim.player.z);
+        let (px, pz) = (sim.him().x, sim.him().z);
         let plan = self.plan.as_ref().and_then(|p| p.as_ref());
         let w = self.watch.as_ref();
-        let wd = w.and_then(|w| sim.humans.iter().find(|h| h.id == w.id)).map_or(-1.0, |h| (h.x - px).hypot(h.z - pz));
+        let wd = w.and_then(|w| sim.people().iter().find(|h| h.id == w.id)).map_or(-1.0, |h| (h.x - px).hypot(h.z - pz));
         format!(
             ",\"site_open\":{},\"site_selling\":{},\"site_duty\":{},\"site_on\":{},\"site_workmen\":{},\"site_negotiator\":{},\"site_watch\":\"{}\",\"site_watch_d\":{:.1},\"site_dog\":{}",
             self.open,

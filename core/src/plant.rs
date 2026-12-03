@@ -10,7 +10,7 @@
 //! the feature (`app::features::all`) and steps it after the simulation (`after_story`).
 use crate::feature::{Cx, Feature, StoryView};
 use crate::grid::cell_of;
-use crate::sim::{dumper, CarKind, Driver, Fx, Input, Sim};
+use crate::sim::{CarKind, Driver, Fx, Input, Known, Sim, dumper};
 use crate::town::DumperSpot;
 
 /// The site's dumpers are looked to when he is this near their spot, metres.
@@ -66,7 +66,7 @@ impl Plant {
     /// it has gone with its ground, and written off once he has taken or wrecked it.
     fn stand(&mut self, sim: &mut Sim) {
         let slots = self.slots.get_or_insert_with(|| crate::town::dumper_spots().into_iter().map(|spot| Slot { spot, car: None, gone: false }).collect());
-        let (px, pz) = (sim.player.x, sim.player.z);
+        let (px, pz) = (sim.him().x, sim.him().z);
         for s in slots.iter_mut().filter(|s| !s.gone && (s.spot.x - px).hypot(s.spot.z - pz) < NEAR) {
             match s.car.map(|id| sim.car_index(id)) {
                 Some(Some(i)) => {
@@ -91,7 +91,7 @@ impl Plant {
 
     /// The harness's `plant ...` (harness/docs/plant.md).
     fn run(&mut self, sim: &mut Sim, args: &[&str]) {
-        let (px, pz, ph) = (sim.player.x, sim.player.z, sim.player.heading);
+        let (px, pz, ph) = (sim.him().x, sim.him().z, sim.him().heading);
         match args {
             // `plant ride`: a dumper under him, facing his way, and him on it at once
             ["ride"] => {
@@ -120,9 +120,9 @@ impl Plant {
 
     /// The snapshot fields (harness/docs/plant.md).
     fn fields(&self, sim: &Sim) -> String {
-        let (px, pz) = (sim.player.x, sim.player.z);
-        let about = sim.cars.iter().filter(|c| c.kind == CarKind::Dumper && !c.wreck && (c.x - px).hypot(c.z - pz) < 250.0).count();
-        let mine = sim.player_car().map(|i| &sim.cars[i]).filter(|c| c.kind == CarKind::Dumper);
+        let (px, pz) = (sim.him().x, sim.him().z);
+        let about = sim.cars().iter().filter(|c| c.kind == CarKind::Dumper && !c.wreck && (c.x - px).hypot(c.z - pz) < 250.0).count();
+        let mine = sim.his_car().filter(|c| c.kind == CarKind::Dumper);
         let stood = self.slots.as_ref().map_or(0, |s| s.iter().filter(|s| !s.gone && s.car.is_some_and(|id| sim.car_index(id).is_some())).count());
         format!(
             ",\"plant_on\":\"{}\",\"plant_mph\":{:.1},\"plant_tip\":{:.2},\"plant_dumpers\":{},\"plant_stood\":{},\"plant_taken\":{}",

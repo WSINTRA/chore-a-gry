@@ -479,7 +479,7 @@ impl Animals {
         self.sheep.retain(|s| cells.contains_key(&s.cell));
         self.courses.retain(|c| cells.contains_key(&c.cell));
         self.tether_boxes(sim);
-        let (px, pz) = (sim.player.x, sim.player.z);
+        let (px, pz) = (sim.him().x, sim.him().z);
         self.update_horses(sim, dt);
         self.update_sheep(sim, dt);
         let rng = &mut sim.rngs.animals;
@@ -494,7 +494,7 @@ impl Animals {
     /// The horses: off and back on their tethers unseen, led, fed, roaming, and kept clear of
     /// each other and the player.
     fn update_horses(&mut self, sim: &mut Sim, dt: f32) {
-        let (px, pz) = (sim.player.x, sim.player.z);
+        let (px, pz) = (sim.him().x, sim.him().z);
         // the player's cob is not on its tether while somebody has made off with it; he goes, or
         // comes back, only while nobody can see the tether (never in front of the player)
         // (and Maureen's mare likewise, while the story has her away: `mare.gone`)
@@ -587,7 +587,7 @@ impl Animals {
 
     /// Loose horses keep clear of each other, and nobody walks through one.
     fn horses_keep_clear(&mut self, sim: &mut Sim, dt: f32) {
-        let on_foot = sim.player.car.is_none() && sim.player.rag.is_none() && !sim.player.dead;
+        let on_foot = sim.him().car.is_none() && !sim.him().down && !sim.him().dead;
         // loose horses keep clear of each other
         for a in 0..self.horses.len() {
             for b in (a + 1)..self.horses.len() {
@@ -608,11 +608,11 @@ impl Animals {
             }
         }
         // nobody walks through a horse
-        if on_foot && sim.player.board.is_none() {
+        if on_foot && !sim.him().boarding {
             for h in self.horses.iter().filter(|h| h.spot.roam > 0.0 && !h.away) {
                 for off in [0.55f32, -0.45] {
                     let (qx, qz) = (h.x + h.h.sin() * off * h.spot.scale, h.z + h.h.cos() * off * h.spot.scale);
-                    let (dx, dz) = (sim.player.x - qx, sim.player.z - qz);
+                    let (dx, dz) = (sim.him().x - qx, sim.him().z - qz);
                     let d = dx.hypot(dz);
                     if d < 0.85 && d > 1e-3 {
                         sim.player.x = qx + dx / d * 0.85;
@@ -625,10 +625,10 @@ impl Animals {
 
 
     fn update_sheep(&mut self, sim: &mut Sim, dt: f32) {
-        let (px, pz) = (sim.player.x, sim.player.z);
-        let on_foot = sim.player.car.is_none() && !sim.player.dead;
+        let (px, pz) = (sim.him().x, sim.him().z);
+        let on_foot = sim.him().car.is_none() && !sim.him().dead;
         // what frightens a sheep: whoever is on foot near her, and motors going by
-        let mut threats: Vec<(f32, f32, f32)> = sim.cars.iter().filter(|c| c.speed() > 2.0).map(|c| (c.x, c.z, 10.0)).collect();
+        let mut threats: Vec<(f32, f32, f32)> = sim.cars().iter().filter(|c| c.speed() > 2.0).map(|c| (c.x, c.z, 10.0)).collect();
         if on_foot {
             threats.push((px, pz, 5.0));
         }
@@ -723,9 +723,9 @@ impl Animals {
             }
         }
         // nobody walks through a sheep
-        if on_foot && sim.player.board.is_none() && sim.player.rag.is_none() {
+        if on_foot && !sim.him().boarding && !sim.him().down {
             for s in &self.sheep {
-                let (dx, dz) = (sim.player.x - s.x, sim.player.z - s.z);
+                let (dx, dz) = (sim.him().x - s.x, sim.him().z - s.z);
                 let d = dx.hypot(dz);
                 let r = 0.6 * s.spot.scale;
                 if d < r && d > 1e-3 {
@@ -795,7 +795,7 @@ impl Animals {
 
     /// Snapshot fields for the harness: horses, traps, getting in and out, coursing.
     pub(crate) fn snapshot(&self, sim: &Sim) -> String {
-        let car = sim.player_car().map(|i| &sim.cars[i]);
+        let car = sim.his_car();
         let trap = car.filter(|c| c.is_trap());
         let boarding = match sim.player.board.as_ref().map(|b| b.stage().0) {
             None => "",
@@ -805,8 +805,8 @@ impl Animals {
             Some(BoardStage::Out) => "out",
             Some(BoardStage::Clear) => "clear",
         };
-        let (px, pz) = (sim.player.x, sim.player.z);
-        let near_trap = sim.cars.iter().filter(|c| c.is_trap() && c.driver == Driver::Ai).map(|c| (c.x - px).hypot(c.z - pz)).fold(-1.0f32, |m, d| if m < 0.0 || d < m { d } else { m });
+        let (px, pz) = (sim.him().x, sim.him().z);
+        let near_trap = sim.cars().iter().filter(|c| c.is_trap() && c.driver == Driver::Ai).map(|c| (c.x - px).hypot(c.z - pz)).fold(-1.0f32, |m, d| if m < 0.0 || d < m { d } else { m });
         let near_horse = self.horses.iter().filter(|h| !h.away).map(|h| (h.x - px).hypot(h.z - pz)).fold(-1.0f32, |m, d| if m < 0.0 || d < m { d } else { m });
         let c = self.nearest_course(sim).map(|i| &self.courses[i]);
         let near_sheep = self.sheep.iter().map(|s| (s.x - px).hypot(s.z - pz)).fold(-1.0f32, |m, d| if m < 0.0 || d < m { d } else { m });
@@ -835,7 +835,7 @@ impl Animals {
             trap.map_or(false, |c| c.bolt > 0.0),
             car.map_or(false, |c| c.broken()),
             boarding,
-            sim.cars.iter().filter(|c| c.is_trap() && c.driver == Driver::Ai).count(),
+            sim.cars().iter().filter(|c| c.is_trap() && c.driver == Driver::Ai).count(),
             near_trap,
             self.horses.len(),
             self.horses.iter().filter(|h| h.spot.roam > 0.0).count(),
@@ -852,7 +852,7 @@ impl Animals {
 
     /// The coursing field nearest the player, if one is loaded.
     pub fn nearest_course(&self, sim: &Sim) -> Option<usize> {
-        let (px, pz) = (sim.player.x, sim.player.z);
+        let (px, pz) = (sim.him().x, sim.him().z);
         (0..self.courses.len()).min_by(|a, b| {
             let d = |i: &usize| (self.courses[*i].spot.x - px).hypot(self.courses[*i].spot.z - pz);
             d(a).total_cmp(&d(b))
@@ -864,9 +864,9 @@ impl Animals {
     /// field hedge ("hedge"), corner of two hedges ("hedgecorner") or field gate ("fieldgate").
     /// Searches the map outwards, so it works before the place has been loaded.
     pub fn find_place(&self, sim: &Sim, what: &str) -> Option<(f32, f32, f32)> {
-        let (px, pz) = (sim.player.x, sim.player.z);
+        let (px, pz) = (sim.him().x, sim.him().z);
         if what == "trap" {
-            return sim.cars.iter().filter(|c| c.is_trap() && c.driver == crate::sim::Driver::Ai).map(|c| (c.x, c.z, (c.x - px).hypot(c.z - pz))).min_by(|a, b| a.2.total_cmp(&b.2)).map(|c| (c.0 + 6.0, c.1 + 6.0, 0.0));
+            return sim.cars().iter().filter(|c| c.is_trap() && c.driver == crate::sim::Driver::Ai).map(|c| (c.x, c.z, (c.x - px).hypot(c.z - pz))).min_by(|a, b| a.2.total_cmp(&b.2)).map(|c| (c.0 + 6.0, c.1 + 6.0, 0.0));
         }
         // where to stand, and the heading, for each candidate of the kind asked for
         let n = crate::roads::net();
