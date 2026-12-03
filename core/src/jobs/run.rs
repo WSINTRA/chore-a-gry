@@ -153,7 +153,7 @@ impl Sim {
             let (px, pz) = (self.player.x, self.player.z);
             // (a scrap round off the back of a trap is the old way of doing it; hot tarmac is not)
             let rag_and_bone = job.kind == JobKind::Scrap;
-            let mine = self.cars.iter().filter(|c| !c.wreck && c.burn < 0.0 && !c.broken() && (matches!(c.kind, CarKind::Van | CarKind::Jeep) || (rag_and_bone && c.is_trap() && Some(c.id) == pid)) && (Some(c.id) == pid || (self.jobs.own_of(c.id) > 0 && (c.x - px).hypot(c.z - pz) < 70.0)))
+            let mine = self.cars.iter().filter(|c| !c.wreck && c.burn < 0.0 && !c.broken() && (matches!(c.kind, CarKind::Van | CarKind::Jeep) || (rag_and_bone && c.is_trap() && Some(c.id) == pid)) && (Some(c.id) == pid || (c.own > 0 && (c.x - px).hypot(c.z - pz) < 70.0)))
                 .min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz)))
                 .map(|c| c.id);
             let id = match mine {
@@ -165,7 +165,7 @@ impl Sim {
                         None => (px + self.player.heading.sin() * 5.0, pz + self.player.heading.cos() * 5.0, self.player.heading + 1.2),
                     };
                     for c in self.cars.iter_mut() {
-                        if c.driver == Driver::None && self.jobs.own_of(c.id) == 0 && (c.x - x).abs() < 5.5 && (c.z - z).abs() < 5.5 {
+                        if c.driver == Driver::None && c.own == 0 && (c.x - x).abs() < 5.5 && (c.z - z).abs() < 5.5 {
                             c.dead = true;
                         }
                     }
@@ -222,7 +222,7 @@ impl Sim {
             }
         }
         self.jobs.offers_key.0 = i32::MAX;
-        self.jobs.dirty = true;
+        self.progress.stale();
     }
 
     /// Drops the current job without penalty beyond a lost stake (harness and internal use).
@@ -242,6 +242,8 @@ impl Sim {
 
     pub(super) fn job_lost(&mut self, job: Job, why: String) {
         self.job_cleanup(&job);
+        // (his name suffers)
+        self.progress.rep = (self.progress.rep - 2).max(0);
         self.jobs.lost(job.kind.key(), job.earned);
         let sub = if job.stake > 0 { format!("{} \u{b7} \u{a3}{} of stock gone", why, job.stake) } else { why };
         self.jobs.banner("JOB LOST".into(), sub, false, 6.0);
@@ -307,7 +309,9 @@ impl Sim {
         }
         let before = self.tier();
         self.player.cash += pay;
-        self.jobs.paid(job.kind.key(), job.rep, pay + job.earned);
+        self.progress.rep += job.rep;
+        self.progress.done += 1;
+        self.jobs.paid(job.kind.key(), pay + job.earned);
         // (honest work done and paid: whoever keeps count is told)
         self.tell(crate::sim::Event::Paid(job.kind.key()));
         notes.insert(0, format!("{} \u{b7} name +{}", job.kind.title(), job.rep));
@@ -391,7 +395,7 @@ impl Sim {
             job.car_dmg += dmg;
         }
         let heat = self.heat.level;
-        let soft = if self.jobs.upgrades & UP_SPRINGS != 0 { 0.5 } else { 1.0 };
+        let soft = if self.progress.upgrades & UP_SPRINGS != 0 { 0.5 } else { 1.0 };
         if let Some(why) = cargo_wear(job, dmg, soft, heat, dt) {
             return Tick::Fail(why);
         }
@@ -689,11 +693,11 @@ impl Sim {
 
     pub fn update_jobs(&mut self, inp: &Input, dt: f32) {
         self.job_leave();
-        self.jobs.clocks((self.player.cash, self.discovered.len()), dt);
+        self.jobs.clocks(dt);
         let cell = cell_of(self.player.x, self.player.z);
         self.jobs.boards_near(cell, self.player.x, self.player.z);
         // (not while a story scene is on: it has work of its own for him)
-        if !self.asked.stand_down && self.jobs.hint_due(dt) {
+        if !self.asked.stand_down && self.jobs.hint_due(self.progress.done == 0, dt) {
             self.toast("LOOKING FOR WORK? TRY THE WAGON ON THE GREEN");
         }
         let sync = self.jobs.sync_due(dt);

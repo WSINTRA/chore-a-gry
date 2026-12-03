@@ -147,7 +147,7 @@ fn a_ride_stage_whose_vehicle_has_gone_gets_it_back_and_does_not_fail_over_and_o
     d.update(&mut sim.cued(), DT);
     let cart = d.vehicle("cart").expect("03-graft has a cart");
     sim.cars.retain(|c| c.id != cart);
-    sim.jobs.rep = 40;
+    sim.progress.rep = 40;
     // (he is looking at the cart's mark as the stage begins)
     let mark = d.mark("kerbgreen").unwrap();
     look(&mut sim, (mark.0 + 12.0, mark.1 + 12.0), (mark.0, mark.1));
@@ -177,7 +177,7 @@ fn a_ride_stage_whose_vehicle_has_gone_gets_it_back_and_does_not_fail_over_and_o
     assert_eq!(first, "Get up on the trap", "the ride does not ask him to get on the trap first");
     assert!(job_car.is_some_and(|c| sim.cars.iter().any(|v| v.id == c && !v.wreck)), "the ride's job is not running on a live vehicle: last {:?}", sim.jobs.last);
     assert_ne!(sim.jobs.last, "failed:story");
-    assert_eq!(sim.jobs.rep, 40, "the stage failed {} times", (40 - sim.jobs.rep) / 2);
+    assert_eq!(sim.progress.rep, 40, "the stage failed {} times", (40 - sim.progress.rep) / 2);
     assert_eq!(field(&d, "story_stage_id"), "shops");
 }
 
@@ -1861,7 +1861,7 @@ fn an_effect_changes_the_storys_state_by_one_set_of_rules() {
 
     let mut sim = Sim::new(20261);
     let mut d = Director::default();
-    let (cash, rep) = (sim.player.cash, sim.jobs.rep);
+    let (cash, rep) = (sim.player.cash, sim.progress.rep);
     for (e, _) in &fx {
         d.apply(&mut sim.cued(), e);
     }
@@ -1870,7 +1870,7 @@ fn an_effect_changes_the_storys_state_by_one_set_of_rules() {
         want.apply(e, || pages);
     }
     assert_eq!(d.st, want);
-    assert_eq!((sim.player.cash - cash, sim.jobs.rep - rep), (40, 2));
+    assert_eq!((sim.player.cash - cash, sim.progress.rep - rep), (40, 2));
     assert_eq!(sim.shown().iter().filter(|f| matches!(f, Fx::Toast(t) if t.starts_with(NEW_WORD))).count(), 1, "a word learnt is told him, once");
     assert_eq!(d.labels.len(), 1, "a word met is shown over the thing");
 }

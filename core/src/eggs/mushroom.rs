@@ -75,7 +75,7 @@ impl Mushroom {
         if sim.finds & FOUND == 0 {
             sim.finds |= FOUND;
             sim.show(Fx::Toast("TIME'S GONE SOFT ALL OVER".into()));
-            sim.jobs.dirty = true;
+            sim.progress.stale();
         }
     }
 

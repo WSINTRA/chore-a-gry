@@ -75,8 +75,8 @@ pub fn horse_stride(v: f32) -> f32 {
 }
 
 /// What the player's cob has in him beyond a trot: how fast his canter is, m/s, how many seconds
-/// his wind lasts at it (and fed, `jobs::KIT_FEED`), and how many it takes to come back (and in a
-/// new harness, `jobs::KIT_HARNESS`).
+/// his wind lasts at it (and fed, `KIT_FEED`), and how many it takes to come back (and in a
+/// new harness, `KIT_HARNESS`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Wind {
     pub(crate) canter: f32,
@@ -294,6 +294,9 @@ pub struct Car {
     pub(crate) off: f32,
     /// In use by the current job: never tidied away.
     pub(crate) job: bool,
+    /// Which of his own vehicles this is (the slot it fills by the green: 1 hot hatch, 2 van,
+    /// 3 4x4), or 0. His own are never tidied away.
+    pub(crate) own: u8,
     /// STORY HOOK: a scene's bus (`story/director/sight.rs`): its driver stays at the wheel
     /// with the traffic AI off, nobody else gets in (F passes it by), and it moves only when a
     /// cut scene drives it.
@@ -541,17 +544,17 @@ fn trap_paces(c: &mut Car, th: f32, vf: f32, vl: f32, on_sand: bool, kit: u8, dt
     let kit = if mine { kit } else { 0 };
     let w = wind_of(mine);
     if vf > TRAP_TROT + 0.8 && !bolting {
-        c.wind = (c.wind - dt / if kit & crate::jobs::KIT_FEED != 0 { w.lasts_fed } else { w.lasts }).max(0.0);
+        c.wind = (c.wind - dt / if kit & crate::sim::KIT_FEED != 0 { w.lasts_fed } else { w.lasts }).max(0.0);
         if c.wind <= 0.0 {
             c.blown = true;
         }
     } else {
-        c.wind = (c.wind + dt / if kit & crate::jobs::KIT_HARNESS != 0 { w.back_harness } else { w.back }).min(1.0);
+        c.wind = (c.wind + dt / if kit & crate::sim::KIT_HARNESS != 0 { w.back_harness } else { w.back }).min(1.0);
         if c.wind > 0.4 {
             c.blown = false;
         }
     }
-    let hold = if c.hp < sp.hp * 0.4 && kit & crate::jobs::KIT_WHEEL == 0 { TRAP_TROT * 0.75 } else { w.canter } * if on_sand { 0.8 } else { 1.0 };
+    let hold = if c.hp < sp.hp * 0.4 && kit & crate::sim::KIT_WHEEL == 0 { TRAP_TROT * 0.75 } else { w.canter } * if on_sand { 0.8 } else { 1.0 };
     let (tgt, rate) = if c.broken() {
         (0.0, 8.0)
     } else if bolting {
@@ -1208,7 +1211,7 @@ impl Sim {
         // what he has bought for his cob at the wagon's yard (`jobs.rs`, G7): fed, his wind
         // lasts longer; a new harness, it comes back quicker; a better wheel, a knocked trap
         // does not go lame
-        let kit = self.jobs.kit;
+        let kit = self.progress.kit;
         let cops_bog = !self.asked.cops_fly_grass;
         {
             let c = &mut self.cars[i];

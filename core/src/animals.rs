@@ -563,10 +563,10 @@ impl Animals {
         self.horses_keep_clear(sim, dt);
     }
 
-    /// The second cob bought at the wagon's yard (G7, `jobs::KIT_COB`): tethered beside his
+    /// The second cob bought at the wagon's yard (G7, `KIT_COB`): tethered beside his
     /// own, put there while nobody can see the spot.
     fn second_cob(&mut self, sim: &mut Sim) {
-        if sim.jobs.kit & crate::jobs::KIT_COB != 0 {
+        if sim.progress.kit & crate::sim::KIT_COB != 0 {
             if let Some((cell, home)) = self.horses.iter().find(|h| h.spot.home).map(|h| (h.cell, h.spot)) {
                 let (x, z) = (home.x - 2.6, home.z + 1.6);
                 if !self.horses.iter().any(|h| (h.spot.x - x).abs() < 0.1 && (h.spot.z - z).abs() < 0.1) && !sim.in_sight(x, z, 1.5) {

@@ -131,7 +131,7 @@ impl Feature for Clocks {
             s.show(Fx::Sound { name: "discover", vol: 0.6 });
             s.show(Fx::Toast("TIME'S GONE SOFT".into()));
             // (saved with the rest of his progress)
-            s.jobs.dirty = true;
+            s.progress.stale();
         }
     }
 

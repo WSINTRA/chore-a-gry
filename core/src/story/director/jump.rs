@@ -229,7 +229,7 @@ impl Director {
             },
             None => None,
         };
-        let kept = keep.then(|| (self.st.clone(), sim.him().cash, sim.jobs().rep));
+        let kept = keep.then(|| (self.st.clone(), sim.him().cash, sim.progress().rep));
         if keep {
             self.stop(sim);
         } else {

@@ -61,6 +61,8 @@ pub trait Known {
     fn his_car(&self) -> Option<&Car>;
     /// How black the screen is for his going down, 0 to 1.
     fn down_fade(&self) -> f32;
+    /// How he stands with those who give work, what he owns and has bought.
+    fn progress(&self) -> &Progress;
 
     // ---- who and what is about
     /// Everybody about, in the order they came.
@@ -124,6 +126,9 @@ impl Known for Sim {
     }
     fn down_fade(&self) -> f32 {
         Sim::down_fade(self)
+    }
+    fn progress(&self) -> &Progress {
+        &self.progress
     }
 
     fn people(&self) -> &[Human] {

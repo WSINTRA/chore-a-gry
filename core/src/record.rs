@@ -494,7 +494,7 @@ impl crate::feature::Feature for Record {
         }
         if r.dirty {
             r.dirty = false;
-            sim.jobs.dirty = true;
+            sim.progress.stale();
         }
     }
 }

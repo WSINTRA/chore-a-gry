@@ -420,7 +420,7 @@ impl Director {
                 }
                 job(kind)
             }
-            Verb::Work { .. } => Phase::Work(sim.jobs().done),
+            Verb::Work { .. } => Phase::Work(sim.progress().done),
             Verb::Follow { cast, mark } => {
                 if let (Some((x, z, _)), Some(run)) = (self.mark(mark), self.run.as_mut()) {
                     if let Some(a) = run.actors.iter_mut().find(|a| &a.cast == cast) {
@@ -604,7 +604,7 @@ impl Director {
             }
             Phase::Work(base) => {
                 let Verb::Work { n } = &st.verb else { return (Phase::Work(base), true) };
-                (Phase::Work(base), sim.jobs().done >= base + n)
+                (Phase::Work(base), sim.progress().done >= base + n)
             }
             Phase::Follow => {
                 let Verb::Follow { cast, .. } = &st.verb else { return (Phase::Follow, true) };

@@ -1102,7 +1102,7 @@ impl Boxing {
         b.me.up = on_foot && b.fists && (b.lock || b.up_t > 0.0 || b.me.mv.is_some());
         if b.keys_clock(dt) {
             // (the save remembers that he has been shown the keys)
-            sim.jobs.dirty = true;
+            sim.progress.stale();
         }
     }
 
@@ -1535,8 +1535,8 @@ impl Boxing {
                         self.result = "won";
                         if !b.story {
                             sim.player.cash += b.purse;
-                            sim.jobs.rep += 3;
-                            sim.jobs.dirty = true;
+                            sim.progress.rep += 3;
+                            sim.progress.stale();
                             self.tell(sim, Event::FairWon);
                             sim.show(Fx::Big("OUT".into(), format!("The purse is yours: \u{a3}{}. Your name goes round", b.purse)));
                             sim.show(Fx::Sound { name: "discover", vol: 1.0 });
@@ -2630,7 +2630,7 @@ mod tests {
     fn a_fair_fight_is_counted_and_pays_a_purse() {
         let mut s = sim();
         s.hour = 14.0;
-        let (cash, rep) = (s.player.cash, s.jobs.rep);
+        let (cash, rep) = (s.player.cash, s.progress.rep);
         with(&mut s, |b, s| b.start_bout(s, -30.0, -43.0, "The Green", Style::Coward, "Dobber", 15, false));
         assert!(of(&s).watchers() >= 8, "a ring of onlookers: {}", of(&s).watchers());
         mine(&mut s).auto = true;
@@ -2650,7 +2650,7 @@ mod tests {
         assert_eq!(of(&s).result, "won", "the player's corner beats the first man on the bill (last: {})", of(&s).last);
         assert!(counted >= 9, "he was counted out: the count reached {counted}");
         assert_eq!(s.player.cash, cash + 15);
-        assert!(s.jobs.rep > rep, "standing gained");
+        assert!(s.progress.rep > rep, "standing gained");
         assert!(!s.humans.iter().any(|h| h.dead), "nobody died of it");
         assert_eq!(s.heat.level, 0, "a fair fight is nobody's business but theirs");
         // the ring breaks up

@@ -546,7 +546,7 @@ impl App {
         self.hour = self.day.advance(self.hour, dt_world);
         if self.hour.floor() != was.floor() {
             // (saved on the hour)
-            self.sim.jobs.dirty = true;
+            self.sim.progress.stale();
         }
         self.each_feature(|f, cx| f.after_story(cx));
         // MOVES HOOK: the view widens a little in a sprint (sim/moves.rs)
@@ -665,8 +665,7 @@ impl App {
                 _ => {}
             }
         }
-        if self.sim.jobs.dirty {
-            self.sim.jobs.dirty = false;
+        if self.sim.progress.due() {
             // (BOXING HOOK, GANG HOOK: the ground he knows, his fair-fight record)
             js::save(&format!("{};{};{};hr={:.3}", self.sim.save_string(), self.story.st.save(), self.sim.extra_save(), self.hour));
         }

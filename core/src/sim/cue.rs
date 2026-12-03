@@ -53,8 +53,8 @@ pub(crate) enum Cue<'a> {
     Show(Fx),
     /// The line for the use key this frame.
     Prompt(&'static str),
-    /// The story's own state has moved (a flag, a word, a scene done, the day): what is
-    /// offered him is worked out again.
+    /// The story's own state has moved (a flag, a word, a scene done, the day): the game
+    /// wants saving.
     StoryMoved,
     /// The toasts, sounds and headlines of this turn are dropped unseen and unheard (a dev
     /// jump has played stages out at once).
@@ -364,11 +364,6 @@ pub(crate) enum JobCue<'a> {
     Forget,
     /// He is put where the one in hand wants him next (the harness's `story goto`).
     Goto,
-    /// What is offered him is worked out again (`Cue::StoryMoved`).
-    Stale,
-    /// His name with those who give work, up or down (`Cue::Rep`), or (`set`) set outright
-    /// (`Cue::Purse`).
-    Rep { n: i32, set: bool },
     /// The scene's own has its marker here now (whom he is to talk to has moved).
     Marker(f32, f32),
     /// What a finished one left standing about goes now, seen or not.
@@ -438,7 +433,7 @@ fn apply(s: &mut Sim, c: Cue) -> Reply {
     match c {
         Cue::Show(fx) => s.fx.push(fx),
         Cue::Prompt(text) => s.prompt = text,
-        Cue::StoryMoved => return hand(s, Handed::Job(JobCue::Stale)),
+        Cue::StoryMoved => s.progress.stale(),
         Cue::Hush => s.unshow(|f| matches!(f, Fx::Toast(_) | Fx::Sound { .. } | Fx::Big(..))),
         Cue::Bark(who, key) => s.bark_ask = Some((who, key)),
         Cue::Barks => return Reply::Bark(s.bark_ask.take()),
@@ -448,10 +443,10 @@ fn apply(s: &mut Sim, c: Cue) -> Reply {
             }
         }
         Cue::Pay(n) => s.player.cash += n,
-        Cue::Rep(n) => return hand(s, Handed::Job(JobCue::Rep { n, set: false })),
+        Cue::Rep(n) => s.progress.rep = (s.progress.rep + n).max(0),
         Cue::Purse { cash, rep } => {
             s.player.cash = cash;
-            return hand(s, Handed::Job(JobCue::Rep { n: rep, set: true }));
+            s.progress.rep = rep;
         }
         Cue::Job(j) => return hand(s, Handed::Job(j)),
         Cue::Town(t) => town(s, t),
@@ -761,12 +756,12 @@ fn town(s: &mut Sim, c: TownCue) {
         TownCue::Strays { pts, r, all } => {
             hand(s, Handed::Strays { pts, r, all });
         }
-        TownCue::Kerb(x, z) => s.cars.retain(|c| !(c.driver == Driver::None && s.jobs.own_of(c.id) == 0 && !c.job && (c.x - x).abs() < 5.0 && (c.z - z).abs() < 5.0)),
+        TownCue::Kerb(x, z) => s.cars.retain(|c| !(c.driver == Driver::None && c.own == 0 && !c.job && (c.x - x).abs() < 5.0 && (c.z - z).abs() < 5.0)),
         TownCue::CarsGone(ids) => s.cars.retain(|c| !ids.contains(&c.id)),
         TownCue::PeopleGone(ids) => s.humans.retain(|h| !ids.contains(&h.id)),
         TownCue::Tow => {
             let pc = s.player.car;
-            let towed: Vec<u32> = s.cars.iter().filter(|c| c.burn >= 0.0 && Some(c.id) != pc && !c.job && s.jobs.own_of(c.id) == 0).map(|c| c.id).collect();
+            let towed: Vec<u32> = s.cars.iter().filter(|c| c.burn >= 0.0 && Some(c.id) != pc && !c.job && c.own == 0).map(|c| c.id).collect();
             s.cars.retain(|c| !towed.contains(&c.id));
         }
     }

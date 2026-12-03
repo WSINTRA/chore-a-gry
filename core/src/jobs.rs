@@ -9,7 +9,7 @@
 //! Work is found at boards: the wagon on the green, and a noticeboard on roughly one block in
 //! eight. Money buys vehicles and upgrades at the wagon; a good name unlocks better work.
 use crate::footing::{self, Asker, Hint};
-use crate::sim::{door_local, gait_rate, seat_local, CarKind, Driver, Fx, Input, JobCue, Phase, PickKind, Pickup, Prop, Reply, Sim, Step};
+use crate::sim::{door_local, gait_rate, seat_local, CarKind, Driver, Fx, Input, JobCue, Phase, PickKind, Pickup, Prop, Reply, Sim, Step, KIT_COB, KIT_FEED, KIT_HARNESS, KIT_PAINT, KIT_WHEEL, UP_SPRINGS};
 use crate::math::lerp_angle;
 use std::f32::consts::PI;
 use crate::world::*;
@@ -28,33 +28,11 @@ mod run;
 pub const CAMP_BOARD: (f32, f32) = (-57.5, -51.5);
 /// Where a vehicle pulls up beside the green.
 pub(crate) const CAMP_KERB: (f32, f32) = (-75.0, -44.0);
-/// Kerb slots beside the green for the vehicles you own: hot hatch, van, 4x4.
-const CAMP_SLOTS: [(f32, f32); 3] = [(-75.0, -22.0), (-75.0, -34.0), (-75.0, -52.0)];
-
 pub(crate) const TIERS: [(&str, i32); 5] = [("New face", 0), ("Known face", 15), ("Grafter", 45), ("Trusted hand", 100), ("Good name", 200)];
 
 pub(crate) fn tier_of(rep: i32) -> usize {
     TIERS.iter().rposition(|t| rep >= t.1).unwrap_or(0)
 }
-
-pub(crate) const OWN_HATCH: u8 = 1;
-pub(crate) const OWN_VAN: u8 = 2;
-pub(crate) const OWN_JEEP: u8 = 4;
-pub(crate) const UP_SPRINGS: u8 = 1;
-pub(crate) const UP_TUNE: u8 = 2;
-
-/// What the wagon's yard sells (G7): things for the cob, the trap and the varder, Ladjo's dream,
-/// not motors. Bits of `Jobs::kit`, kept in the save.
-/// A sack of feed: the cob's wind lasts longer at a canter.
-pub(crate) const KIT_FEED: u8 = 1;
-/// A new harness, brass on the browband: his wind comes back quicker.
-pub(crate) const KIT_HARNESS: u8 = 2;
-/// A better wheel for the trap: knocked about, it does not go lame (and it is mended now).
-pub(crate) const KIT_WHEEL: u8 = 4;
-/// Paint and brass for the varder (a flag for now: the wagon is baked into the town).
-pub(crate) const KIT_PAINT: u8 = 8;
-/// A second cob, on a tether beside his own.
-pub(crate) const KIT_COB: u8 = 16;
 
 /// The regulars who post work at the boards (G8): the wagon's is Maureen next door; the town's
 /// boards share three more. (cast id, name). They greet him from `story/scenes/days-neighbours.txt`.
@@ -155,12 +133,6 @@ enum Yard {
 
 pub struct Jobs {
     pub(crate) active: Option<Job>,
-    pub(crate) rep: i32,
-    pub(crate) done: u32,
-    pub(crate) owned: u8,
-    pub(crate) upgrades: u8,
-    /// What he has bought at the wagon's yard (`KIT_*`).
-    pub(crate) kit: u8,
     /// Board the player is standing at.
     pub(crate) at_board: Option<usize>,
     pub(crate) offers: Vec<Offer>,
@@ -175,10 +147,6 @@ pub struct Jobs {
     pub(crate) last_pay: i64,
     pub(crate) banner: (String, String, bool),
     pub(crate) banner_t: f32,
-    /// Progress changed and wants saving (the page keeps it in localStorage).
-    pub(crate) dirty: bool,
-    save_t: f32,
-    saved: (i64, usize),
     track: (u32, f32),
     cancel_t: f32,
     sync_t: f32,
@@ -193,20 +161,12 @@ pub struct Jobs {
     /// the fair): each stands where it was left until nobody can see it, then goes
     /// (`Sim::job_leave`). `true`: it is the player's cob, who is not on his tether meanwhile.
     pub(crate) left: Vec<(u32, bool)>,
-    /// The player's own vehicles, by car id: the slot each fills (1 hot hatch, 2 van, 3 4x4).
-    /// They are never tidied away. Asked by car (`own_of`), never walked.
-    own: std::collections::BTreeMap<u32, u8>,
 }
 
 impl Default for Jobs {
     fn default() -> Self {
         Jobs {
             active: None,
-            rep: 0,
-            done: 0,
-            owned: OWN_HATCH,
-            upgrades: 0,
-            kit: 0,
             at_board: None,
             offers: vec![],
             offers_key: (i32::MAX, 0, 0, 0),
@@ -219,9 +179,6 @@ impl Default for Jobs {
             last_pay: 0,
             banner: (String::new(), String::new(), true),
             banner_t: 0.0,
-            dirty: false,
-            save_t: 5.0,
-            saved: (0, 0),
             track: (0, 0.0),
             cancel_t: 0.0,
             sync_t: 0.0,
@@ -231,17 +188,11 @@ impl Default for Jobs {
             cob_away: false,
             mare_away: false,
             left: vec![],
-            own: Default::default(),
         }
     }
 }
 
 impl Jobs {
-    /// Which of the player's own vehicles car `id` is (`OWN_*` slot 1, 2 or 3), or 0.
-    pub(crate) fn own_of(&self, id: u32) -> u8 {
-        self.own.get(&id).copied().unwrap_or(0)
-    }
-
     /// A job set up and taken on: nothing tracked, no banner, no second press to cancel yet.
     fn fresh_start(&mut self) {
         self.track = (0, 0.0);
@@ -261,33 +212,22 @@ impl Jobs {
         self.banner_t = secs;
     }
 
-    /// A job of kind `key` lost, having earned `earned` on the way: his name suffers.
+    /// A job of kind `key` lost, having earned `earned` on the way.
     fn lost(&mut self, key: &str, earned: i64) {
-        self.rep = (self.rep - 2).max(0);
         self.last = format!("failed:{}", key);
         self.last_pay = earned;
     }
 
-    /// A job of kind `key` done for `pay` all told: his name grows by `rep`.
-    fn paid(&mut self, key: &str, rep: i32, pay: i64) {
-        self.rep += rep;
-        self.done += 1;
+    /// A job of kind `key` done for `pay` all told.
+    fn paid(&mut self, key: &str, pay: i64) {
         self.last = format!("done:{}", key);
         self.last_pay = pay;
     }
 
-    /// The clocks run; every 4 s, his cash and places found (`now`) changed want saving.
-    fn clocks(&mut self, now: (i64, usize), dt: f32) {
+    /// The clocks run.
+    fn clocks(&mut self, dt: f32) {
         self.banner_t -= dt;
         self.cancel_t -= dt;
-        self.save_t -= dt;
-        if self.save_t <= 0.0 {
-            self.save_t = 4.0;
-            if now != self.saved {
-                self.saved = now;
-                self.dirty = true;
-            }
-        }
     }
 
     /// The boards the map is told of, when he has come into another cell: every one within a
@@ -300,9 +240,10 @@ impl Jobs {
         }
     }
 
-    /// A new hand with nothing on and no board in front of him: whether it is time for the hint.
-    fn hint_due(&mut self, dt: f32) -> bool {
-        if self.hint_t > 0.0 && self.done == 0 && self.active.is_none() && self.at_board.is_none() {
+    /// A new hand (`new`: no job done yet) with nothing on and no board in front of him:
+    /// whether it is time for the hint.
+    fn hint_due(&mut self, new: bool, dt: f32) -> bool {
+        if self.hint_t > 0.0 && new && self.active.is_none() && self.at_board.is_none() {
             self.hint_t -= dt;
             return self.hint_t <= 0.0;
         }
@@ -323,13 +264,7 @@ impl Jobs {
     fn close_board(&mut self) {
         self.at_board = None;
         self.rows.clear();
-    }
-
-    /// Car `id` is the player's own vehicle in `slot`.
-    pub(crate) fn set_own(&mut self, id: u32, slot: u8) {
-        self.own.insert(id, slot);
-    }
-}
+    }}
 
 /// What a thing at the wagon's yard costs.
 fn yard_price(item: Yard) -> i64 {
@@ -381,8 +316,6 @@ pub(crate) fn cue(s: &mut Sim, c: JobCue) -> Reply {
                 }
             }
         }
-        JobCue::Stale => s.jobs.dirty = true,
-        JobCue::Rep { n, set } => s.jobs.rep = if set { n } else { (s.jobs.rep + n).max(0) },
         JobCue::Clear => s.job_leave_now(),
     }
     Reply::Done
@@ -404,7 +337,7 @@ impl Sim {
     }
 
     pub(crate) fn tier(&self) -> usize {
-        tier_of(self.jobs.rep)
+        tier_of(self.progress.rep)
     }
 
     /// Puts the cell's noticeboard into the world (called when a cell is generated).
@@ -428,121 +361,18 @@ impl Sim {
         }
     }
 
-    // ---------------- vehicles you own ----------------
-
-    fn own_kind(slot: u8) -> CarKind {
-        match slot {
-            1 => CarKind::Sports,
-            2 => CarKind::Van,
-            _ => CarKind::Jeep,
-        }
-    }
-
-    /// Parks an owned vehicle in its slot beside the green (replacing a lost or wrecked one).
-    fn park_owned(&mut self, slot: u8) {
-        let (x, z) = CAMP_SLOTS[slot as usize - 1];
-        let pid = self.player.car;
-        if let Some(c) = self.cars.iter_mut().find(|c| self.jobs.own_of(c.id) == slot && !c.wreck && c.burn < 0.0) {
-            if Some(c.id) == pid {
-                return;
-            }
-            c.dead = true;
-        }
-        for c in self.cars.iter_mut() {
-            if self.jobs.own_of(c.id) == slot || (c.driver == Driver::None && Some(c.id) != pid && (c.x - x).abs() < 4.0 && (c.z - z).abs() < 6.5) {
-                c.dead = true;
-            }
-        }
-        self.cars.retain(|c| !c.dead);
-        let color = [0xb01c1c, 0xe8e6de, 0x1f4a34][slot as usize - 1];
-        let id = self.spawn_car(Self::own_kind(slot), x, z, 0.0, color);
-        let tune = self.jobs.upgrades & UP_TUNE != 0;
-        let c = self.cars.iter_mut().find(|c| c.id == id).unwrap();
-        self.jobs.set_own(c.id, slot);
-        c.pristine = false;
-        c.boost = if tune { 0.12 } else { 0.0 };
-    }
-
-    fn apply_tune(&mut self) {
-        let tune = self.jobs.upgrades & UP_TUNE != 0;
-        for c in self.cars.iter_mut().filter(|c| self.jobs.own_of(c.id) > 0) {
-            c.boost = if tune { 0.12 } else { 0.0 };
-        }
-    }
-
-    // ---------------- progress ----------------
-
-    pub fn save_string(&self) -> String {
-        let mut disc: Vec<&str> = self.discovered.iter().map(|s| s.as_str()).collect();
-        disc.sort();
-        // (PLAY-AS HOOK: the money saved is Ladjo's, also while somebody else is played)
-        let cash = self.kept.as_ref().map_or(self.player.cash, |k| k.cash);
-        format!("v1;cash={};rep={};done={};own={};up={};kit={};disc={}", cash, self.jobs.rep, self.jobs.done, self.jobs.owned, self.jobs.upgrades, self.jobs.kit, disc.join(","))
-    }
-
-    /// Restores saved progress (a string from `save_string`). Unknown or broken input is ignored.
-    pub fn load_progress(&mut self, s: &str) {
-        if !s.starts_with("v1;") {
-            return;
-        }
-        for kv in s.split(';').skip(1) {
-            let Some((k, v)) = kv.split_once('=') else { continue };
-            match k {
-                "cash" => self.player.cash = v.parse().unwrap_or(0),
-                "rep" => self.jobs.rep = v.parse().unwrap_or(0),
-                "done" => self.jobs.done = v.parse().unwrap_or(0),
-                "own" => self.jobs.owned = v.parse::<u8>().unwrap_or(0) | OWN_HATCH,
-                "up" => self.jobs.upgrades = v.parse().unwrap_or(0),
-                "kit" => self.jobs.kit = v.parse().unwrap_or(0),
-                "disc" => {
-                    for d in v.split(',').filter(|d| !d.is_empty()) {
-                        self.discovered.insert(d.to_string());
-                    }
-                }
-                _ => {}
-            }
-        }
-        for slot in [2u8, 3] {
-            if self.jobs.owned & (1 << (slot - 1)) != 0 && !self.cars.iter().any(|c| self.jobs.own_of(c.id) == slot) {
-                self.park_owned(slot);
-            }
-        }
-        self.apply_tune();
-        self.jobs.saved = (self.player.cash, self.discovered.len());
-        self.jobs.offers_key.0 = i32::MAX;
-    }
-
-    pub fn reset_progress(&mut self) {
-        self.job_cancel();
-        self.player.cash = 0;
-        let j = &mut self.jobs;
-        j.rep = 0;
-        j.done = 0;
-        j.owned = OWN_HATCH;
-        j.upgrades = 0;
-        j.kit = 0;
-        j.offers_key.0 = i32::MAX;
-        j.dirty = true;
-        for c in self.cars.iter_mut() {
-            if self.jobs.own_of(c.id) > 1 {
-                c.dead = true;
-            }
-        }
-        self.apply_tune();
-    }
-
     // ---------------- boards ----------------
 
     fn refresh_offers(&mut self, k: usize, b: &Board) {
         let tier = self.tier();
-        let key = (k as i32, 0, self.jobs.done, tier);
+        let key = (k as i32, 0, self.progress.done, tier);
         if self.jobs.offers_key == key {
             return;
         }
         self.jobs.offers_key = key;
         self.jobs.offers.clear();
-        for (slot, kind) in board_kinds(k, self.jobs.done).into_iter().enumerate() {
-            let seed = (hash(k as i32, 0, 300 + slot as u32) ^ self.jobs.done.wrapping_mul(2654435761)) % 100_000;
+        for (slot, kind) in board_kinds(k, self.progress.done).into_iter().enumerate() {
+            let seed = (hash(k as i32, 0, 300 + slot as u32) ^ self.progress.done.wrapping_mul(2654435761)) % 100_000;
             if let Some(job) = build_job(kind, seed, (b.x, b.z), tier) {
                 self.jobs.offers.push(Offer { locked: tier < kind.min_tier(), job });
             }
@@ -552,17 +382,17 @@ impl Sim {
     fn yard_items(&self) -> Vec<Yard> {
         let mut v = vec![];
         let near = |c: &&crate::sim::Car| (c.x - CAMP_KERB.0).hypot(c.z - CAMP_KERB.1) < 90.0;
-        if let Some(c) = self.cars.iter().filter(|c| !c.wreck && (self.jobs.own_of(c.id) > 0 || Some(c.id) == self.player.car)).filter(near).filter(|c| c.hp < c.kind.spec().hp - 1.0).min_by(|a, b| a.hp.total_cmp(&b.hp)) {
+        if let Some(c) = self.cars.iter().filter(|c| !c.wreck && (c.own > 0 || Some(c.id) == self.player.car)).filter(near).filter(|c| c.hp < c.kind.spec().hp - 1.0).min_by(|a, b| a.hp.total_cmp(&b.hp)) {
             v.push(Yard::Repair(c.id, (((c.kind.spec().hp - c.hp) * 0.8) as i64).max(5)));
         }
-        let owned = self.jobs.owned;
-        let away = (1..=3u8).any(|s| owned & (1 << (s - 1)) != 0 && !self.cars.iter().any(|c| self.jobs.own_of(c.id) == s && !c.wreck && near(&c)));
+        let owned = self.progress.owned;
+        let away = (1..=3u8).any(|s| owned & (1 << (s - 1)) != 0 && !self.cars.iter().any(|c| c.own == s && !c.wreck && near(&c)));
         if away {
             v.push(Yard::Recall);
         }
         // the dream, cheapest first: the second cob last of all
         for (bit, y) in [(KIT_FEED, Yard::Feed), (KIT_HARNESS, Yard::Harness), (KIT_WHEEL, Yard::Wheel), (KIT_PAINT, Yard::Paint), (KIT_COB, Yard::Cob)] {
-            if self.jobs.kit & bit == 0 {
+            if self.progress.kit & bit == 0 {
                 v.push(y);
             }
         }
@@ -587,22 +417,22 @@ impl Sim {
             }
             Yard::Recall => {
                 for s in 1..=3u8 {
-                    if self.jobs.owned & (1 << (s - 1)) != 0 {
+                    if self.progress.owned & (1 << (s - 1)) != 0 {
                         self.park_owned(s);
                     }
                 }
                 self.toast("YOUR MOTORS ARE BACK BY THE GREEN");
             }
             Yard::Feed => {
-                self.jobs.kit |= KIT_FEED;
+                self.progress.kit |= KIT_FEED;
                 self.toast("A SACK OF FEED IN THE VARDER: THE COB'S WIND LASTS LONGER");
             }
             Yard::Harness => {
-                self.jobs.kit |= KIT_HARNESS;
+                self.progress.kit |= KIT_HARNESS;
                 self.toast("NEW HARNESS ON THE COB, BRASS ON THE BROWBAND");
             }
             Yard::Wheel => {
-                self.jobs.kit |= KIT_WHEEL;
+                self.progress.kit |= KIT_WHEEL;
                 // (and the trap he has by him is mended)
                 for c in self.cars.iter_mut().filter(|c| c.kind == CarKind::Trap && !c.wreck && (c.x - CAMP_KERB.0).hypot(c.z - CAMP_KERB.1) < 90.0) {
                     c.hp = c.kind.spec().hp;
@@ -610,16 +440,16 @@ impl Sim {
                 self.toast("A NEW WHEEL ON THE TRAP: IT'LL TAKE A KNOCK NOW");
             }
             Yard::Paint => {
-                self.jobs.kit |= KIT_PAINT;
+                self.progress.kit |= KIT_PAINT;
                 self.toast("PAINT AND BRASS FOR THE VARDER: A DAY'S WORK, AND IT SHINES");
             }
             Yard::Cob => {
-                self.jobs.kit |= KIT_COB;
+                self.progress.kit |= KIT_COB;
                 self.toast("A SECOND COB: ON THE TETHER BY YOURS BY THE MORNING");
             }
         }
         self.show(Fx::Sound { name: "pickup", vol: 1.0 });
-        self.jobs.dirty = true;
+        self.progress.stale();
     }
 
     fn board_tick(&mut self, inp: &Input) {
@@ -811,31 +641,6 @@ impl Sim {
         boards().iter().map(|b| b.stand()).min_by(|a, b| (a.0 - px).hypot(a.1 - pz).total_cmp(&(b.0 - px).hypot(b.1 - pz))).unwrap_or(CAMP_BOARD)
     }
 
-    pub fn grant(&mut self, what: &str) {
-        match what {
-            "van" => {
-                self.jobs.owned |= OWN_VAN;
-                self.park_owned(2);
-            }
-            "jeep" => {
-                self.jobs.owned |= OWN_JEEP;
-                self.park_owned(3);
-            }
-            "springs" => self.jobs.upgrades |= UP_SPRINGS,
-            "feed" => self.jobs.kit |= KIT_FEED,
-            "harness" => self.jobs.kit |= KIT_HARNESS,
-            "wheel" => self.jobs.kit |= KIT_WHEEL,
-            "paint" => self.jobs.kit |= KIT_PAINT,
-            "cob" => self.jobs.kit |= KIT_COB,
-            "tune" => {
-                self.jobs.upgrades |= UP_TUNE;
-                self.apply_tune();
-            }
-            _ => {}
-        }
-        self.jobs.dirty = true;
-    }
-
     // ---------------- output ----------------
 
     /// Everything the page needs to draw the job panel, the board list and the map markers.
@@ -844,7 +649,7 @@ impl Sim {
         let tier = self.tier();
         let mut o = String::with_capacity(700);
         let next = TIERS.get(tier + 1).map_or(0, |t| t.1);
-        let _ = write!(o, "{{\"rep\":{},\"tier\":\"{}\",\"tn\":{},\"prev\":{},\"next\":{}", j.rep, TIERS[tier].0, tier, TIERS[tier].1, next);
+        let _ = write!(o, "{{\"rep\":{},\"tier\":\"{}\",\"tn\":{},\"prev\":{},\"next\":{}", self.progress.rep, TIERS[tier].0, tier, TIERS[tier].1, next);
         if j.banner_t > 0.0 {
             let _ = write!(o, ",\"banner\":[\"{}\",\"{}\",{}]", esc(&j.banner.0), esc(&j.banner.1), j.banner.2);
         }
@@ -942,7 +747,7 @@ impl Sim {
         let _ = write!(
             o,
             ",\"rep\":{},\"tier\":{},\"jobs_done\":{},\"owned\":{},\"upgrades\":{},\"kit\":{},\"at_board\":{},\"offers\":\"{}\",\"job_last\":\"{}\",\"job_last_pay\":{}",
-            j.rep, self.tier(), j.done, j.owned, j.upgrades, j.kit, self.board_open(),
+            self.progress.rep, self.tier(), self.progress.done, self.progress.owned, self.progress.upgrades, self.progress.kit, self.board_open(),
             if self.board_open() { offers.join(",") } else { String::new() }, j.last, j.last_pay
         );
         match &j.active {
@@ -1018,11 +823,15 @@ impl Sim {
                 }
                 _ => {}
             },
-            "rep" => self.jobs.rep = g(0, 0.0) as i32,
+            "rep" => self.progress.rep = g(0, 0.0) as i32,
             "own" => self.grant(word),
             "progress" => match word {
-                "reset" => self.reset_progress(),
-                "save" => self.jobs.dirty = true,
+                "reset" => {
+                    self.job_cancel();
+                    self.reset_progress();
+                    self.jobs.offers_key.0 = i32::MAX;
+                }
+                "save" => self.progress.stale(),
                 _ => {}
             },
             _ => {}
@@ -1072,6 +881,7 @@ impl crate::feature::Feature for Work {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sim::progress::{OWN_HATCH, OWN_VAN, UP_TUNE};
 
     fn run(s: &mut Sim, secs: f32) {
         let inp = Input::default();
@@ -1162,7 +972,7 @@ mod tests {
         assert!((0..boards().len()).filter(|b| boards()[*b].kind == Some(K::Pub)).all(|b| board_kinds(b, 0)[0] == JobKind::Match));
         // the player's own cob stays on his tether while somebody else's is driven to the fair
         let mut s = Sim::new(31);
-        s.jobs.rep = 100;
+        s.progress.rep = 100;
         assert!(s.job_start(JobKind::Fair, 1, None));
         assert!(!s.gry_chored());
     }
@@ -1302,21 +1112,21 @@ mod tests {
         let cash = s.player.cash;
         assert_eq!(play(&mut s, 60.0), "done:chippy");
         assert!(s.player.cash >= cash + 27, "cash {} -> {}", cash, s.player.cash);
-        assert_eq!(s.jobs.rep, 4);
-        assert_eq!(s.jobs.done, 1);
+        assert_eq!(s.progress.rep, 4);
+        assert_eq!(s.progress.done, 1);
         assert!(s.pickups.iter().all(|p| p.tag != 1), "markers left behind");
     }
 
     #[test]
     fn timer_runs_out() {
         let mut s = Sim::new(22);
-        s.jobs.rep = 10;
+        s.progress.rep = 10;
         assert!(s.job_start(JobKind::Chippy, 4, None));
         s.jobs.active.as_mut().unwrap().timer = Some(1.0);
         run(&mut s, 2.0);
         assert!(s.jobs.active.is_none());
         assert_eq!(s.jobs.last, "failed:chippy");
-        assert_eq!(s.jobs.rep, 8);
+        assert_eq!(s.progress.rep, 8);
     }
 
     #[test]
@@ -1468,7 +1278,7 @@ mod tests {
         let c = s.jobs.active.as_ref().unwrap().cond.unwrap();
         assert!((c - 70.0).abs() < 1.0, "patience {}", c);
         // springs halve it
-        s.jobs.upgrades |= UP_SPRINGS;
+        s.progress.upgrades |= UP_SPRINGS;
         let i = s.player_car().unwrap();
         s.cars[i].hp -= 10.0;
         run(&mut s, 0.1);
@@ -1487,7 +1297,7 @@ mod tests {
     fn the_other_kinds_play_through() {
         for (kind, seed) in [(JobKind::Lift, 1u32), (JobKind::Hay, 1), (JobKind::Tarmac, 1), (JobKind::Boot, 1), (JobKind::Moor, 1), (JobKind::Fetch, 1), (JobKind::Gry, 1), (JobKind::Stall, 1), (JobKind::Match, 1), (JobKind::Fair, 1)] {
             let mut s = Sim::new(30 + seed);
-            s.jobs.rep = 100;
+            s.progress.rep = 100;
             s.player.cash = 500;
             if !kind.needs_van() && !matches!(kind, JobKind::Fetch | JobKind::Gry | JobKind::Stall | JobKind::Fair) {
                 seat(&mut s, CarKind::Sedan);
@@ -1549,14 +1359,14 @@ mod tests {
         let n = s.jobs.yard.iter().position(|y| *y == Yard::Feed).unwrap();
         s.step(&Input { weapon: Some(n), ..Default::default() }, 1.0 / 60.0);
         assert_eq!(s.player.cash, 780);
-        assert!(s.jobs.kit & KIT_FEED != 0);
+        assert!(s.progress.kit & KIT_FEED != 0);
         // the second cob comes last, once the rest is bought, and dear
         s.step(&Input::default(), 1.0 / 60.0);
         assert!(!s.jobs.yard.contains(&Yard::Cob) && !s.jobs.yard.contains(&Yard::Feed));
-        s.jobs.kit |= KIT_HARNESS | KIT_WHEEL;
+        s.progress.kit |= KIT_HARNESS | KIT_WHEEL;
         s.step(&Input::default(), 1.0 / 60.0);
         assert!(s.jobs.yard.contains(&Yard::Cob) && yard_price(Yard::Cob) > yard_price(Yard::Paint));
-        assert_eq!(s.jobs.owned & OWN_VAN, 0);
+        assert_eq!(s.progress.owned & OWN_VAN, 0);
         // the wagon's board is Maureen's
         assert!(s.jobs.menu_title.contains("MAUREEN") || s.jobs.page == 1);
         // back, and take the first job
@@ -1565,7 +1375,7 @@ mod tests {
         assert_eq!(s.jobs.active.as_ref().map(|j| j.kind), Some(JobKind::Hay));
         // with a name, the moor run opens up
         s.job_cancel();
-        s.jobs.rep = 60;
+        s.progress.rep = 60;
         s.step(&Input::default(), 1.0 / 60.0);
         assert!(!s.jobs.offers[2].locked);
     }
@@ -1574,22 +1384,22 @@ mod tests {
     fn progress_survives_a_save_and_load() {
         let mut s = Sim::new(31);
         s.player.cash = 1234;
-        s.jobs.rep = 50;
-        s.jobs.done = 9;
+        s.progress.rep = 50;
+        s.progress.done = 9;
         s.grant("van");
         s.grant("tune");
         s.grant("paint");
         let saved = s.save_string();
         let mut t = Sim::new(32);
         t.load_progress(&saved);
-        assert_eq!((t.player.cash, t.jobs.rep, t.jobs.done, t.jobs.owned, t.jobs.upgrades), (1234, 50, 9, OWN_HATCH | OWN_VAN, UP_TUNE));
-        assert!(t.cars.iter().any(|c| t.jobs.own_of(c.id) == 2 && c.boost > 0.0));
-        assert_eq!(t.jobs.kit, KIT_PAINT);
+        assert_eq!((t.player.cash, t.progress.rep, t.progress.done, t.progress.owned, t.progress.upgrades), (1234, 50, 9, OWN_HATCH | OWN_VAN, UP_TUNE));
+        assert!(t.cars.iter().any(|c| c.own == 2 && c.boost > 0.0));
+        assert_eq!(t.progress.kit, KIT_PAINT);
         assert_eq!(t.tier(), 2);
         t.load_progress("rubbish");
         assert_eq!(t.player.cash, 1234);
         t.reset_progress();
-        assert_eq!((t.player.cash, t.jobs.rep, t.jobs.owned), (0, 0, OWN_HATCH));
+        assert_eq!((t.player.cash, t.progress.rep, t.progress.owned), (0, 0, OWN_HATCH));
     }
 
     #[test]
@@ -1602,8 +1412,8 @@ mod tests {
         s.cars[i].x = -900.0;
         s.cars[i].z = 600.0;
         run(&mut s, 3.0);
-        assert!(s.cars.iter().any(|c| s.jobs.own_of(c.id) == 2), "own van was removed");
-        assert!(s.cars.iter().any(|c| s.jobs.own_of(c.id) == 1), "own hatch was removed");
+        assert!(s.cars.iter().any(|c| c.own == 2), "own van was removed");
+        assert!(s.cars.iter().any(|c| c.own == 1), "own hatch was removed");
         assert!(s.jobs.active.is_some(), "job van was removed");
     }
 }

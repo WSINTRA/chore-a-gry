@@ -156,7 +156,7 @@ pub(super) fn adopt_vehicle(run: &mut Run, sim: &mut Cued, k: usize) -> bool {
     let kind = vehicle_kind(&v.kind);
     let pc = sim.him().car;
     // (an unhitched trap is never one he has brought: that one has a horse in its shafts)
-    let near = |c: &crate::sim::Car| c.kind == kind && c.unhitched == v.unhitched && !c.asleep && !c.wreck && c.burn < 0.0 && !c.broken() && !c.job && sim.jobs().own_of(c.id) == 0 && (c.x - x).hypot(c.z - z) < 8.0;
+    let near = |c: &crate::sim::Car| c.kind == kind && c.unhitched == v.unhitched && !c.asleep && !c.wreck && c.burn < 0.0 && !c.broken() && !c.job && c.own == 0 && (c.x - x).hypot(c.z - z) < 8.0;
     let pick = sim.cars().iter().filter(|c| near(c) && (Some(c.id) == pc || c.driver == Driver::None)).min_by_key(|c| (Some(c.id) != pc, ((c.x - x).hypot(c.z - z) * 10.0) as i32)).map(|c| c.id);
     let Some(id) = pick else { return false };
     if run.vehicles.iter().any(|q| q.1 == id) {
@@ -412,7 +412,7 @@ pub(super) fn clear_set(run: &Run, sim: &mut Cued, all: bool) {
         // (a horse and trap also off a road kept clear of traps only: `clear ... traps`)
         .filter(|c| {
             let t = c.is_trap();
-            !mine.contains(&c.id) && c.driver == Driver::Ai && !c.job && sim.jobs().own_of(c.id) == 0 && (sim.in_closed_to(c.x, c.z, t) || c.ai.as_ref().is_some_and(|ai| sim.closed_between_to(ai.fi, ai.ti, t) || sim.closed_between_to(ai.ti, ai.ni, t))) && (all || !sim.in_sight(c.x, c.z, 3.0))
+            !mine.contains(&c.id) && c.driver == Driver::Ai && !c.job && c.own == 0 && (sim.in_closed_to(c.x, c.z, t) || c.ai.as_ref().is_some_and(|ai| sim.closed_between_to(ai.fi, ai.ti, t) || sim.closed_between_to(ai.ti, ai.ni, t))) && (all || !sim.in_sight(c.x, c.z, 3.0))
         })
         .map(|c| c.id)
         .collect();
