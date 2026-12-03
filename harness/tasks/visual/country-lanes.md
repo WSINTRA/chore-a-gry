@@ -8,10 +8,10 @@ The research is `docs/lanes/report.html` (sources linked; what was not verified 
 Scenery only: no story, no change to how anything drives, nothing in the town. The roads keep
 their widths (a lane 5.6 m of tarmac, a track 3.4 m): the traffic and the trap need them.
 
-Scenario `country-lanes`: twelve fixed cameras, each standing in the road at head height and
+Scenario `country-lanes`: thirteen fixed cameras, each standing in the road at head height and
 then from the air (Raven Howe Road low and on the climb, Viaduct Road on the moor, Raven Gill
 Lane at the top and low down, Keld Lane twice, Chapel Lane, Ings Lane, Mine Road, Howe Lane,
-Quarry Lane). The ride itself: `moor-ride`. Frame cost: `node gpu/gpuprobe.mjs --spots
+Quarry Lane, the cattle grid on Raven Howe Road). The ride itself: `moor-ride`. Frame cost: `node gpu/gpuprobe.mjs --spots
 moor-road,moor-lane`. Before and after shots kept for the author: `docs/lanes/shots/`.
 
 Before (main `d90f51d6`): a lane was a ribbon of the town's tarmac with a mown verge through
@@ -20,37 +20,63 @@ its verge; nothing ran along it.
 
 ## To do in this pass
 
-- [ ] CL1 The roadside, by the land. Each side of every lane and track outside the town is one
+- [x] CL1 The roadside, by the land. Each side of every lane and track outside the town is one
   of open (the moor), walled (the intakes and rough ground) or hedged (the lowland), from what
-  the land beside it is, never from the order of building (`map/src/town/roadside.rs`). Not
+  the land beside it is, never from the order of building (`map/src/town/graph/roadside.rs`). Not
   across a junction, a farm track's mouth, a bridge, the railway, a named place's ground, the
   camp, the car park, or a tethered cob. Shows in every `country-lanes` shot; done when the
   enclosed lanes are walled or hedged on both sides without a break but at gateways and
   junctions, the moor is open, and a test finds no wall or hedge within any road's corridor.
-- [ ] CL2 The roadside wall. The dry-stone wall there is (`town/drystone.rs`), a little higher,
+- [x] CL2 The roadside wall. The dry-stone wall there is (`town/drystone.rs`), a little higher,
   its cope stone by stone near by and a ridge further off, in styles by the length of wall
   (stones on edge, leaning, slabs on a coverband, buck-and-doe rarely); tumbled lengths that
   spill into the field; squared ends; solid. `country-lanes` `raven-howe-low`, `keld-lane-*`,
   `chapel-lane`. Done when no two lengths in a shot look alike, nobody walks or drives through
   one (`nobody_walks_through_a_roadside_wall`), and the moor ride's steered test has no knock.
-- [ ] CL3 Gateways. A field gate in the roadside wall or hedge about once a field: stone stoops
+- [x] CL3 Gateways. A field gate in the roadside wall or hedge about once a field: stone stoops
   in a wall, timber posts in a hedge, a five-bar gate, shut. `country-lanes` close shots. Done
   when each long enclosed run has one and none is at a junction.
-- [ ] CL4 Hedge banks in the lowland lanes: a roadside hedgerow (the field hedges' own builder)
+- [x] CL4 Hedge banks in the lowland lanes: a roadside hedgerow (the field hedges' own builder)
   on a grass bank, so that the lane lies between them. `ings-lane`, `mine-road`, `howe-lane`.
-- [ ] CL5 The lane's own surface: the tarmac's edge frayed into the verge and, on a track, a
+- [x] CL5 The lane's own surface: the tarmac's edge frayed into the verge and, on a track, a
   grass crown between two ruts, as cut-out strips laid over what is there (the carriageway,
   its height and what stands on it unchanged). `raven-gill-*`, `quarry-lane`, every lane shot.
-- [ ] CL6 Verge planting by the land: bracken, foxglove, rosebay, cow parsley's brown skeletons,
+- [x] CL6 Verge planting by the land: bracken, foxglove, rosebay, cow parsley's brown skeletons,
   rushes, bleached grass at the foot of the wall and along the open moor's edge. Three levels of
   detail like the hedges.
-- [ ] CL7 From afar: walls and roadside hedges as a low dark line on the far map, so that a
+- [x] CL7 From afar: walls and roadside hedges as a low dark line on the far map, so that a
   lane shows on the hillside before its tile is built and nothing pops in.
-- [ ] CL8 A cattle grid with a bridle gate beside it where Raven Howe Road leaves enclosed land
+- [x] CL8 A cattle grid with a bridle gate beside it where Raven Howe Road leaves enclosed land
   for the moor (a new kind of place, `grid`).
-- [ ] CL9 Passing places with the white diamond on Raven Gill Lane.
+- [x] CL9 Passing places with the white diamond on Raven Gill Lane.
 - [ ] CL10 The cost: frames and step time on the moor before and after, within a few percent,
   at every quality level; triangles a tile.
+
+Done 2026-12-03 (CL1 to CL9), with what was found on the way:
+
+- Walled: 47 km of roadside; hedged on a bank: 201 km; 2,400 field gateways (`roadside_census`).
+  The walls stand behind the verge, so no road is narrower than it was.
+- Raven Howe Road is hedged from the Viaduct Road end, walled through the intakes to the cattle
+  grid (Howe Bank Grid, -1715,-989), open above it; Raven Gill Lane is open moor to the pines and
+  walled both sides from there to the camp (-2348,-1463 on); two passing places on it
+  (-2142,-1375 and -2252,-1416). Keld Lane is hedged, then walled south of -2196,-79.
+- Viaduct Road is not a lane (a B road with pavements) and is as it was.
+- CL7: the far ridge is two quads a piece; the plan of every lane is made as the far map is
+  built (2.9 s over the whole map in a native test, spread over the far tiles).
+- [ ] CL10 measured once only with the build machine busy (see the hand-back); to be measured
+  again on a quiet machine and on the laptop.
+
+## Not good enough yet
+
+- [ ] CL19 The plants are flat cards lit from above: fine at a trot, stickers when stood beside
+  (the bracken on the open moor most of all). They want the hedges' leaf material (wind, light
+  through the leaf) and a third card.
+- [ ] CL20 The roadside wall keeps the fields' rubble texture, which is dark and small-stoned
+  for a wall seen this close; a gritstone course texture of its own would lift it.
+- [ ] CL21 A field wall or hedge that meets the road still stops at the verge and does not
+  join the roadside wall: a short gap shows at some corners.
+- [ ] CL22 The grid is drawn level on the road; where the road has a crossfall the bars sit a
+  centimetre or two proud on one side.
 
 ## Left for later
 
