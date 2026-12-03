@@ -10,7 +10,7 @@
 use crate::sim::{Hear, Phase, Prompt, Step, Systems};
 
 /// The whole game's systems.
-pub(crate) static ALL: Systems = Systems { steps: STEPS, prompts: PROMPTS, hears: HEARS };
+pub(crate) static ALL: Systems = Systems { steps: STEPS, prompts: PROMPTS, hears: HEARS, driver: crate::driven::cue };
 
 /// The systems of the simulation's step (`Sim::step`), each file's own list, in registration
 /// order. The step runs the phases in order (`sim::Phase::ALL`) and, within a phase, the systems

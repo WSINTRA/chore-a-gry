@@ -276,7 +276,7 @@ pub struct Car {
     /// by which junctions, whether she has got there, her look and her face (`driven.rs`
     /// sets it off and ends it; the traffic's driver asks it the next turning and whether to
     /// pull up).
-    pub(crate) driven: Option<Box<crate::driven::Driven>>,
+    pub(crate) driven: Option<Box<Driven>>,
     /// He is sat up beside its own driver, who has the reins and goes where he was going
     /// (`Mount::Riding`). Whoever sat him there (told `Event::SatBeside`: `ride.rs`) sets it
     /// and takes it away; the traffic's driver asks it whether to pull up.
@@ -406,6 +406,33 @@ pub const FUSE: f32 = 3.2;
 pub const WRECK_SMOULDER: f32 = 140.0;
 /// ... and when a wreck is taken away (`Sim::car_physics`).
 pub const WRECK_GONE: f32 = 170.0;
+
+/// One of the story's people at a vehicle's wheel, taking him somewhere beside her
+/// (`Car::driven`: `driven.rs` puts it there, keeps it going and takes it off).
+pub struct Driven {
+    pub(crate) to: (f32, f32),
+    /// Where it pulls up: the point of the road it is driving along nearest `to` (a place's
+    /// front can be well back from the kerb, so `to` itself may never be passed close).
+    pub(crate) stop: (f32, f32),
+    /// Who is at the wheel.
+    pub(crate) look: Look,
+    /// The junctions to pass, in order.
+    pub(crate) path: Vec<u32>,
+    pub(crate) arrived: bool,
+    pub(crate) t: f32,
+    /// What the driver is doing with her face (the story's director: she speaks in the ride's
+    /// dialogue).
+    pub(crate) perf: crate::gesture::Perform,
+}
+
+impl Driven {
+    /// The traffic's driver asks (`car_ai`): the turning to take after the junction it is
+    /// heading for.
+    pub(crate) fn next(&self, ai: &Ai) -> Option<(i32, i32)> {
+        let k = self.path.iter().rposition(|n| *n as i32 == ai.ti)?;
+        self.path.get(k + 1).map(|n| (*n as i32, 0))
+    }
+}
 
 /// Somebody sat up beside a vehicle's own driver (`Car::guest`).
 #[derive(Clone, Copy, Default, PartialEq, Debug)]

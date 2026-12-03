@@ -2,7 +2,6 @@
 # tools/maint/knot.py stops the run if another joins. Lines only ever come out of this file.
 animals
 crowd
-driven
 feature
 fight
 gang
