@@ -163,7 +163,35 @@ the knot):
   0.017. Must not change: a punch's times and costs, what opponents do, `box auto`'s fights
   (the harness fighter presses only when free). Size 2.
 
-- [ ] **F4 The fist goes to the man.** A punch's hand goal is a fixed point in the thrower's own
+- [x] **F4 The fist goes to the man.** Done 2026-12-03. `boxing/aim.rs`: the two men as a
+  punch has them (`Stood`: place, heading, size, hunch and the trunk, head and knees his
+  `BoxPose` gives, worked out as `render/people.rs` draws them: a test in `render/animq.rs`
+  holds the two together to 2 cm), `Aim` (his chin and lower ribs in the thrower's space, and
+  how much of the punch goes to him: all inside the reach test's range and arc, fading to the
+  book's line over 0.25 m and 0.4 rad past it), `reach` and `lean_in` (he leans in up to 0.35
+  rad to get there; the hand of his guard goes with his head). `boxing::pose_aimed` beside
+  `pose` (which is `pose_aimed` with no aim: the simulation's callers are as they were);
+  `fight::aim_of_him` / `aim_of_man` give the aim to the two hooks, following the man up to the
+  punch's moment and keeping where he was from then (kept on the drawn figure: the fist stays
+  where it met him and does not go after a man knocked back). Rule `aim` (off: the book's
+  goals). Measured against `fight.json`, `spar-range` `fist_gap_cm` near / mid / far: jab 10.8 /
+  11.7 / 29.2 -> 0.5 / 1.9 / 23.2; cross 13.7 / 13.3 / 36.9 -> 4.2 / 5.2 / 31.4; hook 9.4 /
+  18.5 / 30.0 -> 0.1 / 0.7 / 5.4; body -12.7 / 1.8 / 20.2 -> -0.3 / 0.1 / 10.5. `hand_off_cm`
+  23.5 -> 0.92; snaps in `guard-punch` 5 -> 0, `spar-range` 27 -> 6; the player's
+  `intersect_max_cm` as the baseline in every movement (0.5 / 1 / 0.9 / 0.8); a fist is never
+  inside the head by more than 0.1 cm (`fist_gap_min_cm`). Overall 86 -> 89. With `aim=0` every
+  movement measures as before F4. `boxing` 15/15, `fair-fight` 11/11 (`box_landed` 4,
+  `box_taken` 0, two knockouts, `won` 15.8 s after `round`, as the baseline: the simulation
+  does not read the aimed pose), `fight-feel` 17/17, `smoke` 8/8. No golden moved. Not met: the
+  cross is 4.2 cm off at the near edge and 5.2 in the middle (4 asked): in the middle the arm
+  is straight and the lean used up, at the near edge the body `aim.rs` works out and the one
+  drawn differ by up to 2 cm (the weight going from foot to foot stood still is not worked
+  out). Worse: the man's own lead hand is 1.9 cm into his head in `npc-knockdown` (0 before;
+  1.5 allowed), `neck_yaw` past its limit by 13.2 degrees in `spar-range` (11 before: the head
+  holds level against the deeper lean). To know: a man who has slipped is aimed at where he
+  was, not where his head went (the miss keeps its line); a body shot's fist is on his ribs at
+  its moment and he then folds over it (`fist_gap_min_cm` -13, as before F4). As it was
+  written: A punch's hand goal is a fixed point in the thrower's own
   space (`boxing::swing`: jab `(0.03, 1.46, 0.98)`, cross `(0, 1.45, 1.02)`, hook's end
   `(-0.12, 1.46, 0.62)`, body `(-0.02, 1.02, 0.92)`) wherever the other man is and however tall.
   `boxing/aim.rs`: `struct Aim { head: V3, ribs: V3 }` (the other man's chin and lower ribs in

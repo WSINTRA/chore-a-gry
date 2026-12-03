@@ -12,6 +12,8 @@ use crate::math::{V3, v3};
 use crate::ragdoll::fall;
 use std::f32::consts::PI;
 
+/// Where a punch's hand goes: to the man it is thrown at.
+pub(crate) mod aim;
 /// A press remembered until he can act on it.
 pub(crate) mod buffer;
 /// A blow landing: the rules, and what follows from them.
@@ -618,8 +620,14 @@ pub struct BoxPose {
 const NO_FEET: [(f32, f32, f32); 2] = [(0.0, 0.0, 0.0); 2];
 
 /// The pose of a fighter, or None when his hands are down and nothing is happening to him.
-/// `t` is a clock for the small movements of a man on his toes.
+/// `t` is a clock for the small movements of a man on his toes. A punch goes where the book
+/// has it (`pose_aimed` with nobody to throw it at).
 pub fn pose(f: &Fighter, t: f32) -> Option<BoxPose> {
+    pose_aimed(f, t, None)
+}
+
+/// `pose`, his punch thrown at the man `aim` says (`aim.rs`; none: where the book has it).
+pub fn pose_aimed(f: &Fighter, t: f32, aim: Option<&aim::Aim>) -> Option<BoxPose> {
     let s = f.stance;
     let stepping = f.step_t < f.step_len;
     if s < 0.02 && f.react <= 0.0 && f.rise <= 0.0 && f.stagger <= 0.0 && f.stumble <= 0.0 && f.cower <= 0.0 && !stepping {
@@ -665,7 +673,7 @@ pub fn pose(f: &Fighter, t: f32) -> Option<BoxPose> {
     }
     if let Some(mv) = f.mv {
         let mut a = Lay { l, r, lean, twist, side, crouch };
-        swing(f, mv, &mut a);
+        swing(f, mv, &mut a, aim);
         Lay { l, r, lean, twist, side, crouch } = a;
     }
     if f.slip != 0 {
@@ -794,8 +802,11 @@ struct Lay {
 
 /// A punch or a shove thrown (`pose`): the wind-up, the hand going out and coming back, and one
 /// that landed staying on him or knocked back off a guard.
-fn swing(f: &Fighter, mv: Move, a: &mut Lay) {
+fn swing(f: &Fighter, mv: Move, a: &mut Lay, aim: Option<&aim::Aim>) {
     let sp = mv.spec();
+    // where its hand ends, how much further he leans in to get it there, and how far that
+    // carries his head (the hand of his guard goes with it, and stays off his chin)
+    let (to, more, carry) = thrown_at(f, mv, a, aim);
     let u = f.mv_t / sp.hit;
     // a heavy punch: the wind-up first (`WIND_UP` of the way, the shoulder back, the weight
     // shifted, so that it can be read), then the hand goes out fast; the jab and the shove
@@ -821,13 +832,13 @@ fn swing(f: &Fighter, mv: Move, a: &mut Lay) {
     };
     match mv {
         Move::Jab => {
-            a.l = mix(a.l, v3(0.03, 1.46, 0.98), ext) + v3(0.0, 0.0, -0.05) * pre;
+            a.l = mix(a.l, to, ext) + v3(0.0, 0.0, -0.05) * pre;
             a.twist -= 0.26 * ext;
             a.lean += 0.05 * ext;
         }
         Move::Cross => {
             // the rear hand cocked back by the ear, the shoulder turned away, sat down on it
-            a.r = mix(a.r, v3(0.0, 1.45, 1.02), ext) + v3(-0.05, 0.03, -0.17) * pre;
+            a.r = mix(a.r, to, ext) + v3(-0.05, 0.03, -0.17) * pre;
             a.l = mix(a.l, v3(0.1, 1.45, 0.24), ext);
             a.twist += 0.62 * ext - 0.3 * pre;
             a.lean += 0.14 * ext - 0.06 * pre;
@@ -837,7 +848,7 @@ fn swing(f: &Fighter, mv: Move, a: &mut Lay) {
             // out to the side with the elbow up and the weight on the lead leg, then round
             // and through
             let wind = v3(0.44, 1.42, 0.30);
-            let end = v3(-0.12, 1.46, 0.62);
+            let end = to;
             a.l = if ext < 0.5 { mix(a.l, wind, smooth01(ext * 2.0).max(pre)) } else { mix(wind, end, smooth01(ext * 2.0 - 1.0)) };
             a.twist += 0.32 * pre - 0.55 * ext;
             a.lean += 0.05 * ext;
@@ -846,7 +857,7 @@ fn swing(f: &Fighter, mv: Move, a: &mut Lay) {
         }
         Move::Body => {
             // dips and draws the rear hand down and back before he digs it in
-            a.r = mix(a.r, v3(-0.02, 1.02, 0.92), ext) + v3(-0.05, -0.12, -0.12) * pre;
+            a.r = mix(a.r, to, ext) + v3(-0.05, -0.12, -0.12) * pre;
             a.l = mix(a.l, v3(0.1, 1.46, 0.26), ext);
             a.crouch += 0.17 * ext.max(pre);
             a.lean += 0.26 * ext + 0.08 * pre;
@@ -859,6 +870,12 @@ fn swing(f: &Fighter, mv: Move, a: &mut Lay) {
             a.lean += 0.2 * ext - 0.06 * pre;
         }
     }
+    a.lean += more * ext;
+    match mv {
+        Move::Jab | Move::Hook => a.r += carry * ext,
+        Move::Cross | Move::Body => a.l += carry * ext,
+        Move::Shove => {}
+    }
     if after >= 0.0 && f.landed != 0 {
         // which hand, and which way the punch turns him
         let (hand, turn) = match mv {
@@ -870,7 +887,9 @@ fn swing(f: &Fighter, mv: Move, a: &mut Lay) {
         let bounce = if f.landed == 2 && after < 0.2 { (after / 0.2 * PI).sin() } else { 0.0 };
         a.twist += turn * (0.12 * through - 0.1 * bounce);
         a.lean += 0.05 * through - 0.06 * bounce;
-        let nudge = v3(0.0, 0.0, 0.05) * through + v3(0.0, 0.04, -0.12) * bounce;
+        // (a fist that went to the man is on him already: it is not pushed on into him)
+        let on_him = aim.map_or(0.0, |a| a.w);
+        let nudge = v3(0.0, 0.0, 0.05) * through * (1.0 - on_him) + v3(0.0, 0.04, -0.12) * bounce;
         match hand {
             Some(0) => a.l += nudge,
             Some(_) => a.r += nudge,
@@ -880,6 +899,42 @@ fn swing(f: &Fighter, mv: Move, a: &mut Lay) {
             }
         }
     }
+}
+
+/// Where each punch's hand ends in the book (the thrower's own space, whoever is in front of
+/// him), and how far it has moved his trunk by then (lean, twist, to his side, crouch: what
+/// `swing` adds with the hand all the way out).
+const BOOK: [((f32, f32, f32), (f32, f32, f32, f32)); 4] = [
+    ((0.03, 1.46, 0.98), (0.05, -0.26, 0.0, 0.0)),
+    ((0.0, 1.45, 1.02), (0.14, 0.62, 0.0, 0.0)),
+    ((-0.12, 1.46, 0.62), (0.05, -0.55, -0.08, 0.0)),
+    ((-0.02, 1.02, 0.92), (0.26, 0.45, 0.0, 0.17)),
+];
+
+/// Where the hand of the punch `mv` ends (`swing`), how much further he leans in behind it, and
+/// how far that lean carries his head:
+/// the book's place, or bent to the man it is thrown at (`aim`: his chin, or his ribs for a
+/// body shot; as much as `Aim::w`), a fist short of him and no further than the arm reaches
+/// from where the punch has put the shoulder (`aim.rs`). `a` is the guard before the punch.
+fn thrown_at(f: &Fighter, mv: Move, a: &Lay, aim: Option<&aim::Aim>) -> (V3, f32, V3) {
+    let (k, hand) = match mv {
+        Move::Jab => (0, 0),
+        Move::Cross => (1, 1),
+        Move::Hook => (2, 0),
+        Move::Body => (3, 1),
+        // (a shove is both hands on his chest: not aimed)
+        Move::Shove => return (V3::zeros(), 0.0, V3::zeros()),
+    };
+    let ((x, y, z), (lean, twist, side, crouch)) = BOOK[k];
+    let book = v3(x, y, z);
+    let Some(aim) = aim.filter(|a| a.w > 0.0) else { return (book, 0.0, V3::zeros()) };
+    let trunk = aim::Trunk { lean: a.lean + lean, twist: a.twist + twist, side: a.side + side, hunch: aim.hunch };
+    // (his own knees let him down: the man is that much higher in his figure's space)
+    let target = (if mv == Move::Body { aim.ribs } else { aim.head }) + v3(0.0, aim::drop(a.crouch + crouch, f.stance), 0.0);
+    let more = aim::lean_in(target, trunk, hand) * aim.w;
+    let leant = aim::Trunk { lean: trunk.lean + more, ..trunk };
+    let carry = leant.neck() - trunk.neck();
+    (mix(book, aim::reach(book, Some(target), leant.shoulder(hand), aim::ARM), aim.w), more, carry)
 }
 
 /// The pose as `pose` builds it up once the guard is in: the hands, how strongly each is wanted,
@@ -981,6 +1036,73 @@ pub fn phone_pose(t: f32) -> BoxPose {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `BOOK` says what `swing` does with the hand all the way out and nobody to throw at:
+    /// the hand at the book's place, the trunk moved by the book's amounts.
+    #[test]
+    fn the_book_is_where_a_punch_thrown_at_nobody_ends() {
+        for (k, mv) in [Move::Jab, Move::Cross, Move::Hook, Move::Body].into_iter().enumerate() {
+            let mut f = Fighter::hostile(Style::Brawler);
+            assert!(f.throw(mv));
+            f.mv_t = mv.spec().hit;
+            f.mv_done = true;
+            let mut a = Lay { l: v3(0.1, 1.3, 0.4), r: v3(-0.1, 1.4, 0.2), lean: 0.0, twist: 0.0, side: 0.0, crouch: 0.0 };
+            swing(&f, mv, &mut a, None);
+            let ((x, y, z), (lean, twist, side, crouch)) = BOOK[k];
+            let to = v3(x, y, z);
+            let hand = if k % 2 == 0 { a.l } else { a.r };
+            assert!((hand - to).norm() < 1e-6, "{mv:?}: {hand:?}");
+            for (got, want) in [(a.lean, lean), (a.twist, twist), (a.side, side), (a.crouch, crouch)] {
+                assert!((got - want).abs() < 1e-6, "{mv:?}: {got} for {want}");
+            }
+        }
+    }
+
+    /// A punch thrown at a man ends a fist short of his chin where the arm reaches him, the
+    /// same punch at nobody where it always did; one that will miss (`w` 0) keeps the book's
+    /// line; and the wind-up is not bent.
+    #[test]
+    fn a_punch_goes_to_the_man_it_is_thrown_at_and_stops_on_him() {
+        use aim::{Aim, Stood, FIST_R, HEAD_R};
+        let me = Stood::new(V3::zeros(), 0.0, 1.0, 1.0, None);
+        for (mv, hand) in [(Move::Jab, 0), (Move::Cross, 1), (Move::Hook, 0)] {
+            let mut f = Fighter::hostile(Style::Ladjo);
+            f.stance = 1.0;
+            assert!(f.throw(mv));
+            f.mv_t = mv.spec().hit;
+            f.mv_done = true;
+            let book = pose(&f, 0.0).unwrap();
+            for (d, size) in [(0.8, 0.94), (0.9, 1.06)] {
+                let guard = pose(&Fighter { stance: 1.0, ..Fighter::hostile(Style::Brawler) }, 0.0).unwrap();
+                let him = Stood::new(v3(0.0, 0.0, d), PI, size, 0.5, Some(&guard));
+                let aim = Aim::of(&me, &him, 1.0);
+                let p = pose_aimed(&f, 0.0, Some(&aim)).unwrap();
+                // (his figure's space is let down by his knees: `aim::drop`)
+                let fist = p.hands[hand] - v3(0.0, aim::drop(p.crouch, p.stance), 0.0);
+                let gap = (fist - him.head_mid()).norm() - HEAD_R * size - FIST_R;
+                assert!((-0.012..0.012).contains(&gap), "{mv:?} at {d} m, size {size}: the fist is {gap} m off his head");
+                assert!((p.hands[hand] - book.hands[hand]).norm() > 0.05, "{mv:?}: not where the book has it");
+                assert_eq!(p.hands[1 - hand], book.hands[1 - hand], "the other hand is the book's");
+                // one that will miss is the book's
+                let miss = pose_aimed(&f, 0.0, Some(&Aim { w: 0.0, ..aim })).unwrap();
+                assert_eq!((miss.hands, miss.lean, miss.twist), (book.hands, book.lean, book.twist));
+            }
+            // out of the arm's reach it is reached for, leaning in, and no more
+            let far = Aim::of(&me, &Stood::new(v3(0.0, 0.0, 1.6), PI, 1.0, 0.5, None), 1.0);
+            let p = pose_aimed(&f, 0.0, Some(&far)).unwrap();
+            assert!(p.lean > book.lean + 0.3 && p.lean < book.lean + 0.36, "{mv:?} leans in: {} from {}", p.lean, book.lean);
+            assert_eq!(p.twist, book.twist);
+            // the wind-up: nothing of the aim
+            if mv.heavy() {
+                let mut w = f.clone();
+                w.mv_t = mv.spec().hit * WIND_UP * 0.9;
+                w.mv_done = false;
+                let near = Aim::of(&me, &Stood::new(v3(0.0, 0.0, 0.9), PI, 1.0, 0.5, None), 1.0);
+                let (x, y) = (pose(&w, 0.0).unwrap(), pose_aimed(&w, 0.0, Some(&near)).unwrap());
+                assert_eq!((x.hands, x.lean, x.twist), (y.hands, y.lean, y.twist), "{mv:?}: the wind-up is the book's");
+            }
+        }
+    }
 
     #[test]
     fn a_punch_has_its_moment_once_and_costs_wind() {

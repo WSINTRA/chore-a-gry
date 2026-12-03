@@ -109,13 +109,9 @@ fn figure(scene: &Scene, g: &HumanGfx, o: &mut String) {
     put(o, &[h.held[0].is_some() as u8 as f32, h.held[1].is_some() as u8 as f32]);
 }
 
-/// A man's head as a ball, for how near a fist came to it: its middle in the head's own frame
-/// (the neck's joint at the origin) and its radius, metres at full size; and his trunk as a
-/// rod from the hips to the top of the back, this thick, with his lower ribs this far up it.
-const HEAD_MID: (f32, f32, f32) = (0.0, 0.12, 0.012);
-const HEAD_R: f32 = 0.105;
-const TRUNK_R: f32 = 0.12;
-const RIBS_UP: f32 = 0.55;
+// (a man's head as a ball and his trunk as a rod, for how near a fist came: the same a punch
+// is aimed at)
+use crate::boxing::aim::{HEAD_MID, HEAD_R, RIBS_UP, TRUNK_R};
 
 /// Where a punch at this figure is thrown, as he is drawn, in the world: the middle of his
 /// head (`high`) or his lower ribs on the line of his back, and how far from that point his
@@ -378,6 +374,113 @@ mod tests {
         // (the wall is on his right, 1.2 m off: 4 m that way is inside the building)
         a.sim.cam.pos = v3(x - h.cos() * 4.0, y + 1.5, z + h.sin() * 4.0);
         assert_eq!(hidden(&a), 1.0, "from inside the building the wall is between them");
+    }
+
+    /// The body `boxing::aim` works out for a punch to go to (a man's head, his ribs, the
+    /// thrower's shoulders) is the body drawn, squared up behind their guards and through a jab
+    /// and a cross up to the moment each lands: to 2 cm up, down and along the way between them
+    /// (the shoulders 3), and to 5 cm across it (the weight a man stood still puts on one leg
+    /// and then the other is not worked out: a fist that much to one side is still on his chin).
+    #[test]
+    fn the_man_a_punch_is_aimed_at_is_the_man_as_drawn() {
+        let mut a = crate::app::App::new();
+        for c in ["dev noheat 1", "dev god 1", "time 11", "tp -40 -30 0", "box spar brawler 1"] {
+            a.command(c);
+        }
+        for _ in 0..20 {
+            a.frame(1.0 / 60.0);
+        }
+        a.command("box lock");
+        a.command("box foe near 30 1.0");
+        let id = crate::fight::of(&a.sim).target;
+        // each point `boxing::aim` works out against the same point as drawn: what, metres off
+        // in the plane of the way between them, and across it (they face each other along z)
+        let off = |a: &crate::app::App| -> Vec<(&'static str, f32, f32)> {
+            let t = a.render.time;
+            let h = a.sim.humans.iter().find(|h| h.id == id).unwrap();
+            let (g, me) = (&a.render.humans[&id], &a.render.player);
+            let (him, i) = (crate::fight::stood_man(&a.sim, h, t + id as f32), crate::fight::stood_him(&a.sim, t));
+            let joint = |g: &HumanGfx, k: usize| people::world_point(&a.scene, g.arm[k], g.root, V3::zeros());
+            let d = |what, x: V3, y: V3| (what, (x.y - y.y).hypot(x.z - y.z), (x.x - y.x).abs());
+            vec![
+                d("his head", him.head_mid(), aim_at(&a.scene, g, true).0),
+                d("his ribs", him.ribs_mid(), aim_at(&a.scene, g, false).0),
+                d("his left shoulder", him.shoulder(0), joint(g, 0)),
+                d("my head", i.head_mid(), aim_at(&a.scene, me, true).0),
+                d("my left shoulder", i.shoulder(0), joint(me, 0)),
+                d("my right shoulder", i.shoulder(1), joint(me, 1)),
+            ]
+        };
+        let mut worst: Vec<(&'static str, f32, f32)> = Vec::new();
+        let note = |a: &crate::app::App, worst: &mut Vec<(&'static str, f32, f32)>| {
+            for (what, d, across) in off(a) {
+                match worst.iter_mut().find(|w| w.0 == what) {
+                    Some(w) => (w.1, w.2) = (w.1.max(d), w.2.max(across)),
+                    None => worst.push((what, d, across)),
+                }
+            }
+        };
+        // squared up, guards up (once they have settled where the harness put them)
+        for k in 0..90 {
+            a.frame(1.0 / 60.0);
+            if k >= 40 {
+                note(&a, &mut worst);
+            }
+        }
+        // and through a jab and a cross thrown as the book has them (the trunk leaning and
+        // turning behind each), up to its moment
+        crate::compare::set(crate::compare::Rule::Aim, false);
+        let mut flying = 0;
+        for key in [crate::js::K_FIRE, crate::js::K_ALT] {
+            a.keys = key;
+            for k in 0..90 {
+                crate::fight::mine(&mut a.sim).hitstop = 0.0;
+                a.frame(1.0 / 60.0);
+                if k == 1 {
+                    a.keys = 0;
+                }
+                let me = &crate::fight::of(&a.sim).me;
+                if me.mv.is_some() && !me.mv_done {
+                    flying += 1;
+                    note(&a, &mut worst);
+                }
+            }
+        }
+        crate::compare::set(crate::compare::Rule::Aim, true);
+        assert!(flying > 15, "a jab and a cross on their way: {flying} frames");
+        // and with the rule on the fist as drawn is on the head as drawn at a punch's moment
+        for (key, hand) in [(crate::js::K_FIRE, 0), (crate::js::K_ALT, 1)] {
+            for _ in 0..60 {
+                a.frame(1.0 / 60.0);
+            }
+            a.command("box foe daze 0");
+            a.command("box foe near 3 0.95");
+            for _ in 0..15 {
+                a.frame(1.0 / 60.0);
+            }
+            a.keys = key;
+            // (and from then it stays where it met him: it does not go into a man knocked back)
+            let (mut gap, mut least) = (None, f32::MAX);
+            for k in 0..40 {
+                a.frame(1.0 / 60.0);
+                if k == 1 {
+                    a.keys = 0;
+                }
+                let f = &crate::fight::of(&a.sim).me;
+                if f.mv.is_some() && f.mv_done {
+                    let (g, me) = (&a.render.humans[&id], &a.render.player);
+                    let fist = people::world_point(&a.scene, me.fore[hand], me.root, v3(0.0, -HAND, 0.0));
+                    let (head, r) = aim_at(&a.scene, g, true);
+                    let now = (fist - head).norm() - r - crate::boxing::aim::FIST_R;
+                    gap = gap.or(Some(now));
+                    least = least.min(now);
+                }
+            }
+            assert!(gap.is_some_and(|g| (-0.02..0.03).contains(&g)), "at its moment the fist is {gap:?} m from his head");
+            assert!(least > -0.03, "and after it never further into it than {least} m");
+        }
+        let most = |what: &str| if what.contains("shoulder") { 0.03 } else { 0.02 };
+        assert!(worst.iter().all(|(what, d, across)| *d <= most(what) && *across <= 0.05), "aim.rs's body against the one drawn (what, metres off, metres off across): {worst:?}");
     }
 
     /// F1: the probe gives a punch in flight. A jab at a man held a metre off (`box foe near

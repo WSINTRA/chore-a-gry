@@ -71,6 +71,9 @@ pub(super) struct HumanGfx {
     /// How much of `HUNCH` this one carries: 1 for the player, each townsperson their own
     /// (`Look::hunch`).
     pub(super) hunch: f32,
+    /// BOXING HOOK: the man his punch is on its way to, kept from frame to frame
+    /// (`fight::aim_of_him`: followed up to the punch's moment, where he was from then).
+    pub(super) aimed: crate::fight::Aimed,
     /// What one of the townsfolk carries (`folk.rs`), and the busker's nod: the seconds since he
     /// last nodded, and until he may again.
     pub(super) carry: Option<super::folk::Carry>,
@@ -432,7 +435,7 @@ pub(super) fn build_human(scene: &mut Scene, hs: &HumanSurf, scale: f32) -> Huma
     let tab = if hs.guns.iter().any(|(w, _)| *w == crate::models::RECEIVER) { tab_gfx(scene, head, hand, fingers[0].as_ref().and_then(|f| f.hand)) } else { None };
     HumanGfx {
         root, body, leg, shin, arm, fore, gun, guns, head, hand, skin, scale, speed: 0.0, aim: 0.0,
-        look: (0.0, 0.0), face, fingers, trunk, hunch: 1.0, carry: None, nod: (99.0, 0.0), act: -1.0, was: (0, 0.0),
+        look: (0.0, 0.0), face, fingers, trunk, hunch: 1.0, aimed: None, carry: None, nod: (99.0, 0.0), act: -1.0, was: (0, 0.0),
         tab, joints: vec![], inertia: Default::default(), meter: Default::default(), crouch: Default::default(),
         seated: Default::default(), seat_was: 0, interrupt: false, draw: None, plain: None, guard: None,
         keep_up: false, hands_at: HandsAt::default(), lead: (0.0, 0.0)
@@ -1708,7 +1711,7 @@ impl Render {
                     gait.fast = fight_fast(crate::fight::of(sim).fighter(h.id));
                     stay_pose(&mut gait, g, h, sim.acting.perf(h.id), dt);
                     // BOXING HOOK: squared up, punching, hit, getting up; a lookout on his phone
-                    if let Some(b) = crate::fight::human_pose(h, crate::fight::of(sim).fighter(h.id), crate::gang::of(sim).signal(h.id), gait.t).filter(|_| !h.dead) {
+                    if let Some(b) = crate::fight::human_pose(h, crate::fight::of(sim).fighter(h.id), crate::gang::of(sim).signal(h.id), gait.t, crate::fight::aim_of_man(sim, h, self.time, &mut g.aimed)).filter(|_| !h.dead) {
                         gait.boxing = Some(b);
                         gait.grip = [crate::gesture::H_FIST; 2];
                         gait.hands = Some((b.hands, b.w));
@@ -2027,7 +2030,7 @@ impl Render {
             gait.duck = -0.05 - 0.05 * (p.speed / 1.4).min(1.0);
             gait.grip = [crate::gesture::H_REINS; 2];
             gait.perf.gesture = 0;
-        } else if let Some(b) = crate::boxing::pose(&crate::fight::of(sim).me, self.time).filter(|_| board.is_none() && !p.dead && crate::fight::of(sim).fists) {
+        } else if let Some(b) = crate::boxing::pose_aimed(&crate::fight::of(sim).me, self.time, crate::fight::aim_of_him(sim, self.time, &mut self.player.aimed).as_ref()).filter(|_| board.is_none() && !p.dead && crate::fight::of(sim).fists) {
             // BOXING HOOK: his hands up, the punch he is throwing, a slip, a hit
             gait.boxing = Some(b);
             gait.grip = [crate::gesture::H_FIST; 2];

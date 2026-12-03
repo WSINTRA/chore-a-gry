@@ -20,6 +20,7 @@ dev menu; `harness/docs/blend.md`), each a task of `harness/tasks/fight.md`:
 
 | Rule | On (the default) | Off |
 | --- | --- | --- |
+| `aim` (F4) | a punch's hand goes to the man it will land on: his chin, or his lower ribs for a body shot, as he stands and as tall as he is, a fist short of his surface and no further than the arm reaches with the trunk leant in behind it; it follows him up to the punch's moment and stays where it met him; a punch at nobody, or at a man out of its reach or arc, keeps the book's line (`core/src/boxing/aim.rs`). Drawing only: who is hit, when and how hard are the same | the hand goes to the book's fixed point in the thrower's own space |
 | `buffer` (F3) | a punch, a shove or a slip pressed while he cannot act on it (a punch on its way out or back, a slip, a stagger, a stumble, the moment after a miss) is kept 8 frames (`boxing/tune.rs`, `buffer`) and done on the first step he is free; a later press takes its place; a press made while the picture is held on a blow is kept through the hold (`core/src/boxing/buffer.rs`) | only a punch pressed after the last one's moment follows on, however long before the hand is back; a press in a slip, a stagger or a hold is lost |
 
 ## Snapshot fields

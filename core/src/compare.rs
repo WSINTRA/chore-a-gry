@@ -26,10 +26,13 @@ pub(crate) enum Rule {
     /// (`boxing/buffer.rs`); off, only a punch asked for while the last hand is coming back
     /// follows on.
     Buffer,
+    /// A punch's hand goes to the man it is thrown at, and stops on him (`boxing/aim.rs`);
+    /// off, to its fixed place in front of the thrower.
+    Aim,
 }
 
 /// Each by the name the command, the page and the snapshot use.
-const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer)];
+const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim)];
 
 thread_local! {
     /// A bit for each that is off.

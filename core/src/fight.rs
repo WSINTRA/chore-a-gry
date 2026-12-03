@@ -6,6 +6,7 @@
 //! onlookers with a referee's count. `boxing.rs` has the fighter's state, the moves and the
 //! poses. Hooks in `sim.rs` are marked `BOXING HOOK`.
 use crate::footing::{self, Asker, Hint};
+use crate::boxing::aim::{Aim, Stood};
 use crate::boxing::buffer::Ask;
 use crate::boxing::contact::{land, Landed, Side};
 use crate::compare::{self, Rule};
@@ -2359,13 +2360,108 @@ fn fall_kind(f: &Fighter) -> fall::FallKind {
 
 /// What the renderer needs to pose somebody who is fighting, or a lookout on his phone:
 /// `boxing::pose` of their state. BOXING HOOK (`render.rs`).
-pub fn human_pose(h: &Human, fighter: Option<&Fighter>, signal: u8, t: f32) -> Option<crate::boxing::BoxPose> {
+pub fn human_pose(h: &Human, fighter: Option<&Fighter>, signal: u8, t: f32, aim: Option<Aim>) -> Option<crate::boxing::BoxPose> {
     if let Some(f) = fighter {
-        if let Some(p) = crate::boxing::pose(f, t) {
+        if let Some(p) = crate::boxing::pose_aimed(f, t, aim.as_ref()) {
             return Some(p);
         }
     }
     (signal == 1 && h.speed < 0.1).then(|| crate::boxing::phone_pose(t))
+}
+
+/// How far past a punch's reach, metres, and past the arc it lands in, radians, the hand stops
+/// going to the man it will miss and keeps the book's line (`aim`).
+const AIM_FADE: (f32, f32) = (0.25, 0.4);
+
+/// A fighter as he would stand had he not slipped.
+fn unslipped(f: &Fighter) -> Fighter {
+    Fighter { slip: 0, ..f.clone() }
+}
+
+/// The man a punch is on its way to, as he stood when last looked at, how much of the punch
+/// goes to him (`Aim::w`), and whether that was at the punch's moment or after (he is not
+/// looked at again): what the renderer keeps of a punch from frame to frame (`aim_of_him`,
+/// `aim_of_man`).
+pub(crate) type Aimed = Option<(Stood, f32, bool)>;
+
+/// The player as a punch has him (`boxing::aim`), posed at the clock `t`: where he stands, as
+/// tall as he is, and as his fighting pose holds him. A slip is left out: a punch thrown at a
+/// man who slips goes where he was.
+pub(crate) fn stood_him(s: &Sim, t: f32) -> Stood {
+    let b = of(s);
+    let p = &s.player;
+    let pose = Some(&b.me).filter(|_| b.fists).and_then(|f| crate::boxing::pose(&unslipped(f), t));
+    let y = p.y.max(footing::at(p.x, p.z, Asker::Feet, Hint::at(p.y)).y);
+    // (he is drawn at full size, with the whole of the hunch: `render::people`)
+    Stood::new(v3(p.x, y, p.z), p.heading, 1.0, 1.0, pose.as_ref())
+}
+
+/// A man the same way, posed at the clock `t` (his own: `render::people` gives each man a clock
+/// of his own).
+pub(crate) fn stood_man(s: &Sim, h: &Human, t: f32) -> Stood {
+    let pose = of(s).fighter(h.id).and_then(|f| crate::boxing::pose(&unslipped(f), t));
+    let y = h.y.max(footing::at(h.x, h.z, Asker::Feet, Hint::at(h.y)).y);
+    Stood::new(v3(h.x, y, h.z), h.heading, h.look.size(), h.look.hunch(), pose.as_ref())
+}
+
+/// How much of a punch of reach `reach` goes to a man `d` off and `off` radians off the way
+/// its thrower faces: all of it where it will land (`punch_lands`' test), none well past that.
+fn aim_w(reach: f32, d: f32, off: f32) -> f32 {
+    let t = &TUNE.reach;
+    let past = |x: f32, over: f32| 1.0 - crate::math::smooth01((x / over).clamp(0.0, 1.0));
+    past(d - reach - t.slack, AIM_FADE.0) * past(off - t.arc, AIM_FADE.1)
+}
+
+/// Where the player's punch is thrown (the rule `aim`): at the man in front of it, the one it
+/// will land on (`man_in_front`), as he is drawn at the render's clock `t`, up to the punch's
+/// moment; from then where he was at it (`kept`: the fist stays where it met him, and does not
+/// go after a man it has knocked back). None when he throws nothing, at nobody, or with the
+/// rule off: the punch goes where the book has it.
+pub(crate) fn aim_of_him(s: &Sim, t: f32, kept: &mut Aimed) -> Option<Aim> {
+    let b = of(s);
+    let Some(mv) = b.me.mv.filter(|_| compare::on(Rule::Aim) && b.fists) else {
+        *kept = None;
+        return None;
+    };
+    let done = b.me.mv_done;
+    if !done || kept.is_some_and(|k| !k.2) {
+        let reach = mv.spec().reach;
+        let p = &s.player;
+        let now = man_in_front(b, s, reach + AIM_FADE.0).map(|i| {
+            let h = &s.humans[i];
+            let (d, off) = ((h.x - p.x).hypot(h.z - p.z), wrap_angle((h.x - p.x).atan2(h.z - p.z) - p.heading).abs());
+            (stood_man(s, h, t + h.id as f32), aim_w(reach, d, off), done)
+        });
+        // (at its moment he is looked at once more, as the blow has him; how much of it was
+        // going to him is as it was)
+        *kept = match (now, *kept) {
+            (Some(n), Some(k)) if done => Some((n.0, k.1, true)),
+            (None, Some(k)) if done => Some((k.0, k.1, true)),
+            _ => now,
+        };
+    }
+    let (him, w, _) = (*kept)?;
+    Some(Aim::of(&stood_him(s, t), &him, w))
+}
+
+/// Where the punch of the man `h` is thrown: at the player, if he is on his feet in front of
+/// it. `kept` and None as `aim_of_him`.
+pub(crate) fn aim_of_man(s: &Sim, h: &Human, t: f32, kept: &mut Aimed) -> Option<Aim> {
+    let b = of(s);
+    let Some((mv, done)) = b.fighter(h.id).and_then(|f| f.mv.map(|mv| (mv, f.mv_done))).filter(|_| compare::on(Rule::Aim)) else {
+        *kept = None;
+        return None;
+    };
+    if !done {
+        let p = &s.player;
+        let (d, off) = ((p.x - h.x).hypot(p.z - h.z), wrap_angle((p.x - h.x).atan2(p.z - h.z) - h.heading).abs());
+        let w = if b.on_foot(s) { aim_w(mv.spec().reach, d, off) } else { 0.0 };
+        *kept = (w > 0.0).then(|| (stood_him(s, t), w, false));
+    } else if let Some(k) = kept.as_mut().filter(|k| !k.2) {
+        *k = (stood_him(s, t), k.1, true);
+    }
+    let (him, w, _) = (*kept)?;
+    Some(Aim::of(&stood_man(s, h, t + h.id as f32), &him, w))
 }
 
 pub fn v3z() -> V3 {
