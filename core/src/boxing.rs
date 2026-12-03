@@ -18,6 +18,8 @@ pub(crate) mod aim;
 pub(crate) mod buffer;
 /// A blow landing: the rules, and what follows from them.
 pub(crate) mod contact;
+/// An opponent's head: what he throws, and how he answers what is thrown at him.
+pub(crate) mod mind;
 /// The fight's numbers.
 pub(crate) mod tune;
 
@@ -292,6 +294,11 @@ pub struct Fighter {
     /// What he has seen the player do lately: hold a guard up, slip.
     pub(crate) saw_block: f32,
     pub(crate) saw_slip: f32,
+    /// Seconds left of having seen the other man jab (`mind::watch`: a second one inside it
+    /// puts a boxer's guard up).
+    pub(crate) saw_jab: f32,
+    /// What he has in his head of the punch coming at him (`mind.rs`; the rule `react`).
+    pub(crate) mind: mind::Mind,
     /// The next punch of a combination.
     pub(crate) follow: Option<Move>,
     /// One of the two men of a fair fight.
@@ -368,6 +375,8 @@ impl Fighter {
             strafe_t: 0.0,
             saw_block: 0.0,
             saw_slip: 0.0,
+            saw_jab: 0.0,
+            mind: mind::Mind::default(),
             follow: None,
             bout: false,
             calm: 0.0,
@@ -565,6 +574,7 @@ impl Fighter {
         self.rise = (self.rise - dt).max(0.0);
         self.saw_block = (self.saw_block - dt).max(0.0);
         self.saw_slip = (self.saw_slip - dt).max(0.0);
+        self.saw_jab = (self.saw_jab - dt).max(0.0);
         self.since_hit += dt;
         // wind comes back when he is not throwing; quicker with the hands down and out of it
         if self.mv.is_none() {

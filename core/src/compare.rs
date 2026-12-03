@@ -29,10 +29,14 @@ pub(crate) enum Rule {
     /// A punch's hand goes to the man it is thrown at, and stops on him (`boxing/aim.rs`);
     /// off, to its fixed place in front of the thrower.
     Aim,
+    /// An opponent takes a punch in a moment after it starts, as long as a man needs, before
+    /// he slips it or gets his hands up, starts none from out of the camera's view or on the
+    /// heels of another man's (`boxing/mind.rs`); off, the dice at his next think.
+    React,
 }
 
 /// Each by the name the command, the page and the snapshot use.
-const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim)];
+const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React)];
 
 thread_local! {
     /// A bit for each that is off.

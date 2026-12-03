@@ -33,7 +33,7 @@ blend is over (`people::feet_up`).
 before there was any blending.
 
 Changes to how something moves that are not blends have a switch each, by name
-(`core/src/compare.rs`: `plant`, `turn`, `camera`, `wind`, and the fights' `buffer` and `aim`: `harness/docs/fight.md`): `?plant=0` in the page's address, the dev menu's switch
+(`core/src/compare.rs`: `plant`, `turn`, `camera`, `wind`, and the fights' `buffer`, `aim` and `react`: `harness/docs/fight.md`): `?plant=0` in the page's address, the dev menu's switch
 of that name or the command `rule plant 0` turns that one off, and it moves as it did before the change; the
 snapshot's `rules_off` lists the ones off.
 

@@ -33,6 +33,50 @@ pub(crate) struct Tune {
     pub(crate) theirs: Blow,
     /// How long a press he cannot act on yet is kept, seconds (`buffer.rs`): 8 frames.
     pub(crate) buffer: f32,
+    /// How an opponent answers a punch thrown at him (`mind.rs`).
+    pub(crate) react: React,
+}
+
+/// An opponent's reactions (`mind::watch`, `mind::think`; the rule `react`).
+pub(crate) struct React {
+    /// The seconds after a punch starts before he has taken it in, the least and the most, by
+    /// style: the boxer, the player's own style, the brawler, the big lad, the coward, and
+    /// somebody who was never in it.
+    pub(crate) boxer: (f32, f32),
+    pub(crate) ladjo: (f32, f32),
+    pub(crate) brawler: (f32, f32),
+    pub(crate) big_lad: (f32, f32),
+    pub(crate) coward: (f32, f32),
+    pub(crate) bystander: (f32, f32),
+    /// As much longer tired, and rocked (dazed over a half).
+    pub(crate) tired: f32,
+    pub(crate) dazed: f32,
+    /// A jab seen is remembered this long, seconds; a second inside it has a boxer hold his
+    /// guard up this long.
+    pub(crate) jab_seen: f32,
+    pub(crate) jab_guard: f32,
+    /// Nobody starts a punch this long after another opponent's has landed, seconds.
+    pub(crate) after_landed: f32,
+    /// A man is in the camera's view within this of the way it looks, radians (level).
+    pub(crate) view: f32,
+    /// Out of view, he goes round the other man at least this long before he thinks again
+    /// of which way, seconds.
+    pub(crate) round: f32,
+}
+
+impl React {
+    /// The least and the most a man of this style takes to take a punch in.
+    pub(crate) fn delay(&self, style: super::Style) -> (f32, f32) {
+        use super::Style::*;
+        match style {
+            Boxer => self.boxer,
+            Ladjo => self.ladjo,
+            Brawler => self.brawler,
+            BigLad => self.big_lad,
+            Coward => self.coward,
+            Bystander => self.bystander,
+        }
+    }
 }
 
 /// The rules of one punch arriving on a man in reach (`contact::resolve`).
@@ -200,4 +244,23 @@ pub(crate) static TUNE: Tune = Tune {
         shake: (0.15, 0.8),
     },
     buffer: 8.0 / 60.0,
+    react: React {
+        // (the task had 0.20 to 0.28 s for these two, and a boxer slipping 40 to 55% of crosses:
+        // a cross is on him 0.28 s after it starts and a slip is safe from 0.04 s in, so with
+        // those times he slips a fifth; these keep him slipping as many as he did, and are
+        // still past a jab's 0.16 s)
+        boxer: (0.17, 0.24),
+        ladjo: (0.17, 0.24),
+        brawler: (0.26, 0.36),
+        big_lad: (0.30, 0.42),
+        coward: (0.24, 0.34),
+        bystander: (0.40, 0.60),
+        tired: 1.3,
+        dazed: 1.5,
+        jab_seen: 2.0,
+        jab_guard: 1.2,
+        after_landed: 0.5,
+        view: 0.75,
+        round: 0.6,
+    },
 };

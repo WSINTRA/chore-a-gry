@@ -214,7 +214,31 @@ the knot):
   `fair-fight` the same with the rule on and off: the fight's dice are untouched); the poses
   of a punch thrown at nobody. Size 4. After F1.
 
-- [ ] **F5 An opponent reacts like a man.** He decides at his next "think" (0.2 to 0.5 s apart),
+- [x] **F5 An opponent reacts like a man.** Done 2026-12-03. `boxing/mind.rs`: `think` (what
+  was `fight::fighter_decide`, in its two halves `answer` and `attack`, the dice in the same
+  order), `watch` (every step of his turn: the player's punch, from the step it starts inside
+  its reach and in front of him, is taken in once after `Tune::react`'s time for his style, ×
+  1.3 tired, × 1.5 dazed over 0.5, and only then are his `slip` and `block` dice thrown; a
+  second jab inside 2 s has a boxer hold his guard 1.2 s: `Fighter::saw_jab`), `Geom` (what
+  `fight.rs` gathers: `Boxing::geom`, with `in_view` from the camera's level look, 0.75 rad
+  either side, and `quiet` from `Boxing::taken_by`, the last man to land on him and how long
+  ago). With the rule on a man whose turn it is starts no punch out of view (he strafes the
+  way that brings him into it) or within 0.5 s of another man's landing. Rule `react` (off:
+  the dice at his think, as before; animq with `react=0` measures as F4 did). Unit tests: of
+  2,000 jabs at each style none is slipped by a slip started after it; a boxer slips 40 to 55%
+  of crosses from the far edge and no jabs; a big lad never slips; `fight::tests` pass
+  (`several_men_take_turns` on its seeds). `boxing` 15/15, `fair-fight` 11/11 (`won` 16.3 s
+  after `round`; 15.8 before), `fight-feel` 17/17, `smoke` 8/8. No golden moved. Changed from
+  what is written below: the boxer's and the player's style's time is 0.17 to 0.24 s, not 0.20
+  to 0.28: a cross is on him 0.28 s after it starts and a slip is safe from 0.04 s in, so
+  with 0.20 to 0.28 a boxer slipped 22% of crosses (437 of 2,000), not the 40 to 55% asked,
+  and `fight-feel` failed (no punch was blocked in its minute); 0.17 is still past a jab
+  (0.16 s). The other styles' times are as written. To know: animq `be-hit` is another fight
+  with the rule on (the boxer comes round into view before he throws, so other punches are
+  thrown than in the baseline's 6 s) and scores 93 -> 82: the player's head turned further
+  by the blows taken (`head_yaw_max_deg` 72 -> 106, the same with `aim=0`), the boxer's own
+  lead hand 5.9 cm into his head in one punch (2.9 with `aim=0`: F4's aim at a man stood very
+  close). As it was written: He decides at his next "think" (0.2 to 0.5 s apart),
   and if the player's punch is then on its way, dice decide a slip or a guard at once: so he
   can answer a jab a frame after it starts, or stand through a slow hook he never "thought"
   during. People need about 0.2 s for one expected thing and 0.4 s to choose (report 4.1).

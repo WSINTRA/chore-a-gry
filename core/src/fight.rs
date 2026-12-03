@@ -13,6 +13,7 @@ use crate::compare::{self, Rule};
 pub(crate) use crate::boxing::contact::Outcome;
 #[cfg(test)]
 use crate::boxing::contact::resolve;
+use crate::boxing::mind::{self, Geom};
 use crate::boxing::tune::TUNE;
 use crate::boxing::{Fighter, Hit, Move, Style, RISE};
 use crate::ragdoll::fall::{self, Fall};
@@ -142,6 +143,9 @@ pub struct Boxing {
     /// A story fight's set piece (`backdrop <mark>` in a scene): where the camera looks, so
     /// that what is there (the viaduct's lit town) is behind the far man.
     pub(crate) backdrop: Option<(f32, f32)>,
+    /// The last man whose punch landed clean on the player, and the seconds since (`mind.rs`:
+    /// nobody else starts one on its heels).
+    taken_by: (u32, f32),
     /// The hit-pause: seconds the picture holds on a blow that landed clean (2 to 4 frames;
     /// `App::frame` does not step the world while it lasts, in fixed-step mode a frame each).
     pub(crate) hitstop: f32,
@@ -263,6 +267,7 @@ impl Boxing {
         self.nolock -= dt;
         self.up_t -= dt;
         self.action += dt;
+        self.taken_by.1 = (self.taken_by.1 + dt).min(99.0);
     }
 
     /// The man he is squared up to is out of reach and nobody near to turn to: after a moment
@@ -406,6 +411,7 @@ impl Default for Boxing {
             cam_yaw: 0.0,
             nudge: v3(0.0, 0.0, 0.0),
             backdrop: None,
+            taken_by: (0, 99.0),
             hitstop: 0.0,
             keys_shown: 0,
             gap: 0.0,
@@ -1042,7 +1048,7 @@ impl Boxing {
     }
 
     /// A fighter whose turn it is: his footwork about the player (the speed he moves at is
-    /// returned), what he thinks to do every so often (`fighter_decide`), and a coward's way
+    /// returned), what he thinks to do every so often (`mind::think`), and a coward's way
     /// out. `to` is the way to the player and how far.
     fn fighter_turn(&mut self, sim: &mut Sim, h: &mut Human, f: &mut Fighter, to: (f32, f32, f32), dt: f32) -> (f32, f32) {
         let (dx, dz, d) = to;
@@ -1080,10 +1086,17 @@ impl Boxing {
             vz *= 0.35;
         }
         f.block = f.block_t > 0.0 || (f.resting && d < 2.2);
+        // his head (`boxing/mind.rs`): the punch coming at him, taken in as a man takes it in
+        // (the rule `react`), and what he does when he has thought
+        let react = compare::on(Rule::React);
+        let geom = self.geom(sim, h, d);
+        if react {
+            mind::watch(f, &self.me, &mut sim.rngs.fight, &geom, dt);
+        }
         f.think -= dt;
         if f.think <= 0.0 {
             f.think = st.think * sim.rngs.fight.range(0.8, 1.3) * if f.tired() { 1.4 } else { 1.0 };
-            fighter_decide(f, &self.me, &mut sim.rngs.fight, d);
+            mind::think(f, &self.me, &mut sim.rngs.fight, &geom, react);
         }
         // a coward who sees the others go down, or has been caught, wants out (a story's
         // coward, egged on, only once he has been caught himself: he has his go first)
@@ -1093,6 +1106,32 @@ impl Boxing {
             h.threat = (px, pz);
         }
         (vx, vz)
+    }
+
+    /// What the man `h`, `d` metres from the player, is given of the moment to think with
+    /// (`mind::Geom`): whether the player is in front of him, whether the camera sees him (and
+    /// the way round the player into its view), and whether another man's punch has just landed.
+    fn geom(&self, sim: &Sim, h: &Human, d: f32) -> Geom {
+        let t = &TUNE.react;
+        let p = &sim.player;
+        let in_front = wrap_angle((p.x - h.x).atan2(p.z - h.z) - h.heading).abs() <= TUNE.reach.arc;
+        // the way the camera looks, level, and how far off it he and the player are
+        let cam = &sim.cam;
+        let looks = (cam.target.x - cam.pos.x).atan2(cam.target.z - cam.pos.z);
+        let off = |x: f32, z: f32| wrap_angle((x - cam.pos.x).atan2(z - cam.pos.z) - looks);
+        let mine = off(h.x, h.z);
+        // (round the player the way that takes him toward the middle of the picture: his
+        // strafe is across the way to the player, to his own right when it is 1)
+        let to_right = (p.z - h.z, -(p.x - h.x));
+        let nearer = off(h.x + to_right.0 * 0.1, h.z + to_right.1 * 0.1).abs() < mine.abs();
+        Geom {
+            d,
+            in_front,
+            // (a camera not yet set looks nowhere: he is not held back for it)
+            in_view: mine.abs() <= t.view || (cam.target - cam.pos).norm() < 1e-3,
+            round: if nearer { 1.0 } else { -1.0 },
+            quiet: self.taken_by.0 == h.id || self.taken_by.1 >= t.after_landed,
+        }
     }
 
     // ------------------------------------------------------------------ the step
@@ -2055,78 +2094,6 @@ impl Boxing {
     }
 }
 
-/// What a fighter whose turn it is does when he has thought (`Boxing::fighter_turn`): out of the
-/// way of a blow of the player's (`me`) he sees coming, or his guard up; else a punch of his
-/// own, by what he has seen of the player and his style, thrown if the player `d` off is in
-/// its reach.
-fn fighter_decide(f: &mut Fighter, me: &Fighter, rng: &mut crate::math::Rng, d: f32) {
-    let st = f.style.spec();
-let coming = me.mv.filter(|m| !me.mv_done && d < m.spec().reach + 0.15);
-let r = rng.f();
-if let (Some(mv), true) = (coming, f.free()) {
-    // he sees it coming: out of the way of it if he is that sort, or his hands up
-    if r < st.slip && !f.tired() {
-        let kind = match mv {
-            Move::Hook => 3,
-            Move::Body | Move::Shove => 0,
-            _ => {
-                if rng.chance(0.5) { 1 } else { 2 }
-            }
-        };
-        if kind == 0 {
-            f.block_t = 0.5;
-        } else {
-            f.evade(kind);
-        }
-    } else if r < st.slip + st.block {
-        f.block_t = 0.6;
-    }
-} else if f.free() && !f.resting && f.block_t <= 0.0 {
-    let open = me.whiff > 0.0 || me.stagger > 0.0 || me.broken > 0.0;
-    let pick = if let Some(m) = f.follow.take() {
-        m
-    } else if open {
-        if r < 0.6 { Move::Cross } else { Move::Hook }
-    } else if me.block || f.saw_block > 1.2 {
-        // he reads a high guard: under it, or push it about, or round the side
-        if r < 0.5 { Move::Body } else if r < 0.75 { Move::Shove } else { Move::Hook }
-    } else if f.saw_slip > 0.0 {
-        if r < 0.5 { Move::Hook } else { Move::Body }
-    } else {
-        match f.style {
-            Style::Boxer | Style::Ladjo => {
-                if r < 0.55 {
-                    if rng.chance(0.5) {
-                        f.follow = Some(Move::Cross);
-                    }
-                    Move::Jab
-                } else if r < 0.8 {
-                    Move::Cross
-                } else {
-                    Move::Body
-                }
-            }
-            Style::Brawler => {
-                if r < 0.45 { Move::Hook } else if r < 0.8 { Move::Cross } else if r < 0.9 { Move::Jab } else { Move::Shove }
-            }
-            Style::BigLad => {
-                if r < 0.4 { Move::Cross } else if r < 0.65 { Move::Hook } else if r < 0.9 { Move::Shove } else { Move::Body }
-            }
-            _ => {
-                if r < 0.7 { Move::Jab } else { Move::Shove }
-            }
-        }
-    };
-    // the brawler swings from a shade too far off; the others wait for the range
-    let slack = if f.style == Style::Brawler { 0.1 } else { -0.04 };
-    if d <= pick.spec().reach + slack {
-        f.throw(pick);
-    } else if d <= Move::Jab.spec().reach - 0.04 && f.style != Style::BigLad {
-        f.throw(Move::Jab);
-    }
-}
-}
-
 /// The punch or shove the keys ask for this step (`fire`, `alt`: pressed this step, not held):
 /// the lead hand, the rear, with the run key the hook and the body shot; the shove only while
 /// his hands are up.
@@ -2214,6 +2181,9 @@ pub(crate) fn punch_lands(b: &mut Boxing, s: &mut Sim, by: Thrower, mv: Move) {
             }
             let hit = land(&mut af, &mut b.me, mv, 1.0, side);
             b.set_fighter(id, Some(af));
+            if hit.clean.is_some() {
+                b.taken_by = (id, 0.0);
+            }
             (d, (px - hx) / d.max(0.01), (pz - hz) / d.max(0.01), hit, None)
         }
     };
