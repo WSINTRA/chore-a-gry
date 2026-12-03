@@ -103,7 +103,7 @@ impl Director {
         let (x, z) = h.plan(varder::FOOT_DOWN, 0.0);
         teleport(sim, x, z, Home::OUT);
         // (play's camera behind him, looking out over the green, for when it is his)
-        sim.cam.yaw = PLAY_YAW;
+        sim.cue(Cue::CameraYaw(PLAY_YAW));
         sim.cue(Cue::Him(HimCue::Perf(crate::gesture::Perform { gesture: RISE, gesture_t: 0.0, ..Default::default() })));
         self.acted = true;
         self.bed.run = Some(BedRun::new(Part::Wake, 0.0));
@@ -264,7 +264,7 @@ impl Director {
         if let Some(h) = varder::home() {
             let (x, z) = h.plan(varder::FOOT_DOWN, 0.0);
             sim.cue(Cue::Him(HimCue::Step { x, z, heading: Home::OUT, speed: 0.0, dt: 0.0, still: Still::No }));
-            sim.cam.yaw = PLAY_YAW;
+            sim.cue(Cue::CameraYaw(PLAY_YAW));
         }
         sim.cue(Cue::Him(HimCue::Perf(Default::default())));
         self.camera = None;

@@ -91,6 +91,14 @@ pub(crate) enum Cue<'a> {
     /// The ground round a point is made now (somewhere across town he is about to be shown,
     /// or a vehicle put): its tiles, and what stands on them.
     Ground(f32, f32),
+
+    // ---- the picture
+    /// Play's own camera is swung round him to look along this bearing, for when the picture
+    /// is play's again (the story's own camera is the director's: `Director::camera`).
+    CameraYaw(f32),
+    /// The picture is handed back to play's camera, framed afresh where he is now (he may
+    /// have been walked or put somewhere while the story had it).
+    CameraBack,
 }
 
 /// What is asked of the player.
@@ -405,6 +413,8 @@ fn apply(s: &mut Sim, c: Cue) -> Reply {
             s.world.ensure(x, z, 10_000);
             s.absorb_fresh_cells();
         }
+        Cue::CameraYaw(yaw) => s.cam.yaw = yaw,
+        Cue::CameraBack => s.camera_hand_back(),
     }
     Reply::Done
 }

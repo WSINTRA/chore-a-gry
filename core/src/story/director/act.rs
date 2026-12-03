@@ -291,7 +291,7 @@ impl Director {
         // (`camera.rs` `hand_back`)
         if !std::mem::replace(&mut a.handed, true) {
             if sim.player.car.is_none() {
-                sim.cam.yaw = (-a.bear.0).atan2(-a.bear.1);
+                sim.cue(Cue::CameraYaw((-a.bear.0).atan2(-a.bear.1)));
             }
             self.hand_back(sim, true);
         }

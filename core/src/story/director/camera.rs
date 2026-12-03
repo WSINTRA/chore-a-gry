@@ -186,7 +186,7 @@ impl Director {
     /// seconds (an action's camera is play's own drawn in: no cut); otherwise at once (a cut
     /// scene ends on a cut).
     pub(super) fn hand_back(&mut self, sim: &mut Sim, eased: bool) {
-        sim.camera_hand_back();
+        sim.cue(Cue::CameraBack);
         self.back = match (eased, self.camera) {
             (true, Some(from)) => Some(Back { from, t: 0.0 }),
             _ => None,
