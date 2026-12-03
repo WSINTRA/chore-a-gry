@@ -85,6 +85,23 @@ impl Sim {
     }
 
     // ---- a vehicle
+    /// These vehicles are out of the town at once, whoever is in them.
+    pub(crate) fn clear_cars(&mut self, ids: &[u32]) {
+        self.cars.retain(|c| !ids.contains(&c.id));
+    }
+
+    /// Room is made to stand something at a point: whatever stands within 5.5 m of it either
+    /// way with nobody in it is taken away at once (and any vehicle already marked to go with
+    /// it), what he owns left be or (`his_too`) not.
+    pub(crate) fn make_room(&mut self, x: f32, z: f32, his_too: bool) {
+        for c in self.cars.iter_mut() {
+            if c.driver == Driver::None && (his_too || c.own == 0) && (c.x - x).abs() < 5.5 && (c.z - z).abs() < 5.5 {
+                c.dead = true;
+            }
+        }
+        self.cars.retain(|c| !c.dead);
+    }
+
     /// A vehicle is made as good as it ever was, if still about.
     pub(crate) fn mend_car(&mut self, id: u32) {
         if let Some(c) = self.car_mut(id) {

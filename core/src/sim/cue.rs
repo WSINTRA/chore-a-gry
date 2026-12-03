@@ -764,7 +764,7 @@ fn town(s: &mut Sim, c: TownCue) {
             hand(s, Handed::Strays { pts, r, all });
         }
         TownCue::Kerb(x, z) => s.cars.retain(|c| !(c.driver == Driver::None && c.own == 0 && !c.job && (c.x - x).abs() < 5.0 && (c.z - z).abs() < 5.0)),
-        TownCue::CarsGone(ids) => s.cars.retain(|c| !ids.contains(&c.id)),
+        TownCue::CarsGone(ids) => s.clear_cars(ids),
         TownCue::PeopleGone(ids) => s.humans.retain(|h| !ids.contains(&h.id)),
         TownCue::Tow => {
             let pc = s.player.car;

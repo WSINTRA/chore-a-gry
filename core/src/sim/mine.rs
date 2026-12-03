@@ -103,6 +103,13 @@ impl Sim {
         Mine { id: self.humans[i].id, of: PhantomData }
     }
 
+    /// A new vehicle of a kind stood at a point facing a heading, in a colour, as any the town
+    /// stands is (`spawn_car`: nobody in it, its brake on): the caller's own.
+    pub(crate) fn bring_car(&mut self, kind: CarKind, x: f32, z: f32, h: f32, color: u32) -> Mine<Car> {
+        let id = self.spawn_car(kind, x, z, h, color);
+        Mine { id, of: PhantomData }
+    }
+
     /// Somebody or something already about becomes the caller's own (a panda car while its
     /// constable is out of it, a man handed over), if still about.
     pub(crate) fn take_on<T: Held>(&mut self, id: u32) -> Option<Mine<T>> {
