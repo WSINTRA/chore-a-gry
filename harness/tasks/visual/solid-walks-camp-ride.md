@@ -219,6 +219,24 @@ Each is one commit. Heavy work goes through `harness/remote.sh` on the Studio. S
 - Fixed when: with the rule on, the gate-to-camp lane takes at most 85 s holding sprint (140 s now at trot); with it off, the time is as now.
 - Goldens: none in town.
 
+### D. Through the car to its door (reported by the author, 2026-12-03)
+
+Playing the live build the author saw glitches getting in and out of vehicles: "sometimes Ladjo
+would ghost through a car to get to the other side before entering". Not yet reproduced or
+measured. Guess, to be confirmed: the walk to the door goes straight to the door's place and the
+car's own body is not an obstacle to it.
+
+- [ ] **T-D1 See it.** A scenario that stands him at eight points round a parked car (and a van,
+  the trap, a bike) and asks to get in from each; a measure of how far his body is inside the
+  car's footprint on the way to the door and on the way out. Nothing changes in play. Done when
+  the fault shows as a number, by vehicle and side.
+- [ ] **T-D2 He walks round.** The walk to a door goes round the car's footprint (the walker of
+  task A, `Sim::clear_way`, if it serves; otherwise by the nearer end of the car), and where he
+  is put getting out is clear of the car and of what stands beside it. Behind a `compare.rs`
+  rule; the mount animations' animq numbers no worse. Done when T-D1's measure is zero and the
+  author has played it.
+
+
 ## 4. Overlap with the two other plans
 
 **Warehouse dressing and lighting.** This plan needs from it:
