@@ -94,7 +94,41 @@ impl Plan {
     fn forecourt(&self) -> (f32, f32) {
         self.f.p(PLAT_X.1 + 4.0, (self.tb - 6.0 + 3.5) * self.along)
     }
+
+    /// Local z of a point `t` metres on along the line from its drawn end.
+    fn z(&self, t: f32) -> f32 {
+        t * self.along
+    }
+
+    /// The local z of the points `t0` and `t1` metres on along the line, the lesser first.
+    fn span(&self, t0: f32, t1: f32) -> (f32, f32) {
+        (self.z(t0).min(self.z(t1)), self.z(t0).max(self.z(t1)))
+    }
+
+    /// The ground's height under the line `t` metres on.
+    fn gy(&self, t: f32) -> f32 {
+        let (x, zz) = self.f.p(0.0, t * self.along);
+        ground_y(x, zz)
+    }
+
+    /// Metres on along the line: the platform's two ends.
+    fn platform_ends(&self) -> (f32, f32) {
+        (P0, self.tb - 1.0)
+    }
+
+    /// Metres on along the line: the station building's two ends.
+    fn hall_ends(&self) -> (f32, f32) {
+        (self.tb - 22.0, self.tb - 6.0)
+    }
+
+    /// Metres on along the line: the canopy's two ends.
+    fn canopy_ends(&self) -> (f32, f32) {
+        (self.tb - 30.0, self.tb - 4.0)
+    }
 }
+
+/// The station building across the line (local x): from the platform's back to its yard side.
+const HALL_X: (f32, f32) = (PLAT_X.1 - 0.05, PLAT_X.1 + 7.95);
 
 /// Where people wait at the station (`crowd::place_spots`): on the forecourt by the door, and
 /// which way they face (as the crowd's headings go: `atan2` of x over z).
@@ -139,16 +173,41 @@ pub(super) fn station_far(out: &mut super::far::FarCell, x: f32, z: f32) {
 }
 
 pub(super) fn station(g: &mut Gen, n: &Net, pl: &Place) {
-    let Some(Plan { f, along, dir, xs, t_road, tb }) = Plan::new(n, pl.x, pl.z) else { return };
-    // local z of a point `t` metres on along the line from its drawn end
-    let z = |t: f32| t * along;
-    let span = |t0: f32, t1: f32| (z(t0).min(z(t1)), z(t0).max(z(t1)));
-    let gy = |t: f32| {
-        let (x, zz) = f.p(0.0, t * along);
-        ground_y(x, zz)
-    };
-    let (p0, p1) = (P0, tb - 1.0);
+    let Some(pl) = Plan::new(n, pl.x, pl.z) else { return };
+    let pl = &pl;
+    let Plan { f, t_road, tb, .. } = *pl;
+    let (z, span) = (|t: f32| pl.z(t), |t0: f32, t1: f32| pl.span(t0, t1));
+    let ((b0, b1), (bx0, bx1)) = (pl.hall_ends(), HALL_X);
+    line(g, pl);
+    let fe = building(g, pl);
+    canopy(g, pl);
+    foot_crossing(g, pl);
+    boards_and_lamps(g, pl);
 
+    // ----- fences: palisade behind the open platform, along the far side of the line, and across
+    // behind the buffers; the station's own boundary on the yard side
+    let pal = |g: &mut Gen, a: (f32, f32), b: (f32, f32), h: f32| g.railing(&f, a, b, h, true);
+    pal(g, (PLAT_X.1 - 0.1, z(CROSS.1)), (PLAT_X.1 - 0.1, z(b0 - 0.2)), 2.5);
+    pal(g, (PLAT_X.1 + 0.1, z(CROSS.1)), (PLAT_X.1 + 0.1, z(CROSS.0)), 1.2);
+    pal(g, (-3.2, z(0.0)), (-3.2, z(CROSS.0 - 0.1)), 1.6);
+    pal(g, (-3.2, z(CROSS.1 + 0.1)), (-3.2, z(tb + 2.0)), 1.6);
+    pal(g, (-3.2, z(tb + 2.0)), (PLAT_X.0, z(tb + 2.0)), 1.6);
+
+    // ----- the forecourt off the road: tarmac to the door, a taxi waiting
+    let (fa, fb) = span(b1 - 2.0, (t_road - 2.0).max(b1 + 4.0));
+    g.top(&f, T_TARMAC, -3.0, fa, bx1 + 14.0, fb, 0.035);
+    g.top(&f, T_PAVE, bx0 - 0.5, z(b1 - 2.0).min(z(b1 + 3.0)), bx1 + 0.5, z(b1 - 2.0).max(z(b1 + 3.0)), 0.05);
+    let (px, pz) = f.p(bx1 + 6.0, z(b1 + 4.0));
+    g.c.parked.push((px, pz, fe.heading() + std::f32::consts::FRAC_PI_2));
+    let (lx, lz) = f.p(bx1 + 11.0, z(b1 + 1.0));
+    g.lamp(lx, lz);
+}
+
+/// The track and the platform beside it, and the buffer stops at the end of the line.
+fn line(g: &mut Gen, pl: &Plan) {
+    let Plan { f, tb, .. } = *pl;
+    let (z, span, gy) = (|t: f32| pl.z(t), |t0: f32, t1: f32| pl.span(t0, t1), |t: f32| pl.gy(t));
+    let (p0, p1) = pl.platform_ends();
     // ----- the track, the platform: piece by piece, each on the ground under its middle
     let mut t = 0.0f32;
     while t < tb + 1.5 {
@@ -219,11 +278,17 @@ pub(super) fn station(g: &mut Gen, n: &Net, pl: &Place) {
         g.p.glow(0xff2a10).cuboid(v3(wx, 1.2, wz), v3(0.18, 0.18, 0.18));
         g.coll(&f, -1.05, za, 1.05, zb, 1.05, false);
     });
+}
 
+/// The station building at the road end of the platform, and its way in from the forecourt:
+/// the frame of that door, facing the road.
+fn building(g: &mut Gen, pl: &Plan) -> F {
+    let Plan { f, dir, .. } = *pl;
+    let (z, span, gy) = (|t: f32| pl.z(t), |t0: f32, t1: f32| pl.span(t0, t1), |t: f32| pl.gy(t));
     // ----- the station building at the road end of the platform, at platform level
-    let (b0, b1) = (tb - 22.0, tb - 6.0);
+    let (b0, b1) = pl.hall_ends();
     let (bz0, bz1) = span(b0, b1);
-    let (bx0, bx1) = (PLAT_X.1 - 0.05, PLAT_X.1 + 7.95);
+    let (bx0, bx1) = HALL_X;
     let mid = gy((b0 + b1) * 0.5) + PLAT_Y;
     let floor = g.level(&f, bx0, bz0, bx1, bz1).max(mid);
     // the same frame turned a quarter, for the roof's ridge along the line
@@ -280,9 +345,15 @@ pub(super) fn station(g: &mut Gen, n: &Net, pl: &Place) {
             }
         });
     }
+    fe
+}
 
+fn canopy(g: &mut Gen, pl: &Plan) {
+    let Plan { f, .. } = *pl;
+    let (span, gy) = (|t0: f32, t1: f32| pl.span(t0, t1), |t: f32| pl.gy(t));
+    let (bx0, fq) = (HALL_X.0, f.quarter(f.ox, f.oz));
     // ----- the canopy over the middle of the platform, from the building's wall out to the edge
-    let (c0, c1) = (tb - 30.0, tb - 4.0);
+    let (c0, c1) = pl.canopy_ends();
     let cbase = gy((c0 + c1) * 0.5) + PLAT_Y;
     g.lifted(cbase, |g| {
         let (cz0, cz1) = span(c0, c1);
@@ -310,47 +381,56 @@ pub(super) fn station(g: &mut Gen, n: &Net, pl: &Place) {
         g.cbox(&f, 0xf2efe2, bx0 - 0.05, ta, bx0, tb2, 1.3, 2.1);
         g.cbox(&f, 0x1d2a5a, bx0 - 0.06, ta, bx0 - 0.04, tb2, 2.0, 2.1);
     });
+}
+
+fn foot_crossing(g: &mut Gen, pl: &Plan) {
+    let Plan { f, along, dir, .. } = *pl;
+    let (z, span, gy) = (|t: f32| pl.z(t), |t0: f32, t1: f32| pl.span(t0, t1), |t: f32| pl.gy(t));
+    let (p0, p1) = pl.platform_ends();
     // the ramps down off both ends of the platform: at the road end beside the buffers, at the
     // country end to the crossing's boards
     ramp(g, &f, along, &gy, p1, p1 + RAMP, 0.04);
     ramp(g, &f, along, &gy, p0, p0 - RAMP, BOARD_Y);
     // the foot crossing: boards across the line between the rails and out to the far fence
-    {
-        let base = gy((CROSS.0 + CROSS.1) * 0.5);
-        g.lifted(base, |g| {
-            let (ca, cb) = span(CROSS.0, CROSS.1);
+    let base = gy((CROSS.0 + CROSS.1) * 0.5);
+    g.lifted(base, |g| {
+        let (ca, cb) = span(CROSS.0, CROSS.1);
+        for (x0, x1) in [(-3.2f32, -0.8f32), (-0.64, 0.64), (0.8, PLAT_X.1)] {
+            g.cbox(&f, 0x6b5236, x0, ca, x1, cb, 0.14, BOARD_Y);
+        }
+        // the white edges painted on the boards
+        for t in [CROSS.0 + 0.08, CROSS.1 - 0.08] {
+            let (ea, eb) = span(t - 0.05, t + 0.05);
             for (x0, x1) in [(-3.2f32, -0.8f32), (-0.64, 0.64), (0.8, PLAT_X.1)] {
-                g.cbox(&f, 0x6b5236, x0, ca, x1, cb, 0.14, BOARD_Y);
+                g.cbox(&f, 0xe4e0d4, x0, ea, x1, eb, BOARD_Y, BOARD_Y + 0.01);
             }
-            // the white edges painted on the boards
-            for t in [CROSS.0 + 0.08, CROSS.1 - 0.08] {
-                let (ea, eb) = span(t - 0.05, t + 0.05);
-                for (x0, x1) in [(-3.2f32, -0.8f32), (-0.64, 0.64), (0.8, PLAT_X.1)] {
-                    g.cbox(&f, 0xe4e0d4, x0, ea, x1, eb, BOARD_Y, BOARD_Y + 0.01);
-                }
-            }
-            // the gate in the far fence, standing open, and the board facing the crossing
-            let (ga, gb) = span(CROSS.0 - 0.1, CROSS.1 + 0.1);
-            for zz in [ga, gb] {
-                g.cbox(&f, 0x2f4f3a, -3.28, zz - 0.06, -3.16, zz + 0.06, 0.0, 1.7);
-            }
-            let (ha, hb) = span(CROSS.1 + 0.06, CROSS.1 + 0.12);
-            g.cbox(&f, 0x2f4f3a, -4.6, ha, -3.28, hb, 0.25, 1.45);
-        });
-        // facing back up the ramp, at the corner of the boards by the fence
-        let (wx, wz) = f.p(PLAT_X.1 - 0.45, z(CROSS.0 + 0.35));
-        let fs = F::facing(wx, wz, [dir[0], dir[1]]);
-        let base = gy(CROSS.0) + BOARD_Y;
-        g.lifted(base, |g| {
-            g.cbox(&fs, 0x2a2c2e, -0.05, -0.05, 0.05, 0.05, 0.0, 2.2);
-            g.cbox(&fs, 0xf2efe2, -0.75, -0.08, 0.75, -0.05, 1.3, 2.15);
-            g.cbox(&fs, 0xc02020, -0.75, -0.09, 0.75, -0.08, 1.95, 2.1);
-            g.sign(&fs, "STOP LOOK", 0.0, 1.75, -0.095, 0.025, 0x141416);
-            g.sign(&fs, "LISTEN", 0.0, 1.45, -0.095, 0.025, 0x141416);
-            g.coll(&fs, -0.1, -0.1, 0.1, 0.1, 2.2, false);
-        });
-    }
+        }
+        // the gate in the far fence, standing open, and the board facing the crossing
+        let (ga, gb) = span(CROSS.0 - 0.1, CROSS.1 + 0.1);
+        for zz in [ga, gb] {
+            g.cbox(&f, 0x2f4f3a, -3.28, zz - 0.06, -3.16, zz + 0.06, 0.0, 1.7);
+        }
+        let (ha, hb) = span(CROSS.1 + 0.06, CROSS.1 + 0.12);
+        g.cbox(&f, 0x2f4f3a, -4.6, ha, -3.28, hb, 0.25, 1.45);
+    });
+    // facing back up the ramp, at the corner of the boards by the fence
+    let (wx, wz) = f.p(PLAT_X.1 - 0.45, z(CROSS.0 + 0.35));
+    let fs = F::facing(wx, wz, [dir[0], dir[1]]);
+    let base = gy(CROSS.0) + BOARD_Y;
+    g.lifted(base, |g| {
+        g.cbox(&fs, 0x2a2c2e, -0.05, -0.05, 0.05, 0.05, 0.0, 2.2);
+        g.cbox(&fs, 0xf2efe2, -0.75, -0.08, 0.75, -0.05, 1.3, 2.15);
+        g.cbox(&fs, 0xc02020, -0.75, -0.09, 0.75, -0.08, 1.95, 2.1);
+        g.sign(&fs, "STOP LOOK", 0.0, 1.75, -0.095, 0.025, 0x141416);
+        g.sign(&fs, "LISTEN", 0.0, 1.45, -0.095, 0.025, 0x141416);
+        g.coll(&fs, -0.1, -0.1, 0.1, 0.1, 2.2, false);
+    });
+}
 
+fn boards_and_lamps(g: &mut Gen, pl: &Plan) {
+    let Plan { f, xs, .. } = *pl;
+    let (z, gy) = (|t: f32| pl.z(t), |t: f32| pl.gy(t));
+    let ((p0, p1), (c0, c1)) = (pl.platform_ends(), pl.canopy_ends());
     // ----- running-in boards, lamps along the open ends of the platform
     for tt in [p0 + 6.0, c0 - 3.0] {
         let (wx, wz) = f.p(PLAT_X.1 - 0.9, z(tt));
@@ -384,24 +464,6 @@ pub(super) fn station(g: &mut Gen, n: &Net, pl: &Place) {
         });
         s += 9.0;
     }
-
-    // ----- fences: palisade behind the open platform, along the far side of the line, and across
-    // behind the buffers; the station's own boundary on the yard side
-    let pal = |g: &mut Gen, a: (f32, f32), b: (f32, f32), h: f32| g.railing(&f, a, b, h, true);
-    pal(g, (PLAT_X.1 - 0.1, z(CROSS.1)), (PLAT_X.1 - 0.1, z(b0 - 0.2)), 2.5);
-    pal(g, (PLAT_X.1 + 0.1, z(CROSS.1)), (PLAT_X.1 + 0.1, z(CROSS.0)), 1.2);
-    pal(g, (-3.2, z(0.0)), (-3.2, z(CROSS.0 - 0.1)), 1.6);
-    pal(g, (-3.2, z(CROSS.1 + 0.1)), (-3.2, z(tb + 2.0)), 1.6);
-    pal(g, (-3.2, z(tb + 2.0)), (PLAT_X.0, z(tb + 2.0)), 1.6);
-
-    // ----- the forecourt off the road: tarmac to the door, a taxi waiting
-    let (fa, fb) = span(b1 - 2.0, (t_road - 2.0).max(b1 + 4.0));
-    g.top(&f, T_TARMAC, -3.0, fa, bx1 + 14.0, fb, 0.035);
-    g.top(&f, T_PAVE, bx0 - 0.5, z(b1 - 2.0).min(z(b1 + 3.0)), bx1 + 0.5, z(b1 - 2.0).max(z(b1 + 3.0)), 0.05);
-    let (px, pz) = f.p(bx1 + 6.0, z(b1 + 4.0));
-    g.c.parked.push((px, pz, fe.heading() + std::f32::consts::FRAC_PI_2));
-    let (lx, lz) = f.p(bx1 + 11.0, z(b1 + 1.0));
-    g.lamp(lx, lz);
 }
 
 /// A ramp off the end of the platform at `r0` down to `r1` (on or back along the line), its foot
