@@ -76,12 +76,18 @@ exact frames (`animq/page.mjs`). The knock-down is the first of `combat`, before
 after it the men sparred with are still after him, and a get-up measured there is the fight he
 gets up into.
 
-Two runs of one build are the same frame for frame (but for the idle sway, which goes by the
-clock since the page opened) in every movement except these, whose numbers move by themselves
-and say little in a comparison of two builds: `be-hit`, `npc-knockdown`, `guard-punch` (how the
-fight goes), `ride-along`, `trap-traffic` (which trap comes by, and how fast), and `jump`,
-`run-jump`, `sprint-ragged`, `sprint-slow` (where in his stride he is when they begin). Run
-those again (`--only`) before reading anything into them. A movement a build does not have is reported as missing, not
+Two runs of one build are the same frame for frame in every movement, and so are two builds
+whose game does the same: the page's frames are held whenever no script is being played
+(`animq/page.mjs` `hold`: from the game's first frame once it is ready until the first script,
+and from each script's last frame to the next one's first), so each movement begins on the same
+frame of the game however long the harness took to come back to it. (Before, the game ran on
+between two movements for as long as the last one's frames took to hand over and measure, some
+tens of frames that went by the machine's load and the build: `be-hit`, `npc-knockdown`,
+`guard-punch`, `ride-along`, `trap-traffic`, `jump`, `run-jump`, `sprint-ragged` and
+`sprint-slow` moved by themselves, and `be-hit`'s `hand_off_cm` read 0.2, 0.9 or 3.5.) A
+movement still begins where the ones before it in its batch left the game: with `--only` it
+is another fight, or another trap going by, than in the whole batch, so compare like with
+like. A movement a build does not have is reported as missing, not
 failed.
 
 ## Baselines

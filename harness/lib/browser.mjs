@@ -23,15 +23,17 @@ export async function launch({ headed = false, uncapped = false, autoplay = fals
   })
 }
 
-// the game is up: main.js has a running game and its first snapshot
-export const waitReady = (page, timeout = 180000) => page.waitForFunction(() => window.__hwReady && window.__hwSnap, null, { timeout })
+// the game is up: main.js has a running game and its first snapshot (`polling`: how often to
+// look, in ms; by default every frame of the page, which never comes where the page's frames
+// are held: animq/page.mjs `hold`)
+export const waitReady = (page, timeout = 180000, polling = 'raf') => page.waitForFunction(() => window.__hwReady && window.__hwSnap, null, { timeout, polling })
 
 // opens the game on `page` (`query`: more of the address, `quality=low&..`); resolves the
 // seconds it took to be ready
-export async function openGame(page, base, { query = '', timeout = 180000 } = {}) {
+export async function openGame(page, base, { query = '', timeout = 180000, polling = 'raf' } = {}) {
   const t0 = Date.now()
   await page.goto(`${base}/?auto=test${query ? '&' + query : ''}`)
-  await waitReady(page, timeout)
+  await waitReady(page, timeout, polling)
   return (Date.now() - t0) / 1000
 }
 
