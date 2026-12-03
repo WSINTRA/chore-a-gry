@@ -1,0 +1,445 @@
+# Fights: the fair fight, fists in the street, how fighters move
+
+The report behind this list is `docs/fight/report.html`: what the game does now with its numbers
+(section 2), how boxing games and brawlers did it (3), the building blocks with sources (4), the
+gaps (5) and the choices (6). Code: `core/src/boxing.rs` (the fighter, the moves, the poses),
+`core/src/fight.rs` (who hits whom, opponents, the bout, the camera); reference
+`harness/docs/fight.md`. Scenarios: `boxing`, `fair-fight`, `fight-feel`, `hit-reactions`,
+`viaduct-fight`; animq batch `combat` (`harness/docs/animq.md`).
+
+Mechanics, movement, animation, camera, opponents, controls and feedback only. No task here adds
+a scene, a line, a character or a fight, or changes how anyone is portrayed (`docs/STORY.md`).
+What would need that is in "Questions for the author" at the end, not in a task.
+
+The order is value for effort. Sizes are agent-hours. **(taste)** marks a task whose result the
+author must choose by playing; do not land one of those on by default without his word.
+
+## Rules for every task here
+
+**Guardrails for a change of feel** (the author's, after the "Mr Soft" regression):
+
+1. **A baseline first.** F1 takes it. Before a task changes anything, run `harness/remote.sh
+   animq --batch combat --name <task>` and the scenarios `boxing`, `fair-fight`, `fight-feel`
+   on the build before, and keep the numbers in the commit message.
+2. **Narrow scope.** One thing a task. A task that changes how a punch is drawn does not change
+   who wins; a task that changes who wins does not change a pose. Each task says what must not
+   change, and a test or a compared number holds it.
+3. **A switch.** Each change is a `compare.rs` rule (a line in `Rule` and `NAMES`, read with
+   `compare::on(Rule::...)`, a switch in `executor-wasm/dev.js` and `main.js`): `rule <name> 0`
+   and `?<name>=0` give the fight as it was. The rule's name is given in each task. A **(taste)**
+   task's rule starts **off** in the page's defaults if the author has not played it.
+4. **Done** is: its own measure in the band named, the comparison with the baseline showing no
+   harm (no check outside its subject lower, nothing slower by more than a fifth), the three
+   scenarios still passing their `expect` lines, and then the author playing it.
+
+**Where the code goes** (the codebase is mid-way to deep modules; a fight task must not add to
+the knot):
+
+- **Fight rules are functions of fighters, not methods of `Sim`.** The models are `resolve` and
+  `fighter_decide` in `fight.rs`: free functions of `&mut Fighter`, the other `&Fighter`, plain
+  values (a distance, a direction) and the fight's own dice (`sim.rngs.fight`). New rules go the
+  same way, each in a file of its own under `core/src/boxing/` (`buffer.rs`, `aim.rs`,
+  `mind.rs`, `contact.rs`, `footwork.rs`, `ring.rs`, `tune.rs`), with a narrow `pub(crate)`
+  interface and its unit tests beside it. `fight.rs` only gathers what they read and applies what
+  they return.
+- **Nothing new on `Sim`.** No new field of `Sim`, no new `impl Sim` method. New state is a field
+  of `Fighter` (a man's) or of `Boxing` (the fight's), or a struct of its own held by one of
+  them. Do not edit `Sim::step` or `Render::sync`: a new system is a `(Phase, fn)` in
+  `fight::STEPS`, posing a `(Pass, fn)` in a `POSES` list.
+- **Ask, do not special-case.** Whether he is on foot is `sim.mount() == Mount::Foot` (with the
+  ragdoll and dead checks `fight::on_foot` has), not a new test of `player.car`; what he stands
+  on is `footing::at`; commands and snapshot fields go through the feature (`Fists` in
+  `fight.rs`, its `Cx`).
+- A new snapshot field names its channel in the same commit (`app/tests/told.rs`); a golden
+  re-bless is explained in the commit message. Do not reformat or move what you are not changing.
+
+## Baseline (main at the time of the report)
+
+| Where | Number |
+| --- | --- |
+| `guard-punch` | `snaps` 4; "jab" `t90_s` 0.383; "cross" `t90_s` 0.617; "guard up" `start_kick` 1, `shaped` 0; `intersect_max_cm` 1 |
+| `be-hit` | `head_yaw_max_deg` 119.9; `limit_worst_deg` 34.9 (neck); `snaps` 3 (task AN18 in `animation.md`) |
+| `npc-knockdown` | `intersect_max_cm` 6.7 (feet crossed); `snaps` 5 |
+| a punch (AN5's note) | `hand_off_cm` 23 |
+| every combat movement | foot slide not measured (`feet` has `penetration_cm` only); fist to target not measured |
+| code | jab lands at 9 frames, cross 16, hook 18 (× pace 0.92 to 1.28); reach 1.14 to 1.38 m middle to middle; hit pause 2 / 3 / 4 frames; slip safe 0.04 to 0.36 s of 0.44 |
+
+## The tasks
+
+- [ ] **F1 A baseline for fights, and two measures the harness lacks.** Nothing in the game
+  changes. (a) The probe (`core/src/render/animq.rs`) gives, for the player and for the fighters
+  near him, the punch in flight, whether this is the frame it lands and what became of it, and
+  the point it was thrown at (the other man's head or ribs as drawn). `harness/animq/measure.mjs`
+  gains `fist_gap_cm` (at the landing frame of a punch that counted, the gap between the fist as
+  drawn and the surface of the man it hit) and the foot checks (`slide_cm_per_step`,
+  `slide_pct`) for a man squared up. (b) `harness/animq/suite.mjs` batch `combat` gains
+  `spar-footwork` (squared up to a man held still by `box foe near 20`: in, out, a full circle
+  each way at the stance's speed, then the same behind a guard) and `spar-range` (a jab, a
+  cross, a hook and a body shot each thrown at the near edge, the middle and the far edge of its
+  reach: the man placed by `box foe near`, which gains a distance argument). (c) Take
+  `animq/baselines/fight.json` and write the numbers into the table above. Files:
+  `render/animq.rs`, `harness/animq/*`, `fight.rs` (`box_foe` only), `harness/docs/animq.md`,
+  `harness/docs/fight.md`. Scenario: `boxing` unchanged. Done when: the two movements run twice
+  with the same numbers; `fist_gap_cm` and the squared-up foot slide are in the table (expected
+  from the code: a gap of 20 to 40 cm at the far edge of reach). Must not change: any pose (the
+  feel record byte for byte, the told goldens but for the new probe fields). No rule (nothing
+  changes in play). Size 4.
+
+- [ ] **F2 One place where a blow lands.** `Sim::player_punch_lands` and `Sim::npc_punch_lands`
+  are two near-copies (about 100 lines each): find who is in front, `resolve`, then sounds, the
+  hit pause, the shake, the knock, the steps, the toast. Make it one: `boxing/contact.rs` has
+  `struct Landed { outcome, knock, steps, sounds, pause_frames, shake, nudge }` and
+  `fn land(att: &mut Fighter, vic: &mut Fighter, mv, geom: Geom, edge) -> Landed` (pure: no
+  `Sim`), and `fight.rs` has one function that applies a `Landed` to whoever the victim is (a
+  human or the player) plus what only one side does (a crime for hitting a bystander, the
+  player's `Fx::Hurt`). In the same task the numbers of `Move::spec`, `Style::spec` and
+  `resolve` (multipliers 1.45, 1.2, 0.7, 1.4; thresholds 0.09, 0.14, 0.18; the pause's frames;
+  the knock's 0.6 + 9 × daze) move to named fields of a `Tune` in `boxing/tune.rs` (AGILE's
+  "named `Tune` structs"), values unchanged. Scenario: `boxing`, `fair-fight`, `fight-feel`.
+  Done when: every `fight::tests` and `boxing::tests` test passes untouched; the told goldens
+  do not move; `player_punch_lands` and `npc_punch_lands` are gone or under 25 lines each; no
+  `impl Sim` method was added. Must not change: any number, any outcome, the order of draws from
+  `rngs.fight` (the goldens say). No rule (a move of code). Size 4.
+
+- [ ] **F3 A press is remembered.** Today a punch pressed during the wind-up of the last one,
+  during a slip, a stagger, a stumble or the 0.22 s after a miss is lost; only a press after the
+  last punch's moment is queued (`box_input`: `me.mv_t > m.spec().hit`). `boxing/buffer.rs`:
+  `struct Buffer { want: Option<(Ask, f32)> }` on `Fighter` (`Ask`: a move or a slip's kind),
+  `press(ask)` and `take(free: bool, dt) -> Option<Ask>`: the last press is kept for 8 frames
+  (`Tune::buffer`, 0.133 s) and done on the first step he is `free()`; a later press replaces
+  it; a guard held is not buffered; the hit pause does not run its clock down (the press made
+  while the picture holds is thrown when it lets go). It replaces `Fighter::queue`. Opponents do
+  not use it. Files: `boxing/buffer.rs`, `boxing.rs`, `fight.rs` (`box_input`, the top of
+  `update_boxing`). Rule `buffer` (off: the old queue). Scenario: `boxing`; new unit tests: a
+  cross pressed 5 frames before a jab's hand is back is thrown on the first free step; one
+  pressed 12 frames before is not; a second press replaces the first; a slip pressed in the last
+  6 frames of a punch happens. Animq: `guard-punch` gains a "jab then cross pressed 0.1 s
+  apart" pair: both thrown (`box_last`), "cross" `latency_s` from the first free frame at most
+  0.017. Must not change: a punch's times and costs, what opponents do, `box auto`'s fights
+  (the harness fighter presses only when free). Size 2.
+
+- [ ] **F4 The fist goes to the man.** A punch's hand goal is a fixed point in the thrower's own
+  space (`boxing::swing`: jab `(0.03, 1.46, 0.98)`, cross `(0, 1.45, 1.02)`, hook's end
+  `(-0.12, 1.46, 0.62)`, body `(-0.02, 1.02, 0.92)`) wherever the other man is and however tall.
+  `boxing/aim.rs`: `struct Aim { head: V3, ribs: V3 }` (the other man's chin and lower ribs in
+  the thrower's own space, from his place, heading, height and his own `BoxPose`'s lean, side
+  and crouch, so a man who has slipped has moved his head) and `fn reach(goal_book: V3, aim:
+  Option<V3>, shoulder: V3, arm: f32) -> V3`: the book's goal bent toward the aim point over the
+  hand's way out (not in the wind-up), stopped at the surface (a fist's radius short of it, not
+  inside it), and never further than the arm with the trunk's lean and twist can reach; with no
+  aim (nobody squared up to) the book's goal as now. A punch that is slipped or misses keeps the
+  book's line (it goes where he was). `pose` takes the `Aim`; `fight::human_pose` and the
+  player's posing hook supply it. Pose only: `resolve` and the reach test are untouched. Files:
+  `boxing/aim.rs`, `boxing.rs` (`pose`, `swing`), `fight.rs` (`human_pose`),
+  `render/people.rs` (the two hooks that call it). Rule `aim`. Scenario: `fight-feel` shots
+  `hit-landed`, `hit-pause`; `boxing` shots `jab cross hook body`. Done when: `spar-range`
+  `fist_gap_cm` at most 4 at the near edge and the middle of each punch's reach (the far edge
+  is F8's), `hand_off_cm` in a punch at most 5 (23 now), `intersect_max_cm` no worse than the
+  baseline, a fist never more than 3 cm inside the head, and the big lad and a short man are
+  each hit where their own chin is (a unit test of `Aim` at two heights). Must not change: who
+  is hit, when, how hard (`box_landed`, `box_taken`, `box_last` and the bout's length in
+  `fair-fight` the same with the rule on and off: the fight's dice are untouched); the poses
+  of a punch thrown at nobody. Size 4. After F1.
+
+- [ ] **F5 An opponent reacts like a man.** He decides at his next "think" (0.2 to 0.5 s apart),
+  and if the player's punch is then on its way, dice decide a slip or a guard at once: so he
+  can answer a jab a frame after it starts, or stand through a slow hook he never "thought"
+  during. People need about 0.2 s for one expected thing and 0.4 s to choose (report 4.1).
+  `boxing/mind.rs` takes over `fighter_decide` and gains a seen-punch: when the player's punch
+  starts within his reach and in front of him, he notices it once, after a delay drawn for his
+  style (`Tune`: boxer 0.20 to 0.28 s, the player's own style 0.20 to 0.28, brawler 0.26 to
+  0.36, big lad 0.30 to 0.42, coward 0.24 to 0.34, × 1.3 tired, × 1.5 dazed over 0.5), and
+  only then rolls his `slip` and `block` chances; a punch that lands before the delay is up was
+  too quick for him. So a jab (0.14 s) is never reacted to: a boxer deals with jabs by holding
+  his guard when he has seen two in the last 2 s (`saw_jab`, as `saw_block`). In the same file,
+  two fairness rules for several men: a man whose turn it is does not start a punch while he is
+  outside the camera's view cone (`geom.in_view`, given by `fight.rs` from the camera's yaw:
+  he circles into view first), and nobody starts one in the 0.5 s after another opponent's
+  landed. Files: `boxing/mind.rs`, `fight.rs` (`fighter_turn` gathers, calls). Rule `react`
+  (off: the think-tick dice). Scenario: `boxing` (the three-man part), `fair-fight`. Done when:
+  unit tests: of 2,000 jabs none is slipped by a slip started after the jab; a boxer slips 40
+  to 55% of crosses thrown from the far edge and under 15% of jabs; a big lad never slips; the
+  `fight::tests` pass (`several_men_take_turns` on its 16 seeds); `fair-fight` with `box auto`
+  and `box edge 2.5` still ends `won` and takes within a quarter of the baseline's time.
+  Must not change: what he throws and when (the picking of punches is moved, not altered), the
+  turn tokens. Size 4. After F2.
+
+- [ ] **F6 Punches that can be read, and heard. (taste)** Opponents' heavy punches land 0.25 to
+  0.38 s (15 to 23 frames) after they start; fighting-game players call 15 frames "virtually
+  unreactable" and 19 near the limit (report 4.1), so only the big lad's can be answered by
+  sight. (a) `Tune` gains, by style, how long an opponent's heavy punch takes to land: boxer
+  0.33 s (20 frames), brawler 0.37 s (22), big lad 0.43 s (26), the wind-up taking the added
+  time (the hand's way out stays as quick: `WIND_UP` by style); jabs and shoves as now; the
+  player's own punches as now. (b) A man who has been slipped is open for 0.6 s (0.42 now); a
+  plain miss as now. (c) Sound: an effort (a short breath out, by the man's size) at the start
+  of a heavy wind-up, a swish for a punch that misses, a scuff for a stepped foot
+  (`executor-wasm/main.js` `Sfx`, three new names; `fight.rs` sends them). No voice lines.
+  Files: `boxing/tune.rs`, `boxing.rs` (`Move::spec` read through `Tune` by style), `fight.rs`,
+  `main.js`. Rule `tells` (off: today's times and no new sounds). Scenario: `fight-feel` shot
+  `telegraph`; `viaduct-fight` `telegraph`. Done when: the unit test
+  `a_heavy_punch_shows_its_wind_up_before_it_lands` holds the new bands with the rule on and
+  the old with it off; in `fight-feel`, `box_foe_wind` is above 0 for at least 14 frames
+  before a heavy punch lands; `fair-fight` under `box auto` ends within a quarter of the
+  baseline's time (the harness fighter does not use the longer tell, so it should). Must not
+  change: daze, costs, reach; the player's timings. The author judges whether the fight got
+  better or only slower. Size 3. After F2.
+
+- [ ] **F7 The weight of a blow. (taste)** The hit pause is 2 frames (a jab), 3 (heavy), 4 (a
+  knockdown), none on a guard; published fighting games hold 8 to 13, and one formula gives
+  about 8 to 15 for a heavy blow (report 4.9). (a) `Tune::pause`: frames = clamp(round(2 +
+  daze × 22), 2, 7) for a clean blow (a 0.07 jab 4, a 0.165 cross 6, a counter hook 7), 8 for
+  a knockdown, 1 for a punch on a guard, 2 for a guard broken. (b) The fight's shake becomes
+  its own number in `Boxing` (0 to 1, added by a blow, falling 0.8 a second, drawn as its
+  square, smooth noise with a channel an axis: report 4.9), no longer `cam.shake` which the
+  rest of the game writes to. (c) Rumble follows the pause's length (`gamepad.js` `RUMBLE`:
+  the pulse as long as the hold). Files: `boxing/tune.rs`, `fight.rs` (`Boxing::impact`,
+  `box_camera`), `gamepad.js`. Rule `weight` (off: 2 / 3 / 4 and the old shake). Scenario:
+  `fight-feel` shots `hit-pause`, `after-the-pause`, `blocked` (its `expect box_hitstop <= 4`
+  and `== 0` lines become the rule's values, and a second pass with `rule weight 0` keeps the
+  old ones). Done when: `box_hitstop` shows the frames above; `app::tests`'s hit-pause test
+  passes for both; a press made during the hold is thrown after it (F3). Must not change: the
+  game clock's total over a fight by more than the frames held; the follow camera's shake out
+  of a fight. The author chooses the numbers by playing: bring 3 / 5 / 7 and 4 / 6 / 8 as
+  `Tune` presets he can switch (`box tune pause a|b`). Size 3. After F2.
+
+- [ ] **F8 A step that closes the distance.** A punch counts out to `reach + 0.05` m between the
+  two men's middles, but a jab's fist is drawn 0.98 m ahead of the thrower and the other man's
+  face is about 0.1 m ahead of his middle: at the far edge of reach the fist stops 20 to 40 cm
+  short (the hook worst). The player gets a fixed push of 1.3 m/s behind every punch whatever
+  the distance; opponents get none. `boxing/footwork.rs`: `fn lunge(d: f32, mv, tune) -> f32`:
+  the step wanted is `d` less the punch's best distance (`Tune`: jab 1.05, cross 1.10, hook
+  0.75, body 0.95: where F4's fist meets him with the arm not locked), held to 0 .. 0.45 m, and
+  nothing if he is being held back (a guard up, tired: half). It is spent as a knock along his
+  heading over the wind-up (so that he has arrived when the hand goes out), with the lead foot
+  stepped by `Fighter::shuffle`'s feet (one step, the lead foot, then the rear dragged up), for
+  the player and opponents alike. With it the reach test's slack comes down: a punch counts when
+  `d` at its moment is within the best distance + 0.15 m. Files: `boxing/footwork.rs`,
+  `boxing/tune.rs`, `fight.rs` (the push in `box_input`, a call where an opponent throws).
+  Rule `lunge` (off: the fixed push and today's reach). Scenario: `boxing`, `fair-fight`;
+  animq `spar-range`. Done when: `fist_gap_cm` at most 6 at every distance a punch counts
+  from; of punches that count in `fair-fight`, none has a gap over 8; squared-up
+  `slide_cm_per_step` during a lunge no worse than the baseline; a punch thrown from 1.6 m
+  misses and looks it (shot). Must not change: a punch's time and worth; `fair-fight` under
+  `box auto` still `won`, its length within a quarter of the baseline. Size 4. After F4.
+
+- [ ] **F9 Clean, glancing, and each punch's distance.** Every punch that counts is worth the
+  same wherever it is thrown from. `boxing/contact.rs` gains `fn quality(d, off, mv, tune) ->
+  Contact { Clean, Glancing }` and a factor: full worth within 0.12 m of the punch's best
+  distance (F8's table), falling to 0.55 at the far edge and, for the straight punches, to 0.6
+  smothered (closer than 0.7 m: no room; hooks and body shots are at their best there); 0.6
+  also when he is more than 0.6 rad off the thrower's front. Under a factor of 0.7 it is
+  `Glancing`: `resolve` gives the reduced daze, the reaction is `Hit`'s at 40% with no stagger,
+  no stumble and no hit pause, the sound the block's knock, and `box_last` says `jab:glancing`.
+  Files: `boxing/contact.rs`, `fight.rs` (`resolve` takes the `Contact`), `harness/docs/fight.md`.
+  Rule `glance` (off: every hit clean). Scenario: `boxing`; new scenario `fight-range` (a jab
+  from the far edge, the best distance and toe to toe; a hook the same: `expect box_last ~
+  glancing`, `~ clean`). Done when: unit tests for the factor at the five distances; in
+  `fair-fight` under `box auto` between a tenth and a third of landed punches are glancing
+  (a new snapshot field `box_glanced`); the fight still ends `won` within a third of the
+  baseline's time (retune `box edge` in the scenario, not the book, if not). Must not change:
+  blocked and slipped outcomes; a clean punch's worth at its best distance. Size 3. After F8.
+
+- [ ] **F10 A ring-side camera for the fair fight. (taste)** The fight camera stands 0.75 rad
+  (43 degrees) off the line between the men, over his right shoulder: the gap between them,
+  which is what he must judge, runs mostly into the picture, where distance is hardest to see
+  (report 4.12). In a bout (`Boxing::bout` is some, not a story's set piece, one opponent) the
+  wanted heading becomes the line's + 1.25 rad on the side the camera is already on (never
+  swapping sides while the men circle: the side changes only when the wanted heading is blocked
+  for more than a second), the distance 3.2 m + 0.6 × their separation, the height 1.45 m, the
+  look-at the midpoint; the mouse still swings it ± 1.5 rad and the onlooker and wall rules
+  stand. The controls do not change (forward is towards him), so left and right circle. Files:
+  a `fn ring_view(sep, base, cur, orbit) -> (yaw, dist, high)` in `boxing/ring.rs`, called from
+  `box_camera` in place of the tuple it builds. Rule `ringcam`. Scenario: `fair-fight` shots
+  `round`, `count`; `fight-feel`. Done when (animq `camera` measures on a new `bout-camera`
+  movement: a bout, both men circling a full turn each way): both men on screen every frame
+  (`off_screen_pct` 0 for each), the gap between them at least 18% of the picture's width at
+  1.2 m apart (a new measure `pair_span`), `occluded_pct` no worse than the baseline, the
+  camera's yaw never turning faster than 90 degrees a second. Must not change: the street
+  fight's camera, the viaduct's set piece, `rule camera`. The author plays both and chooses the
+  default. Size 3.
+
+- [ ] **F11 A boxer's feet.** Squared up, the legs are the walking gait with the knees bent and
+  the thighs offset (`render/people.rs` `leg_angles`: `bx_stance`), at up to 2.5 m/s: the feet
+  swing through and pass each other as in a walk. Boxers step and drag: the foot nearer the way
+  he goes steps first (the lead foot going forward, the rear going back), the other follows by
+  the same amount, the feet never cross or come together, a foot that is down stays where it
+  is, the hips stay low (report 4.5). `boxing/footwork.rs`: `struct Stance { planted:
+  [(f32, f32); 2] in the world, phase, moving foot }` held by the fighter's drawn figure (with
+  `HumanGfx::guard`, not `Sim`), stepped from his capsule's travel: when the capsule has moved
+  more than a step's trigger (0.12 m) from where the planted feet put his middle, the foot on
+  that side steps (0.14 s, lifted 4 cm) to its place in the stance about where the capsule will
+  be when it lands (its velocity × the step's time), then the other; a pivot when his heading
+  has turned more than 12 degrees from the feet's (the rear foot swings round the lead). The
+  legs are solved to the planted points (two-bone IK, as AN7 plans for the gait: share its
+  solver if it has landed, else a local one behind the same function), the pelvis kept between
+  the feet. The blow's knock-back steps (`Fighter::feet`) and F8's lunge use the same planted
+  feet. The stance's top speed comes down to what the steps can cover without the hips leaving
+  the feet (`Tune::stance_speed`, to be found: start at 1.8 m/s, 2.4 with run held): that is
+  the one number of play this task changes, and it is behind the rule. Files:
+  `boxing/footwork.rs`, `render/people.rs` (one hook in `leg_angles`, one where the figure is
+  kept), `fight.rs` (`box_speed` reads `Tune`). Rule `shuffle` (off: the gait and 2.5 m/s).
+  Scenario: `boxing`; animq `spar-footwork`, `guard-punch`, `be-hit`. Done when:
+  `spar-footwork` `slide_cm_per_step` at most 1.5 and `slide_pct` at most 5 (walking's bands),
+  `intersect_max_cm` "feet crossed" 0, the feet never nearer than 20 cm or further than 75 cm
+  apart, `com_out_cm` at most 2, `root_lag_max_cm` 0 (the capsule is the truth: the feet
+  follow it, he is not drawn elsewhere), `snaps` no more than the baseline. Must not change:
+  the gait out of a fight; punches' poses above the hips; the three scenarios' results. Size 8.
+  After F1; best after AN7 (`animation.md`).
+
+- [ ] **F12 A ring that holds both men, and an opponent who uses it.** In a bout the opponent's
+  place is clamped to 3.5 m from the middle each step (`fighter_update`: a hard set of `h.x`,
+  `h.z`), the player is not held at all and loses by standing 6.9 m out for 3 s. (a)
+  `boxing/ring.rs`: `fn edge(pos, centre, r, v) -> v`: within 0.7 m of the onlookers' line the
+  part of a man's velocity that goes outward is taken off in proportion, to nothing at the
+  line: the same for the player (through `box_speed`'s hook, as a velocity limit, not a set of
+  his place) and the opponent, replacing the clamp. Leaving is still possible by the roll or by
+  being knocked through, and still loses after 3 s. (b) `mind.rs`: cutting off the ring: when
+  the player is within 1.5 m of the edge the opponent's sideways drift is no longer dice
+  (`strafe` every 1.2 to 2.8 s) but the side that keeps him between the player and the middle;
+  and when he himself is within 1.2 m of the edge he circles out toward the middle before he
+  throws. Files: `boxing/ring.rs`, `boxing/mind.rs`, `fight.rs`. Rule `ring`. Scenario:
+  `fair-fight`; new unit tests (a man walking outward stops at the line without a jump in his
+  place; an opponent started between the player and the edge is on the middle's side within
+  4 s). Done when: in `fair-fight` neither man's place moves by more than his speed × dt in any
+  step (no clamp jump: a snapshot check), the player holding forward at the edge stays inside,
+  `onlookers` and the count as before. Must not change: street fights; the onlookers (they do
+  nothing new: see the questions). Size 3. After F5.
+
+- [ ] **F13 A fight that wears. (taste)** Wind comes back in full in 12 s with the hands up, so
+  the tenth exchange is like the first, and being dazed does not weaken a man's own punches.
+  `Fighter` gains `wind_top` (1.0 at the start; stamina cannot rise above it), worn by: a body
+  shot taken (0.03 × power), a punch of his own that missed or was slipped (a quarter of its
+  cost; one that landed nothing, one blocked an eighth), a knockdown (0.08); never under 0.45;
+  restored when the fight is over (the bout ends, or the street has been quiet). And `power()`
+  is × (1 − 0.3 × how dazed he is over 0.5). The body shows it by what is already there (the
+  tired pose is driven by `stamina / 0.5`: a low top keeps him in it); the HUD's bar shows the
+  top as its length. Files: `boxing.rs` (`Fighter::tick`, `throw`, `power`), `boxing/tune.rs`,
+  `fight.rs` (`resolve`'s body shot, `street_over`, `begin_bout`), `main.js` (`drawFight`).
+  Rule `wear`. Scenario: `fair-fight` against the big lad (`box bout big`). Done when: unit
+  tests (thirty missed hooks leave a top under 0.7; ten landed leave it at 1; it is back after
+  the bout); `opponents_tire` passes; `fair-fight` under `box auto` still `won`, within a third
+  of the baseline's time. Must not change: a fresh man's first exchanges (identical until
+  something wears). The author judges whether long fights now have a shape. Size 3. After F2.
+
+- [ ] **F14 The fist is what hits.** Only after F4, F8 and F11, and only kept if it passes.
+  Replace the reach-and-cone test at a punch's instant by the fist's own path: `boxing/contact.rs`
+  `fn sweep(att_pose_prev, att_pose_now, vic_pose, rel) -> Option<Where>`: a sphere of 7 cm
+  swept from the fist's place last step to this step (both from `boxing::pose`, in the core)
+  against the other man's head (a sphere of 11 cm at his drawn head, moved by his slip, duck
+  and lean) and trunk (a capsule), from 2 steps before the book's moment to 3 after; the first
+  touch is the hit, and what it touched says head or body. A slip then works because the head
+  is not there (the table of what beats what goes), and a guard because the forearms are (two
+  more capsules, only while `block`). A per-punch "already hit" stops a second touch. Files:
+  `boxing/contact.rs`, `fight.rs`. Rule `sweep` (off: reach and cone, the table). Done when:
+  a unit test of 10,000 dice-made exchanges (distances, headings, slips, guards) agrees with
+  the old rules in at least 95%, and every disagreement is one the picture supports (listed by
+  kind in the commit message); no punch counts with the fist's nearest approach over 8 cm from
+  him; `fair-fight`, `boxing`, `fight-feel` pass; a step costs no more than 0.05 ms more with
+  six fighters. If the agreement is under 95% or the fights feel random to the author, leave
+  it off and write what was learnt here. Size 6.
+
+- [ ] **F15 The right stick is his body (gamepad). (taste)** Squared up, the right stick only
+  swings the camera. Try it as the upper body: pushed left or right past half is a slip that
+  way, pulled back a duck (the same `Fighter::evade`, through F3's buffer), each once a push
+  (the stick must come back inside a third before another); the camera's swing moves to the
+  d-pad's left and right while squared up. B stays a slip. Files: `executor-wasm/gamepad.js`,
+  `controls.js` (the list of keys). Page switch `?padlean=0` (the page's own, not a core rule:
+  nothing in the core changes). Scenario: none in the harness (a pad's sticks are not scripted
+  beyond `gp.state()`): a unit check in `gamepad.js`'s self-test that a push past half sets
+  `c` with `a` or `d` once. Done when: the author has played a bout on a pad both ways and
+  chosen. Must not change: keyboard and mouse; the pad out of a fight. Size 2. After F3.
+
+- [ ] **F16 A guard raised at the right moment. (taste)** A guard held soaks a head punch at a
+  cost. Add the timed one: a guard raised in the 7 frames (`Tune::parry`, 0.117 s) before a
+  head punch's moment turns it aside: no guard lost, no daze, the thrower's hand knocked wide
+  (the `landed == 2` recoil, larger) and him open (`whiff`) for 0.5 s; body shots cannot be
+  turned (as now they go under). Holding the guard down from earlier is the plain guard.
+  Opponents do it by `mind.rs` only for a punch they have seen in time (F5), at half their
+  `block` chance, boxers only. `resolve` gains `Outcome::Turned`; `box_last` `cross:turned`.
+  Files: `boxing.rs` (when the guard went up: `Fighter::block_at`), `fight.rs` (`resolve`),
+  `boxing/mind.rs`, `harness/docs/fight.md`. Rule `parry`. Scenario: new `fight-parry` (the
+  foe's cross wound up by `box_foe_wind`, Space pressed at 0.8: `expect box_last ~ turned`;
+  pressed at 0.2 and held: `~ blocked`). Done when: the unit tests of the window's two edges;
+  `fair-fight` under `box auto` unchanged in result (the harness fighter holds, never times).
+  Must not change: the held guard. Size 3. After F5, F6.
+
+- [ ] **F17 Getting up is his to do. (taste; needs the author's answer to question 4)** On the
+  floor in a bout the player waits 4.4 s and stands, or 12.5 s and is counted out, with nothing
+  to do. If the author wants it: the time down is no longer fixed; he is up when a "gather"
+  number reaches 1, raised by presses in a steady beat (a press within 0.15 s of the beat, once
+  a second, adds a quarter; off the beat a tenth), started lower each time he has been down
+  (0, −0.4, −0.8) and by his wind's top (F13), so that a third knockdown can be got up from,
+  barely. No new screen: the referee's count is the clock, his breathing the beat (the sound of
+  it, and the chest). Files: `boxing/ring.rs` (`struct GetUp`), `fight.rs` (`player_down`,
+  `update_bout`). Rule `getup` (off: the fixed times). Scenario: `fair-fight` gains a part
+  where he is put down (`box daze 0.99`) and the harness taps on the beat: `until bout ==
+  round`. Done when: on the beat he is up by a count of 5 the first time and 8 the second; with
+  no presses he is up at 9 the first time (never worse than now for a player who does not know)
+  and counted out the third. Must not change: opponents' get-ups; street fights. Size 3.
+
+- [ ] **F18 Fists on a touch screen (blocked: the game has no touch controls yet).** When the
+  touch controls exist (`mobile.js` says they are not ready), the fight's layer over them:
+  squared up, the game already owns his facing, so the right half of the screen is the hands
+  and body, with no pretend buttons for punches: a tap on its left or right side is the lead or
+  the rear hand (jab, cross), a swipe sideways the hook, a swipe down the body shot, a swipe
+  down with two fingers a duck, a two-finger hold the guard, a quick swipe left or right on the
+  left half over the move stick a slip (report 4.13). Through F3's buffer. Files:
+  `executor-wasm/` only. Page switch `?touchfight=0`. Done when: the touch controls' own task
+  lands and names its test. Size 3 then.
+
+## Order and what can run together
+
+| Batch | Tasks | Together? |
+| --- | --- | --- |
+| 1 | F1; F2 | the two in parallel (harness and probe; `fight.rs`) |
+| 2 | F3; F4; F5 | in parallel after F2 (F4 also after F1): different files under `boxing/` |
+| 3 | F6; F7; F10; F13 | in parallel; each waits for the author to play it |
+| 4 | F8 → F9; F12 | F8 then F9 (one agent); F12 beside them |
+| 5 | F11 | alone (it is the big one; after AN7 if that is near) |
+| 6 | F14; F15; F16; F17 | as the author answers; F14 last of all |
+| later | F18 | when touch controls exist |
+
+About 62 agent-hours without F18. The first batch is 8, the first five tasks 18.
+
+Belongs elsewhere, not repeated here: the head turned 120 degrees by a blow (AN18), the get-up's
+tail and the ground penetration out of the ragdoll (AN4 in `animation.md`),
+the guard going up with no shape (AN11), the viaduct fight's own one-on-one rules and Mallone's
+way of fighting (S23 in `story.md`).
+
+## Questions for the author
+
+1. **Hit pause** (F7): 2 / 3 / 4 frames now. Longer, scaled by the blow, and a frame on a
+   guard? You choose between presets by playing.
+2. **Slower heavy punches for opponents** (F6): 20 to 26 frames so they can be answered by
+   sight, and a longer opening after a slip. Better, or only slower?
+3. **The camera in the ring** (F10): nearer side-on in fair fights so the gap shows, the
+   shoulder view kept for the street?
+4. **Getting up** (F17): should the player have something to do on the floor, or is waiting for
+   the count right for this game?
+5. **A timed guard** (F16): a guard raised just in time turns a punch aside and opens the man.
+   Wanted, or one thing too many?
+6. **Wear** (F13): should long fights grind a man down (a top to his wind that body shots and
+   misses lower)? And should the other man's wind bar go from the screen in fair fights once
+   his body tells it?
+7. **The pad's right stick as his body** (F15), with the camera's swing moved to the d-pad?
+8. **Bare knuckles: does a head punch cost the hand?** It is the mechanic that would most set
+   this apart from gloved boxing (the head hurts him more, your hand pays, the body is the safe
+   work). It adds a thing to track and show. No task until you say.
+9. **Rounds or to a finish.** The report recommends what we have: no rounds, a knockdown is the
+   break. Open: is the break a count of ten (now), or the older form (half a minute, then both
+   men back to a mark in the middle)? That changes how the fair fight is presented, so it is
+   yours and may be the story's.
+10. **Giving in.** Traditional fair fights end by a man going down for good or by one saying he
+    has had enough. Should an opponent (by style, when worn and dazed) be able to give in, and
+    should the player? It would need a gesture and perhaps a line: story, not a task here.
+11. **The onlookers.** In some games the crowd pushes a fighter back in. F12 holds both men at
+    the edge without the onlookers doing anything new. Should they react at all (step back,
+    lean in, a noise on a clean blow)? How they behave is portrayal: yours to say.
+12. **Holding and wrestling.** Real fights have clinches, and the referee parts them. We have a
+    shove only. A clinch would need new poses for two bodies together and a referee who moves:
+    a large piece of work, and how the referee acts is portrayal. Wanted at all?
+13. **Touch** (F18): when touch controls come, taps and swipes for the fists as sketched, or
+    on-screen buttons like the pad's?
+14. **A man who waits.** The styles are brawler, boxer, big lad and coward; boxing also knows
+    the counter-puncher, who waits for a miss. A fifth style is a row in a table, but who in
+    the story fights that way is the story's: no task until you say.

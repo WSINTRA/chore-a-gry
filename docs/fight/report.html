@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fight mechanics report</title>
+<style>
+/* One reading column, a sticky strip of section links, wide tables scrolling in their own boxes.
+   No external requests: system fonts only. Light and dark by the reader's setting. */
+:root {
+  --bg: #f4f4f1; --panel: #ffffff; --ink: #1b1f1d; --soft: #57605b; --line: #d6dad6; --wash: #e9ece8;
+  --link: #1c6b52; --have: #1f7a5a; --part: #a86a00; --miss: #b3372f;
+  --text: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --mono: ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #121614; --panel: #1a201d; --ink: #e7ece9; --soft: #a0aea7; --line: #303a35; --wash: #232b27;
+  --link: #5ccaa0; --have: #5ccaa0; --part: #e0a84a; --miss: #f0786e; color-scheme: dark } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.6 var(--text); }
+.wrap { max-width: 58rem; margin: 0 auto; padding: 1.5rem 16px 4rem; display: flex; flex-direction: column; gap: 2.2rem; }
+h1, h2, h3 { line-height: 1.2; margin: 0; font-weight: 650; }
+h1 { font-size: clamp(1.8rem, 5vw, 2.5rem); }
+h2 { font-size: 1.45rem; padding-top: 0.6rem; border-top: 2px solid var(--ink); }
+h3 { font-size: 1.08rem; margin-top: 0.6rem; }
+p, ul, ol { margin: 0; max-width: 70ch; }
+li { margin: 0.25rem 0; }
+section { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
+.lede { font-size: 1.08rem; color: var(--soft); }
+.kicker { font: 500 0.78rem/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); }
+nav { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); padding: 0.5rem 0; display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; font-size: 0.86rem; }
+nav a { color: var(--soft); text-decoration: none; } nav a:hover, nav a:focus-visible { color: var(--ink); text-decoration: underline; }
+a { color: var(--link); overflow-wrap: anywhere; }
+code { font: 0.86em var(--mono); background: var(--wash); padding: 0.05em 0.3em; border-radius: 3px; overflow-wrap: anywhere; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { background: var(--wash); font-weight: 600; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+.card { background: var(--panel); border: 1px solid var(--line); padding: 0.8rem 1rem; display: flex; flex-direction: column; gap: 0.45rem; }
+.card h3 { margin: 0; }
+.era { font: 500 0.75rem/1.3 var(--mono); color: var(--soft); }
+.take { border-left: 3px solid var(--link); padding-left: 0.7rem; }
+.have { color: var(--have); font-weight: 600; } .part { color: var(--part); font-weight: 600; } .miss { color: var(--miss); font-weight: 600; }
+.unv { font: 500 0.72rem/1 var(--mono); border: 1px solid var(--part); color: var(--part); padding: 0.1em 0.35em; border-radius: 3px; white-space: nowrap; }
+.note { background: var(--wash); padding: 0.7rem 0.9rem; font-size: 0.93rem; }
+ol.top > li { margin: 0.55rem 0; }
+sup a { text-decoration: none; }
+.src li { font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <p class="kicker">Research report, 2 December 2026</p>
+  <h1>Fight mechanics: what boxing games did, what we do, what to change</h1>
+  <p class="lede">For the fair fight and for fists in the street. Mechanics, movement, animation, camera, opponents, controls and feedback only: no story. The task list that goes with it is <code>harness/tasks/fight.md</code> (F1 to F18).</p>
+</header>
+
+<nav>
+  <a href="#summary">1 Summary</a><a href="#now">2 What we do now</a><a href="#games">3 The games</a><a href="#ref">4 Technical reference</a><a href="#gap">5 Gaps</a><a href="#choices">6 Choices</a><a href="#sources">7 Sources</a>
+</nav>
+
+<section class="note">
+  <p><strong>How to read the citations.</strong> A number in brackets links to the source list. Every cited page was opened during this research unless the claim carries the mark <span class="unv">unverified</span>, which means it comes from memory or from a search snippet only. Most pages were read through a summarising fetch tool, so quotations are short and wording is paraphrased. Our own numbers are read from the code on this branch; nothing was built or run for this report.</p>
+  <p><strong>On the brief's "PS1 era Fight Night".</strong> Fight Night began in 2004 on PS2 and Xbox. The PS1-era boxing games were Knockout Kings (1998 to 2000), Ready 2 Rumble and others. Both eras are covered and each entry states its era.</p>
+</section>
+
+<section id="summary">
+  <h2>1. Summary: ten things that would most improve our fights</h2>
+  <p>We already have more than most open-world games: five moves with wind-ups, a guard that wears, slips and ducks, counters, stamina, a daze instead of a health bar, hit reactions by punch type, hit pause, a two-man camera, styles, turn-taking and a counted fair fight. The gaps are mostly in <em>space</em> (range, feet, the fist arriving on the man) and in <em>fairness of timing</em> (what the player and the opponent can react to).</p>
+  <ol class="top">
+    <li><strong>Make the fist arrive on the man.</strong> A punch counts if the two men's middles are within its reach (1.14 to 1.38 m) and he is within 57 degrees of the front, at one instant. The drawn fist goes to a fixed point 0.62 to 1.02 m ahead of the thrower whatever the distance or the other man's height. By the code's own numbers a hook at the edge of its reach lands with the fist roughly 40 cm short of him, a jab roughly 25 cm. Aim the hand at his head or ribs and let a short step close the distance (F4, F8).</li>
+    <li><strong>Give fighters a boxer's feet.</strong> Squared up, the legs are the walking gait with the knees bent and the left thigh forward. Boxing games that are remembered for movement (Victorious Boxers, Undisputed) and real boxing both rest on the step-and-drag: the foot nearer the way he goes steps, the other follows, the feet never cross and a planted foot stays planted. Our harness does not yet measure foot slide in a fight at all (F1, F11).</li>
+    <li><strong>Remember a press.</strong> A punch pressed during the wind-up of the last one, during a slip, a stagger or the 0.22 s after a miss is thrown away. Fighting games keep the last press for 6 to 8 frames and act on the first free frame. This is the cheapest change with the most effect on how the hands feel (F3).</li>
+    <li><strong>Opponents that react like people, punches that can be read.</strong> An opponent rolls dice at his next "think" (every 0.2 to 0.5 s), so he can slip a jab one frame after it starts, or not see a slow hook at all. People need about 0.2 s for an expected thing and 0.4 s to choose. And our heavy punches land 0.25 to 0.38 s after they start: only the big lad's are slow enough to react to by sight. Give opponents a reaction delay and size the telegraphs on purpose (F5, F6).</li>
+    <li><strong>Clean, glancing, and the right range for each punch.</strong> Every hit inside reach is worth the same. In Victorious Boxers a jab does less up close; Fight Night Round 4 scored how squarely a punch landed and let poor ones slide off. A sweet spot per punch makes distance the game (F9).</li>
+    <li><strong>A ring-side camera for the fair fight.</strong> Our camera sits 43 degrees off the line between the men, over his right shoulder. Distance along the view is the hardest thing to judge on a screen, and range is the skill. A view nearer side-on in the ring, with the controls staying "forward is towards him", lets the player see the gap (F10).</li>
+    <li><strong>More weight in the impact.</strong> Our hit pause is 2, 3 or 4 frames. Fighting games hold 8 to 13; a formula from one well-documented series gives about 8 to 15 for a heavy blow. Try longer holds scaled by the daze dealt, a short one on a blocked punch, a shake that dies away by rule, and a sound at the start of a wind-up (F6, F7).</li>
+    <li><strong>A ring that is a ring.</strong> The opponent is clamped to a 3.5 m circle; the player is not held at all and loses by walking out for 3 s. Make the edge the same soft wall for both men and have the opponent cut the ring off instead of following (F12).</li>
+    <li><strong>A fight with an arc.</strong> Wind comes back fully in 12 s with the hands up, so the tenth exchange is like the first. Later Fight Night and Undisputed have a top to the stamina that wears down over the fight, mostly from body shots and misses (F13).</li>
+    <li><strong>Groundwork first: one place for an exchange, and a fight baseline.</strong> The player's punch landing and an opponent's are two near-copies of 100 lines each inside <code>impl Sim</code>. One function for both, a table for the tuning numbers, and a do-no-harm baseline for fights (including new foot and fist measures) make every change above a one-place change that can be switched off (F1, F2).</li>
+  </ol>
+</section>
+
+<section id="now">
+  <h2>2. What our game does now</h2>
+  <p>Read from <code>core/src/boxing.rs</code> (the fighter, the moves, the poses), <code>core/src/fight.rs</code> (who hits whom, opponents, the bout, the camera), <code>core/src/sim/moves.rs</code> (the player's feet), <code>core/src/render/people.rs</code> (posing), <code>core/src/app.rs</code> (the hit pause) and <code>executor-wasm/</code> (keys, pad, sound, rumble). The simulation steps at 60 a second, so one frame is 16.7 ms.</p>
+
+  <h3>Where fights happen</h3>
+  <ul>
+    <li><strong>Street fights</strong> (<code>stage fight</code> in a scene such as 05 and 11, or anyone who comes for him): he squares up by himself when a hostile man is within 4.5 m, or with Q. Onlookers gather (up to 6), somebody rings the police after 11 s, and the men walk off when the police arrive. Scenario <code>boxing</code>; the viaduct's set piece is <code>viaduct-fight</code>.</li>
+    <li><strong>Fair fights</strong> (<code>stage bout</code> in <code>06-the-horse-fair</code>, or F at a venue: the Fair Field and behind each pub): a ring of 8 to 10 onlookers 4.4 m in radius, a referee at the edge, 3.5 s to gather, then one continuous round. A man who goes down is counted to ten; up before ten and it goes on. Scenarios <code>fair-fight</code>, <code>fight-feel</code>.</li>
+    <li><strong>Dev command</strong> <code>box</code>: <code>spar</code>, <code>bout</code>, <code>venue</code>, <code>auto</code>, <code>edge</code>, <code>foe near|block|up|wind|daze|guard</code>, <code>ko</code>, <code>ped</code> (documented in <code>harness/docs/fight.md</code>).</li>
+  </ul>
+
+  <h3>The moves</h3>
+  <div class="scroll"><table>
+    <tr><th>Move</th><th>Input (keys / pad)</th><th>Lands after</th><th>Whole move</th><th>Reach</th><th>Daze</th><th>Wind cost</th><th>Guard damage</th><th>Target</th></tr>
+    <tr><td>Jab (lead)</td><td>left click / RT</td><td>0.15 s (9 f)</td><td>0.38 s (23 f)</td><td>1.32 m</td><td>0.07</td><td>0.045</td><td>0.12</td><td>head</td></tr>
+    <tr><td>Cross (rear)</td><td>right click / LT</td><td>0.27 s (16 f)</td><td>0.63 s (38 f)</td><td>1.38 m</td><td>0.15</td><td>0.09</td><td>0.24</td><td>head</td></tr>
+    <tr><td>Hook (lead)</td><td>Shift + left / RB + RT</td><td>0.30 s (18 f)</td><td>0.72 s (43 f)</td><td>1.14 m</td><td>0.21</td><td>0.13</td><td>0.34</td><td>head</td></tr>
+    <tr><td>Body (rear)</td><td>Shift + right / RB + LT</td><td>0.28 s (17 f)</td><td>0.64 s (38 f)</td><td>1.20 m</td><td>0.10</td><td>0.09</td><td>none: goes under</td><td>body</td></tr>
+    <tr><td>Shove</td><td>V / Y</td><td>0.18 s (11 f)</td><td>0.50 s (30 f)</td><td>1.25 m</td><td>0</td><td>0.06</td><td>0.10</td><td>body</td></tr>
+  </table></div>
+  <ul>
+    <li>Times are multiplied by the man's <code>pace</code> (boxer 0.92, the player 0.95, brawler 1.0, big lad 1.28) and by 1.4 when he is tired. So a boxer's cross lands in 0.25 s (15 frames) and a big lad's hook in 0.38 s (23 frames).</li>
+    <li>A heavy punch (cross, hook, body) spends the first 66% of its way as a wind-up with the hand drawn back, then the hand goes out: about 0.16 to 0.25 s of telegraph. The jab has none.</li>
+    <li>A punch has no "active" span: it lands at one instant. Recovery is the rest of the move (14 to 25 frames). A landed punch holds the fist on him 0.06 s; a blocked one comes back in 70% of the time.</li>
+    <li>Throwing a punch gives the player a step in behind it (a push of 1.3 m/s that dies away; about a third is carried, roughly 0.4 m). Opponents get none.</li>
+    <li>One punch can be queued, only if pressed <em>after</em> the current one has landed. A press earlier, or while slipping, staggered or just after a miss, is dropped.</li>
+  </ul>
+
+  <h3>Range and hit detection</h3>
+  <p>At the punch's instant: the nearest person whose middle is within <code>reach + 0.05</code> m of his middle and within 1.0 radian (57 degrees) of his heading takes it; the man he is squared up to is preferred. Nothing looks at the hand. The drawn hand goes to a fixed point in his own space: jab 0.98 m ahead at 1.46 m high, cross 1.02 m, hook ends 0.62 m ahead, body shot 0.92 m ahead at 1.02 m high. The harness has already seen the symptom: the wrist is 23 cm off where posing meant it in a punch (<code>hand_off_cm</code>, task AN5 in <code>harness/tasks/animation.md</code>).</p>
+
+  <h3>Defence</h3>
+  <ul>
+    <li><strong>Guard</strong> (hold Space / A, only squared up): stops head punches, costs the guard (1.0 at full; a cross takes 0.24 times the thrower's power) and passes 10% of the daze. At zero it breaks: 1.5 s broken, 0.9 s unable to act. It comes back at 0.16 a second with the hands free, 0.04 held up. Body shots go under it (at 70%). He moves at 1.5 m/s while holding it.</li>
+    <li><strong>Slip and duck</strong> (C with A or D, or alone; B on the pad): 0.44 s long, safe from 0.04 to 0.36 s (19 frames of the 26), costs 0.035 wind. Any slip beats a jab, a side slip beats a cross, only a duck beats a hook, nothing beats a body shot (a duck takes it at 140%).</li>
+    <li><strong>Counters</strong>: a man who has just been slipped is open for 0.42 s (a plain miss: 0.22 s the player, 0.3 s an opponent). A punch landed in that time, or while he is winding up, does 145%.</li>
+  </ul>
+
+  <h3>Wind, daze, stagger, knockdown</h3>
+  <ul>
+    <li><strong>No health in a fist fight.</strong> A clean punch adds to <code>daze</code>: its book value × the thrower's power (0.6 to 1.45; tired men hit at 60%) × how well the other takes it (0.55 big lad to 1.6 bystander) × 1.45 for a counter × 1.2 if he is staggered. At 1.0 he goes down. Nothing clears for 2 s after a punch, then 0.035 a second. Fists never kill (unit test).</li>
+    <li>In practice the player needs about six clean crosses or four to five hooks on a brawler; a big lad's hook is worth about 0.24 on the player.</li>
+    <li><strong>Wind</strong> comes back at 0.085 a second with the hands up, 0.05 holding a guard, 0.16 hands down; not while punching. Under 0.22 he is tired: slower, softer, hands drop, he heaves. A body shot takes 0.12 × power of the other man's wind.</li>
+    <li><strong>Reactions</strong>: each blow shows over 50 ms and fades over 250 to 450 ms by its kind and direction; a daze of 0.14 or more staggers (0.28 s); 0.18 or more, or two clean ones within 0.55 s, makes a stumble of 0.42 to 0.65 s on three steps. A knock moves him: 0.6 + 9 × daze m/s dying away, walked off on two steps.</li>
+    <li><strong>Knockdown</strong> is a posed fall by direction (back, side, forward), not ragdoll physics, at least 1.45 m clear of the other man. An opponent who will get up is down 5.2 to 7.2 s, else 14 to 22 s; the player 3.8 s in the street, 4.4 s in a bout, 12.5 s on his third (counted out). Getting up takes 0.9 s. The player does nothing while down.</li>
+  </ul>
+
+  <h3>Movement and facing</h3>
+  <ul>
+    <li>Squared up, forward is towards the other man, not the camera. Speed 2.5 m/s (3.3 with run held, 1.5 behind a guard, at most 1.1 during a punch, none while rocked). He turns to face his man at a rate of 14 a second (about 0.07 s to turn most of the way).</li>
+    <li>Opponents walk at 1.7 to 2.6 m/s to their preferred distance (1.0 to 1.5 m), drift sideways at 0.7 m/s changing side every 1.2 to 2.8 s, back off to 2.5 m to get their wind, and slow to 35% while punching.</li>
+    <li>The legs are the ordinary gait with a stance added (knees bent, left thigh 0.2 rad forward, right 0.16 back). There is no step-and-drag, no planted foot, no pivot. Only a blow's knock-back has stepped feet.</li>
+  </ul>
+
+  <h3>The opponent's head</h3>
+  <ul>
+    <li>Styles: brawler, boxer, big lad, coward, bystander, each a row of numbers (speed, think time 0.22 to 0.5 s, range, how he takes a punch, power, pace, cost, chance to slip 0 to 0.5 and to block 0.2 to 0.6, times he gets up).</li>
+    <li>Each think (the style's time × 0.8 to 1.3, × 1.4 tired): if the player's punch is on its way and in reach, dice decide slip, block or nothing. Otherwise he picks a punch: a cross or hook into an opening; body, shove or hook against a guard he has seen held; hook or body against a slipper; else by style. A boxer follows a jab with a cross half the time. He throws only inside the punch's reach.</li>
+    <li>Several men: one has the turn (two when there are four or more) for 3.5 to 6.5 s, then 2.5 s off; the rest hold a circle at 3.1 m and spread round it.</li>
+  </ul>
+
+  <h3>Camera</h3>
+  <p>Squared up, the camera blends in over about 0.3 s to a point 0.75 rad (43 degrees) off the line between the men on the player's right, 2.45 m + 0.55 × their separation away, 1.62 m high, looking at the midpoint at 1.22 m. The mouse or right stick swings it ± 1.5 rad. It avoids onlookers by trying headings either side, keeps out of walls with a swept ball, and never jumps when the men change places. More men: 1.3 m further and 0.6 m higher. The viaduct fight has a set-piece camera that keeps the town behind the far man.</p>
+
+  <h3>Feedback</h3>
+  <ul>
+    <li><strong>Hit pause</strong>: the world holds 2 frames for a clean jab, 3 for a heavy punch, 4 for a knockdown; none for a blocked punch.</li>
+    <li><strong>Camera</strong>: a heavy blow nudges it 7 cm along the blow (12 cm for a knockdown) and adds shake (0.1 + 0.5 × daze landed; 0.15 + 0.8 × daze taken).</li>
+    <li><strong>Sound</strong> (synthesised in the page): a crack over a thud for a clean punch, a dull knock for a block, an "oof" for a body shot, a thud for a fall. Nothing for a wind-up, a miss, feet or the crowd.</li>
+    <li><strong>Rumble</strong>: punch 90 ms, block 60 ms, hurt 160 ms.</li>
+    <li><strong>HUD</strong>: one wind bar each; the guard, the daze and the breathing are on the bodies. The key strip shows in his first fight and after twenty minutes without one.</li>
+  </ul>
+
+  <h3>Controls</h3>
+  <p>Keyboard and mouse, and a gamepad (RT/LT the hands, RB the modifier, A guard, B slip, Y shove, click the right stick to square up). <strong>There are no touch controls</strong>: on a phone the page asks for a controller.</p>
+
+  <h3>What the harness already says about fights</h3>
+  <div class="scroll"><table>
+    <tr><th>Movement (animq, baseline <code>main.json</code>)</th><th>Finding</th></tr>
+    <tr><td><code>guard-punch</code></td><td>4 snapped frames; the cross takes 0.62 s to nine tenths (scored 0 against its band), the jab 0.38 s; guard up starts at full speed with no shape; arm peak 1,884 degrees a second</td></tr>
+    <tr><td><code>be-hit</code></td><td>the head turns 120 degrees (a neck turns about 80: task AN18); neck 35 degrees past its limit; 3 snapped frames</td></tr>
+    <tr><td><code>npc-knockdown</code></td><td>feet crossed by 6.7 cm; 5 snapped frames</td></tr>
+    <tr><td><code>knockdown</code></td><td>16.7 cm into the ground coming out of the ragdoll; the get-up's tail 1.6 s (animation tasks)</td></tr>
+    <tr><td>all combat movements</td><td>foot slide is not measured (only penetration); the fist's distance from the man it hits is not measured</td></tr>
+  </table></div>
+  <p>The playthrough findings about fights (<code>harness/tasks/playthrough/scenes.md</code> P4, <code>road-back.md</code>) were about staging and are done or belong to the story tasks (S23: the viaduct's one-on-one rules). <code>harness/tasks/gameplay.md</code> G12 lists as still wanted "feet that step with the punches".</p>
+</section>
+
+<section id="games">
+  <h2>3. How the notable games did it</h2>
+  <p>Principles only. Nothing here is a move list, a name or a look to copy.</p>
+
+  <div class="card"><h3>Knockout Kings</h3><p class="era">PS1 era: 1998 to 2000 on PS1 and N64; 2000 to 2002 on PS2, Xbox, GameCube. EA Sports.</p>
+    <p>Licensed boxers, 90-second or 3-minute rounds, an eight count, an arcade "slugfest" mode. The 2001 game had jabs, uppercuts and round punches plus fouls, and four styles.<sup><a href="#s1">[1]</a><a href="#s2">[2]</a></sup> Reviews of the time called it much the same each year; play was described as mostly blocking and punching <span class="unv">unverified</span>. Button layout and bars on PS1: face buttons for left and right punches with modifiers, a health and a stamina bar <span class="unv">unverified</span>.</p>
+    <p class="take">What we take: the warning. Buttons that only pick a punch, with no use of space, make a fight that is block-and-punch. Our gap list is mostly about space.</p></div>
+
+  <div class="card"><h3>Fight Night 2004, Round 2, Round 3</h3><p class="era">PS2 / Xbox era, 2004 to 2006 (Round 3 also Xbox 360 and PS3). EA Chicago.</p>
+    <p><strong>Total Punch Control</strong>: the left stick moves, the right stick is the fists. As clock positions on the right stick: a jab is straight up; straights go to 1 or 11 o'clock; a hook goes out to 3 (or 9) and round to 12; an uppercut starts at 5 (or 7) and round to 12; a haymaker winds back first and can be held charged.<sup><a href="#s3">[3]</a><a href="#s4">[4]</a></sup> A shoulder button leans the upper body only, and leaning in turns punches into body punches. Another makes the right stick a guard: up or down blocks high or low, the diagonals parry, and a parried man is off balance and open.<sup><a href="#s4">[4]</a><a href="#s5">[5]</a></sup></p>
+    <p>A haymaker that lands can knock down outright; blocked, it does almost nothing and costs a lot of stamina.<sup><a href="#s5">[5]</a></sup> A fan guide times the openings: a missed hook about 1 s, a parried hook 2 to 3 s, a parried haymaker 4 to 5 s (eyeballed, not developer data).<sup><a href="#s6">[6]</a></sup> Eight attributes: power, speed, agility, stamina, chin, body, heart, cuts.<sup><a href="#s4">[4]</a></sup> At zero health Round 2 has a "KO moment": the camera closes in, the crowd goes quiet, and the hurt man can only survive or clinch.<sup><a href="#s5">[5]</a></sup></p>
+    <p><strong>Round 3 on Xbox 360 had no HUD.</strong> The lead said the 2D health and energy meters had always been an obstacle, and the player reads the other man's eyes, body language and breathing instead.<sup><a href="#s7">[7]</a></sup> The team spent 40% of production time on prototypes before building, and sent designers to boxing training.<sup><a href="#s8">[8]</a></sup></p>
+    <p class="take">What we take: risk and reward in one move (slow, readable, decisive if it lands, costly if it does not); the opening after a failed big punch as the main chance to hurt a man; reading the body, which we already do; a "nearly out" state that changes what both men do.</p></div>
+
+  <div class="card"><h3>Fight Night Round 4</h3><p class="era">Xbox 360 / PS3, 2009. EA Canada.</p>
+    <p>Punches became physical. The producer: power no longer came from how far the stick was wound back; the engine "analyze[s] the direction, the force and the level of contact for each punch". Damage depends on how cleanly it lands and on the thrower's stamina; the chin and temples count for more than the forehead, ribs and liver on the body; punches can slide off the side of the head.<sup><a href="#s9">[9]</a></sup> Round 3 had kept the men apart with an invisible wall; Round 4 removed it so there is inside fighting, and built fighters to real proportions so reach matters: short arms work inside, long arms jab to keep the distance.<sup><a href="#s10">[10]</a><a href="#s11">[11]</a><a href="#s12">[12]</a></sup> Players asked for button punches and got them in a patch.<sup><a href="#s13">[13]</a></sup> Its opponents were given named styles such as counter-puncher and inside fighter <span class="unv">unverified</span>.</p>
+    <p class="take">What we take: contact quality as the damage model (clean, partial, glancing), weak points, and range as a property of the man. We can do a cheap version without physics because our hand positions are computed, not captured.</p></div>
+
+  <div class="card"><h3>Fight Night Champion</h3><p class="era">Xbox 360 / PS3, 2011. EA Canada.</p>
+    <p>The stick arcs were dropped for flicks. The producer's reason: telemetry and feedback showed the old scheme had "fundamental ergonomic challenges"; it was easier to push the thumb outwards for left-hand punches than to cram it inwards for right-hand ones.<sup><a href="#s14">[14]</a></sup> The manual: power punches do more, cost more and leave him more open if they miss; leaning needs planted feet and gets worse with stamina; "block strength weakens the longer a boxer holds their guard up and as it absorbs punches"; three things to manage: stamina, health, damage.<sup><a href="#s15">[15]</a></sup> Stamina became four meters (each arm, the body, the legs), so repeating one punch tires that arm.<sup><a href="#s16">[16]</a></sup> A current stamina that moves fast under a maximum that wears slowly through the fight <span class="unv">unverified</span>.</p>
+    <p class="take">What we take: evidence that stick gestures are a cost even for the series that invented them; a guard that weakens by being held (we have it); a top to the wind that wears down.</p></div>
+
+  <div class="card"><h3>Victorious Boxers</h3><p class="era">PS2, 2000. New Corporation.</p>
+    <p>One stick drives two layers of the body: small movements lean and weave the upper body, large ones move the feet. The punch depends on the posture: duck and it goes to the body, lean back and it is a quick one to the head. No life meter: damage shows on the face and a tired fighter slows and answers the controls less. Position matters to damage: a jab does less up close than at arm's length, and a hook does less from the wrong side.<sup><a href="#s17">[17]</a></sup></p>
+    <p class="take">What we take: the two best ideas for us. Body movement as the main verb, and damage that depends on where you stand. Both are natural for a posed skeleton.</p></div>
+
+  <div class="card"><h3>Punch-Out!!</h3><p class="era">Arcade 1984, NES 1987, Wii 2009. Nintendo; Next Level Games for the Wii.</p>
+    <p>Every opponent is a pattern with tells. On the NES a counter of hearts falls when he is hit, blocks, or has a punch blocked or dodged; at zero he cannot attack until he dodges. Stars are earned by punching at exact moments. Three knockdowns in a round ends it.<sup><a href="#s18">[18]</a></sup> The Wii team's core rule was that a dodged punch stuns the opponent, and "losing gives you the clues".<sup><a href="#s19">[19]</a></sup> Timing is tight at the frame level: the tool-assisted notes record outcomes that change by one frame.<sup><a href="#s20">[20]</a></sup></p>
+    <p class="take">What we take: one clear tell for each dangerous punch, the same every time for the same man, and a dodge that always pays with an opening. Our slip already opens him for 0.42 s; the tells are what is thin.</p></div>
+
+  <div class="card"><h3>Ready 2 Rumble Boxing</h3><p class="era">Dreamcast, then PS1 and N64, 1999. Midway.</p>
+    <p>Arcade boxing. Hard landed punches fill a word a letter or two at a time; when it is spelled the fighter powers up and can throw a flurry.<sup><a href="#s21">[21]</a></sup></p>
+    <p class="take">What we take: little. A meter for showing off is the opposite of reading the body.</p></div>
+
+  <div class="card"><h3>Prizefighter and Real Boxing</h3><p class="era">Xbox 360, 2008 (Venom Games); phones, 2012 (Vivid Games).</p>
+    <p>Prizefighter put jab, cross, hook and uppercut on the face buttons, a trigger for the body, and a bumper for "step-in" punches with more reach and power and step-around punches; the top of the health bar shrinks as rounds pass.<sup><a href="#s22">[22]</a></sup> Real Boxing on touch: a tap is a jab, a sideways swipe a hook, an upward swipe an uppercut, the half of the screen picks the hand, and block and dodge are the only two buttons; a well-timed dodge opens a slow-motion counter.<sup><a href="#s23">[23]</a></sup></p>
+    <p class="take">What we take: the step-in punch as a named thing (we have a hidden one), and a touch scheme for the day touch controls exist.</p></div>
+
+  <div class="card"><h3>Undisputed</h3><p class="era">PC and consoles; early access 2023, full release 2024. Steel City Interactive, on Unity.</p>
+    <p>Sold on footwork: a "loose movement" toggle and flat-footed movement when stamina drops; more than 60 punches; "physics driven interactions, so punches can sometimes go around or even through the guard".<sup><a href="#s24">[24]</a><a href="#s25">[25]</a></sup> Patch notes give a feel for tuning: stamina cannot drop below 30%, minimum punch damage 10% under base, punch tracking adjusted "to make slipping and dodging more viable", arm fatigue reworked to cut online desync.<sup><a href="#s26">[26]</a><a href="#s27">[27]</a></sup> It was criticised for punch tracking and hit detection, and hit registration was still a stated priority two months after launch.<sup><a href="#s25">[25]</a><a href="#s28">[28]</a></sup> Complaints of feet sliding <span class="unv">unverified</span>.</p>
+    <p class="take">What we take: movement states tied to stamina (on his toes fresh, flat-footed tired) are cheap for us. And the lesson that the fist and the hit must agree: its critics noticed when they did not.</p></div>
+
+  <div class="card"><h3>The Thrill of the Fight and Creed: Rise to Glory</h3><p class="era">VR, 2016 (Ian Fitz) and 2018 (Survios).</p>
+    <p>The Thrill of the Fight's developer published the chain: force (from the hand's movement, capped) × a weak-point bonus × a pain factor that grows faster than linearly, divided by the opponent's toughness. Thresholds on that number mark an effective hit, added dizziness and a one-punch knockdown; dizziness lowers the dizzy man's own power. He says the game is about aiming for weak points, not swinging harder.<sup><a href="#s29">[29]</a><a href="#s30">[30]</a></sup> Creed has no bars: when he is tired the gloves flash and the body's punches fall behind the player's real hands; stamina comes back only while the hands are still. Stamina exists so that the game "wasn't just about wildly punching".<sup><a href="#s31">[31]</a><a href="#s32">[32]</a></sup></p>
+    <p class="take">What we take: where it lands matters more than how hard; hurt compounds; being dazed weakens your own punches (ours does not); tiredness shown as the body lagging.</p></div>
+
+  <div class="card"><h3>Title Bout (text and card simulation)</h3><p class="era">Board game, then PC.</p>
+    <p>A fighter is a sheet of ratings: control (separately against boxers and sluggers), hitting power, killer instinct, how easily he cuts and cuts others, knockdown ratings (one for after he has already been down in the round), endurance, defence, aggressiveness, and limits on strategies (inside, outside, cover up, go for the knockout). Endurance falls by the other man's points and your own misses; at nothing, power and accuracy decline.<sup><a href="#s33">[33]</a></sup></p>
+    <p class="take">What we take: a checklist for our style table (we have nine numbers a style), and "a second knockdown comes easier than the first".</p></div>
+
+  <div class="card"><h3>Virtua Fighter and Tekken</h3><p class="era">Arcade and console 3D fighters, 1993 onwards.</p>
+    <p>The reference for timing. Tekken's standard jab hits on frame 10 of 27, leaves the thrower 1 frame ahead when blocked and 8 when it hits.<sup><a href="#s34">[34]</a></sup> A sidestep evades most moves after 8 to 12 frames of stepping; you cannot guard during it; there is no coded "evade": the result comes from where the bodies and the hit volumes are.<sup><a href="#s35">[35]</a></sup> In Virtua Fighter a successful evade lets you answer sooner than a block would, and loses to throws and circular attacks.<sup><a href="#s36">[36]</a></sup></p>
+    <p class="take">What we take: frame advantage as the way to think about "whose turn it is", and evasion decided by geometry.</p></div>
+
+  <div class="card"><h3>Brawlers and open-world fist fights</h3><p class="era">2004 to 2022.</p>
+    <ul>
+      <li><strong>Batman: Arkham</strong> (2009 on): strike, stun, counter on single buttons; the stick plus strike picks the man and the hero crosses the room to him; an icon over an attacker's head is the tell. It was the studio's third combat system, and they spent weeks "making it play great before it looked great".<sup><a href="#s37">[37]</a><a href="#s38">[38]</a></sup></li>
+      <li><strong>Sifu</strong> (2022): a structure gauge for both sides, filled by blocking as well as by hits, so a guard is a short loan; a parry is a block pressed just before impact; an "avoid" ducks or hops strikes that cannot be parried.<sup><a href="#s39">[39]</a></sup></li>
+      <li><strong>Yakuza</strong> (2005 on): when a street fight starts, bystanders form the arena and keep the fight inside.<sup><a href="#s40">[40]</a></sup></li>
+      <li><strong>Def Jam: Fight for NY</strong> (2004): the crowd pushes fighters back in. Two bars: consciousness over wellness, and consciousness only recovers up to the wellness left, so a long fight leaves a man permanently in danger.<sup><a href="#s41">[41]</a></sup></li>
+      <li><strong>Sleeping Dogs</strong> (2012) and <strong>Bully</strong> (2006): hard lock-on, counter and grapple from the start; Bully teaches moves in a class.<sup><a href="#s42">[42]</a><a href="#s43">[43]</a></sup></li>
+      <li><strong>Red Dead Redemption 2</strong> (2018): punch, block, grapple and a focus trigger; the working rhythm is block as the punch arrives, answer with two or three, block again; more than three gets countered; a grapple beats a man who only covers up.<sup><a href="#s44">[44]</a></sup> Reactions come from a simulated body (Euphoria), different every time.<sup><a href="#s45">[45]</a></sup></li>
+      <li><strong>The Last of Us Part II</strong> (talk, 2021): each melee attack is data: both animations, start conditions (range, facing), and tags on a timeline (hit frames, target tracking, invulnerability); tells were made longer and clearer than before.<sup><a href="#s46">[46]</a></sup></li>
+      <li><strong>Group fights in general</strong>: a survey of developers found enemies attack about every 2 to 3 s, not together, not while staggered, rarely from off screen, and stronger attacks get bigger tells.<sup><a href="#s47">[47]</a></sup></li>
+    </ul>
+    <p class="take">What we take: we already have the crowd ring, the lock-on and the turns. Missing are the guard as a short loan with a timed version, a rule that nobody attacks from behind the camera, and an attack as one row of data.</p></div>
+</section>
+
+<section id="ref">
+  <h2>4. Technical reference: the building blocks</h2>
+
+  <h3>4.1 The phases of a punch, and frame counts</h3>
+  <p>A strike is start-up (before it can hit), active (it can hit) and recovery (he cannot act). What matters to the other man is who can act first afterwards.</p>
+  <div class="scroll"><table>
+    <tr><th>What</th><th>At 60 fps</th><th>At 30 fps</th><th>Seconds</th><th>Source</th></tr>
+    <tr><td>A 3D fighter's standard jab: start-up / whole move</td><td>10 f / 27 f</td><td>5 f / 13 to 14 f</td><td>0.17 / 0.45</td><td><a href="#s34">[34]</a></td></tr>
+    <tr><td>Real straight punch, hand leaving the guard to contact</td><td>6 to 13 f</td><td>3 to 7 f</td><td>0.10 to 0.22</td><td><a href="#s48">[48]</a></td></tr>
+    <tr><td>Real punch, first visible movement to contact: straights / hooks</td><td>21 f / 29 f</td><td>11 f / 14 f</td><td>0.36 / 0.48 (± 0.2)</td><td><a href="#s48">[48]</a></td></tr>
+    <tr><td>Real single hardest punch, first movement to contact</td><td>36 f</td><td>18 f</td><td>0.61</td><td><a href="#s48">[48]</a></td></tr>
+    <tr><td>Four punches with alternating hands</td><td>63 f</td><td>32 f</td><td>1.05</td><td><a href="#s48">[48]</a></td></tr>
+    <tr><td>Simple visual reaction (college-age adults)</td><td>11 to 13 f</td><td>6 f</td><td>0.19 to 0.22</td><td><a href="#s49">[49]</a><a href="#s50">[50]</a></td></tr>
+    <tr><td>Reaction when he must choose (go or no-go)</td><td>23 f</td><td>11 to 12 f</td><td>0.38</td><td><a href="#s50">[50]</a></td></tr>
+    <tr><td>Fighting-game players: about the fastest reactable / "virtually unreactable"</td><td>19 f / 15 f</td><td>10 f / 8 f</td><td>0.32 / 0.25</td><td><a href="#s51">[51]</a></td></tr>
+    <tr><td><em>Ours</em>: jab / cross / hook to landing (book values)</td><td>9 / 16 / 18 f</td><td>5 / 8 / 9 f</td><td>0.15 / 0.27 / 0.30</td><td>code</td></tr>
+  </table></div>
+  <p><strong>Rule of thumb from these:</strong> a jab at 9 to 12 frames cannot be reacted to and is beaten by distance, a held guard or a guess. A punch the defender should beat by sight needs at least 20 frames (0.33 s) of a clear pose, and 25 to 30 if he must also choose the right answer. The sports scientists say the same of real boxers: the hand's flight is at or under reaction time, and evasion comes from reading the knee dip or the fist leaving the guard.<sup><a href="#s48">[48]</a></sup> Real hands move at about 8 to 11 m/s at contact (hooks faster than straights).<sup><a href="#s48">[48]</a><a href="#s52">[52]</a></sup></p>
+
+  <h3>4.2 Range bands and reach</h3>
+  <p>Coaches describe: out of range; the edge; long range (jab and cross); mid range (from full jab reach in to where a hook lands); short range or infighting (compact punches that travel inches, the most tiring and risky). A fighter changes band with one short sharp step, often behind a jab.<sup><a href="#s53">[53]</a></sup> No source gave metres; arm span is roughly a man's height, which puts a jab's contact about 0.9 to 1.1 m from the lead shoulder <span class="unv">unverified</span>. Our reaches (1.14 to 1.38 m, middle to middle) are plausible as numbers. What is missing is the band structure: each punch has a single outer limit and no inner limit or best distance.</p>
+
+  <h3>4.3 Hit detection</h3>
+  <ul>
+    <li><strong>Distance and cone at one instant</strong> (ours): cheap, never surprising, and blind to where the hand is. One developer on a public forum does exactly this for punches on purpose.<sup><a href="#s54">[54]</a></sup></li>
+    <li><strong>Volumes on bones</strong>: spheres or capsules on the hand (attack) and on body parts (target). The well-documented model sweeps each attack sphere from its last-frame position to this frame's, which is a capsule, so fast hands do not pass through; target volumes are not swept; a per-move list stops one swing hitting twice.<sup><a href="#s55">[55]</a></sup></li>
+    <li><strong>Known traps</strong>: one trace per frame along a limb misses fast swings; a straight sweep cuts the corner of an arc at low frame rates; cures are several points along the limb or sampling the pose more than once a frame.<sup><a href="#s54">[54]</a></sup></li>
+    <li><strong>For us</strong>: the poses are functions (<code>boxing::pose</code>), so the fist's place at any time can be computed in the core without the renderer. A swept sphere of about 7 cm from the fist's place last step to this step, against a head sphere and a trunk capsule placed from the other man's own pose (so a slip really moves the head out of the way), is exact at 60 steps a second and needs no engine physics. Then evasion follows from geometry, as in the 3D fighters.<sup><a href="#s35">[35]</a></sup></li>
+  </ul>
+
+  <h3>4.4 Making the strike connect</h3>
+  <ul>
+    <li><strong>Motion warping</strong> (Unreal's name): during a marked window of the attack, bend the character's travel and turn so that he ends at a chosen point facing the target. Epic's own worked example is a punch.<sup><a href="#s56">[56]</a></sup> Our "step in behind the punch" is a fixed push; the warped version is: step length = clamp(distance − best distance for this punch, 0, the most a step may be), spent during the wind-up.</li>
+    <li><strong>Reach by IK</strong>: aim the hand's goal at the target point instead of a fixed point, limited to what the arm and the lean can reach. Our hands are already IK goals.</li>
+    <li><strong>Distance matching</strong>: drive a start, stop or step by distance left to a marker, not by time; stride warping scales each foot's offset along the direction of travel (one shipped game allowed up to 60% by stride and 15% by playback rate).<sup><a href="#s57">[57]</a></sup></li>
+    <li><strong>Target snapping</strong> in brawlers: stick direction plus the strike button picks the man and the hero travels to him, across a room if need be.<sup><a href="#s37">[37]</a></sup> No published distances were found. In a one-on-one fight a lunge of a few tens of centimetres is all that is wanted.</li>
+  </ul>
+
+  <h3>4.5 Footwork and stopping feet sliding</h3>
+  <ul>
+    <li><strong>Real footwork</strong>: small steps of 5 to 8 cm, hips low, no hopping; the lead foot moves first going forward, the rear foot first going back; weight about 55:45 front to back; small pivots of 10 to 15 degrees.<sup><a href="#s58">[58]</a><a href="#s59">[59]</a></sup> Never crossing the feet is the common rule <span class="unv">unverified</span>.</li>
+    <li><strong>Cutting off the ring</strong>: do not follow; step sideways to mirror him so the only way left is back toward the edge; watch his front foot.<sup><a href="#s60">[60]</a></sup></li>
+    <li><strong>Foot planting in games</strong>: predict the next footfall and move the foot between the last and the next with IK, so the body's travel can be scaled with no sliding; scale step height with step length.<sup><a href="#s61">[61]</a></sup> Lock a foot when it is nearly still and release it when it strays, and do not lock a foot far from where the pose wants it.<sup><a href="#s57">[57]</a></sup> Our own research file (<code>docs/animation/research/techniques.md</code>) reaches the same recipe: a plant point fixed in the world during stance, two-bone IK, released with a blend.</li>
+    <li><strong>Speeds</strong>: no source gave ring speeds in metres a second. Ours (2.5 m/s squared up, about a brisk walk) is fast for a step-and-drag at 5 to 8 cm a step; with a proper shuffle the visible speed is set by step length × step rate, and something like 1.2 to 1.8 m/s is where it will look right. That is a guess to test, not a finding.</li>
+    <li><strong>Movement states</strong>: one current boxing game ties them to stamina: loose on his toes, flat-footed when tired.<sup><a href="#s24">[24]</a></sup></li>
+  </ul>
+
+  <h3>4.6 Damage, stamina, stagger, knockdown</h3>
+  <ul>
+    <li><strong>Contact quality</strong> (Round 4): direction, force and level of contact, with weak points (chin, temples; ribs, liver) and glancing blows.<sup><a href="#s9">[9]</a></sup> A liver shot in real boxing can stop a fight by itself: pain and breathlessness for 30 to 60 s.<sup><a href="#s62">[62]</a></sup></li>
+    <li><strong>Force chain</strong> (The Thrill of the Fight): damage = capped force × weak-point bonus × a pain factor that grows faster than linearly ÷ toughness; thresholds for "effective", "adds dizziness", "one-punch knockdown"; dizziness cuts the dizzy man's own power.<sup><a href="#s29">[29]</a></sup></li>
+    <li><strong>Real force</strong>: 3,500 to 4,800 N for an elite boxer's single hardest punch, about half that in combinations and real bouts; force follows hand speed far more than leg drive.<sup><a href="#s48">[48]</a><a href="#s63">[63]</a></sup> So "a punch in a combination is worth about half a set one" has a basis.</li>
+    <li><strong>Posture or poise meters</strong>: one hidden-poise model gives a body 100 points that attacks take off, stagger at zero, a reset after 30 s, and multipliers of 1.3 to 1.65 for heavier attacks.<sup><a href="#s64">[64]</a></sup> A posture model fills your own gauge when you block or are hit, recovers after about a second without damage, much faster while holding guard, and slower the more hurt you are (100%, 66%, 33%, 1% by quarters of health).<sup><a href="#s65">[65]</a></sup> Our <code>guard</code> is a posture meter already; it lacks the link to how hurt he is.</li>
+    <li><strong>Two layers</strong> (Def Jam): a short-term bar that recovers only up to a long-term one.<sup><a href="#s41">[41]</a></sup> The same shape as a stamina top that wears down (Champion <span class="unv">unverified</span>; Prizefighter's shrinking health top<sup><a href="#s22">[22]</a></sup>).</li>
+    <li><strong>Knockdowns</strong>: three in a round ends it in some rules; a second comes easier than the first (Title Bout's second knockdown rating).<sup><a href="#s33">[33]</a><a href="#s66">[66]</a></sup></li>
+    <li><strong>Output</strong>, to size a fight: professionals throw roughly 45 to 65 punches a three-minute round and heavyweights land about 14; elite amateurs about 21 punches and 3.6 defensive moves a minute.<sup><a href="#s67">[67]</a><a href="#s52">[52]</a></sup> That is a punch every 3 to 4 s a man: much slower than a button allows.</li>
+  </ul>
+
+  <h3>4.7 Block and parry windows</h3>
+  <ul>
+    <li>A parry as "block pressed just before impact" (Sifu); a guard that fills the same gauge as being hit.<sup><a href="#s39">[39]</a></sup></li>
+    <li>Openings after a failed big punch, by one fan's timing of Round 3: about 1 s after a miss, 2 to 3 s after a parry.<sup><a href="#s6">[6]</a></sup> Ours are 0.22 to 0.42 s, which is short even allowing for those being generous.</li>
+    <li>3D-fighter evasion: 8 to 12 frames of stepping to get out of the way, no guarding meanwhile.<sup><a href="#s35">[35]</a></sup> Our slip is safe after 2 to 3 frames, which is very kind to the player and to opponents alike.</li>
+    <li>No source gave a parry window in frames for a boxing game. A sensible start is 6 to 8 frames (0.10 to 0.13 s) before impact, the same size as an input buffer: a choice to test.</li>
+  </ul>
+
+  <h3>4.8 Input buffering</h3>
+  <p>Keep the last press made while he cannot act and do it on the first frame he can; only the latest counts. Documented sizes: 8 frames in Tekken 8; 9 or 10 in recent Smash games, where a developer note says the larger one fires things the player no longer wanted.<sup><a href="#s68">[68]</a><a href="#s69">[69]</a></sup> Presses made during a hit pause fire when it ends.<sup><a href="#s70">[70]</a></sup> For us: 8 frames (0.13 s), last press wins, also across the hit pause.</p>
+
+  <h3>4.9 Hit stop, shake, sound</h3>
+  <ul>
+    <li><strong>Hit stop</strong>: Street Fighter-style games hold about 9, 11 and 13 frames for light, medium and heavy, usually the same on block.<sup><a href="#s70">[70]</a></sup> One series publishes its formula: frames = floor(damage × 0.65 + 6) in its latest game, floor(damage ÷ 3 + 3) in an older one, capped at 20 to 30, × 0.67 on a shield; the attacker freezes at contact, the victim on his first flinch frame, and the victim shakes.<sup><a href="#s71">[71]</a></sup> Ours is 2, 3, 4 frames, none on a block. Boxing simulations use little or none of it <span class="unv">unverified</span>, so this is taste: but ours is at the very bottom of the range.</li>
+    <li><strong>Shake by "trauma"</strong>: keep a number from 0 to 1, add to it on a blow, let it fall at about 0.8 a second, and shake by its square or cube times a maximum, using smooth noise with a separate channel for each axis.<sup><a href="#s72">[72]</a></sup> Ours is three sine waves scaled by a number that other systems also write to.</li>
+    <li><strong>Camera kick</strong> along the blow and a short "sleep" on a hit are two of the thirty small things in a well-known talk on feel.<sup><a href="#s73">[73]</a></sup> We have both.</li>
+    <li><strong>Tells in sound</strong>: strong visual or audio tells matter as much as the frame count to whether a move can be reacted to.<sup><a href="#s51">[51]</a></sup> Hearing is quicker than sight (0.16 s against 0.19 s).<sup><a href="#s49">[49]</a></sup> We have no sound for a wind-up.</li>
+  </ul>
+
+  <h3>4.10 Hit reactions and procedural animation</h3>
+  <ul>
+    <li>A ladder of reactions by severity: a twitch, a falter that pushes him back and interrupts what he was doing, a stagger.<sup><a href="#s74">[74]</a></sup> We have this (react, stagger, stumble, down).</li>
+    <li>Reactions chosen by the punch's angle and where on the body it landed, not by the attacker's animation (reported of Uncharted 4 <span class="unv">unverified</span>). Ours are by punch kind and direction.</li>
+    <li>Physics-driven reactions that differ every time (Euphoria).<sup><a href="#s45">[45]</a></sup> Out of reach and not needed: our posed fall is a strength for a game that must be the same every run.</li>
+    <li>A few key poses and curves instead of clips: one indie talk is known for doing a whole character with 13 key frames, responsiveness first, animation layered on top.<sup><a href="#s75">[75]</a></sup> Details of its springs and active ragdoll <span class="unv">unverified</span>. This is our approach already.</li>
+    <li>Motion matching (searching a library of captured movement every frame) is how the big sports and fighting titles get footwork now.<sup><a href="#s57">[57]</a><a href="#s76">[76]</a></sup> It does not fit us (no capture data; megabytes of it); our animation report already rules it out.</li>
+  </ul>
+
+  <h3>4.11 The opponent's head</h3>
+  <ul>
+    <li><strong>Reaction time</strong>: give a computer opponent 0.2 s for a single expected thing and 0.4 s when he must tell things apart, plus variation and lapses.<sup><a href="#s50">[50]</a></sup></li>
+    <li><strong>Structure</strong>: state machines in layers, with a separate one for animation, served a large shooter well.<sup><a href="#s74">[74]</a></sup> Ours is a small state machine with a table per style, which is right for this size.</li>
+    <li><strong>Who may attack</strong>: tokens asked for and given back, counts set by difficulty.<sup><a href="#s74">[74]</a></sup> A fuller version gives each attack a weight against a budget (a heavy attack costs more and is followed by a longer gap), with rings for approach and attack, and scales difficulty only by the budgets.<sup><a href="#s77">[77]</a></sup> A simple circle with one or two attackers is the usual "cinematic" setting.<sup><a href="#s78">[78]</a></sup> We have tokens; the weight idea would also pace a single opponent.</li>
+    <li><strong>Fairness conventions</strong>: attack every 2 to 3 s, not while staggered, not from off screen, bigger tells for stronger attacks.<sup><a href="#s47">[47]</a></sup></li>
+    <li><strong>Styles</strong> as boxing knows them: out-boxer, swarmer, slugger, counter-puncher <span class="unv">unverified</span> (general knowledge). We have brawler, boxer, big lad, coward; no counter-puncher who waits for the player to miss.</li>
+  </ul>
+
+  <h3>4.12 Camera for two fighters</h3>
+  <ul>
+    <li>Keep the camera as distance and angles, not a free point; one rule per degree of freedom in a fixed order of priority; do not let thin things push it; follow where the character goes, not the stick.<sup><a href="#s79">[79]</a></sup></li>
+    <li>Players judge distance across the picture better than distance into it.<sup><a href="#s79">[79]</a></sup> That is the case for showing two fighters side-on.</li>
+    <li>A "sweet spot": a rectangle on screen; the camera turns only when a target leaves it; in combat make the smallest turn that puts each near enemy in it, the player last so he is always in shot; cut instead of blending when views differ by more than 90 degrees.<sup><a href="#s80">[80]</a></sup></li>
+    <li>The side-on camera of 3D fighters (on the line at right angles to the fighters, distance by their separation, turning lazily as they circle) is described here from general knowledge <span class="unv">unverified</span>: no developer source was found.</li>
+  </ul>
+
+  <h3>4.13 Control schemes</h3>
+  <ul>
+    <li><strong>Buttons</strong> pick a punch at once and suit a keyboard. Prizefighter and Round 4's patch show players want them.<sup><a href="#s22">[22]</a><a href="#s13">[13]</a></sup></li>
+    <li><strong>Stick gestures</strong> feel like throwing a punch but are uneven between hands and slower to enter; the series that invented arcs replaced them with flicks.<sup><a href="#s14">[14]</a></sup></li>
+    <li><strong>Body on a stick</strong>: lean, bob and weave on a stick with a modifier (Fight Night), or as the stick's small movements (Victorious Boxers).<sup><a href="#s4">[4]</a><a href="#s17">[17]</a></sup></li>
+    <li><strong>Touch</strong>: taps and swipes for punches by screen half, two buttons for block and dodge (Real Boxing); or everything by swipes with no pretend joystick, in a game where the fight is locked one-on-one (Infinity Blade: its maker said the whole game must be playable with one finger).<sup><a href="#s23">[23]</a><a href="#s81">[81]</a><a href="#s82">[82]</a></sup> In a locked fight the game can own facing, which frees the fingers.</li>
+  </ul>
+
+  <h3>4.14 Real boxing, and what bare knuckles change</h3>
+  <ul>
+    <li><strong>Stance and guard</strong>: feet shoulder-width, rear foot half a step back, lead fist about 15 cm in front of the eyes, rear fist by the chin, chin tucked. Punches: jab, cross, hook, uppercut. Defence: slip, bob and weave, pull back, parry, block, cover up, clinch, shoulder roll.<sup><a href="#s58">[58]</a><a href="#s83">[83]</a></sup> Straights are slipped sideways; hooks are ducked or blocked.<sup><a href="#s48">[48]</a></sup> Our table of what beats what matches this.</li>
+    <li><strong>The old bare-knuckle stance</strong> was more upright, leaning back, arms out to keep distance, a forearm guarding the stomach.<sup><a href="#s66">[66]</a><a href="#s84">[84]</a></sup></li>
+    <li><strong>Why the body</strong>: a full bare punch to the skull hurts the hand, more so over a long fight, so the head was not the usual target (a popular history citing an 18th-century manual).<sup><a href="#s84">[84]</a></sup></li>
+    <li><strong>Old rules</strong>: under the London Prize Ring Rules a round ends when a man goes down; 30 s rest; then 8 s to come to the mark in the middle unaided or lose; no limit on rounds; no hitting a man who is down, butting, gouging, biting, kicking or low blows; going down without being hit is a foul. Throws were legal then.<sup><a href="#s85">[85]</a><a href="#s86">[86]</a></sup> Modern licensed bare-knuckle boxing uses 2-minute rounds, fists only, a count for a knockdown, and start lines three feet apart.<sup><a href="#s86">[86]</a><a href="#s87">[87]</a></sup></li>
+    <li><strong>Traditional fair fights in Britain and Ireland</strong>, as two published accounts of a documentary describe them: each side asks a neutral family for a referee; the referees see that it is fair and separate any wrestling; no hitting below the belt, butting, biting, kicking or holding; no rounds and no gloves; it goes on until a knockout or until one man says he has had enough; the referees can call a draw; most end with a handshake.<sup><a href="#s88">[88]</a><a href="#s89">[89]</a></sup> These are a film-maker's account and a review, not academic sources. The term "fair-play man" was found only in a search snippet <span class="unv">unverified</span>.</li>
+    <li><strong>Injuries</strong>: a ringside study of 141 licensed bare-knuckle bouts found cuts in about a third of fighters (most on the face), fractures in 6% (about half of those of the hand) and diagnosed concussion in 2.8%, read from a reproduction of the abstract.<sup><a href="#s90">[90]</a></sup> So: more cuts than gloved boxing, and by this early data no more broken hands and fewer diagnosed concussions; the comparison figures are claims, not settled.<sup><a href="#s91">[91]</a></sup></li>
+    <li><strong>What this means for mechanics</strong> (not story): our fair fight is already close to the traditional form: no rounds, a man who goes down is given time, it ends when one cannot or will not go on. Open choices are in section 6: whether a head punch costs the hand, whether a fighter may give in, and what the pause after a knockdown is.</li>
+  </ul>
+</section>
+
+<section id="gap">
+  <h2>5. Gap analysis</h2>
+  <p>"Skeleton" says what our procedural skeleton (poses as functions, hands and feet as IK goals, no captured clips) makes easy or hard.</p>
+  <div class="scroll"><table>
+    <tr><th>Building block</th><th>Us</th><th>Detail</th><th>Skeleton</th><th>Task</th></tr>
+    <tr><td>Punch phases with wind-up and recovery</td><td class="have">have</td><td>five moves, wind-up 66% of the way for heavies; no active span</td><td>easy: phases are curves</td><td></td></tr>
+    <tr><td>Telegraphs sized to reaction time</td><td class="part">partly</td><td>15 to 23 f; only the big lad is reactable; no sound tell</td><td>easy: one number a style</td><td>F6</td></tr>
+    <tr><td>Input buffer</td><td class="part">partly</td><td>one queued punch, only after the last has landed</td><td>not involved</td><td>F3</td></tr>
+    <tr><td>Hit detection that agrees with the picture</td><td class="miss">missing</td><td>distance and cone; fist up to about 25 to 40 cm short</td><td>easy: fist position is computable in the core</td><td>F4, F8, F14</td></tr>
+    <tr><td>Strike aimed at the target (height, distance)</td><td class="miss">missing</td><td>fixed hand goals; a tall and a short man are hit at the same height</td><td>easy: hands are IK goals already</td><td>F4</td></tr>
+    <tr><td>Step-in matched to distance</td><td class="part">partly</td><td>fixed push for the player, none for opponents</td><td>medium: needs the feet to step with it</td><td>F8</td></tr>
+    <tr><td>Range bands, best distance for each punch</td><td class="miss">missing</td><td>one outer limit a punch</td><td>not involved</td><td>F9</td></tr>
+    <tr><td>Clean, glancing; weak points</td><td class="miss">missing</td><td>head or body only</td><td>easy once the fist is aimed</td><td>F9</td></tr>
+    <tr><td>Guard that wears and breaks</td><td class="have">have</td><td>1.0, breaks for 1.5 s</td><td>easy</td><td></td></tr>
+    <tr><td>Timed guard (parry)</td><td class="miss">missing</td><td></td><td>easy: a pose and a window</td><td>F16</td></tr>
+    <tr><td>Slip, duck by punch type</td><td class="have">have</td><td>by table; window 19 of 26 frames is generous</td><td>easy; geometry later</td><td>F14</td></tr>
+    <tr><td>Counters and openings</td><td class="have">have</td><td>× 1.45; openings 0.22 to 0.42 s are short</td><td>not involved</td><td>F6</td></tr>
+    <tr><td>Stamina with tired state shown on the body</td><td class="have">have</td><td>hands drop, heaving, slower and softer</td><td>easy</td><td></td></tr>
+    <tr><td>Wear over a long fight</td><td class="miss">missing</td><td>full wind back in 12 s</td><td>not involved</td><td>F13</td></tr>
+    <tr><td>Hurt without a health bar</td><td class="have">have</td><td>daze, shown as sway and sagging hands</td><td>easy</td><td></td></tr>
+    <tr><td>Being dazed weakens his own punches</td><td class="miss">missing</td><td>only tiredness does</td><td>not involved</td><td>F13</td></tr>
+    <tr><td>Reaction ladder: flinch, stagger, stumble, down</td><td class="have">have</td><td>by kind and direction; head turns too far (AN18)</td><td>easy; limits are AN18</td><td></td></tr>
+    <tr><td>Knockdown and get-up</td><td class="have">have</td><td>posed falls, a count; feet cross, ground penetration (animation tasks)</td><td>medium</td><td>F17</td></tr>
+    <tr><td>Boxing footwork: step-drag, planted feet, pivot</td><td class="miss">missing</td><td>walk gait in a stance</td><td>medium: needs a plant point and leg IK to it; the animation plan has this for the gait</td><td>F11</td></tr>
+    <tr><td>Foot slide measured in fights</td><td class="miss">missing</td><td>combat movements report penetration only</td><td>harness only</td><td>F1</td></tr>
+    <tr><td>Fair opponent reactions</td><td class="part">partly</td><td>dice at a think tick, down to 1 frame</td><td>not involved</td><td>F5</td></tr>
+    <tr><td>Opponent reads the player</td><td class="have">have</td><td>guard seen, slip seen, openings</td><td>not involved</td><td></td></tr>
+    <tr><td>Turn-taking among several</td><td class="have">have</td><td>1 or 2 tokens, a circle</td><td>not involved</td><td></td></tr>
+    <tr><td>Nobody attacks from off screen</td><td class="miss">missing</td><td>not checked</td><td>not involved</td><td>F5</td></tr>
+    <tr><td>Cutting off the ring; an edge that holds both</td><td class="miss">missing</td><td>opponent clamped, player free</td><td>not involved</td><td>F12</td></tr>
+    <tr><td>Two-man camera</td><td class="have">have</td><td>over the shoulder, avoids onlookers and walls</td><td>not involved</td><td></td></tr>
+    <tr><td>Camera that shows the distance</td><td class="part">partly</td><td>43 degrees off the line</td><td>not involved</td><td>F10</td></tr>
+    <tr><td>Hit pause</td><td class="part">partly</td><td>2 to 4 f; none on block</td><td>the pose holds for free</td><td>F7</td></tr>
+    <tr><td>Shake, kick, rumble</td><td class="have">have</td><td>shake is shared with other systems and unshaped</td><td>not involved</td><td>F7</td></tr>
+    <tr><td>Sound: tells, misses, feet, crowd</td><td class="part">partly</td><td>impacts only</td><td>not involved</td><td>F6</td></tr>
+    <tr><td>One code path for an exchange; tuning in a table</td><td class="part">partly</td><td><code>resolve</code> is shared and pure; its effects are two copies in <code>impl Sim</code>; 275 literals in <code>pose</code></td><td>not involved</td><td>F2</td></tr>
+    <tr><td>Gamepad</td><td class="have">have</td><td>right stick only swings the camera in a fight</td><td>not involved</td><td>F15</td></tr>
+    <tr><td>Touch</td><td class="miss">missing</td><td>no touch controls in the game at all</td><td>not involved</td><td>F18</td></tr>
+  </table></div>
+  <p><strong>What the skeleton makes easy.</strong> Anything that is a function of state: aiming a hand, holding a pose, scaling a wind-up, showing tiredness, a fall that is the same every run, and computing where a fist is without drawing it. Big games need warping systems to bend captured clips to a target; we only change a goal.</p>
+  <p><strong>What it makes hard.</strong> Anything that captured movement gives for free: the small weight shifts of real footwork, the chain from the foot through the hip into a punch, variety. We must write those as rules and judge them by playing; the risk is the "Mr Soft" kind of regression, which is why every feel task has a baseline, a narrow scope and a switch.</p>
+</section>
+
+<section id="choices">
+  <h2>6. Recommendations where there is a real choice</h2>
+
+  <div class="card"><h3>Button punches or stick gestures</h3>
+    <p><strong>Recommend: keep buttons.</strong> The game must work on a keyboard, where gestures cannot exist; the inventor of stick punching moved from arcs to flicks for ergonomic reasons and patched buttons back in when asked.<sup><a href="#s14">[14]</a><a href="#s13">[13]</a></sup> What the stick is good for is the <em>body</em>: on a pad, try the right stick as lean and slip while squared up (it only swings the camera now).</p>
+    <p>What it would feel like: the hands stay instant; on a pad the player sways with the right thumb and punches with the triggers, closer to how boxing feels than a slip button.</p></div>
+
+  <div class="card"><h3>Bars or reading the body</h3>
+    <p><strong>Recommend: keep going the way we are.</strong> One wind bar each today. Once tells and the tired and dazed poses are strong enough, try hiding the other man's bar in fair fights (a switch), keeping the player's own. Round 3 and Victorious Boxers show it works when the body really does tell.<sup><a href="#s7">[7]</a><a href="#s17">[17]</a></sup></p>
+    <p>What it would feel like: the player watches the man, not the corner of the screen.</p></div>
+
+  <div class="card"><h3>Rounds or to a finish</h3>
+    <p><strong>Recommend: to a finish, with the knockdown as the break</strong>, which is what we have and what both the old prize-ring rules and the traditional fair fight do.<sup><a href="#s85">[85]</a><a href="#s88">[88]</a></sup> Timed rounds with a stool belong to licensed boxing and would add screens between the action. The open part is what the break is: a count of ten (now), or half a minute's breather and a walk back to the middle. That touches how the fair fight is presented, so it is a question for the author.</p>
+    <p>What it would feel like: one unbroken fight that breathes when a man goes down.</p></div>
+
+  <div class="card"><h3>Camera: over the shoulder or ring-side</h3>
+    <p><strong>Recommend: ring-side in fair fights, over the shoulder in the street</strong>, behind a switch. In the ring there is room, the crowd is a backdrop and the distance is the game; in the street the player needs to see who else is coming.</p>
+    <p>What it would feel like: in the ring, like watching two men from the front row, the gap between them plain; left and right on the stick still circle him.</p></div>
+
+  <div class="card"><h3>Hit pause: short or long</h3>
+    <p><strong>Recommend: try 3, 5 and 7 frames</strong> (jab, heavy, knockdown) and 1 or 2 on a block, against the present 2, 3, 4, with a switch, and let the author choose by playing. Sources support longer;<sup><a href="#s70">[70]</a><a href="#s71">[71]</a></sup> a boxing game should stay nearer the short end than a fighting game.</p>
+    <p>What it would feel like: a heavy punch lands like a door shutting. Too long and the fight stutters.</p></div>
+
+  <div class="card"><h3>Slower, readable heavy punches or fast ones</h3>
+    <p><strong>Recommend: make opponents' heavy punches 20 to 26 frames by style</strong> (the boxer the quickest, the big lad the slowest), leave jabs fast, leave the player's own punches alone, and lengthen the opening after a slipped heavy punch to about 0.6 s. Then defending is watching, not guessing.</p>
+    <p>What it would feel like: the fight slows a little and becomes a conversation: see it, slip it, answer.</p></div>
+
+  <div class="card"><h3>Hit detection: keep the simple test or trace the fist</h3>
+    <p><strong>Recommend: both, in order.</strong> First make the picture agree with the simple test (aim the fist, step to the distance). Only then try the traced fist, and keep it only if it agrees with the old rules nearly always and makes misses look like misses. Undisputed's reception shows the cost of the hit and the picture disagreeing.<sup><a href="#s25">[25]</a><a href="#s28">[28]</a></sup></p></div>
+
+  <div class="card"><h3>Does a head punch cost the hand?</h3>
+    <p><strong>No recommendation: the author's call.</strong> It is the one mechanic that would make this bare-knuckle rather than boxing without gloves drawn: head shots hurt him more but wear the puncher's hand, so body work matters. Sources agree on the tradition, less on the medicine.<sup><a href="#s84">[84]</a><a href="#s90">[90]</a></sup> It adds a thing to track and to show.</p></div>
+</section>
+
+<section id="sources">
+  <h2>7. Sources</h2>
+  <p>All opened during this research unless noted. Claims in the text marked <span class="unv">unverified</span> have no opened source.</p>
+  <ol class="src">
+    <li id="s1"><a href="https://en.wikipedia.org/wiki/Knockout_Kings">Wikipedia: Knockout Kings</a> (series list, first game's rules)</li>
+    <li id="s2"><a href="https://en.wikipedia.org/wiki/Knockout_Kings_2001">Wikipedia: Knockout Kings 2001</a> (punch set, styles, reviews)</li>
+    <li id="s3"><a href="https://en.wikipedia.org/wiki/Fight_Night_2004">Wikipedia: Fight Night 2004</a> (Total Punch Control overview)</li>
+    <li id="s4"><a href="https://www.video-games-museum.com/en/faqs/GameCube/30405-Fight-Night-Round-2.pdf">Fight Night Round 2 player guide (PDF)</a> (exact stick motions, lean, block and parry, attributes; a fan guide)</li>
+    <li id="s5"><a href="https://en.wikipedia.org/wiki/Fight_Night_Round_2">Wikipedia: Fight Night Round 2</a> (haymaker, parry, clinch, KO moment)</li>
+    <li id="s6"><a href="https://www.supercheats.com/xbox/walkthroughs/fightnightround3-walkthrough02.txt">Fight Night Round 3 fan guide</a> (timed openings; eyeballed)</li>
+    <li id="s7"><a href="https://www.psillustrated.com/gamevortex/interview.php/2">Interview with Kudo Tsunoda on Round 3</a> (no HUD, impact punches)</li>
+    <li id="s8"><a href="https://gamedeveloper.com/business/tour-of-chicago---pt-3-ea-chicago">Game Developer: Tour of Chicago, EA Chicago</a> (prototyping, 40% pre-production)</li>
+    <li id="s9"><a href="https://africa.espn.com/espn/thelife/videogames/news/story?id=3968745">ESPN: Round 4 producer on the physics engine</a></li>
+    <li id="s10"><a href="https://www.engadget.com/2009/04/13/video-physics-at-work-in-fight-night-round-4/">Engadget: physics at work in Round 4</a> (invisible wall removed)</li>
+    <li id="s11"><a href="https://kotaku.com/fight-night-round-4-preview-no-more-rocky-5248964">Kotaku: Round 4 preview</a> (reach, inside fighting)</li>
+    <li id="s12"><a href="https://www.videogamer.com/previews/fight-night-round-4-hands-on-preview">VideoGamer: Round 4 hands-on</a> (glancing blows)</li>
+    <li id="s13"><a href="https://en.wikipedia.org/wiki/Fight_Night_Round_4">Wikipedia: Fight Night Round 4</a> (features; button punching patched in)</li>
+    <li id="s14"><a href="https://blog.playstation.com/?p=42715">PlayStation Blog: Champion's producer on the new punch controls</a></li>
+    <li id="s15"><a href="https://eaassets-a.akamaihd.net/eahelp/manuals/fight-night-champion-manuals_Microsoft%20XBOX360.pdf">Fight Night Champion manual (PDF)</a></li>
+    <li id="s16"><a href="https://www.gameinformer.com/b/news/archive/2011/01/12/fnc-stamina.aspx">Game Informer: Champion's stamina</a> (four meters); also <a href="https://www.engadget.com/2011-01-12-fight-night-champion-producer-details-stamina-endurance-upgrade.html">Engadget</a></li>
+    <li id="s17"><a href="https://en.wikipedia.org/wiki/Victorious_Boxers:_Ippo%27s_Road_to_Glory">Wikipedia: Victorious Boxers</a></li>
+    <li id="s18"><a href="https://en.wikipedia.org/wiki/Punch-Out!!_(NES)">Wikipedia: Punch-Out!! (NES)</a></li>
+    <li id="s19"><a href="https://kotaku.com/punch-out-devs-talk-graphics-difficulty-nixed-princes-5320198">Kotaku: Punch-Out!! (Wii) developers</a></li>
+    <li id="s20"><a href="https://tasvideos.org/GameResources/NES/MikeTysonsPunchout">TASVideos: NES Punch-Out!! game resources</a> (frame-level notes)</li>
+    <li id="s21"><a href="https://en.wikipedia.org/wiki/Ready_2_Rumble_Boxing">Wikipedia: Ready 2 Rumble Boxing</a></li>
+    <li id="s22"><a href="https://en.wikipedia.org/wiki/Don_King_Presents:_Prizefighter">Wikipedia: Prizefighter</a></li>
+    <li id="s23"><a href="https://digitallydownloaded.net/?p=50069">Digitally Downloaded: Real Boxing review</a> (touch mapping)</li>
+    <li id="s24"><a href="https://store.steampowered.com/app/1451190/">Steam: Undisputed store page</a> (feature claims)</li>
+    <li id="s25"><a href="https://en.wikipedia.org/wiki/Undisputed_(video_game)">Wikipedia: Undisputed</a> (engine, criticism)</li>
+    <li id="s26"><a href="https://playundisputed.com/news/update-notes-05july2023">Undisputed update notes, July 2023</a></li>
+    <li id="s27"><a href="https://playundisputed.com/news/update-notes-16feb2023">Undisputed update notes, February 2023</a></li>
+    <li id="s28"><a href="https://opencritic.com/news/9983/undisputed-devs-respond-to-the-games-hit-registration-issues">OpenCritic: Undisputed developers on hit registration</a></li>
+    <li id="s29"><a href="https://steamcommunity.com/app/494150/discussions/0/3272436852832413572">The Thrill of the Fight: the developer on damage and thresholds</a></li>
+    <li id="s30"><a href="https://steamcommunity.com/app/494150/discussions/0/1326718197225193613">The Thrill of the Fight: the developer on the force model</a></li>
+    <li id="s31"><a href="https://roadtovr.com/creed-rise-glory-review-arcade-boxer-packs-real-punch/">Road to VR: Creed: Rise to Glory review</a></li>
+    <li id="s32"><a href="https://survios.zendesk.com/hc/en-us/articles/360019220673-Can-you-add-an-option-to-remove-Stamina">Survios support: why Creed has stamina</a></li>
+    <li id="s33"><a href="https://rulespal.com/title-bout/rulebook">Title Bout rulebook</a> (ratings)</li>
+    <li id="s34"><a href="https://wavu.wiki/t/Jab">Wavu Wiki: Tekken's jab</a> (frame data)</li>
+    <li id="s35"><a href="https://wavu.wiki/t/Sidestep">Wavu Wiki: sidestep</a>; <a href="https://wavu.wiki/t/Movement">movement</a></li>
+    <li id="s36"><a href="https://virtua-fighter.com/revo/en/guide/">Virtua Fighter 5 R.E.V.O. official guide</a></li>
+    <li id="s37"><a href="https://episodiccontentmag.com/2016/03/11/batmanaa_chapter3/">Making of Batman: Arkham Asylum, chapter 3</a></li>
+    <li id="s38"><a href="https://www.gamedeveloper.com/business/rocksteady-s-sefton-hill-unmasks-i-batman-arkham-asylum-i-">Game Developer: Sefton Hill interview</a></li>
+    <li id="s39"><a href="https://blog.playstation.com/2021/11/18/how-sifus-kung-fu-combat-works/">PlayStation Blog: how Sifu's combat works</a></li>
+    <li id="s40"><a href="https://www.ludo.guide/guide/yakuza-0/basic-combat">Yakuza 0 combat guide</a>; <a href="https://en.wikipedia.org/wiki/Yakuza_(franchise)">Wikipedia: Yakuza</a></li>
+    <li id="s41"><a href="https://en.wikipedia.org/wiki/Def_Jam:_Fight_for_NY">Wikipedia: Def Jam: Fight for NY</a></li>
+    <li id="s42"><a href="https://www.siliconera.com/sleeping-dogs-fighting-system-inspired-by-tony-jaa-action-flick-the-protector/">Siliconera: Sleeping Dogs designers</a>; <a href="https://en.wikipedia.org/wiki/Sleeping_Dogs_(video_game)">Wikipedia</a></li>
+    <li id="s43"><a href="https://en.wikipedia.org/wiki/Bully_(video_game)">Wikipedia: Bully</a>; <a href="https://cdn.akamai.steamstatic.com/steam/apps/12200/manuals/manual_english.pdf">manual (PDF)</a></li>
+    <li id="s44"><a href="https://www.rdr2.org/guides/hand-to-hand-combat-guide/">Red Dead Redemption 2 hand-to-hand guide</a></li>
+    <li id="s45"><a href="https://en.wikipedia.org/wiki/Euphoria_(software)">Wikipedia: Euphoria</a></li>
+    <li id="s46"><a href="https://www.gamedeveloper.com/design/how-naughty-dog-defined-melee-attacks-and-behaviors-in-i-the-last-of-us-part-ii-i-">Game Developer: melee attacks as data in The Last of Us Part II</a></li>
+    <li id="s47"><a href="https://www.gamedeveloper.com/design/enemy-design-and-enemy-ai-for-melee-combat-systems">Game Developer: enemy design and AI for melee combat</a></li>
+    <li id="s48"><a href="https://knowledge.lancashire.ac.uk/3757/1/piorkowski-et-al-2011-punch-kinematics.pdf">Piorkowski, Lees and Barton (2011): punch kinematics (PDF)</a> (speeds, times, tempo)</li>
+    <li id="s49"><a href="https://en.wikipedia.org/wiki/Mental_chronometry">Wikipedia: mental chronometry</a> (reaction times)</li>
+    <li id="s50"><a href="http://www.gameaipro.com/GameAIPro2/GameAIPro2_Chapter05_Agent_Reaction_Time_How_Fast_Should_An_AI_React.pdf">Game AI Pro 2, ch. 5: Agent Reaction Time (PDF)</a></li>
+    <li id="s51"><a href="https://ki.infil.net/reaction.html">Reaction times in a fighting game</a>; also <a href="https://critpoints.net/2015/03/20/frame-windows-and-how-to-input/">frame windows</a></li>
+    <li id="s52"><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7739747">Dinu and Louis (2020): elite and junior boxers' punches</a></li>
+    <li id="s53"><a href="http://www.myboxingcoach.com/fight-tactics-range2">Coaching article: range</a></li>
+    <li id="s54"><a href="https://forums.unrealengine.com/t/a-trace-based-approach-to-melee-hit-detection-suggestions/25727">Unreal forum: trace-based melee hit detection</a></li>
+    <li id="s55"><a href="https://www.ssbwiki.com/Hitbox">SmashWiki: hitbox</a> (bone-attached spheres, sweep between frames)</li>
+    <li id="s56"><a href="https://dev.epicgames.com/documentation/unreal-engine/motion-warping-in-unreal-engine">Unreal Engine documentation: motion warping</a></li>
+    <li id="s57"><a href="https://www.gamedeveloper.com/programming/most-inspiring-game-animation-tech-talks-of-2016">Game Developer: animation talks of 2016</a> (motion matching, distance matching, stride warping, foot locking)</li>
+    <li id="s58"><a href="https://en.wikipedia.org/wiki/Boxing">Wikipedia: boxing</a> (stance, punches, defence, rules)</li>
+    <li id="s59"><a href="https://expertboxing.com/basic-boxing-footwork-drills">Coaching article: footwork drills</a></li>
+    <li id="s60"><a href="https://expertboxing.com/how-to-cut-off-the-ring">Coaching article: cutting off the ring</a></li>
+    <li id="s61"><a href="https://history.siggraph.org/wp-content/uploads/2022/06/2021-Talks-Heuvel_The-Right-Foot-in-the-Wrong-Place.pdf">SIGGRAPH 2021 talk: locomotion in Half-Life: Alyx (PDF)</a></li>
+    <li id="s62"><a href="https://en.wikipedia.org/wiki/Liver_shot">Wikipedia: liver shot</a></li>
+    <li id="s63"><a href="https://ojs.ub.uni-konstanz.de/cpa/article/view/4491/4179">Mack et al.: amateur boxers' punch force</a>; also <a href="https://www.mdpi.com/2076-3417/14/7/2830">Mosler et al. (2024)</a></li>
+    <li id="s64"><a href="https://darksouls3.wiki.fextralife.com/Poise">Fextralife: Dark Souls 3 poise</a></li>
+    <li id="s65"><a href="https://sekiroshadowsdietwice.wiki.fextralife.com/Posture">Fextralife: Sekiro posture</a></li>
+    <li id="s66"><a href="https://en.wikipedia.org/wiki/Boxing">Wikipedia: boxing</a> (counts, knockdown rules, the old stance)</li>
+    <li id="s67"><a href="https://www.espn.com/blog/statsinfo/post/_/id/108730/mares-santa-cruz-top-stats-to-know">ESPN: punch statistics</a>; <a href="https://www.ringmagazine.com/news/by-the-numbers-compu-box-breakdown-for-usyk-dubois-pacquiao-barrios-and-rodriguez-cafu-5zWJ7BZfbiBws0nQQctceD">The Ring: by the numbers</a></li>
+    <li id="s68"><a href="https://hotspawn.com/fgc/guide/tekken-8-taking-advantage-of-the-input-buffer">Tekken 8's input buffer</a></li>
+    <li id="s69"><a href="https://www.ssbwiki.com/Buffer">SmashWiki: buffer</a></li>
+    <li id="s70"><a href="https://sonichurricane.com/?p=1043">Impact freeze in Street Fighter games</a></li>
+    <li id="s71"><a href="https://www.ssbwiki.com/Hitlag">SmashWiki: hitlag</a> (formulas)</li>
+    <li id="s72"><a href="https://kidscancode.org/godot_recipes/3.x/2d/screen_shake/">Screen shake by trauma: a recipe</a></li>
+    <li id="s73"><a href="https://www.gamedeveloper.com/design/vlambeer-co-founder-shares-advice-on-building-better-action-games">Game Developer: advice on action-game feel</a></li>
+    <li id="s74"><a href="https://www.gamedeveloper.com/design/cyber-demons-the-ai-of-doom-2016-">Game Developer: the AI of Doom (2016)</a></li>
+    <li id="s75"><a href="https://gdcvault.com/play/1020049/Animation-Bootcamp-An-Indie-Approach">GDC Vault: An Indie Approach to Procedural Animation</a> (abstract); <a href="https://discussions.unity.com/t/an-indie-approach-to-procedural-animation-gdc-video-talk/538228">forum notes</a></li>
+    <li id="s76"><a href="https://gdcvault.com/play/1025228/">GDC Vault: motion in a mixed-martial-arts game</a> (abstract); <a href="https://docs.o3de.org/blog/posts/blog-motionmatching/">O3DE: motion matching</a></li>
+    <li id="s77"><a href="http://www.gameaipro.com/GameAIPro/GameAIPro_Chapter28_Beyond_the_Kung-Fu_Circle_A_Flexible_System_for_Managing_NPC_Attacks.pdf">Game AI Pro, ch. 28: Beyond the Kung-Fu Circle (PDF)</a></li>
+    <li id="s78"><a href="https://code.tutsplus.com/battle-circle-ai-let-your-player-feel-like-theyre-fighting-lots-of-enemies--gamedev-13535t">Battle circle AI tutorial</a></li>
+    <li id="s79"><a href="https://habr.com/en/post/272401">Write-up of "50 Game Camera Mistakes"</a> (items 1 to 25); <a href="https://matellion.blogspot.com/2016/08/50-common-game-camera-mistakes-and-how.html">another</a></li>
+    <li id="s80"><a href="http://www.gameaipro.com/GameAIPro/GameAIPro_Chapter47_Tips_and_Tricks_for_a_Robust_Third-Person_Camera_System.pdf">Game AI Pro, ch. 47: a robust third-person camera (PDF)</a></li>
+    <li id="s81"><a href="https://en.wikipedia.org/wiki/Infinity_Blade">Wikipedia: Infinity Blade</a></li>
+    <li id="s82"><a href="https://loopinsight.com/2011/03/03/infinity-blade-creator-talks-ios-game-development/">Infinity Blade's maker on touch design</a></li>
+    <li id="s83"><a href="https://en.wikipedia.org/wiki/Boxing_styles_and_technique">Wikipedia: boxing styles and technique</a></li>
+    <li id="s84"><a href="https://www.todayifoundout.com/index.php/2016/12/old-timey-boxers-seem-pose-photos-way/">Popular history: the old boxing stance</a></li>
+    <li id="s85"><a href="https://en.wikipedia.org/wiki/London_Prize_Ring_Rules">Wikipedia: London Prize Ring Rules</a></li>
+    <li id="s86"><a href="https://en.wikipedia.org/wiki/Bare-knuckle_boxing">Wikipedia: bare-knuckle boxing</a></li>
+    <li id="s87"><a href="https://www.abcboxing.com/wp-content/uploads/2024/07/bkf-unified-rules-rev-jul-2024.pdf">Unified rules of bare-knuckle fighting, 2024 (PDF)</a></li>
+    <li id="s88"><a href="https://www.thejournal.ie/?p=194679&amp;utm_source=shortlink">A documentary director's column on fair fights (2011)</a></li>
+    <li id="s89"><a href="https://filmthreat.com/uncategorized/knuckle/">Review of the same documentary</a></li>
+    <li id="s90"><a href="https://combatsportslaw.com/2021/08/16/study-updated-bare-knuckle-boxing-injury-data/">Reproduction of the abstract of a ringside injury study (2021)</a></li>
+    <li id="s91"><a href="https://combatsportslaw.com/2020/11/24/data-reveals-bare-knuckle-boxing-has-lower-concussion-rate-than-gloved-fights/">Conference data comparing bare-knuckle and gloved injuries (2020)</a></li>
+  </ol>
+  <p class="note"><strong>Sought and not found or not opened:</strong> developer talks on Fight Night's animation and AI, Undisputed's movement technology, and Sifu's combat (video-only, paywalled or refusing the fetch); frame data for Virtua Fighter; published distances or windows for any brawler's target snapping or counters; ring movement speeds; a neutral academic description of traditional fair-fight customs. Where the report leans on general knowledge for these it says so.</p>
+</section>
+
+</div>
+</body>
+</html>
