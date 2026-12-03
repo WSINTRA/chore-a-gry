@@ -25,7 +25,7 @@ LAYERS = [
     ("3 simulation", {"sim", "animals", "bus", "crowd", "driven", "fight", "boxing", "gang", "prejudice",
                       "stealth", "strays", "garden", "busker", "radio", "jobs", "ragdoll", "gesture", "fx", "record",
                       # added 2026-11-28 (modules since M19): features and their data
-                      "clocks", "signals", "scramblers", "ride", "dev", "act", "daytime", "varder",
+                      "clocks", "signals", "scramblers", "ride", "ride_on", "dev", "act", "daytime", "varder",
                       # placed 2026-11-28 (M29: they had been skipped without a word)
                       "eggs", "farmyard",
                       # placed 2026-12-02 (M26a: the run stopped on them): features

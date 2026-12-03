@@ -1042,6 +1042,186 @@ parallel with the other ∥ tasks of its batch (separate files).
     | `crowd` | 1 field, 5 methods | 48 uses in `crowd.rs` | medium: `site.rs` and `garden.rs` read who stays where |
     | `record` | 1 field | 7 files write what he did | medium: a cue or an event, read by the Gazette |
     | `prej`, `gang`, `stealth`, `strays`, `boxing`, `jobs` | 14, 20, 24, 40, 46, 42 methods | 152 to 456 uses each | large: each is a part with methods of its own type (as `Scram`) once the step can hand it the world |
+- [ ] **M34 `Sim` is handed its systems.** Begun 2026-12-02: step 4 of the route away from the
+  `Sim` god object. **Slices (a) and (b) done: the knot is 13 modules, from 26; (c), the
+  core's interface, is not begun** ("As built" and "What is left", at the end). The design
+  first, as measured on `f65fcc6d` before any code.
+  - **What holds the knot, asked of the graph** (`modgraph.py`'s edges with the items that
+    make them, and the cycle again with an edge taken out). 26 modules, 30 mutual pairs. Three
+    kinds of edge hold it, and only the first two are about the step:
+    1. *the step's lists*: `feature` → nine features (`STEPS`, `PROMPTS`), `sim` → `feature`
+       (it reads them). Taking these alone leaves 26: every module that implements `Feature`
+       still reaches the renderer through it (`Feature::pose(&mut Render)`), and the renderer
+       reads everything.
+    2. *calls by name in the middle of the step*: `sim` → `ride` (nine items at five places),
+       `sim` → `scramblers` (`rider_off`), `sim` → `driven` (the type on `Car`, three cues).
+       With 1, `feature` ↛ `render` and `sim` ↛ `ride`, `scramblers`: **18** (out: `beasts`,
+       `busker`, `clocks`, `eggs`, `render`, `ride`, `scramblers`, `site`).
+    3. *small things by name*: `sim` → `driven`, `fx` (three constants), `bus` (five functions
+       of the traffic), `signals` (two tests, in a test file the tool reads as code), `jobs` →
+       `plant` (one function). With these too: **14**.
+    The 14 left are `sim`, `feature` and the twelve whose state is a typed field of `Sim` with
+    `impl Sim` methods (`animals`, `crowd`, `fight`, `gang`, `garden` by `crowd`, `gesture`,
+    `jobs`, `prejudice`, `record`, `stealth`, `strays`, `bus` until it is cut): M33's "large"
+    row. They leave one at a time as each becomes a system with its own state; not this task.
+  - **The system list.** `sim::Systems` (`sim/systems.rs`): plain data the shell builds and
+    the simulation is made with (`Sim::with(seed, &'static Systems)`; the tests' `Sim::new`
+    is the whole game's list, in test code only). Function pointers, as now, so the step
+    costs what it did and allocates nothing:
+    - `steps: &[&[(Phase, Step)]]`: today's `feature::STEPS`, the same lists in the same
+      order, each still in its own file; `Phase` and its fifteen values unchanged. The list
+      of lists is the shell's (`app/systems.rs`), with the simulation's own (`sim::STEPS`)
+      first as now.
+    - `prompts: &[&[Prompt]]`: today's `feature::PROMPTS`, the same.
+    - `hears: &[Hear]`, `Hear = fn(&mut Sim, &Event)`: who is told, at once and in this
+      order, what the step cannot settle itself (`Sim::tell(Event)`).
+    Trait objects with their own state were weighed and not taken: an event is raised from
+    methods that run outside the step too (a cue, a harness command, a test calling
+    `bail_out`), so the listeners must be reachable from `&mut Sim` at any time; systems
+    with state would have to live in the simulation, which is `Parts` under another name.
+    `Parts` therefore shrinks by state becoming data on entities, and stays for what is
+    left (below).
+  - **The events and data, with the call each replaces** (`sim::Event`, three):
+
+    | old call by name | where | it becomes |
+    |---|---|---|
+    | `ride::offered(s, i)` ×3 | `step_prompts`, `try_enter`, (`ride::meet`) | the simulation's own question of a car, `Car::gives_rides()`: a trap with its own driver on it |
+    | `ride::prompt` | `step_prompts` | the simulation's own words, by the driver's look, as "Get on the trap" is |
+    | `ride::ask` | `try_enter` | the simulation's own: boarding `How::Beside` is its `Board`; no one stops with the police about |
+    | `ride::up(s, i)` | `update_board`, the end of `How::Beside` | `Event::SatBeside(i)` |
+    | `ride::use_key` | `update_player`, F while `Mount::Riding` | `Event::GuestUse` |
+    | `ride::riding(s)` | `Sim::mount` | data on the car, `Car::guest: Option<Guest>` (as `Car::driven`): he is up beside its driver |
+    | `ride::halt(s, i)` | the traffic's driver (`car_ai`) | the car's own: `guest` asked down, or he is climbing up or down it (`Board`) |
+    | `ride::snapshot` | `animals_snapshot` | the shell adds the ride's fields after the animals' (`App::snapshot`), in the same place in the line |
+    | `scramblers::rider_off(s, i, thrown, by)` ×2 | `hurt_car`, `bail_out` | `Event::RiderOff { car, thrown, by_player }` |
+    | `driven::start`, `end`, `face` | `sim/cue.rs`, `DriverCue` | the cue handed on to whoever the shell listed to answer it, with its reply (`Systems::driver`, a fourth entry of the list: an event has no reply); `Driven` the type is beside `Car` |
+    | `feature::STEPS`, `PROMPTS` | `Sim::step`, `step_prompts` | `self.systems.steps`, `.prompts` |
+    | `Feature::pose(&mut Render)` | `eggs.rs`, `site.rs` | `pose(&mut dyn Any)`, as `StoryView::any`: `feature.rs` names no renderer |
+
+    The 10 `RIDE`/`MOTO`/`SCRAMBLERS HOOK` comments: the five `RIDE` and three `SCRAMBLERS`
+    go with the calls above; the two `MOTO` (`try_enter`, `exit_car` at a bike) are the
+    simulation's own vehicle (`sim/moto`), a kind of `How`, and keep their words without
+    the tag.
+  - **The core's interface** (end state 2), designed here, built field by field after the
+    cut. Outside files touching each (`cohesion.py`): `player` 60, `cars` 41, `world` 37,
+    `cam` 37, `humans` 29. Features get the same handle as the story, `sim::Cued`, which
+    stops being "all of `Sim`, read-only": its reads become methods, by question:
+    - *who is where*: `him() -> Him` (place, heading, pace, alive, armed: a copy, not
+      `&Player`), `person(id)`, `people_near(x, z, r)`, `car(id)`, `cars_near(x, z, r)`;
+    - *what he is on*: `mount()` (M25), with `seated()`, `drives()`, `steers()`;
+    - *nearest, in sight*: `in_sight` (17 uses in the story alone), `nearest_car`,
+      `nearest_person`, the camera's place and aim (`view()`);
+    - *the ground and the town*: `footing::at` and `roads::` already (the map is below the
+      simulation and is no part of the knot): `world` is asked for collision only
+      (`blocked`, `collide`, `los`), three questions.
+    - *changes*: `Cue`, and for what a feature does every step to its own people and
+      vehicles (the lads, the gang's motors, the guards) a handle on the entity it brought
+      out, by id, in its terms (`walk to`, `face`, `say`, `drive to`), as `CastCue` and
+      `CarCue` are for the story's.
+    Order: a field with few outside files first to prove it (`fx`: 104 pushes from 16 files
+    become one verb, `show`), then `humans`, `cars`, `player`; `cam` and `world` last.
+  - **`Parts` and `Asked`.** `Rides`' ride under way becomes `Car::guest`; what is left in
+    `Parts` is what the harness is told of the last ride, `Scram`, and the last mount.
+    `Asked::goal` is not about the police: it goes to the crowd it is for (`Crowd::goal`).
+  - **Order of work**, a commit each, everything green after each: (a) the step handed its
+    systems; the plain moves M33 listed (the traps' five pop counters into `Pops`, `bus.rs`'s
+    three methods); (b1) `ride`; (b2) `scramblers`, and `pose`; (b3) the small edges by name
+    (`fx`, `bus`, `signals`' tests, `plant`, `driven`); (c) the interface, `fx` first.
+  - **As built**, measured after each commit (`run_all.sh`; the full tests on the Studio
+    after each: map 159, core 432 passed every time, as at the start, no golden file in any
+    diff):
+
+    | after | `Sim` fields | `Sim` methods (files) | outside writes (files) | the knot | mutual pairs |
+    |---|---|---|---|---|---|
+    | the start (`f65fcc6d`) | 58 | 337 (25) | 730 (74) | 26 | 30 |
+    | (a) the step handed its systems | 59 | 337 (25) | 730 (74) | 26 | 24 |
+    | the traps' pop counters, `force_trap` | 54 | 337 (25) | 730 | 26 | 24 |
+    | (b1) `ride` and (b2) `scramblers`, `pose` | 54 | 339 (26) | 729 (75) | **18** | 22 |
+    | (b3) `fx`, `plant`, `bus`, the test files, `Crowd::goal` | 54 | 339 (26) | 717 (73) | **14** | 19 |
+    | (b3) `driven` | 54 | 339 (26) | 717 (73) | **13** | 18 |
+
+    Score 6.9 → 7.2 at the last commit (dependencies and encapsulation; 7.1 before the docs that named `bus.rs` were mended). Fields: `systems` in; `force_trap`,
+    `trap_seen`, `trap_max`, `trap_cam`, `trap_pops` out (`Pops::traps`; `force_trap` a
+    parameter). Methods +2: `Sim::tell`, `Sim::halts_for_guest`.
+    - **Who left the knot and why** (`knot.txt`, 13 lines out): `scramblers` and `ride`
+      (nothing in the simulation names them: events and `Car::guest`); `render`, `beasts`,
+      `eggs`, `site`, `clocks`, `busker` (the renderer was reached from every module that
+      implements `Feature`, through `pose(&mut Render)`, and from the simulation through
+      the two above; `eggs` and `site` use the renderer, `clocks` and `busker` were held by
+      it); `fx` (three constants that were the simulation's), `plant` (one function that
+      was the simulation's vehicle), `signals` (a test file the tool read as code),
+      `driven` (its cue handed on, its data beside `Car`); and `bus`, **which left by being
+      counted as what it is, not by a cut**: `bus.rs` is `sim/bus.rs`, the traffic's (three
+      `impl Sim` methods called by the traffic's spawner and driver, no feature, no state).
+    - **The 13 left**: `sim`, `feature`, and eleven whose state is a typed field of `Sim`
+      with `impl Sim` methods: `animals`, `crowd` (and `garden` by it), `fight`, `gang`,
+      `gesture`, `jobs`, `prejudice`, `record`, `stealth`, `strays`. `feature` stays while
+      the simulation uses any module that implements `Feature` (and `sim/carry.rs`,
+      `sim/moves.rs` implement it themselves).
+    - **The step's time** (`sim::tests::step_bench`, ignored: 3,000 steps of the town as it
+      starts, the best of seven, release, on the Studio, this build and `f65fcc6d` turn
+      about): 539.7 and 535.1 µs a step after, 542.5 and 539.3 before: no slower (-0.6%,
+      inside the noise). The bench's check (his place and every car's, summed over the
+      seven runs) is the same number to the last digit on both, -49785.258: the same
+      simulation. The list is static data and function pointers, an event is a value passed
+      to at most two functions: nothing is allocated for either.
+    - **Not as it was, in states play does not reach**: the trap he rides taken out of the
+      world from under him is `Mount::Aboard` at once (it was `Riding` until the ride's next
+      step noticed), as M33 found of `driven`. One line of one ride test reads
+      `Guest::down` where it read the ride's own flag. Nothing else in a test changed.
+    - **`Parts`** is not gone: it keeps what the harness is told of the last ride and the
+      ride's own clock (`Rides`), `Scram`, and the note of the last bike mount. Systems
+      that keep their own state as trait objects would not remove it (the design, above).
+    - **Behaviour unchanged, in play**: the client built from the last code commit; the
+      eighteen scenarios of the features touched (`smoke`, `gang`, `ride-along`,
+      `scramblers`, `moto-mount`, `moto-ride`, `trap`, `mount-trap`, `traffic-traps`,
+      `farm-vehicles`, `eggs`, `boxing`, `fair-fight`, `job-scrap`, `job-labour`, three
+      stories) and then every `story-*`: 36 scenarios, **724 of 724 checks**, no page
+      error (`gang` passes all its checks now). Movement quality, the whole suite under
+      the mended harness (next point): do-no-harm all pass; car 85, trap 88, bike-front
+      68, bike-left 72, bike-right 82, bike-ride 92, knockdown 92, guard-punch 87; and
+      **every one of its 31,643 numbers, for all 46 movements, is the same as `f65fcc6d`'s
+      run under the same harness** (`results.json` beside `results.json`: only the run's
+      name and time differ).
+    - **M33's wobble (`be-hit`'s `hand_off_cm`, 0.89 or 3.47) was the harness's, not the
+      game's.** The movement-quality harness plays each movement on exact frames, but
+      between two movements (while node measured the last one), and before the first, the
+      game ran on by itself for as many frames as the wall clock allowed: about 26 or 33
+      before `be-hit`, by two runs of one build with every frame kept. In `combat` the
+      brawler of `guard-punch` is still fighting him through that gap, so `be-hit` began
+      at a different moment of a leftover fight. Ruled out by the same frames: hash order
+      (std on wasm does seed a `HashMap` from addresses, but with the gap closed two
+      different builds are identical in every number of every frame), time in the step,
+      tile streaming. The fix is in the harness only (`harness/animq/page.mjs`: the page's
+      frames are held from the game being ready until a script starts and from a script's
+      last frame until the next; a node test of it, `animq/page.test.mjs`, in `--selftest`):
+      no Rust, no golden. `be-hit` now reads 93 with `hand_off_cm` 0.88 on every run of
+      two differing builds. **Numbers that depended on the gap have new fixed values**
+      (`npc-knockdown` 89 → 93; `ride-along` 80, which M25 had found to be one of its two
+      outcomes), and the stored baselines were taken with the gaps: retake
+      `animq/baselines/reference.json` (the author's to do).
+  - **What is left**, in order:
+    1. (c1) `fx`: 151 `fx.push` (104 outside `sim/`, 16 files) to one verb, `Sim::show`.
+       Not mechanical: a push beside a `&mut` borrow of another field (`let c = &mut
+       self.cars[i]; ... self.fx.push(..)`) compiles as a field write and not as a method
+       call, so some sites need their borrows reordered, each to be checked for order.
+    2. (c2-c4) `humans` (27 files), `cars` (39), `player` (59): the reads by question and
+       the handles by id of the design above; `Cued` narrowed from "all of `Sim`" to that
+       set as each lands. **Needs the author's word first** (below).
+    3. (c5) `cam` (37) and `world` (35).
+    4. The eleven typed fields, one at a time, smallest first (`record`, `gesture`'s
+       `acting`, `prej`, `gang`, `stealth`, `strays`, `crowd`, `boxing`, `jobs`,
+       `animals`): each becomes a system with state of its own once (c) gives it a way to
+       reach the world that is not `&mut Sim`. Each takes its module out of the knot.
+    5. `sim/carry.rs` and `sim/moves.rs`: their `Feature` impls (the harness's handles)
+       out of `sim/`, so that `sim` ↛ `feature`.
+  - **For the author to decide**: (1) whether a feature's handle on its own people and
+    vehicles (the lads, the gang's motors, the guards, the job's van) is by id through
+    verbs (`walk to`, `drive to`, as `CastCue`/`CarCue`), which is a large rewrite of
+    `scramblers.rs`, `gang.rs`, `stealth.rs` and `jobs/run.rs` and changes nothing in
+    play, or whether those four keep `&mut Human`/`&mut Car` on what they brought out and
+    only the reads of *other* things go through questions (about a third of the work);
+    (2) whether `bus` folded into `sim/` is right, or it should be a system of its own.
 
 **Recommended first batch** (all ∥, separate files, about two days):
 

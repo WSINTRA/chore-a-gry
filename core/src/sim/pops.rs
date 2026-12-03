@@ -45,9 +45,54 @@ pub(crate) struct Pops {
     pub(crate) last: String,
     /// How many people have popped since the start.
     pub(crate) people: u32,
+    /// The horses and traps in traffic, watched in the whole of the view (`Sim::watch_traps`).
+    pub(crate) traps: TrapPops,
+}
+
+/// Horses and traps in traffic the camera saw last step, the newest vehicle id then, and how
+/// many have come or gone in sight (`Sim::watch_traps`: the harness's `trap_pops`).
+pub(crate) struct TrapPops {
+    seen: Vec<u32>,
+    max: u32,
+    /// Where the camera was then: a cut to another shot is a new picture, not a pop.
+    cam: (V3, V3),
+    pub(crate) n: u32,
+}
+
+impl Default for TrapPops {
+    fn default() -> Self {
+        TrapPops { seen: vec![], max: 0, cam: (crate::math::v3(0.0, 0.0, 0.0), crate::math::v3(0.0, 0.0, 0.0)), n: 0 }
+    }
 }
 
 impl Sim {
+    /// Counts horses and traps in traffic that come or go while the camera can see where they
+    /// are (a new one there, or one seen last step and gone now): the harness's `trap_pops`,
+    /// which should stay 0. (One that stops being driven, or is taken, is not counted.)
+    pub(crate) fn watch_traps(&mut self) {
+        let max = self.cars.iter().map(|c| c.id).max().unwrap_or(0);
+        // (a cut to another shot, or a jump, is a new picture: nothing popped in it)
+        let (pos, target, _) = self.view.unwrap_or((self.cam.pos, self.cam.target, self.cam.fov));
+        let (p0, t0) = self.pops.traps.cam;
+        let cut = (pos - p0).norm() > 6.0 || ((target - pos).normalize() - (t0 - p0).normalize()).norm() > 0.35;
+        self.pops.traps.cam = (pos, target);
+        for id in std::mem::take(&mut self.pops.traps.seen) {
+            if !cut && !self.cars.iter().any(|c| c.id == id) {
+                self.pops.traps.n += 1;
+            }
+        }
+        let seen: Vec<(u32, bool)> = self.cars.iter().filter(|c| c.is_trap() && c.driver == super::Driver::Ai).map(|c| (c.id, self.in_sight(c.x, c.z, 3.0))).collect();
+        for (id, s) in seen {
+            if s {
+                if id > self.pops.traps.max && self.pops.traps.max > 0 && !cut {
+                    self.pops.traps.n += 1;
+                }
+                self.pops.traps.seen.push(id);
+            }
+        }
+        self.pops.traps.max = self.pops.traps.max.max(max);
+    }
+
     /// The camera cut to a new picture (a jump, another shot) a moment ago: what is put down
     /// now may be put down in view, as it is in the first frame of the new picture.
     pub(crate) fn new_picture(&self) -> bool {

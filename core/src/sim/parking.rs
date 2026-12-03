@@ -329,7 +329,7 @@ pub(crate) fn edge_spots(e: u32) -> Vec<KerbSpot> {
     // where the tile puts its zebra and its bus stops (`town::graph::edge_surface`)
     let he = hash(n.ekey(e), 9, 501);
     let zebra = (matches!(c, Class::Main | Class::Street) && run > 70.0 && he % 3 == 0).then_some(ed.ta + run * 0.5);
-    let mut stops: Vec<f32> = crate::bus::stops().filter(|b| b.spot.e == e).map(|b| b.spot.s).collect();
+    let mut stops: Vec<f32> = crate::sim::bus::stops().filter(|b| b.spot.e == e).map(|b| b.spot.s).collect();
     if stops.is_empty() && c == Class::Main && run > 110.0 && (he >> 4) % 2 == 0 {
         stops.push(ed.ta + run * 0.28);
     }
@@ -610,7 +610,7 @@ impl Sim {
             c.bricks = sp.bricks;
             c.hp = 0.0;
             // long burnt out and cold: no flames, no smoke
-            c.wreck_t = crate::fx::WRECK_SMOULDER;
+            c.wreck_t = super::WRECK_SMOULDER;
         }
         // on the road under its wheels: two up on the flags where it stands that far over, and
         // a wreck down on its rims (one on bricks stands at its height on them)

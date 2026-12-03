@@ -35,7 +35,7 @@ import { HARNESS, WEB, needBuild, serve } from './lib/serve.mjs'
 import { launch, onErrors, openGame } from './lib/browser.mjs'
 import { options } from './lib/args.mjs'
 import { BATCHES, SETUP } from './animq/suite.mjs'
-import { install, record } from './animq/page.mjs'
+import { hold, install, record } from './animq/page.mjs'
 import { analyse, headline } from './animq/analyse.mjs'
 import { compareRuns, tableMd, printHeadline, strip } from './animq/report.mjs'
 import { regimes } from './animq/feel.mjs'
@@ -130,7 +130,8 @@ for (const b of batches) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
   let errors = []
   onErrors(page, (t) => errors.push(t.slice(0, 300)), (e) => errors.push('PAGEERROR ' + e.slice(0, 300)))
-  await openGame(page, base, { query: `quality=${quality}${MORE ? '&' + MORE : ''}`, timeout: 240000 })
+  await hold(page)
+  await openGame(page, base, { query: `quality=${quality}${MORE ? '&' + MORE : ''}`, timeout: 240000, polling: 50 })
   await install(page)
   await record(page, [...SETUP.map((c) => ['cmd', c]), ['wait', 0.8]])
   for (const m of list) {

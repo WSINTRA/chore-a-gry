@@ -1,6 +1,6 @@
 # Horses, sheep, stray dogs, traps, coursing and the bus
 
-`core/src/animals.rs`, `core/src/strays.rs`, `core/src/bus.rs`; `Sim::animals_snapshot` in `core/src/sim.rs`. Part of the harness's reference: `harness/README.md`.
+`core/src/animals.rs`, `core/src/strays.rs`, `core/src/sim/bus.rs`; `Sim::animals_snapshot` in `core/src/sim.rs`. Part of the harness's reference: `harness/README.md`.
 
 ## Commands
 
@@ -30,7 +30,7 @@
 
 ## Snapshot fields
 
-The bus (`core/src/bus.rs`): `bus_dist` (metres to the 12 Circular, -1 when it is not about),
+The bus (`core/src/sim/bus.rs`): `bus_dist` (metres to the 12 Circular, -1 when it is not about),
 `bus_wait` (seconds it has stood at the stop it is at, 0 when moving) and `bus_stop` (the name of
 the stop it is standing at, `""` when it is not).
 

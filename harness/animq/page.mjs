@@ -23,6 +23,41 @@ export const LAG_FRAMES = 1
 // the snapshot fields kept with every frame, beside `aq`
 export const KEEP = ['clock', 'move', 'in_car', 'ragdoll', 'on_trap', 'boarding', 'riding', 'moto_on', 'moto_mount', 'fists', 'speed', 'stamina', 'air_h', 'snap_now', 'blends', 'blend_held', 'story_bed', 'story_control', 'story_inside', 'fov', 'cam_yaw', 'cam_pitch', 'heading']
 
+// Holds the game still whenever no script is being played. The game runs on by itself between
+// two scripts (and from its first frame until the recorder is in) for as long as the harness
+// takes to come back to it: the time to hand a movement's frames over and measure them, which is
+// a number of the game's frames that goes by the machine's load and the build, not by the game.
+// A fight left going by one movement was at a different moment when the next began, and
+// whoever walks the town had walked a different way (`be-hit` began 26 frames after
+// `guard-punch` ended in one run and 33 in the next, and its hands read 0.2 cm off and 3.5).
+// So the page's frames (requestAnimationFrame, which drives the game) are kept back from the
+// game's first snapshot once it is ready until a script starts, and again from a script's last
+// frame until the next: every script begins on the same frame of the game in every run.
+//
+// `holdFrames` is what runs in the page, before any of its scripts (`w`: its window). It leaves
+// `w.__aqHold`: `on` (frames are kept back), `release()` (lets them go, in the order they were
+// asked for). A page whose frames are held never answers a wait that looks every frame: wait for
+// the game by the clock (`openGame`'s `polling`).
+export function holdFrames(w) {
+  const raf = w.requestAnimationFrame.bind(w)
+  const h = (w.__aqHold = { on: false, begun: false, held: [] })
+  const ask = (cb) => raf((t) => { if (h.on) h.held.push(cb); else cb(t) })
+  w.requestAnimationFrame = ask
+  h.release = () => { h.on = false; for (const cb of h.held.splice(0)) ask(cb) }
+  // (the game's first snapshot once it has said it is ready: `main.js` keeps each in `__hwSnap`)
+  let snap
+  Object.defineProperty(w, '__hwSnap', {
+    configurable: true,
+    get: () => snap,
+    set: (v) => { snap = v; if (!h.begun && w.__hwReady) { h.begun = true; h.on = true } },
+  })
+}
+
+// has the page hold its frames between scripts (`holdFrames`): call before the game is opened
+export async function hold(page) {
+  await page.addInitScript(`(${holdFrames})(window)`)
+}
+
 // puts the recorder in the page (once)
 export async function install(page) {
   await page.evaluate((KEEP) => {
@@ -57,7 +92,7 @@ export async function install(page) {
           else break
         }
         const st = r.steps[r.at++]
-        if (!st) { aq.run = null; r.done({ layout: r.layout, frames: r.frames, marks: r.marks, timeouts: r.timeouts, length: r.i }); break }
+        if (!st) { aq.run = null; if (window.__aqHold) window.__aqHold.on = true; r.done({ layout: r.layout, frames: r.frames, marks: r.marks, timeouts: r.timeouts, length: r.i }); break }
         const [op, ...a] = st
         if (op === 'wait') r.wait = Math.max(0, Math.round(a[0] * 60))
         else if (op === 'down' || op === 'up' || op === 'tap') window.hwTest[op](a[0])
@@ -72,7 +107,7 @@ export async function install(page) {
       }
       r.i++
     }
-    aq.start = (steps) => new Promise((done) => { aq.run = { steps, at: 0, i: 0, wait: 0, until: null, frames: [], marks: {}, timeouts: [], layout: null, done } })
+    aq.start = (steps) => new Promise((done) => { aq.run = { steps, at: 0, i: 0, wait: 0, until: null, frames: [], marks: {}, timeouts: [], layout: null, done }; if (window.__aqHold) window.__aqHold.release() })
   }, KEEP)
 }
 

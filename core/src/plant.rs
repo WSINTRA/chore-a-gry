@@ -37,14 +37,6 @@ pub(crate) struct Plant {
     hinted: bool,
 }
 
-/// Stands a dumper at (`x`, `z`) on the map, heading `h`, parked: the handbrake on, nobody
-/// on it, not in the traffic. The ground there must be made (a spot of
-/// `town::dumper_spots` is stood when it is, by `Plant`). Returns the vehicle's number.
-pub(crate) fn park_dumper(sim: &mut Sim, x: f32, z: f32, h: f32) -> u32 {
-    // (its paint is baked into its model: no colour is the vehicle's own)
-    sim.spawn_car(CarKind::Dumper, x, z, h, 0xffffff)
-}
-
 /// Works the tip lever of the dumper he is on: the skip over, or back. False if he is not
 /// on one.
 pub(crate) fn tip_lever(sim: &mut Sim) -> bool {
@@ -90,7 +82,7 @@ impl Plant {
                 Some(None) => s.car = None,
                 None => {
                     if sim.world.cells.contains_key(&cell_of(s.spot.x, s.spot.z)) {
-                        s.car = Some(park_dumper(sim, s.spot.x, s.spot.z, s.spot.h));
+                        s.car = Some(dumper::park(sim, s.spot.x, s.spot.z, s.spot.h));
                     }
                 }
             }
@@ -104,7 +96,7 @@ impl Plant {
             // `plant ride`: a dumper under him, facing his way, and him on it at once
             ["ride"] => {
                 sim.stand(px, pz, ph);
-                let id = park_dumper(sim, px, pz, ph);
+                let id = dumper::park(sim, px, pz, ph);
                 if let Some(i) = sim.car_index(id) {
                     sim.seat_player(i);
                     sim.cam.yaw = ph;
@@ -114,7 +106,7 @@ impl Plant {
             ["park", x, z, rest @ ..] => {
                 let (Ok(x), Ok(z)) = (x.parse::<f32>(), z.parse::<f32>()) else { return crate::js::error("plant park <x> <z> [heading]") };
                 let h = rest.first().and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.0).to_radians();
-                park_dumper(sim, x, z, h);
+                dumper::park(sim, x, z, h);
             }
             // `plant tip`: the tip lever worked, as the T key does
             ["tip"] => {
@@ -186,7 +178,7 @@ mod tests {
         let mut sim = Sim::new(7);
         let mut plant = Plant { slots: Some(vec![]), ..Default::default() };
         let (x, z) = (sim.player.x + 4.0, sim.player.z);
-        let id = park_dumper(&mut sim, x, z, 0.5);
+        let id = dumper::park(&mut sim, x, z, 0.5);
         let i = sim.car_index(id).unwrap();
         assert!(sim.cars[i].kind == CarKind::Dumper && sim.cars[i].driver == Driver::None && sim.cars[i].ai.is_none() && sim.cars[i].hb);
         assert!(!tip_lever(&mut sim), "the lever worked from the ground");

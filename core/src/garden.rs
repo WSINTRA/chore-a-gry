@@ -238,25 +238,24 @@ pub(crate) fn heard(s: &Sim) -> Option<(f32, f32, f32)> {
 }
 
 /// What the screens show now: the match at the simulation's time, with the goal asked for of
-/// it, if one was (`sim::Asked::goal`).
+/// it, if one was (`crowd::Crowd::goal`).
 pub(crate) fn showing(s: &Sim) -> Telly {
-    telly(s.time, s.asked.goal)
+    telly(s.time, s.crowd.goal)
 }
 
 /// The beer garden's feature, and the one thing of the match that is not the clock's: a goal
 /// the harness asked for (`garden goal`), and when. It is kept here; the simulation, whose
-/// drinkers cheer it, is told of it as one more thing asked of the town (`hand`), as the dev
-/// menu's switches are.
+/// drinkers cheer it, is told of it on the crowd it is for (`hand`).
 #[derive(Default)]
 pub(crate) struct Garden {
     forced: Option<f32>,
 }
 
 impl Garden {
-    /// Tells the simulation of the goal asked for (`sim::Asked::goal`): when it is asked, and
+    /// Tells the simulation of the goal asked for (`crowd::Crowd::goal`): when it is asked, and
     /// before every step.
     fn hand(&self, sim: &mut Sim) {
-        sim.asked.goal = self.forced;
+        sim.crowd.goal = self.forced;
     }
 }
 
@@ -409,7 +408,7 @@ mod tests {
             assert!(lx > GARDEN.0 - 0.5 && lx < GARDEN.2 + 0.5 && lz > GARDEN.1 - 1.5 && lz < GARDEN.3 + 0.5, "a drinker out of the garden at {lx:.1}, {lz:.1}");
         }
         // a goal: a cheer or a groan from those for a side
-        s.asked.goal = Some(s.time);
+        s.crowd.goal = Some(s.time);
         for _ in 0..30 {
             s.step(&inp, 1.0 / 30.0);
         }

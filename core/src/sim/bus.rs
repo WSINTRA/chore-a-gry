@@ -8,7 +8,7 @@
 //! them, `crowd` puts a queue at them). A driver on the route carries its place in the list
 //! (`Ai::bus`) and is sent to the next junction on it instead of choosing a turning.
 use crate::roads;
-use crate::sim::{Ai, CarKind, Driver, Sim};
+use super::{Ai, CarKind, Driver, Sim};
 use crate::grid::cell_of;
 
 /// The 12's livery green: the colour its cars carry (the model's livery is baked in, not tinted).
@@ -21,7 +21,7 @@ pub(crate) use crate::roads::bus::{route, stops, BusStop};
 
 impl Sim {
     /// The bus, if it is about.
-    pub fn bus(&self) -> Option<&crate::sim::Car> {
+    pub fn bus(&self) -> Option<&super::Car> {
         self.cars.iter().find(|c| c.driver == Driver::Ai && c.ai.as_ref().is_some_and(|a| a.bus.is_some()))
     }
 
@@ -37,7 +37,7 @@ impl Sim {
         for o in 0..r.len() {
             let k = (start + o) % r.len();
             let (a, b, c) = (r[k].at, r[(k + 1) % r.len()].at, r[(k + 2) % r.len()].at);
-            let (p, hd) = crate::sim::graph::leave(a.0 as u32, b.0 as u32, 20.0);
+            let (p, hd) = super::graph::leave(a.0 as u32, b.0 as u32, 20.0);
             let (x, z) = (p[0], p[1]);
             let d = (x - px).hypot(z - pz);
             if !(90.0..=220.0).contains(&d) || !self.world.cells.contains_key(&cell_of(x, z)) {
@@ -78,7 +78,7 @@ impl Sim {
         let back = if r[k].stop.as_ref().unwrap().s < 60.0 { 2 } else { 1 };
         let k0 = (k + m - back) % m;
         let (a, b, c) = (r[k0].at, r[(k0 + 1) % m].at, r[(k0 + 2) % m].at);
-        let (p, hd) = crate::sim::graph::leave(a.0 as u32, b.0 as u32, 6.0);
+        let (p, hd) = super::graph::leave(a.0 as u32, b.0 as u32, 6.0);
         let id = self.spawn_car(CarKind::Bus, p[0], p[1], hd, BUS_COLOR);
         let car = self.cars.iter_mut().find(|c| c.id == id).unwrap();
         car.driver = Driver::Ai;

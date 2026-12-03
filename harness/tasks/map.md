@@ -127,7 +127,7 @@ Still wrong, roughly by how much it shows:
   the terracing; the same people are there all day until the part of the day changes; nobody
   speaks. Fixed when: props in hands, a ball, a leaning pose, a queue that moves when the bus
   comes, and barks in the town's voice (`docs/STORY.md`).
-- [ ] **M13 The bus is a green van.** `bus`. The 12 Circular (`core/src/bus.rs`) is the panel van
+- [ ] **M13 The bus is a green van.** `bus`. The 12 Circular (`core/src/sim/bus.rs`) is the panel van
   in a green livery, sent round a loop of junctions made from a named sequence of roads (High
   Street, Staithe Bank, Coast Road, Beckfoot Road, Beck Lane), pulling up beside the shelter of
   each of its seven stops (a shelter, a cage on the road, a flag with the route and a queue,

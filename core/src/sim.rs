@@ -37,6 +37,8 @@ pub mod moves;
 /// CARRY: room for the pram, the trolley, the shopping and the busker's case.
 pub mod carry;
 pub use carry::{case_at, gear_at, Capsule, Give};
+/// The town bus: traffic on a route, with stops.
+pub mod bus;
 /// CUES: what a director outside the simulation asks of it (the story).
 mod cue;
 pub use cue::Cued;
@@ -49,6 +51,9 @@ mod rngs;
 pub(crate) use rngs::Rngs;
 /// What the features keep with the world, each its own.
 mod parts;
+/// The systems the simulation is handed to run.
+mod systems;
+pub(crate) use systems::{Event, Hear, Systems};
 /// POPS: what comes or goes near the camera in view (the harness's `pops`).
 pub(crate) mod pops;
 #[cfg(test)]
@@ -110,6 +115,8 @@ pub enum Fx {
 }
 
 pub struct Sim {
+    /// The systems it runs: handed in by whoever made it (`Sim::with`; `sim/systems.rs`).
+    systems: &'static Systems,
     pub(crate) world: World,
     /// The dice, a stream for each subsystem (`rngs.rs`).
     pub(crate) rngs: Rngs,
@@ -168,15 +175,8 @@ pub struct Sim {
     pub(crate) spawn_t: f32,
     pub(crate) dispatch_t: f32,
     clean_t: f32,
-    force_trap: bool,
-    /// Horses and traps in traffic the camera saw last step, the newest vehicle id then, and how
-    /// many have come or gone in sight (`Sim::watch_traps`: the harness's `trap_pops`).
-    pub(crate) trap_seen: Vec<u32>,
-    pub(crate) trap_max: u32,
-    /// Where the camera was then: a cut to another shot is a new picture, not a pop.
-    pub(crate) trap_cam: (V3, V3),
-    pub(crate) trap_pops: u32,
-    /// Anything that came, went or jumped within 80 m of the camera in view (`Sim::watch_pops`).
+    /// Anything that came, went or jumped within 80 m of the camera in view (`Sim::watch_pops`),
+    /// and the horses and traps that came or went anywhere in it (`Sim::watch_traps`).
     pub(crate) pops: pops::Pops,
     /// The camera the last frame was drawn from (position, target, field of view): what
     /// `in_sight` asks about. Set by the app each frame; the follow camera when not set (tests).
@@ -222,8 +222,10 @@ const DISTRICT_MARGIN: f32 = 8.0;
 // ---------------------------------------------------------------------------------------------
 
 impl Sim {
-    pub fn new(seed: u32) -> Self {
+    /// A simulation that runs these systems (the shell's list: `app/systems.rs`).
+    pub(crate) fn with(seed: u32, systems: &'static Systems) -> Self {
         let mut s = Sim {
+            systems,
             world: World::new(crate::town::gen_cell),
             rngs: Rngs::new(seed),
             time: 0.0,
@@ -293,14 +295,9 @@ impl Sim {
             busted: false,
             spawn_t: 0.0,
             dispatch_t: 0.0,
-            trap_seen: vec![],
-            trap_max: 0,
-            trap_cam: (v3(0.0, 0.0, 0.0), v3(0.0, 0.0, 0.0)),
-            trap_pops: 0,
             pops: Default::default(),
             view: None,
             clean_t: 0.0,
-            force_trap: false,
             hour: 6.25,
             crowd: Default::default(),
             acting: Default::default(),
@@ -478,7 +475,7 @@ impl Sim {
                 \"dog_kmh\":{:.0}",
             self.bus().map_or(-1.0, |b| (b.x - px).hypot(b.z - pz)),
             self.bus().and_then(|b| b.ai.as_ref()).map_or(0.0, |a| a.wait),
-            self.bus().filter(|b| b.speed() < 0.6).and_then(|b| b.ai.as_ref()).filter(|a| a.wait > 0.0).and_then(|a| a.bus).and_then(crate::bus::bus_stop_at).map_or("", |s| s.name),
+            self.bus().filter(|b| b.speed() < 0.6).and_then(|b| b.ai.as_ref()).filter(|a| a.wait > 0.0).and_then(|a| a.bus).and_then(crate::sim::bus::bus_stop_at).map_or("", |s| s.name),
             trap.is_some(),
             trap.map_or(-1, |c| horse_gait(c.fwd()) as i32),
             trap.map_or(0.0, |c| c.wind),
@@ -491,13 +488,13 @@ impl Sim {
             self.horses.iter().filter(|h| h.spot.roam > 0.0).count(),
             near_horse,
             self.horses.iter().filter(|h| !h.away && (h.x - px).hypot(h.z - pz) < 100.0).count(),
-            self.trap_pops,
+            self.pops.traps.n,
             c.map_or("", |c| c.phase.key()),
             c.map_or(0, |c| c.runs),
             c.map_or(0.0, |c| c.closest),
             c.map_or(false, |c| c.hare_out),
             c.map_or(0.0, |c| c.dog.speed * 3.6),
-        ) + &crate::ride::snapshot(self)
+        )
     }
 
     // ---------------- population ----------------
@@ -571,11 +568,11 @@ impl Sim {
     // ---------------- main step ----------------
 
     /// One step of play: the systems of every phase (`Phase::ALL`, in order), each phase's in
-    /// the order they are registered (`feature::STEPS`).
+    /// the order they were handed in (`Systems::steps`).
     pub fn step(&mut self, inp: &Input, dt: f32) {
         let dt = dt.clamp(0.0005, 0.05);
         for phase in Phase::ALL {
-            for systems in crate::feature::STEPS {
+            for systems in self.systems.steps {
                 for &(p, run) in *systems {
                     if p == phase {
                         run(self, inp, dt);
@@ -764,7 +761,7 @@ impl Sim {
         }
     }
 
-    /// What the use key would do (`prompt`; a feature's, `feature::PROMPTS`, before the
+    /// What the use key would do (`prompt`; a feature's, `Systems::prompts`, before the
     /// vehicle's), and a new patch found.
     fn step_prompts(&mut self) {
         self.prompt = "";
@@ -792,8 +789,14 @@ impl Sim {
                 let near = self.cars.iter().enumerate().filter(|(_, c)| !c.wreck && c.burn < 0.0 && !c.unhitched).map(|(i, c)| ((c.x - px).hypot(c.z - pz), c.kind, i)).filter(|c| c.0 < 4.4).min_by(|a, b| a.0.total_cmp(&b.0));
                 if let Some((_, kind, i)) = near {
                     self.prompt = match kind {
-                        // RIDE HOOK: somebody else's trap, with them on it: a ride, not a theft
-                        CarKind::Trap if crate::ride::offered(self, i) => crate::ride::prompt(self, i),
+                        // somebody else's trap, with them on it: a ride, not a theft
+                        CarKind::Trap if self.cars[i].gives_rides() => {
+                            if trap_driver_woman(self.cars[i].id) {
+                                "Get up beside her"
+                            } else {
+                                "Get up beside him"
+                            }
+                        }
                         CarKind::Trap => "Get on the trap",
                         CarKind::Moto => "Get on the bike",
                         CarKind::Tractor => "Get up on the tractor",
@@ -803,7 +806,7 @@ impl Sim {
                     };
                 }
                 // the features' (a fight to be had, a shop door ...): the first that has one
-                if let Some(p) = crate::feature::PROMPTS.iter().flat_map(|s| s.iter()).find_map(|f| f(self)) {
+                if let Some(p) = self.systems.prompts.iter().flat_map(|s| s.iter()).find_map(|f| f(self)) {
                     self.prompt = p;
                 }
             }
@@ -836,7 +839,7 @@ impl Sim {
 }
 
 /// The phases of a step (`Sim::step`), in the order they run. A system names its phase when it
-/// registers (`feature::STEPS`); within a phase the systems run in the order they are
+/// registers (`Systems::steps`); within a phase the systems run in the order they are
 /// registered. The told golden (`app/tests.rs`) pins the order: add a phase only where the
 /// order needs one, and say what is in it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -894,7 +897,7 @@ impl Phase {
 /// (clamped, seconds).
 pub(crate) type Step = fn(&mut Sim, &Input, f32);
 
-/// A feature's prompt for the use key, if it has one now (`feature::PROMPTS`).
+/// A feature's prompt for the use key, if it has one now (`Systems::prompts`).
 pub(crate) type Prompt = fn(&mut Sim) -> Option<&'static str>;
 
 /// The simulation's own systems.
@@ -918,6 +921,17 @@ pub(crate) const STEPS: &[(Phase, Step)] = &[
     // cut's step brought on is part of the new picture)
     (Phase::End, |s, _, _| s.watch_pops()),
 ];
+
+/// For the tests: a simulation with the whole game's systems, as the shell makes it. (In test
+/// code only: the simulation itself does not know the list.)
+#[cfg(test)]
+mod whole {
+    impl super::Sim {
+        pub fn new(seed: u32) -> Self {
+            Self::with(seed, &crate::app::systems::ALL)
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -1493,10 +1507,10 @@ mod tests {
             }
             s.step(&Input::default(), 1.0 / 60.0);
             if f == 60 {
-                s.trap_pops = 0;
+                s.pops.traps.n = 0;
             }
         }
-        assert_eq!(s.trap_pops, 0, "horses and traps came or went in view");
+        assert_eq!(s.pops.traps.n, 0, "horses and traps came or went in view");
     }
 
     #[test]
@@ -1788,5 +1802,29 @@ mod tests {
             println!("{l}");
         }
         assert!(found.is_empty(), "{} cars pushing on drove into a car at the kerb", found.len());
+    }
+
+    /// The step's time, for comparing two builds (M34: the step is handed its systems): the
+    /// town as it starts, nobody at the keys, the best of seven runs of 3,000 steps.
+    ///     cargo test -p chore_core --release step_bench -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn step_bench() {
+        let inp = Input::default();
+        let mut best = f64::MAX;
+        let mut sum = 0.0f64;
+        for _ in 0..7 {
+            let mut s = Sim::new(11);
+            for _ in 0..600 {
+                s.step(&inp, 1.0 / 60.0);
+            }
+            let t = std::time::Instant::now();
+            for _ in 0..3000 {
+                s.step(&inp, 1.0 / 60.0);
+            }
+            best = best.min(t.elapsed().as_secs_f64() / 3000.0);
+            sum += (s.player.x + s.cars.iter().map(|c| c.x).sum::<f32>()) as f64;
+        }
+        println!("step_bench: {:.2} us a step (best of 7 x 3000), check {sum:.3}", best * 1.0e6);
     }
 }

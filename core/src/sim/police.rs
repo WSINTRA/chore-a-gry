@@ -39,10 +39,6 @@ pub struct Asked {
     /// The police after him cross grass at their road pace, as they did before they were made
     /// to bog down in it as he does (`sim/cars.rs`): to compare the two in play.
     pub(crate) cops_fly_grass: bool,
-    /// A goal on the pubs' outdoor screens, for the home side, at this time of the game: the
-    /// drinkers cheer or groan at it (`crowd.rs`). Asked by the beer garden's feature
-    /// (`garden.rs`, which keeps it and hands it in here).
-    pub(crate) goal: Option<f32>,
 }
 
 #[derive(Default)]

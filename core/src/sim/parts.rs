@@ -1,6 +1,6 @@
 //! The features' own things, kept with the world for them.
 //!
-//! A feature whose systems run inside the step (`feature::STEPS`: a ride beside a trap's
+//! A feature whose systems run inside the step (`Systems::steps`: a ride beside a trap's
 //! driver, the lads on the recs) cannot keep its state in the shell as the eggs and the farms'
 //! vehicles do: the step reaches only the simulation, and the rest of the step calls the
 //! feature in the middle of itself (F at a trap, the traffic's driver asking whether to pull

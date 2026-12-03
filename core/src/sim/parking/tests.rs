@@ -230,12 +230,12 @@ fn a_kerb_wreck_is_cold_and_stays() {
     }
     let id = found.expect("a wreck at the kerb");
     let c = s.cars.iter().find(|c| c.id == id).unwrap();
-    assert!(c.asleep && c.wreck_t >= crate::fx::WRECK_SMOULDER);
+    assert!(c.asleep && c.wreck_t >= crate::sim::WRECK_SMOULDER);
     let id = c.id;
     // it is not cleared away, and it stays cold (past the smoulder: no flames, no smoke, `fx.rs`)
-    run(&mut s, crate::fx::WRECK_GONE - crate::fx::WRECK_SMOULDER + 5.0);
+    run(&mut s, crate::sim::WRECK_GONE - crate::sim::WRECK_SMOULDER + 5.0);
     let c = s.cars.iter().find(|c| c.id == id).expect("the wreck is still there");
-    assert!(c.wreck_t >= crate::fx::WRECK_SMOULDER && c.wreck_t < crate::fx::WRECK_GONE);
+    assert!(c.wreck_t >= crate::sim::WRECK_SMOULDER && c.wreck_t < crate::sim::WRECK_GONE);
     // nobody can get into it
     let i = s.cars.iter().position(|c| c.id == id).unwrap();
     s.player.x = s.cars[i].x + 2.0;

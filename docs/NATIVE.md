@@ -185,7 +185,7 @@ touch them. Threads in the *core* would. Rules to keep them steady:
    In fixed-step mode (`?auto=test`, the harness) and in the tests, generate synchronously
    (join the task in the same frame). Async only in play. The told stream and the snapshots then
    stay frame-exact.
-2. **The simulation stays one ordered step** (`feature.rs`'s `STEPS` order). Do not split
+2. **The simulation stays one ordered step** (`app/systems.rs`'s `STEPS` order). Do not split
    `Sim::step` across threads. Parallelise inside a phase only where the phase's output does not
    depend on order (for example, posing far crowds). Use a seeded RNG per item, not a shared one.
 3. **Floating point:** x86_64 and aarch64 give the same results for IEEE `+ - * /` and `sqrt`,

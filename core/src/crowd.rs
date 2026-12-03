@@ -111,6 +111,10 @@ pub struct Crowd {
     /// Spots (block, index) the turn of the day filled while the camera could see them: put
     /// down once it cannot (`crowd_manage`).
     pub(crate) waiting: Vec<((i32, i32), usize)>,
+    /// A goal on the pubs' outdoor screens, for the home side, at this time of the game: the
+    /// drinkers cheer or groan at it. Asked by the beer garden's feature (`garden.rs`, which
+    /// keeps it and hands it in here before every step).
+    pub(crate) goal: Option<f32>,
 }
 
 impl Crowd {
@@ -450,7 +454,7 @@ pub fn spots(ci: i32, cj: i32) -> Vec<Spot> {
     }
     let mut put = |x: f32, z: f32, face: f32, act: Act, r: f32, when: u8| v.push(Spot { x, z, face, act, r, when, kit: Kit::Plain });
     // the queue at a bus stop: along the pavement behind the flag, facing the way the bus comes
-    for b in crate::bus::stops() {
+    for b in crate::sim::bus::stops() {
         let q = n.out(b.spot, 0.0);
         if !inside(q[0], q[1]) {
             continue;

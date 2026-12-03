@@ -197,7 +197,7 @@ fn put_vehicle_at(run: &mut Run, sim: &mut Cued, k: usize, at: Option<(f32, f32,
     // clear the kerb for it
     sim.cue(Cue::Town(TownCue::Kerb(x, z)));
     let yaw = at.map_or_else(|| face_heading(run, sim, &v.face, (x, z), mh), |a| a.2);
-    let colour = if kind == Trap { v.colour } else if bus { crate::bus::BUS_COLOR } else { crate::sim::CAR_COLORS[(v.colour as usize) % 12] };
+    let colour = if kind == Trap { v.colour } else if bus { crate::sim::bus::BUS_COLOR } else { crate::sim::CAR_COLORS[(v.colour as usize) % 12] };
     let id = sim.cue(Cue::NewCar { kind, at: (x, z), yaw, colour, role: CarRole::Scene { unhitched: v.unhitched, bus } }).id();
     match run.vehicles.iter_mut().find(|q| q.0 == v.id) {
         Some(q) => q.1 = id,

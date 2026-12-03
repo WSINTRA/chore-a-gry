@@ -360,7 +360,7 @@ fn money(v: i64) -> String {
 // Simulation side
 // ---------------------------------------------------------------------------------------------
 
-/// The jobs' system in the step (`feature::STEPS`).
+/// The jobs' system in the step (`app::systems::STEPS`).
 pub(crate) const STEPS: &[(Phase, Step)] = &[(Phase::Jobs, |s, inp, dt| s.update_jobs(inp, dt))];
 
 impl Sim {

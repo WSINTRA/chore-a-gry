@@ -765,13 +765,9 @@ fn prop(s: &mut Sim, c: PropCue) -> Reply {
     }
 }
 
+/// A driver beside him is another system's to give (`Systems::driver`: the shell's list).
 fn driver(s: &mut Sim, c: DriverCue) -> Reply {
-    match c {
-        DriverCue::Start { car, to, look } => return Reply::Yes(crate::driven::start(s, car, to, look)),
-        DriverCue::End => crate::driven::end(s),
-        DriverCue::Perf(p) => crate::driven::face(s, p),
-    }
-    Reply::Done
+    (s.systems.driver)(s, c)
 }
 
 fn town(s: &mut Sim, c: TownCue) {

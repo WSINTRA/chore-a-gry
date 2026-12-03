@@ -58,7 +58,7 @@ pub(crate) fn sign_stand(x: f32, z: f32, what: &str) -> Option<(f32, f32, f32)> 
             }
         }
         "stop" => {
-            for b in crate::bus::stops() {
+            for b in crate::sim::bus::stops() {
                 let c = n.edges[b.spot.e as usize].class;
                 let p = n.out(crate::roads::spots::Spot { s: b.spot.s + 3.6 * b.spot.side, ..b.spot }, c.half() + c.verge() + 0.5);
                 cands.push((p, sub(n.out(b.spot, 0.0), n.out(b.spot, 1.0))));

@@ -134,9 +134,9 @@ impl Prejudice {
     }
 }
 
-/// PREJUDICE's system in the step (`feature::STEPS`): the constable and the shopkeeper.
+/// PREJUDICE's system in the step (`app::systems::STEPS`): the constable and the shopkeeper.
 pub(crate) const STEPS: &[(Phase, Step)] = &[(Phase::Features, |s, _, dt| s.update_prejudice(dt))];
-/// PREJUDICE's prompt (`feature::PROMPTS`): a shop door.
+/// PREJUDICE's prompt (`app::systems::PROMPTS`): a shop door.
 pub(crate) const PROMPTS: &[Prompt] = &[|s| s.shop_prompt()];
 
 impl Sim {

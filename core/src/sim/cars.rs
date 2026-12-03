@@ -302,7 +302,11 @@ pub struct Car {
     /// by which junctions, whether she has got there, her look and her face (`driven.rs`
     /// sets it off and ends it; the traffic's driver asks it the next turning and whether to
     /// pull up).
-    pub(crate) driven: Option<Box<crate::driven::Driven>>,
+    pub(crate) driven: Option<Box<Driven>>,
+    /// He is sat up beside its own driver, who has the reins and goes where he was going
+    /// (`Mount::Riding`). Whoever sat him there (told `Event::SatBeside`: `ride.rs`) sets it
+    /// and takes it away; the traffic's driver asks it whether to pull up.
+    pub(crate) guest: Option<Guest>,
     /// STORY HOOK: how far a cut scene holds its nearside front door open, 0..1.
     pub(crate) door: f32,
     /// Extra top speed and pull as a fraction (engine tune).
@@ -404,6 +408,10 @@ impl Car {
     pub fn broken(&self) -> bool {
         self.kind == CarKind::Trap && self.hp <= 0.0
     }
+    /// A trap with somebody else driving it: F asks for a ride, it does not take it.
+    pub fn gives_rides(&self) -> bool {
+        self.is_trap() && self.driver == Driver::Ai && self.ai.is_some() && !self.broken() && !self.wreck && !self.held
+    }
     /// A point given in the vehicle's frame (metres to its right, metres forward) in the world.
     pub fn local(&self, right: f32, fwd: f32) -> (f32, f32) {
         let (sh, ch) = (self.h.sin(), self.h.cos());
@@ -417,10 +425,58 @@ impl Car {
     }
 }
 
+/// Seconds a car burns before it goes up (`Sim::hurt_car`).
+pub const FUSE: f32 = 3.2;
+/// Seconds after the explosion from which a wreck gives off only thin smoke (the flames are
+/// `fx.rs`'s to draw): one at the kerb is then left asleep ...
+pub const WRECK_SMOULDER: f32 = 140.0;
+/// ... and when a wreck is taken away (`Sim::car_physics`).
+pub const WRECK_GONE: f32 = 170.0;
+
+/// One of the story's people at a vehicle's wheel, taking him somewhere beside her
+/// (`Car::driven`: `driven.rs` puts it there, keeps it going and takes it off).
+pub struct Driven {
+    pub(crate) to: (f32, f32),
+    /// Where it pulls up: the point of the road it is driving along nearest `to` (a place's
+    /// front can be well back from the kerb, so `to` itself may never be passed close).
+    pub(crate) stop: (f32, f32),
+    /// Who is at the wheel.
+    pub(crate) look: Look,
+    /// The junctions to pass, in order.
+    pub(crate) path: Vec<u32>,
+    pub(crate) arrived: bool,
+    pub(crate) t: f32,
+    /// What the driver is doing with her face (the story's director: she speaks in the ride's
+    /// dialogue).
+    pub(crate) perf: crate::gesture::Perform,
+}
+
+impl Driven {
+    /// The traffic's driver asks (`car_ai`): the turning to take after the junction it is
+    /// heading for.
+    pub(crate) fn next(&self, ai: &Ai) -> Option<(i32, i32)> {
+        let k = self.path.iter().rposition(|n| *n as i32 == ai.ti)?;
+        self.path.get(k + 1).map(|n| (*n as i32, 0))
+    }
+}
+
+/// Somebody sat up beside a vehicle's own driver (`Car::guest`).
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+pub struct Guest {
+    /// He has asked to get down: the driver pulls up for him.
+    pub(crate) down: bool,
+}
+
 /// Who drives a trap (or any vehicle) in the traffic: a townsperson's look, by the vehicle's
 /// number (the renderer's driver, and the ride-along's greeting, `ride.rs`).
 pub fn trap_driver_look(id: u32) -> Look {
     Look::Town(id.wrapping_mul(2654435761) >> 8)
+}
+
+/// The traffic's driver of vehicle `id` is a woman (the town's models 5 and 6): "her" in
+/// the prompt, and who says the ride-along's greeting.
+pub fn trap_driver_woman(id: u32) -> bool {
+    matches!(trap_driver_look(id).town_model(), Some(5 | 6))
 }
 
 /// Where the driver sits, in the vehicle's frame: (metres right of the centre line, metres ahead
@@ -563,12 +619,16 @@ impl Sim {
         id
     }
 
+    /// The driver of vehicle `i` pulls up and waits for him: while he climbs up beside them or
+    /// down (`How::Beside`), and when he has asked to get down (`Guest::down`).
+    pub fn halts_for_guest(&self, i: usize) -> bool {
+        let c = &self.cars[i];
+        self.player.board.as_ref().is_some_and(|b| b.how == How::Beside && b.car == c.id) || c.guest.is_some_and(|g| g.down)
+    }
+
     /// Harness: an NPC horse and trap on a lane near the player.
     pub fn spawn_npc_trap(&mut self) -> bool {
-        self.force_trap = true;
-        let ok = self.spawn_traffic(true);
-        self.force_trap = false;
-        ok
+        self.spawn_traffic_graph(true, true)
     }
 
     /// Harness: sits the player on the nearest vehicle at once, no getting in.
@@ -588,14 +648,14 @@ impl Sim {
     }
 
     pub(super) fn spawn_traffic(&mut self, initial: bool) -> bool {
-        self.spawn_traffic_graph(initial)
+        self.spawn_traffic_graph(initial, false)
     }
 
     pub(crate) fn hurt_car(&mut self, i: usize, dmg: f32, by_player: bool) {
-        // SCRAMBLERS HOOK: a lad on a bike that he hits (shot, rammed) comes off it (a knock off
-        // anything else throws him only when it is hard: `scramblers.rs`)
+        // somebody on a bike that he hits (shot, rammed) comes off it (a knock off anything
+        // else throws its rider only when it is hard: whoever put the rider on it says)
         if self.cars[i].is_moto() && self.cars[i].driver == Driver::Ai && dmg > 1.0 && by_player {
-            crate::scramblers::rider_off(self, i, true, by_player);
+            self.tell(Event::RiderOff { car: i, thrown: true, by_player });
         }
         let bail;
         {
@@ -641,7 +701,7 @@ impl Sim {
                 return;
             }
             c.hp = 0.0;
-            c.burn = crate::fx::FUSE;
+            c.burn = FUSE;
             bail = c.driver == Driver::Ai;
         }
         if bail {
@@ -651,9 +711,9 @@ impl Sim {
 
     /// AI occupants leave the car.
     pub(super) fn bail_out(&mut self, i: usize, panic: bool) {
-        // SCRAMBLERS HOOK: one of the lads gets off his bike as himself, and is not pleased
+        // a bike's rider is one of somebody's people: he gets off it as himself (theirs to do)
         if self.cars[i].is_moto() && self.cars[i].rider.is_some() {
-            crate::scramblers::rider_off(self, i, false, false);
+            self.tell(Event::RiderOff { car: i, thrown: false, by_player: false });
             return;
         }
         let (x, z, h, cop, swat, n) = {
@@ -935,7 +995,7 @@ impl Sim {
             // the bus goes where its route goes; anyone else chooses a turning
             let n = match ai.bus {
                 Some(k) => {
-                    let (k2, n) = crate::bus::bus_next(k);
+                    let (k2, n) = crate::sim::bus::bus_next(k);
                     ai.bus = Some(k2);
                     ai.wait = 0.0;
                     n
@@ -977,8 +1037,8 @@ impl Sim {
         }
         // the bus pulls up at its stop on the way in to a junction, and stands a while
         let mut halt = false;
-        if let Some(st) = ai.bus.filter(|_| !panic).and_then(crate::bus::bus_stop_at) {
-            if ai.wait < crate::bus::BUS_WAIT && s > st.s - 34.0 && s < st.s + 6.0 {
+        if let Some(st) = ai.bus.filter(|_| !panic).and_then(crate::sim::bus::bus_stop_at) {
+            if ai.wait < crate::sim::bus::BUS_WAIT && s > st.s - 34.0 && s < st.s + 6.0 {
                 if s > st.s - 3.0 {
                     halt = true;
                     ai.wait = if vf.abs() < 0.6 { ai.wait + dt } else { ai.wait.max(0.01) };
@@ -1005,8 +1065,9 @@ impl Sim {
         if !trap {
             out.steer = (out.steer + self.kerb_nudge(i, me).clamp(-0.6, 0.6) * 1.5).clamp(-1.0, 1.0);
         }
-        // she has got him there: it pulls up (RIDE HOOK: and for him to climb up or down)
-        if self.cars[i].driven.as_ref().is_some_and(|d| d.arrived) || crate::ride::halt(self, i) {
+        // she has got him there: it pulls up (and for him to climb up beside its driver or
+        // down, or when he has asked to get down: `Car::halts_for_guest`)
+        if self.cars[i].driven.as_ref().is_some_and(|d| d.arrived) || self.halts_for_guest(i) {
             halt = true;
         }
         if blocked {
@@ -1132,7 +1193,7 @@ impl Sim {
             // or gets in, and then it is an ordinary car (off the kerb)
             let c = &mut self.cars[i];
             if c.asleep {
-                if c.driver == Driver::None && c.burn < 0.0 && c.pristine && c.vx == 0.0 && c.vz == 0.0 && (!c.wreck || c.wreck_t >= crate::fx::WRECK_SMOULDER) {
+                if c.driver == Driver::None && c.burn < 0.0 && c.pristine && c.vx == 0.0 && c.vz == 0.0 && (!c.wreck || c.wreck_t >= WRECK_SMOULDER) {
                     return;
                 }
                 c.asleep = false;
@@ -1226,10 +1287,10 @@ impl Sim {
                 if c.burn < 0.0 {
                     explode = true;
                 }
-            } else if c.wreck && !(c.kerb && c.wreck_t >= crate::fx::WRECK_SMOULDER) {
+            } else if c.wreck && !(c.kerb && c.wreck_t >= WRECK_SMOULDER) {
                 // (a cold wreck from the kerb stays as it is: it was not burnt here)
                 c.wreck_t += dt;
-                if c.wreck_t > crate::fx::WRECK_GONE {
+                if c.wreck_t > WRECK_GONE {
                     c.dead = true;
                 }
             }
