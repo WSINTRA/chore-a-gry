@@ -55,6 +55,8 @@ pub(crate) mod pops;
 mod traffic_tests;
 #[cfg(test)]
 mod lip_tests;
+#[cfg(test)]
+mod moor_ride_tests;
 
 // ---------------------------------------------------------------------------------------------
 // Data

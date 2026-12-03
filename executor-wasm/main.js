@@ -865,8 +865,24 @@ const PANELS = {
   busker: (j) => busker.frame(j.vol, j.pan),
   garden: (j) => garden.frame(j.vol, j.pan, j.goals, j.since),
   clocks: (j) => clocks.frame(j.vol, j.pan, j.tick, j.hush),
+  // "ride on": a journey made before, not driven again (core/src/ride_on.rs)
+  rideon: (j) => drawRideOn(j),
   // the dev menu's list of scenes (`story list`; dev.js)
   dev: (j) => dev.panel(j),
+}
+
+// "Ride on" (core/src/ride_on.rs): the words that offer it, and the bar that fills while the
+// reins are held in.
+const rideOn = { say: '', hold: -1 }
+function drawRideOn(j) {
+  const el = document.getElementById('rideon')
+  if (!el) return
+  if (rideOn.say !== j.say) {
+    rideOn.say = j.say
+    el.firstElementChild.innerHTML = gp.words(j.say || '')
+    el.style.display = j.say ? 'block' : 'none'
+  }
+  if (rideOn.hold !== j.hold) { rideOn.hold = j.hold; el.lastElementChild.firstElementChild.style.width = `${Math.round(j.hold * 100)}%` }
 }
 
 // ---------------------------------------------------------------- the fight, Mallone, the constable

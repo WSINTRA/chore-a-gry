@@ -117,6 +117,12 @@ impl crate::feature::StoryView for Director {
     fn snapshot(&self) -> String {
         Director::snapshot(self)
     }
+    fn dip_black(&self) -> Option<bool> {
+        Director::dip_black(self)
+    }
+    fn dip(&mut self, hours: f32) -> bool {
+        self.dip_for(hours)
+    }
     fn any(&mut self) -> &mut dyn std::any::Any {
         self
     }

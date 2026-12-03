@@ -107,6 +107,22 @@ of anything coming at it. A story scene's cut set and the road it keeps clear lo
 camera a dog is posed part by part (`beasts::animate_stray`), out to 170 m drawn as one mesh
 standing, mid-stride or lying (`beasts::dog_whole`). Scenario `strays`.
 
+"Ride on" (`core/src/ride_on.rs`; scenario `ride-on`, `harness/tasks/moor-ride.md`): a journey
+with the trap made before is not driven again. Between The Green and the camp at Raven Gill
+(the shortest way by road to the gate below the mast, then Raven Gill Lane), on a trap he is
+driving himself, once the story has had him at the camp (its flag `approach.camp`, set by scene
+07's last line and saved with the story: `story flag approach.camp` sets it in a scenario), the
+page says PULL UP AND HOLD SPACE TO RIDE ON TO THE CAMP (or THE GREEN: the end the trap faces
+along the way). Stood still with Space held and no W for 1.5 s, the picture dips to black (the
+story's dip), the clock moves on by what the rest of the way takes at a trot (unless a scene
+holds the hour), and it comes back with the trap stood at the camp's edge or by the step on The
+Green, him on it. Not offered with the police or Mallone's lot after him, in a fight, a job, a
+cut scene or a conversation, with the trap broken or the horse bolting, up beside somebody
+else's driver, off the way (12 m), or within 150 m of the end. Fields: `ride_on` (the end
+offered: `camp`, `green`, empty when not offered: test it with `~`), `ride_on_left` (metres of
+the way left to that end, 0 when not offered), `ride_on_hold` (how far the hold has got, 0 to
+1), `ride_ons` (times it has taken him). The page's panel is `rideon` (`say`, `hold`).
+
 The cob goes off his tether (the gry job, the story's `cob.gone`) and comes back to it only while
 the tether is out of sight (`Sim::in_sight`, `core/src/animals.rs`), or at once on a cut or a jump
 to a scene: a shot of the empty tether looks away first (`job-gry`). Scenario `green-horse`:

@@ -33,6 +33,18 @@ pub(crate) trait StoryView {
     fn swap_hud(&self, text: &str) -> String;
     /// The story's own snapshot fields (harness/docs/story.md).
     fn snapshot(&self) -> String;
+    /// How a dip to black stands (`story/director/dip.rs`): none under way, or whether the
+    /// picture has gone black yet (it has from the frame the dip's work is done).
+    fn dip_black(&self) -> Option<bool> {
+        None
+    }
+    /// Asks for a dip to black of a feature's own, the clock moved on `hours` at black (not
+    /// where the story holds the hour for a scene); false when it cannot be now (one is under
+    /// way, a cut scene or a conversation is on). The feature does its own work the frame
+    /// `dip_black` turns true (`ride_on.rs`).
+    fn dip(&mut self, _hours: f32) -> bool {
+        false
+    }
     /// Itself, for the story's own feature to have its director back (`story::Scenes`): this
     /// file does not know the director's type, so that nothing which uses a `Feature` (every
     /// feature, and the simulation through the step lists below) depends on the story.
@@ -60,6 +72,11 @@ impl<'a> Cx<'a> {
     /// What the story has done, for a feature.
     pub(crate) fn story(&self) -> &dyn StoryView {
         &*self.story
+    }
+
+    /// Asks the story for a dip to black (`StoryView::dip`).
+    pub(crate) fn dip(&mut self, hours: f32) -> bool {
+        self.story.dip(hours)
     }
 
     /// What the story has done, beside the simulation to change.

@@ -1,0 +1,68 @@
+# "Ride on" (core/src/ride_on.rs; harness/tasks/moor-ride.md): a journey with the trap made before is not driven again. On Viaduct Road heading for the moor: not offered until the story has had him at the camp; then offered, not with the police after him; pulled up with Space held it dips to black and he is at the camp on the trap, the clock moved on; and the same back to The Green from the lane
+time 13
+tp -1500 -1042 -1.5
+wait 3
+spawn trap 2
+mount
+until on_trap == true 4
+cartp -1499.5 -1042.4 -1.514
+wait 1.5
+# never been: nothing offered, and holding the reins in does nothing but hold the cob
+expect ride_on_left == 0
+key space down
+wait 3
+key space up
+expect ride_ons == 0
+expect ride_on_hold == 0
+shot never-been
+# the story has had him at the camp (scene 07's last line sets it)
+story flag approach.camp
+wait 0.5
+expect ride_on ~ camp
+expect ride_on_left > 900
+expect ride_on_left < 1400
+shot offered
+# moving, Space is the reins and no more
+key w down
+wait 3
+key space down
+wait 0.6
+expect ride_on_hold == 0
+key space up
+key w up
+# the police after him: not offered
+heat 2 30
+wait 0.5
+expect ride_on_left == 0
+dev noheat 1
+wait 0.5
+dev noheat 0
+expect heat == 0
+expect ride_on ~ camp
+# pulled up, Space held: the bar fills, the picture dips, and he is there
+key space down
+until ride_on_hold > 0.3 6
+shot holding
+until ride_ons == 1 8
+key space up
+wait 3.5
+shot at-the-camp
+expect on_trap == true
+expect place ~ The Camp
+expect hour > 13.03
+expect car_kmh < 2
+expect ride_on_left == 0
+# and back: turned up the lane, it offers The Green
+cartp -2483.8 -1530.3 1.132
+wait 1
+expect ride_on ~ green
+expect ride_on_left > 3000
+key space down
+until ride_ons == 2 10
+key space up
+wait 3.5
+shot at-the-green
+expect on_trap == true
+expect place ~ The Green
+expect hour > 13.3
+state end

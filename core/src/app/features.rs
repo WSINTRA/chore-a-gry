@@ -37,6 +37,8 @@ pub(crate) fn all() -> Features {
         Box::new(crate::plant::Plant::default()),
         // the building site's people (`site.rs`): their state is the feature's own
         Box::new(crate::site::Site::default()),
+        // a journey made before, not driven again (`ride_on.rs`): its state is the feature's own
+        Box::new(crate::ride_on::RideOn::default()),
         // (the dev menu's switches, `dev.rs`, come after all of these: `App::new` adds them)
     ]
 }

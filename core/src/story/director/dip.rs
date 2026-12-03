@@ -65,6 +65,24 @@ impl Director {
         self.dip = Some(Dip { t: 0.0, black: false, scene, clock: 0.0, waited: 0.0, sleep });
     }
 
+    /// A dip that is not the story's: a feature's (`ride_on.rs`, through `StoryView::dip`),
+    /// which does its own work at black. The clock moves on `hours` there, unless a scene with
+    /// an hour of its own is on (the story holds the day for it). False, and nothing done, when
+    /// a dip is under way or a cut scene or a conversation has the controls.
+    pub(crate) fn dip_for(&mut self, hours: f32) -> bool {
+        if self.dip.is_some() || self.control || matches!(self.run.as_ref().map(|r| &r.phase), Some(Phase::Cut(_))) {
+            return false;
+        }
+        let held = self.run.as_ref().is_some_and(|r| story().scenes[r.sc].hour.is_some());
+        self.dip = Some(Dip { t: 0.0, black: false, scene: None, clock: if held { 0.0 } else { hours.max(0.0) }, waited: 0.0, sleep: false });
+        true
+    }
+
+    /// A dip is under way (none: `None`), and whether the picture has gone black.
+    pub(crate) fn dip_black(&self) -> Option<bool> {
+        self.dip.as_ref().map(|d| d.black)
+    }
+
     /// Each frame: the dip under way, or one for a `clock` that has been waiting.
     pub(super) fn dip_tick(&mut self, sim: &mut Cued, dt: f32) {
         if self.dip.is_none() && self.clock.abs() >= CLOCK_DIP {
