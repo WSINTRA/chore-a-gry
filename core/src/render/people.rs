@@ -430,7 +430,13 @@ pub(super) fn build_human(scene: &mut Scene, hs: &HumanSurf, scale: f32) -> Huma
     });
     // (the tab is Ladjo's, as the telephone receiver is: whoever has that has this)
     let tab = if hs.guns.iter().any(|(w, _)| *w == crate::models::RECEIVER) { tab_gfx(scene, head, hand, fingers[0].as_ref().and_then(|f| f.hand)) } else { None };
-    HumanGfx { root, body, leg, shin, arm, fore, gun, guns, head, hand, skin, scale, speed: 0.0, aim: 0.0, look: (0.0, 0.0), face, fingers, trunk, hunch: 1.0, carry: None, nod: (99.0, 0.0), act: -1.0, was: (0, 0.0), tab, joints: vec![], inertia: Default::default(), meter: Default::default(), crouch: Default::default(), seated: Default::default(), seat_was: 0, interrupt: false, draw: None, plain: None, guard: None, keep_up: false, hands_at: HandsAt::default(), lead: (0.0, 0.0) }.with_joints()
+    HumanGfx {
+        root, body, leg, shin, arm, fore, gun, guns, head, hand, skin, scale, speed: 0.0, aim: 0.0,
+        look: (0.0, 0.0), face, fingers, trunk, hunch: 1.0, carry: None, nod: (99.0, 0.0), act: -1.0, was: (0, 0.0),
+        tab, joints: vec![], inertia: Default::default(), meter: Default::default(), crouch: Default::default(),
+        seated: Default::default(), seat_was: 0, interrupt: false, draw: None, plain: None, guard: None,
+        keep_up: false, hands_at: HandsAt::default(), lead: (0.0, 0.0)
+    }.with_joints()
 }
 
 impl HumanGfx {
@@ -660,7 +666,13 @@ pub(super) fn floor_gait(f: &crate::ragdoll::fall::Fall, left: f32, t: f32) -> G
 impl Gait {
     /// Standing or walking on the ground.
     pub(super) fn on_foot(x: f32, y: f32, z: f32, heading: f32, phase: f32, speed: f32) -> Gait {
-        Gait { x, y, z, heading, phase, speed, aiming: false, elev: 0.0, armed: false, dead: false, look: (0.0, 0.0), t: 0.0, sit: [0.0; 2], seat: 0.0, rise: 0.0, duck: 0.0, hands: None, weapon: 0, drive: 0.0, shrink: 1.0, frame: None, sit_legs: (1.36, 1.28), perf: Default::default(), grip: [crate::gesture::H_RELAXED; 2], near: false, boxing: None, sneak: 0.0, floor: None, splay: 0.0, legs: None, fast: blend::Mask::NONE, turning: 0.0 }
+        Gait {
+            x, y, z, heading, phase, speed, aiming: false, elev: 0.0, armed: false, dead: false, look: (0.0, 0.0),
+            t: 0.0, sit: [0.0; 2], seat: 0.0, rise: 0.0, duck: 0.0, hands: None, weapon: 0, drive: 0.0, shrink: 1.0,
+            frame: None, sit_legs: (1.36, 1.28), perf: Default::default(), grip: [crate::gesture::H_RELAXED; 2],
+            near: false, boxing: None, sneak: 0.0, floor: None, splay: 0.0, legs: None, fast: blend::Mask::NONE,
+            turning: 0.0
+        }
     }
 }
 
@@ -1938,83 +1950,7 @@ impl Render {
                     pose_ragdoll(scene, &self.player, rd, true);
                     ragdoll_drawn(scene, &mut self.player, self.time);
                 }
-                None => {
-                    // the camera looks down on the player, so the line of fire drops by its pitch
-                    let elev = (0.04 - sim.cam.pitch).clamp(-1.0, 0.6);
-                    let mut gait = Gait::on_foot(p.x, p.y.max(footing::at(p.x, p.z, Asker::Feet, Hint::at(p.y)).y), p.z, p.heading, p.phase, p.speed);
-                    gait.aiming = p.aim_t > 0.0 && board.is_none() && !carrying;
-                    gait.elev = elev;
-                    // (a man in the middle of a gesture or sat down has put the gun away; BOXING HOOK:
-                    // nothing in his hands unless he has drawn a gun)
-                    gait.armed = board.is_none() && !carrying && !self.story_unarmed && !sim.boxing.fists && (p.perf.gesture == 0 && p.perf.pose == 0 || p.aim_t > 0.0);
-                    gait.weapon = p.weapon;
-                    gait.dead = p.dead;
-                    // STEALTH HOOK: crouched (not while swimming: then he is low in the water)
-                    gait.sneak = if p.moves.crouch && !p.moves.swim { 1.0 } else { 0.0 };
-                    gait.look = (wrap_angle_euclid(sim.cam.yaw - p.heading), elev);
-                    // (AN3: his head and shoulders ahead of his hips into a turn; not with that rule off)
-                    gait.turning = if crate::compare::on(crate::compare::Rule::Turn) { p.moves.turn } else { 0.0 };
-                    gait.t = self.time;
-                    gait.near = self.cam_near(v3(p.x, p.y, p.z));
-                    // STORY HOOK: how a scene has Ladjo act (`gesture.rs`)
-                    // (on the move a gesture waits until he is still, unless it is one done
-                    // walking: `pose_human`)
-                    gait.perf = p.perf;
-                    // (sat down and got up eased: `seat_fade`)
-                    let sit = if board.is_none() && p.speed < 0.1 { p.perf.pose } else { 0 };
-                    seat_fade(&mut gait, &mut self.player, sit, dt);
-                    if board.is_some() {
-                        gait.perf.gesture = 0;
-                    }
-                    if let Some(b) = board {
-                        board_pose(&mut gait, &b);
-                        gait.grip = [crate::gesture::H_OPEN; 2];
-                    }
-                    // STORY HOOK: an action (`act`, gesture.rs): the whole body, and his head on
-                    // what he is doing, not where the camera looks
-                    let acting = crate::gesture::action(p.perf.gesture);
-                    if acting {
-                        gait.look = (0.0, 0.0);
-                        gait.armed = false;
-                    }
-                    if carrying && !acting {
-                        // the bale held in front by its strings, arms long, leaning back against
-                        // its weight (more as he walks with it)
-                        gait.hands = Some((crate::gesture::CARRY_HANDS, [1.0, 1.0]));
-                        gait.duck = -0.05 - 0.05 * (p.speed / 1.4).min(1.0);
-                        gait.grip = [crate::gesture::H_REINS; 2];
-                        gait.perf.gesture = 0;
-                    } else if let Some(b) = crate::boxing::pose(&sim.boxing.me, self.time).filter(|_| board.is_none() && !p.dead && sim.boxing.fists) {
-                        // BOXING HOOK: his hands up, the punch he is throwing, a slip, a hit
-                        gait.boxing = Some(b);
-                        gait.grip = [crate::gesture::H_FIST; 2];
-                        gait.hands = Some((b.hands, b.w));
-                        gait.armed = false;
-                        gait.aiming = false;
-                    }
-                    // (a punch, a slip, a blow taken, a roll: fast on purpose, not blended)
-                    gait.fast = player_fast(sim);
-                    if !carrying && board.is_none() {
-                        guard_follow(&mut self.player, &mut gait, dt);
-                    }
-                    pose_figure(scene, &mut self.player, &gait, dt);
-                    // MOVES HOOK: sprint, jump and rolls over the walk (render/moves.rs)
-                    if board.is_none() && !p.dead {
-                        moves::pose(scene, &mut self.player, &mut self.moves_gfx, p, (gait.x, gait.y, gait.z, gait.heading), dt);
-                    }
-                    // what jumped since the last frame blended out, the moves' layer with the rest
-                    settle_figure(scene, &mut self.player, &gait, dt);
-                    // (on foot: how far he is drawn from where he is, and where on the screen)
-                    if let Some(r) = scene.get(self.player.root).map(|n| (n.pos, n.rot)).filter(|_| board.is_none()) {
-                        let head = self.player.head.map_or(r.0, |h| world_point(scene, h, self.player.root, V3::zeros()));
-                        self.drift.add(r, (v3(p.x, p.y, p.z), p.heading), head, sim.view);
-                    }
-                    // (where his hands are now: the rope he takes up, the bale between them)
-                    hands_at = self.hands_now(scene);
-                    if carrying {
-                        self.hang_bale(scene, p.speed);
-                    }
-                }
+                None => hands_at = self.player_on_foot(scene, sim, board, carrying, dt),
             }
         }
         // (the snap measure: his pose this frame against the last)
@@ -2040,6 +1976,88 @@ impl Render {
                 self.player.hands_at.held = hands.map(Some);
             }
         }
+    }
+
+    /// The player on his feet: walking, aiming, crouched, acting what a scene has him do, getting
+    /// in or out of something (`board`), carrying the bale, boxing. Says where his hands are now.
+    fn player_on_foot(&mut self, scene: &mut Scene, sim: &Sim, board: Option<BoardView>, carrying: bool, dt: f32) -> Option<[V3; 2]> {
+        let p = &sim.player;
+        // the camera looks down on the player, so the line of fire drops by its pitch
+        let elev = (0.04 - sim.cam.pitch).clamp(-1.0, 0.6);
+        let mut gait = Gait::on_foot(p.x, p.y.max(footing::at(p.x, p.z, Asker::Feet, Hint::at(p.y)).y), p.z, p.heading, p.phase, p.speed);
+        gait.aiming = p.aim_t > 0.0 && board.is_none() && !carrying;
+        gait.elev = elev;
+        // (a man in the middle of a gesture or sat down has put the gun away; BOXING HOOK:
+        // nothing in his hands unless he has drawn a gun)
+        gait.armed = board.is_none() && !carrying && !self.story_unarmed && !sim.boxing.fists && (p.perf.gesture == 0 && p.perf.pose == 0 || p.aim_t > 0.0);
+        gait.weapon = p.weapon;
+        gait.dead = p.dead;
+        // STEALTH HOOK: crouched (not while swimming: then he is low in the water)
+        gait.sneak = if p.moves.crouch && !p.moves.swim { 1.0 } else { 0.0 };
+        gait.look = (wrap_angle_euclid(sim.cam.yaw - p.heading), elev);
+        // (AN3: his head and shoulders ahead of his hips into a turn; not with that rule off)
+        gait.turning = if crate::compare::on(crate::compare::Rule::Turn) { p.moves.turn } else { 0.0 };
+        gait.t = self.time;
+        gait.near = self.cam_near(v3(p.x, p.y, p.z));
+        // STORY HOOK: how a scene has Ladjo act (`gesture.rs`)
+        // (on the move a gesture waits until he is still, unless it is one done
+        // walking: `pose_human`)
+        gait.perf = p.perf;
+        // (sat down and got up eased: `seat_fade`)
+        let sit = if board.is_none() && p.speed < 0.1 { p.perf.pose } else { 0 };
+        seat_fade(&mut gait, &mut self.player, sit, dt);
+        if board.is_some() {
+            gait.perf.gesture = 0;
+        }
+        if let Some(b) = board {
+            board_pose(&mut gait, &b);
+            gait.grip = [crate::gesture::H_OPEN; 2];
+        }
+        // STORY HOOK: an action (`act`, gesture.rs): the whole body, and his head on
+        // what he is doing, not where the camera looks
+        let acting = crate::gesture::action(p.perf.gesture);
+        if acting {
+            gait.look = (0.0, 0.0);
+            gait.armed = false;
+        }
+        if carrying && !acting {
+            // the bale held in front by its strings, arms long, leaning back against
+            // its weight (more as he walks with it)
+            gait.hands = Some((crate::gesture::CARRY_HANDS, [1.0, 1.0]));
+            gait.duck = -0.05 - 0.05 * (p.speed / 1.4).min(1.0);
+            gait.grip = [crate::gesture::H_REINS; 2];
+            gait.perf.gesture = 0;
+        } else if let Some(b) = crate::boxing::pose(&sim.boxing.me, self.time).filter(|_| board.is_none() && !p.dead && sim.boxing.fists) {
+            // BOXING HOOK: his hands up, the punch he is throwing, a slip, a hit
+            gait.boxing = Some(b);
+            gait.grip = [crate::gesture::H_FIST; 2];
+            gait.hands = Some((b.hands, b.w));
+            gait.armed = false;
+            gait.aiming = false;
+        }
+        // (a punch, a slip, a blow taken, a roll: fast on purpose, not blended)
+        gait.fast = player_fast(sim);
+        if !carrying && board.is_none() {
+            guard_follow(&mut self.player, &mut gait, dt);
+        }
+        pose_figure(scene, &mut self.player, &gait, dt);
+        // MOVES HOOK: sprint, jump and rolls over the walk (render/moves.rs)
+        if board.is_none() && !p.dead {
+            moves::pose(scene, &mut self.player, &mut self.moves_gfx, p, (gait.x, gait.y, gait.z, gait.heading), dt);
+        }
+        // what jumped since the last frame blended out, the moves' layer with the rest
+        settle_figure(scene, &mut self.player, &gait, dt);
+        // (on foot: how far he is drawn from where he is, and where on the screen)
+        if let Some(r) = scene.get(self.player.root).map(|n| (n.pos, n.rot)).filter(|_| board.is_none()) {
+            let head = self.player.head.map_or(r.0, |h| world_point(scene, h, self.player.root, V3::zeros()));
+            self.drift.add(r, (v3(p.x, p.y, p.z), p.heading), head, sim.view);
+        }
+        // (where his hands are now: the rope he takes up, the bale between them)
+        let hands_at = self.hands_now(scene);
+        if carrying {
+            self.hang_bale(scene, p.speed);
+        }
+        hands_at
     }
 }
 

@@ -437,6 +437,91 @@ pub fn door_local(kind: CarKind, side: f32) -> (f32, f32) {
     }
 }
 
+/// The trap: its cob's paces and wind (`kit`: what has been bought for him), and the long
+/// turnout's steering. Takes and gives back its speed ahead and sideways, as the bike's
+/// `moto::ride` does.
+fn trap_paces(c: &mut Car, th: f32, vf: f32, vl: f32, on_sand: bool, kit: u8, dt: f32) -> (f32, f32) {
+    let sp = c.kind.spec();
+    let (mut vf, mut vl) = (vf, vl);
+    // A horse has paces, not a throttle: it walks off, settles into a road trot, and
+    // canters for as long as its wind lasts when pushed. Reins held in (the handbrake
+    // key) with forward asked gives a walk; a frightened horse runs for a few seconds
+    // whatever the driver wants.
+    c.bolt = (c.bolt - dt).max(0.0);
+    let bolting = c.bolt > 0.0 && !c.broken();
+    let canter = (c.push && !c.blown) || bolting;
+    let mine = c.driver == Driver::Player;
+    let kit = if mine { kit } else { 0 };
+    if vf > TRAP_TROT + 0.8 && !bolting {
+        c.wind = (c.wind - dt / if kit & crate::jobs::KIT_FEED != 0 { 13.0 } else { 9.0 }).max(0.0);
+        if c.wind <= 0.0 {
+            c.blown = true;
+        }
+    } else {
+        c.wind = (c.wind + dt / if kit & crate::jobs::KIT_HARNESS != 0 { 10.0 } else { 16.0 }).min(1.0);
+        if c.wind > 0.4 {
+            c.blown = false;
+        }
+    }
+    let hold = if c.hp < sp.hp * 0.4 && kit & crate::jobs::KIT_WHEEL == 0 { TRAP_TROT * 0.75 } else { TRAP_CANTER } * if on_sand { 0.8 } else { 1.0 };
+    let (tgt, rate) = if c.broken() {
+        (0.0, 8.0)
+    } else if bolting {
+        (TRAP_CANTER * 0.95, 4.5)
+    } else if th > 0.0 {
+        let g = if c.hb { TRAP_WALK } else if canter { TRAP_CANTER } else { TRAP_TROT };
+        let g = if c.pace > 0.0 { g.min(c.pace.max(1.0)) } else { g };
+        (g.min(hold), if vf > g { 3.0 } else { sp.acc })
+    } else if th < 0.0 {
+        // pull up, then back a step at a time
+        if vf > 0.3 { (0.0, 6.5) } else { (-1.0, 1.5) }
+    } else if c.hb {
+        (0.0, 6.5)
+    } else {
+        (0.0, 1.6)
+    };
+    vf += (tgt - vf).clamp(-rate * dt, rate * dt);
+    if c.x > SHORE && footing::at(c.x, c.z, Asker::Walker, Hint::NONE).kind != footing::Kind::Pier {
+        vf -= vf * 3.0 * dt;
+    }
+    vl *= (-12.0 * dt).exp();
+    // a long turnout swings wide: no spinning on the spot, no sliding the back out
+    let yaw = c.steer * 1.25 * (vf / 5.5).clamp(-1.0, 1.0) / (1.0 + vf.abs() / 20.0) * if bolting { 0.6 } else { 1.0 };
+    c.yaw_rate = yaw;
+    c.h += yaw * dt;
+    c.stride += vf.abs() * dt / horse_stride(vf);
+    (vf, vl)
+}
+
+/// Puts a car that has run into the world (up on a bridge, its parapets) or past the east
+/// limit back out of it, turned and slowed by the blow. The hardest blow, m/s.
+fn hit_world(world: &World, c: &mut Car) -> f32 {
+    let mut impact = 0.0f32;
+    let (sh, ch) = (c.h.sin(), c.h.cos());
+    // (up on a bridge there is nothing to hit but its parapets)
+    for s in [1.0f32, -1.0, 0.0] {
+        let (mut px, mut pz) = (c.x + sh * c.off * s, c.z + ch * c.off * s);
+        let hit = if c.upper { crate::roads::ground::deck_keep(&mut px, &mut pz, c.rad) } else { world.collide_circle(&mut px, &mut pz, c.rad) };
+        if let Some((nx, nz)) = hit {
+            c.x = px - sh * c.off * s;
+            c.z = pz - ch * c.off * s;
+            let vn = c.vx * nx + c.vz * nz;
+            if vn < 0.0 {
+                c.vx -= 1.3 * vn * nx;
+                c.vz -= 1.3 * vn * nz;
+                impact = impact.max(-vn);
+                c.h += s * (ch * nx - sh * nz) * (-vn).min(10.0) * 0.02;
+            }
+        }
+    }
+    let east = footing::east_limit(c.x, c.z, 0.0);
+    if c.x > east {
+        c.x = east;
+        c.vx = c.vx.min(0.0);
+    }
+    impact
+}
+
 impl Sim {
     pub fn spawn_car(&mut self, kind: CarKind, x: f32, z: f32, h: f32, color: u32) -> u32 {
         let id = self.id();
@@ -1060,53 +1145,7 @@ impl Sim {
             } else if c.kind == CarKind::Dumper {
                 (vf, vl) = super::dumper::drive(c, th, vf, vl, on_sand, dt);
             } else if trap {
-                // A horse has paces, not a throttle: it walks off, settles into a road trot, and
-                // canters for as long as its wind lasts when pushed. Reins held in (the handbrake
-                // key) with forward asked gives a walk; a frightened horse runs for a few seconds
-                // whatever the driver wants.
-                c.bolt = (c.bolt - dt).max(0.0);
-                let bolting = c.bolt > 0.0 && !c.broken();
-                let canter = (c.push && !c.blown) || bolting;
-                let mine = c.driver == Driver::Player;
-                let kit = if mine { kit } else { 0 };
-                if vf > TRAP_TROT + 0.8 && !bolting {
-                    c.wind = (c.wind - dt / if kit & crate::jobs::KIT_FEED != 0 { 13.0 } else { 9.0 }).max(0.0);
-                    if c.wind <= 0.0 {
-                        c.blown = true;
-                    }
-                } else {
-                    c.wind = (c.wind + dt / if kit & crate::jobs::KIT_HARNESS != 0 { 10.0 } else { 16.0 }).min(1.0);
-                    if c.wind > 0.4 {
-                        c.blown = false;
-                    }
-                }
-                let hold = if c.hp < sp.hp * 0.4 && kit & crate::jobs::KIT_WHEEL == 0 { TRAP_TROT * 0.75 } else { TRAP_CANTER } * if on_sand { 0.8 } else { 1.0 };
-                let (tgt, rate) = if c.broken() {
-                    (0.0, 8.0)
-                } else if bolting {
-                    (TRAP_CANTER * 0.95, 4.5)
-                } else if th > 0.0 {
-                    let g = if c.hb { TRAP_WALK } else if canter { TRAP_CANTER } else { TRAP_TROT };
-                    let g = if c.pace > 0.0 { g.min(c.pace.max(1.0)) } else { g };
-                    (g.min(hold), if vf > g { 3.0 } else { sp.acc })
-                } else if th < 0.0 {
-                    // pull up, then back a step at a time
-                    if vf > 0.3 { (0.0, 6.5) } else { (-1.0, 1.5) }
-                } else if c.hb {
-                    (0.0, 6.5)
-                } else {
-                    (0.0, 1.6)
-                };
-                vf += (tgt - vf).clamp(-rate * dt, rate * dt);
-                if c.x > SHORE && footing::at(c.x, c.z, Asker::Walker, Hint::NONE).kind != footing::Kind::Pier {
-                    vf -= vf * 3.0 * dt;
-                }
-                vl *= (-12.0 * dt).exp();
-                // a long turnout swings wide: no spinning on the spot, no sliding the back out
-                let yaw = c.steer * 1.25 * (vf / 5.5).clamp(-1.0, 1.0) / (1.0 + vf.abs() / 20.0) * if bolting { 0.6 } else { 1.0 };
-                c.yaw_rate = yaw;
-                c.h += yaw * dt;
-                c.stride += vf.abs() * dt / horse_stride(vf);
+                (vf, vl) = trap_paces(c, th, vf, vl, on_sand, kit, dt);
             } else if th > 0.0 {
                 if vf < max {
                     vf += th * sp.acc * dt * if vf < 0.0 { 2.0 } else { 1.0 };
@@ -1140,28 +1179,7 @@ impl Sim {
             c.upper = footing::at(c.x, c.z, Asker::Wheel, Hint::was(c.upper.into(), was)).level == footing::Level::Upper;
             c.roll += (if moto { 0.0 } else { (vl * 0.02).clamp(-0.12, 0.12) } - c.roll) * (8.0 * dt).min(1.0);
 
-            let (sh, ch) = (c.h.sin(), c.h.cos());
-            // (up on a bridge there is nothing to hit but its parapets)
-            for s in [1.0f32, -1.0, 0.0] {
-                let (mut px, mut pz) = (c.x + sh * c.off * s, c.z + ch * c.off * s);
-                let hit = if c.upper { crate::roads::ground::deck_keep(&mut px, &mut pz, c.rad) } else { self.world.collide_circle(&mut px, &mut pz, c.rad) };
-                if let Some((nx, nz)) = hit {
-                    c.x = px - sh * c.off * s;
-                    c.z = pz - ch * c.off * s;
-                    let vn = c.vx * nx + c.vz * nz;
-                    if vn < 0.0 {
-                        c.vx -= 1.3 * vn * nx;
-                        c.vz -= 1.3 * vn * nz;
-                        impact = impact.max(-vn);
-                        c.h += s * (ch * nx - sh * nz) * (-vn).min(10.0) * 0.02;
-                    }
-                }
-            }
-            let east = footing::east_limit(c.x, c.z, 0.0);
-            if c.x > east {
-                c.x = east;
-                c.vx = c.vx.min(0.0);
-            }
+            impact = impact.max(hit_world(&self.world, c));
 
             // FIRE (fx.rs): the steam, smoke and flames of a damaged, burning or burnt-out car are
             // made by `fx::Effects` from its state (hp, burn, wreck_t); here only the fuse runs and

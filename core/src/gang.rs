@@ -200,7 +200,12 @@ pub struct Gang {
 
 impl Default for Gang {
     fn default() -> Self {
-        Gang { threat: 0.0, known: 0, on_turf: None, off_t: 99.0, unseen: 99.0, lookouts: vec![], corner_cd: Default::default(), seen: false, spawn_t: 0.0, sent: 0, beaten: 0, cool: 0.0, backing: false, back_said: false, forced: None, boxed: 0.0, boss_down: [0.0; 4], calls: 0, last: String::new(), dirty: true, lost_t: 0.0, motors: Default::default(), signals: Default::default() }
+        Gang {
+            threat: 0.0, known: 0, on_turf: None, off_t: 99.0, unseen: 99.0, lookouts: vec![],
+            corner_cd: Default::default(), seen: false, spawn_t: 0.0, sent: 0, beaten: 0, cool: 0.0, backing: false,
+            back_said: false, forced: None, boxed: 0.0, boss_down: [0.0; 4], calls: 0, last: String::new(),
+            dirty: true, lost_t: 0.0, motors: Default::default(), signals: Default::default()
+        }
     }
 }
 

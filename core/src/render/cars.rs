@@ -589,22 +589,8 @@ impl Render {
         let mut passenger: Option<((V3, UnitQuaternion<f32>), CarKind)> = None;
         let mut ride: Option<(V3, f32)> = None;
         // doors that somebody is using: the player's, and a passenger's
-        let mut open: Vec<(u32, usize, f32)> = vec![];
-        if let Some(b) = board.as_ref().filter(|b| !b.trap) {
-            open.push((b.car, if b.side > 0.0 { 1 } else { 0 }, sim.door_open(b.car)));
-        }
-        if let Some((car, r)) = rider.as_ref().and_then(|r| r.car.map(|c| (c, r))) {
-            let k = match r.state {
-                RiderState::Reach => smooth(r.k, 0.0, 1.0),
-                RiderState::In => 1.0 - smooth(r.k, 0.75, 1.0),
-                _ => 0.0,
-            };
-            open.push((car, 0, k));
-        }
-        // (STORY HOOK: a cut scene's bus at a stop)
-        for c in sim.cars.iter().filter(|c| c.door > 0.0) {
-            open.push((c.id, 0, c.door));
-        }
+        let open = doors_in_use(sim, &board, rider);
+        let lit = Lights { sim, flash, lamps_on };
         let cam = sim.cam.pos;
         for c in &sim.cars {
             // (the bikes are posed by `render/motos.rs`)
@@ -626,46 +612,14 @@ impl Render {
             let near = (c.x - cam.x).hypot(c.z - cam.z);
             let was = self.cars.get(&c.id).map(|g| g.detail);
             let detail = near < if was == Some(true) { DETAIL_VIEW + 12.0 } else { DETAIL_VIEW } || farmgfx::whole_always(c.kind) || c.driver == Driver::Player || sim.player.car == Some(c.id) || open.iter().any(|o| o.0 == c.id);
-            let rebuild = match self.cars.get(&c.id) {
-                Some(g) => g.wreck != c.wreck || g.detail != detail || (c.wreck && g.rested != c.rest.is_some()),
-                None => true,
-            };
-            if rebuild {
-                if let Some(old) = self.cars.remove(&c.id) {
-                    scene.remove(old.root);
-                    if let Some(d) = old.driver {
-                        scene.remove(d.root);
-                    }
-                }
-                let g = self.build_car(scene, c, detail);
-                self.cars.insert(c.id, g);
-            }
+            self.rebuild_car(scene, c, detail);
             // asleep at the kerb and already in its place: nothing on it moves
             let still = c.asleep && self.show.is_none() && !open.iter().any(|o| o.0 == c.id);
             if still && self.cars[&c.id].placed {
                 continue;
             }
             let frame = car_frame(c);
-            // somebody at the wheel of a car in traffic, when it is close enough to see them
-            let want_driver = c.driver == Driver::Ai && !c.wreck && near < if self.cars[&c.id].driver.is_some() { DRIVER_VIEW + 8.0 } else { DRIVER_VIEW };
-            if want_driver != self.cars[&c.id].driver.is_some() {
-                let d = if want_driver {
-                    // (DRIVEN HOOK: the story's driver when somebody is taking the player somewhere)
-                    let look = sim.driven_car().filter(|d| d.0 == c.id).map_or(driver_look(c.id), |d| d.1);
-                    // (the police by the car's number; stooped, all of them, as the townsperson would be)
-                    let (hs, size) = self.look_surf(match c.kind {
-                        CarKind::Swat => Look::Armed(c.id),
-                        k if k.is_cop() => Look::Bobby(c.id),
-                        _ => look,
-                    });
-                    Some(build_human(scene, &hs, size).with_hunch(look.hunch()))
-                } else {
-                    None
-                };
-                if let Some(old) = std::mem::replace(&mut self.cars.get_mut(&c.id).unwrap().driver, d) {
-                    scene.remove(old.root);
-                }
-            }
+            self.traffic_driver(scene, sim, c, near);
             let show = self.show.filter(|_| c.driver == Driver::None);
             let time = self.time;
             let g = self.cars.get_mut(&c.id).unwrap();
@@ -678,58 +632,14 @@ impl Render {
                 passenger = Some((frame, c.kind));
             }
             if !g.wreck {
-                // wheels roll with the ground covered; the front pair steer
-                let lock = show.map_or(c.steer, |s| s.1).clamp(-1.0, 1.0) * 0.52;
-                g.steer += (lock - g.steer) * (dt * 9.0).min(1.0);
-                if (g.steer - g.posed.1).abs() > 2e-3 || (c.odo - g.posed.0).abs() > 1e-4 {
-                    g.posed = (c.odo, g.steer);
-                    // (the model's wheels turn forward with a negative angle about their axle)
-                    let turn = |r: f32| rot_z(-(c.odo / r).rem_euclid(2.0 * PI));
-                    let roll = turn(g.wheel_r);
-                    for (k, (h, front)) in g.wheels.iter().enumerate() {
-                        let roll = g.radii.get(k).map_or(roll, |r| turn(*r));
-                        let lock = if farmgfx::steers_behind(c.kind) { -g.steer } else { g.steer };
-                        scene.node(*h).set_rotation(if *front { rot_y(lock) * roll } else { roll });
-                    }
-                }
+                roll_wheels(scene, g, c, show, dt);
                 if !g.extras.is_empty() {
                     if let Some(s) = self.car_surf.get(&c.kind) {
                         farmgfx::pose_parts(scene, g, s, c);
                     }
                 }
-                for k in 0..2 {
-                    let Some(h) = g.doors[k] else { continue };
-                    let want = open.iter().find(|o| o.0 == c.id && o.1 == k).map(|o| o.2).or(show.map(|s| if k == 1 { s.0 } else { s.0 * 0.55 })).unwrap_or(0.0);
-                    if (want - g.door[k]).abs() > 1e-3 {
-                        g.door[k] = want;
-                        // the driver's door opens with a positive turn about the hinge, the nearside one negative
-                        scene.node(h).set_rotation(rot_y(if k == 1 { g.door_open } else { -g.door_open } * want));
-                        if let (0, Some(l)) = (k, g.leaf) {
-                            scene.node(l).set_rotation(rot_y(g.door_open * want));
-                        }
-                    }
-                }
-                if !g.lights.is_empty() {
-                    let on = c.driver == Driver::Ai || (c.driver == Driver::Player && sim.heat.level > 0);
-                    for (k, h) in g.lights.iter().enumerate() {
-                        let lit = on && (flash == (k % 2 == 0));
-                        if scene.get(*h).is_some_and(|n| n.visible != lit) {
-                            scene.node(*h).set_visibility(lit);
-                        }
-                    }
-                }
-                if !g.lights.is_empty() && (c.driver == Driver::Ai || (c.driver == Driver::Player && sim.heat.level > 0)) {
-                    roof_light(scene, frame, g.roof, flash);
-                }
-                if let Some(h) = g.lamps {
-                    let lit = lamps_on && c.driver != Driver::None;
-                    if scene.get(h).is_some_and(|n| n.visible != lit) {
-                        scene.node(h).set_visibility(lit);
-                    }
-                    if let (true, Some((head, tail))) = (lit && near < LIGHT_VIEW, self.car_surf.get(&c.kind).and_then(|s| s.beams)) {
-                        beam_lights(scene, frame, head, tail, c.driver == Driver::Player);
-                    }
-                }
+                swing_doors(scene, g, c, show, &open);
+                lit.pose(scene, g, c, frame, near, self.car_surf.get(&c.kind).and_then(|s| s.beams));
                 if let Some(d) = g.driver.as_mut() {
                     let mut gait = seated_gait(seat_local(c.kind), Some(g.steer), frame, time + c.id as f32);
                     gait.look = (g.steer * 0.5, 0.0);
@@ -744,6 +654,55 @@ impl Render {
             }
             self.sync_load(scene, c, &load);
         }
+        self.drop_gone(scene, &seen);
+        Seats { seat, in_car, passenger, ride }
+    }
+
+    /// Builds the car's figure again when it is not the one the car needs now: wrecked, come
+    /// near or gone far (`detail`), a wreck moved from where it was left; or builds its first.
+    fn rebuild_car(&mut self, scene: &mut Scene, c: &Car, detail: bool) {
+        let rebuild = match self.cars.get(&c.id) {
+            Some(g) => g.wreck != c.wreck || g.detail != detail || (c.wreck && g.rested != c.rest.is_some()),
+            None => true,
+        };
+        if rebuild {
+            if let Some(old) = self.cars.remove(&c.id) {
+                scene.remove(old.root);
+                if let Some(d) = old.driver {
+                    scene.remove(d.root);
+                }
+            }
+            let g = self.build_car(scene, c, detail);
+            self.cars.insert(c.id, g);
+        }
+    }
+
+    /// Somebody at the wheel of a car in traffic, when it is close enough to see them: built as
+    /// it comes near, dropped as it goes.
+    fn traffic_driver(&mut self, scene: &mut Scene, sim: &Sim, c: &Car, near: f32) {
+        let want_driver = c.driver == Driver::Ai && !c.wreck && near < if self.cars[&c.id].driver.is_some() { DRIVER_VIEW + 8.0 } else { DRIVER_VIEW };
+        if want_driver != self.cars[&c.id].driver.is_some() {
+            let d = if want_driver {
+                // (DRIVEN HOOK: the story's driver when somebody is taking the player somewhere)
+                let look = sim.driven_car().filter(|d| d.0 == c.id).map_or(driver_look(c.id), |d| d.1);
+                // (the police by the car's number; stooped, all of them, as the townsperson would be)
+                let (hs, size) = self.look_surf(match c.kind {
+                    CarKind::Swat => Look::Armed(c.id),
+                    k if k.is_cop() => Look::Bobby(c.id),
+                    _ => look,
+                });
+                Some(build_human(scene, &hs, size).with_hunch(look.hunch()))
+            } else {
+                None
+            };
+            if let Some(old) = std::mem::replace(&mut self.cars.get_mut(&c.id).unwrap().driver, d) {
+                scene.remove(old.root);
+            }
+        }
+    }
+
+    /// Drops the figures of the cars and traps that are gone (`seen`: those still there).
+    fn drop_gone(&mut self, scene: &mut Scene, seen: &HashSet<u32>) {
         let gone: Vec<u32> = self.cars.keys().filter(|k| !seen.contains(k)).copied().collect();
         for k in gone {
             if let Some(g) = self.cars.remove(&k) {
@@ -752,7 +711,8 @@ impl Render {
                     scene.remove(d.root);
                 }
             }
-        }        let gone: Vec<u32> = self.cars.keys().filter(|k| !seen.contains(k)).copied().collect();
+        }
+        let gone: Vec<u32> = self.cars.keys().filter(|k| !seen.contains(k)).copied().collect();
         for k in gone {
             if let Some(g) = self.cars.remove(&k) {
                 scene.remove(g.root);
@@ -771,6 +731,98 @@ impl Render {
                 }
             }
         }
-        Seats { seat, in_car, passenger, ride }
+    }
+}
+
+/// The doors that somebody is using, the player's and a passenger's: the car, which door
+/// (0 nearside, 1 the driver's) and how far open.
+fn doors_in_use(sim: &Sim, board: &Option<BoardView>, rider: &Option<crate::jobs::RiderView>) -> Vec<(u32, usize, f32)> {
+    let mut open: Vec<(u32, usize, f32)> = vec![];
+    if let Some(b) = board.as_ref().filter(|b| !b.trap) {
+        open.push((b.car, if b.side > 0.0 { 1 } else { 0 }, sim.door_open(b.car)));
+    }
+    if let Some((car, r)) = rider.as_ref().and_then(|r| r.car.map(|c| (c, r))) {
+        let k = match r.state {
+            RiderState::Reach => smooth(r.k, 0.0, 1.0),
+            RiderState::In => 1.0 - smooth(r.k, 0.75, 1.0),
+            _ => 0.0,
+        };
+        open.push((car, 0, k));
+    }
+    // (STORY HOOK: a cut scene's bus at a stop)
+    for c in sim.cars.iter().filter(|c| c.door > 0.0) {
+        open.push((c.id, 0, c.door));
+    }
+    open
+}
+
+/// The wheels roll with the ground covered; the front pair steer (`show`: the showroom's door
+/// and steering, for a car nobody is in).
+fn roll_wheels(scene: &mut Scene, g: &mut CarGfx, c: &Car, show: Option<(f32, f32)>, dt: f32) {
+    let lock = show.map_or(c.steer, |s| s.1).clamp(-1.0, 1.0) * 0.52;
+    g.steer += (lock - g.steer) * (dt * 9.0).min(1.0);
+    if (g.steer - g.posed.1).abs() > 2e-3 || (c.odo - g.posed.0).abs() > 1e-4 {
+        g.posed = (c.odo, g.steer);
+        // (the model's wheels turn forward with a negative angle about their axle)
+        let turn = |r: f32| rot_z(-(c.odo / r).rem_euclid(2.0 * PI));
+        let roll = turn(g.wheel_r);
+        for (k, (h, front)) in g.wheels.iter().enumerate() {
+            let roll = g.radii.get(k).map_or(roll, |r| turn(*r));
+            let lock = if farmgfx::steers_behind(c.kind) { -g.steer } else { g.steer };
+            scene.node(*h).set_rotation(if *front { rot_y(lock) * roll } else { roll });
+        }
+    }
+}
+
+/// The two front doors, as far open as whoever is using them (`open`) or the showroom has them.
+fn swing_doors(scene: &mut Scene, g: &mut CarGfx, c: &Car, show: Option<(f32, f32)>, open: &[(u32, usize, f32)]) {
+    for k in 0..2 {
+        let Some(h) = g.doors[k] else { continue };
+        let want = open.iter().find(|o| o.0 == c.id && o.1 == k).map(|o| o.2).or(show.map(|s| if k == 1 { s.0 } else { s.0 * 0.55 })).unwrap_or(0.0);
+        if (want - g.door[k]).abs() > 1e-3 {
+            g.door[k] = want;
+            // the driver's door opens with a positive turn about the hinge, the nearside one negative
+            scene.node(h).set_rotation(rot_y(if k == 1 { g.door_open } else { -g.door_open } * want));
+            if let (0, Some(l)) = (k, g.leaf) {
+                scene.node(l).set_rotation(rot_y(g.door_open * want));
+            }
+        }
+    }
+}
+
+/// What the cars' lights go by this frame: the police lights' flash, and lamps lit for the dark.
+#[derive(Clone, Copy)]
+struct Lights<'a> {
+    sim: &'a Sim,
+    flash: bool,
+    lamps_on: bool,
+}
+
+impl Lights<'_> {
+    /// One car's lights: the police kinds' roof lights flashing, and the head and tail lamps
+    /// with their beams (`beams`: where the lamps are, if the model says) when it is near.
+    fn pose(self, scene: &mut Scene, g: &CarGfx, c: &Car, frame: (V3, UnitQuaternion<f32>), near: f32, beams: Option<(V3, V3)>) {
+        let Lights { sim, flash, lamps_on } = self;
+        if !g.lights.is_empty() {
+            let on = c.driver == Driver::Ai || (c.driver == Driver::Player && sim.heat.level > 0);
+            for (k, h) in g.lights.iter().enumerate() {
+                let lit = on && (flash == (k % 2 == 0));
+                if scene.get(*h).is_some_and(|n| n.visible != lit) {
+                    scene.node(*h).set_visibility(lit);
+                }
+            }
+        }
+        if !g.lights.is_empty() && (c.driver == Driver::Ai || (c.driver == Driver::Player && sim.heat.level > 0)) {
+            roof_light(scene, frame, g.roof, flash);
+        }
+        if let Some(h) = g.lamps {
+            let lit = lamps_on && c.driver != Driver::None;
+            if scene.get(h).is_some_and(|n| n.visible != lit) {
+                scene.node(h).set_visibility(lit);
+            }
+            if let (true, Some((head, tail))) = (lit && near < LIGHT_VIEW, beams) {
+                beam_lights(scene, frame, head, tail, c.driver == Driver::Player);
+            }
+        }
     }
 }

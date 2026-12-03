@@ -226,6 +226,102 @@ pub struct Scram {
     t: f32,
 }
 
+/// What a lad does next when what he was at has run its time: mostly laps, now and then a
+/// trick or a stop (`t`: the scramblers' clock). The mode and how long it has left.
+fn next_mode(r: &Rider, t: f32, dt: f32) -> (Mode, f32) {
+    let mut mode = r.mode;
+    let mut mode_t = r.mode_t - dt;
+    let n = r.n.wrapping_add((t * 0.37) as u32);
+    if mode_t <= 0.0 {
+        // what next: mostly laps, now and then a trick or a stop
+        let roll = hash(r.n as i32, (t * 3.0) as i32, 0x77a1) % 100;
+        (mode, mode_t) = match (mode, roll) {
+            (Mode::Lap, 0..=29) => (Mode::Wheelie, 2.2),
+            (Mode::Lap, 30..=54) => (Mode::Skid, 1.3),
+            (Mode::Lap, 55..=67) => (Mode::Idle, 4.0 + (roll % 5) as f32),
+            _ => (Mode::Lap, 4.0 + (n % 60) as f32 * 0.1),
+        };
+    }
+    (mode, mode_t)
+}
+
+/// Where a lad at (`cx`, `cz`) is going: a point along the loop ahead of him; at the player
+/// (`px`, `pz`), riled.
+fn make_for(r: &Rider, mode: Mode, (cx, cz): (f32, f32), (px, pz): (f32, f32), alive: bool) -> (f32, f32) {
+    let rec = &recs()[r.rec];
+    let dpl = (px - cx).hypot(pz - cz);
+    if mode == Mode::Buzz && dpl < 90.0 && alive {
+        // past him close, not into him
+        let side = if (r.n & 1) == 0 { 3.5 } else { -3.5 };
+        let (dx, dz) = ((px - cx) / dpl.max(0.1), (pz - cz) / dpl.max(0.1));
+        (px - dz * side, pz + dx * side)
+    } else {
+        let (lx, lz) = (rec.rx.max(1.0) * r.lane, rec.rz.max(1.0) * r.lane);
+        let (ux, uz) = ((cx - rec.x) / lx, (cz - rec.z) / lz);
+        let a = uz.atan2(ux) + r.dir * 0.55;
+        // drawn back onto the loop when off it
+        (rec.x + lx * a.cos(), rec.z + lz * a.sin())
+    }
+}
+
+/// The lad on bike `i` out of the others' way, round whatever stands on the rec and never
+/// into anybody: the speed he wants and his steering changed for what is ahead of him, and
+/// whether something is close.
+fn keep_clear(sim: &Sim, i: usize, err: f32, tgt: f32, steer: f32) -> (f32, f32, bool) {
+    let (px, pz) = (sim.player.x, sim.player.z);
+    let on_foot = sim.player.car.is_none() && !sim.player.dead;
+    let (cx, cz, ch, v) = (sim.cars[i].x, sim.cars[i].z, sim.cars[i].h, sim.cars[i].fwd());
+    let (mut tgt, mut steer) = (tgt, steer);
+    let (fx, fz) = (ch.sin(), ch.cos());
+    let ahead = |x: f32, z: f32, reach: f32| {
+        let (rx, rz) = (x - cx, z - cz);
+        let a = rx * fx + rz * fz;
+        let l = -rx * fz + rz * fx;
+        (a > 0.3 && a < reach && l.abs() < 2.2).then_some(l)
+    };
+    let reach = 5.0 + v.max(0.0) * 0.8;
+    let mut close = false;
+    for o in sim.cars.iter().filter(|o| o.id != sim.cars[i].id && (o.x - cx).abs() < 25.0 && (o.z - cz).abs() < 25.0) {
+        if let Some(l) = ahead(o.x, o.z, reach) {
+            tgt = tgt.min(3.0);
+            close = true;
+            steer = (steer - l.signum() * 0.7).clamp(-1.0, 1.0);
+        }
+    }
+    // and round whatever stands on the rec (a goal, a lamp, a bench): feel ahead for it
+    // (the way out of whatever it touched there, if anything)
+    let feel = |a: f32, d: f32| {
+        let h = ch + a;
+        let (mut x, mut z) = (cx + h.sin() * d, cz + h.cos() * d);
+        sim.world.collide_circle(&mut x, &mut z, 0.8)
+    };
+    // (along the line it is turning on, as well as straight ahead: leaned round a loop at
+    // speed, a post on the curve is not dead ahead)
+    let turn = sim.cars[i].yaw_rate;
+    for d in [2.5, 5.0, 4.0 + v.max(0.0) * 0.5, 4.0 + v.max(0.0) * 0.9] {
+        let arc = turn * d / (2.0 * v.max(1.0));
+        let on = feel(arc, d).map(|n| (arc, n)).or_else(|| feel(0.0, d).map(|n| (0.0, n)));
+        if let Some((a, (nx, nz))) = on {
+            close = true;
+            tgt = tgt.min(if d < 3.0 { 0.0 } else { 4.0 });
+            let (l, r) = (feel(a + 0.5, d).is_some(), feel(a - 0.5, d).is_some());
+            // (neither side, or both: away from it, the side the way out of it points)
+            let away = -nx * fz + nz * fx;
+            steer = if l && !r { -1.0 } else if r && !l { 1.0 } else if away.abs() > 0.2 { -away.signum() } else if err >= 0.0 { 1.0 } else { -1.0 };
+            break;
+        }
+    }
+    let people = sim.humans.iter().filter(|h| !h.dead && (h.x - cx).abs() < 15.0 && (h.z - cz).abs() < 15.0).map(|h| (h.x, h.z)).chain(on_foot.then_some((px, pz)));
+    for (hx, hz) in people {
+        if let Some(l) = ahead(hx, hz, reach) {
+            tgt = 0.0;
+            close = true;
+            steer = (steer - l.signum() * 0.8).clamp(-1.0, 1.0);
+        }
+    }
+    (tgt, steer, close)
+}
+
 impl Sim {
     /// One step of the scramblers: who was thrown off what, the parked bikes, the lads coming
     /// and going, riding, shouting, and the angry ones.
@@ -517,35 +613,11 @@ impl Sim {
             if self.cars[i].driver != Driver::Ai {
                 continue;
             }
-            let rec = &recs()[r.rec];
             let (cx, cz, ch, v) = (self.cars[i].x, self.cars[i].z, self.cars[i].h, self.cars[i].fwd());
-            let mut mode = r.mode;
-            let mut mode_t = r.mode_t - dt;
-            let n = r.n.wrapping_add((self.scram.t * 0.37) as u32);
-            if mode_t <= 0.0 {
-                // what next: mostly laps, now and then a trick or a stop
-                let roll = hash(r.n as i32, (self.scram.t * 3.0) as i32, 0x77a1) % 100;
-                (mode, mode_t) = match (mode, roll) {
-                    (Mode::Lap, 0..=29) => (Mode::Wheelie, 2.2),
-                    (Mode::Lap, 30..=54) => (Mode::Skid, 1.3),
-                    (Mode::Lap, 55..=67) => (Mode::Idle, 4.0 + (roll % 5) as f32),
-                    _ => (Mode::Lap, 4.0 + (n % 60) as f32 * 0.1),
-                };
-            }
+            let (mode, mode_t) = next_mode(r, self.scram.t, dt);
             // where it is going: a point along the loop ahead of it; at him, riled
             let dpl = (px - cx).hypot(pz - cz);
-            let (tx, tz) = if mode == Mode::Buzz && dpl < 90.0 && !self.player.dead {
-                // past him close, not into him
-                let side = if (r.n & 1) == 0 { 3.5 } else { -3.5 };
-                let (dx, dz) = ((px - cx) / dpl.max(0.1), (pz - cz) / dpl.max(0.1));
-                (px - dz * side, pz + dx * side)
-            } else {
-                let (lx, lz) = (rec.rx.max(1.0) * r.lane, rec.rz.max(1.0) * r.lane);
-                let (ux, uz) = ((cx - rec.x) / lx, (cz - rec.z) / lz);
-                let a = uz.atan2(ux) + r.dir * 0.55;
-                // drawn back onto the loop when off it
-                (rec.x + lx * a.cos(), rec.z + lz * a.sin())
-            };
+            let (tx, tz) = make_for(r, mode, (cx, cz), (px, pz), !self.player.dead);
             let err = wrap_angle((tx - cx).atan2(tz - cz) - ch);
             let mut steer = (err * 2.0).clamp(-1.0, 1.0);
             let mut tgt = match mode {
@@ -559,53 +631,8 @@ impl Sim {
                 tgt = tgt.min(6.0);
             }
             // out of each other's way, and never into anybody
-            let (fx, fz) = (ch.sin(), ch.cos());
-            let ahead = |x: f32, z: f32, reach: f32| {
-                let (rx, rz) = (x - cx, z - cz);
-                let a = rx * fx + rz * fz;
-                let l = -rx * fz + rz * fx;
-                (a > 0.3 && a < reach && l.abs() < 2.2).then_some(l)
-            };
-            let reach = 5.0 + v.max(0.0) * 0.8;
-            let mut close = false;
-            for o in self.cars.iter().filter(|o| o.id != self.cars[i].id && (o.x - cx).abs() < 25.0 && (o.z - cz).abs() < 25.0) {
-                if let Some(l) = ahead(o.x, o.z, reach) {
-                    tgt = tgt.min(3.0);
-                    close = true;
-                    steer = (steer - l.signum() * 0.7).clamp(-1.0, 1.0);
-                }
-            }
-            // and round whatever stands on the rec (a goal, a lamp, a bench): feel ahead for it
-            // (the way out of whatever it touched there, if anything)
-            let feel = |a: f32, d: f32| {
-                let h = ch + a;
-                let (mut x, mut z) = (cx + h.sin() * d, cz + h.cos() * d);
-                self.world.collide_circle(&mut x, &mut z, 0.8)
-            };
-            // (along the line it is turning on, as well as straight ahead: leaned round a loop at
-            // speed, a post on the curve is not dead ahead)
-            let turn = self.cars[i].yaw_rate;
-            for d in [2.5, 5.0, 4.0 + v.max(0.0) * 0.5, 4.0 + v.max(0.0) * 0.9] {
-                let arc = turn * d / (2.0 * v.max(1.0));
-                let on = feel(arc, d).map(|n| (arc, n)).or_else(|| feel(0.0, d).map(|n| (0.0, n)));
-                if let Some((a, (nx, nz))) = on {
-                    close = true;
-                    tgt = tgt.min(if d < 3.0 { 0.0 } else { 4.0 });
-                    let (l, r) = (feel(a + 0.5, d).is_some(), feel(a - 0.5, d).is_some());
-                    // (neither side, or both: away from it, the side the way out of it points)
-                    let away = -nx * fz + nz * fx;
-                    steer = if l && !r { -1.0 } else if r && !l { 1.0 } else if away.abs() > 0.2 { -away.signum() } else if err >= 0.0 { 1.0 } else { -1.0 };
-                    break;
-                }
-            }
-            let people = self.humans.iter().filter(|h| !h.dead && (h.x - cx).abs() < 15.0 && (h.z - cz).abs() < 15.0).map(|h| (h.x, h.z)).chain(on_foot.then_some((px, pz)));
-            for (hx, hz) in people {
-                if let Some(l) = ahead(hx, hz, reach) {
-                    tgt = 0.0;
-                    close = true;
-                    steer = (steer - l.signum() * 0.8).clamp(-1.0, 1.0);
-                }
-            }
+            let close;
+            (tgt, steer, close) = keep_clear(self, i, err, tgt, steer);
             let (mut throttle, mut hb, mut push) = (if v < tgt { 1.0 } else if close && v > tgt { -1.0 } else if v > tgt + 2.0 { -0.6 } else { 0.25 }, false, false);
             match mode {
                 Mode::Wheelie => push = err.abs() < 0.4,
@@ -799,7 +826,12 @@ impl Sim {
         let mounted = self.scram.mount.and_then(|(id, x, z, _)| self.car_index(id).map(|i| (&self.cars[i], x, z)));
         let nearest_rider = self.scram.riders.iter().min_by(|a, b| self.dist_to(a.id, px, pz).total_cmp(&self.dist_to(b.id, px, pz)));
         format!(
-            ",\"moto_on\":{},\"moto_kmh\":{:.0},\"moto_lean\":{:.1},\"moto_wheelie\":{:.1},\"moto_soft\":{},\"moto_thrown\":{},\"moto_near\":{:.1},\"motos\":{},\"moto_parked\":{},\"moto_down\":{},\"car_soft\":{},\"scram_rec\":\"{}\",\"scram_rec_dist\":{:.0},\"scram_riders\":{},\"scram_mode\":\"{}\",\"scram_moving\":{},\"scram_off\":{},\"scram_angry\":{},\"scram_bark\":\"{}\",\"scram_barks\":{},\"scram_pops\":{},\"dumps_gone\":{},\"moto_lock\":{:.1},\"moto_mount\":\"{}\",\"moto_shift\":{:.2},\"moto_mount_lean\":{:.1}",
+            ",\"moto_on\":{},\"moto_kmh\":{:.0},\"moto_lean\":{:.1},\"moto_wheelie\":{:.1},\"moto_soft\":{},\
+                \"moto_thrown\":{},\"moto_near\":{:.1},\"motos\":{},\"moto_parked\":{},\"moto_down\":{},\
+                \"car_soft\":{},\"scram_rec\":\"{}\",\"scram_rec_dist\":{:.0},\"scram_riders\":{},\
+                \"scram_mode\":\"{}\",\"scram_moving\":{},\"scram_off\":{},\"scram_angry\":{},\"scram_bark\":\"{}\",\
+                \"scram_barks\":{},\"scram_pops\":{},\"dumps_gone\":{},\"moto_lock\":{:.1},\"moto_mount\":\"{}\",\
+                \"moto_shift\":{:.2},\"moto_mount_lean\":{:.1}",
             mine.is_some(),
             mine.map_or(0.0, |c| c.speed() * 3.6),
             mine.map_or(0.0, |c| c.lean.to_degrees()),
@@ -832,7 +864,10 @@ impl Sim {
 
 /// The snapshot fields the scramblers add.
 pub(crate) const SNAPSHOT_KEYS: &[&str] = &[
-    "moto_on", "moto_kmh", "moto_lean", "moto_wheelie", "moto_soft", "moto_thrown", "moto_near", "motos", "moto_parked", "moto_down", "car_soft", "scram_rec", "scram_rec_dist", "scram_riders", "scram_mode", "scram_moving", "scram_off", "scram_angry", "scram_bark", "scram_barks", "scram_pops", "dumps_gone", "moto_lock", "moto_mount", "moto_shift", "moto_mount_lean",
+    "moto_on", "moto_kmh", "moto_lean", "moto_wheelie", "moto_soft", "moto_thrown", "moto_near", "motos",
+    "moto_parked", "moto_down", "car_soft", "scram_rec", "scram_rec_dist", "scram_riders", "scram_mode",
+    "scram_moving", "scram_off", "scram_angry", "scram_bark", "scram_barks", "scram_pops", "dumps_gone",
+    "moto_lock", "moto_mount", "moto_shift", "moto_mount_lean",
 ];
 
 /// The shell's handle on the bikes and the lads (`feature::Feature`).
