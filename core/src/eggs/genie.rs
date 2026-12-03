@@ -13,7 +13,7 @@
 //! scene or a conversation of the story takes him (`Asked::shield`): he is Ladjo again. It
 //! is not saved: a game loaded is Ladjo's.
 use crate::look::CastId;
-use crate::sim::{Fx, Sim};
+use crate::sim::{Fx, Known, Sim};
 
 /// Where the bag lies, from the middle of the Market Place: east and south, metres.
 const BAG_AT: (f32, f32) = (29.0, 27.5);
@@ -97,12 +97,12 @@ impl Genie {
 
     /// The bag within reach, and he Ladjo.
     pub(crate) fn offered(&self, sim: &Sim) -> bool {
-        self.bag_there() && sim.player.look.is_none() && self.bag().is_some_and(|(x, z)| (x - sim.player.x).hypot(z - sim.player.z) < REACH)
+        self.bag_there() && sim.him().look.is_none() && self.bag().is_some_and(|(x, z)| (x - sim.him().x).hypot(z - sim.him().z) < REACH)
     }
 
     /// He takes the bag (or the harness says so): the Genie, in a puff of smoke.
     pub(crate) fn begin(&mut self, sim: &mut Sim) {
-        if self.on || sim.player.look.is_some() || sim.player.dead || sim.player.car.is_some() {
+        if self.on || sim.him().look.is_some() || sim.him().dead || sim.him().car.is_some() {
             return;
         }
         self.on = true;
@@ -118,7 +118,7 @@ impl Genie {
             return;
         }
         self.on = false;
-        if sim.player.look == Some(CastId::Genie) {
+        if sim.him().look == Some(CastId::Genie) {
             sim.player.look = None;
             puff(sim);
         }
@@ -138,7 +138,7 @@ impl Genie {
     /// he has gone.
     pub(crate) fn tick(&mut self, sim: &mut Sim) {
         self.settle(sim);
-        if self.on && (sim.player.dead || sim.asked.shield || sim.player.look != Some(CastId::Genie)) {
+        if self.on && (sim.him().dead || sim.asked.shield || sim.him().look != Some(CastId::Genie)) {
             self.end(sim);
         }
         // nothing treads: he floats, so the steps the walk under him made this frame are not
@@ -155,7 +155,7 @@ impl Genie {
             }
             sim.heat.unseen = 0.0;
         }
-        if self.gone && !self.on && self.bag().is_none_or(|(x, z)| (x - sim.player.x).hypot(z - sim.player.z) > BACK) {
+        if self.gone && !self.on && self.bag().is_none_or(|(x, z)| (x - sim.him().x).hypot(z - sim.him().z) > BACK) {
             self.gone = false;
         }
     }
@@ -163,7 +163,7 @@ impl Genie {
 
 /// A puff of pale smoke where he stands.
 fn puff(sim: &mut Sim) {
-    let (x, y, z) = (sim.player.x, sim.player.y, sim.player.z);
+    let (x, y, z) = (sim.him().x, sim.him().y, sim.him().z);
     for (dx, dy, dz) in [(0.0, 0.5, 0.0), (0.25, 1.0, 0.1), (-0.2, 1.4, -0.15), (0.05, 1.8, 0.2)] {
         sim.show(Fx::Smoke { p: crate::math::v3(x + dx, y + dy, z + dz), dark: false });
     }

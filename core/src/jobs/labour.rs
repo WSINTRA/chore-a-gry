@@ -64,9 +64,9 @@ pub(super) fn job_labour(j: &mut Job, origin: (f32, f32), seed: u32, tier: usize
 pub(super) fn begin(sim: &mut Sim, job: &mut Job) {
     let Some(load) = spots::loading() else { return };
     let pid = sim.mount().drives();
-    let (px, pz) = (sim.player.x, sim.player.z);
+    let (px, pz) = (sim.him().x, sim.him().z);
     let ok = |c: &&crate::sim::Car| c.kind == CarKind::Dumper && !c.wreck && c.burn < 0.0;
-    let mine = sim.cars.iter().filter(ok).filter(|c| Some(c.id) == pid || (c.driver == Driver::None && (c.x - load[0]).hypot(c.z - load[1]) < TO_HAND)).min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz))).map(|c| c.id);
+    let mine = sim.cars().iter().filter(ok).filter(|c| Some(c.id) == pid || (c.driver == Driver::None && (c.x - load[0]).hypot(c.z - load[1]) < TO_HAND)).min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz))).map(|c| c.id);
     let id = mine.unwrap_or_else(|| {
         // (facing on down the road, towards the plots)
         let h = job.stages.get(2).and_then(|s| s.targets.first()).map_or(0.0, |t| (t.x - load[0]).atan2(t.z - load[1]));
@@ -88,7 +88,7 @@ pub(super) fn tick(sim: &Sim, job: &mut Job) -> Option<String> {
     }
     job.items = job.stages[2].targets.iter().filter(|t| t.done).count() as u32;
     let id = job.car?;
-    match sim.car_index(id).map(|i| &sim.cars[i]) {
+    match sim.car(id) {
         Some(c) if !c.wreck && c.burn < 0.0 => (c.tip > TIPPED).then(|| "Half the load is on the road".to_string()),
         _ => {
             job.car = None;

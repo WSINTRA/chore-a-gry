@@ -7,7 +7,7 @@
 //! light of him. (His likeness to Abraham is deliberate and unexplained: leave it so.)
 use crate::feature::StoryView;
 use crate::look::{CastId, Look};
-use crate::sim::{Cue, HKind, Sim};
+use crate::sim::{Cue, HKind, Known, Sim};
 
 /// His name in `story/cast.txt`, and his line's key in the `barks` scene `eggs`.
 pub(crate) const WHO: &str = "yardman";
@@ -44,9 +44,9 @@ pub(crate) struct YardMan {
 impl YardMan {
     pub(crate) fn tick(&mut self, sim: &mut Sim, story: &dyn StoryView) {
         let Some((x, z, h)) = spot() else { return };
-        let (px, pz) = (sim.player.x, sim.player.z);
+        let (px, pz) = (sim.him().x, sim.him().z);
         let d = (x - px).hypot(z - pz);
-        let there = self.id.is_some_and(|id| sim.humans.iter().any(|m| m.id == id && !m.remove));
+        let there = self.id.is_some_and(|id| sim.people().iter().any(|m| m.id == id && !m.remove));
         if !there {
             self.id = None;
             if d < NEAR.0 && sim.world.cells.contains_key(&crate::grid::cell_of(x, z)) {
@@ -74,7 +74,7 @@ impl YardMan {
         if d > AGAIN {
             self.spoken = false;
         }
-        let on_foot = sim.player.car.is_none() && !sim.player.dead && !sim.asked.shield;
+        let on_foot = sim.him().car.is_none() && !sim.him().dead && !sim.asked.shield;
         if d < SPEAK && on_foot && !self.spoken {
             // asked for until it is heard to begin (the director says nothing over a scene's
             // own line)
