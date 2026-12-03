@@ -43,7 +43,9 @@ fn left_size(k: Left) -> f32 {
 
 pub(super) fn clear(sim: &mut Sim, k: Left, id: u32) {
     match k {
-        Left::Human => sim.humans.retain(|h| h.id != id),
+        Left::Human => {
+            sim.cue(Cue::Town(TownCue::PeopleGone(&[id])));
+        }
         Left::Prop => {
             sim.cue(Cue::Prop(PropCue::Take(id)));
         }
@@ -75,8 +77,11 @@ pub(super) fn put_cast(run: &mut Run, sim: &mut Sim, k: usize, adopt: Option<u32
     let Some(&(x, z, h)) = run.marks.get(&p.mark) else { return };
     let Some(kc) = story().cast(&p.cast) else { return };
     let hd = face_heading(run, sim, &p.face, (x, z), h);
-    let i = match adopt.and_then(|id| sim.humans.iter().position(|q| q.id == id)) {
-        Some(i) => i,
+    let id = match adopt.filter(|id| sim.humans.iter().any(|q| q.id == *id)) {
+        Some(id) => {
+            sim.cue(Cue::Cast(id, CastCue::Adopt));
+            id
+        }
         None => {
             let (kind, look) = match kc.look {
                 Look::Wears(l @ crate::look::Look::Bobby(_)) => (HKind::Cop, l),
@@ -85,23 +90,15 @@ pub(super) fn put_cast(run: &mut Run, sim: &mut Sim, k: usize, adopt: Option<u32
                 _ => (HKind::Ped, crate::look::Look::Town(0)),
             };
             let (sx, sz) = from.unwrap_or((x, z));
-            let i = sim.spawn_human(kind, sx, sz);
-            let hm = &mut sim.humans[i];
-            hm.look = look;
-            hm.heading = if from.is_some() { (x - sx).atan2(z - sz) } else { hd };
-            hm.y = footing::at(sx, sz, Asker::Walker, Hint::NONE).y;
-            i
+            sim.cue(Cue::NewCast { kind, look, at: (sx, sz), heading: if from.is_some() { (x - sx).atan2(z - sz) } else { hd } }).id()
         }
     };
-    let hm = &mut sim.humans[i];
-    hm.actor = true;
-    let there = (hm.x - x).hypot(hm.z - z) < 0.1;
+    let there = sim.humans.iter().find(|q| q.id == id).is_some_and(|hm| (hm.x - x).hypot(hm.z - z) < 0.1);
     if there {
-        hm.pose = p.pose.code();
-        hm.gesture = gesture_code(&p.gesture);
+        sim.cue(Cue::Cast(id, CastCue::Pose { pose: p.pose.code(), gesture: gesture_code(&p.gesture) }));
     }
     // (a held gesture is already taken up when the scene opens)
-    run.actors.push(Actor { pose: p.pose, gesture: gesture_code(&p.gesture), base: gesture_code(&p.gesture), gesture_t: 10.0, expr: expr_code(&p.expr), hands: [hand_code(&p.hand); 2], ..Actor::new(&p.cast, hm.id, (x, z), p.face.clone()) });
+    run.actors.push(Actor { pose: p.pose, gesture: gesture_code(&p.gesture), base: gesture_code(&p.gesture), gesture_t: 10.0, expr: expr_code(&p.expr), hands: [hand_code(&p.hand); 2], ..Actor::new(&p.cast, id, (x, z), p.face.clone()) });
 }
 
 /// Puts one of the scene's props down on its mark.
@@ -244,7 +241,7 @@ impl Director {
         let puts = std::mem::take(&mut run.puts);
         for (cast, x, z) in puts {
             let Some(a) = run.actors.iter().find(|a| a.cast == cast) else { continue };
-            let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) else { continue };
+            let Some(h) = sim.humans.iter().find(|h| h.id == a.id) else { continue };
             if (h.x - x).hypot(h.z - z) < 0.1 {
                 continue;
             }
@@ -252,10 +249,8 @@ impl Director {
             let seen = (h.x, h.z);
             if sim.in_sight(seen.0, seen.1, 1.0) || sim.in_sight(x, z, 1.0) {
                 run.puts.push((cast, x, z));
-            } else if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
-                h.x = x;
-                h.z = z;
-                h.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
+            } else {
+                sim.cue(Cue::Cast(a.id, CastCue::Put { x, z, h: None, on: Put::Ground }));
             }
         }
         self.run = Some(run);
@@ -273,11 +268,7 @@ impl Director {
         }
         for (cast, x, z) in std::mem::take(&mut run.puts) {
             let Some(a) = run.actors.iter().find(|a| a.cast == cast) else { continue };
-            if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
-                h.x = x;
-                h.z = z;
-                h.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
-            }
+            sim.cue(Cue::Cast(a.id, CastCue::Put { x, z, h: None, on: Put::Ground }));
         }
         self.run = Some(run);
     }
@@ -439,7 +430,7 @@ pub(super) fn clear_set(run: &Run, sim: &mut Sim, all: bool) {
         .filter(|h| h.kind == HKind::Ped && !h.actor && sim.boxing.fighter(h.id).is_none() && !run.actors.iter().any(|a| a.id == h.id) && sim.in_closed(h.x, h.z) && (all || !sim.in_sight(h.x, h.z, 1.0)))
         .map(|h| h.id)
         .collect();
-    sim.humans.retain(|h| !people.contains(&h.id));
+    sim.cue(Cue::Town(TownCue::PeopleGone(&people)));
     // and the stray dogs on it
     sim.cue(Cue::Town(TownCue::Strays { pts: &[], r: 0.0, all }));
 }
@@ -496,7 +487,7 @@ impl Director {
         sim.cue(Cue::Town(TownCue::ShutToo(pts.iter().map(|p| (p.0, p.1, SET_R, false)).collect())));
         clear_set(run, sim, true);
         let gone: Vec<u32> = sim.humans.iter().filter(|h| !h.actor && sim.boxing.fighter(h.id).is_none() && !run.actors.iter().any(|a| a.id == h.id) && pts.iter().any(|p| (h.x - p.0).hypot(h.z - p.1) < SET_R)).map(|h| h.id).collect();
-        sim.humans.retain(|h| !gone.contains(&h.id));
+        sim.cue(Cue::Town(TownCue::PeopleGone(&gone)));
         sim.cue(Cue::Town(TownCue::Strays { pts: &pts, r: SET_R, all: true }));
     }
 
@@ -519,14 +510,11 @@ impl Director {
         let lost: Vec<usize> = run.actors.iter().enumerate().filter(|(_, a)| a.id != 0 && !sim.humans.iter().any(|h| h.id == a.id && !h.dead)).filter(|(_, a)| all || !sim.in_sight(a.to.0, a.to.1, 1.0)).map(|(i, _)| i).collect();
         for i in lost.into_iter().rev() {
             let old = run.actors.remove(i);
-            sim.humans.retain(|h| h.id != old.id);
+            sim.cue(Cue::Town(TownCue::PeopleGone(&[old.id])));
             let Some(k) = sc.cast.iter().position(|p| p.cast == old.cast) else { continue };
             put_cast(run, sim, k, None, Some(old.to));
             let Some(new) = run.actors.pop() else { continue };
-            if let Some(h) = sim.humans.iter_mut().find(|h| h.id == new.id) {
-                h.pose = old.pose.code();
-                h.gesture = old.gesture;
-            }
+            sim.cue(Cue::Cast(new.id, CastCue::Pose { pose: old.pose.code(), gesture: old.gesture }));
             run.actors.push(Actor { id: new.id, ..old });
         }
     }

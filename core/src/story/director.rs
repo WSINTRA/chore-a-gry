@@ -8,7 +8,7 @@ use crate::footing::{self, Asker, Hint};
 use super::data::*;
 use super::places;
 use crate::jobs::{JobKind, Mode};
-use crate::sim::{gait_rate, CarCue, CarKind, CarRole, Cue, Driver, DriverCue, FightCue, Fx, HKind, HorseCue, Input, JobCue, PropCue, Sim, TownCue};
+use crate::sim::{gait_rate, CarCue, CarKind, CarRole, CastCue, Cue, Driver, DriverCue, FightCue, Fx, HKind, HorseCue, Input, JobCue, PropCue, Put, Sim, TownCue};
 use crate::math::lerp_angle;
 use crate::world::ground_y;
 use std::collections::{BTreeMap, BTreeSet};
@@ -566,7 +566,7 @@ impl Director {
         // no car left at the kerb on any of the scene's marks while it runs (`sim/parking.rs`)
         sim.cue(Cue::Town(TownCue::Kerbs(run.marks.values().map(|m| (m.0, m.1)).collect())));
         let off: Vec<u32> = sim.humans.iter().filter(|h| !(h.actor || h.kind != HKind::Ped || sim.boxing.fighter(h.id).is_some()) && spots.iter().any(|q| (h.x - q.0).hypot(h.z - q.1) < 5.0) && (jump || blind || !sim.in_sight(h.x, h.z, 1.0))).map(|h| h.id).collect();
-        sim.humans.retain(|h| !off.contains(&h.id));
+        sim.cue(Cue::Town(TownCue::PeopleGone(&off)));
         if jump || blind {
             self.settle = true;
         }
@@ -752,25 +752,16 @@ impl Director {
                     if let Some(&(x, z, _)) = run.marks.get(m) {
                         if let Some(a) = run.actors.iter_mut().find(|a| &a.cast == c) {
                             a.to = (x, z);
-                            if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
+                            if let Some((hx, hz)) = sim.humans.iter().find(|h| h.id == a.id).map(|h| (h.x, h.z)) {
                                 // someone in view walks there, and is put there once out of
                                 // sight (`sight.rs`); a cut scene frames its own puts
-                                let (hx, hz) = (h.x, h.z);
                                 if !cut && (sim.in_sight(hx, hz, 1.0) || sim.in_sight(x, z, 1.0)) {
                                     run.puts.retain(|p| &p.0 != c);
                                     run.puts.push((c.clone(), x, z));
-                                } else if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
-                                    h.x = x;
-                                    h.z = z;
-                                    if cut {
-                                        // (the cut frames it: someone knocked down is up off
-                                        // the floor, on the mark, for the scene to pose)
-                                        h.rag = None;
-                                        h.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
-                                        h.vy = 0.0;
-                                        h.kx = 0.0;
-                                        h.kz = 0.0;
-                                    }
+                                } else {
+                                    // (the cut frames it: someone knocked down is up off
+                                    // the floor, on the mark, for the scene to pose)
+                                    sim.cue(Cue::Cast(a.id, CastCue::Put { x, z, h: None, on: if cut { Put::Up } else { Put::Slid } }));
                                 }
                             }
                         }
@@ -921,12 +912,9 @@ impl Director {
 
     /// Gives one back: stood where they are now, the director's again.
     fn give_actor(&mut self, sim: &mut Sim, mut a: Actor) {
-        if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
-            sim.boxing.set_fighter(h.id, None);
-            h.actor = true;
-            h.panic = 0.0;
-            sim.gang.set_signal(h.id, 0);
-            a.to = (h.x, h.z);
+        if let Some(at) = sim.humans.iter().find(|h| h.id == a.id).map(|h| (h.x, h.z)) {
+            sim.cue(Cue::Cast(a.id, CastCue::Mine));
+            a.to = at;
             a.speed = 0.0;
             if let Some(run) = self.run.as_mut() {
                 a.face = Face::To(run.me.clone());
@@ -944,11 +932,8 @@ impl Director {
         self.give_actor(sim, a);
         sim.cue(Cue::Fight(FightCue::Release(id)));
         let (px, pz) = (sim.player.x, sim.player.z);
-        let Some(h) = sim.humans.iter_mut().find(|h| h.id == id) else { return };
-        if let Some(rd) = h.rag.as_mut() {
-            rd.t = rd.t.max(25.0);
-        }
-        let (hx, hz) = (h.x, h.z);
+        let Some((hx, hz)) = sim.humans.iter().find(|h| h.id == id).map(|h| (h.x, h.z)) else { return };
+        sim.cue(Cue::Cast(id, CastCue::StayDown(25.0)));
         let away = (hx - px).atan2(hz - pz);
         let world = &sim.world;
         let clear = |ang: f32| {
@@ -1003,13 +988,7 @@ impl Director {
                     let d = crate::sim::door_local(c.kind, 1.0);
                     let (x, z) = c.local(d.0, d.1);
                     let hd = c.h;
-                    let i = sim.spawn_human(HKind::Ped, x, z);
-                    let h = &mut sim.humans[i];
-                    h.look = look;
-                    h.actor = true;
-                    h.heading = hd;
-                    h.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
-                    driver.id = h.id;
+                    driver.id = sim.cue(Cue::NewCast { kind: HKind::Ped, look, at: (x, z), heading: hd }).id();
                     driver.to = (x, z);
                     driver.speed = 0.0;
                     if let Some(run) = self.run.as_mut() {

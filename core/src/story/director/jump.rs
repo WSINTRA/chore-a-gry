@@ -13,7 +13,6 @@
 //! stages before it out at once: each entered as the director enters it (its `start` effects,
 //! its people and props), a conversation played to its end, a cut scene skipped to its end (its
 //! moves and effects done), and Ladjo put where it would leave him (`story goto`).
-use crate::footing::{self, Asker, Hint};
 use super::*;
 
 /// A day of the calendar: (the day, `DAYS` index or `DAYS.len()` once they have run out; its
@@ -333,11 +332,7 @@ impl Director {
                 if let (Some((x, z, _)), Some(run)) = (self.mark(mark), self.run.as_mut()) {
                     if let Some(a) = run.actors.iter_mut().find(|a| &a.cast == cast) {
                         a.to = (x, z);
-                        if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
-                            h.x = x;
-                            h.z = z;
-                            h.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
-                        }
+                        sim.cue(Cue::Cast(a.id, CastCue::Put { x, z, h: None, on: Put::Ground }));
                     }
                 }
             }

@@ -66,6 +66,15 @@ pub(crate) enum Cue<'a> {
     /// Somebody else at the wheel with him beside them (`DriverCue`).
     Driver(DriverCue),
 
+    // ---- the scene's people
+    /// One of the scene's people, by their id: stood on a point, walked a step, given a face
+    /// (`CastCue`).
+    Cast(u32, CastCue),
+    /// Somebody brought out for the scene at a point, on the ground there, facing a heading,
+    /// and the scene's from the first (the town does not move them). Replies their id
+    /// (`Reply::Id`).
+    NewCast { kind: HKind, look: Look, at: (f32, f32), heading: f32 },
+
     // ---- the set
     /// One of the scene's props put down or taken up (`PropCue`).
     Prop(PropCue),
@@ -77,6 +86,39 @@ pub(crate) enum Cue<'a> {
     /// The ground round a point is made now (somewhere across town he is about to be shown,
     /// or a vehicle put): its tiles, and what stands on them.
     Ground(f32, f32),
+}
+
+/// What is asked of one of the scene's people. Somebody who has gone is asked nothing.
+pub(crate) enum CastCue {
+    /// Somebody already about (left standing by the last scene) is the scene's now: the
+    /// town does not move them.
+    Adopt,
+    /// Taken back from a fight or a ride: the scene's again, calm, squared up to nobody, no
+    /// longer signalling for Mallone.
+    Mine,
+    /// Put on a point (`h`: and facing a heading), `on` saying how.
+    Put { x: f32, z: f32, h: Option<f32>, on: Put },
+    /// Where the scene's walking has them this frame: at a point on the ground, facing a
+    /// heading, at a pace (their legs keep time with it over `dt`), and how they stand and
+    /// what they are doing with their hands when still. Calm.
+    Step { x: f32, z: f32, heading: f32, speed: f32, dt: f32, pose: u8, gesture: u8 },
+    /// How they stand and what they are doing, set outright (somebody put out on their mark).
+    Pose { pose: u8, gesture: u8 },
+    /// Their face, eyes, mouth and hands this frame (`gesture.rs`).
+    Perf(crate::gesture::Perform),
+    /// Knocked down, they stay down at least this many seconds more.
+    StayDown(f32),
+}
+
+/// How somebody is put on a point.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Put {
+    /// Moved there and nothing else (the height they had).
+    Slid,
+    /// Stood on the ground there.
+    Ground,
+    /// Stood on the ground there, up off the floor if they were knocked down, and still.
+    Up,
 }
 
 /// What a vehicle brought out is to the scene.
@@ -282,6 +324,16 @@ fn apply(s: &mut Sim, c: Cue) -> Reply {
         Cue::Horse(h) => return horse(s, h),
         Cue::Fight(f) => fight(s, f),
         Cue::Driver(d) => return driver(s, d),
+        Cue::Cast(id, c) => cast(s, id, c),
+        Cue::NewCast { kind, look, at: (x, z), heading } => {
+            let i = s.spawn_human(kind, x, z);
+            let h = &mut s.humans[i];
+            h.look = look;
+            h.heading = heading;
+            h.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
+            h.actor = true;
+            return Reply::Id(h.id);
+        }
         Cue::Prop(p) => return prop(s, p),
         Cue::Car(id, c) => car(s, id, c),
         Cue::NewCar { kind, at, yaw, colour, role } => return Reply::Id(new_car(s, kind, at, yaw, colour, role)),
@@ -343,6 +395,58 @@ fn fight(s: &mut Sim, c: FightCue) {
                 s.boxing.set_fighter(*id, None);
             }
             s.humans.retain(|h| !lads.contains(&h.id));
+        }
+    }
+}
+
+fn cast(s: &mut Sim, id: u32, c: CastCue) {
+    let Some(h) = s.humans.iter_mut().find(|h| h.id == id) else { return };
+    match c {
+        CastCue::Adopt => h.actor = true,
+        CastCue::Mine => {
+            s.boxing.set_fighter(id, None);
+            h.actor = true;
+            h.panic = 0.0;
+            s.gang.set_signal(id, 0);
+        }
+        CastCue::Put { x, z, h: heading, on } => {
+            h.x = x;
+            h.z = z;
+            if let Some(heading) = heading {
+                h.heading = heading;
+            }
+            if on == Put::Up {
+                h.rag = None;
+            }
+            if on != Put::Slid {
+                h.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
+            }
+            if on == Put::Up {
+                h.vy = 0.0;
+                h.kx = 0.0;
+                h.kz = 0.0;
+            }
+        }
+        CastCue::Step { x, z, heading, speed, dt, pose, gesture } => {
+            h.x = x;
+            h.z = z;
+            h.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
+            h.heading = heading;
+            h.speed = speed;
+            h.phase += speed * dt * gait_rate(speed.max(0.01));
+            h.pose = pose;
+            h.gesture = gesture;
+            h.panic = 0.0;
+        }
+        CastCue::Pose { pose, gesture } => {
+            h.pose = pose;
+            h.gesture = gesture;
+        }
+        CastCue::Perf(p) => s.acting.set_perf(id, p),
+        CastCue::StayDown(secs) => {
+            if let Some(rd) = h.rag.as_mut() {
+                rd.t = rd.t.max(secs);
+            }
         }
     }
 }

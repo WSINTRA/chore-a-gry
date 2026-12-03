@@ -487,7 +487,7 @@ impl Director {
         match (self.mark(mark), self.vehicle(vehicle), self.take_actor(driver)) {
             (Some((x, z, _)), Some(vid), Some(a)) => {
                 // she gets in at her door; he is sat beside her
-                sim.humans.retain(|h| h.id != a.id);
+                sim.cue(Cue::Town(TownCue::PeopleGone(&[a.id])));
                 if let Some(i) = sim.player_car() {
                     sim.cars[i].driver = Driver::None;
                     sim.cars[i].hb = true;

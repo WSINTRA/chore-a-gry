@@ -275,11 +275,7 @@ impl Director {
         for (i, x, z, h) in &c.start {
             if let Some(a) = run.actors.get_mut(*i) {
                 a.to = (*x, *z);
-                if let Some(hm) = sim.humans.iter_mut().find(|hm| hm.id == a.id) {
-                    hm.x = *x;
-                    hm.z = *z;
-                    hm.heading = *h;
-                }
+                sim.cue(Cue::Cast(a.id, CastCue::Put { x: *x, z: *z, h: Some(*h), on: Put::Slid }));
             }
         }
         run.actors.retain(|a| a.id != 0);
@@ -501,12 +497,12 @@ impl Director {
                 }
                 sim.player.perf = p;
                 self.acted = true;
-            } else if let Some(h) = sim.humans.iter_mut().find(|h| h.id == id) {
-                if h.speed > 0.0 {
+            } else if let Some(walking) = sim.humans.iter().find(|h| h.id == id).map(|h| h.speed > 0.0) {
+                if walking {
                     p.gesture = 0;
                     p.pose = 0;
                 }
-                sim.acting.set_perf(h.id, p);
+                sim.cue(Cue::Cast(id, CastCue::Perf(p)));
             }
         }
     }
@@ -583,16 +579,8 @@ impl Director {
                         run.actors.retain(|q| q.id != 0);
                     }
                 }
-            } else if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
-                h.x = nx;
-                h.z = nz;
-                h.y = footing::at(nx, nz, Asker::Walker, Hint::NONE).y;
-                h.heading = nh;
-                h.speed = speed;
-                h.phase += speed * dt * gait_rate(speed.max(0.01));
-                h.pose = if speed > 0.0 { 0 } else { a.pose.code() };
-                h.gesture = if speed > 0.0 { 0 } else { a.gesture };
-                h.panic = 0.0;
+            } else if sim.humans.iter().any(|h| h.id == a.id) {
+                sim.cue(Cue::Cast(a.id, CastCue::Step { x: nx, z: nz, heading: nh, speed, dt, pose: if speed > 0.0 { 0 } else { a.pose.code() }, gesture: if speed > 0.0 { 0 } else { a.gesture } }));
                 if speed == 0.0 && a.pose == Pose::SitBale {
                     self.seat_bale(sim, (nx, nz), nh);
                 }
