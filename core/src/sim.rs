@@ -64,8 +64,6 @@ pub use known::{Him, Known, Shot};
 mod traffic_tests;
 #[cfg(test)]
 mod lip_tests;
-#[cfg(test)]
-mod moor_ride_tests;
 
 // ---------------------------------------------------------------------------------------------
 // Data

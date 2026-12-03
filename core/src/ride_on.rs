@@ -328,6 +328,9 @@ impl Feature for RideOn {
 }
 
 #[cfg(test)]
+mod moor_ride_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

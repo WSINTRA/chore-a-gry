@@ -2,10 +2,10 @@
 //! Green over the moor to the camp at Raven Gill and back, on empty roads, steered as a player
 //! steers it (no rails). It finds what stops, knocks or drops it on the way, and says how long
 //! the ride takes at a trot and with the canter held.
-use super::*;
-use crate::footing::Level;
-use crate::ride_on::{line, shortest, ways};
+use super::{line, shortest, ways};
+use crate::footing::{self, Asker, Hint, Level};
 use crate::roads::{self, dist, sub, P};
+use crate::sim::{horse_gait, CarKind, Driver, Input, Sim};
 
 /// What a drive met on its way.
 #[derive(Default, Debug)]

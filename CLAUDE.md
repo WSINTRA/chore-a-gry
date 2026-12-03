@@ -65,6 +65,10 @@ Working in parallel (several agents' branches are merged the same day; these kee
 
 - A new feature's state is a struct of its own, held by the feature (`eggs.rs`, `farmyard.rs`) or
   the shell (`daytime.rs`), not a field of `Sim` with `impl Sim` methods: those join the knot.
+  State that must be reached in the middle of a step is kept with the world (`sim::Parts`; read
+  with the feature's own `of`, as `record.rs` and `prejudice.rs`). The simulation never calls a
+  feature by name: it tells what happened (`sim::Event`, heard through `app::systems::HEARS`)
+  and asks the lists it is handed (`STEPS`, `PROMPTS`, `USES`, `KEPT` for what a save keeps).
 - The story neither writes into `Sim` nor names its fields: the director holds a `sim::Cued`
   (it reads by the questions of `sim::Known`, `core/src/sim/known.rs`, and has one way in,
   `cue`). A scene that needs something new of the town adds a `Cue` in `core/src/sim/cue.rs`, in

@@ -1145,6 +1145,7 @@ parallel with the other ∥ tasks of its batch (separate files).
     | (d2a) the features' save is the list | 53 | 343 (27) | 615 (64) | 12 | 17 |
     | (d2b) `prejudice` out of `Sim` | 52 | 331 (26) | 584 (64) | **11** | 16 |
     | (d3) `gesture` under the simulation | 52 | 331 (26) | 584 (64) | **10** | 15 |
+    | (e) `sim` names no `feature` | 52 | 331 (26) | 584 (65) | 10 | 14 |
 
     Score 6.9 → 7.2 at the last commit (dependencies and encapsulation; 7.1 before the docs that named `bus.rs` were mended). Fields: `systems` in; `force_trap`,
     `trap_seen`, `trap_max`, `trap_cam`, `trap_pops` out (`Pops::traps`; `force_trap` a
@@ -1310,6 +1311,14 @@ parallel with the other ∥ tasks of its batch (separate files).
       whose data the simulation carries (`Perform`, `Acting`). It is `puppets.rs`, the
       shell's; `gesture.rs` names nothing of the simulation now, is under it as `face.rs`
       is, and **has left the knot (11 to 10)**. A move of code, no line changed.
+    - **(e) `sim` does not name `feature`**: the two `Feature` impls that lived in `sim/`
+      (the harness's handles: `folkwalk` and the `gear_*` fields in `sim/carry.rs`, `rush`,
+      `way` and the moves' fields in `sim/moves.rs`) are `carrying.rs` and `moveset.rs`,
+      the shell's, listed in `app::features` where they were. The pair `feature`/`sim` is
+      gone (15 to 14 mutual pairs); `feature` itself stays in the knot until no member of
+      it is a `Feature` (fight, gang, garden, jobs, stealth and strays name it, and it
+      names `Sim`). The ride's test of the drive over the moor is beside the ride
+      (`ride_on/moor_ride_tests.rs`): no test in `sim/` names a feature. Moves of code.
   - **What is left**, in order:
     2. (c2-c4) `humans` (27 files), `cars` (39), `player` (59): the reads by question and
        the handles by id of the design above; `Cued` narrowed from "all of `Sim`" to that
