@@ -241,7 +241,7 @@ impl Director {
         }
         self.days = Days::default();
         sim.cue(Cue::Him(HimCue::Mend));
-        if sim.job().is_some() {
+        if crate::jobs::on(&**sim).is_some() {
             sim.cue(Cue::Job(JobCue::Cancel));
         }
         sim.cue(Cue::Job(JobCue::Forget));
@@ -316,7 +316,7 @@ impl Director {
         let Some(run) = self.run.as_ref() else { return };
         let st = &story().scenes[run.sc].stages[run.stage];
         if matches!(run.phase, Phase::Approach { .. }) {
-            if sim.job().is_some_and(|j| j.kind == JobKind::Story) {
+            if crate::jobs::on(&**sim).is_some_and(|j| j.kind == JobKind::Story) {
                 sim.cue(Cue::Job(JobCue::Cancel));
             }
             let ph = self.talk(sim, st, true);
@@ -343,7 +343,7 @@ impl Director {
             self.goto(sim);
         }
         self.skip(sim);
-        if matches!(st.verb, Verb::Job { .. }) && sim.job().is_some() {
+        if matches!(st.verb, Verb::Job { .. }) && crate::jobs::on(&**sim).is_some() {
             sim.cue(Cue::Job(JobCue::Cancel));
         }
         sim.cue(Cue::Job(JobCue::Forget));

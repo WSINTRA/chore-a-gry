@@ -45,6 +45,7 @@ pub mod crowd;
 mod cue;
 mod hunt;
 pub use cue::Cued;
+pub use cue::Mode;
 pub(crate) use cue::{CarCue, CarRole, CastCue, Cue, DriverCue, FightCue, GangCue, Handed, HimCue, HorseCue, JobCue, PropCue, Put, Reply, Still, TownCue};
 mod way;
 mod rescue;
@@ -56,7 +57,7 @@ pub(crate) use rngs::Rngs;
 mod parts;
 /// The systems the simulation is handed to run.
 mod systems;
-pub(crate) use systems::{Event, Fighting, Hear, Kept, Solid, Stood, Systems};
+pub(crate) use systems::{Event, Fighting, Hear, Kept, Keys, Solid, Stood, Systems};
 /// POPS: what comes or goes near the camera in view (the harness's `pops`).
 pub(crate) mod pops;
 mod shown;
@@ -163,8 +164,6 @@ pub struct Sim {
     pub(crate) discovered: std::collections::HashSet<String>,
     /// His standing and belongings, and the note that they want saving (`sim/progress.rs`).
     pub(crate) progress: Progress,
-    /// Jobs and progression (see jobs.rs).
-    pub(crate) jobs: crate::jobs::Jobs,
     /// Horses on greens and in pastures, and the coursing fields (see animals.rs).
     /// The level crossings closed for a train (`signals.rs`); the signals run on `time` alone.
     pub(crate) closings: crate::roads::signals::Closings,
@@ -281,7 +280,6 @@ impl Sim {
             district: String::new(),
             discovered: Default::default(),
             progress: Default::default(),
-            jobs: Default::default(),
             closings: Default::default(),
             next_id: 1,
             closed: vec![],
@@ -398,7 +396,6 @@ impl Sim {
     pub(crate) fn absorb_fresh_cells(&mut self) {
         let fresh = std::mem::take(&mut self.world.fresh);
         for k in fresh {
-            self.board_spawn(k);
             self.tell(Event::Fresh(k));
             self.parking.absorb(k);
             let (parked, picks, props) = match self.world.cells.get(&k) {
@@ -550,14 +547,9 @@ impl Sim {
     /// The player, from the keys.
     fn step_player(&mut self, inp: &Input, dt: f32) {
         if !self.player.dead {
-            // at a work board the number keys pick from its list instead of changing weapon
-            let mut pin = *inp;
-            if self.board_open() {
-                pin.weapon = None;
-                pin.wheel = 0;
-            }
-            // BOXING HOOK: tests and the harness can let him fight by himself (`box auto`)
-            let pin = self.systems.fight.keys(self, &pin);
+            // (whoever has his keys first: at a work board the number keys pick from its list
+            // instead of changing weapon; the tests and the harness can let him fight by himself)
+            let pin = self.keys_for(inp);
             self.update_player(&pin, dt);
         }
     }

@@ -78,7 +78,7 @@ const BED: (&str, &str) = ("days-chores", "bed");
 /// down (else he stays up until he is).
 fn can_doze(sim: &dyn Known) -> bool {
     let p = sim.him();
-    sim.job().is_none() && sim.wanted() == 0 && !p.dead && !p.down
+    crate::jobs::on(sim).is_none() && sim.wanted() == 0 && !p.dead && !p.down
 }
 
 /// The flags the calendar sets (the checker counts them as set: `check::flags_set`).
@@ -321,7 +321,7 @@ impl Director {
         }
         // a scene the day has made ready (05 on its evening; a telling after a lesson; 06 when
         // the days have run out): once a job in hand is done, never across it
-        if sim.job().is_none() {
+        if crate::jobs::on(&**sim).is_none() {
             if let Some(s) = self.next_scene() {
                 let id = s.id.clone();
                 self.days.fair = false;
@@ -334,7 +334,7 @@ impl Director {
         }
         // F where he stands: an errand's start, or the bed
         let p = sim.him();
-        if p.car.is_some() || p.dead || p.down || sim.job().is_some() {
+        if p.car.is_some() || p.dead || p.down || crate::jobs::on(&**sim).is_some() {
             return;
         }
         let (px, pz) = (p.x, p.z);
@@ -457,7 +457,7 @@ impl Director {
         let at = match w {
             "" | "none" => None,
             "bed" => self.bed().map(|m| (m.0, m.1)),
-            "board" => Some(sim.nearest_board()),
+            "board" => Some(crate::jobs::nearest_board(sim)),
             id => story().scene_index(id).and_then(|si| self.errand_start(si)).map(|m| (m.0, m.1)),
         };
         if at.is_none() && !matches!(w, "" | "none") {
@@ -496,7 +496,7 @@ impl Director {
                 }
             }
         }
-        let at = sim.jobs().at_board;
+        let at = crate::jobs::of(&**sim).at_board;
         if at == self.days.board {
             return;
         }
@@ -732,15 +732,15 @@ mod tests {
         let fast = DayClock { speed: 60.0, ..Default::default() };
         // the job ends at half past five: he nods off then
         let (mut sim, mut d) = before_five("mon");
-        assert!(sim.job_start(JobKind::Hay, 1, None), "no hay job");
+        assert!(crate::jobs::with(&mut sim, |j, s| j.job_start(s, JobKind::Hay, 1, None)), "no hay job");
         let at = (sim.player.x, sim.player.z);
         clocked_until(&mut d, &mut sim, fast, 2.0, "five on a job", |d| d.hour >= DOZE);
         clocked(&mut d, &mut sim, fast, 0.5);
         the_next_day_is_offered(&d, 0, "on a job");
-        assert!(d.dip.is_none() && sim.jobs.active.is_some(), "the job was cut short at five");
+        assert!(d.dip.is_none() && crate::jobs::of(&sim).active.is_some(), "the job was cut short at five");
         assert!((sim.player.x - at.0).hypot(sim.player.z - at.1) < 1.0, "he was moved off his job");
         assert_eq!(field(&d, "story_offer"), "", "something offered him in the middle of a job");
-        sim.job_cancel();
+        crate::jobs::with(&mut sim, |j, s| j.job_cancel(s));
         clocked_until(&mut d, &mut sim, fast, 2.0, "nodding off once the job is over", |d| d.dip.is_some());
         clocked_until(&mut d, &mut sim, fast, 6.0, "the morning", |d| d.dip.is_none());
         assert!((d.hour - WAKE).abs() < 0.05, "woke at {}", d.hour);
@@ -749,10 +749,10 @@ mod tests {
         assert!((sim.player.x - bed.0).hypot(sim.player.z - bed.1) < 1.0, "not at the varder");
         // the job ends at nine: no doze, Tuesday all the same, and Tuesday's night brings Wednesday
         let (mut sim, mut d) = before_five("mon");
-        assert!(sim.job_start(JobKind::Hay, 1, None));
+        assert!(crate::jobs::with(&mut sim, |j, s| j.job_start(s, JobKind::Hay, 1, None)));
         clocked_until(&mut d, &mut sim, fast, 10.0, "nine on a job", |d| d.hour >= 9.0);
-        assert!(d.dip.is_none() && sim.jobs.active.is_some());
-        sim.job_cancel();
+        assert!(d.dip.is_none() && crate::jobs::of(&sim).active.is_some());
+        crate::jobs::with(&mut sim, |j, s| j.job_cancel(s));
         clocked(&mut d, &mut sim, fast, 1.0);
         assert!(d.dip.is_none() && !d.in_bed(), "put to bed at {}", d.hour);
         the_next_day_is_offered(&d, 0, "up all night on a job");
@@ -760,11 +760,11 @@ mod tests {
         clocked_until(&mut d, &mut sim, fast, 12.0, "Wednesday morning", |d| d.today() == Some(2) && d.dip.is_none() && !d.in_bed());
         // to bed at six with the day already turned at five: the rest of that night, not Wednesday
         let (mut sim, mut d) = before_five("mon");
-        assert!(sim.job_start(JobKind::Hay, 1, None));
+        assert!(crate::jobs::with(&mut sim, |j, s| j.job_start(s, JobKind::Hay, 1, None)));
         clocked_until(&mut d, &mut sim, fast, 2.0, "five on a job", |d| d.hour >= DOZE + 0.2);
         // (wanted, so that he does not nod off of himself when the job ends)
         sim.heat.level = 1;
-        sim.job_cancel();
+        crate::jobs::with(&mut sim, |j, s| j.job_cancel(s));
         d.sleep();
         sim.heat.level = 0;
         clocked_until(&mut d, &mut sim, fast, 14.0, "up again", |d| d.dip.is_none() && !d.in_bed() && (d.hour - WAKE).abs() < 0.5);
@@ -857,21 +857,21 @@ mod tests {
     fn a_scene_the_calendar_brings_waits_for_the_job_in_hand() {
         let fast = DayClock { speed: 60.0, ..Default::default() };
         let (mut sim, mut d) = before_five("thu");
-        assert!(sim.job_start(JobKind::Hay, 1, None));
+        assert!(crate::jobs::with(&mut sim, |j, s| j.job_start(s, JobKind::Hay, 1, None)));
         clocked_until(&mut d, &mut sim, fast, 2.0, "five on a job", |d| d.hour >= DOZE);
         clocked(&mut d, &mut sim, fast, 5.0);
         assert!(d.st.flags.contains(OUT), "the days did not run out: {}", d.snapshot());
         assert_eq!(d.day_text().as_deref(), Some(FAIR_DAY));
-        assert!(d.scene_id().is_none() && d.dip.is_none() && sim.jobs.active.is_some(), "06 began across his job: {}", d.snapshot());
-        sim.job_cancel();
+        assert!(d.scene_id().is_none() && d.dip.is_none() && crate::jobs::of(&sim).active.is_some(), "06 began across his job: {}", d.snapshot());
+        crate::jobs::with(&mut sim, |j, s| j.job_cancel(s));
         clocked_until(&mut d, &mut sim, fast, 8.0, "06 once the job is over", |d| d.scene_id() == Some("06-market-day"));
         // Wednesday at 17:00 on a job: 05 waits for it
         let (mut sim, mut d) = before_five("wed");
         d.hour = 16.9;
-        assert!(sim.job_start(JobKind::Hay, 1, None));
+        assert!(crate::jobs::with(&mut sim, |j, s| j.job_start(s, JobKind::Hay, 1, None)));
         clocked(&mut d, &mut sim, fast, 1.5);
-        assert!(d.st.flags.contains("evening.wed") && d.scene_id().is_none() && d.dip.is_none() && sim.jobs.active.is_some(), "05 began across his job: {}", d.snapshot());
-        sim.job_cancel();
+        assert!(d.st.flags.contains("evening.wed") && d.scene_id().is_none() && d.dip.is_none() && crate::jobs::of(&sim).active.is_some(), "05 began across his job: {}", d.snapshot());
+        crate::jobs::with(&mut sim, |j, s| j.job_cancel(s));
         clocked_until(&mut d, &mut sim, fast, 8.0, "05 once the job is over", |d| d.scene_id() == Some("05-crossing-over"));
         assert!(d.errors.is_empty(), "{:?}", d.errors);
     }

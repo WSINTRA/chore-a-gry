@@ -415,9 +415,7 @@ impl Director {
             Verb::Passenger { vehicle, driver, mark, dialogue } => self.enter_passenger(sim, vehicle, driver, mark, dialogue),
             Verb::Job { kind, seed } => {
                 sim.cue(Cue::Job(JobCue::Forget));
-                if let Some(k) = JobKind::from_key(kind) {
-                    sim.cue(Cue::Job(JobCue::Start(k, *seed)));
-                }
+                sim.cue(Cue::Job(JobCue::Start(kind, *seed)));
                 job(kind)
             }
             Verb::Work { .. } => Phase::Work(sim.progress().done),
@@ -636,9 +634,9 @@ impl Director {
             }
         }
         let key = if kind == "story" { "story" } else { kind.as_str() };
-        let running = sim.job().is_some_and(|j| j.kind.key() == key);
+        let running = crate::jobs::on(&**sim).is_some_and(|j| j.kind.key() == key);
         if !running {
-            let last = sim.jobs().last.clone();
+            let last = crate::jobs::of(&**sim).last.clone();
             if last == format!("done:{}", key) {
                 return (Phase::Job { kind, retry }, true);
             }
@@ -671,9 +669,9 @@ impl Director {
         }
         let getting_down = sim.him().car.is_some() || sim.him().boarding;
         let close = !getting_down && d < if down { GET_DOWN + 2.0 } else { 3.3 };
-        let job_done = sim.job().map_or(true, |j| j.kind != JobKind::Story);
+        let job_done = crate::jobs::on(&**sim).map_or(true, |j| j.kind != JobKind::Story);
         if close || (job_done && !getting_down) {
-            if sim.job().is_some_and(|j| j.kind == JobKind::Story) {
+            if crate::jobs::on(&**sim).is_some_and(|j| j.kind == JobKind::Story) {
                 sim.cue(Cue::Job(JobCue::Cancel));
             }
             sim.cue(Cue::Job(JobCue::Forget));
@@ -809,9 +807,9 @@ impl Director {
     /// Mallone's motors after him (`Phase::Chase`): a lost chase is called off and set up again
     /// from where it began.
     fn tick_chase(&mut self, sim: &mut Cued, st: &StageDef, mut retry: f32, from: (f32, f32, f32, Option<CarKind>), dt: f32) -> (Phase, bool) {
-        let running = sim.job().is_some_and(|j| j.kind == JobKind::Story);
+        let running = crate::jobs::on(&**sim).is_some_and(|j| j.kind == JobKind::Story);
         if !running {
-            if sim.jobs().last == "done:story" {
+            if crate::jobs::of(&**sim).last == "done:story" {
                 return (Phase::Chase { retry, from }, true);
             }
             // lost (flogged, nicked): his motors are called off at once, not left to

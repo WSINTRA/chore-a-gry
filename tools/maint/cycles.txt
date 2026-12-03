@@ -1,5 +1,6 @@
-# The dependency cycles of the core's top-level modules beside the one the simulation is in
-# (knot.txt), a line each, the modules with spaces between. tools/maint/knot.py stops the run if
-# a module joins one or a cycle appears that has no line. Names and lines only ever come out.
+# The dependency cycles of the core's top-level modules (the simulation is in none, and
+# tools/maint/knot.py stops the run if it is in one again), a line each, the modules with spaces
+# between. knot.py stops the run if a module joins one or a cycle appears that has no line. Names
+# and lines only ever come out.
 gfx look meshgen models tex
 beasts eggs render site

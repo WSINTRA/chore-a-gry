@@ -102,15 +102,6 @@ pub trait Known {
     /// The features' own things (`sim::Parts`): each read by its own file, which alone can
     /// name its type, and asked there (`record::of`).
     fn parts(&self) -> &parts::Parts;
-
-    // ---- what the features still keep in the simulation: read whole, and each goes from
-    // here when its feature's state leaves `Sim` (M34)
-    /// The job he is on.
-    fn job(&self) -> Option<&crate::jobs::Job>;
-    /// His work: what he has done, the boards, his name with those who give it.
-    fn jobs(&self) -> &crate::jobs::Jobs;
-    /// Where to stand at the nearest job board to him.
-    fn nearest_board(&self) -> (f32, f32);
 }
 
 impl Known for Sim {
@@ -178,15 +169,5 @@ impl Known for Sim {
 
     fn parts(&self) -> &parts::Parts {
         &self.parts
-    }
-
-    fn job(&self) -> Option<&crate::jobs::Job> {
-        self.jobs.active.as_ref()
-    }
-    fn jobs(&self) -> &crate::jobs::Jobs {
-        &self.jobs
-    }
-    fn nearest_board(&self) -> (f32, f32) {
-        Sim::nearest_board(self)
     }
 }

@@ -498,7 +498,7 @@ impl Animals {
         // the player's cob is not on its tether while somebody has made off with it; he goes, or
         // comes back, only while nobody can see the tether (never in front of the player)
         // (and Maureen's mare likewise, while the story has her away: `mare.gone`)
-        let chored = self.cob_away || sim.gry_chored();
+        let chored = self.cob_away || crate::jobs::of(sim).gry_chored();
         self.second_cob(sim);
         let gone = (chored, self.mare_away);
         // (hay put down for a horse: `feed`)
@@ -772,7 +772,7 @@ impl Animals {
     /// Puts the cob where the story or the job says at once, seen or not: for a cut, a jump
     /// or a fresh start, when the picture changes anyway (`story::Director`).
     pub(crate) fn settle_cob(&mut self, sim: &mut Sim) {
-        let gone = (self.cob_away || sim.gry_chored(), self.mare_away);
+        let gone = (self.cob_away || crate::jobs::of(sim).gry_chored(), self.mare_away);
         for h in self.horses.iter_mut().filter(|h| h.led.is_none()) {
             if let Some(g) = green_gone(h, gone) {
                 if !g {

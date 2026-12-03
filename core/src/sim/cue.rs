@@ -351,13 +351,27 @@ pub(crate) enum HorseCue<'a> {
     Feed(f32, f32),
 }
 
+/// How a place he is sent to is reached (`JobCue::Story`; the places of the town's own jobs
+/// are reached in the same ways).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Mode {
+    /// Be within the radius, on foot or in anything.
+    Any,
+    /// Be within the radius in a vehicle (the job's vehicle if it has one).
+    Drive,
+    /// Be within the radius on foot.
+    Foot,
+    /// Be sitting in the job's vehicle.
+    Enter,
+}
+
 /// What is asked about the jobs (`jobs.rs`).
 pub(crate) enum JobCue<'a> {
-    /// One of the town's own begun, from its seed.
-    Start(crate::jobs::JobKind, u32),
+    /// One of the town's own begun, by the name of its kind, from its seed.
+    Start(&'a str, u32),
     /// The scene's own: be at a point (within `r`, on foot or driving, in `car` if it names
     /// one, for `dwell` seconds), under the scene's title with the stage's line.
-    Story { title: &'a str, text: &'a str, at: (f32, f32), r: f32, mode: crate::jobs::Mode, car: Option<u32>, dwell: f32 },
+    Story { title: &'a str, text: &'a str, at: (f32, f32), r: f32, mode: Mode, car: Option<u32>, dwell: f32 },
     /// The one in hand is dropped.
     Cancel,
     /// How the last one ended is forgotten (a stage about to wait on another).

@@ -155,7 +155,7 @@ Stages run one after another (a stage whose `if` does not hold is passed over):
 | `bout <cast> <style> <mark>` | a fair fight with one of them in a ring of onlookers on a mark, with a referee and a count; lost, it is fought again | `fight::Boxing::bout_with` |
 | `chase <cars> <mark> [radius]` | gets there in a vehicle with that many of Mallone's motors after him; they are called off when he arrives. Lost (flogged, nicked), they are called off at once, and once he is on his feet it is set up again as it began, behind a fade: he is put back where the stage started, in a motor of the kind he was in then (or on foot), and fresh motors come after him | `GangCue::Chase`, a job target, `Mode::Drive` |
 | `passenger <vehicle> <driver> <mark> [dialogue]` | is driven there by one of them in the scene's vehicle (she takes the shortest way by road; his keys do nothing); the dialogue plays over the ride like narration; she gets down at her door when it pulls up | `driven.rs` |
-| `job <kind> [seed]` | does one of the game's jobs (`gry`, `hay`, ...) | `Sim::job_start` |
+| `job <kind> [seed]` | does one of the game's jobs (`gry`, `hay`, ...) | `Jobs::job_start` |
 | `work <n>` | does n jobs of his choosing from the boards | `Jobs::done` |
 | `goto <stage>` / `end` | jumps / ends the scene | |
 
@@ -279,7 +279,7 @@ story_text story_flags story_known story_words story_done story_control story_er
 - Hooks, each marked `STORY HOOK`: `app.rs` (the director in the frame, the HUD
   words, the save, where the page is in the take), `story.rs` (`Scenes`: the commands, the snapshot, its page, what the director asks for), `sim.rs` (`Human::actor`, `Human::gesture`,
   `Human::perf`, `Player::perf`, `Cam::fov`), `jobs.rs`
-  (`JobKind::Story`, `Job::label`, `Sim::job_story`), `render.rs` (`stay_pose`, `pose_face`), `js.rs` and
+  (`JobKind::Story`, `Job::label`, `Jobs::job_story`), `render.rs` (`stay_pose`, `pose_face`), `js.rs` and
   `executor-wasm/main.js` (`hw.panel` with the `story` panel, `hw.voice`, `hw.voicePos`, `hw.music`, the overlay, the wordbook),
   `webgpu/src/lib.rs` (the field of view).
 - `harness/story.mjs` the command; `harness/remote.sh story` steps (a), (c), (d) on the build

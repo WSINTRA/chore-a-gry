@@ -98,18 +98,6 @@ impl JobKind {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Mode {
-    /// Be within the radius, on foot or in anything.
-    Any,
-    /// Be within the radius in a vehicle (the job's vehicle if it has one).
-    Drive,
-    /// Be within the radius on foot.
-    Foot,
-    /// Be sitting in the job's vehicle.
-    Enter,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Act {
     None,
     /// Load one lot of scrap (removes the prop).
@@ -636,7 +624,7 @@ pub(crate) fn build_job(kind: JobKind, seed: u32, origin: (f32, f32), tier: usiz
         JobKind::Match => job_match(&mut j, origin, seed, tier, bonus),
         JobKind::Fair => job_fair(&mut j, origin, seed, tier, bonus),
         JobKind::Gry => job_gry(&mut j, origin, seed, tier, bonus),
-        // story stages are made by `Sim::job_story`, never from a board
+        // story stages are made by `Jobs::job_story`, never from a board
         JobKind::Story => None,
         JobKind::Labour => super::labour::job_labour(&mut j, origin, seed, tier, bonus),
     };

@@ -525,10 +525,13 @@ pub(crate) fn hear(s: &mut Sim, ev: &Event) {
 /// The fights as the step asks for them in its middle (`sim::Fighting`, `app::systems`).
 pub(crate) struct Hands;
 
+/// His keys pressed for him while the harness or a test lets him fight by himself (`box
+/// auto`; `app::systems::KEYS`).
+pub(crate) fn keys(s: &mut Sim, inp: &Input) -> Input {
+    with(s, |b, s| b.box_auto(s, inp))
+}
+
 impl Fighting for Hands {
-    fn keys(&self, s: &mut Sim, inp: &Input) -> Input {
-        with(s, |b, s| b.box_auto(s, inp))
-    }
     fn hands(&self, s: &mut Sim, inp: &Input, dt: f32) -> bool {
         with(s, |b, s| {
             b.box_weapon_keys(s, inp);
@@ -1341,7 +1344,7 @@ impl Boxing {
 
     /// The venue the player is standing at, if a fight can be had there now.
     pub(crate) fn bout_offer(&mut self, sim: &mut Sim) -> Option<usize> {
-        if self.bout.is_some() || !self.on_foot(sim) || sim.heat.level > 0 || self.street_t > 0.0 || sim.jobs.active.is_some() {
+        if self.bout.is_some() || !self.on_foot(sim) || sim.heat.level > 0 || self.street_t > 0.0 || crate::jobs::on(sim).is_some() {
             return None;
         }
         let (px, pz) = (sim.player.x, sim.player.z);

@@ -1208,7 +1208,7 @@ impl Sim {
         let mut impact = 0.0f32;
         let mut explode = false;
         let is_player;
-        // what he has bought for his cob at the wagon's yard (`jobs.rs`, G7): fed, his wind
+        // what he has bought for his cob at the wagon's yard (`Progress::kit`, G7): fed, his wind
         // lasts longer; a new harness, it comes back quicker; a better wheel, a knocked trap
         // does not go lame
         let kit = self.progress.kit;
