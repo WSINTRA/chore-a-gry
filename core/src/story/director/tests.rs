@@ -1752,7 +1752,7 @@ fn the_chase_up_to_the_allotments_has_his_motors_on_his_tail() {
     let mut sim = Sim::new(20261);
     let mut d = Director::default();
     // (as the author played it: the dev menu's "no police" on, which is the police's, not his)
-    sim.dev.no_heat = true;
+    sim.story.no_police = true;
     assert!(d.jump(&mut sim, "05-crossing-over", Some("chase"), false), "{:?}", d.errors);
     run(&mut d, &mut sim, 0.2);
     let safe = d.mark("safe").unwrap();

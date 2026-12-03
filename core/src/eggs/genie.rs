@@ -298,7 +298,7 @@ mod tests {
             assert_eq!(s.heat.level, TOP_HEAT, "{kind:?}: at once");
             assert!(s.fx.iter().any(|f| matches!(f, Fx::Toast(t) if t.starts_with("HEAT x5"))), "{kind:?}: no toast");
             // unseen for half a minute: it would have been lost by then (`Sim::step`, 22 s)
-            s.dev.god = true;
+            s.story.unhurt = true;
             for k in 0..1800 {
                 s.step(&crate::sim::Input::default(), 1.0 / 60.0);
                 s.humans.clear();
@@ -338,7 +338,7 @@ mod tests {
         g.tick(&mut s);
         assert!(g.on && s.heat.level == 0, "the Genie on foot");
         let (mut s, mut g) = seated(CarKind::Hatch, true);
-        s.dev.no_heat = true;
+        s.story.no_police = true;
         g.tick(&mut s);
         assert_eq!(s.heat.level, 0, "the dev menu's no-police switch");
     }

@@ -6,7 +6,6 @@ bus
 busker
 clocks
 crowd
-dev
 driven
 eggs
 farmyard

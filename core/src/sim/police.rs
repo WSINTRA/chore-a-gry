@@ -16,9 +16,10 @@ pub struct Heat {
     pub(crate) busting: bool,
 }
 
-/// STORY HOOK: what a story scene under way asks of the town's answer to him, set by the
-/// director every frame (`Director::hold`). Outside a scene it is all off and the police are as
-/// they always are.
+/// STORY HOOK: what is asked, from outside the simulation, of the town's answer to him. The
+/// first three a story scene under way asks, set by the director every frame
+/// (`Director::hold`); the last three whoever holds the developer's switches (`dev.rs`, which
+/// keeps them and hands them in here). All off, the police are as they always are.
 #[derive(Default, Clone, Copy, Debug)]
 pub struct StoryHold {
     /// The police (and Mallone's lookouts) are stood down: no heat is raised, any there was is
@@ -28,6 +29,15 @@ pub struct StoryHold {
     pub(crate) shield: bool,
     /// Where he is put back when he goes down: where the stage he was on began.
     pub(crate) retry: Option<(f32, f32, f32)>,
+    /// Nothing hurts him and he is never put in hospital; the game goes on as ever otherwise
+    /// (`hurt_player`, `end_run`).
+    pub(crate) unhurt: bool,
+    /// No police: no heat is raised, any there is is let go, and he is never nicked (`crime`,
+    /// the step, `end_run`); the story's people are as they were (`stand_down` quietens them).
+    pub(crate) no_police: bool,
+    /// The police after him cross grass at their road pace, as they did before they were made
+    /// to bog down in it as he does (`sim/cars.rs`): to compare the two in play.
+    pub(crate) cops_fly_grass: bool,
 }
 
 #[derive(Default)]
@@ -49,8 +59,8 @@ pub(crate) struct Heli {
 impl Sim {
     pub fn crime(&mut self, pts: f32, min_level: u8) {
         // STORY HOOK: stood down for a scene's beats (`StoryHold`)
-        // (DEV HOOK: nor with the dev menu's no-police switch, `dev.rs`)
-        if self.player.dead || self.story.stand_down || self.dev.no_heat {
+        // (nor with no police asked for: `StoryHold::no_police`)
+        if self.player.dead || self.story.stand_down || self.story.no_police {
             return;
         }
         // PREJUDICE HOOK: the same act counts for more when it is him

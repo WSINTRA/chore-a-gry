@@ -99,8 +99,8 @@ const WAKE: f32 = 1.4;
 impl Sim {
     pub(crate) fn hurt_player(&mut self, dmg: f32) {
         // STORY HOOK: nothing hurts him in a cut scene or a conversation (`StoryHold::shield`)
-        // (DEV HOOK: nor with the dev menu's invulnerable switch, `dev.rs`)
-        if self.player.dead || self.story.shield || self.dev.god {
+        // (nor when it is asked that nothing does: `StoryHold::unhurt`)
+        if self.player.dead || self.story.shield || self.story.unhurt {
             return;
         }
         let a = self.player.armor.min(dmg);
@@ -118,8 +118,8 @@ impl Sim {
 
     pub(crate) fn end_run(&mut self, busted: bool) {
         // STORY HOOK: never arrested or put in hospital in a cut scene or a conversation
-        // (DEV HOOK: never put in hospital when invulnerable, never nicked with no police)
-        if self.player.dead || self.story.shield || (self.dev.god && !busted) || (self.dev.no_heat && busted) {
+        // (never put in hospital when nothing hurts him, never nicked with no police)
+        if self.player.dead || self.story.shield || (self.story.unhurt && !busted) || (self.story.no_police && busted) {
             return;
         }
         self.player.dead = true;

@@ -157,9 +157,10 @@ impl Director {
     /// a cut scene or a conversation shields him (no hurt, no arrest, no hospital); and going
     /// down he is put back where the stage began. Outside a scene, nothing: the town as ever.
     pub(super) fn hold(&self, sim: &mut Sim) {
-        sim.story = match self.run.as_ref() {
-            Some(run) => StoryHold { stand_down: !matches!(run.phase, Phase::Escape), shield: self.control, retry: run.retry },
-            None => StoryHold::default(),
+        // (the scene's three; what else is asked of the town is not the story's to change)
+        (sim.story.stand_down, sim.story.shield, sim.story.retry) = match self.run.as_ref() {
+            Some(run) => (!matches!(run.phase, Phase::Escape), self.control, run.retry),
+            None => (false, false, None),
         };
         // the loose horses keep out of the way of the scene's people, him, and the camera that
         // a cut scene or a conversation has (`animals.rs`)
