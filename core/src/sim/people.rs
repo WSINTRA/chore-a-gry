@@ -609,7 +609,7 @@ impl Sim {
         let (r0, f0) = self.cars[i].to_local(px, pz);
         // MOTO HOOK: a bike is got on its own ways (`How::Bike`: `sim/moto/mount.rs`)
         if kind == CarKind::Moto && !ride {
-            self.moto_board_on(i, r0, f0);
+            moto::board_on(self, i, r0, f0);
             return;
         }
         // (FARM HOOK: the tractor and the quad are climbed onto as the trap is, from either side)
@@ -730,7 +730,7 @@ impl Sim {
         }
         // MOTO HOOK: off a bike with a leg over, or a hop (`How::Bike`: `sim/moto/mount.rs`)
         if kind == CarKind::Moto {
-            self.moto_board_off(i, sp);
+            moto::board_off(self, i, sp);
             return;
         }
         let seat = seat_local(kind);
@@ -808,7 +808,7 @@ impl Sim {
         // heading that looks across the vehicle from the door
         let facing = ch + b.side * PI / 2.0;
         // (on or off a bike, past the walk round to it, his hips where `sim/moto/mount.rs` says)
-        let moto = b.how.bike().filter(|_| stage != BoardStage::Approach).map(|m| self.moto_board_step(i, &mut b, m, dt));
+        let moto = b.how.bike().filter(|_| stage != BoardStage::Approach).map(|m| moto::board_step(self, i, &mut b, m, dt));
         let (local, heading, speed) = if let Some((at, h)) = moto { (at, h, 0.0) } else { match stage {
             BoardStage::Approach => {
                 let (pt, dir) = b.along(b.len * k);

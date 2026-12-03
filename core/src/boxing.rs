@@ -426,7 +426,7 @@ impl Fighter {
         }
     }
 
-    /// A blow reaches him (`fight::resolve`): it shows in his body, as much as `pow` (1 a clean
+    /// A blow reaches him (`contact::resolve`): it shows in his body, as much as `pow` (1 a clean
     /// cross) and more the more tired, worn and rocked he is, blended in over 50 ms and out
     /// over 250 to 450 ms. Which way it was going is set after (`react_dir`); straight on
     /// until then.

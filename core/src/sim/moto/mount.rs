@@ -207,97 +207,108 @@ pub(crate) fn path_to(from: (f32, f32), to: (f32, f32), side: f32, clear: f32, e
     (path, n, len)
 }
 
-impl Sim {
-    /// F by a bike: over the bars from in front of it, else a leg over from the side he is on
-    /// (from behind: the nearer side; the other side if a wall is in the way).
-    pub(crate) fn moto_board_on(&mut self, i: usize, r0: f32, f0: f32) {
-        let id = self.cars[i].id;
-        let sp = CarKind::Moto.spec();
-        let free = |s: &Sim, r: f32, f: f32| {
-            let (mut wx, mut wz) = s.cars[i].local(r, f);
-            let (ox, oz) = (wx, wz);
-            s.world.collide_circle(&mut wx, &mut wz, 0.3);
-            (wx - ox).hypot(wz - oz) < 0.2
-        };
-        let front = f0 > sp.len / 2.0 + 0.2 && r0.abs() < f0 * 0.75 && free(self, 0.0, FRONT_SPOT);
-        let (m, side, path, n, len) = if front {
-            let mut path = [(r0, f0); 4];
-            path[1] = (0.0, FRONT_SPOT);
-            (Way::Front, if r0 >= 0.0 { 1.0 } else { -1.0 }, path, 2, r0.hypot(f0 - FRONT_SPOT))
-        } else {
-            let mut side = if r0 > 0.0 { 1.0 } else { -1.0 };
-            if !free(self, side * SIDE_SPOT.0, SIDE_SPOT.1) {
-                side = -side;
-            }
-            let spot = (side * SIDE_SPOT.0, SIDE_SPOT.1);
-            let (path, n, len) = path_to((r0, f0), spot, side, SIDE_SPOT.0 + 0.12, sp.len / 2.0 + 0.55, sp.len / 2.0);
-            (Way::Side, side, path, n, len)
-        };
-        self.player.board = Some(Board { car: id, leaving: false, t: 0.0, total: 0.0, path, n, len, side, how: How::Bike(m), latch: false });
-        self.player.kx = 0.0;
-        self.player.kz = 0.0;
-        let c = &self.cars[i];
-        self.scram.mount = Some((id, c.x, c.z, m.key(false, side)));
-    }
+/// The last time he got on or off a bike: which, where it stood then, and how (`Way::key`):
+/// the harness's `moto_mount` and `moto_shift`. This file's own note, kept with the world
+/// (`sim::Parts`).
+#[derive(Default)]
+struct Last(Option<(u32, f32, f32, &'static str)>);
 
-    /// F on a bike stood or at walking pace: off on its left (the stand's side; the right if a
-    /// wall is in the way), a leg swung back over the seat, or rolling, a hop off.
-    pub(crate) fn moto_board_off(&mut self, i: usize, speed: f32) {
-        let id = self.cars[i].id;
-        let m = if speed > HOP_FROM { Way::Hop } else { Way::Side };
-        let mut side = -1.0;
-        for _ in 0..2 {
-            let (mut wx, mut wz) = self.cars[i].local(side * (SIDE_SPOT.0 + 0.1), SIDE_SPOT.1);
-            let (ox, oz) = (wx, wz);
-            self.world.collide_circle(&mut wx, &mut wz, 0.3);
-            if (wx - ox).hypot(wz - oz) < 0.2 {
-                break;
-            }
+/// The last time he got on or off a bike (`Last`), for the harness's snapshot.
+pub(crate) fn last_mount(s: &Sim) -> Option<(u32, f32, f32, &'static str)> {
+    s.parts.get::<Last>().and_then(|l| l.0)
+}
+
+/// F by a bike: over the bars from in front of it, else a leg over from the side he is on
+/// (from behind: the nearer side; the other side if a wall is in the way).
+pub(crate) fn board_on(s: &mut Sim, i: usize, r0: f32, f0: f32) {
+    let id = s.cars[i].id;
+    let sp = CarKind::Moto.spec();
+    let free = |s: &Sim, r: f32, f: f32| {
+        let (mut wx, mut wz) = s.cars[i].local(r, f);
+        let (ox, oz) = (wx, wz);
+        s.world.collide_circle(&mut wx, &mut wz, 0.3);
+        (wx - ox).hypot(wz - oz) < 0.2
+    };
+    let front = f0 > sp.len / 2.0 + 0.2 && r0.abs() < f0 * 0.75 && free(s, 0.0, FRONT_SPOT);
+    let (m, side, path, n, len) = if front {
+        let mut path = [(r0, f0); 4];
+        path[1] = (0.0, FRONT_SPOT);
+        (Way::Front, if r0 >= 0.0 { 1.0 } else { -1.0 }, path, 2, r0.hypot(f0 - FRONT_SPOT))
+    } else {
+        let mut side = if r0 > 0.0 { 1.0 } else { -1.0 };
+        if !free(s, side * SIDE_SPOT.0, SIDE_SPOT.1) {
             side = -side;
         }
-        let seat = seat_local(CarKind::Moto);
-        let mut path = [(seat.0, seat.1); 4];
-        path[1] = (side * SIDE_SPOT.0, SIDE_SPOT.1);
-        let len = (path[1].0 - path[0].0).hypot(path[1].1 - path[0].1);
-        self.player.board = Some(Board { car: id, leaving: true, t: 0.0, total: 0.0, path, n: 2, len, side, how: How::Bike(m), latch: false });
-        let (x, z) = self.cars[i].local(seat.0, seat.1);
-        let p = &mut self.player;
-        p.x = x;
-        p.z = z;
-        p.kx = 0.0;
-        p.kz = 0.0;
-        p.speed = 0.0;
-        let c = &self.cars[i];
-        self.scram.mount = Some((id, c.x, c.z, m.key(true, side)));
-        self.fx.push(Fx::Sound { name: "creak", vol: 0.5 });
-    }
+        let spot = (side * SIDE_SPOT.0, SIDE_SPOT.1);
+        let (path, n, len) = path_to((r0, f0), spot, side, SIDE_SPOT.0 + 0.12, sp.len / 2.0 + 0.55, sp.len / 2.0);
+        (Way::Side, side, path, n, len)
+    };
+    s.player.board = Some(Board { car: id, leaving: false, t: 0.0, total: 0.0, path, n, len, side, how: How::Bike(m), latch: false });
+    s.player.kx = 0.0;
+    s.player.kz = 0.0;
+    let c = &s.cars[i];
+    let at = (id, c.x, c.z, m.key(false, side));
+    s.parts.own::<Last>().0 = Some(at);
+}
 
-    /// One step of getting on or off a bike, past the walk round to it: where he is and which way
-    /// he faces (`hips`), the bike held up. Returns his place in its frame (right, ahead) and his
-    /// heading.
-    pub(crate) fn moto_board_step(&mut self, i: usize, b: &mut Board, m: Way, dt: f32) -> ((f32, f32), f32) {
-        let u = b.mount_u(m);
-        let seat = seat_local(CarKind::Moto);
-        let (p, h) = hips(m, b.leaving, b.side, [-seat.0, seat.2, seat.1], u);
-        let c = &mut self.cars[i];
-        // held upright off its stand from when he takes hold (over the bars: as he lands) until
-        // he is off and away; it stays where it is under him (`sim/moto.rs`, `ride`)
-        let hold = b.leaving || match m {
-            Way::Front => u > 0.72,
-            _ => true,
-        };
-        if hold {
-            c.held_up = 1.0;
+/// F on a bike stood or at walking pace: off on its left (the stand's side; the right if a
+/// wall is in the way), a leg swung back over the seat, or rolling, a hop off.
+pub(crate) fn board_off(s: &mut Sim, i: usize, speed: f32) {
+    let id = s.cars[i].id;
+    let m = if speed > HOP_FROM { Way::Hop } else { Way::Side };
+    let mut side = -1.0;
+    for _ in 0..2 {
+        let (mut wx, mut wz) = s.cars[i].local(side * (SIDE_SPOT.0 + 0.1), SIDE_SPOT.1);
+        let (ox, oz) = (wx, wz);
+        s.world.collide_circle(&mut wx, &mut wz, 0.3);
+        if (wx - ox).hypot(wz - oz) < 0.2 {
+            break;
         }
-        c.hb = true;
-        c.throttle = 0.0;
-        if !b.latch && (if b.leaving { u > 0.3 } else { u > 0.1 }) {
-            b.latch = true;
-            self.fx.push(Fx::Sound { name: "creak", vol: 0.55 });
-        }
-        let ch = c.h;
-        ((-p[0], p[2]), lerp_angle(self.player.heading, ch + h, (30.0 * dt).min(1.0)))
+        side = -side;
     }
+    let seat = seat_local(CarKind::Moto);
+    let mut path = [(seat.0, seat.1); 4];
+    path[1] = (side * SIDE_SPOT.0, SIDE_SPOT.1);
+    let len = (path[1].0 - path[0].0).hypot(path[1].1 - path[0].1);
+    s.player.board = Some(Board { car: id, leaving: true, t: 0.0, total: 0.0, path, n: 2, len, side, how: How::Bike(m), latch: false });
+    let (x, z) = s.cars[i].local(seat.0, seat.1);
+    let p = &mut s.player;
+    p.x = x;
+    p.z = z;
+    p.kx = 0.0;
+    p.kz = 0.0;
+    p.speed = 0.0;
+    let c = &s.cars[i];
+    let at = (id, c.x, c.z, m.key(true, side));
+    s.parts.own::<Last>().0 = Some(at);
+    s.fx.push(Fx::Sound { name: "creak", vol: 0.5 });
+}
+
+/// One step of getting on or off a bike, past the walk round to it: where he is and which way
+/// he faces (`hips`), the bike held up. Returns his place in its frame (right, ahead) and his
+/// heading.
+pub(crate) fn board_step(s: &mut Sim, i: usize, b: &mut Board, m: Way, dt: f32) -> ((f32, f32), f32) {
+    let u = b.mount_u(m);
+    let seat = seat_local(CarKind::Moto);
+    let (p, h) = hips(m, b.leaving, b.side, [-seat.0, seat.2, seat.1], u);
+    let c = &mut s.cars[i];
+    // held upright off its stand from when he takes hold (over the bars: as he lands) until
+    // he is off and away; it stays where it is under him (`sim/moto.rs`, `ride`)
+    let hold = b.leaving || match m {
+        Way::Front => u > 0.72,
+        _ => true,
+    };
+    if hold {
+        c.held_up = 1.0;
+    }
+    c.hb = true;
+    c.throttle = 0.0;
+    if !b.latch && (if b.leaving { u > 0.3 } else { u > 0.1 }) {
+        b.latch = true;
+        s.fx.push(Fx::Sound { name: "creak", vol: 0.55 });
+    }
+    let ch = c.h;
+    ((-p[0], p[2]), lerp_angle(s.player.heading, ch + h, (30.0 * dt).min(1.0)))
 }
 
 #[cfg(test)]

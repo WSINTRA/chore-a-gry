@@ -54,10 +54,10 @@ fn bikes_are_few_far_apart_and_never_in_the_traffic() {
         }
     }
     let mut s = Sim::new(5);
-    s.scram.dumps = vec![(None, false, None); DUMPS.len()];
+    lads(&mut s).dumps = vec![(None, false, None); DUMPS.len()];
     for (k, d) in DUMPS.iter().enumerate() {
         s.world.ensure(d.x, d.z, 10_000);
-        let (x, z) = s.dump_spot(k).unwrap_or_else(|| panic!("{}: no open ground near ({:.1}, {:.1})", d.what, d.x, d.z));
+        let (x, z) = with(&mut s, |st, s| st.dump_spot(s, k)).unwrap_or_else(|| panic!("{}: no open ground near ({:.1}, {:.1})", d.what, d.x, d.z));
         assert!((x - d.x).hypot(z - d.z) < 12.0, "{}: left {:.1} m from its spot", d.what, (x - d.x).hypot(z - d.z));
         for f in [-1.0f32, 0.0, 1.0] {
             let (wx, wz) = (x + d.h.sin() * f, z + d.h.cos() * f);
@@ -84,7 +84,7 @@ fn a_left_bike_is_there_until_somebody_rides_it_off() {
     s.step(&Input::default(), DT);
     s.cam.yaw = std::f32::consts::FRAC_PI_2 + std::f32::consts::PI;
     steps(&mut s, 0.5);
-    let at = s.scram.dumps[0].2.expect("the first spot was not found");
+    let at = kept(&s).dumps[0].2.expect("the first spot was not found");
     let i = s.cars.iter().position(|c| c.is_moto() && (c.x - at.0).hypot(c.z - at.1) < 1.0).expect("no bike at the first spot");
     assert_eq!(s.cars[i].driver, Driver::None);
     let near: Vec<(f32, f32)> = s.cars.iter().filter(|c| c.is_moto()).map(|c| (c.x, c.z)).collect();
@@ -92,7 +92,7 @@ fn a_left_bike_is_there_until_somebody_rides_it_off() {
     s.mount_nearest();
     assert!(s.player_car().is_some_and(|i| s.cars[i].is_moto()), "not on the bike");
     steps(&mut s, 0.2);
-    assert_eq!((s.scram.dumps[0].0, s.scram.dumps[0].1), (None, true), "the spot is not empty for good");
+    assert_eq!((kept(&s).dumps[0].0, kept(&s).dumps[0].1), (None, true), "the spot is not empty for good");
 }
 
 /// By day, near a rec, its lads are out on it and stay on it riding round; they go when he goes
@@ -105,41 +105,41 @@ fn the_lads_come_out_by_day_ride_round_and_go_when_he_leaves() {
         let r = &recs()[k];
         if r.site {
             steps(&mut s, 0.2);
-            assert!(s.scram.riders.is_empty(), "{}: lads out with the works open", r.name);
+            assert!(kept(&s).riders.is_empty(), "{}: lads out with the works open", r.name);
             s.hour = 18.0;
         }
         steps(&mut s, 0.2);
-        assert_eq!(s.scram.riders.len(), r.riders as usize, "{}: lads out", r.name);
-        let start: Vec<(f32, f32)> = s.scram.riders.iter().map(|q| { let c = &s.cars[s.car_index(q.id).unwrap()]; (c.x, c.z) }).collect();
+        assert_eq!(kept(&s).riders.len(), r.riders as usize, "{}: lads out", r.name);
+        let start: Vec<(f32, f32)> = kept(&s).riders.iter().map(|q| { let c = &s.cars[s.car_index(q.id).unwrap()]; (c.x, c.z) }).collect();
         let mut went = vec![0.0f32; start.len()];
         let mut last = start.clone();
         for _ in 0..(20.0 / DT) as usize {
             s.step(&Input::default(), DT);
-            for (j, q) in s.scram.riders.iter().enumerate() {
+            for (j, q) in kept(&s).riders.iter().enumerate() {
                 let c = &s.cars[s.car_index(q.id).unwrap()];
                 went[j] += (c.x - last[j].0).hypot(c.z - last[j].1);
                 last[j] = (c.x, c.z);
                 assert!(((c.x - r.x) / (r.rx * 1.9)).hypot((c.z - r.z) / (r.rz * 1.9)) < 1.0, "{}: a lad off the rec at {:.1}, {:.1}", r.name, c.x, c.z);
             }
         }
-        assert_eq!(s.scram.riders.len(), r.riders as usize, "{}: a lad came off by himself", r.name);
+        assert_eq!(kept(&s).riders.len(), r.riders as usize, "{}: a lad came off by himself", r.name);
         for w in &went {
             assert!(*w > 80.0, "{}: a lad rode only {:.0} m in 20 s ({:?})", r.name, w, went);
         }
         // (inland of the building site: east of it is the sea)
         s.stand(if r.site { r.x - 600.0 } else { r.x + 600.0 }, r.z, 0.0);
         steps(&mut s, 0.2);
-        assert!(s.scram.riders.is_empty() && !s.cars.iter().any(|c| c.is_moto() && c.driver == Driver::Ai), "{}: lads still out with him gone", r.name);
+        assert!(kept(&s).riders.is_empty() && !s.cars.iter().any(|c| c.is_moto() && c.driver == Driver::Ai), "{}: lads still out with him gone", r.name);
     }
     let mut s = by_rec(0, 150.0);
     s.hour = 23.0;
-    s.scram.riders.clear();
+    lads(&mut s).riders.clear();
     for c in s.cars.iter_mut().filter(|c| c.is_moto()) {
         c.dead = true;
     }
-    s.scram.out = vec![];
+    lads(&mut s).out = vec![];
     steps(&mut s, 0.5);
-    assert!(s.scram.riders.is_empty(), "lads out at night");
+    assert!(kept(&s).riders.is_empty(), "lads out at night");
 }
 
 /// A lad on a bike that is shot comes off it, is up again as himself, and comes for him; his
@@ -148,7 +148,7 @@ fn the_lads_come_out_by_day_ride_round_and_go_when_he_leaves() {
 fn a_lad_knocked_off_comes_for_him_and_leaves_his_bike() {
     let mut s = by_rec(0, 40.0);
     steps(&mut s, 0.5);
-    let id = s.scram.riders[0].id;
+    let id = kept(&s).riders[0].id;
     let i = s.car_index(id).unwrap();
     let look = s.cars[i].rider.unwrap();
     s.hurt_car(i, 10.0, true);
@@ -160,9 +160,9 @@ fn a_lad_knocked_off_comes_for_him_and_leaves_his_bike() {
     assert!(s.heat.level >= 1, "knocking him off was no crime");
     steps(&mut s, 4.0);
     assert!(s.boxing.fighter(hid).is_some(), "he did not come for him");
-    assert_eq!(s.scram.offs, 1);
+    assert_eq!(kept(&s).offs, 1);
     // the others are riled
-    assert!(s.scram.riders.iter().all(|r| r.mode == Mode::Buzz || r.mode == Mode::Lap));
+    assert!(kept(&s).riders.iter().all(|r| r.mode == Mode::Buzz || r.mode == Mode::Lap));
 }
 
 /// A hard knock on a bike throws him off it: he is in a heap, hurt, and the bike is down.
@@ -185,7 +185,7 @@ fn a_hard_knock_throws_him_off() {
     steps(&mut s, 2.0);
     let i = s.car_index(id).unwrap();
     assert!(s.cars[i].down > 0.9, "the bike is not down");
-    assert_eq!(s.scram.thrown, 1);
+    assert_eq!(kept(&s).thrown, 1);
     // a knock under the mark is ridden out
     let mut s = Sim::new(5);
     s.cars.clear();

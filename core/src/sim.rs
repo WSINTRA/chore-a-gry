@@ -202,8 +202,6 @@ pub struct Sim {
     pub(crate) stealth: crate::stealth::Stealth,
     /// The cars left at the kerbs of the loaded cells (`sim/parking.rs`).
     pub(crate) parking: parking::Parking,
-    /// SCRAMBLERS HOOK: the bikes left about and the lads on the recs (`scramblers.rs`).
-    pub(crate) scram: crate::scramblers::Scram,
     /// A line somebody in the world asks to say in passing: (who, the line's key in a `barks`
     /// scene); the story's director says it when nothing else is being said (`days.rs`).
     /// Asked for, taken and taken back by a cue (`Cue::Bark`, `Barks`, `BarkBack`), by the
@@ -312,7 +310,6 @@ impl Sim {
             parts: Default::default(),
             stealth: Default::default(),
             parking: Default::default(),
-            scram: Default::default(),
             bark_ask: None,
         };
         s.reseed(seed);

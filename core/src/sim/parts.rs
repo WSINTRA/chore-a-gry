@@ -11,6 +11,11 @@
 //!
 //!     fn rides(s: &mut Sim) -> &mut Rides { s.parts.own() }
 //!
+//! A feature with more than a line or two to do takes its state out for as long as it works
+//! on it beside the simulation, and puts it back (`lend`, `back`: `scramblers.rs`'s `with`):
+//! its code is then methods of its own type that are handed the simulation, not methods of
+//! the simulation. Asking for a part while it is out is a mistake in the feature, and stops.
+//!
 //! Nothing here is saved: a game loaded starts each of them afresh, as before.
 use std::any::{Any, TypeId};
 use std::collections::HashMap;
@@ -19,18 +24,44 @@ use std::collections::HashMap;
 #[derive(Default)]
 pub(crate) struct Parts {
     of: HashMap<TypeId, Box<dyn Any>>,
+    /// The types taken out (`lend`) and not yet put back.
+    out: Vec<TypeId>,
 }
 
 impl Parts {
     /// The feature's own `T`, to change: made (`Default`) the first time it is asked for.
     pub(crate) fn own<T: Default + 'static>(&mut self) -> &mut T {
+        self.kept::<T>();
         self.of.entry(TypeId::of::<T>()).or_insert_with(|| Box::new(T::default())).downcast_mut().expect("a part is kept under its own type")
     }
 
     /// The feature's own `T`, to read: none if it has not been made yet (nothing has happened
     /// in it: read it as `T::default()`).
     pub(crate) fn get<T: 'static>(&self) -> Option<&T> {
+        self.kept::<T>();
         self.of.get(&TypeId::of::<T>()).and_then(|b| b.downcast_ref())
+    }
+
+    /// The feature's own `T` taken out (made if it was not there), for the feature to work on
+    /// beside the simulation; `back` puts it back.
+    pub(crate) fn lend<T: Default + 'static>(&mut self) -> Box<T> {
+        self.kept::<T>();
+        self.out.push(TypeId::of::<T>());
+        match self.of.remove(&TypeId::of::<T>()) {
+            Some(b) => b.downcast().expect("a part is kept under its own type"),
+            None => Box::default(),
+        }
+    }
+
+    /// What `lend` took out, put back.
+    pub(crate) fn back<T: 'static>(&mut self, t: Box<T>) {
+        self.out.retain(|id| *id != TypeId::of::<T>());
+        self.of.insert(TypeId::of::<T>(), t);
+    }
+
+    /// Stops if `T` is out: whoever asks would be given a new, empty one beside the real one.
+    fn kept<T: 'static>(&self) {
+        assert!(!self.out.contains(&TypeId::of::<T>()), "{} is asked for while its feature has it out (`Parts::lend`)", std::any::type_name::<T>());
     }
 }
 
@@ -50,5 +81,11 @@ mod tests {
         p.own::<A>().0 = 3;
         p.own::<B>().0 += 1;
         assert_eq!((p.get::<A>(), p.get::<B>()), (Some(&A(3)), Some(&B(1))));
+        // taken out, worked on and put back
+        let mut a = p.lend::<A>();
+        a.0 += 1;
+        assert_eq!(p.get::<B>(), Some(&B(1)));
+        p.back(a);
+        assert_eq!(p.get::<A>(), Some(&A(4)));
     }
 }
