@@ -8,7 +8,7 @@
 //! off it is posed here too (`mount_gait`, after `sim/moto/mount.rs`). Drawn here rather than
 //! with the cars (`sync_cars` passes them by).
 use super::*;
-use crate::sim::moto::{hips, track, Mount};
+use crate::sim::moto::{hips, track, Way};
 
 /// Bikes further off than this are not drawn; their riders are drawn nearer than `RIDER_VIEW`.
 const VIEW: f32 = 260.0;
@@ -259,13 +259,13 @@ pub(super) fn rider_gait(s: &Astride, frame: Frame, lock: f32, pitch: f32, t: f3
 /// faces, to the left of the bike's. He is posed in a frame that goes from the ground's to the
 /// bike's as he gets on, and ends exactly as `rider_gait` has him.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn mount_gait(s: &MotoSurf, fb: Frame, fu: Frame, m: Mount, leaving: bool, side: f32, u: f32, heading: f32, lock: f32, t: f32) -> Gait {
+pub(super) fn mount_gait(s: &MotoSurf, fb: Frame, fu: Frame, m: Way, leaving: bool, side: f32, u: f32, heading: f32, lock: f32, t: f32) -> Gait {
     use crate::gesture::{H_OPEN, H_REINS};
     let on = if leaving { 1.0 - u } else { u };
     let hp = hips(m, leaving, side, [s.seat.x, s.seat.y, s.seat.z], u).0;
     let hp = v3(hp[0], hp[1], hp[2]);
     // how far he is on the bike rather than stood by it
-    let ws = smooth(on, if m == Mount::Front { 0.72 } else { 0.64 }, 1.0);
+    let ws = smooth(on, if m == Way::Front { 0.72 } else { 0.64 }, 1.0);
     let frame = (fu.0 + (fb.0 - fu.0) * ws, blend(fu.1, fb.1, ws));
     let inv = frame.1.inverse();
     let on_bike = |p: V3| inv * (fb.0 + fb.1 * p - frame.0);
@@ -294,7 +294,7 @@ pub(super) fn mount_gait(s: &MotoSurf, fb: Frame, fu: Frame, m: Mount, leaving: 
     let mut hands = [V3::zeros(); 2];
     let (hw, grips, duck, lw);
     match m {
-        Mount::Front => {
+        Way::Front => {
             // the run-up's last step (his left foot, then his right), crouched on both feet
             // with his hands on the number board, the hop with his knees tucked over the board
             // and the bars, a half turn, knees apart, astride and his feet to the pegs
@@ -320,7 +320,7 @@ pub(super) fn mount_gait(s: &MotoSurf, fb: Frame, fu: Frame, m: Mount, leaving: 
             grips = if on > 0.8 { [H_REINS; 2] } else { [H_OPEN; 2] };
             duck = one(on, &[(0.0, [0.08]), (0.1, [0.3]), (0.21, [0.7]), (0.30, [0.75]), (0.45, [0.55]), (0.58, [0.2]), (0.72, [-0.12]), (0.84, [0.3]), (1.0, [rider.duck])]);
         }
-        Mount::Side | Mount::Hop => {
+        Way::Side | Way::Hop => {
             // the side he stands on (its left +x); the leg on that side steps up onto its peg,
             // the other swings back over the seat
             let sl = if side > 0.0 { -1.0 } else { 1.0 };
@@ -358,11 +358,11 @@ pub(super) fn mount_gait(s: &MotoSurf, fb: Frame, fu: Frame, m: Mount, leaving: 
 
 /// How far the bike's suspension gives (metres) as he lands on it, `u` of the way through
 /// getting on or off; over the bars, a little as he pushes on the number board too.
-fn mount_dip(m: Mount, leaving: bool, u: f32) -> f32 {
+fn mount_dip(m: Way, leaving: bool, u: f32) -> f32 {
     let on = if leaving { 1.0 - u } else { u };
     let bump = |c: f32, w: f32| (-((on - c) / w).powi(2)).exp();
     match m {
-        Mount::Front => 0.055 * bump(0.84, 0.06) + 0.02 * bump(0.25, 0.05),
+        Way::Front => 0.055 * bump(0.84, 0.06) + 0.02 * bump(0.25, 0.05),
         _ => 0.035 * bump(0.80, 0.07),
     }
 }
@@ -380,6 +380,7 @@ impl Render {
         let cam = sim.cam.pos;
         let mut seen: HashSet<u32> = HashSet::new();
         let mut seat = None;
+        let mount = sim.mount();
         m.board = None;
         for c in sim.cars.iter().filter(|c| c.is_moto()) {
             let near = (c.x - cam.x).hypot(c.z - cam.z);
@@ -448,14 +449,14 @@ impl Render {
             let down = match mine {
                 Some((mt, u, leaving, stage)) if stage != BoardStage::Approach => {
                     let on = if leaving { 1.0 - u } else { u };
-                    on < if mt == Mount::Front { 0.84 } else if leaving { 0.75 } else { 0.3 }
+                    on < if mt == Way::Front { 0.84 } else if leaving { 0.75 } else { 0.3 }
                 }
                 _ => !ridden && c.down <= 0.0 && !c.wreck && v < 0.3 && c.held_up < 0.3,
             };
             let to = if down { 1.0 } else { 0.0 };
             g.stand_k += (to - g.stand_k) * (dt * if down { 10.0 } else { 16.0 }).min(1.0);
             scene.node(g.stand).set_rotation(stand_rot(g.stand_k));
-            if c.driver == Driver::Player {
+            if mount == Mount::Astride(c.id) {
                 seat = Some((frame, CarKind::Moto, g.lock));
                 m.player_dab = (g.dab, slide);
             }
@@ -582,7 +583,7 @@ mod tests {
         let s = moto_surf();
         let f: Frame = (V3::zeros(), UnitQuaternion::identity());
         let ride = rider_gait(&s.astride(), f, 0.0, 0.0, 0.0, [0.0; 2], 0.0);
-        for m in [Mount::Side, Mount::Front] {
+        for m in [Way::Side, Way::Front] {
             let g = mount_gait(&s, f, f, m, false, -1.0, 1.0, 0.0, 0.0, 0.0);
             assert!((g.x - ride.x).abs() < 1e-3 && (g.z - ride.z).abs() < 1e-3 && (g.seat - ride.seat).abs() < 1e-3, "{m:?}: hips");
             assert!(g.legs.unwrap().1.iter().all(|w| *w < 1e-3), "{m:?}: legs");
@@ -591,8 +592,8 @@ mod tests {
             assert!((g.duck - ride.duck).abs() < 1e-3);
         }
         for u in [0.1, 0.3, 0.5, 0.7] {
-            let l = mount_gait(&s, f, f, Mount::Side, false, -1.0, u, 0.0, 0.0, 0.0);
-            let r = mount_gait(&s, f, f, Mount::Side, false, 1.0, u, 0.0, 0.0, 0.0);
+            let l = mount_gait(&s, f, f, Way::Side, false, -1.0, u, 0.0, 0.0, 0.0);
+            let r = mount_gait(&s, f, f, Way::Side, false, 1.0, u, 0.0, 0.0, 0.0);
             assert!((l.x + r.x).abs() < 1e-3 && (l.seat - r.seat).abs() < 1e-3, "at {u}: hips {} {}", l.x, r.x);
             let (ll, rl) = (l.legs.unwrap().0, r.legs.unwrap().0);
             assert!((ll[0].0 - rl[1].0).abs() < 1e-3 && (ll[0].1 - rl[1].1).abs() < 1e-3 && (ll[0].2 + rl[1].2).abs() < 1e-3, "at {u}: legs {ll:?} {rl:?}");

@@ -4,8 +4,10 @@
 //! own AI, its lanes and turnings, untouched). Ladjo has no reins: the camera is his, nothing
 //! else. F again and the driver pulls up for him to get down; at a walk he hops down there and
 //! then. No heat, no crime: nothing is taken. The only traps he drives are his own and empty
-//! ones (`Sim::try_enter`). Hooks marked `RIDE HOOK` (`sim/people.rs`, `sim/cars.rs`, `sim.rs`,
-//! `jobs/run.rs`, `gang.rs`, `render/traps.rs`, `render/people.rs`).
+//! ones (`Sim::try_enter`). Sat there he is `Mount::Riding` (`Sim::mount`), which is what the
+//! prompts, the jobs, the gang and the renderer ask; getting up and down is `How::Beside`. The
+//! rest of the simulation calls in here at three places: `try_enter` (`ride_ask`), `update_board`
+//! (`ride_on`) and the traffic's driver (`ride_halt`).
 //!
 //! When it goes wrong he is never the one blamed (the driver has the reins):
 //! - the trap sheds a wheel in a crash, or its driver gets down and runs: he gets down too, or
@@ -18,7 +20,7 @@
 use crate::footing::{self, Asker, Hint};
 use crate::math::v3;
 use crate::ragdoll::Ragdoll;
-use crate::sim::{door_local, passenger_local, Board, CarKind, Driver, Fx, Phase, Sim, Step};
+use crate::sim::{door_local, passenger_local, Board, CarKind, Driver, Fx, How, Mount, Phase, Sim, Step};
 
 /// At this pace or slower (a walk, m/s) he hops down where he is; faster, the driver pulls up.
 pub(crate) const HOP: f32 = 2.6;
@@ -48,7 +50,7 @@ pub struct Ride {
     pub(crate) down: bool,
 }
 
-/// RIDE HOOK: riding along (`Sim::ride`).
+/// Riding along (`Sim::ride`).
 #[derive(Default)]
 pub struct Rides {
     pub(crate) on: Option<Ride>,
@@ -72,16 +74,6 @@ pub(crate) fn speaker(id: u32) -> usize {
 }
 
 impl Sim {
-    /// He is sat beside somebody else driving a trap.
-    pub fn riding(&self) -> bool {
-        self.ride.on.as_ref().is_some_and(|r| self.player.car == Some(r.car))
-    }
-
-    /// The vehicle he is driving himself (not one he rides along on).
-    pub(crate) fn driving_car(&self) -> Option<u32> {
-        self.player.car.filter(|_| !self.riding())
-    }
-
     /// Car `i` is a trap with somebody else driving it: F asks for a ride, it does not take it.
     pub(crate) fn ride_offered(&self, i: usize) -> bool {
         let c = &self.cars[i];
@@ -102,12 +94,12 @@ impl Sim {
             return;
         }
         let id = self.cars[i].id;
-        self.player.board = Some(Board { car: id, leaving: false, t: 0.0, total: 0.0, path, n, len, side: -1.0, trap: true, latch: false, ride: true, moto: None });
+        self.player.board = Some(Board { car: id, leaving: false, t: 0.0, total: 0.0, path, n, len, side: -1.0, how: How::Beside, latch: false });
         self.player.kx = 0.0;
         self.player.kz = 0.0;
     }
 
-    /// RIDE HOOK (`update_board`): he is up and sat beside the driver.
+    /// He is up and sat beside the driver (`update_board`, at the end of `How::Beside`).
     pub(crate) fn ride_on(&mut self, i: usize) {
         let c = &self.cars[i];
         let (id, x, z, h) = (c.id, c.x, c.z, c.h);
@@ -129,7 +121,7 @@ impl Sim {
         }
     }
 
-    /// RIDE HOOK (`update_player`): F while riding. At a walk or standing he gets down now; any
+    /// F while riding (`update_player`). At a walk or standing he gets down now; any
     /// faster the driver pulls up first; while the horse bolts he jumps.
     pub(crate) fn ride_use(&mut self) {
         let Some(i) = self.player_car() else { return };
@@ -144,17 +136,17 @@ impl Sim {
         }
     }
 
-    /// RIDE HOOK (`car_ai`): the driver pulls up and waits: while he climbs up or down, and when
+    /// The driver pulls up and waits (`car_ai`): while he climbs up or down, and when
     /// he has asked to get down.
     pub(crate) fn ride_halt(&self, i: usize) -> bool {
         let id = self.cars[i].id;
-        self.player.board.as_ref().is_some_and(|b| b.ride && b.car == id) || self.ride.on.as_ref().is_some_and(|r| r.car == id && r.down)
+        self.player.board.as_ref().is_some_and(|b| b.how == How::Beside && b.car == id) || self.ride.on.as_ref().is_some_and(|r| r.car == id && r.down)
     }
 
     /// For the renderer: Ladjo is climbing up beside the driver of trap `id`, sat there, or
     /// getting down: how long since he began (the driver has shifted along and looks round).
     pub fn ride_view(&self, id: u32) -> Option<f32> {
-        if let Some(b) = self.player.board.as_ref().filter(|b| b.ride && b.car == id) {
+        if let Some(b) = self.player.board.as_ref().filter(|b| b.how == How::Beside && b.car == id) {
             return Some(if b.leaving { 9.0 } else { b.total });
         }
         self.ride.on.as_ref().filter(|r| r.car == id && self.player.car == Some(id)).map(|r| r.t + 1.0)
@@ -201,7 +193,7 @@ impl Sim {
         let mut path = [(seat.0, seat.1); 4];
         path[1] = (door.0 - 0.12, door.1);
         let len = (path[1].0 - path[0].0).hypot(path[1].1 - path[0].1);
-        self.player.board = Some(Board { car: id, leaving: true, t: 0.0, total: 0.0, path, n: 2, len, side: -1.0, trap: true, latch: false, ride: true, moto: None });
+        self.player.board = Some(Board { car: id, leaving: true, t: 0.0, total: 0.0, path, n: 2, len, side: -1.0, how: How::Beside, latch: false });
         let (x, z) = self.cars[i].local(seat.0, seat.1);
         let p = &mut self.player;
         (p.x, p.z) = (x, z);
@@ -210,7 +202,7 @@ impl Sim {
         self.fx.push(Fx::Sound { name: "creak", vol: 0.7 });
     }
 
-    /// RIDE HOOK (step): the ride goes on, or ends.
+    /// The ride goes on, or ends (the step: `STEPS`).
     pub(crate) fn update_ride(&mut self, dt: f32) {
         let Some(r) = self.ride.on.as_mut() else { return };
         r.t += dt;
@@ -260,7 +252,7 @@ impl Sim {
 
     /// Snapshot fields (`animals_snapshot`; harness/docs/animals.md).
     pub(crate) fn ride_snapshot(&self) -> String {
-        let r = self.ride.on.as_ref().filter(|_| self.riding());
+        let r = self.ride.on.as_ref().filter(|r| self.mount() == Mount::Riding(r.car));
         let c = r.and_then(|r| self.car_index(r.car)).map(|i| &self.cars[i]);
         format!(
             ",\"riding\":{},\"ride_ai\":{},\"ride_m\":{:.1},\"ride_hold\":{},\"ride_last\":\"{}\",\"ride_bark\":\"{}\",\"rides\":{}",
@@ -292,6 +284,11 @@ impl Sim {
 mod tests {
     use super::*;
     use crate::sim::{Ai, Input};
+
+    /// He is sat beside somebody else driving a trap.
+    fn riding(s: &Sim) -> bool {
+        matches!(s.mount(), Mount::Riding(_))
+    }
 
     /// A quiet world with one trap driven along The Front by its own driver (the traffic's AI),
     /// and the player stood by its nearside step.
@@ -346,18 +343,18 @@ mod tests {
         run(&mut s, &Input::default(), 0.05);
         s.step(&press(), 1.0 / 60.0);
         let b = s.player.board.clone().expect("climbing up");
-        assert!(b.ride && b.side == -1.0, "up at the nearside step, beside the driver");
+        assert!(b.how == How::Beside && b.side == -1.0, "up at the nearside step, beside the driver");
         let mut t = 0.0;
         while s.player.board.is_some() && t < 5.0 {
             s.step(&Input::default(), 1.0 / 60.0);
             t += 1.0 / 60.0;
         }
-        assert!(s.riding(), "sat beside the driver after {t:.1} s");
+        assert!(riding(&s), "sat beside the driver after {t:.1} s");
         let c = car(&s, id);
         assert_eq!(c.driver, Driver::Ai, "the driver still has the reins");
         assert!(c.ai.is_some(), "and his own way to go");
         assert_eq!(s.player.car, Some(id));
-        assert_eq!(s.driving_car(), None, "he is not driving it");
+        assert_eq!((s.mount().drives(), s.mount().steers(), s.mount().seated()), (None, None, Some(id)), "he is not driving it");
         assert!(s.bark_ask.is_some() || s.ride.bark != "", "the driver says hello");
         // his keys do nothing to it: it goes on along its lanes at its own pace
         let (x0, z0) = (c.x, c.z);
@@ -367,7 +364,7 @@ mod tests {
         let gone = (c.x - x0).hypot(c.z - z0);
         assert!(gone > 20.0, "the trap went on its way: {gone:.1} m in 8 s");
         assert!(s.ride.on.as_ref().unwrap().m > 20.0);
-        assert!(s.riding() && car(&s, id).driver == Driver::Ai);
+        assert!(riding(&s) && car(&s, id).driver == Driver::Ai);
         // no heat, nothing taken
         assert_eq!(s.heat.level, heat0);
         assert_eq!(s.prompt, "Get down");
@@ -378,17 +375,17 @@ mod tests {
         let (mut s, id) = with_driven_trap();
         s.step(&press(), 1.0 / 60.0);
         run(&mut s, &Input::default(), 3.0);
-        assert!(s.riding());
+        assert!(riding(&s));
         run(&mut s, &Input::default(), 5.0);
         assert!(car(&s, id).speed() > HOP, "trotting on");
         s.step(&press(), 1.0 / 60.0);
         assert!(s.ride.on.as_ref().is_some_and(|r| r.down), "asked to get down: the driver pulls up");
         let mut t = 0.0;
-        while (s.riding() || s.player.board.is_some()) && t < 6.0 {
+        while (riding(&s) || s.player.board.is_some()) && t < 6.0 {
             s.step(&Input::default(), 1.0 / 60.0);
             t += 1.0 / 60.0;
         }
-        assert!(!s.riding() && s.player.car.is_none() && s.player.board.is_none(), "down after {t:.1} s");
+        assert!(!riding(&s) && s.player.car.is_none() && s.player.board.is_none(), "down after {t:.1} s");
         assert!(s.player.rag.is_none(), "climbed down, not thrown");
         assert_eq!(s.ride.last, "down");
         let c = car(&s, id);
@@ -413,10 +410,10 @@ mod tests {
             c.hb = true;
         }
         s.step(&press(), 1.0 / 60.0);
-        assert!(!s.player.board.as_ref().unwrap().ride);
+        assert!(s.player.board.as_ref().unwrap().how != How::Beside);
         run(&mut s, &Input::default(), 3.0);
         assert_eq!(car(&s, id).driver, Driver::Player);
-        assert!(!s.riding());
+        assert!(!riding(&s));
         // a driven one is never his: nobody is pulled off it, no crime
         let (mut s, id) = with_driven_trap();
         s.step(&press(), 1.0 / 60.0);
@@ -428,7 +425,7 @@ mod tests {
         let (mut s, id) = with_driven_trap();
         s.cars.iter_mut().find(|c| c.id == id).unwrap().kind = CarKind::Hatch;
         s.step(&press(), 1.0 / 60.0);
-        assert!(!s.player.board.as_ref().unwrap().ride);
+        assert!(s.player.board.as_ref().unwrap().how != How::Beside);
         assert!(s.heat.level > 0);
     }
 
@@ -443,14 +440,14 @@ mod tests {
             run(&mut s, &Input::default(), 0.1);
             t += 0.1;
         }
-        assert!(s.riding());
+        assert!(riding(&s));
         let sp = car(&s, id).speed();
         assert!(sp > THROWN, "trotting: {sp:.1}");
         // a wheel comes off: the driver gets down, and he goes off the side
         let i = s.cars.iter().position(|c| c.id == id).unwrap();
         s.hurt_car(i, 500.0, false);
         run(&mut s, &Input::default(), 0.1);
-        assert!(!s.riding() && s.player.car.is_none());
+        assert!(!riding(&s) && s.player.car.is_none());
         assert!(s.player.rag.is_some(), "thrown off at a trot");
         assert_eq!(s.ride.last, "thrown");
         assert_eq!(s.heat.level, 0, "not his doing");
@@ -463,10 +460,10 @@ mod tests {
         run(&mut s, &Input::default(), 3.0);
         s.cars.iter_mut().find(|c| c.id == id).unwrap().bolt = 4.0;
         run(&mut s, &Input::default(), 2.0);
-        assert!(s.riding(), "he holds on");
+        assert!(riding(&s), "he holds on");
         assert!(car(&s, id).speed() > THROWN);
         s.step(&press(), 1.0 / 60.0);
-        assert!(!s.riding() && s.player.rag.is_some());
+        assert!(!riding(&s) && s.player.rag.is_some());
         assert_eq!(s.ride.last, "jump");
         assert_eq!(s.heat.level, 0);
     }
@@ -483,17 +480,17 @@ mod tests {
         let (mut s, _) = with_driven_trap();
         s.step(&press(), 1.0 / 60.0);
         run(&mut s, &Input::default(), 6.0);
-        assert!(s.riding());
+        assert!(riding(&s));
         s.heat.level = 1;
         s.heat.unseen = -1.0e9;
         s.dispatch_t = 1.0e9;
         let mut t = 0.0;
-        while (s.riding() || s.player.board.is_some()) && t < 8.0 {
+        while (riding(&s) || s.player.board.is_some()) && t < 8.0 {
             s.step(&Input::default(), 1.0 / 60.0);
             s.humans.clear();
             t += 1.0 / 60.0;
         }
-        assert!(!s.riding() && s.player.car.is_none(), "put down after {t:.1} s");
+        assert!(!riding(&s) && s.player.car.is_none(), "put down after {t:.1} s");
         assert_eq!(s.ride.last, "police");
     }
 
@@ -502,12 +499,12 @@ mod tests {
         let (mut s, id) = with_driven_trap();
         s.step(&press(), 1.0 / 60.0);
         run(&mut s, &Input::default(), 3.0);
-        assert!(s.riding());
+        assert!(riding(&s));
         // (the harness's `tp`, a story's cut: `stand` lets go of whatever he was in)
         let (x, z) = (s.player.x + 30.0, s.player.z);
         s.stand(x, z, 0.0);
         run(&mut s, &Input::default(), 0.1);
-        assert!(!s.riding() && s.ride.on.is_none());
+        assert!(!riding(&s) && s.ride.on.is_none());
         assert_eq!(car(&s, id).driver, Driver::Ai, "the driver has the reins again");
     }
 }

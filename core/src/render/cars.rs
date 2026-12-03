@@ -569,7 +569,8 @@ pub(super) struct Seats {
     pub(super) seat: Option<(V3, f32, u32)>,
     pub(super) in_car: Option<((V3, UnitQuaternion<f32>), CarKind, f32)>,
     pub(super) passenger: Option<((V3, UnitQuaternion<f32>), CarKind)>,
-    /// RIDE HOOK: his hip point and the cart's heading, sat beside the driver of a trap.
+    /// Sat beside the driver of a trap (not `Mount::Driving` it): his hip point and the cart's
+    /// heading.
     pub(super) ride: Option<(V3, f32)>,
 }
 
@@ -581,6 +582,8 @@ impl Render {
         let mut seen: HashSet<u32> = HashSet::with_capacity(sim.cars.len());
         let flash = (self.time * 6.0) as i32 % 2 == 0;
         let mut seat: Option<(V3, f32, u32)> = None;
+        // what he is on: at the wheel or the reins of it, or sat beside whoever is
+        let mount = sim.mount();
         // the car the player is sat in: its place, attitude, kind and steering
         let mut in_car: Option<((V3, UnitQuaternion<f32>), CarKind, f32)> = None;
         let mut passenger: Option<((V3, UnitQuaternion<f32>), CarKind)> = None;
@@ -611,10 +614,10 @@ impl Render {
             seen.insert(c.id);
             if c.kind == CarKind::Trap {
                 let (hip, h, rider) = self.sync_trap(scene, c, self.time, dt, sim.ride_view(c.id));
-                if c.driver == Driver::Player {
+                if mount == Mount::Driving(c.id) {
                     seat = Some((hip, h, c.id));
-                } else if sim.player.car == Some(c.id) {
-                    // RIDE HOOK: sat beside somebody else driving it
+                } else if mount.seated() == Some(c.id) {
+                    // sat beside somebody else driving it
                     ride = Some((rider, h));
                 }
                 self.sync_load(scene, c, &load);
@@ -668,9 +671,9 @@ impl Render {
             let g = self.cars.get_mut(&c.id).unwrap();
             set(scene, g.root, frame.0, frame.1);
             g.placed = still;
-            if c.driver == Driver::Player {
+            if mount == Mount::Driving(c.id) {
                 in_car = Some((frame, c.kind, g.steer));
-            } else if sim.player.car == Some(c.id) {
+            } else if mount.seated() == Some(c.id) {
                 // DRIVEN HOOK: sat beside whoever is driving
                 passenger = Some((frame, c.kind));
             }

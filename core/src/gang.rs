@@ -809,8 +809,8 @@ impl Sim {
     /// Boxed in at a standstill: after a moment the lads get out, and if he sits there they
     /// have him out of the seat. Then it is fists.
     fn gang_boxed(&mut self, dt: f32) {
-        // (RIDE HOOK: not a trap he rides along on: it is not his to be boxed in)
-        let Some(pi) = self.player_car().filter(|_| !self.riding()) else {
+        // (in what counts as his: not a trap he rides along on, `Mount::drives`)
+        let Some(pi) = self.mount().drives().and_then(|id| self.car_index(id)) else {
             self.gang.boxed = 0.0;
             return;
         };

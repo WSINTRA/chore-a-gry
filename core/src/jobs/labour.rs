@@ -64,7 +64,7 @@ impl Sim {
     /// it; with none to hand, one is stood on the road where the blocks are loaded.
     pub(super) fn labour_begin(&mut self, job: &mut Job) {
         let Some(load) = spots::loading() else { return };
-        let pid = self.driving_car();
+        let pid = self.mount().drives();
         let (px, pz) = (self.player.x, self.player.z);
         let ok = |c: &&crate::sim::Car| c.kind == CarKind::Dumper && !c.wreck && c.burn < 0.0;
         let mine = self.cars.iter().filter(ok).filter(|c| Some(c.id) == pid || (c.driver == Driver::None && (c.x - load[0]).hypot(c.z - load[1]) < TO_HAND)).min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz))).map(|c| c.id);

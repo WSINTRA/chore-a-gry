@@ -221,7 +221,7 @@ pub struct Scram {
     /// Lads put on and taken off within 80 m in view (the harness's `scram_pops`: none).
     pub(crate) pops: u32,
     /// The last time he got on or off a bike: which, where it stood then, and how
-    /// (`moto::Mount::key`): the harness's `moto_mount` and `moto_shift`.
+    /// (`moto::Way::key`): the harness's `moto_mount` and `moto_shift`.
     pub(crate) mount: Option<(u32, f32, f32, &'static str)>,
     t: f32,
 }

@@ -30,7 +30,7 @@ pub(crate) const TOP_HEAT: u8 = 5;
 /// reins his, not up beside a trap's own driver (`ride.rs`) nor driven by one of the story's
 /// people (`driven.rs`), and not yet while he is still getting in.
 fn at_the_wheel(sim: &Sim) -> bool {
-    sim.driven.is_none() && sim.driving_car().is_some()
+    sim.mount().steers().is_some()
 }
 
 /// The corner of the square the bag is in.
@@ -359,7 +359,7 @@ mod tests {
         let i = s.car_index(id).unwrap();
         s.cars[i].driver = Driver::Ai;
         s.ride_on(i);
-        assert!(s.riding() && s.player.car == Some(id));
+        assert_eq!(s.mount(), crate::sim::Mount::Riding(id));
         for _ in 0..60 {
             g.tick(&mut s);
         }

@@ -13,7 +13,7 @@ use super::super::*;
 
 /// How he gets on or off a bike.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Mount {
+pub enum Way {
     /// A leg swung over the seat from beside it (on or off).
     Side,
     /// Over the bars from in front (on only).
@@ -31,39 +31,39 @@ pub(crate) const FRONT_SPOT: f32 = 1.7;
 /// off as from any vehicle.
 pub(crate) const HOP_FROM: f32 = 1.2;
 
-impl Mount {
+impl Way {
     /// The hand to the bike (bars, board), then the rest of it; off, the leg over and then
     /// stepping clear. Seconds.
     pub(crate) fn reach_t(self) -> f32 {
         match self {
-            Mount::Front => 0.2,
+            Way::Front => 0.2,
             _ => 0.18,
         }
     }
     pub(crate) fn in_t(self) -> f32 {
         match self {
-            Mount::Front => 0.75,
+            Way::Front => 0.75,
             _ => 0.62,
         }
     }
     pub(crate) fn out_t(self) -> f32 {
         match self {
-            Mount::Hop => 0.36,
+            Way::Hop => 0.36,
             _ => 0.55,
         }
     }
     pub(crate) fn clear_t(self) -> f32 {
         match self {
-            Mount::Hop => 0.12,
+            Way::Hop => 0.12,
             _ => 0.15,
         }
     }
     /// The harness's name for it (`moto_mount`).
     pub fn key(self, leaving: bool, side: f32) -> &'static str {
         match (self, leaving, side > 0.0) {
-            (Mount::Front, ..) => "front",
-            (Mount::Hop, _, false) => "hop-left",
-            (Mount::Hop, _, true) => "hop-right",
+            (Way::Front, ..) => "front",
+            (Way::Hop, _, false) => "hop-left",
+            (Way::Hop, _, true) => "hop-right",
             (_, false, false) => "left",
             (_, false, true) => "right",
             (_, true, false) => "off-left",
@@ -131,10 +131,10 @@ pub(crate) const FRONT_SPIN: (f32, f32) = (0.5, 0.84);
 /// `seat` is where he sits), and which way he faces (radians to the left of its heading), `u` of
 /// the way through getting on, or (`leaving`) off. `side`: as `Board::side` (1 its right, -1 its
 /// left; over the bars, which way he turns in the air).
-pub fn hips(m: Mount, leaving: bool, side: f32, seat: [f32; 3], u: f32) -> ([f32; 3], f32) {
+pub fn hips(m: Way, leaving: bool, side: f32, seat: [f32; 3], u: f32) -> ([f32; 3], f32) {
     let u = u.clamp(0.0, 1.0);
     match m {
-        Mount::Front => {
+        Way::Front => {
             // (the last two keys are about the seat)
             let mut keys = FRONT_KEYS;
             for k in keys.iter_mut().skip(FRONT_KEYS.len() - 2) {
@@ -145,7 +145,7 @@ pub fn hips(m: Mount, leaving: bool, side: f32, seat: [f32; 3], u: f32) -> ([f32
             let spin = smooth01((u - FRONT_SPIN.0) / (FRONT_SPIN.1 - FRONT_SPIN.0));
             (track(u, &keys), PI - side.signum() * PI * spin)
         }
-        Mount::Side | Mount::Hop => {
+        Way::Side | Way::Hop => {
             let on = if leaving { 1.0 - u } else { u };
             // (the side he stands on, its left +x: the keys are for its left)
             let sl = if side > 0.0 { -1.0 } else { 1.0 };
@@ -167,7 +167,7 @@ pub fn hips(m: Mount, leaving: bool, side: f32, seat: [f32; 3], u: f32) -> ([f32
 
 impl Board {
     /// How far through getting on or off a bike, 0..1, past the walk round to it.
-    pub(crate) fn mount_u(&self, m: Mount) -> f32 {
+    pub(crate) fn mount_u(&self, m: Way) -> f32 {
         if self.leaving {
             (self.t / (m.out_t() + m.clear_t())).clamp(0.0, 1.0)
         } else {
@@ -223,7 +223,7 @@ impl Sim {
         let (m, side, path, n, len) = if front {
             let mut path = [(r0, f0); 4];
             path[1] = (0.0, FRONT_SPOT);
-            (Mount::Front, if r0 >= 0.0 { 1.0 } else { -1.0 }, path, 2, r0.hypot(f0 - FRONT_SPOT))
+            (Way::Front, if r0 >= 0.0 { 1.0 } else { -1.0 }, path, 2, r0.hypot(f0 - FRONT_SPOT))
         } else {
             let mut side = if r0 > 0.0 { 1.0 } else { -1.0 };
             if !free(self, side * SIDE_SPOT.0, SIDE_SPOT.1) {
@@ -231,9 +231,9 @@ impl Sim {
             }
             let spot = (side * SIDE_SPOT.0, SIDE_SPOT.1);
             let (path, n, len) = path_to((r0, f0), spot, side, SIDE_SPOT.0 + 0.12, sp.len / 2.0 + 0.55, sp.len / 2.0);
-            (Mount::Side, side, path, n, len)
+            (Way::Side, side, path, n, len)
         };
-        self.player.board = Some(Board { car: id, leaving: false, t: 0.0, total: 0.0, path, n, len, side, trap: true, latch: false, ride: false, moto: Some(m) });
+        self.player.board = Some(Board { car: id, leaving: false, t: 0.0, total: 0.0, path, n, len, side, how: How::Bike(m), latch: false });
         self.player.kx = 0.0;
         self.player.kz = 0.0;
         let c = &self.cars[i];
@@ -244,7 +244,7 @@ impl Sim {
     /// wall is in the way), a leg swung back over the seat, or rolling, a hop off.
     pub(crate) fn moto_board_off(&mut self, i: usize, speed: f32) {
         let id = self.cars[i].id;
-        let m = if speed > HOP_FROM { Mount::Hop } else { Mount::Side };
+        let m = if speed > HOP_FROM { Way::Hop } else { Way::Side };
         let mut side = -1.0;
         for _ in 0..2 {
             let (mut wx, mut wz) = self.cars[i].local(side * (SIDE_SPOT.0 + 0.1), SIDE_SPOT.1);
@@ -259,7 +259,7 @@ impl Sim {
         let mut path = [(seat.0, seat.1); 4];
         path[1] = (side * SIDE_SPOT.0, SIDE_SPOT.1);
         let len = (path[1].0 - path[0].0).hypot(path[1].1 - path[0].1);
-        self.player.board = Some(Board { car: id, leaving: true, t: 0.0, total: 0.0, path, n: 2, len, side, trap: true, latch: false, ride: false, moto: Some(m) });
+        self.player.board = Some(Board { car: id, leaving: true, t: 0.0, total: 0.0, path, n: 2, len, side, how: How::Bike(m), latch: false });
         let (x, z) = self.cars[i].local(seat.0, seat.1);
         let p = &mut self.player;
         p.x = x;
@@ -275,7 +275,7 @@ impl Sim {
     /// One step of getting on or off a bike, past the walk round to it: where he is and which way
     /// he faces (`hips`), the bike held up. Returns his place in its frame (right, ahead) and his
     /// heading.
-    pub(crate) fn moto_board_step(&mut self, i: usize, b: &mut Board, m: Mount, dt: f32) -> ((f32, f32), f32) {
+    pub(crate) fn moto_board_step(&mut self, i: usize, b: &mut Board, m: Way, dt: f32) -> ((f32, f32), f32) {
         let u = b.mount_u(m);
         let seat = seat_local(CarKind::Moto);
         let (p, h) = hips(m, b.leaving, b.side, [-seat.0, seat.2, seat.1], u);
@@ -283,7 +283,7 @@ impl Sim {
         // held upright off its stand from when he takes hold (over the bars: as he lands) until
         // he is off and away; it stays where it is under him (`sim/moto.rs`, `ride`)
         let hold = b.leaving || match m {
-            Mount::Front => u > 0.72,
+            Way::Front => u > 0.72,
             _ => true,
         };
         if hold {
@@ -366,7 +366,7 @@ mod tests {
             assert!(s.cars[s.car_index(id).unwrap()].lean > super::super::STAND_LEAN * 0.9, "on its stand first");
             s.step(&Input { use_pressed: true, ..Default::default() }, DT);
             let b = s.player.board.clone().expect("getting on");
-            assert_eq!(b.moto.map(|m| m.key(false, b.side)), Some(want), "from ({r}, {f})");
+            assert_eq!(b.how.bike().map(|m| m.key(false, b.side)), Some(want), "from ({r}, {f})");
             let (t, moved) = through(&mut s, id);
             assert_eq!(s.player.car, Some(s.cars[s.car_index(id).unwrap()].id), "{want}: sat on it");
             assert!(t > 0.6 && t < 1.0, "{want}: took {t:.2} s");
@@ -379,7 +379,7 @@ mod tests {
             let (x0, z0) = (s.cars[s.car_index(id).unwrap()].x, s.cars[s.car_index(id).unwrap()].z);
             s.step(&Input { use_pressed: true, ..Default::default() }, DT);
             let b = s.player.board.clone().expect("getting off");
-            assert_eq!(b.moto, Some(Mount::Side));
+            assert_eq!(b.how, How::Bike(Way::Side));
             let (t, moved) = through(&mut s, id);
             assert!(t > 0.5 && t < 0.9, "off: took {t:.2} s");
             assert!(moved < 0.02, "off: the bike moved {moved:.3} m");
@@ -405,7 +405,7 @@ mod tests {
         c.vz = c.h.cos() * 2.4;
         s.step(&Input { fwd: 0.3, ..Default::default() }, DT);
         s.step(&Input { use_pressed: true, ..Default::default() }, DT);
-        assert_eq!(s.player.board.as_ref().and_then(|b| b.moto), Some(Mount::Hop));
+        assert_eq!(s.player.board.as_ref().and_then(|b| b.how.bike()), Some(Way::Hop));
         let (t, _) = through(&mut s, id);
         assert!(t > 0.35 && t < 0.6, "hop: {t:.2} s");
         assert!(s.player.car.is_none());
