@@ -599,7 +599,7 @@ impl Render {
             }
             seen.insert(c.id);
             if c.kind == CarKind::Trap {
-                let (hip, h, rider) = self.sync_trap(scene, c, self.time, dt, sim.ride_view(c.id));
+                let (hip, h, rider) = self.sync_trap(scene, c, self.time, dt, crate::ride::view(sim, c.id));
                 if mount == Mount::Driving(c.id) {
                     seat = Some((hip, h, c.id));
                 } else if mount.seated() == Some(c.id) {

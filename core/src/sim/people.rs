@@ -557,7 +557,7 @@ impl Sim {
         let Some(id) = self.player.car else {
             return self.player.board.as_ref().map_or(Mount::Foot, |b| Mount::Mounting(b.car));
         };
-        if self.ride.on.as_ref().is_some_and(|r| r.car == id) {
+        if crate::ride::riding(self) == Some(id) {
             return Mount::Riding(id);
         }
         match self.cars.iter().find(|c| c.id == id) {
@@ -588,7 +588,7 @@ impl Sim {
         }
         let Some(i) = best else { return };
         // RIDE HOOK: a trap somebody is driving is not his to take: he asks to get up beside them
-        let ride = self.ride_offered(i);
+        let ride = crate::ride::offered(self, i);
         if self.cars[i].driver == Driver::Ai && !ride {
             let cop = self.cars[i].kind.is_cop();
             self.bail_out(i, true);
@@ -659,7 +659,7 @@ impl Sim {
         n += 1;
         let len = (1..n).map(|k| (path[k].0 - path[k - 1].0).hypot(path[k].1 - path[k - 1].1)).sum();
         if ride {
-            self.ride_ask(i, path, n, len);
+            crate::ride::ask(self, i, path, n, len);
             return;
         }
         self.player.board = Some(Board { car: id, leaving: false, t: 0.0, total: 0.0, path, n, len, side, how: if trap { How::Step } else { How::Door }, latch: false });
@@ -796,7 +796,7 @@ impl Sim {
                 p.speed = 0.0;
                 self.world.collide_circle(&mut self.player.x, &mut self.player.z, 0.38);
             } else if b.how == How::Beside {
-                self.ride_on(i);
+                crate::ride::up(self, i);
             } else {
                 self.seat_player(i);
             }
@@ -925,7 +925,7 @@ impl Sim {
             // up beside somebody else driving a trap: F gets him down, nothing else is his
             Mount::Riding(_) => {
                 if inp.use_pressed {
-                    self.ride_use();
+                    crate::ride::use_key(self);
                 }
                 self.player.fire_latch = inp.fire;
                 return;

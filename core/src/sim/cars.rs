@@ -974,7 +974,7 @@ impl Sim {
             out.steer = (out.steer + self.kerb_nudge(i, me).clamp(-0.6, 0.6) * 1.5).clamp(-1.0, 1.0);
         }
         // she has got him there: it pulls up (RIDE HOOK: and for him to climb up or down)
-        if self.cars[i].driven.as_ref().is_some_and(|d| d.arrived) || self.ride_halt(i) {
+        if self.cars[i].driven.as_ref().is_some_and(|d| d.arrived) || crate::ride::halt(self, i) {
             halt = true;
         }
         if blocked {

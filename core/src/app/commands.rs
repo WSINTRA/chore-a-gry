@@ -272,7 +272,7 @@ impl App {
             // `ride meet`: by the nearside step of the nearest trap with a driver (`ride.rs`)
             "ride" => {
                 if word == "meet" {
-                    s.ride_meet();
+                    crate::ride::meet(s);
                 } else {
                     js::error(&format!("ride: \"{line}\" (ride meet)"));
                 }

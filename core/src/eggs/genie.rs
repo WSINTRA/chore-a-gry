@@ -358,13 +358,13 @@ mod tests {
         let id = s.spawn_car(CarKind::Trap, s.player.x, s.player.z, 0.0, 0);
         let i = s.car_index(id).unwrap();
         s.cars[i].driver = Driver::Ai;
-        s.ride_on(i);
+        crate::ride::up(&mut s, i);
         assert_eq!(s.mount(), crate::sim::Mount::Riding(id));
         for _ in 0..60 {
             g.tick(&mut s);
         }
         assert!(g.on && s.heat.level == 0, "up beside the driver: heat {}", s.heat.level);
-        s.ride.on = None;
+        crate::ride::forget(&mut s);
         g.tick(&mut s);
         assert_eq!(s.heat.level, TOP_HEAT, "the reins his own");
     }

@@ -47,6 +47,8 @@ pub use rescue::Rescues;
 /// The dice, a stream for each subsystem.
 mod rngs;
 pub(crate) use rngs::Rngs;
+/// What the features keep with the world, each its own.
+mod parts;
 /// POPS: what comes or goes near the camera in view (the harness's `pops`).
 pub(crate) mod pops;
 #[cfg(test)]
@@ -193,8 +195,9 @@ pub struct Sim {
     pub(crate) record: crate::record::RunRecord,
     /// The secrets he has found, one bit each (`clocks::FOUND_CLOCKS`); saved as `fd=`.
     pub(crate) finds: u32,
-    /// RIDE HOOK: up beside somebody else driving a trap (`ride.rs`).
-    pub(crate) ride: crate::ride::Rides,
+    /// What the features whose systems run inside the step keep with the world, each its
+    /// own (`sim/parts.rs`): the simulation holds them and cannot see into them.
+    pub(crate) parts: parts::Parts,
     /// STEALTH HOOK: the warehouse's guards, dogs, doors and distractions (`stealth.rs`).
     pub(crate) stealth: crate::stealth::Stealth,
     /// The cars left at the kerbs of the loaded cells (`sim/parking.rs`).
@@ -306,7 +309,7 @@ impl Sim {
             prej: Default::default(),
             record: Default::default(),
             finds: 0,
-            ride: Default::default(),
+            parts: Default::default(),
             stealth: Default::default(),
             parking: Default::default(),
             scram: Default::default(),
@@ -495,7 +498,7 @@ impl Sim {
             c.map_or(0.0, |c| c.closest),
             c.map_or(false, |c| c.hare_out),
             c.map_or(0.0, |c| c.dog.speed * 3.6),
-        ) + &self.ride_snapshot()
+        ) + &crate::ride::snapshot(self)
     }
 
     // ---------------- population ----------------
@@ -791,7 +794,7 @@ impl Sim {
                 if let Some((_, kind, i)) = near {
                     self.prompt = match kind {
                         // RIDE HOOK: somebody else's trap, with them on it: a ride, not a theft
-                        CarKind::Trap if self.ride_offered(i) => self.ride_prompt(i),
+                        CarKind::Trap if crate::ride::offered(self, i) => crate::ride::prompt(self, i),
                         CarKind::Trap => "Get on the trap",
                         CarKind::Moto => "Get on the bike",
                         CarKind::Tractor => "Get up on the tractor",

@@ -89,7 +89,7 @@ impl Render {
     /// Draws a horse and trap: the cart on its axle, the horse between the shafts a little ahead
     /// of the cart into a turn, wheels turning with the ground covered, and the driver if it has
     /// one of its own (the player on the seat is posed by the caller). `ride`: Ladjo is climbing
-    /// up beside its driver, or sat there, this long (`Sim::ride_view`): the driver shifts along
+    /// up beside its driver, or sat there, this long (`ride::view`): the driver shifts along
     /// the seat and looks round at him.
     /// Returns where the driver's hip point is, the cart's heading, and where a passenger's hip
     /// point is beside the driver.
