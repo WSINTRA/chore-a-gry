@@ -95,6 +95,12 @@ impl Sim {
         Mine { id: self.humans[i].id, of: PhantomData }
     }
 
+    /// Somebody or something already about becomes the caller's own (a panda car while its
+    /// constable is out of it, a man handed over), if still about.
+    pub(crate) fn take_on<T: Held>(&mut self, id: u32) -> Option<Mine<T>> {
+        T::list(self).iter().any(|t| t.held_id() == id).then_some(Mine { id, of: PhantomData })
+    }
+
     /// The caller's own, to change, if still about.
     pub(crate) fn mine<T: Held>(&mut self, m: Mine<T>) -> Option<&mut T> {
         T::list(self).iter_mut().find(|t| t.held_id() == m.id)
