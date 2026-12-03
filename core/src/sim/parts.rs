@@ -14,7 +14,10 @@
 //! A feature with more than a line or two to do takes its state out for as long as it works
 //! on it beside the simulation, and puts it back (`lend`, `back`: `scramblers.rs`'s `with`):
 //! its code is then methods of its own type that are handed the simulation, not methods of
-//! the simulation. Asking for a part while it is out is a mistake in the feature, and stops.
+//! the simulation. Asking for a part while it is out is a mistake in the feature: the tests and a
+//! debug build stop there (`kept`); the game as shipped does not stop for it, and the asker
+//! is given an empty one that is dropped when the real one comes back, as when a feature's
+//! state was a field taken out with `mem::take`.
 //!
 //! Nothing here is saved: a game loaded starts each of them afresh, as before.
 use std::any::{Any, TypeId};
@@ -59,9 +62,14 @@ impl Parts {
         self.of.insert(TypeId::of::<T>(), t);
     }
 
-    /// Stops if `T` is out: whoever asks would be given a new, empty one beside the real one.
+    /// Stops the tests and a debug build if `T` is out: whoever asks is given a new, empty one
+    /// beside the real one (`own`, `lend`) or none (`get`), and `back` then puts the real one
+    /// over it. Not in the shipped game: a player's game is not stopped for it. (The tests are
+    /// built for release, so `debug_assert!` alone would not check them.)
     fn kept<T: 'static>(&self) {
-        assert!(!self.out.contains(&TypeId::of::<T>()), "{} is asked for while its feature has it out (`Parts::lend`)", std::any::type_name::<T>());
+        if cfg!(any(test, debug_assertions)) {
+            assert!(!self.out.contains(&TypeId::of::<T>()), "{} is asked for while its feature has it out (`Parts::lend`)", std::any::type_name::<T>());
+        }
     }
 }
 
