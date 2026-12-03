@@ -940,9 +940,9 @@ impl Sim {
         if inp.use_pressed {
             if self.player.car.is_some() {
                 self.exit_car();
-            } else if self.box_use() || self.shop_use() || self.stealth_use() {
-                // BOXING HOOK / PREJUDICE HOOK / STEALTH HOOK: F at a fair-fight venue, a shop
-                // door, or something of the warehouse's
+            } else if self.use_taken() {
+                // (F at a fair-fight venue, a shop door, or something of the warehouse's:
+                // whoever was listed for the use key, `Systems::uses`)
             } else {
                 self.try_enter();
             }

@@ -36,7 +36,7 @@
 use crate::footing::{self, Asker, Hint};
 use crate::docks::{self, Lighting, Spot};
 use crate::math::v3;
-use crate::sim::{CarKind, Driver, Fx, HKind, Input, Phase, Prompt, Sim, Step};
+use crate::sim::{CarKind, Driver, Fx, HKind, Input, Phase, Prompt, Sim, Step, Use};
 use crate::math::lerp_angle;
 use crate::world::*;
 use crate::math::{hash, wrap_angle};
@@ -513,6 +513,8 @@ pub(crate) fn deep(x: f32, z: f32) -> bool {
 pub(crate) const STEPS: &[(Phase, Step)] = &[(Phase::Features, |s, inp, dt| s.update_stealth(inp, dt))];
 /// STEALTH's prompt (`app::systems::PROMPTS`).
 pub(crate) const PROMPTS: &[Prompt] = &[|s| s.stealth_prompt()];
+/// STEALTH's use of the key (`app::systems::USES`): F at one of the warehouse's things.
+pub(crate) const USES: &[Use] = &[|s| s.stealth_use()];
 
 impl Sim {
     fn guard_index(&self, id: u32) -> Option<usize> {

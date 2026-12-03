@@ -196,8 +196,6 @@ pub struct Sim {
     pub(crate) boxing: crate::fight::Boxing,
     /// GANG HOOK: Mallone's organisation (`gang.rs`).
     pub(crate) gang: crate::gang::Gang,
-    /// PREJUDICE HOOK: stop and search, shopkeepers, the Gazette (`prejudice.rs`).
-    pub(crate) prej: crate::prejudice::Prejudice,
     /// The secrets he has found, one bit each (`clocks::FOUND_CLOCKS`); saved as `fd=`.
     pub(crate) finds: u32,
     /// What the features whose systems run inside the step keep with the world, each its
@@ -306,7 +304,6 @@ impl Sim {
             acting: Default::default(),
             boxing: Default::default(),
             gang: Default::default(),
-            prej: Default::default(),
             finds: 0,
             parts: Default::default(),
             stealth: Default::default(),
@@ -901,6 +898,10 @@ pub(crate) type Step = fn(&mut Sim, &Input, f32);
 
 /// A feature's prompt for the use key, if it has one now (`Systems::prompts`).
 pub(crate) type Prompt = fn(&mut Sim) -> Option<&'static str>;
+
+/// A feature's turn at the use key when he presses it on foot: whether it took it
+/// (`Systems::uses`).
+pub(crate) type Use = fn(&mut Sim) -> bool;
 
 /// The simulation's own systems.
 pub(crate) const STEPS: &[(Phase, Step)] = &[

@@ -1143,6 +1143,7 @@ parallel with the other ∥ tasks of its batch (separate files).
     | (c2a) `sim::Known`; `Cued` is its questions | 54 | 343 (27) | 616 (64) | 13 | 18 |
     | (d1) `record` out of `Sim` | 53 | 345 (27) | 615 (64) | **12** | 17 |
     | (d2a) the features' save is the list | 53 | 343 (27) | 615 (64) | 12 | 17 |
+    | (d2b) `prejudice` out of `Sim` | 52 | 331 (26) | 584 (64) | **11** | 16 |
 
     Score 6.9 → 7.2 at the last commit (dependencies and encapsulation; 7.1 before the docs that named `bus.rs` were mended). Fields: `systems` in; `force_trap`,
     `trap_seen`, `trap_max`, `trap_cam`, `trap_pops` out (`Pops::traps`; `force_trap` a
@@ -1282,6 +1283,27 @@ parallel with the other ∥ tasks of its batch (separate files).
       found one), in `app::systems::KEPT` in the order the line has always had, so a save
       is the same bytes. A game taken in is said (`Event::Loaded`), which is how Mallone's
       panel is told again (`gang::hear`).
+    - **(d2b) `prejudice`** (1 field, 14 methods, 61 uses in its file and 6 outside):
+      stop and search, the shopkeepers and the Gazette's headline are `Prejudice`, the
+      file's own part: its fourteen `impl Sim` methods are methods of `Prejudice` handed
+      the simulation (taken out while they run, `with`, as the lads' is), others read it
+      with `prejudice::of(&dyn Known)` (the renderer's billboards, the record), and
+      **`prejudice` has left the knot (12 to 11)**. What the simulation called by name is
+      three things it is handed, none of them the prejudice's alone:
+      - **the use key's takers**, `Systems::uses` (`app::systems::USES`, each file's
+        `USES`): `update_player` asked `box_use() || shop_use() || stealth_use()` by name;
+        it asks the list, in that order, the first that takes it (`Sim::use_taken`). The
+        fight's and the warehouse's entries are there too, so those two calls by name are
+        gone as well.
+      - **what an act counts for when it is his**, `Systems::weigh` (`prejudice::weigh`):
+        `Sim::crime` asked `prej_heat` by name. How long until the HUD says so again is a
+        part of its own (`Bias`), because a crime can be the constable's own doing while
+        the rest is taken out (walking off from a search).
+      - **two more events**, `FairWon` and `Mayhem`, told by `fight.rs` where it wrote
+        `prej.fair_wins` and `prej.mayhem`, heard by `prejudice::hear`.
+      Its constable and shopkeeper are its own cast, held as before (option B). Tests:
+      its own four name `of`, `mine` and `with` where they named the field and the
+      methods.
   - **What is left**, in order:
     2. (c2-c4) `humans` (27 files), `cars` (39), `player` (59): the reads by question and
        the handles by id of the design above; `Cued` narrowed from "all of `Sim`" to that

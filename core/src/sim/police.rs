@@ -64,8 +64,8 @@ impl Sim {
         if self.player.dead || self.asked.stand_down || self.asked.no_police {
             return;
         }
-        // PREJUDICE HOOK: the same act counts for more when it is him
-        let pts = self.prej_heat(pts);
+        // (the same act may count for more when it is him: whoever weighs it)
+        let pts = self.weighed(pts);
         self.heat.points += pts;
         const T: [f32; 6] = [0.0, 1.0, 40.0, 110.0, 220.0, 380.0];
         let mut lvl = 0u8;

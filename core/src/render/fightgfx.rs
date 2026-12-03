@@ -142,7 +142,7 @@ impl Extra {
         let near = |x: f32, z: f32, r: f32| (x - cam.x).hypot(z - cam.z) < r;
         let loaded = |sim: &Sim, x: f32, z: f32| sim.world.cells.contains_key(&crate::grid::cell_of(x, z));
         // billboards, with the headline of the day
-        let head = sim.prej.headline();
+        let head = crate::prejudice::of(sim).headline();
         self.boards.retain(|&(k, h, was)| {
             let b = crate::prejudice::billboards()[k];
             let keep = was == head && near(b.0, b.1, VIEW + 20.0) && loaded(sim, b.0, b.1);

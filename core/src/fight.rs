@@ -15,7 +15,7 @@ use crate::boxing::{Fighter, Hit, Move, Style, RISE};
 use crate::ragdoll::fall::{self, Fall};
 use crate::crowd::{Act, Spot, Stay};
 use crate::math::{V3, v3};
-use crate::sim::{Fx, HKind, Human, Input, Kept, Look, Phase, Prompt, Sim, Step};
+use crate::sim::{Event, Fx, HKind, Human, Input, Kept, Look, Phase, Prompt, Sim, Step, Use};
 use crate::math::lerp_angle;
 use crate::world::*;
 use std::f32::consts::PI;
@@ -434,6 +434,8 @@ const BILL: [(Style, &str, i64); 4] = [(Style::Coward, "Dobber", 15), (Style::Br
 pub(crate) const STEPS: &[(Phase, Step)] = &[(Phase::Features, |s, _, dt| s.update_boxing(dt)), (Phase::Camera, |s, inp, dt| s.box_camera(inp, dt))];
 /// BOXING's prompt (`app::systems::PROMPTS`): a fight to be had.
 pub(crate) const PROMPTS: &[Prompt] = &[|s| s.box_prompt()];
+/// BOXING's use of the key (`app::systems::USES`): F at a fair-fight venue.
+pub(crate) const USES: &[Use] = &[|s| s.box_use()];
 /// What a save keeps of the fights (`app::systems::KEPT`): his fair fights won and lost, the
 /// fights he has been shown the key strip in, and how long since his last fight.
 pub(crate) const KEPT_WON: Kept = Kept { key: "bw", save: |s| Some(s.boxing.wins.to_string()), load: |s, v| s.boxing.wins = v.parse().unwrap_or(0) };
@@ -1420,7 +1422,7 @@ impl Sim {
                             self.player.cash += b.purse;
                             self.jobs.rep += 3;
                             self.jobs.dirty = true;
-                            self.prej.fair_wins += 1;
+                            self.tell(Event::FairWon);
                             self.show(Fx::Big("OUT".into(), format!("The purse is yours: \u{a3}{}. Your name goes round", b.purse)));
                             self.show(Fx::Sound { name: "discover", vol: 1.0 });
                         }
@@ -2139,9 +2141,9 @@ fn on_a_man(s: &mut Sim, i: usize, mut vf: Box<Fighter>, innocent: bool, hit: &L
             HKind::Ped => s.crime(6.0, 1),
             _ => s.crime(18.0, 2),
         }
-        s.prej.mayhem += 1;
+        s.tell(Event::Mayhem);
         // (somebody who had done nothing to him, hurt with his fists: whoever keeps count is told)
-        s.tell(crate::sim::Event::Harmed { id, police: kind != HKind::Ped, how: crate::sim::Harm::Fists, dead: false });
+        s.tell(Event::Harmed { id, police: kind != HKind::Ped, how: crate::sim::Harm::Fists, dead: false });
         s.scare(px, pz, 9.0);
     }
     s.boxing.set_fighter(id, Some(vf));

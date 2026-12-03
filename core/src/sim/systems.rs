@@ -5,7 +5,7 @@
 //! and makes the simulation with the list (`Sim::with`); the step runs what it was given.
 //! Plain data and function pointers: the step costs what a call by name did and keeps
 //! nothing of its own for them.
-use super::{DriverCue, Harm, Phase, Prompt, Reply, Sim, Step};
+use super::{DriverCue, Harm, Phase, Prompt, Reply, Sim, Step, Use};
 
 /// The systems a simulation runs (`Sim::with`).
 pub(crate) struct Systems {
@@ -16,12 +16,18 @@ pub(crate) struct Systems {
     /// The prompts for the use key (`Sim::prompt`), each file's own list: the first that has
     /// one wins, over the vehicle's.
     pub(crate) prompts: &'static [&'static [Prompt]],
+    /// Who may take the use key when he presses it on foot (`Use`), each file's own list: the
+    /// first that does has it, and no vehicle is looked for.
+    pub(crate) uses: &'static [&'static [Use]],
     /// Who is told what happens in the middle of a step (`Sim::tell`): each, at once, in this
     /// order.
     pub(crate) hears: &'static [Hear],
     /// Who answers the story's cue for a driver beside him (`DriverCue`): one of the cues is
     /// not the simulation's own to do.
     pub(crate) driver: fn(&mut Sim, DriverCue) -> Reply,
+    /// What an act counts for with the police when it is his (`Sim::crime`): the points it
+    /// would be for anybody, and the points it is.
+    pub(crate) weigh: fn(&mut Sim, f32) -> f32,
     /// What is saved with the game beside the simulation's own (`Sim::extra_save`): each,
     /// in this order.
     pub(crate) kept: &'static [Kept],
@@ -67,6 +73,10 @@ pub(crate) enum Event {
     Paid(&'static str),
     /// A saved game has been taken in (`Sim::extra_load`).
     Loaded,
+    /// He has won a fair fight that was not a scene's: his name goes round.
+    FairWon,
+    /// He has hit somebody who was doing nothing to him.
+    Mayhem,
 }
 
 /// Somebody told of an `Event`.
@@ -78,6 +88,17 @@ impl Sim {
         for hear in self.systems.hears {
             hear(self, &ev);
         }
+    }
+
+    /// F on foot: whether one of the listed takes it (`Systems::uses`), the first that does.
+    pub(super) fn use_taken(&mut self) -> bool {
+        let uses = self.systems.uses;
+        uses.iter().flat_map(|l| l.iter()).any(|u| u(self))
+    }
+
+    /// What `pts` of an act count for when it is his (`Systems::weigh`).
+    pub(super) fn weighed(&mut self, pts: f32) -> f32 {
+        (self.systems.weigh)(self, pts)
     }
 
     /// What a save keeps of the features (`Systems::kept`: the ground he knows of Mallone's,
