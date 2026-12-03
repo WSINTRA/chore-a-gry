@@ -335,7 +335,8 @@ impl Sim {
         out
     }
 
-    pub(super) fn spawn_traffic_graph(&mut self, initial: bool) -> bool {
+    /// (`a_trap`: a horse and trap whatever the dice say, where one may go: the harness's.)
+    pub(super) fn spawn_traffic_graph(&mut self, initial: bool, a_trap: bool) -> bool {
         let n = roads::net();
         let (px, pz) = (self.player.x, self.player.z);
         // (in the order of their keys, not their numbers: a road added across the map, which
@@ -379,7 +380,7 @@ impl Sim {
             let none_about = !self.cars.iter().any(|c| c.is_trap() && c.driver == Driver::Ai);
             let p_trap = if ed.class == Class::Dual { 0.0 } else if lanes { 0.32 } else if none_about { 0.16 } else { 0.067 };
             // (a road a story scene keeps clear of traps gets a car instead: `clear ... traps`)
-            let trap = self.rngs.traffic.chance(p_trap) && !self.closed_edge_to(e, true) || self.force_trap;
+            let trap = self.rngs.traffic.chance(p_trap) && !self.closed_edge_to(e, true) || a_trap;
             let kind = if trap { CarKind::Trap } else if r < 0.07 { CarKind::Police } else { civilian_kind((r - 0.07) / 0.93) };
             // (a trap's cob: a coat weighted to the coloured ones and markings of its own, by one
             // draw, as the coat always took)

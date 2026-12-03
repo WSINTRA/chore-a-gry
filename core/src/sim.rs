@@ -171,15 +171,8 @@ pub struct Sim {
     pub(crate) spawn_t: f32,
     pub(crate) dispatch_t: f32,
     clean_t: f32,
-    force_trap: bool,
-    /// Horses and traps in traffic the camera saw last step, the newest vehicle id then, and how
-    /// many have come or gone in sight (`Sim::watch_traps`: the harness's `trap_pops`).
-    pub(crate) trap_seen: Vec<u32>,
-    pub(crate) trap_max: u32,
-    /// Where the camera was then: a cut to another shot is a new picture, not a pop.
-    pub(crate) trap_cam: (V3, V3),
-    pub(crate) trap_pops: u32,
-    /// Anything that came, went or jumped within 80 m of the camera in view (`Sim::watch_pops`).
+    /// Anything that came, went or jumped within 80 m of the camera in view (`Sim::watch_pops`),
+    /// and the horses and traps that came or went anywhere in it (`Sim::watch_traps`).
     pub(crate) pops: pops::Pops,
     /// The camera the last frame was drawn from (position, target, field of view): what
     /// `in_sight` asks about. Set by the app each frame; the follow camera when not set (tests).
@@ -298,14 +291,9 @@ impl Sim {
             busted: false,
             spawn_t: 0.0,
             dispatch_t: 0.0,
-            trap_seen: vec![],
-            trap_max: 0,
-            trap_cam: (v3(0.0, 0.0, 0.0), v3(0.0, 0.0, 0.0)),
-            trap_pops: 0,
             pops: Default::default(),
             view: None,
             clean_t: 0.0,
-            force_trap: false,
             hour: 6.25,
             crowd: Default::default(),
             acting: Default::default(),
@@ -496,7 +484,7 @@ impl Sim {
             self.horses.iter().filter(|h| h.spot.roam > 0.0).count(),
             near_horse,
             self.horses.iter().filter(|h| !h.away && (h.x - px).hypot(h.z - pz) < 100.0).count(),
-            self.trap_pops,
+            self.pops.traps.n,
             c.map_or("", |c| c.phase.key()),
             c.map_or(0, |c| c.runs),
             c.map_or(0.0, |c| c.closest),
@@ -1508,10 +1496,10 @@ mod tests {
             }
             s.step(&Input::default(), 1.0 / 60.0);
             if f == 60 {
-                s.trap_pops = 0;
+                s.pops.traps.n = 0;
             }
         }
-        assert_eq!(s.trap_pops, 0, "horses and traps came or went in view");
+        assert_eq!(s.pops.traps.n, 0, "horses and traps came or went in view");
     }
 
     #[test]

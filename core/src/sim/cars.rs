@@ -538,10 +538,7 @@ impl Sim {
 
     /// Harness: an NPC horse and trap on a lane near the player.
     pub fn spawn_npc_trap(&mut self) -> bool {
-        self.force_trap = true;
-        let ok = self.spawn_traffic(true);
-        self.force_trap = false;
-        ok
+        self.spawn_traffic_graph(true, true)
     }
 
     /// Harness: sits the player on the nearest vehicle at once, no getting in.
@@ -561,7 +558,7 @@ impl Sim {
     }
 
     pub(super) fn spawn_traffic(&mut self, initial: bool) -> bool {
-        self.spawn_traffic_graph(initial)
+        self.spawn_traffic_graph(initial, false)
     }
 
     pub(crate) fn hurt_car(&mut self, i: usize, dmg: f32, by_player: bool) {
