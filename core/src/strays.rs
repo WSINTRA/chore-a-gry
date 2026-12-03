@@ -1446,10 +1446,10 @@ fn command(st: &mut Strays, sim: &mut Sim, args: &[&str]) {
             let (p, hd) = n.lane(h.edge, s, fwd);
             let trap = args[0] == "trap";
             let kind = if trap { crate::sim::CarKind::Trap } else { crate::sim::CarKind::Hatch };
-            let id = sim.spawn_car(kind, p[0], p[1], hd, if trap { 1 } else { crate::sim::CAR_COLORS[5] });
+            let it = sim.bring_car(kind, p[0], p[1], hd, if trap { 1 } else { crate::sim::CAR_COLORS[5] });
             let (from, to) = if fwd { (ed.a, ed.b) } else { (ed.b, ed.a) };
             let next = n.nodes[to as usize].out.iter().map(|o| n.edges[o.0 as usize].other(to)).find(|k| *k != from).unwrap_or(from);
-            if let Some(c) = sim.car_mut(id) {
+            if let Some(c) = sim.mine(it) {
                 c.driver = Driver::Ai;
                 c.hb = false;
                 c.pristine = false;

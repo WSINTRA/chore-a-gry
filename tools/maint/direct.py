@@ -7,7 +7,8 @@ or a cue, and holds its own people and vehicles by the handle it was given for t
 (`sim::Mine`); the harness's commands and the tests go in by `sim::Rig`. Until the last direct
 use is gone and the fields can be private, this holds the line: it counts, file by file, the
 places outside `sim/` (tests apart) that name `.humans`, `.cars` or `.player` on anything but
-`self` (the renderer's own figures are `self.humans`, `self.cars`, `self.player`; a count by
+`self` (the renderer's own figures are `self.humans`, `self.cars`, `self.player`, and in
+`render/` `r.player` where the renderer is handed about as `r`; a count by
 pattern, so another struct's field of the same name on another receiver is counted too), and
 stops if a file has more than its line in direct.txt says, or a file has some and no line.
 When a file has fewer, its line is lowered (a file at none loses its line): commit direct.txt
@@ -25,6 +26,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 HELD = os.path.join(HERE, 'direct.txt')
 FIX = 'tools/maint/direct.txt'
 USE = re.compile(r'(?<!\bself)\.(humans|cars|player)\b(?!\s*\()')
+# (in `render/` the renderer is handed about as `r` too, `r: &mut Render`, and its own figures
+# have these names: `r.player.root` is no use of the simulation's)
+USE_RENDER = re.compile(r'(?<!\bself)(?<!\br)\.(humans|cars|player)\b(?!\s*\()')
 HEAD = """# Places outside `sim/` (tests apart) that name the simulation's `humans`, `cars` or `player`
 # directly, a file a line: file, count (tools/maint/direct.py makes and checks it: it stops the
 # run if a file has more than its line or has some and no line, and lowers a line that has
@@ -43,7 +47,7 @@ def count():
     for f in core_files():
         if not outside(f):
             continue
-        n = len(USE.findall(stripped(f)))
+        n = len((USE_RENDER if short(f).startswith('render/') else USE).findall(stripped(f)))
         if n:
             now[short(f)] = n
     return now

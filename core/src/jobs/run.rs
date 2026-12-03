@@ -14,7 +14,7 @@ pub(super) enum Tick {
 
 /// A job's vehicle, to change: the job's own for as long as it is on (his van out on a round,
 /// a van lent, a cob to fetch), by the number the job keeps of it; if still about.
-fn ours(sim: &mut Sim, id: u32) -> Option<&mut Car> {
+pub(super) fn ours(sim: &mut Sim, id: u32) -> Option<&mut Car> {
     let m = sim.take_on::<Car>(id)?;
     sim.mine(m)
 }

@@ -347,7 +347,7 @@ impl Sim {
     pub fn car_index(&self, id: u32) -> Option<usize> {
         self.cars.iter().position(|c| c.id == id)
     }
-    pub(crate) fn car_mut(&mut self, id: u32) -> Option<&mut Car> {
+    fn car_mut(&mut self, id: u32) -> Option<&mut Car> {
         self.cars.iter_mut().find(|c| c.id == id)
     }
     pub fn player_car(&self) -> Option<usize> {

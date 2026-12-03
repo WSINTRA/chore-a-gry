@@ -504,7 +504,8 @@ impl Animals {
         // (hay put down for a horse: `feed`)
         let bales: Vec<(f32, f32)> = if self.horses.iter().any(|h| h.feed.is_some()) { sim.props.iter().filter(|p| p.kind == crate::world::PropKind::Bale && p.state == 0).map(|p| (p.x, p.z)).collect() } else { vec![] };
         let unseen: Vec<bool> = self.horses.iter().map(|h| h.led.is_none() && green_gone(h, gone).is_some_and(|g| h.away != g) && !sim.in_sight(h.x, h.z, 1.5)).collect();
-        let rng = &mut sim.rngs.animals;
+        // (the animals' dice out of the simulation for the loop: its vehicles are read by question)
+        let mut dice = Rng(sim.rngs.animals.0);
         for (h, unseen) in self.horses.iter_mut().zip(unseen) {
             if unseen {
                 let g = green_gone(h, gone).unwrap_or(false);
@@ -565,8 +566,9 @@ impl Animals {
                 h.speed = 0.0;
                 continue;
             }
-            horse_roam(h, dt, rng, &sim.cars, &sim.world, &sim.keep_clear);
+            horse_roam(h, dt, &mut dice, sim.cars(), &sim.world, &sim.keep_clear);
         }
+        sim.rngs.animals = dice;
         self.horses_keep_clear(sim, dt);
     }
 

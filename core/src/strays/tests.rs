@@ -210,7 +210,7 @@ fn traffic_brakes_for_a_dog_in_the_road_and_never_runs_one_over() {
     }
     let id = s.spawn_car(CarKind::Hatch, q[0], q[1], hd, 0);
     let ed2 = &n.edges[e.edge as usize];
-    if let Some(c) = s.car_mut(id) {
+    if let Some(c) = s.rig().vehicles.iter_mut().find(|c| c.id == id) {
         c.driver = Driver::Ai;
         c.vx = hd.sin() * 8.0;
         c.vz = hd.cos() * 8.0;

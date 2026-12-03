@@ -3,8 +3,5 @@
 # run if a file has more than its line or has some and no line, and lowers a line that has
 # fallen). Numbers only ever fall: read by `sim::Known`, change by a verb (`sim/verbs.rs`) or
 # through `sim::Mine`; the harness and the tests by `sim::Rig`.
-animals.rs 1
-render/vardergfx.rs 1
-app/photo.rs 7
 render/animq.rs 8
 fight.rs 177

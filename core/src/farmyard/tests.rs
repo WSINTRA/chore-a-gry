@@ -275,7 +275,7 @@ fn step_held(s: &mut Sim, f: &mut Farmyard, t: u32, r: Option<u32>, home: (f32, 
     let c = &s.cars[s.car_index(t).unwrap()];
     let (dx, dz, v) = (c.x - home.0, c.z - home.1, c.speed());
     for id in [Some(t), r].into_iter().flatten() {
-        let c = s.car_mut(id).unwrap();
+        let c = s.rig().vehicles.iter_mut().find(|c| c.id == id).unwrap();
         c.x -= dx;
         c.z -= dz;
     }

@@ -72,7 +72,7 @@ pub(super) fn begin(sim: &mut Sim, job: &mut Job) {
         let h = job.stages.get(2).and_then(|s| s.targets.first()).map_or(0.0, |t| (t.x - load[0]).atan2(t.z - load[1]));
         crate::sim::dumper::park(sim, load[0], load[1], h)
     });
-    if let Some(c) = sim.car_mut(id) {
+    if let Some(c) = super::run::ours(sim, id) {
         c.job = true;
         c.pristine = false;
     }
