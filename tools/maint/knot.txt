@@ -8,4 +8,3 @@ gang
 garden
 jobs
 sim
-stealth

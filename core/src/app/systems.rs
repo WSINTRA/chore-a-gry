@@ -7,10 +7,10 @@
 //! for the use key a `fn(&mut Sim) -> Option<&'static str>` in a `PROMPTS` list; a new feature
 //! adds its lists to `STEPS` or `PROMPTS` below, at the end, and does not edit `Sim::step`.
 //! Phases run in order and, within one, the systems in the order of these lists.
-use crate::sim::{Handed, Hear, Kept, Phase, Prompt, Reply, Sim, Step, Stood, Systems, Use};
+use crate::sim::{Handed, Hear, Kept, Phase, Prompt, Reply, Sim, Solid, Step, Stood, Systems, Use};
 
 /// The whole game's systems.
-pub(crate) static ALL: Systems = Systems { steps: STEPS, prompts: PROMPTS, uses: USES, hears: HEARS, cue, weigh: crate::prejudice::weigh, kept: KEPT, stood: STOOD };
+pub(crate) static ALL: Systems = Systems { steps: STEPS, prompts: PROMPTS, uses: USES, hears: HEARS, cue, weigh: crate::prejudice::weigh, kept: KEPT, stood: STOOD, solid: SOLID };
 
 /// The systems of the simulation's step (`Sim::step`), each file's own list, in registration
 /// order. The step runs the phases in order (`sim::Phase::ALL`) and, within a phase, the systems
@@ -72,12 +72,16 @@ fn cue(s: &mut Sim, c: Handed) -> Reply {
 
 /// Who is told what happens in the middle of a step (`sim::Event`, `Sim::tell`): each, at
 /// once, in this order. A new one goes at the end.
-const HEARS: &[Hear] = &[crate::ride::hear, crate::scramblers::hear, crate::record::hear, crate::gang::hear, crate::prejudice::hear, crate::strays::hear];
+const HEARS: &[Hear] = &[crate::ride::hear, crate::scramblers::hear, crate::record::hear, crate::gang::hear, crate::prejudice::hear, crate::strays::hear, crate::stealth::hear];
 
 /// Who else stands about beside the simulation's people and vehicles (`sim::Stood`): what
 /// the traffic waits for and what is watched for coming and going in view. A new one goes at
 /// the end.
 const STOOD: &[Stood] = &[crate::strays::stood];
+
+/// What else is solid to him beside the map's own and the vehicles (`sim::Solid`). A new
+/// one goes at the end.
+const SOLID: &[Solid] = &[crate::stealth::doors];
 
 /// What the features save with the game (`sim::Kept`, `Sim::extra_save`): each its own
 /// `key=value`, in this order in the line (the order the save has always had: not sorted,

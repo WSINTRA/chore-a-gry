@@ -30,7 +30,7 @@ impl Render {
         let cam = sim.cam.pos;
         // (STEALTH HOOK: the warehouse floor's strips go out with the fuse; the office lamp,
         // a strip of power under 1, does not)
-        let off = sim.stealth.lights_off;
+        let off = crate::stealth::of(sim).lights_off;
         for l in self.cell_lights.values().flatten().filter(|l| (l.pos.x - cam.x).abs() < LIGHT_VIEW && (l.pos.z - cam.z).abs() < LIGHT_VIEW) {
             if off && l.kind == LightKind::Strip && l.power >= 0.9 {
                 continue;

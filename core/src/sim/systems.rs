@@ -35,7 +35,14 @@ pub(crate) struct Systems {
     /// Who else stands about that is neither a person nor a vehicle of the simulation's
     /// (`Stood`: the stray dogs): each says where its own are, in this order.
     pub(crate) stood: &'static [Stood],
+    /// What else he cannot walk through beside the map's own and the vehicles (`Solid`: the
+    /// warehouse's store room door): each, in this order.
+    pub(crate) solid: &'static [Solid],
 }
+
+/// Something solid to a walker that the map does not have (a door shut on him): the point
+/// of a circle of this radius is pushed out of it.
+pub(crate) type Solid = fn(&Sim, &mut f32, &mut f32, f32);
 
 /// Somebody who says where each of their own stands now: its id and place, one call each.
 pub(crate) type Stood = fn(&Sim, &mut dyn FnMut(u32, f32, f32));
@@ -86,6 +93,8 @@ pub(crate) enum Event {
     Mayhem,
     /// The game's dice are thrown again from this seed (`Sim::reseed`).
     Seeded(u32),
+    /// He has fired a shot from here.
+    Shot { x: f32, z: f32 },
 }
 
 /// Somebody told of an `Event`.
@@ -107,6 +116,14 @@ impl Sim {
             stood(self, &mut |_, x, z| any = any || check(x, z));
         }
         any
+    }
+
+    /// A walker of radius `r` at this point is put out of what else is solid
+    /// (`Systems::solid`).
+    pub(super) fn kept_out(&self, x: &mut f32, z: &mut f32, r: f32) {
+        for solid in self.systems.solid {
+            solid(self, x, z, r);
+        }
     }
 
     /// Everybody else's (`Systems::stood`) about now: id and place, in the list's order.

@@ -157,6 +157,14 @@ fn put_person(sim: &mut Sim, id: u32, x: f32, z: f32, heading: f32, look: Look) 
     sim.humans.push(Human { id, kind: HKind::Ped, look, x, z, y, hp: 40.0, heading, phase: (id % 6) as f32, tx: x, tz: z, lx: x, lz: z, ..Default::default() });
 }
 
+/// Whether one of the site's people is posted (`Human::posted`: moved here, not by the
+/// pavements' AI), if he is still about.
+fn post(sim: &mut Sim, id: u32, on: bool) {
+    if let Some(h) = sim.humans.iter_mut().find(|h| h.id == id) {
+        h.posted = on;
+    }
+}
+
 /// The ground at a point is made.
 fn made(sim: &Sim, x: f32, z: f32) -> bool {
     sim.world.cells.contains_key(&cell_of(x, z))
@@ -297,14 +305,14 @@ impl Site {
         // (an old lad in his own clothes: no hi-vis on a night watchman in 1997)
         put_person(sim, id, x, z, heading, Look::town(4, 3));
         // STEALTH HOOK: moved here, not by the pavements' AI (`Sim::step_people`)
-        sim.stealth.set_guard(id, true);
+        post(sim, id, true);
         self.watch = Some(Watch { id, leg: 0, wait: 4.0, stuck: 0.0 });
         self.dog = Some(DogView { x: x + heading.cos() * 0.6, z: z - heading.sin() * 0.6, h: heading, speed: 0.0, stride: 0.0 });
     }
 
     /// The watchman is off (gone with his ground, or his hours over): he and his dog forgotten.
     fn stand_down(&mut self, sim: &mut Sim, id: u32) {
-        sim.stealth.set_guard(id, false);
+        post(sim, id, false);
         self.watch = None;
         self.dog = None;
     }

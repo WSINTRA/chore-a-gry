@@ -196,6 +196,9 @@ pub struct Gang {
     motors: std::collections::BTreeMap<u32, u8>,
     /// His lookouts' phones, by human id (`signal`: 1 on the phone, ringing ahead).
     signals: std::collections::BTreeMap<u32, u8>,
+    /// STEALTH HOOK: somebody else's men hold him and watch for him themselves (the
+    /// warehouse's guards), with their alarm up or not (`watched_elsewhere`).
+    elsewhere: Option<bool>,
 }
 
 impl Default for Gang {
@@ -204,7 +207,7 @@ impl Default for Gang {
             threat: 0.0, known: 0, on_turf: None, off_t: 99.0, unseen: 99.0, lookouts: vec![],
             corner_cd: Default::default(), seen: false, spawn_t: 0.0, sent: 0, beaten: 0, cool: 0.0, backing: false,
             back_said: false, forced: None, boxed: 0.0, boss_down: [0.0; 4], calls: 0, last: String::new(),
-            dirty: true, lost_t: 0.0, motors: Default::default(), signals: Default::default()
+            dirty: true, lost_t: 0.0, motors: Default::default(), signals: Default::default(), elsewhere: None
         }
     }
 }
@@ -388,6 +391,12 @@ pub(crate) fn cue(s: &mut Sim, c: GangCue) -> Reply {
     Reply::Done
 }
 
+/// STEALTH HOOK: he is held by somebody else's men (the warehouse's guards), who watch for
+/// him themselves, with their alarm up or not; or (`None`) is not.
+pub(crate) fn watched_elsewhere(s: &mut Sim, alarm: Option<bool>) {
+    s.gang.elsewhere = alarm;
+}
+
 /// GANG's system in the step (`app::systems::STEPS`): Mallone's lookouts and lads.
 pub(crate) const STEPS: &[(Phase, Step)] = &[(Phase::Features, |s, _, dt| s.update_gang(dt))];
 
@@ -467,8 +476,8 @@ impl Sim {
         self.gang.clocks(on, dt);
         // STEALTH HOOK: while he is held at the warehouse it is the guards who watch for him, and
         // the threat is theirs to raise (`stealth.rs`, the alarm)
-        if self.stealth.active() {
-            self.gang.held(self.stealth.alarm);
+        if let Some(alarm) = self.gang.elsewhere {
+            self.gang.held(alarm);
         } else if self.asked.stand_down && self.gang.forced.is_none() {
             // STORY HOOK: a scene's beats (a walk onto his ground for the exchange): no lookout
             // rings ahead and nobody is sent; a scene brings his men in itself (`chase`, its cast)

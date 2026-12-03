@@ -327,6 +327,9 @@ pub struct Human {
     pub(crate) pose: u8,
     /// STORY HOOK: one of a story scene's people (`story::Director` moves them; no AI of their own).
     pub(crate) actor: bool,
+    /// STEALTH HOOK: posted by a feature (a guard of the warehouse's, the building site's
+    /// watchman): it moves them, the pavements' AI does not (`Sim::step_people`).
+    pub(crate) posted: bool,
     /// STORY HOOK: what their hands are doing, an index into `story::data::GESTURES` (0 none).
     pub(crate) gesture: u8,
     /// CARRY HOOK: giving way with a pram, and the pram rocking (`sim/carry.rs`).

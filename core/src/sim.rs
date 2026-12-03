@@ -53,7 +53,7 @@ pub(crate) use rngs::Rngs;
 mod parts;
 /// The systems the simulation is handed to run.
 mod systems;
-pub(crate) use systems::{Event, Hear, Kept, Stood, Systems};
+pub(crate) use systems::{Event, Hear, Kept, Solid, Stood, Systems};
 /// POPS: what comes or goes near the camera in view (the harness's `pops`).
 pub(crate) mod pops;
 mod shown;
@@ -198,7 +198,6 @@ pub struct Sim {
     /// own (`sim/parts.rs`): the simulation holds them and cannot see into them.
     pub(crate) parts: parts::Parts,
     /// STEALTH HOOK: the warehouse's guards, dogs, doors and distractions (`stealth.rs`).
-    pub(crate) stealth: crate::stealth::Stealth,
     /// The cars left at the kerbs of the loaded cells (`sim/parking.rs`).
     pub(crate) parking: parking::Parking,
     /// A line somebody in the world asks to say in passing: (who, the line's key in a `barks`
@@ -301,7 +300,6 @@ impl Sim {
             gang: Default::default(),
             finds: 0,
             parts: Default::default(),
-            stealth: Default::default(),
             parking: Default::default(),
             bark_ask: None,
         };
@@ -722,7 +720,7 @@ impl Sim {
                 // STORY HOOK: a story scene's people are moved by the director (story/director.rs)
             } else if self.boxing.fighter(h.id).is_some() && self.fighter_update(&mut h, dt) {
                 // BOXING HOOK: squared up or fighting (fight.rs)
-            } else if self.stealth.is_guard(h.id) {
+            } else if h.posted {
                 // STEALTH HOOK: the warehouse's guards are moved by stealth.rs
             } else if h.kind == HKind::Ped {
                 self.ped_update(&mut h, dt);
