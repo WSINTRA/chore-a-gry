@@ -16,6 +16,7 @@ use crate::boxing::contact::resolve;
 use crate::boxing::mind::{self, Geom};
 use crate::boxing::ring;
 use crate::boxing::tells;
+use crate::boxing::wear::{self, Worn};
 use crate::boxing::weight;
 use crate::boxing::tune::TUNE;
 use crate::boxing::{Fighter, Hit, Move, Style, RISE};
@@ -311,6 +312,8 @@ impl Boxing {
         self.melted = false;
         self.me.downs = 0;
         self.fallen = 0;
+        // (and what it wore off him is his again: `boxing/wear.rs`)
+        wear::rested(&mut self.me);
     }
 
     /// Quiet after a street fight: after 4 s it is over. Says whether it is now.
@@ -336,6 +339,7 @@ impl Boxing {
     fn begin_bout(&mut self, b: Bout) {
         self.me.downs = 0;
         self.me.daze = 0.0;
+        wear::rested(&mut self.me);
         self.me.stamina = 1.0;
         self.me.guard = 1.0;
         self.result = "";
@@ -884,6 +888,7 @@ impl Boxing {
         let ups = if f.bout { f.style.spec().ups + 1 } else if f.story { f.style.spec().ups.min(1) } else { f.style.spec().ups.saturating_sub(1) };
         f.downs += 1;
         f.daze = 0.5;
+        wear::wear(&mut f, Worn::Down);
         f.mv = None;
         f.queue = None;
         f.buf.clear();
@@ -926,6 +931,7 @@ impl Boxing {
         let b = &mut *self;
         b.me.downs += 1;
         b.me.daze = 0.45;
+        wear::wear(&mut b.me, Worn::Down);
         b.me.mv = None;
         b.me.queue = None;
         b.me.buf.clear();
@@ -1587,6 +1593,8 @@ impl Boxing {
     /// Clears a fair fight away: the referee and the other man go back to being people.
     pub fn end_bout(&mut self, sim: &mut Sim) {
         let Some(b) = self.bout.take() else { return };
+        // (the fight is over: what it wore off him is his again, `boxing/wear.rs`)
+        wear::rested(&mut self.me);
         if let Some(h) = sim.mine(b.referee) {
             h.actor = false;
             h.gesture = 0;
@@ -1855,9 +1863,16 @@ impl Boxing {
         let story = self.story_fight(sim);
         let b = &*self;
         let on = b.me.up || b.bout.is_some() || b.me.daze > 0.02;
+        // (the top of his wind, which his bar's length shows, with the rule `wear`)
+        if compare::on(Rule::Wear) {
+            let _ = write!(o, "\"top\":{:.2},", b.me.wind_top);
+        }
         let _ = write!(o, "\"on\":{},\"lock\":{},\"fists\":{},\"st\":{:.2},\"gd\":{:.2},\"dz\":{:.2},\"block\":{},\"keys\":{},\"story\":{},\"set\":{}", on, b.lock, b.fists, b.me.stamina, b.me.guard, b.me.daze.min(1.0), b.me.block, b.keys_now, story, story && b.backdrop.is_some());
         if let Some((name, st, gd, dz, _, down, _)) = self.foe_view(sim) {
-            let _ = write!(o, ",\"foe\":{{\"name\":\"{}\",\"st\":{:.2},\"gd\":{:.2},\"dz\":{:.2},\"down\":{}}}", name, st, gd, dz.min(1.0), down);
+            // (in a fair fight with the rule `wear` his body tells his wind, not a bar)
+            let body = b.bout.as_ref().is_some_and(|q| !q.story) && compare::on(Rule::Wear);
+            let st = if body { String::new() } else { format!("\"st\":{:.2},", st) };
+            let _ = write!(o, ",\"foe\":{{\"name\":\"{}\",{}\"gd\":{:.2},\"dz\":{:.2},\"down\":{}}}", name, st, gd, dz.min(1.0), down);
         }
         if let Some(q) = b.bout.as_ref() {
             let count = if q.stage == BoutStage::Count { q.count.floor() as i32 + 1 } else { 0 };
@@ -2230,6 +2245,12 @@ pub(crate) fn punch_lands(b: &mut Boxing, s: &mut Sim, by: Thrower, mv: Move) {
         Thrower::Him => {
             let Some(i) = man_in_front(b, s, sp.reach) else {
                 b.me.whiff = side.miss_open();
+                // (only in a fight: punching the air with nobody about wears nothing, since
+                // nothing would make it whole again)
+                if b.bout.is_some() || b.street_t > 0.0 {
+                    let c = wear::cost(&b.me, mv);
+                    wear::wear(&mut b.me, Worn::Missed(c));
+                }
                 if let Some(v) = tells::swish() {
                     s.show(Fx::Sound { name: "swish", vol: v });
                 }
@@ -2265,6 +2286,8 @@ pub(crate) fn punch_lands(b: &mut Boxing, s: &mut Sim, by: Thrower, mv: Move) {
             let Some(mut af) = b.take_fighter(id) else { return };
             if !b.on_foot(s) || d > sp.reach + t.slack || off > t.arc {
                 af.whiff = side.miss_open();
+                let c = wear::cost(&af, mv);
+                wear::wear(&mut af, Worn::Missed(c));
                 b.set_fighter(id, Some(af));
                 if let Some(v) = tells::swish() {
                     s.snd("swish", hx, hz, v);

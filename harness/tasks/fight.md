@@ -505,7 +505,21 @@ the knot):
   `onlookers` and the count as before. Must not change: street fights; the onlookers (they do
   nothing new: see the questions). Size 3. After F5.
 
-- [ ] **F13 A fight that wears. (taste)** Wind comes back in full in 12 s with the hands up, so
+- [x] **F13 A fight that wears. (taste)** Done 2026-12-04. `boxing/wear.rs`: `wear` (a body
+  shot taken, a punch of his own that met nothing or was slipped, one blocked, a knockdown: the
+  numbers below, as `Tune::wear`), `rested`, `rocked` (power × 1 − 0.3 × his daze over a half),
+  `cost`; `Fighter::wind_top`, under which `tick` keeps his wind. The player's own punch at
+  nobody wears him only while a fight is on (a bout, or a street fight not yet quiet): punching
+  the air alone would wear a top nothing makes whole again. Made whole in `begin_bout`,
+  `end_bout` and `street_over`; an opponent's top is his for as long as he is a fighter. The
+  panel gains `top` (with the rule on), his bar as long as it (`main.js` `drawFight`); in a fair
+  fight that is not a story's the other man's `st` is left out and his bar hidden. Rule `wear`
+  (`?wear=0`). Numbers (Studio, all rules on, against F10's build): the combat batch the same
+  in every number (87; no movement lasts long enough to wear); a fair fight against the big
+  lad under `box auto` (`box bout big`, `box edge 2.5`) won at clock 44.12 against 44.10;
+  `fair-fight` 11/11 (won at clock 30.68), `boxing` 15/15, `fight-feel` 21/21,
+  `viaduct-fight` 14/14, `smoke` 8/8; `opponents_tire` and the unit test pass. With every rule
+  off the combat batch is `fight.json`'s exactly. Before: wind comes back in full in 12 s with the hands up, so
   the tenth exchange is like the first, and being dazed does not weaken a man's own punches.
   `Fighter` gains `wind_top` (1.0 at the start; stamina cannot rise above it), worn by: a body
   shot taken (0.03 × power), a punch of his own that missed or was slipped (a quarter of its

@@ -37,6 +37,23 @@ pub(crate) struct Tune {
     pub(crate) react: React,
     /// How an opponent's heavy punch is read, and heard (`tells.rs`; the rule `tells`).
     pub(crate) tells: Tells,
+    /// What wears the top of a man's wind (`wear.rs`; the rule `wear`).
+    pub(crate) wear: Wear,
+}
+
+/// What wears the top of a man's wind, and a rocked man's punches (`wear.rs`; the rule `wear`).
+pub(crate) struct Wear {
+    /// Off the top: for a body shot taken, by the power of it; for a punch of his own that
+    /// met nothing or was slipped, and one that was blocked, as a part of what it cost him to
+    /// throw; for a knockdown.
+    pub(crate) body: f32,
+    pub(crate) missed: f32,
+    pub(crate) blocked: f32,
+    pub(crate) down: f32,
+    /// The top is never worn under this.
+    pub(crate) least: f32,
+    /// A man rocked all the way (a daze of 1) punches this much softer, from nothing at a half.
+    pub(crate) rocked: f32,
 }
 
 /// An opponent's heavy punch, readable by sight and heard (`tells.rs`; the rule `tells`).
@@ -297,5 +314,6 @@ pub(crate) static TUNE: Tune = Tune {
         view: 0.75,
         round: 0.6,
     },
+    wear: Wear { body: 0.03, missed: 0.25, blocked: 0.125, down: 0.08, least: 0.45, rocked: 0.3 },
     tells: Tells { boxer: 20.0, brawler: 22.0, big_lad: 26.0, slipped_open: 0.6, effort_vol: 0.55, swish_vol: 0.5, scuff_vol: 0.35 },
 };

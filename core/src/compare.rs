@@ -48,10 +48,16 @@ pub(crate) enum Rule {
     /// as they circle and turning no faster than a quarter turn a second (`boxing/ring.rs`);
     /// off, over his right shoulder as in the street.
     Ringcam,
+    /// A man's wind comes back no higher than a top that body shots taken, his own punches
+    /// that miss, are slipped or blocked, and knockdowns wear down (to 0.45 at the least; whole
+    /// when the fight is over), and a man rocked past a half punches softer; in a fair fight
+    /// the other man's wind is left to his body, not a bar (`boxing/wear.rs`); off, his wind
+    /// comes back in full whatever the fight has been.
+    Wear,
 }
 
 /// Each by the name the command, the page and the snapshot use.
-const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam)];
+const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear)];
 
 thread_local! {
     /// A bit for each that is off.

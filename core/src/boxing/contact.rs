@@ -5,6 +5,7 @@
 //! values: nothing of the simulation, which only finds who is in front of the punch and does
 //! what `Landed` says (`fight::punch_lands`). The numbers are `tune::TUNE`'s.
 use super::tune::{Blow, TUNE};
+use super::wear::{self, Worn};
 use super::{Fighter, Hit, Move};
 
 /// What became of a punch.
@@ -44,6 +45,9 @@ pub(crate) fn resolve(att: &mut Fighter, vic: &mut Fighter, mv: Move, extra: f32
     if vic.slipping() {
         let evades = matches!((mv, vic.slip), (Move::Jab, _) | (Move::Cross, 1 | 2) | (Move::Hook, 3));
         if evades {
+            // (a punch slipped wears the man who threw it as one that met nothing)
+            let c = wear::cost(att, mv);
+            wear::wear(att, Worn::Missed(c));
             att.whiff = super::tells::slipped_open();
             att.landed = 0;
             return Outcome::Slipped;
@@ -55,6 +59,8 @@ pub(crate) fn resolve(att: &mut Fighter, vic: &mut Fighter, mv: Move, extra: f32
         vic.daze = (vic.daze + sp.daze * power * hurt * r.block_daze).min(r.block_daze_most);
         vic.take(Hit::Block, sp.guard * power / r.block_shows);
         att.landed = 2;
+        let c = wear::cost(att, mv);
+        wear::wear(att, Worn::Blocked(c));
         if vic.guard <= 0.0 {
             vic.guard = 0.0;
             vic.broken = r.broken;
@@ -87,6 +93,7 @@ pub(crate) fn resolve(att: &mut Fighter, vic: &mut Fighter, mv: Move, extra: f32
     vic.since_hit = 0.0;
     if !sp.high {
         vic.stamina = (vic.stamina - r.body_wind * power).max(0.0);
+        wear::wear(vic, Worn::Body(power));
     }
     vic.take_punch(mv, d);
     att.landed = 1;

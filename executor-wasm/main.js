@@ -913,13 +913,17 @@ function drawFight(j) {
     // his bar beside the map block, or in the corner when there is none
     const bl = !sfight && visible($('bl')) ? rectOf($('bl')).r + 18 : 22
     fx.root.style.setProperty('--fl', Math.round(bl) + 'px')
-    fx.me.querySelector('.bar div').style.width = (j.st * 100) + '%'
+    // (the bar as long as the top of his wind the fight has left him: core/src/boxing/wear.rs)
+    fx.me.querySelector('.bar').style.width = j.top == null ? '' : (130 * j.top) + 'px'
+    fx.me.querySelector('.bar div').style.width = (j.st / (j.top || 1) * 100) + '%'
     fx.me.classList.toggle('blown', j.st < 0.22)
     fx.foe.style.display = j.foe ? 'block' : 'none'
     if (j.foe) {
       fx.foe.firstElementChild.textContent = j.foe.down ? j.foe.name.toUpperCase() + ' (DOWN)' : j.foe.name.toUpperCase()
-      fx.foe.querySelector('.bar div').style.width = (j.foe.st * 100) + '%'
-      fx.foe.classList.toggle('blown', j.foe.st < 0.22)
+      // (no wind given: his body shows it, the rule `wear`)
+      fx.foe.querySelector('.bar').style.display = j.foe.st == null ? 'none' : ''
+      if (j.foe.st != null) fx.foe.querySelector('.bar div').style.width = (j.foe.st * 100) + '%'
+      fx.foe.classList.toggle('blown', j.foe.st != null && j.foe.st < 0.22)
     }
     fx.keys.style.display = j.keys ? 'block' : 'none'
   }

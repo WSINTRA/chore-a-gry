@@ -26,6 +26,8 @@ pub(crate) mod ring;
 pub(crate) mod tells;
 /// The fight's numbers.
 pub(crate) mod tune;
+/// A fight that wears: the top a man's wind comes back to.
+pub(crate) mod wear;
 /// The weight of a blow: the picture held on it, the fight camera's own shake.
 pub(crate) mod weight;
 
@@ -225,6 +227,9 @@ pub struct Fighter {
     /// What his guard has left, 0..1: blocking a punch costs some, and at nothing it breaks.
     pub(crate) guard: f32,
     pub(crate) stamina: f32,
+    /// The most his wind comes back to, 0.45..1: worn down by the fight (`wear.rs`; the rule
+    /// `wear`), whole again when it is over.
+    pub(crate) wind_top: f32,
     /// How near he is to going down, 0..1.
     pub(crate) daze: f32,
     /// The punch he is throwing, how far into it, whether it has had its moment.
@@ -338,6 +343,7 @@ impl Fighter {
             up: false,
             guard: 1.0,
             stamina: 1.0,
+            wind_top: 1.0,
             daze: 0.0,
             mv: None,
             mv_t: 0.0,
@@ -548,9 +554,10 @@ impl Fighter {
         out
     }
 
-    /// What his punches are worth just now, as a factor.
+    /// What his punches are worth just now, as a factor (softer tired, and with the rule
+    /// `wear` rocked past a half: `wear::rocked`).
     pub fn power(&self) -> f32 {
-        self.style.spec().power * if self.tired() { 0.6 } else { 1.0 }
+        self.style.spec().power * if self.tired() { 0.6 } else { 1.0 } * wear::rocked(self)
     }
 
     /// One step of the clocks every fighter runs on: the punch moves on, the slip ends, wind
@@ -596,7 +603,8 @@ impl Fighter {
         // wind comes back when he is not throwing; quicker with the hands down and out of it
         if self.mv.is_none() {
             let rate = if self.block { 0.05 } else if self.up { 0.085 } else { 0.16 };
-            self.stamina = (self.stamina + rate * dt).min(1.0);
+            // (no higher than the top the fight has left him: `wear.rs`)
+            self.stamina = (self.stamina + rate * dt).min(self.wind_top);
         }
         if self.broken <= 0.0 && !self.block {
             self.guard = (self.guard + 0.16 * dt).min(1.0);
