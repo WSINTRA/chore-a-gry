@@ -20,6 +20,8 @@ pub(crate) mod buffer;
 pub(crate) mod contact;
 /// An opponent's head: what he throws, and how he answers what is thrown at him.
 pub(crate) mod mind;
+/// The ring-side camera of a fair fight.
+pub(crate) mod ring;
 /// Punches that can be read, and heard: an opponent's heavy wind-up by his style.
 pub(crate) mod tells;
 /// The fight's numbers.

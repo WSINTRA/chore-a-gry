@@ -239,6 +239,17 @@ export function analyse(m, rec, base = null) {
     if (live.length) c.height_min = Math.min(...live.filter(([a, b]) => b - a > 1).map(([a, b]) => M.framing(rec.frames, track, a, b).height_min ?? 1))
     measures.camera = c
     for (const [k, band] of Object.entries(N.CAMERA)) checks.push(check('camera', k, c[k], band))
+    // (F10) the two men of a fight together: the man he is squared up to, the one nearest him
+    // over the movement (the onlookers and the referee stand off at the ring's edge)
+    if (m.pair) {
+      const at = new Map(track.frames.map((F) => [F.i, F.sim]))
+      const apart = (t) => mean(t.frames.filter((F) => at.has(F.i)).map((F) => Math.hypot(F.sim.x - at.get(F.i).x, F.sim.z - at.get(F.i).z)))
+      const other = M.npcTracks(rec.frames).filter((t) => t.frames.length > 30).sort((x, y) => apart(x) - apart(y))[0]
+      if (other) {
+        const p = (measures.pair = M.pairFraming(rec.frames, track, other, begin, end + 1))
+        for (const [k, band] of Object.entries(N.PAIR)) checks.push(check('camera', k, p[k], band))
+      }
+    }
   }
 
   // ---- the others: people on foot, drivers, horses, by the same measures

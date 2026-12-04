@@ -219,6 +219,16 @@ export const BATCHES = {
       follows: [{ name: 'cross after a jab', move: 'cross', press: 'press-cross', end: 'slip' }, { name: 'jab after a slip', move: 'jab', press: 'press-jab', end: 'done', free: 'slip-over' }],
       fast: true, others: 'fighters',
     },
+    // (F10) the fight camera in a fair fight: in the Fair Field's ring, the man held 1.3 m off
+    // and turning to face him, round him a full turn each way (last: the bout is left going)
+    {
+      id: 'bout-camera', title: 'A fair fight: round the other man a full turn each way, the camera holding the two',
+      steps: script([['mark', 'left'], ...press('a', 3.4), ['wait', 0.5], ['mark', 'right'], ...press('d', 3.4), ['wait', 0.5]], [
+        ['until', 'ragdoll', '==', 'false', 8], ['cmd', 'box clear'], ['cmd', 'box venue fair'], ['wait', 2.5], ['cmd', 'box bout brawler'],
+        ['until', 'bout', '==', 'round', 10], ['cmd', 'box foe near 20 1.3'], ['wait', 2.0],
+      ]),
+      others: 'fighters', pair: true,
+    },
   ],
   vehicles: [
     {

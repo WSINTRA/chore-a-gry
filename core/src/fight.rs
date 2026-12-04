@@ -14,6 +14,7 @@ pub(crate) use crate::boxing::contact::Outcome;
 #[cfg(test)]
 use crate::boxing::contact::resolve;
 use crate::boxing::mind::{self, Geom};
+use crate::boxing::ring;
 use crate::boxing::tells;
 use crate::boxing::weight;
 use crate::boxing::tune::TUNE;
@@ -151,6 +152,9 @@ pub struct Boxing {
     /// A story fight's set piece (`backdrop <mark>` in a scene): where the camera looks, so
     /// that what is there (the viaduct's lit town) is behind the far man.
     pub(crate) backdrop: Option<(f32, f32)>,
+    /// The side of the two men the ring-side camera keeps to (`boxing/ring.rs`; the rule
+    /// `ringcam`).
+    ring_side: ring::Side,
     /// The last man whose punch landed clean on the player, and the seconds since (`mind.rs`:
     /// nobody else starts one on its heels).
     taken_by: (u32, f32),
@@ -440,6 +444,7 @@ impl Default for Boxing {
             shake: weight::Shake::default(),
             pause: weight::Pause::default(),
             backdrop: None,
+            ring_side: ring::Side::default(),
             taken_by: (0, 99.0),
             hitstop: 0.0,
             keys_shown: 0,
@@ -1715,7 +1720,15 @@ impl Boxing {
         let story = self.fighter(sim.people()[ti].id).is_some_and(|f| f.story);
         let (mx, mz) = (px + (tx - px) * 0.5, pz + (tz - pz) * 0.5);
         let set = self.backdrop.filter(|_| story && crowd <= 1);
+        // a fair fight with one man and no set piece: the ring-side camera (`boxing/ring.rs`;
+        // the rule `ringcam`), side-on to the two of them; the street keeps the shoulder view
+        let ringside = set.is_none() && crowd <= 1 && compare::on(Rule::Ringcam) && self.bout.as_ref().is_some_and(|b| !b.story && b.opp == sim.people()[ti].id);
+        if !ringside {
+            self.ring_side.clear();
+        }
+        let side = if ringside { self.ring_side.on(if was <= 0.0 { sim.looks().yaw } else { self.cam_yaw - self.orbit }, base) } else { 0.0 };
         let (want, dist, high) = match set {
+            _ if ringside => ring::ring_view(sep, base, side, self.orbit),
             Some((bx, bz)) => {
                 // along the line from the man further from the backdrop to the nearer, a little
                 // off it so that the near man does not hide the far one, kept within 0.6 rad of
@@ -1750,12 +1763,30 @@ impl Boxing {
         let cur = if was <= 0.0 { want } else { self.cam_yaw };
         let pick = [0.0f32, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35]
             .iter().map(|o| want + o * if set.is_some() { 0.6 } else { 1.0 })
-            .filter(|y| blocker(*y).is_none()).min_by(|a, b| (wrap_angle(a - cur).abs() + 0.3 * wrap_angle(a - want).abs()).total_cmp(&(wrap_angle(b - cur).abs() + 0.3 * wrap_angle(b - want).abs())));
+            .filter(|y| blocker(*y).is_none()).min_by(|a, b| {
+                // (the ring-side camera: the clear one nearest the side-on heading, so that it
+                // is not held end on by the camera's own place)
+                let w = |y: f32| if ringside { wrap_angle(y - want).abs() } else { wrap_angle(y - cur).abs() + 0.3 * wrap_angle(y - want).abs() };
+                w(*a).total_cmp(&w(*b))
+            });
         let short = if pick.is_none() { blocker(want).map(|a| (a - 0.45).max(1.1)) } else { None };
+        if ringside {
+            // (its side given up only when the heading it wants has been blocked a second and
+            // the other side's is clear)
+            let other = ring::ring_view(sep, base, -side, self.orbit).0;
+            self.ring_side.blocked(blocker(want).is_some() && blocker(other).is_none(), dt);
+        }
         let want = pick.unwrap_or(want);
-        // (eased, from where it is when the fight begins)
+        // (eased, from where it is when the fight begins; the ring-side camera never faster
+        // than a quarter turn a second)
         let b = &mut *self;
-        b.cam_yaw = if was <= 0.0 { want } else { lerp_angle(b.cam_yaw, want, (5.0 * dt).min(1.0)) };
+        b.cam_yaw = if was <= 0.0 {
+            want
+        } else if ringside {
+            ring::turn(b.cam_yaw, want, 5.0, dt)
+        } else {
+            lerp_angle(b.cam_yaw, want, (5.0 * dt).min(1.0))
+        };
         let yaw = b.cam_yaw;
         let dist = short.map_or(dist, |s| s.min(dist));
         let off = v3(-yaw.sin() * dist, high - 1.22, -yaw.cos() * dist);

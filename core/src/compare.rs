@@ -43,10 +43,15 @@ pub(crate) enum Rule {
     /// and the fight camera shakes by a number of its own (`boxing/weight.rs`); off, 2 / 3 / 4
     /// frames, none on a guard, and the follow camera's shake.
     Weight,
+    /// In a fair fight with one man the fight camera stands side-on to the two of them, near
+    /// and lower, so that the gap between them shows across the picture, keeping to its side
+    /// as they circle and turning no faster than a quarter turn a second (`boxing/ring.rs`);
+    /// off, over his right shoulder as in the street.
+    Ringcam,
 }
 
 /// Each by the name the command, the page and the snapshot use.
-const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight)];
+const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam)];
 
 thread_local! {
     /// A bit for each that is off.

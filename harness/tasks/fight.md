@@ -417,7 +417,29 @@ the knot):
   baseline's time (retune `box edge` in the scenario, not the book, if not). Must not change:
   blocked and slipped outcomes; a clean punch's worth at its best distance. Size 3. After F8.
 
-- [ ] **F10 A ring-side camera for the fair fight. (taste)** The fight camera stands 0.75 rad
+- [x] **F10 A ring-side camera for the fair fight. (taste)** Done 2026-12-04, short of one band
+  (below). `boxing/ring.rs`: `ring_view(sep, base, side, orbit)` (the side, 1 or -1, in place of
+  `cur`: it is kept, not worked out afresh each frame), `Side` (taken first from where the
+  camera is; given up only when the heading it wants has been blocked a second and the other
+  side's is clear), `turn` (eased, never over a quarter turn a second). In `box_camera`, with
+  the rule on, of the clear headings round the one wanted the one nearest side-on is taken (not
+  the one nearest where the camera is: that held it end on, by the onlookers behind its own
+  place). The distance is 2.3 m + 0.6 × their separation, not 3.2 m: with the camera's 58°
+  picture the task's 3.2 m + 0.6 puts 1.2 m between them across a seventh of the picture's
+  width, not a fifth. Rule `ringcam` (`?ringcam=0`). New animq movement `bout-camera` (a bout
+  with the brawler at the Fair Field, the man held 1.3 m off, round him 3.4 s each way) and its
+  measures `pair` (`harness/docs/animq.md`); `fight.json` retaken with it (all rules off; the
+  other eight movements the same in every number). Numbers (Studio, `bout-camera`, the rule off
+  → on): `other_off_screen_pct` 0 → 0, `off_screen_pct` 0 → 0, `occluded_pct` 0 → 0,
+  `cam_turn_max_dps` 218 → 90, `pair_span` 0.127 → 0.138 (band: at least 0.18), the movement
+  88 → 91; the eight other combat movements the same in every number as F7's build. The band
+  not met: circling him at the stance's 2.5 m/s, 1.3 m off, turns the line between them about
+  108° a second, faster than the camera may turn, so over a full turn it falls 60° behind:
+  side-on (72°) at the start, nearly end on by the end of one way round (`pair_span_min`
+  0.01), and well round (120°) at the end of the other. The two asks cannot both be met at that
+  speed; the author chooses (a faster turn, or the drift). Scenarios: `boxing` 15/15,
+  `fair-fight` 11/11 (won at clock 30.63), `fight-feel` 21/21, `viaduct-fight` 14/14 (the set
+  piece's camera untouched), `smoke` 8/8. Before: the fight camera stands 0.75 rad
   (43 degrees) off the line between the men, over his right shoulder: the gap between them,
   which is what he must judge, runs mostly into the picture, where distance is hardest to see
   (report 4.12). In a bout (`Boxing::bout` is some, not a story's set piece, one opponent) the

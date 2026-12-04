@@ -162,6 +162,14 @@ export const CAMERA = {
   height_min: least(0.16, 0.06, 'chosen', null, 'no smaller on the screen than a sixth of its height'),
 }
 
+/// A fight camera holding two men (F10 of harness/tasks/fight.md, `bout-camera`).
+export const PAIR = {
+  other_off_screen_pct: most(0, 5, 'chosen', 'camera', 'the other man\'s head or hips off the picture'),
+  pair_span: least(0.18, 0.08, 'chosen', 'camera', 'the gap between the two men across a fifth of the picture at 1.2 m apart'),
+  pair_span_min: least(0.1, 0.02, 'chosen', 'camera', 'never seen end on (one behind the other)'),
+  cam_turn_max_dps: most(90, 180, 'chosen', 'camera', 'the camera turns no faster than a quarter turn a second'),
+}
+
 export const HORSE = {
   hoof_slide_cm_per_step: most(3, 20, 'human', 'foot-plant'),
   hoof_sink_cm: most(1.5, 8, 'chosen'),

@@ -52,6 +52,7 @@ category is the mean of its checks there; a headline score is the mean over the 
 | Camera framing | the follow camera keeps him in the picture | `off_screen_pct`, `out_of_centre_pct`, `height_min`, `screen_x`, `screen_y`, `cam_dist_m`, `occluded_pct` (the share of frames with something solid of the world between the camera and his chest: reported, no band) |
 | Punches | at a punch's moment the fist is on the man it hit | `measures.punches`, one a punch thrown by him or by a man near him: `who` (0: him), `at`, `move`, `mark` (the mark it was thrown after), `landed` (1 it counted, 2 on a guard, 0 neither), `d_m` (their middles apart at its moment), `fist_gap_cm` (from the fist as drawn, a ball of 4.5 cm about the palm's middle, to his surface: his head a ball about the point the probe gives, his trunk a rod from hips to the top of the back; under 0 the fist is inside him), `fist_gap_min_cm` (the least over that frame and the six after). Checks only in a movement of his punches (`spar-range`): `<mark>: counted`, `<mark>: fist_gap_cm` (in Pose validity) |
 | Follows | a punch pressed while he could not throw it (`spar-follow`: a cross as a jab comes back, a jab as a slip ends) | `measures.follows.<name>`: `thrown` (1 or 0), `pressed_before_free` (frames), `latency_s` (from the first frame he was free to the punch in flight); checks `<name>: thrown`, `<name>: latency_s` (in Responsiveness) |
+| The two men | the fight camera holding him and the man he is squared up to (`bout-camera`: a fair fight, round him a full turn each way) | `measures.pair`: the other man (the one nearest him over the movement): `other_off_screen_pct` (his head or hips off the picture), `pair_span` (how far apart across the picture the two men's hips are, as a part of its width, for every 1.2 m between them on the ground: the mean) and `pair_span_min` (the least), `cam_turn_max_dps` (the fastest the picture's heading turns, degrees a second); checks of all four (in Camera framing) |
 | Squared up | his feet while he moves about a man he is squared up to | `measures.squared.<part>`: the foot contact measures over each part (`in and out`, `round to his left`, ... and the same behind a guard); checks `<part>: slide_cm_per_step`, `<part>: slide_pct` against a steady gait's bands; `measures.feet` has the worst of the parts |
 | Others | the same checks on people near him, drivers, horses in the shafts | per person: the foot and gait checks walking, limits and intersections; per driver also `hand_off_cm`, `prop_gap_cm`; `hoof_slide_cm_per_step`, `hoof_sink_cm`; loose horses and dogs near him, for the record (`measures.others.animals`: the same two of their feet, no check) |
 
@@ -108,6 +109,9 @@ score, the figure drawn up to 17.8 m from where he was), `main.json` main after 
 (463b768); each is that build with the probe added. `fight.json` is the fights' own (task F1 of `harness/tasks/fight.md`):
 the `combat` batch on the build that first had the punches' probe and the two `spar` movements,
 nothing in play changed; the fight tasks compare with it (`--against animq/baselines/fight.json`).
+Retaken 2026-12-04 (F10) when `bout-camera` was added: the build of F10 with every fight rule off
+(`buffer=0&aim=0&react=0&tells=0&weight=0&ringcam=0`), the eight movements before it the same in
+every number as the first take.
 `reference.json` is the run new runs are
 compared with by default (`--against`): main of 2026-12-03 (`ea1aaf22`), the first taken with
 the page's frames held between movements (two whole runs of that build, the same in every
