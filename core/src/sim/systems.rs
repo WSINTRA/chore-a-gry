@@ -74,6 +74,9 @@ pub(crate) trait Fighting: Sync {
     /// How fast he may move on foot, of `sp`, with his hands as they are (rocked or getting
     /// up: not at all).
     fn top(&self, s: &Sim, sp: f32, sprint: bool) -> f32;
+    /// Of his velocity on foot `v`, what he may have where he stands (a fair fight's ring holds
+    /// him by how he moves, never by where he is put).
+    fn edge(&self, s: &Sim, v: (f32, f32)) -> (f32, f32);
     /// A gun found is a gun carried. Whether it is his first.
     fn gun(&self, s: &mut Sim) -> bool;
     /// One step of this person, if they are a fighter in a fight just now (in place of what

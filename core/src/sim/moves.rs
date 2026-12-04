@@ -646,6 +646,11 @@ impl Sim {
                 sound = Some(s);
             }
         }
+        // BOXING HOOK: held by a fair fight's ring, as a limit to how he moves (a roll goes through)
+        if !matches!(self.player.moves.state, Move::Roll) {
+            let v = (self.player.moves.vx, self.player.moves.vz);
+            (self.player.moves.vx, self.player.moves.vz) = self.systems.fight.edge(self, v);
+        }
         let (ox, oz, want) = self.foot_slide(dt);
         let (fall, splash) = self.foot_vertical(want, dt, &mut sound);
         self.foot_gait(ox, oz, box_frame, &st, dt);
