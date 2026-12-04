@@ -285,8 +285,45 @@ the knot):
   and `box edge 2.5` still ends `won` and takes within a quarter of the baseline's time.
   Must not change: what he throws and when (the picking of punches is moved, not altered), the
   turn tokens. Size 4. After F2.
+  Checked 2026-12-04, why `spar-follow` measures 88 with every rule off where the first
+  baseline had 86 (`head_yaw_max_deg` 88.1 -> 76.2): not the rules, and not chance. The first
+  baseline's build (656344c4) measures 86 again, twice, every number the same; the fight
+  branch before it took main (de8610f1, F3 to F5) with `buffer=0&aim=0&react=0` measures it
+  exactly, every movement and every number; the 88 came with main merged into the branch
+  (51a9e4f1, before the rules were done: `fight.json` was taken there), where the town is
+  peopled otherwise (the man in `spar-follow` is person 296, not 290, and the camera stands
+  2.98 m off, not 3.32). Main at b86d02bb with the three rules off measures `fight.json` exactly.
+  Rules off is the fight as it was; nothing to fix.
+  And why `npc-knockdown` `com_out_cm` is 5.56 with `react` on (0.19 off): he is on the floor.
+  `npc-knockdown` follows `be-hit` in the batch and starts without `box clear` (it stands him
+  on the green, `GREEN`, not `SPAR`), so the boxer of `be-hit` is still after him; with the
+  rule on `be-hit` is another fight (as above) and leaves him rocked enough that the boxer's
+  next blow puts him down in the settling second before the movement begins (the probe's
+  frames: on the floor from frame 30 to 262 of 321, a body shot of person 262's on its way at
+  him); his getting up is what the balance checks see (`root_lag_max_cm` 35, `lean_side_max_deg`
+  32). With `react=0` the leftover boxer lands a cross and he stays on his feet. Not a fault of
+  the rule: the movement measures a fight it does not set up. Not changed (the four old
+  movements are kept as `reference.json` has them); the remedy, when that baseline is next
+  retaken, is `SPAR` (with `box clear`) in place of `GREEN` for `npc-knockdown`.
 
-- [ ] **F6 Punches that can be read, and heard. (taste)** Opponents' heavy punches land 0.25 to
+- [x] **F6 Punches that can be read, and heard. (taste)** Done 2026-12-04. `boxing/tells.rs`:
+  `wind_slower` (how much longer an opponent's heavy wind-up is drawn so the punch lands at his
+  style's frames: `Tune::tells`, boxer 20, brawler 22, big lad 26; the hand's way out as quick,
+  within a frame of the book), `slipped_open` (0.6 s), and the three sounds `effort` (at a heavy
+  wind-up's start, louder by the man's size), `swish` (a miss or a slip), `scuff` (each step of
+  a knock-back's feet; the squared-up stance has no stepped feet before F11). `Fighter::mv_wind`
+  holds the factor for the move in hand; `tick` spends it in the wind-up only. The coward, the
+  bystander and Ladjo keep the book's times (no time is given for them). Rule `tells`
+  (`?tells=0`). Numbers (Studio, all rules on, against the build before): animq combat overall
+  89 → 89; be-hit 84 → 87, npc-knockdown 98 → 93 (with the leftover be-hit boxer's punches
+  later he no longer floors the player before the movement: `com_out_cm` 5.56 → 0.23, and the
+  snaps of a man on his feet come back, 8 against `fight.json`'s 4), spar-taken 87 → 85 (the
+  blows taken land later: `penetration_cm` 1.08 → 1.4); do no harm all pass. With
+  `buffer=0&aim=0&react=0&tells=0` every movement is `fight.json`'s exactly. Scenarios: `boxing`
+  15/15, `fair-fight` 11/11 (won at clock 30.27 against 30.4), `fight-feel` 17/17,
+  `viaduct-fight` 14/14, `smoke` 8/8. The unit tests: 20/22/26 frames on, the old band off;
+  `box_foe_wind` above 0 at least 14 frames before a heavy one lands. Before: opponents' heavy
+  punches land 0.25 to
   0.38 s (15 to 23 frames) after they start; fighting-game players call 15 frames "virtually
   unreactable" and 19 near the limit (report 4.1), so only the big lad's can be answered by
   sight. (a) `Tune` gains, by style, how long an opponent's heavy punch takes to land: boxer
@@ -306,7 +343,34 @@ the knot):
   change: daze, costs, reach; the player's timings. The author judges whether the fight got
   better or only slower. Size 3. After F2.
 
-- [ ] **F7 The weight of a blow. (taste)** The hit pause is 2 frames (a jab), 3 (heavy), 4 (a
+- [x] **F7 The weight of a blow. (taste)** Done 2026-12-04. `boxing/weight.rs`: `pause`
+  (round(2 + daze × 22) frames held 2..7 on a clean blow, 8 on a knockdown, 1 on a guard, 2 on
+  a guard broken; the presets `box tune pause a|b|scaled`, `Pause`, kept in `Boxing`, not in
+  `Tune`, since it is switched in play) and `Shake` (the fight's own: 0..1, added by a blow,
+  falling 0.8 a second, drawn as its square × 0.3 m through smooth value noise, a channel an
+  axis); `Boxing::impact` takes the outcome and gives the frames; a held blow sends the sound
+  `hold` (frames / 10), which `gamepad.js` turns into a pulse as long as the hold. With the
+  fight camera off (the follow camera has the picture) a blow still shakes the follow camera.
+  Rule `weight` (`?weight=0`). Numbers (Studio, all rules on, against F6's build): animq combat
+  overall 89 → 87; spar-follow 100 → 95: the movement's cross is pressed at a fixed time, 8
+  frames before he is free with the old 2-frame hold, at the buffer's very edge; a jab's hold
+  of 4 puts it 10 before and it is let go (`buffer` keeps 8 frames of steps; a press made in or
+  after the hold is kept as F3 says: the app test's press in the hold is thrown after it with
+  the hold at 8). spar-range 80 → 79 (the hook from the middle no longer counts: the held
+  frames move the scripted presses against the other man), be-hit 87 → 86, npc-knockdown 93 →
+  92, spar-taken 85 → 84 (the head turned further on a blow held longer); do no harm all pass.
+  With all five rules off every movement is `fight.json`'s exactly. Scenarios: `boxing` 15/15,
+  `fair-fight` 11/11 (won at clock 30.65), `fight-feel` 21/21 (its hold lines are now `<= 8`
+  and `<= 2` on a guard, and a pass with `rule weight 0` keeps `<= 4` and `== 0`),
+  `viaduct-fight` 14/14, `smoke` 8/8. Second pass 2026-12-04: a press no longer ages in the
+  hold already (the buffer's clock is the steps'); what lost the cross was that a longer hold
+  puts off the moment his hand is back by as much as he sees it, so the same press, as he
+  sees it, came 9 stepped frames before he was free, not 7. With the rule on a press is now
+  kept 8 frames and as long again as the picture has been held since he was last free
+  (`Buffer::hold`, from `Boxing::impact`); spar-follow 95 → 100. spar-range stays 79: the
+  hook from the middle is blocked, the brawler's guard drawn by his dice (`mind::watch`, a
+  block chance of 0.3), which the holds (no steps, so no draws) bring to another draw; not a
+  buffer or a window, and not narrowly fixable. Before: the hit pause is 2 frames (a jab), 3 (heavy), 4 (a
   knockdown), none on a guard; published fighting games hold 8 to 13, and one formula gives
   about 8 to 15 for a heavy blow (report 4.9). (a) `Tune::pause`: frames = clamp(round(2 +
   daze × 22), 2, 7) for a clean blow (a 0.07 jab 4, a 0.165 cross 6, a counter hook 7), 8 for
@@ -361,7 +425,29 @@ the knot):
   baseline's time (retune `box edge` in the scenario, not the book, if not). Must not change:
   blocked and slipped outcomes; a clean punch's worth at its best distance. Size 3. After F8.
 
-- [ ] **F10 A ring-side camera for the fair fight. (taste)** The fight camera stands 0.75 rad
+- [x] **F10 A ring-side camera for the fair fight. (taste)** Done 2026-12-04, short of one band
+  (below). `boxing/ring.rs`: `ring_view(sep, base, side, orbit)` (the side, 1 or -1, in place of
+  `cur`: it is kept, not worked out afresh each frame), `Side` (taken first from where the
+  camera is; given up only when the heading it wants has been blocked a second and the other
+  side's is clear), `turn` (eased, never over a quarter turn a second). In `box_camera`, with
+  the rule on, of the clear headings round the one wanted the one nearest side-on is taken (not
+  the one nearest where the camera is: that held it end on, by the onlookers behind its own
+  place). The distance is 2.3 m + 0.6 × their separation, not 3.2 m: with the camera's 58°
+  picture the task's 3.2 m + 0.6 puts 1.2 m between them across a seventh of the picture's
+  width, not a fifth. Rule `ringcam` (`?ringcam=0`). New animq movement `bout-camera` (a bout
+  with the brawler at the Fair Field, the man held 1.3 m off, round him 3.4 s each way) and its
+  measures `pair` (`harness/docs/animq.md`); `fight.json` retaken with it (all rules off; the
+  other eight movements the same in every number). Numbers (Studio, `bout-camera`, the rule off
+  → on): `other_off_screen_pct` 0 → 0, `off_screen_pct` 0 → 0, `occluded_pct` 0 → 0,
+  `cam_turn_max_dps` 218 → 90, `pair_span` 0.127 → 0.138 (band: at least 0.18), the movement
+  88 → 91; the eight other combat movements the same in every number as F7's build. The band
+  not met: circling him at the stance's 2.5 m/s, 1.3 m off, turns the line between them about
+  108° a second, faster than the camera may turn, so over a full turn it falls 60° behind:
+  side-on (72°) at the start, nearly end on by the end of one way round (`pair_span_min`
+  0.01), and well round (120°) at the end of the other. The two asks cannot both be met at that
+  speed; the author chooses (a faster turn, or the drift). Scenarios: `boxing` 15/15,
+  `fair-fight` 11/11 (won at clock 30.63), `fight-feel` 21/21, `viaduct-fight` 14/14 (the set
+  piece's camera untouched), `smoke` 8/8. Before: the fight camera stands 0.75 rad
   (43 degrees) off the line between the men, over his right shoulder: the gap between them,
   which is what he must judge, runs mostly into the picture, where distance is hardest to see
   (report 4.12). In a bout (`Boxing::bout` is some, not a story's set piece, one opponent) the
@@ -427,7 +513,21 @@ the knot):
   `onlookers` and the count as before. Must not change: street fights; the onlookers (they do
   nothing new: see the questions). Size 3. After F5.
 
-- [ ] **F13 A fight that wears. (taste)** Wind comes back in full in 12 s with the hands up, so
+- [x] **F13 A fight that wears. (taste)** Done 2026-12-04. `boxing/wear.rs`: `wear` (a body
+  shot taken, a punch of his own that met nothing or was slipped, one blocked, a knockdown: the
+  numbers below, as `Tune::wear`), `rested`, `rocked` (power × 1 − 0.3 × his daze over a half),
+  `cost`; `Fighter::wind_top`, under which `tick` keeps his wind. The player's own punch at
+  nobody wears him only while a fight is on (a bout, or a street fight not yet quiet): punching
+  the air alone would wear a top nothing makes whole again. Made whole in `begin_bout`,
+  `end_bout` and `street_over`; an opponent's top is his for as long as he is a fighter. The
+  panel gains `top` (with the rule on), his bar as long as it (`main.js` `drawFight`); in a fair
+  fight that is not a story's the other man's `st` is left out and his bar hidden. Rule `wear`
+  (`?wear=0`). Numbers (Studio, all rules on, against F10's build): the combat batch the same
+  in every number (87; no movement lasts long enough to wear); a fair fight against the big
+  lad under `box auto` (`box bout big`, `box edge 2.5`) won at clock 44.12 against 44.10;
+  `fair-fight` 11/11 (won at clock 30.68), `boxing` 15/15, `fight-feel` 21/21,
+  `viaduct-fight` 14/14, `smoke` 8/8; `opponents_tire` and the unit test pass. With every rule
+  off the combat batch is `fight.json`'s exactly. Before: wind comes back in full in 12 s with the hands up, so
   the tenth exchange is like the first, and being dazed does not weaken a man's own punches.
   `Fighter` gains `wind_top` (1.0 at the start; stamina cannot rise above it), worn by: a body
   shot taken (0.03 × power), a punch of his own that missed or was slipped (a quarter of its

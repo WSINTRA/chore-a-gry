@@ -1,4 +1,4 @@
-clock_held	0:false	165:true	167:false	211:true	214:false	255:true	258:false	531:true
+clock_held	0:false	165:true	168:false	217:true	222:false	531:true
 clock_min	0:2
 clock_run	0:false
 clock_speed	0:1

@@ -718,6 +718,40 @@ export function framing(frames, track, a = 0, b = track.frames.length) {
   }
 }
 
+// How the fight camera holds two men over frames [a, b) of the harness's frames (`track` the
+// player's, `other` the man he is squared up to, by frame): how much of the time the other
+// man's head or hips are off the picture, how far apart across the picture the two are (their
+// hips, as a part of its width) for every 1.2 m between them on the ground, the mean and the
+// least, and the fastest the camera's heading turns (degrees a second).
+export function pairFraming(frames, track, other, a = 0, b = track.frames.length) {
+  const by = new Map(frames.map((f) => [f.i, f]))
+  const his = new Map(other.frames.map((F) => [F.i, F]))
+  const spans = []
+  let off = 0, n = 0, turn = 0, last = null
+  for (let k = a; k < b; k++) {
+    const F = track.frames[k], f = by.get(F.i), O = his.get(F.i)
+    if (!f || !f.aq.cam || !O) continue
+    const cam = f.aq.cam
+    const hips = project(cam, O.P.pelvis), head = project(cam, add(O.P.neck, [0, 0.2 * O.scale, 0]))
+    n++
+    if ([hips, head].some((p) => p.z <= 0.05 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1)) off++
+    const mine = project(cam, F.P.pelvis)
+    const apart = Math.hypot(O.P.pelvis[0] - F.P.pelvis[0], O.P.pelvis[2] - F.P.pelvis[2])
+    if (apart > 0.3 && mine.z > 0.05 && hips.z > 0.05) spans.push((Math.abs(hips.x - mine.x) / 2) * (1.2 / apart))
+    const yaw = Math.atan2(cam[3] - cam[0], cam[5] - cam[2])
+    if (last !== null && f.i > last.i) {
+      let d = yaw - last.yaw
+      d -= 2 * Math.PI * Math.round(d / (2 * Math.PI))
+      turn = Math.max(turn, Math.abs(d) * 180 / Math.PI / ((f.i - last.i) * track.dt))
+    }
+    last = { i: f.i, yaw }
+  }
+  return {
+    other_off_screen_pct: round(100 * off / Math.max(1, n), 1), pair_span: spans.length ? round(mean(spans), 3) : null,
+    pair_span_min: spans.length ? round(min(spans), 3) : null, cam_turn_max_dps: round(turn, 1), frames: n,
+  }
+}
+
 // ---------------------------------------------------------------- horses
 
 // A horse in the shafts over its frames [a, b): each hoof's slide while it is down (cm a

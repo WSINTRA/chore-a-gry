@@ -33,10 +33,31 @@ pub(crate) enum Rule {
     /// he slips it or gets his hands up, starts none from out of the camera's view or on the
     /// heels of another man's (`boxing/mind.rs`); off, the dice at his next think.
     React,
+    /// An opponent's heavy punch is wound up long enough to be answered by sight (by his
+    /// style: 20 to 26 frames), a man slipped is open longer, and the wind-up, a miss and a
+    /// foot stepped back from a blow are heard (`boxing/tells.rs`); off, the book's times and
+    /// no such sounds.
+    Tells,
+    /// The picture is held on a blow as long as it was hard (a clean one 2 to 7 frames by the
+    /// daze it did, a knockdown 8, one on a guard 1, a guard broken 2), a pad rumbles as long,
+    /// and the fight camera shakes by a number of its own (`boxing/weight.rs`); off, 2 / 3 / 4
+    /// frames, none on a guard, and the follow camera's shake.
+    Weight,
+    /// In a fair fight with one man the fight camera stands side-on to the two of them, near
+    /// and lower, so that the gap between them shows across the picture, keeping to its side
+    /// as they circle and turning no faster than a quarter turn a second (`boxing/ring.rs`);
+    /// off, over his right shoulder as in the street.
+    Ringcam,
+    /// A man's wind comes back no higher than a top that body shots taken, his own punches
+    /// that miss, are slipped or blocked, and knockdowns wear down (to 0.45 at the least; whole
+    /// when the fight is over), and a man rocked past a half punches softer; in a fair fight
+    /// the other man's wind is left to his body, not a bar (`boxing/wear.rs`); off, his wind
+    /// comes back in full whatever the fight has been.
+    Wear,
 }
 
 /// Each by the name the command, the page and the snapshot use.
-const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React)];
+const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear)];
 
 thread_local! {
     /// A bit for each that is off.

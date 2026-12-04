@@ -518,7 +518,9 @@ export const gp = {
   // a phone or tablet (mobile.js): PLAY or RESUME tapped plays as from the pad (no pointer to lock)
   play() { pad.playing = true; pad.menuFocus = 0; if (ctx.started()) { $('menu').style.display = 'none'; $('menu').classList.remove('pause') } },
   // a game sound or a hurt: rumble for the ones that should
-  sound(name, vol) { const r = RUMBLE[name]; const v = Math.min(1, Number(vol) || 0); if (r && v >= 0.15) rumble(r[0] * v, r[1] * v, r[2]) },
+  // (`hold`: the picture held on a blow, `vol` its frames over ten, the rule `weight` of
+  // core/src/boxing/weight.rs: the pulse as long as the hold, harder the longer)
+  sound(name, vol) { if (name === 'hold') { const f = Math.round((Number(vol) || 0) * 10); if (f > 0) rumble(Math.min(1, 0.2 + 0.07 * f), Math.min(1, 0.3 + 0.05 * f), Math.round(f * 1000 / 60)); return } const r = RUMBLE[name]; const v = Math.min(1, Number(vol) || 0); if (r && v >= 0.15) rumble(r[0] * v, r[1] * v, r[2]) },
   hurt() { rumble(0.6, 0.4, 160) },
   // text from the game with any key in it marked for the pad's glyph (HTML)
   words(s) { let h = esc(s || ''); for (const [re, to] of WORDS) h = h.replace(re, to); return h },

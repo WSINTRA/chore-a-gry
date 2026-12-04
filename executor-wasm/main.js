@@ -315,6 +315,13 @@ class Sfx {
       case 'block': this.burst(0.07, 380, 0.42 * v, 'lowpass', 1.6); this.tone(150, 95, 0.07, 0.22 * v, 'sine'); break
       // a body shot: the breath knocked out of him, a short low exhale under the thud
       case 'oof': this.burst(0.16, 620, 0.16 * v, 'bandpass', 0.8, 0.03); this.tone(150, 92, 0.13, 0.07 * v, 'triangle', 0.03); break
+      // what a punch on its way sounds like (the rule `tells`, core/src/boxing/tells.rs): a
+      // short breath out through the nose as a heavy one is wound up (lower and louder the
+      // bigger the man: `v` is his size), the air of a fist that met nothing, a sole dragged on
+      // the ground as a man is knocked back a step
+      case 'effort': this.burst(0.13, 900 - 260 * Math.min(1, v), 0.2 * v, 'bandpass', 1.1); this.tone(190 - 70 * Math.min(1, v), 120, 0.1, 0.05 * v, 'triangle'); break
+      case 'swish': this.burst(0.11, 1700, 0.16 * v, 'bandpass', 0.9); this.burst(0.07, 3200, 0.07 * v, 'highpass', 1, 0.03); break
+      case 'scuff': this.burst(0.09, 520 + Math.random() * 260, 0.18 * v, 'lowpass', 0.9); this.burst(0.05, 1500, 0.05 * v, 'bandpass', 1, 0.03); break
       case 'scream': this.scream(v); break
       case 'step': this.burst(0.045, 900 + Math.random() * 500, 0.16 * v, 'lowpass', 1.5); break
       // the moves: a push off the ground, boots coming down, a shoulder going over on the flags
@@ -906,13 +913,17 @@ function drawFight(j) {
     // his bar beside the map block, or in the corner when there is none
     const bl = !sfight && visible($('bl')) ? rectOf($('bl')).r + 18 : 22
     fx.root.style.setProperty('--fl', Math.round(bl) + 'px')
-    fx.me.querySelector('.bar div').style.width = (j.st * 100) + '%'
+    // (the bar as long as the top of his wind the fight has left him: core/src/boxing/wear.rs)
+    fx.me.querySelector('.bar').style.width = j.top == null ? '' : (130 * j.top) + 'px'
+    fx.me.querySelector('.bar div').style.width = (j.st / (j.top || 1) * 100) + '%'
     fx.me.classList.toggle('blown', j.st < 0.22)
     fx.foe.style.display = j.foe ? 'block' : 'none'
     if (j.foe) {
       fx.foe.firstElementChild.textContent = j.foe.down ? j.foe.name.toUpperCase() + ' (DOWN)' : j.foe.name.toUpperCase()
-      fx.foe.querySelector('.bar div').style.width = (j.foe.st * 100) + '%'
-      fx.foe.classList.toggle('blown', j.foe.st < 0.22)
+      // (no wind given: his body shows it, the rule `wear`)
+      fx.foe.querySelector('.bar').style.display = j.foe.st == null ? 'none' : ''
+      if (j.foe.st != null) fx.foe.querySelector('.bar div').style.width = (j.foe.st * 100) + '%'
+      fx.foe.classList.toggle('blown', j.foe.st != null && j.foe.st < 0.22)
     }
     fx.keys.style.display = j.keys ? 'block' : 'none'
   }
