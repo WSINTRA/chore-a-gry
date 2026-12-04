@@ -604,8 +604,7 @@ fn goto_place(s: &mut Sim, word: &str) {
         s.rig().him.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
         s.rig().him.heading = h;
         s.cam.yaw = h;
-        s.world.ensure(x, z, 10_000);
-        s.absorb_fresh_cells();
+        s.make_town_at(x, z);
         if word == "course" {
             // now the field exists: stand a few steps off the men, facing them
             if let Some(i) = crate::animals::of(s).nearest_course(s) {

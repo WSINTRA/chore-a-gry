@@ -564,8 +564,7 @@ impl Jobs {
                     p.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
                 }
             }
-            sim.world.ensure(x, z, 10_000);
-            sim.absorb_fresh_cells();
+            sim.make_town_at(x, z);
         }
         self.active = Some(job);
     }

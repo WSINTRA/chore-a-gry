@@ -18,7 +18,20 @@ pub struct Posing<'a> {
     pub(crate) vehicles: &'a [Car],
 }
 
+/// The map's tiles made and dropped since they were last taken: each made tile with its parts
+/// to draw, each dropped one by its place.
+pub struct Tiles {
+    pub(crate) made: Vec<((i32, i32), crate::meshgen::Parts)>,
+    pub(crate) dropped: Vec<(i32, i32)>,
+}
+
 impl Sim {
+    /// The tiles made and dropped since this was last asked, handed over once to whoever
+    /// draws the map (`Render::sync`): the simulation keeps none of them after.
+    pub(crate) fn take_tiles(&mut self) -> Tiles {
+        Tiles { made: std::mem::take(&mut self.world.new_geo), dropped: std::mem::take(&mut self.world.dropped) }
+    }
+
     /// The town to pose and to describe to the page: for `render/` and the shell.
     pub fn posing(&self) -> Posing<'_> {
         Posing { him: &self.player, people: &self.humans, vehicles: &self.cars }

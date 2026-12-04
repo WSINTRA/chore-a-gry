@@ -988,7 +988,7 @@ impl Boxing {
                 (vx, vz) = (-ux * 1.4, -uz * 1.4);
             } else if d > want + 1.2 && bout.is_none() && (sim.him().car.is_none() || f.gang) {
                 // (Mallone's lads walk up to the car he is sat in: they mean to have him out)
-                let (wx, wz) = Sim::steer_clear(&sim.world, h, ux, uz, dt);
+                let (wx, wz) = Sim::steer_clear(sim.world(), h, ux, uz, dt);
                 (vx, vz) = (wx * 1.6, wz * 1.6);
             }
         } else if !f.token {
@@ -1002,14 +1002,14 @@ impl Boxing {
             if e > 0.3 {
                 let sp = if e > 5.0 { 3.7 } else { (st.speed * 0.85).min(e * 2.0) };
                 // (round whatever stands between him and his place, not into it)
-                let (wx, wz) = if e > 1.0 { Sim::steer_clear(&sim.world, h, ex / e, ez / e, dt) } else { (ex / e, ez / e) };
+                let (wx, wz) = if e > 1.0 { Sim::steer_clear(sim.world(), h, ex / e, ez / e, dt) } else { (ex / e, ez / e) };
                 (vx, vz) = (wx * sp, wz * sp);
             }
         } else {
             (vx, vz) = self.fighter_turn(sim, h, &mut f, (dx, dz, d), dt);
         }
         let was = h.heading;
-        Sim::move_human(&sim.world, h, vx, vz, dt);
+        Sim::move_human(sim.world(), h, vx, vz, dt);
         h.heading = lerp_angle(was, face, (12.0 * dt).min(1.0));
         if let Some((bx, bz, _)) = bout {
             // the ring holds him
@@ -1034,7 +1034,7 @@ impl Boxing {
         f.token = false;
         if f.cower > 0.0 && !f.cower_run && h.rag.is_none() {
             // covering up where he stands (the blow still carries him), then he runs
-            Sim::move_human(&sim.world, h, 0.0, 0.0, dt);
+            Sim::move_human(sim.world(), h, 0.0, 0.0, dt);
             self.set_fighter(h.id, Some(f));
             return true;
         }
@@ -1043,7 +1043,7 @@ impl Boxing {
         if walk_off {
             // away from him, not running: it is over for now
             h.panic = 0.0;
-            Sim::move_human(&sim.world, h, -dx / d * 2.3, -dz / d * 2.3, dt);
+            Sim::move_human(sim.world(), h, -dx / d * 2.3, -dz / d * 2.3, dt);
         }
         if (f.calm > 25.0 && f.daze < 0.05) || d > 70.0 || (walk_off && d > 32.0) {
             // back to being somebody in the street
@@ -1086,7 +1086,7 @@ impl Boxing {
         // coming in on him, he goes round what stands between them (a bench, a wall's end):
         // straight at him, the two of them stood either side of it for good, neither able to
         // reach the other, and the fight never ended (story-05)
-        let (ax, az) = if fwd > 0.0 && d > 1.6 { Sim::steer_clear(&sim.world, h, ux, uz, dt) } else { (ux, uz) };
+        let (ax, az) = if fwd > 0.0 && d > 1.6 { Sim::steer_clear(sim.world(), h, ux, uz, dt) } else { (ux, uz) };
         (vx, vz) = (ax * fwd + uz * lat, az * fwd - ux * lat);
         if f.mv.is_some() {
             vx *= 0.35;
@@ -1398,7 +1398,7 @@ impl Boxing {
             return *p;
         }
         let v = &venues()[k];
-        if !sim.world.cells.contains_key(&cell_of(v.x, v.z)) {
+        if !sim.world().cells.contains_key(&cell_of(v.x, v.z)) {
             return (v.x, v.z);
         }
         let best = self.clear_ring(sim, v.x, v.z);
@@ -1417,7 +1417,7 @@ impl Boxing {
                 let (x, z) = (v.x + a.sin() * ring as f32 * 3.0, v.z + a.cos() * ring as f32 * 3.0);
                 // clear if nothing pushes a ring-sized circle, or a man at its middle, anywhere
                 let (mut qx, mut qz) = (x, z);
-                sim.world.collide_circle(&mut qx, &mut qz, RING + 0.4);
+                sim.world().collide_circle(&mut qx, &mut qz, RING + 0.4);
                 let on_road = crate::roads::net().nearest_where(x, z, RING + 6.0, |_, e| e.class.traffic()).is_some_and(|h| h.off.abs() < RING + e_half(h.edge));
                 if (qx - x).hypot(qz - z) < 0.05 && !on_road && x < SHORE - 8.0 {
                     best = (x, z);
@@ -1720,7 +1720,7 @@ impl Boxing {
         let off = v3(-yaw.sin() * dist, high - 1.22, -yaw.cos() * dist);
         let len = off.norm();
         let dir = off / len;
-        let d = sim.world.cast_sphere(look, dir, len, 0.3).map_or(len, |t| (t - 0.05).max(0.7));
+        let d = sim.world().cast_sphere(look, dir, len, 0.3).map_or(len, |t| (t - 0.05).max(0.7));
         let mut pos = look + dir * d;
         pos.y = pos.y.max(ground_y(pos.x, pos.z) + 0.35);
         // the blow: the nudge, and a small shake
@@ -1748,7 +1748,7 @@ impl Boxing {
         }
         let (px, pz) = (sim.him().x, sim.him().z);
         let k = venues().iter().position(|v| (v.x - px).abs() < 90.0 && (v.z - pz).abs() < 90.0)?;
-        if !sim.world.cells.contains_key(&cell_of(venues()[k].x, venues()[k].z)) {
+        if !sim.world().cells.contains_key(&cell_of(venues()[k].x, venues()[k].z)) {
             return None;
         }
         Some(self.venue_spot(sim, k))
@@ -1926,7 +1926,7 @@ impl Boxing {
                 let (x, z) = (sim.him().x, sim.him().z);
                 let h = [0.0, PI, PI / 2.0, -PI / 2.0].iter().map(|o| sim.him().heading + o).find(|h| {
                     let (mut cx, mut cz) = (x + h.sin() * 1.1, z + h.cos() * 1.1);
-                    sim.world.collide_circle(&mut cx, &mut cz, 0.45).is_none()
+                    sim.world().collide_circle(&mut cx, &mut cz, 0.45).is_none()
                 }).unwrap_or(sim.him().heading);
                 sim.face_him(h);
                 let man = sim.bring_person(HKind::Ped, x + h.sin() * 1.1, z + h.cos() * 1.1);
@@ -2013,8 +2013,7 @@ impl Boxing {
         let k = if want.is_empty() { (0..venues().len()).min_by(|a, b| (venues()[*a].x - px).hypot(venues()[*a].z - pz).total_cmp(&(venues()[*b].x - px).hypot(venues()[*b].z - pz))) } else { venues().iter().position(|v| v.name.to_lowercase().contains(&want)) };
         let Some(k) = k else { return };
         let v = &venues()[k];
-        sim.world.ensure(v.x, v.z, 10_000);
-        sim.absorb_fresh_cells();
+        sim.make_town_at(v.x, v.z);
         let (x, z) = self.venue_spot(sim, k);
         if let Some(i) = sim.player_car() {
             let rig = sim.rig();

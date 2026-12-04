@@ -296,7 +296,7 @@ impl Prejudice {
             if self.search_cd <= 0.0 && self.free_for_search(sim) {
                 let (px, pz) = (sim.him().x, sim.him().z);
                 let car = sim.cars().iter().find(|c| {
-                    c.kind == crate::sim::CarKind::Police && c.driver == Driver::Ai && !c.wreck && c.ai.as_ref().is_some_and(|a| !a.chase) && (c.x - px).hypot(c.z - pz) < 32.0 && !sim.world.los_blocked(c.x, c.z, px, pz)
+                    c.kind == crate::sim::CarKind::Police && c.driver == Driver::Ai && !c.wreck && c.ai.as_ref().is_some_and(|a| !a.chase) && (c.x - px).hypot(c.z - pz) < 32.0 && !sim.world().los_blocked(c.x, c.z, px, pz)
                 });
                 if let Some(id) = car.map(|c| c.id) {
                     self.search_begin(sim, Some(id));
@@ -404,7 +404,7 @@ impl Prejudice {
             self.shop_said = false;
             if let Some(k) = near {
                 let s = &shops()[k];
-                if sim.world.cells.contains_key(&cell_of(s.x, s.z)) {
+                if sim.world().cells.contains_key(&cell_of(s.x, s.z)) {
                     let who = sim.bring_person(HKind::Ped, s.x, s.z);
                     if let Some(h) = sim.mine(who) {
                         h.actor = true;
@@ -553,8 +553,7 @@ impl Prejudice {
             p.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
             p.heading = h;
             s.cam.yaw = h + std::f32::consts::PI;
-            s.world.ensure(x, z, 10_000);
-            s.absorb_fresh_cells();
+            s.make_town_at(x, z);
         };
         match a(0) {
             "search" => {
@@ -724,8 +723,7 @@ mod tests {
         let sh = &shops()[k];
         s.rig().him.x = sh.x + sh.face.sin() * 2.0;
         s.rig().him.z = sh.z + sh.face.cos() * 2.0;
-        s.world.ensure(s.him().x, s.him().z, 10_000);
-        s.absorb_fresh_cells();
+        s.make_town_at(s.him().x, s.him().z);
         s.rig().him.cash = 10;
         s.rig().him.hp = 60.0;
         for _ in 0..30 {

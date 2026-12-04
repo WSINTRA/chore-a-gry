@@ -85,7 +85,7 @@ fn the_follow_camera_is_back_at_its_framing_a_second_after_every_action() {
             if let Some(prev) = last_eye {
                 assert!((cam.pos - prev).norm() < 0.3, "{what}: the camera jumped {:.2} m in a frame", (cam.pos - prev).norm());
             }
-            assert!(!a.sim.world.solid_at(cam.pos, 0.12), "{what}: the camera is inside something");
+            assert!(!a.sim.world().solid_at(cam.pos, 0.12), "{what}: the camera is inside something");
         }
         if mode == "act" && since > 1.2 {
             assert!((cam.pos - head).norm() > 1.5, "{what}: the action's camera is {:.2} m from his head", (cam.pos - head).norm());

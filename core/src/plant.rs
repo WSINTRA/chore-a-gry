@@ -79,7 +79,7 @@ impl Plant {
                 // (let go with its ground: put back when he comes again)
                 Some(None) => s.car = None,
                 None => {
-                    if sim.world.cells.contains_key(&cell_of(s.spot.x, s.spot.z)) {
+                    if sim.world().cells.contains_key(&cell_of(s.spot.x, s.spot.z)) {
                         s.car = Some(dumper::park(sim, s.spot.x, s.spot.z, s.spot.h));
                     }
                 }

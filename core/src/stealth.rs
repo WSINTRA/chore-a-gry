@@ -732,7 +732,7 @@ impl Stealth {
         self.throw_cd = 1.2;
         let (px, pz) = (sim.him().x, sim.him().z);
         let (dx, dz) = (sim.cam.yaw.sin(), sim.cam.yaw.cos());
-        let (x, z) = first_hit(&sim.world, (px + dx * 0.6, pz + dz * 0.6), (px + dx * 14.0, pz + dz * 14.0));
+        let (x, z) = first_hit(sim.world(), (px + dx * 0.6, pz + dz * 0.6), (px + dx * 14.0, pz + dz * 14.0));
         self.noise(NoiseKind::Throw, x, z);
         sim.face_him(dx.atan2(dz));
         sim.show(Fx::Sound { name: "clank", vol: 0.7 });
@@ -918,7 +918,7 @@ impl Stealth {
             let (ox, oz) = (d.x, d.z);
             d.x += vx * dt;
             d.z += vz * dt;
-            sim.world.collide_circle(&mut d.x, &mut d.z, 0.35);
+            sim.world().collide_circle(&mut d.x, &mut d.z, 0.35);
             if !d.free {
                 // the run's gate is shut
                 let (kx0, kz0) = docks::world(docks::KENNEL.0 + 0.4, docks::KENNEL.1 + 0.4);
@@ -1107,7 +1107,7 @@ impl Stealth {
                 let (a, b) = (v3(gx, gy + 2.0, gz), v3(*nx, ground_y(*nx, *nz) + 2.0, *nz));
                 let t = b - a;
                 let l = t.norm();
-                l > 0.5 && sim.world.ray_boxes(a, t / l, l).is_some_and(|hit| hit < l - 0.5)
+                l > 0.5 && sim.world().ray_boxes(a, t / l, l).is_some_and(|hit| hit < l - 0.5)
             };
             if hears(*kind, d, walled) {
                 g.sus = heard(g.sus, *kind);
@@ -1129,7 +1129,7 @@ impl Stealth {
         for y in ys {
             let t = v3(px, y, pz) - eye;
             let l = t.norm();
-            if l < 0.01 || sim.world.ray_boxes(eye, t / l, l).is_none_or(|hit| hit > l - 0.35) {
+            if l < 0.01 || sim.world().ray_boxes(eye, t / l, l).is_none_or(|hit| hit > l - 0.35) {
                 return true;
             }
         }
@@ -1158,7 +1158,7 @@ impl Stealth {
             (Aware::Suspicious, _) => face = Some((g.last.0 - gx).atan2(g.last.1 - gz)),
             (_, Some(t)) => {
                 let close = (t.0 - gx).hypot(t.1 - gz);
-                let direct = !sim.world.los_blocked(gx, gz, t.0, t.1) && !(locked && (docks::room_at(t.0, t.1) == Some(docks::Room::Store)) != (docks::room_at(gx, gz) == Some(docks::Room::Store)));
+                let direct = !sim.world().los_blocked(gx, gz, t.0, t.1) && !(locked && (docks::room_at(t.0, t.1) == Some(docks::Room::Store)) != (docks::room_at(gx, gz) == Some(docks::Room::Store)));
                 if g.state == Aware::Alert && g.sees && direct {
                     g.path = vec![t];
                 } else if g.path.is_empty() || sim.time - g.path_t > 1.5 {
@@ -1194,7 +1194,7 @@ impl Stealth {
                     if l > 0.6 {
                         if g.path.is_empty() || sim.time - g.path_t > 3.0 {
                             g.path_t = sim.time;
-                            g.path = if sim.world.los_blocked(gx, gz, hx, hz) { self.guard_route(sim, gx, gz, (hx, hz)) } else { vec![(hx, hz)] };
+                            g.path = if sim.world().los_blocked(gx, gz, hx, hz) { self.guard_route(sim, gx, gz, (hx, hz)) } else { vec![(hx, hz)] };
                         }
                     } else {
                         g.path.clear();
@@ -1205,7 +1205,7 @@ impl Stealth {
                     if g.wait <= 0.0 {
                         let round = docks::ROUNDS[g.round];
                         let next = (g.leg + 1) % round.len();
-                        let here = nearest_node(&sim.world, gx, gz).unwrap_or(round[g.leg].0 as usize);
+                        let here = nearest_node(sim.world(), gx, gz).unwrap_or(round[g.leg].0 as usize);
                         let (to, wait) = round[next];
                         g.path = docks::route(here, to as usize, !locked).map_or(vec![], |r| r.into_iter().map(docks::node).collect());
                         if g.path.is_empty() {
@@ -1232,7 +1232,7 @@ impl Stealth {
 
     /// The way along the guards' paths from a point to a point (the points of the map to walk to).
     fn guard_route(&self, sim: &Sim, x: f32, z: f32, to: (f32, f32)) -> Vec<(f32, f32)> {
-        let (Some(a), Some(b)) = (nearest_node(&sim.world, x, z), nearest_node(&sim.world, to.0, to.1)) else { return vec![to] };
+        let (Some(a), Some(b)) = (nearest_node(sim.world(), x, z), nearest_node(sim.world(), to.0, to.1)) else { return vec![to] };
         let mut out = vec![docks::node(a)];
         if let Some(r) = docks::route(a, b, !self.locked) {
             out.extend(r.into_iter().map(docks::node));
@@ -1570,8 +1570,7 @@ mod tests {
         s.rig().him.x = x;
         s.rig().him.z = z;
         s.rig().him.y = ground_y(x, z);
-        s.world.ensure(x, z, 10_000);
-        s.absorb_fresh_cells();
+        s.make_town_at(x, z);
         s
     }
 

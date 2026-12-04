@@ -262,7 +262,7 @@ impl Chunk {
 
 /// The loaded cells of a chunk.
 fn sim_loaded(sim: &Sim, r: Rect) -> Vec<(i32, i32)> {
-    cells_of(r).filter(|k| sim.world.cells.contains_key(k)).collect()
+    cells_of(r).filter(|k| sim.world().cells.contains_key(k)).collect()
 }
 
 /// The far map's posing (`render::POSING`).

@@ -142,7 +142,10 @@ pub enum Fx {
 pub struct Sim {
     /// The systems it runs: handed in by whoever made it (`Sim::with`; `sim/systems.rs`).
     systems: &'static Systems,
-    pub(crate) world: World,
+    /// The map as built so far: private to `sim/` (M34 (c5)). Outside it what is solid is asked
+    /// of `Known::world()`, the town is made somewhere by `make_town_at`, the renderer takes
+    /// the tiles made and dropped by `take_tiles`, and the tests reach it through `rig()`.
+    world: World,
     /// The dice, a stream for each subsystem (`rngs.rs`).
     pub(crate) rngs: Rngs,
     pub(crate) time: f32,
@@ -384,8 +387,7 @@ impl Sim {
         self.player.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
         self.player.heading = h;
         self.cam.yaw = h + std::f32::consts::PI;
-        self.world.ensure(x, z, 10_000);
-        self.absorb_fresh_cells();
+        self.make_town_at(x, z);
         self.parking_tick(0.0, true);
         self.cars.retain(|c| !c.dead);
     }
@@ -412,7 +414,7 @@ impl Sim {
         self.absorb_fresh_cells();
     }
 
-    pub(crate) fn absorb_fresh_cells(&mut self) {
+    fn absorb_fresh_cells(&mut self) {
         let fresh = std::mem::take(&mut self.world.fresh);
         for k in fresh {
             self.tell(Event::Fresh(k));

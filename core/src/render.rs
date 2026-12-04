@@ -793,8 +793,9 @@ impl Render {
     /// or went.
     fn sync_cells(&mut self, scene: &mut Scene, sim: &mut Sim) -> bool {
         // map cells
-        let moved = !sim.world.new_geo.is_empty() || !sim.world.dropped.is_empty();
-        for (k, mut parts) in std::mem::take(&mut sim.world.new_geo) {
+        let tiles = sim.take_tiles();
+        let moved = !tiles.made.is_empty() || !tiles.dropped.is_empty();
+        for (k, mut parts) in tiles.made {
             if parts.is_empty() {
                 continue;
             }
@@ -831,7 +832,7 @@ impl Render {
                 scene.remove(old);
             }
         }
-        for k in std::mem::take(&mut sim.world.dropped) {
+        for k in tiles.dropped {
             self.cell_lights.remove(&k);
             self.doors.drop_cell(k);
             if let Some(h) = self.cells.remove(&k) {

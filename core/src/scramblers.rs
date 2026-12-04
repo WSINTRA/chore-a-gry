@@ -319,7 +319,7 @@ fn keep_clear(sim: &Sim, i: usize, err: f32, tgt: f32, steer: f32) -> (f32, f32,
     let feel = |a: f32, d: f32| {
         let h = ch + a;
         let (mut x, mut z) = (cx + h.sin() * d, cz + h.cos() * d);
-        sim.world.collide_circle(&mut x, &mut z, 0.8)
+        sim.world().collide_circle(&mut x, &mut z, 0.8)
     };
     // (along the line it is turning on, as well as straight ahead: leaned round a loop at
     // speed, a post on the curve is not dead ahead)
@@ -450,14 +450,14 @@ impl Scram {
             return Some(p);
         }
         let d = &DUMPS[k];
-        if !s.world.cells.contains_key(&crate::grid::cell_of(d.x, d.z)) {
+        if !s.world().cells.contains_key(&crate::grid::cell_of(d.x, d.z)) {
             return None;
         }
         let gy = |x: f32, z: f32| crate::world::ground_y(x, z);
         let open = |s: &Sim, x: f32, z: f32| {
             let (mut qx, mut qz) = (x, z);
             let y = gy(x, z);
-            s.world.collide_circle(&mut qx, &mut qz, 1.2).is_none() && !s.world.inside_solid(x, z, 1.1) && [(1.0f32, 0.0f32), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)].iter().all(|(dx, dz)| (gy(x + dx, z + dz) - y).abs() < 0.2)
+            s.world().collide_circle(&mut qx, &mut qz, 1.2).is_none() && !s.world().inside_solid(x, z, 1.1) && [(1.0f32, 0.0f32), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)].iter().all(|(dx, dz)| (gy(x + dx, z + dz) - y).abs() < 0.2)
         };
         let mut found = None;
         'rings: for ring in 0..20 {

@@ -31,7 +31,7 @@ impl Probe {
     /// Just before posing (which takes the new tiles' geometry).
     pub(crate) fn posing(&mut self, sim: &Sim) {
         self.t1 = js::now();
-        self.tiles = sim.world.new_geo.len();
+        self.tiles = sim.world().new_geo.len();
     }
 
     /// After posing: tells the page.

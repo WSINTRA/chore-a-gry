@@ -234,7 +234,7 @@ impl App {
             s.in_walls().next().map_or(String::new(), |h| format!("{} {:.1},{:.1}", s.who(h), h.x, h.z)),
             s.posing().people.iter().filter(|h| h.kind != HKind::Ped).count(),
             s.props.len(),
-            s.world.cells.len(),
+            s.world().cells.len(),
             s.district,
             s.prompt,
             s.cam.pos.x,
@@ -429,8 +429,7 @@ impl App {
             sim.rig().him.heading = js::dbg(3) + std::f32::consts::PI;
             // every cell round the new start is made now, as `Sim::new` does for the usual one,
             // so the first frame drawn is complete and nothing arrives a cell a frame after it
-            sim.world.ensure(sim.him().x, sim.him().z, 10_000);
-            sim.absorb_fresh_cells();
+            sim.make_town_at(sim.him().x, sim.him().z);
             if js::dbg(4) > 0.5 {
                 lineup(&mut sim);
             }

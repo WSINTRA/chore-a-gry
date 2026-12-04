@@ -56,12 +56,12 @@ fn bikes_are_few_far_apart_and_never_in_the_traffic() {
     let mut s = Sim::new(5);
     lads(&mut s).dumps = vec![(None, false, None); DUMPS.len()];
     for (k, d) in DUMPS.iter().enumerate() {
-        s.world.ensure(d.x, d.z, 10_000);
+        s.rig().town.ensure(d.x, d.z, 10_000);
         let (x, z) = with(&mut s, |st, s| st.dump_spot(s, k)).unwrap_or_else(|| panic!("{}: no open ground near ({:.1}, {:.1})", d.what, d.x, d.z));
         assert!((x - d.x).hypot(z - d.z) < 12.0, "{}: left {:.1} m from its spot", d.what, (x - d.x).hypot(z - d.z));
         for f in [-1.0f32, 0.0, 1.0] {
             let (wx, wz) = (x + d.h.sin() * f, z + d.h.cos() * f);
-            assert!(!s.world.inside_solid(wx, wz, 0.3), "{}: in something solid at ({:.1}, {:.1})", d.what, wx, wz);
+            assert!(!s.world().inside_solid(wx, wz, 0.3), "{}: in something solid at ({:.1}, {:.1})", d.what, wx, wz);
         }
         println!("{}: ({:.1}, {:.1}), {}", d.what, x, z, crate::town::hard_ground(x, z));
     }

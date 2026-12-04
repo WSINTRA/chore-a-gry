@@ -599,7 +599,7 @@ impl Gang {
             }
             for (ci, c) in t.corners.iter().enumerate() {
                 let d = (c.0 - px).hypot(c.1 - pz);
-                if d > 120.0 || d < 30.0 || self.lookouts.len() >= 5 || self.lookouts.iter().any(|l| l.turf == ti && l.corner == ci) || self.corner_cd.get(&(ti, ci)).is_some_and(|v| *v > 0.0) || !sim.world.cells.contains_key(&cell_of(c.0, c.1)) {
+                if d > 120.0 || d < 30.0 || self.lookouts.len() >= 5 || self.lookouts.iter().any(|l| l.turf == ti && l.corner == ci) || self.corner_cd.get(&(ti, ci)).is_some_and(|v| *v > 0.0) || !sim.world().cells.contains_key(&cell_of(c.0, c.1)) {
                     continue;
                 }
                 let man = sim.bring_person(HKind::Ped, c.0, c.1);
@@ -627,7 +627,7 @@ impl Gang {
             l.los_t -= dt;
             if l.los_t <= 0.0 {
                 l.los_t = 0.3;
-                l.sees = fit && d < if in_car { 24.0 } else { 38.0 } && !sim.world.los_blocked(hx, hz, px, pz);
+                l.sees = fit && d < if in_car { 24.0 } else { 38.0 } && !sim.world().los_blocked(hx, hz, px, pz);
             }
             let calling = l.sees && fit && l.cd <= 0.0 && !sim.him().dead;
             if calling {
@@ -672,10 +672,10 @@ impl Gang {
             let Some(sp) = n.spot_near([px + a.sin() * r, pz + a.cos() * r], 40.0) else { continue };
             let p = n.pave(sp);
             let d = (p[0] - px).hypot(p[1] - pz);
-            if d < 16.0 || d > 60.0 || !sim.world.cells.contains_key(&cell_of(p[0], p[1])) {
+            if d < 16.0 || d > 60.0 || !sim.world().cells.contains_key(&cell_of(p[0], p[1])) {
                 continue;
             }
-            if attempt < 8 && !sim.world.los_blocked(p[0], p[1], px, pz) {
+            if attempt < 8 && !sim.world().los_blocked(p[0], p[1], px, pz) {
                 continue;
             }
             pick = Some(p);
@@ -734,10 +734,10 @@ impl Gang {
             }
             let k = cand[sim.rngs.gang.idx(cand.len())];
             let (x, z) = node_pos(k as i32, 0);
-            if sim.cars().iter().any(|c| !c.asleep && (c.x - x).abs() < 10.0 && (c.z - z).abs() < 10.0) || !sim.world.cells.contains_key(&cell_of(x, z)) {
+            if sim.cars().iter().any(|c| !c.asleep && (c.x - x).abs() < 10.0 && (c.z - z).abs() < 10.0) || !sim.world().cells.contains_key(&cell_of(x, z)) {
                 continue;
             }
-            if attempt < 9 && !sim.world.los_blocked(x, z, px, pz) {
+            if attempt < 9 && !sim.world().los_blocked(x, z, px, pz) {
                 continue;
             }
             pick = Some(k as i32);
@@ -783,7 +783,7 @@ impl Gang {
         let mut best: Option<(f32, i32)> = None;
         for &k in cand {
             let (x, z) = node_pos(k as i32, 0);
-            if sim.cars().iter().any(|c| !c.asleep && (c.x - x).abs() < 10.0 && (c.z - z).abs() < 10.0) || !sim.world.cells.contains_key(&cell_of(x, z)) || sim.in_sight(x, z, 3.0) {
+            if sim.cars().iter().any(|c| !c.asleep && (c.x - x).abs() < 10.0 && (c.z - z).abs() < 10.0) || !sim.world().cells.contains_key(&cell_of(x, z)) || sim.in_sight(x, z, 3.0) {
                 continue;
             }
             let d = (x - px).hypot(z - pz).max(0.1);
@@ -969,8 +969,7 @@ impl Gang {
                     p.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
                     p.heading = h;
                     sim.cam.yaw = h + PI;
-                    sim.world.ensure(x, z, 10_000);
-                    sim.absorb_fresh_cells();
+                    sim.make_town_at(x, z);
                 }
             }
             _ => {}
@@ -1047,8 +1046,7 @@ mod tests {
         s.rig().him.x = x;
         s.rig().him.z = z;
         s.rig().him.y = ground_y(x, z);
-        s.world.ensure(x, z, 10_000);
-        s.absorb_fresh_cells();
+        s.make_town_at(x, z);
     }
 
     fn run(s: &mut Sim, secs: f32) {

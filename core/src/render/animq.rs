@@ -202,7 +202,7 @@ impl Render {
         };
         let to = c.pos - chest;
         let far = to.norm();
-        let hidden = far > 0.6 && sim.world.cast_sphere(chest, to / far, far - 0.3, 0.05).is_some();
+        let hidden = far > 0.6 && sim.world().cast_sphere(chest, to / far, far - 0.3, 0.05).is_some();
         put(&mut o, &[c.pos.x, c.pos.y, c.pos.z, c.target.x, c.target.y, c.target.z, c.fov, hidden as u8 as f32]);
         o.pop();
         let _ = write!(o, "],\"p\":[");
