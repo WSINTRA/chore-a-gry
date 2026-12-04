@@ -54,10 +54,15 @@ pub(crate) enum Rule {
     /// the other man's wind is left to his body, not a bar (`boxing/wear.rs`); off, his wind
     /// comes back in full whatever the fight has been.
     Wear,
+    /// A punch thrown from further off than its best distance has the man who throws it step
+    /// in behind it (no more than 0.45 m; his feet glide until task F11), and it counts only a
+    /// little past that distance (`boxing/footwork.rs`); off, the player's fixed push behind
+    /// every punch, none for opponents, and the book's reach.
+    Lunge,
 }
 
 /// Each by the name the command, the page and the snapshot use.
-const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear)];
+const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear), ("lunge", Rule::Lunge)];
 
 thread_local! {
     /// A bit for each that is off.

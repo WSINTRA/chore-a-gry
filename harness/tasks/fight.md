@@ -388,7 +388,43 @@ the knot):
   of a fight. The author chooses the numbers by playing: bring 3 / 5 / 7 and 4 / 6 / 8 as
   `Tune` presets he can switch (`box tune pause a|b`). Size 3. After F2.
 
-- [ ] **F8 A step that closes the distance.** A punch counts out to `reach + 0.05` m between the
+- [x] **F8 A step that closes the distance.** Done 2026-12-04, short of two bands (below).
+  `boxing/footwork.rs`: `lunge(d, mv, held_back)` (the step wanted, `d` less the punch's best
+  distance, 0 .. 0.45 m; none behind a guard, half tired; none for a shove), `reach(mv)` (where
+  a punch now counts: best + 0.10 m) and `Lunge` on `Fighter` (begun when the punch is thrown,
+  spent as a knock along his heading, eased, over the punch's whole way to its moment; it
+  follows a man who walks off, up to the most, and stops if the punch is stopped). The player's
+  goes through `Sim::shove` from `Fists::hands` (`lunge_his`), an opponent's into his knock in
+  `fighter_update`; the old 1.3 m/s push runs only with the rule off. `fight.rs` counts a punch,
+  aims it (`aim_of_him`, `aim_of_man`) and tests a man's punch on the player by `reach_of`.
+  Rule `lunge` (`?lunge=0`). Not as the task has it: the cross's best distance is 1.02, not
+  1.10 (at 1.10 the fist was drawn 4.5 cm short of his head: `render::animq`'s test); the slack
+  is 0.10, not 0.15 (at 0.15 a cross counted from 1.17 m was 13.6 cm short; at 0.08 the
+  harness's fighter lost `a_fair_fight_is_counted_and_pays_a_purse`); the step runs the whole
+  way to the punch's moment, not only the wind-up, so a man who moves is followed; and his feet
+  glide as under the old push: stepping them by `shuffle` put a planted foot through the ground
+  on the green's slope (`spar-follow` penetration 0.65 to 5.7 cm) and lowered the drawn hips by
+  up to 9 cm that `aim.rs` does not know of (the fist then 4.5 cm off his head), so planted feet
+  wait for F11. Numbers (Studio, all rules on but `glance`, against `ed5784cd`): `spar-range`
+  `fist_gap_cm` near / mid / far, jab 0 / 1.3 / 23.8 → 1.2 / 1.1 / 0.6, cross 2.0 / 4.7 / 31 →
+  0.9 / 3.7 / misses, hook -0.2 / 6.2 (on his guard) / 2.3 → 0.2 / 7.9 (on his guard) / misses,
+  body 0.2 / 0.3 / 6.9 → 0.3 / -0.1 / 0; every clean punch within 6 cm. The movement's far cross
+  and far hook are set at the old reach + push (1.60 and 1.38 m off): 0.45 m of step leaves them
+  past where a punch now counts, so they miss (`counted` 1 → 0, missed band). `be-hit`: the
+  boxer's crosses, 22 to 31 cm short from 1.32 m before, now arrive (0 to 8 cm) and the player's
+  head is turned by them up to 140° (`head_yaw_max_deg` 100 → 140: AN18's, now that the blows
+  land). `spar-follow` `hand_off_cm` 1.65 → 16.7: the jab after the slip is at nobody (the
+  cross before knocks the man to 1.84 m and nothing creeps the player after him now), and its
+  book line is out of reach of a shoulder still back from the slip (missed band). `guard-punch`
+  `jab:` latency 0.017 s and t90 0.05 s as measured, unscored (its curve is called `none`: the
+  pose ends nearer where it started with no push after it). Squared-up slides (`spar-footwork`)
+  23.57 / 65.84 cm a step against 23.56 / 65.85. Combat batch 89 → 88. In the unit test's fair
+  fights (`box auto`) every punch that counted landed 0.77 to 1.09 m off, at or just past its
+  best distance (`fair-fight`'s fist gaps are not measured by animq). A jab from 1.6 m arrives
+  1.15 m off, the very edge (with F9 a glancing blow); from further it misses. `fair-fight`
+  11/11, won at clock 30.72 against 30.67, `boxing` 15/15, `fight-feel` 21/21, `viaduct-fight`
+  14/14, `smoke` 8/8. With every rule off the combat batch is `fight.json`'s exactly.
+  Before: a punch counts out to `reach + 0.05` m between the
   two men's middles, but a jab's fist is drawn 0.98 m ahead of the thrower and the other man's
   face is about 0.1 m ahead of his middle: at the far edge of reach the fist stops 20 to 40 cm
   short (the hook worst). The player gets a fixed push of 1.3 m/s behind every punch whatever

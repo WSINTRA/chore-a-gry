@@ -9,6 +9,7 @@ use crate::footing::{self, Asker, Hint};
 use crate::boxing::aim::{Aim, Stood};
 use crate::boxing::buffer::Ask;
 use crate::boxing::contact::{land, Landed, Side};
+use crate::boxing::footwork::{self, Lunge};
 use crate::compare::{self, Rule};
 pub(crate) use crate::boxing::contact::Outcome;
 #[cfg(test)]
@@ -614,7 +615,9 @@ impl Fighting for Hands {
     fn hands(&self, s: &mut Sim, inp: &Input, dt: f32) -> bool {
         with(s, |b, s| {
             b.box_weapon_keys(s, inp);
-            b.box_input(s, inp, dt)
+            let fists = b.box_input(s, inp, dt);
+            b.lunge_his(s, dt);
+            fists
         })
     }
     fn frame(&self, s: &Sim) -> Option<f32> {
@@ -848,10 +851,32 @@ impl Boxing {
     /// steps in behind a punch.
     fn punch_begun(&mut self, sim: &mut Sim, mv: Move) {
         self.up_t = 2.2;
-        // a step in behind the punch
-        if mv != Move::Shove {
+        // a step in behind the punch (with the rule `lunge` one to the man: `lunge_his`)
+        if mv != Move::Shove && !compare::on(Rule::Lunge) {
             let h = sim.him().heading;
             sim.shove(Whom::Him, h.sin() * 1.3, h.cos() * 1.3);
+        }
+    }
+
+    /// His step in behind the punch in hand (the rule `lunge`, `boxing/footwork.rs`): worked out
+    /// once for a punch just started, at the man it is thrown at, and spent a step at a time as
+    /// a knock along the way he faces.
+    fn lunge_his(&mut self, sim: &mut Sim, dt: f32) {
+        if !compare::on(Rule::Lunge) || !self.on_foot(sim) {
+            self.me.lunge = Lunge::default();
+            return;
+        }
+        // (the man it is thrown at: in front of him and in reach of a step, or not far past it)
+        let p = sim.him();
+        let d = self.me.mv.and_then(|mv| man_in_front(self, sim, footwork::reach(mv) - TUNE.reach.slack + TUNE.lunge.most + TUNE.lunge.past)).map(|i| (sim.people()[i].x - p.x).hypot(sim.people()[i].z - p.z));
+        if Lunge::due(&self.me) {
+            Lunge::begin(&mut self.me, d);
+        }
+        let v = Lunge::speed(&mut self.me, d, dt);
+        let k = self.me.lunge.knock(v, dt);
+        if k != 0.0 {
+            let h = sim.him().heading;
+            sim.shove(Whom::Him, h.sin() * k, h.cos() * k);
         }
     }
 
@@ -896,6 +921,8 @@ impl Boxing {
         f.daze = 0.5;
         wear::wear(&mut f, Worn::Down);
         f.mv = None;
+        // (the fall sets his knock afresh: his step's part of it is gone)
+        f.lunge = Lunge::default();
         f.queue = None;
         f.buf.clear();
         f.token = false;
@@ -939,6 +966,7 @@ impl Boxing {
         b.me.daze = 0.45;
         wear::wear(&mut b.me, Worn::Down);
         b.me.mv = None;
+        b.me.lunge = Lunge::default();
         b.me.queue = None;
         b.me.buf.clear();
         b.me.block = false;
@@ -1060,6 +1088,15 @@ impl Boxing {
             if let Some(v) = tells::effort(&f, h.look.size()) {
                 sim.snd("effort", h.x, h.z, v);
             }
+        }
+        // the step in behind his punch, a knock along the way he faces (the rule `lunge`)
+        if compare::on(Rule::Lunge) {
+            if Lunge::due(&f) {
+                Lunge::begin(&mut f, self.on_foot(sim).then_some(d));
+            }
+            let v = Lunge::speed(&mut f, Some(d), dt);
+            let k = f.lunge.knock(v, dt);
+            (h.kx, h.kz) = (h.kx + h.heading.sin() * k, h.kz + h.heading.cos() * k);
         }
         let was = h.heading;
         Sim::move_human(sim.world(), h, vx, vz, dt);
@@ -2249,7 +2286,7 @@ pub(crate) fn punch_lands(b: &mut Boxing, s: &mut Sim, by: Thrower, mv: Move) {
     // the man: the one in front of the player's punch, or the one whose punch it is
     let i = match by {
         Thrower::Him => {
-            let Some(i) = man_in_front(b, s, sp.reach) else {
+            let Some(i) = man_in_front(b, s, reach_of(mv)) else {
                 b.me.whiff = side.miss_open();
                 // (only in a fight: punching the air with nobody about wears nothing, since
                 // nothing would make it whole again)
@@ -2290,7 +2327,7 @@ pub(crate) fn punch_lands(b: &mut Boxing, s: &mut Sim, by: Thrower, mv: Move) {
             let d = (px - hx).hypot(pz - hz);
             let off = wrap_angle((px - hx).atan2(pz - hz) - hh).abs();
             let Some(mut af) = b.take_fighter(id) else { return };
-            if !b.on_foot(s) || d > sp.reach + t.slack || off > t.arc {
+            if !b.on_foot(s) || d > reach_of(mv) + t.slack || off > t.arc {
                 af.whiff = side.miss_open();
                 let c = wear::cost(&af, mv);
                 wear::wear(&mut af, Worn::Missed(c));
@@ -2312,6 +2349,16 @@ pub(crate) fn punch_lands(b: &mut Boxing, s: &mut Sim, by: Thrower, mv: Move) {
     match vf {
         Some((vf, innocent)) => on_a_man(b, s, i, vf, innocent, &hit, (dx, dz)),
         None => on_him(b, s, &hit, d, (dx, dz)),
+    }
+}
+
+/// How far off a punch of `mv` lands, middle to middle, less `Reach::slack`: the book's reach,
+/// or with the rule `lunge` a little past the punch's best distance (`footwork::reach`).
+fn reach_of(mv: Move) -> f32 {
+    if compare::on(Rule::Lunge) {
+        footwork::reach(mv) - TUNE.reach.slack
+    } else {
+        mv.spec().reach
     }
 }
 
@@ -2523,7 +2570,7 @@ pub(crate) fn aim_of_him(s: &Sim, t: f32, kept: &mut Aimed) -> Option<Aim> {
     };
     let done = b.me.mv_done;
     if !done || kept.is_some_and(|k| !k.2) {
-        let reach = mv.spec().reach;
+        let reach = reach_of(mv);
         let p = s.him();
         let now = man_in_front(b, s, reach + AIM_FADE.0).map(|i| {
             let h = &s.people()[i];
@@ -2555,7 +2602,7 @@ pub(crate) fn aim_of_man(s: &Sim, h: &Human, t: f32, kept: &mut Aimed) -> Option
     if !done {
         let p = s.him();
         let (d, off) = ((p.x - h.x).hypot(p.z - h.z), wrap_angle((p.x - h.x).atan2(p.z - h.z) - h.heading).abs());
-        let w = if b.on_foot(s) { aim_w(mv.spec().reach, d, off) } else { 0.0 };
+        let w = if b.on_foot(s) { aim_w(reach_of(mv), d, off) } else { 0.0 };
         *kept = (w > 0.0).then(|| (stood_him(s, t), w, false));
     } else if let Some(k) = kept.as_mut().filter(|k| !k.2) {
         *k = (stood_him(s, t).on_the_knees_of(&k.0), k.1, true);

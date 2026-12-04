@@ -18,6 +18,8 @@ pub(crate) mod aim;
 pub(crate) mod buffer;
 /// A blow landing: the rules, and what follows from them.
 pub(crate) mod contact;
+/// A step that closes the distance: the step in behind a punch.
+pub(crate) mod footwork;
 /// An opponent's head: what he throws, and how he answers what is thrown at him.
 pub(crate) mod mind;
 /// The ring-side camera of a fair fight.
@@ -272,6 +274,8 @@ pub struct Fighter {
     pub(crate) step_d: f32,
     pub(crate) step_dir: (f32, f32),
     pub(crate) step_n: u8,
+    /// The step in behind the punch in hand (`footwork.rs`; the rule `lunge`).
+    pub(crate) lunge: footwork::Lunge,
     /// What became of his own punch, for the follow-through: 0 nothing yet (or it missed),
     /// 1 it landed (the shoulder rolls through and the fist stays a moment), 2 blocked (the
     /// hand knocked back off the guard).
@@ -369,6 +373,7 @@ impl Fighter {
             step_d: 0.0,
             step_dir: (0.0, -1.0),
             step_n: 2,
+            lunge: footwork::Lunge::default(),
             landed: 0,
             cower: 0.0,
             cower_len: 1.0,
@@ -435,6 +440,7 @@ impl Fighter {
         self.mv_done = false;
         self.mv_slow = st.pace * if self.tired() { 1.4 } else { 1.0 };
         self.mv_wind = tells::wind_up(self.style, mv);
+        self.lunge.anew();
         self.landed = 0;
         self.block = false;
         self.up = true;
