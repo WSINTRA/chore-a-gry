@@ -1,4 +1,4 @@
-# Skelby Town Hall at the head of Bank Top (places/townhall.rs, docs/townhall/): its tower closing Bank Top's straight, the front from the High Street, from Staithe Bank and from The Ship Launch, the porch, the box office and its bills close enough to read, the dials lit after dark, and the tower on the skyline from Howe Top
+# Skelby Town Hall at the head of Bank Top (places/townhall.rs, docs/townhall/): its tower closing Bank Top's straight, the front from the High Street, from Staithe Bank and from The Ship Launch, the porch, the figures in their niches, the spire from the pavement across the street, the box office and its bills close enough to read, the dials lit after dark, and the tower on the skyline from Howe Top
 hud off
 time 13
 tp -330 -236 3.1
@@ -49,9 +49,20 @@ shot front
 photo -356 1.7 -557 -348.4 6.5 -573
 wait 1
 shot porch
+photo -357.8 1.7 -562.4 -356.6 6.3 -572.8
+wait 1
+shot figures
+photo -360.7 1.7 -567.8 -359.1 6.2 -573.2
+wait 1
+shot figure-close
 photo -300 1.7 -548 -324 20 -575
 wait 1
 shot tower-foot
+tp -318 -532 3.1
+wait 4
+photo -318.5 1.7 -532 -322.4 34 -571.2
+wait 1
+shot spire-from-the-street
 tp -308 -581 4.7
 wait 4
 photo -313 1.7 -580.5 -323.5 2.0 -581.4

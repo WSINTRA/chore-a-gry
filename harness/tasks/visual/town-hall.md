@@ -42,6 +42,23 @@ Built to the author's answers at the foot, which override the tasks below where 
   Howe Top) and the sight lines listed below; a walk at three walls and a car at the porch.
 - TH7: measured on the build machine only (see the commit); the MacBook Air is still to do.
 
+The second pass (2026-12-03, the author: "work on improving this"), which supersedes two lines
+above (there is now a tiling stone, and the land no longer buries the west end):
+
+- The walling is the model's part `ashlar`, box-mapped onto `T_TOWNHALL_ASHLAR` (a generated
+  6 m repeat of sooted ashlar, about 170 texels to the metre); the carved work stays on the atlas.
+- The four figures are modelled (robed, with heads, arms and their attributes) in wider niches
+  with a dark recess; shots `figures`, `figure-close`.
+- The tower's stages drop 3 m so that a slender octagonal spire runs 32 to 43.6 m, with lucarnes
+  at its foot and slimmer corner pinnacles; the finial stays at 44.5 m. Shot
+  `spire-from-the-street`.
+- The hall stands 1.2 m up on a base course; the stairs, railings, boards and box office stand
+  on the paving's fall (`the_hall_stands_on_its_ground` in the place kind holds it to the land).
+- The house at the Church Street corner is gone: a green from the pavements to the hall's site.
+- Still open: the figures are pale and simple at 5 m (good at 10 to 20); the shadow passes
+  still take the model's `fine` part (keeping `fine` and `mid` out needs a change in the
+  client or core, not made here).
+
 ## To do, in order
 
 - [x] TH1 The model. `assets/town_hall.py`, to `docs/townhall/MODEL_BRIEF.md`: a kit of parts
