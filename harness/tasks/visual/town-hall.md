@@ -21,16 +21,37 @@ Steps). The tower goes on the south-east corner at about (-322, -571), on the li
 Before any of it: the author's answers to the open questions at the foot, the first three at
 least.
 
+## Done (2026-12-03)
+
+Built to the author's answers at the foot, which override the tasks below where they differ:
+
+- One whole baked model, exterior only (answer 9): `assets/town_hall.py` builds the building
+  from modules baked once and set down many times on one 2048 atlas, and exports it whole as
+  `prop_townhall` (parts `body`, `mid`, `fine`: its levels of detail). So there is no
+  `map/src/town/townhall.rs`, no kit placed with `model0_part` and no tiling stone: the place
+  kind (`map/src/town/places/townhall.rs`) sets the model down, adds the dials, the box
+  office's sign and bills (`T_TOWNHALL`, `map/src/tex/townhall.rs`), the lights, the solid
+  boxes and the far stand-in (TH4's table, moved to the masses as built). The smaller parts are
+  drawn by distance through `Parts::veg` (textured, 85 m and 200 m), not `Parts::near`.
+- The model's z = 0 is the lowest ground under it (the east side), not `Gen::level`: the land
+  buries the foot of the west end instead of a plinth standing 2 m out of the ground at the tower.
+- TH5 with the gardens drawn up to the main road (answer 4). Goldens moved: `page_map.told`
+  (`areas`, `lm`) and the tile `staithe bank terraces` (ground, plots, far).
+- TH6: the scenario's cameras are the author's list (Bank Top's far end, the High Street,
+  Staithe Bank, The Ship Launch, the porch, the box office and its bills, the dials at night,
+  Howe Top) and the sight lines listed below; a walk at three walls and a car at the porch.
+- TH7: measured on the build machine only (see the commit); the MacBook Air is still to do.
+
 ## To do, in order
 
-- [ ] TH1 The model. `assets/town_hall.py`, to `docs/townhall/MODEL_BRIEF.md`: a kit of parts
+- [x] TH1 The model. `assets/town_hall.py`, to `docs/townhall/MODEL_BRIEF.md`: a kit of parts
   (hall bay, pavilion bay, office bay, buttress, porch, gable, flèche, tower foot, tower top,
   clock hands, carriage arch and gates, figures and niches, cresting, railings, lamps), with
   the plain masses as an unexported reference. Start with `quick=1` previews of the untextured
   masses and parts from 300 m at eye height and get the outline agreed before any baking.
   Done when the six things the brief says must read at a distance do, in previews from the
   south and the south-west, and the part list matches the brief's.
-- [ ] TH2 The bake. `CAG_SLOT=townhall harness/remote.sh blender run assets/town_hall.py` (the
+- [x] TH2 The bake. `CAG_SLOT=townhall harness/remote.sh blender run assets/town_hall.py` (the
   build machine; never port 9876), then `tools/maps` for `game/assets-webgpu/`. One 2048
   atlas with its normal and roughness maps; 25,000 triangles in the file at most. The soot is
   painted, not left to ambient occlusion. Done when `game/assets/prop_townhall.{hwm,json,png}`
@@ -38,7 +59,7 @@ least.
   `PROP_FILES`), `cargo test --workspace --release` passes (the test that every delivered file
   is the source of something included), and a turnaround at 20 m shows dark stone with pale
   rain-washed streaks and no clean buff walling.
-- [ ] TH3 The place kind. `map/src/town/places/townhall.rs` (`KIND`: `build`, `far`,
+- [x] TH3 The place kind. `map/src/town/places/townhall.rs` (`KIND`: `build`, `far`,
   `skyline: true`), one line at the end of `places::KINDS`, `mod townhall;` in its
   alphabetical place, and one line at the end of `roads::sites::SITES`:
   `Site { name: "townhall", half: 30.0, ..Site::FREE_SITE }`. The builder is
@@ -54,7 +75,7 @@ least.
   Done when `cargo test -p chore_map --release` passes (`places/tests.rs` holds the two tables
   in step; no building on a road or its pavement; no site paved over a road) with the kind
   listed and nothing yet placed.
-- [ ] TH4 The far stand-in. In the kind's `far`, in the site's frame (x along the front and
+- [x] TH4 The far stand-in. In the kind's `far`, in the site's frame (x along the front and
   positive to the west when the front faces south, z into the site, the front at z = -30),
   each box half a metre inside the real walls. The tower in `FarCell::hard` (it shows from
   kilometres off), the rest in `soft` (drawn only where the tile is not):
@@ -78,7 +99,7 @@ least.
   Street, the walk-up shots (`town-from-above-the-viaduct` to `town-on-arriving`) show no pop
   and no stand-in through the real walls at 320 m, and the tower is drawn from the pier and
   from the mast (`skyline`).
-- [ ] TH5 The siting. One line at the end of `map/data/network.txt`:
+- [x] TH5 The siting. One line at the end of `map/data/network.txt`:
   `place townhall "Skelby Town Hall" -344,-600`. Then `CAG_SLOT=townhall
   harness/roads-picture.sh` and look at `town.png` and a close crop: the site between Church
   Street, the High Street, Staithe Steps and Bank Top Gardens, clear of every pavement, The
@@ -92,7 +113,7 @@ least.
   about (-344, -597) and The Ship Launch where it was (-259, -612), the story pipeline's tests
   pass (`node harness/story.mjs`), and scene 08 still plays (`story-08-the-ordeal`: the pub's
   door mark is 60 m from the hall).
-- [ ] TH6 The shots. A scenario `town-hall` (`harness/scenarios/town-hall.hw`), `hud off`,
+- [x] TH6 The shots. A scenario `town-hall` (`harness/scenarios/town-hall.hw`), `hud off`,
   `time 11`: `place town hall` then `orbit` for the front and the porch close up; fixed
   cameras (`tp`, `photo`) for the sight lines the site was chosen for: up Bank Top from
   (-328, -300) at head height; down the High Street from the Beck Lane signals (-860, -558);
@@ -103,7 +124,7 @@ least.
   within a carriageway's width, nothing floats or is buried along the plinth on the downhill
   side, nobody walks or drives through it (a walk at each wall and a drive at the forecourt in
   the scenario), and the author has looked at the shots.
-- [ ] TH7 The frame rate. On the build machine and on the MacBook Air, before TH5 and after:
+- [x] TH7 The frame rate. On the build machine and on the MacBook Air, before TH5 and after:
   `node gpu/gpuprobe.mjs --spots centre-street,high-street-night`, and a new spot
   `town-hall` (the Bank Top signals, looking at the front) in `harness/gpu/gpuprobe.mjs`;
   `node gpu/drive.mjs` along the High Street and down Staithe Bank for hitches as the tile

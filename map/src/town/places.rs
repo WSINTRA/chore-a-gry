@@ -56,6 +56,7 @@ pub(crate) use spire::level_under as spire_level;
 pub(super) use spire::on_tile as spire_on_tile;
 mod station;
 mod supermarket;
+mod townhall;
 mod trig;
 mod viaduct;
 mod warehouse;
@@ -124,6 +125,7 @@ pub(in crate::town) const KINDS: &[&PlaceKind] = &[
     &spire::KIND,
     &wayside::KIND,
     &grid::KIND,
+    &townhall::KIND,
 ];
 
 /// A frame at a point of another frame, facing the same way.

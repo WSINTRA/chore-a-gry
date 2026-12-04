@@ -163,7 +163,7 @@ the High Street, a crescent, a close, a roundabout, the docks, the bypass), `new
 (the grade-separated junction from the air, driven over and under), `bus` (the 12 Circular
 doing two stops), `boards` (every work board), `estate` (a dense council estate, for the look
 and the frame rate), `signs` (a name plate, a fingerpost, a town sign, a bus stop close up), `backyards` (shop yards and coal houses on Coble Row, sculleries and yard doors along a back alley, nobody inside a wall). `parked`: the cars at the kerb (`core/src/sim/parking.rs`) on terraced streets, Garth Road, an estate and the centre, day and night, a burnt-out wreck, and one got into and driven off.
-`front`: Skelby Pier and the Vertical Pier on the Front (the deck walked, ridden and driven onto and stood on, from the sands and the promenade; the Vertical Pier's stair climbed, its look-out, its silhouette from along the coast and over the town). `boundaries`: walking and driving across the tiles' edges (Seam Row, Garth Road, the High Street), nothing coming or going near the camera in view (`pops`, `core/src/sim/pops.rs`); `green-horses`: the horses on The Green stay while he stands and walks 40 to 80 m from them (`horses_near`).
+`town-hall`: Skelby Town Hall at the head of Bank Top (its tower from along Bank Top, the High Street, Staithe Bank and The Ship Launch, the porch, the box office and its bills close to, the dials after dark, the tower from Howe Top). `front`: Skelby Pier and the Vertical Pier on the Front (the deck walked, ridden and driven onto and stood on, from the sands and the promenade; the Vertical Pier's stair climbed, its look-out, its silhouette from along the coast and over the town). `boundaries`: walking and driving across the tiles' edges (Seam Row, Garth Road, the High Street), nothing coming or going near the camera in view (`pops`, `core/src/sim/pops.rs`); `green-horses`: the horses on The Green stay while he stands and walks 40 to 80 m from them (`horses_near`).
 Fighting and the town's answer to him: `boxing` (the moves in slow motion, a hit taken, a
 knockdown and getting up, three men taking turns, onlookers, the police), `fair-fight` (the ring
 behind a pub and on the Fair Field, the bill, the count, the purse), `fight-feel` (the HUD's one
@@ -367,7 +367,9 @@ builds and bakes; the user's own Blender (9876) only when they should see the re
   (`assets/PEOPLE.md`) - the townspeople and police on the player's parts and pivots, and the
   street and job props. `assets/prison_gate.py` - the details of HMP North Sands' gatehouse
   (the masonry is the town's, `map/src/town/gatehouse.rs`), the gate leaves and wicket as parts
-  of their own. The game takes its part lists from the `.hwm` files and the seat, lamp and
+  of their own. `assets/town_hall.py` - Skelby Town Hall, the whole building as one model
+  (modules baked once and set down many times on one atlas; its parts are its levels of
+  detail; placed by `map/src/town/places/townhall.rs`). The game takes its part lists from the `.hwm` files and the seat, lamp and
   wheel numbers from `car_<kind>.json`, so a re-export with the same part names needs no code change.
 - `assets/player.py` - the player, as 11 rigid parts on the game's skeleton (pivots must agree with
   `models.rs` HIP_Y, KNEE, SHOULDER_*, ELBOW, HAND). `quick=1 only=head views=head_front` renders
