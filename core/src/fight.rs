@@ -370,7 +370,13 @@ impl Boxing {
             t.frames.0
         };
         if frames > 0.0 {
+            let was = self.hitstop;
             self.hitstop = self.hitstop.max(frames * HITSTOP_FRAME);
+            if compare::on(Rule::Weight) {
+                // (the hold puts off the moment his hand is back, as he sees it: a press of his
+                // is kept as much longer, `boxing/buffer.rs`)
+                self.me.buf.hold(self.hitstop - was);
+            }
         }
         if clean && (mv.heavy() || down) {
             let k = if down { t.nudge.1 } else { t.nudge.0 };

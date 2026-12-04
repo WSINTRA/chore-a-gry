@@ -362,7 +362,15 @@ the knot):
   With all five rules off every movement is `fight.json`'s exactly. Scenarios: `boxing` 15/15,
   `fair-fight` 11/11 (won at clock 30.65), `fight-feel` 21/21 (its hold lines are now `<= 8`
   and `<= 2` on a guard, and a pass with `rule weight 0` keeps `<= 4` and `== 0`),
-  `viaduct-fight` 14/14, `smoke` 8/8. Before: the hit pause is 2 frames (a jab), 3 (heavy), 4 (a
+  `viaduct-fight` 14/14, `smoke` 8/8. Second pass 2026-12-04: a press no longer ages in the
+  hold already (the buffer's clock is the steps'); what lost the cross was that a longer hold
+  puts off the moment his hand is back by as much as he sees it, so the same press, as he
+  sees it, came 9 stepped frames before he was free, not 7. With the rule on a press is now
+  kept 8 frames and as long again as the picture has been held since he was last free
+  (`Buffer::hold`, from `Boxing::impact`); spar-follow 95 → 100. spar-range stays 79: the
+  hook from the middle is blocked, the brawler's guard drawn by his dice (`mind::watch`, a
+  block chance of 0.3), which the holds (no steps, so no draws) bring to another draw; not a
+  buffer or a window, and not narrowly fixable. Before: the hit pause is 2 frames (a jab), 3 (heavy), 4 (a
   knockdown), none on a guard; published fighting games hold 8 to 13, and one formula gives
   about 8 to 15 for a heavy blow (report 4.9). (a) `Tune::pause`: frames = clamp(round(2 +
   daze × 22), 2, 7) for a clean blow (a 0.07 jab 4, a 0.165 cross 6, a counter hook 7), 8 for

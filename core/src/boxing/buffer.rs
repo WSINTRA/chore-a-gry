@@ -16,27 +16,38 @@ pub(crate) enum Ask {
     Slip(u8),
 }
 
-/// The last press not yet done, and the seconds it is still kept.
+/// The last press not yet done, and the seconds it is still kept; and the seconds the picture
+/// has been held on a blow since he was last free (`held`).
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Buffer {
     want: Option<(Ask, f32)>,
+    held: f32,
 }
 
 impl Buffer {
-    /// He presses for `ask`: it is what he wants now, whatever he wanted before.
+    /// He presses for `ask`: it is what he wants now, whatever he wanted before. It is kept
+    /// `TUNE.buffer`, and as long again as the picture has been held since he was last free:
+    /// a hold puts off the moment his hand is back by as much, as he sees it, so a press made
+    /// at the same moment after his punch, as he sees it, is still in time.
     pub(crate) fn press(&mut self, ask: Ask) {
-        self.want = Some((ask, TUNE.buffer));
+        self.want = Some((ask, TUNE.buffer + self.held));
+    }
+
+    /// The picture was held on a blow for `dt` (`fight.rs`, with the rule `weight`: the hold
+    /// is as long as the blow was hard, and so longer than the buffer was made for).
+    pub(crate) fn hold(&mut self, dt: f32) {
+        self.held += dt;
     }
 
     /// One step of `dt` seconds (not called while the picture is held on a blow, so a press
     /// made then is not run down). `free`: he can start something this step. Gives the press
     /// to do now, if he is free and one is kept; one he could not do within its time is let go.
     pub(crate) fn take(&mut self, free: bool, dt: f32) -> Option<Ask> {
-        let (ask, left) = self.want?;
         if free {
-            self.want = None;
-            return Some(ask);
+            self.held = 0.0;
+            return self.want.take().map(|w| w.0);
         }
+        let (ask, left) = self.want?;
         // (kept through the whole of its last frame: half a step's slack on the clock)
         let left = left - dt;
         self.want = (left > -0.5 * dt).then_some((ask, left));
@@ -174,5 +185,39 @@ mod tests {
         b.press(Ask::Slip(2));
         b.clear();
         assert_eq!(b.take(true, DT), None);
+    }
+
+    /// A hold while his punch is out puts off the moment he is free by as many frames as he
+    /// sees it: a press made `n` frames before he is free, counted in frames he sees, is still
+    /// done when a hold of `h` frames fell between the punch and the press; without the holds'
+    /// credit (the rule `weight` off: `hold` never called) the window is the frames stepped.
+    #[test]
+    fn a_hold_while_his_punch_is_out_puts_off_the_window_as_long() {
+        for (h, before, kept) in [(4, 8, true), (4, 12, true), (4, 13, false), (0, 8, true), (0, 9, false), (7, 15, true), (7, 16, false)] {
+            let mut f = Fighter::hostile(Style::Ladjo);
+            assert_eq!(step(&mut f, Some(Ask::Move(Move::Cross))), Some(Ask::Move(Move::Cross)));
+            // the hold comes as the cross lands; then the frames until he is free
+            let mut stepped = 1;
+            while f.mv_t < Move::Cross.spec().hit {
+                step(&mut f, None);
+                stepped += 1;
+            }
+            for _ in 0..h {
+                f.buf.hold(DT);
+            }
+            let mut left = 0;
+            let mut probe = f.clone();
+            while !probe.free() {
+                step(&mut probe, None);
+                left += 1;
+            }
+            assert!(left >= before, "{left} frames left after the hold, wanted {before} ({stepped} stepped)");
+            let mut done = false;
+            for k in 0..left + 4 {
+                let p = (k == left - before).then_some(Ask::Move(Move::Jab));
+                done |= step(&mut f, p).is_some();
+            }
+            assert_eq!(done, kept, "held {h}, pressed {before} frames before he is free");
+        }
     }
 }
