@@ -33,10 +33,15 @@ pub(crate) enum Rule {
     /// he slips it or gets his hands up, starts none from out of the camera's view or on the
     /// heels of another man's (`boxing/mind.rs`); off, the dice at his next think.
     React,
+    /// An opponent's heavy punch is wound up long enough to be answered by sight (by his
+    /// style: 20 to 26 frames), a man slipped is open longer, and the wind-up, a miss and a
+    /// foot stepped back from a blow are heard (`boxing/tells.rs`); off, the book's times and
+    /// no such sounds.
+    Tells,
 }
 
 /// Each by the name the command, the page and the snapshot use.
-const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React)];
+const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells)];
 
 thread_local! {
     /// A bit for each that is off.

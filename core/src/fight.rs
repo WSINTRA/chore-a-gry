@@ -14,6 +14,7 @@ pub(crate) use crate::boxing::contact::Outcome;
 #[cfg(test)]
 use crate::boxing::contact::resolve;
 use crate::boxing::mind::{self, Geom};
+use crate::boxing::tells;
 use crate::boxing::tune::TUNE;
 use crate::boxing::{Fighter, Hit, Move, Style, RISE};
 use crate::ragdoll::fall;
@@ -939,10 +940,15 @@ impl Boxing {
     /// beaten, the police): his ordinary behaviour carries on.
     pub(crate) fn fighter_update(&mut self, sim: &mut Sim, h: &mut Human, dt: f32) -> bool {
         let Some(mut f) = self.take_fighter(h.id) else { return false };
+        let stepped = f.step_t;
         if let Some(mv) = f.tick(dt) {
             if f.hostile {
                 self.pending.push((h.id, mv));
             }
+        }
+        // (a foot stepped back from a blow is heard: the rule `tells`)
+        if let Some(v) = tells::scuff(&f, stepped) {
+            sim.snd("scuff", h.x, h.z, v);
         }
         let (px, pz) = (sim.him().x, sim.him().z);
         let (dx, dz) = (px - h.x, pz - h.z);
@@ -1007,6 +1013,10 @@ impl Boxing {
             }
         } else {
             (vx, vz) = self.fighter_turn(sim, h, &mut f, (dx, dz, d), dt);
+            // (the breath out as he starts a heavy one: the rule `tells`)
+            if let Some(v) = tells::effort(&f, h.look.size()) {
+                sim.snd("effort", h.x, h.z, v);
+            }
         }
         let was = h.heading;
         Sim::move_human(sim.world(), h, vx, vz, dt);
@@ -1153,7 +1163,11 @@ impl Boxing {
                 }
             }
         }
+        let stepped = self.me.step_t;
         let land = self.me.tick(dt);
+        if let Some(v) = tells::scuff(&self.me, stepped) {
+            sim.show(Fx::Sound { name: "scuff", vol: v });
+        }
         if !on_foot {
             let me = &mut self.me;
             me.mv = None;
@@ -2150,6 +2164,9 @@ pub(crate) fn punch_lands(b: &mut Boxing, s: &mut Sim, by: Thrower, mv: Move) {
         Thrower::Him => {
             let Some(i) = man_in_front(b, s, sp.reach) else {
                 b.me.whiff = side.miss_open();
+                if let Some(v) = tells::swish() {
+                    s.show(Fx::Sound { name: "swish", vol: v });
+                }
                 b.last = format!("{}:miss", sp.name);
                 return;
             };
@@ -2183,6 +2200,9 @@ pub(crate) fn punch_lands(b: &mut Boxing, s: &mut Sim, by: Thrower, mv: Move) {
             if !b.on_foot(s) || d > sp.reach + t.slack || off > t.arc {
                 af.whiff = side.miss_open();
                 b.set_fighter(id, Some(af));
+                if let Some(v) = tells::swish() {
+                    s.snd("swish", hx, hz, v);
+                }
                 return;
             }
             let hit = land(&mut af, &mut b.me, mv, 1.0, side);

@@ -315,6 +315,13 @@ class Sfx {
       case 'block': this.burst(0.07, 380, 0.42 * v, 'lowpass', 1.6); this.tone(150, 95, 0.07, 0.22 * v, 'sine'); break
       // a body shot: the breath knocked out of him, a short low exhale under the thud
       case 'oof': this.burst(0.16, 620, 0.16 * v, 'bandpass', 0.8, 0.03); this.tone(150, 92, 0.13, 0.07 * v, 'triangle', 0.03); break
+      // what a punch on its way sounds like (the rule `tells`, core/src/boxing/tells.rs): a
+      // short breath out through the nose as a heavy one is wound up (lower and louder the
+      // bigger the man: `v` is his size), the air of a fist that met nothing, a sole dragged on
+      // the ground as a man is knocked back a step
+      case 'effort': this.burst(0.13, 900 - 260 * Math.min(1, v), 0.2 * v, 'bandpass', 1.1); this.tone(190 - 70 * Math.min(1, v), 120, 0.1, 0.05 * v, 'triangle'); break
+      case 'swish': this.burst(0.11, 1700, 0.16 * v, 'bandpass', 0.9); this.burst(0.07, 3200, 0.07 * v, 'highpass', 1, 0.03); break
+      case 'scuff': this.burst(0.09, 520 + Math.random() * 260, 0.18 * v, 'lowpass', 0.9); this.burst(0.05, 1500, 0.05 * v, 'bandpass', 1, 0.03); break
       case 'scream': this.scream(v); break
       case 'step': this.burst(0.045, 900 + Math.random() * 500, 0.16 * v, 'lowpass', 1.5); break
       // the moves: a push off the ground, boots coming down, a shoulder going over on the flags

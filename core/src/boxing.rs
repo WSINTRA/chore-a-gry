@@ -20,6 +20,8 @@ pub(crate) mod buffer;
 pub(crate) mod contact;
 /// An opponent's head: what he throws, and how he answers what is thrown at him.
 pub(crate) mod mind;
+/// Punches that can be read, and heard: an opponent's heavy wind-up by his style.
+pub(crate) mod tells;
 /// The fight's numbers.
 pub(crate) mod tune;
 
@@ -227,6 +229,8 @@ pub struct Fighter {
     pub(crate) mv_done: bool,
     /// How much slower this punch is than the book (tired, or a slow man).
     pub(crate) mv_slow: f32,
+    /// And how much slower again its wind-up is (`tells.rs`; 1 for the book's).
+    pub(crate) mv_wind: f32,
     /// Asked for while the last was still on its way back (with the rule `buffer` off).
     pub(crate) queue: Option<Move>,
     /// The player's last press, kept until he can act on it (`buffer.rs`; the rule `buffer`).
@@ -335,6 +339,7 @@ impl Fighter {
             mv_t: 0.0,
             mv_done: false,
             mv_slow: 1.0,
+            mv_wind: 1.0,
             queue: None,
             buf: buffer::Buffer::default(),
             block: false,
@@ -419,6 +424,7 @@ impl Fighter {
         self.mv_t = 0.0;
         self.mv_done = false;
         self.mv_slow = st.pace * if self.tired() { 1.4 } else { 1.0 };
+        self.mv_wind = tells::wind_up(self.style, mv);
         self.landed = 0;
         self.block = false;
         self.up = true;
@@ -549,7 +555,14 @@ impl Fighter {
         let mut land = None;
         if let Some(mv) = self.mv {
             let sp = mv.spec();
-            self.mv_t += dt / self.mv_slow;
+            let wound = sp.hit * WIND_UP;
+            if self.mv_wind != 1.0 && self.mv_t < wound {
+                // a wind-up slower than the book's (`tells.rs`): the hand goes out as quick
+                let left = (wound - self.mv_t) * self.mv_slow * self.mv_wind;
+                self.mv_t = if dt <= left { self.mv_t + dt / (self.mv_slow * self.mv_wind) } else { wound + (dt - left) / self.mv_slow };
+            } else {
+                self.mv_t += dt / self.mv_slow;
+            }
             if !self.mv_done && self.mv_t >= sp.hit {
                 self.mv_done = true;
                 land = Some(mv);
@@ -1165,20 +1178,46 @@ mod tests {
         assert!(f.stamina > 0.9, "eight seconds with his hands down: {}", f.stamina);
     }
 
-    /// The heavy punches can be read: from the first of the wind-up to the moment it lands is
-    /// about a quarter to a third of a second for every man who throws them (the book's `hit`
-    /// by his `pace`), the jab is quicker than any of them, and through the wind-up the hand
-    /// that will land is drawn back, not yet on its way.
+    /// The heavy punches can be read: from the first of the wind-up to the moment it lands is,
+    /// with the rule `tells` (`boxing/tells.rs`), 20 frames for a boxer, 22 for a brawler and
+    /// 26 for the big lad (the player's as the book); with it off about a quarter to a third of
+    /// a second for every man who throws them (the book's `hit` by his `pace`). The jab is
+    /// quicker than any of them, and through the wind-up the hand that will land is drawn
+    /// back, not yet on its way.
     #[test]
     fn a_heavy_punch_shows_its_wind_up_before_it_lands() {
-        for style in [Style::Boxer, Style::Ladjo, Style::Brawler, Style::BigLad] {
-            let pace = style.spec().pace;
-            for mv in [Move::Cross, Move::Hook, Move::Body] {
-                let secs = mv.spec().hit * pace;
-                assert!((0.245..=0.39).contains(&secs), "{} {}: {secs:.3} s from wind-up to landing", style.spec().name, mv.spec().name);
-                assert!(Move::Jab.spec().hit * pace < secs * 0.7);
+        use crate::compare::{self, Rule};
+        let frames = |style: Style, mv: Move| -> u32 {
+            let mut f = Fighter::hostile(style);
+            assert!(f.throw(mv));
+            (1..120).find(|_| f.tick(1.0 / 60.0).is_some()).unwrap()
+        };
+        for rule in [false, true] {
+            compare::set(Rule::Tells, rule);
+            for style in [Style::Boxer, Style::Ladjo, Style::Brawler, Style::BigLad] {
+                let pace = style.spec().pace;
+                for mv in [Move::Cross, Move::Hook, Move::Body] {
+                    let secs = mv.spec().hit * pace;
+                    let n = frames(style, mv);
+                    let want = match (rule, style) {
+                        (true, Style::Boxer) => Some(20),
+                        (true, Style::Brawler) => Some(22),
+                        (true, Style::BigLad) => Some(26),
+                        _ => None,
+                    };
+                    match want {
+                        Some(w) => assert_eq!(n, w, "{} {}", style.spec().name, mv.spec().name),
+                        None => {
+                            assert!((0.245..=0.39).contains(&secs), "{} {}: {secs:.3} s from wind-up to landing", style.spec().name, mv.spec().name);
+                            // (a frame either way: the clock is summed a step at a time)
+                            assert!((n as f32 - secs * 60.0).abs() < 1.01, "{} {}: as the book, {n} frames", style.spec().name, mv.spec().name);
+                        }
+                    }
+                    assert!(frames(style, Move::Jab) as f32 <= n as f32 * 0.7);
+                }
             }
         }
+        compare::set(Rule::Tells, true);
         let mut f = Fighter::hostile(Style::Boxer);
         f.stance = 1.0;
         let rest = pose(&f, 0.0).unwrap();

@@ -306,7 +306,24 @@ the knot):
   movements are kept as `reference.json` has them); the remedy, when that baseline is next
   retaken, is `SPAR` (with `box clear`) in place of `GREEN` for `npc-knockdown`.
 
-- [ ] **F6 Punches that can be read, and heard. (taste)** Opponents' heavy punches land 0.25 to
+- [x] **F6 Punches that can be read, and heard. (taste)** Done 2026-12-04. `boxing/tells.rs`:
+  `wind_slower` (how much longer an opponent's heavy wind-up is drawn so the punch lands at his
+  style's frames: `Tune::tells`, boxer 20, brawler 22, big lad 26; the hand's way out as quick,
+  within a frame of the book), `slipped_open` (0.6 s), and the three sounds `effort` (at a heavy
+  wind-up's start, louder by the man's size), `swish` (a miss or a slip), `scuff` (each step of
+  a knock-back's feet; the squared-up stance has no stepped feet before F11). `Fighter::mv_wind`
+  holds the factor for the move in hand; `tick` spends it in the wind-up only. The coward, the
+  bystander and Ladjo keep the book's times (no time is given for them). Rule `tells`
+  (`?tells=0`). Numbers (Studio, all rules on, against the build before): animq combat overall
+  89 → 89; be-hit 84 → 87, npc-knockdown 98 → 93 (with the leftover be-hit boxer's punches
+  later he no longer floors the player before the movement: `com_out_cm` 5.56 → 0.23, and the
+  snaps of a man on his feet come back, 8 against `fight.json`'s 4), spar-taken 87 → 85 (the
+  blows taken land later: `penetration_cm` 1.08 → 1.4); do no harm all pass. With
+  `buffer=0&aim=0&react=0&tells=0` every movement is `fight.json`'s exactly. Scenarios: `boxing`
+  15/15, `fair-fight` 11/11 (won at clock 30.27 against 30.4), `fight-feel` 17/17,
+  `viaduct-fight` 14/14, `smoke` 8/8. The unit tests: 20/22/26 frames on, the old band off;
+  `box_foe_wind` above 0 at least 14 frames before a heavy one lands. Before: opponents' heavy
+  punches land 0.25 to
   0.38 s (15 to 23 frames) after they start; fighting-game players call 15 frames "virtually
   unreactable" and 19 near the limit (report 4.1), so only the big lad's can be answered by
   sight. (a) `Tune` gains, by style, how long an opponent's heavy punch takes to land: boxer

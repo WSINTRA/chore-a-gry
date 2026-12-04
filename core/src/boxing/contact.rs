@@ -44,7 +44,7 @@ pub(crate) fn resolve(att: &mut Fighter, vic: &mut Fighter, mv: Move, extra: f32
     if vic.slipping() {
         let evades = matches!((mv, vic.slip), (Move::Jab, _) | (Move::Cross, 1 | 2) | (Move::Hook, 3));
         if evades {
-            att.whiff = r.slipped_open;
+            att.whiff = super::tells::slipped_open();
             att.landed = 0;
             return Outcome::Slipped;
         }
@@ -165,7 +165,13 @@ pub(crate) fn land(att: &mut Fighter, vic: &mut Fighter, mv: Move, edge: f32, si
     let outcome = resolve(att, vic, mv, edge);
     let mut l = Landed { outcome, knock: 0.0, sounds: vec![], say: "", clean: None };
     match outcome {
-        Outcome::Slipped => l.say = if his { "slipped" } else { "you-slipped" },
+        Outcome::Slipped => {
+            // (the fist through where his head was: `tells.rs`)
+            if let Some(v) = super::tells::swish() {
+                l.sounds.push(("swish", v));
+            }
+            l.say = if his { "slipped" } else { "you-slipped" };
+        }
         Outcome::Blocked { broke } => {
             // (duller: knuckles on forearms, no crack, nothing held, the camera left alone)
             l.sounds.push(("block", if broke { b.block_vol.1 } else { b.block_vol.0 }));
