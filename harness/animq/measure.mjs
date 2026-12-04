@@ -478,7 +478,9 @@ export function shape(s, dt) {
   const startV = moved !== null && moved > 0 ? v[moved - 1] : v[0]
   const endV = t90 !== null && settle !== null && settle > 0 && settle - 1 < v.length ? Math.abs(v[Math.max(0, settle - 1)]) : null
   const kind = t90 === null ? 'unfinished' : anticipation > 0.03 && overshoot > 0.02 ? 'anticipation and follow-through' : anticipation > 0.03 ? 'anticipation' : overshoot > 0.02 ? 'overshoot and settle' : null
-  const peakFrac = hi > lo ? (peakAt - lo) / (hi - lo) : null
+  // (a move that goes from a tenth of the way to nine tenths in one frame, as a strike whose
+  // end pose is next to where it started does, peaked at once: front-loaded, not 'none')
+  const peakFrac = hi > lo ? (peakAt - lo) / (hi - lo) : t90 !== null && peak > 0 ? 0 : null
   const curve = peak <= 0 || peakFrac === null ? 'none' : (startV ?? 0) / peak > 0.8 && hi - lo > 3 ? 'plain lerp' : peakFrac < 0.2 ? 'front-loaded (spring or exponential)' : peakFrac > 0.8 ? 'back-loaded' : 'eased'
   const t = (i) => (i === null ? null : round(i * dt, 3))
   return {

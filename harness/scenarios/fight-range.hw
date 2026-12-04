@@ -1,0 +1,63 @@
+# Each punch's distance (task F9 of harness/tasks/fight.md, the rule glance; with F8's lunge): a jab and a hook each thrown at a man held at the far edge of its reach (the step in behind it the longest, 0.45 m, and still short: a glancing blow), at its best distance (clean) and toe to toe (the jab smothered, too close to straighten: glancing; the hook at its best there: clean). The man is held where he is put (box foe near <s> <d>) and fresh for each
+time 13
+place the green
+wait 2.5
+hud on
+box spar brawler 1
+until box_lock == true 6
+wait 1.0
+# (his guard and his slips are his dice's while he is held, with the rule react: the punches
+# here are to be measured, not answered, so he reads nothing)
+rule react 0
+# the jab: its best distance 1.05 m, counted to 1.15; from 1.595 the step of 0.45 leaves it 1.145 off
+box foe daze 0
+box wind 1
+box foe near 3 1.595
+wait 0.3
+hold fire 0.1
+wait 0.6
+shot jab-far
+expect box_last == jab:glancing
+box foe daze 0
+box wind 1
+box foe near 3 1.05
+wait 0.3
+hold fire 0.1
+wait 0.6
+shot jab-best
+expect box_last ~ jab:c
+box foe daze 0
+box wind 1
+box foe near 3 0.62
+wait 0.3
+hold fire 0.1
+wait 0.6
+shot jab-toe-to-toe
+expect box_last == jab:glancing
+# the hook: its best distance 0.75 m, counted to 0.85; from 1.295 the step leaves it 0.845 off
+box foe daze 0
+box wind 1
+box foe near 3 1.295
+wait 0.3
+hold shift+fire 0.1
+wait 0.8
+shot hook-far
+expect box_last == hook:glancing
+box foe daze 0
+box wind 1
+box foe near 3 0.75
+wait 0.3
+hold shift+fire 0.1
+wait 0.8
+shot hook-best
+expect box_last ~ hook:c
+box foe daze 0
+box wind 1
+box foe near 3 0.62
+wait 0.3
+hold shift+fire 0.1
+wait 0.8
+shot hook-toe-to-toe
+expect box_last ~ hook:c
+expect box_glanced >= 3
+rule react 1

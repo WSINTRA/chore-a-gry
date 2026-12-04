@@ -1439,6 +1439,10 @@ fn pose_limbs(scene: &mut Scene, g: &HumanGfx, p: &Gait, m: &Motion, torso: &Tor
     (wrist_q, goal)
 }
 
+/// The furthest a fighter's head turns off his chest, radians (75°: a neck goes about 80;
+/// the rule `neck`).
+const NECK_TURN: f32 = 1.31;
+
 /// The head: turns and tips to where he is looking, within what a neck allows; a look far over
 /// the shoulder is given up rather than held at the limit. At rest it drifts a little, and it
 /// settles onto the sights when he aims. Returns where the eyes want to be, relative to the head,
@@ -1503,7 +1507,16 @@ fn pose_head(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, h: H, m: &Motion, to
     // (AN3: ahead of the hips into a turn by `lead` in all: the shoulders have turned their
     // share, of which the head keeps a fifth as it keeps a fifth of any twist)
     let ahead = m.lead * (1.0 - 0.2 * LEAD_SHOULDERS);
-    let q = rot_y(g.look.0 + snap.0 - twist * 0.8 + ahead) * rot_x(-g.look.1 - snap.1 - lean * 0.8 + nod) * rot_z(-0.10 * aim + act.head.2 + snap.2) * rot_y(-0.10 * aim);
+    let mut yaw = g.look.0 + snap.0 - twist * 0.8 + ahead;
+    if p.boxing.is_some() && crate::compare::on(crate::compare::Rule::Neck) {
+        // (BOXING HOOK, AN18: a look and a blow's snap together turn the head no further off
+        // the chest than a neck goes; the chest's own turn from the blow counts against it:
+        // `r0`, how far the head's reference is already turned off the chest)
+        let f = torso.chest_f.1.inverse() * torso.head_ref * v3(0.0, 0.0, 1.0);
+        let r0 = f.x.atan2(f.z);
+        yaw = wrap_angle_euclid(r0 + yaw).clamp(-NECK_TURN, NECK_TURN) - r0;
+    }
+    let q = rot_y(yaw) * rot_x(-g.look.1 - snap.1 - lean * 0.8 + nod) * rot_z(-0.10 * aim + act.head.2 + snap.2) * rot_y(-0.10 * aim);
     // (that is the turn on a trunk of one piece; the head hangs from whatever the chest is)
     scene.node(h).set_rotation(torso.chest_f.1.inverse() * torso.head_ref * q);
     gaze

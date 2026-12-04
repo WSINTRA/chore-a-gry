@@ -55,7 +55,7 @@ pub(crate) fn pause(outcome: Outcome, mv: Move, preset: Pause) -> f32 {
                 Pause::B => set((4.0, 6.0, 8.0)),
             }
         }
-        Outcome::Slipped | Outcome::Shoved => 0.0,
+        Outcome::Slipped | Outcome::Shoved | Outcome::Glanced { .. } => 0.0,
     }
 }
 

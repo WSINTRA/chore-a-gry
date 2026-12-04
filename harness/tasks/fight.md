@@ -388,7 +388,45 @@ the knot):
   of a fight. The author chooses the numbers by playing: bring 3 / 5 / 7 and 4 / 6 / 8 as
   `Tune` presets he can switch (`box tune pause a|b`). Size 3. After F2.
 
-- [ ] **F8 A step that closes the distance.** A punch counts out to `reach + 0.05` m between the
+- [x] **F8 A step that closes the distance.** Done 2026-12-04, short of two bands (below).
+  `boxing/footwork.rs`: `lunge(d, mv, held_back)` (the step wanted, `d` less the punch's best
+  distance, 0 .. 0.45 m; none behind a guard, half tired; none for a shove), `reach(mv)` (where
+  a punch now counts: best + 0.10 m) and `Lunge` on `Fighter` (begun when the punch is thrown,
+  spent as a knock along his heading, eased, over the punch's whole way to its moment; it
+  follows a man who walks off, up to the most, and stops if the punch is stopped). The player's
+  goes through `Sim::shove` from `Fists::hands` (`lunge_his`), an opponent's into his knock in
+  `fighter_update`; the old 1.3 m/s push runs only with the rule off. `fight.rs` counts a punch,
+  aims it (`aim_of_him`, `aim_of_man`) and tests a man's punch on the player by `reach_of`.
+  Rule `lunge` (`?lunge=0`). Not as the task has it: the cross's best distance is 1.02, not
+  1.10 (at 1.10 the fist was drawn 4.5 cm short of his head: `render::animq`'s test); the slack
+  is 0.10, not 0.15 (at 0.15 a cross counted from 1.17 m was 13.6 cm short; at 0.08 the
+  harness's fighter lost `a_fair_fight_is_counted_and_pays_a_purse`); the step runs the whole
+  way to the punch's moment, not only the wind-up, so a man who moves is followed; and his feet
+  glide as under the old push: stepping them by `shuffle` put a planted foot through the ground
+  on the green's slope (`spar-follow` penetration 0.65 to 5.7 cm) and lowered the drawn hips by
+  up to 9 cm that `aim.rs` does not know of (the fist then 4.5 cm off his head), so planted feet
+  wait for F11. Numbers (Studio, all rules on but `glance`, against `ed5784cd`): `spar-range`
+  `fist_gap_cm` near / mid / far, jab 0 / 1.3 / 23.8 → 1.2 / 1.1 / 0.6, cross 2.0 / 4.7 / 31 →
+  0.9 / 3.7 / misses, hook -0.2 / 6.2 (on his guard) / 2.3 → 0.2 / 7.9 (on his guard) / misses,
+  body 0.2 / 0.3 / 6.9 → 0.3 / -0.1 / 0; every clean punch within 6 cm. The movement's far cross
+  and far hook are set at the old reach + push (1.60 and 1.38 m off): 0.45 m of step leaves them
+  past where a punch now counts, so they miss (`counted` 1 → 0, missed band). `be-hit`: the
+  boxer's crosses, 22 to 31 cm short from 1.32 m before, now arrive (0 to 8 cm) and the player's
+  head is turned by them up to 140° (`head_yaw_max_deg` 100 → 140: AN18's, now that the blows
+  land; held to 75° since by the rule `neck`, AN18: 74.9). `spar-follow` `hand_off_cm` 1.65 → 16.7: the jab after the slip is at nobody (the
+  cross before knocks the man to 1.84 m and nothing creeps the player after him now), and its
+  book line is out of reach of a shoulder still back from the slip (missed band). `guard-punch`
+  `jab:` latency 0.017 s and t90 0.05 s as measured, unscored at first (its curve was called
+  `none`: the pose ends next to where it started with no push after it, so its progress went
+  from a tenth to nine tenths in one frame; `measure.mjs` `shape` now calls that front-loaded,
+  and it is scored again: latency 100, t90 50). Squared-up slides (`spar-footwork`)
+  23.57 / 65.84 cm a step against 23.56 / 65.85. Combat batch 89 → 88. In the unit test's fair
+  fights (`box auto`) every punch that counted landed 0.77 to 1.09 m off, at or just past its
+  best distance (`fair-fight`'s fist gaps are not measured by animq). A jab from 1.6 m arrives
+  1.15 m off, the very edge (with F9 a glancing blow); from further it misses. `fair-fight`
+  11/11, won at clock 30.72 against 30.67, `boxing` 15/15, `fight-feel` 21/21, `viaduct-fight`
+  14/14, `smoke` 8/8. With every rule off the combat batch is `fight.json`'s exactly.
+  Before: a punch counts out to `reach + 0.05` m between the
   two men's middles, but a jab's fist is drawn 0.98 m ahead of the thrower and the other man's
   face is about 0.1 m ahead of his middle: at the far edge of reach the fist stops 20 to 40 cm
   short (the hook worst). The player gets a fixed push of 1.3 m/s behind every punch whatever
@@ -408,7 +446,37 @@ the knot):
   misses and looks it (shot). Must not change: a punch's time and worth; `fair-fight` under
   `box auto` still `won`, its length within a quarter of the baseline. Size 4. After F4.
 
-- [ ] **F9 Clean, glancing, and each punch's distance.** Every punch that counts is worth the
+- [x] **F9 Clean, glancing, and each punch's distance.** Done 2026-12-04, short of one band
+  (below). `boxing/contact.rs`: `Contact { Clean, Glancing }`, `Quality` (the contact and its
+  worth), `quality(d, off, mv, far)`, `Outcome::Glanced { down, daze }`; `resolve_at` and
+  `land_at` take the quality (`resolve` and `land` are them at full worth, so their callers are
+  as they were). A glancing blow: its daze and body wind by its worth, `take` at 0.4 of a clean
+  one's, no stagger, stumble or stop, the block's knock, no hit pause (`weight::pause` 0) and no
+  shake; it counts in `box_landed` (and can put a man down if it brings his daze to the line)
+  and in the new `box_glanced`; `box_last` `jab:glancing` (on the player `you-glanced`).
+  `fight.rs` `met` asks `quality` with the rule on. Rule `glance` (`?glance=0`). Not as the
+  task has it: on the far side full worth is kept only 0.05 m past the best distance, not 0.12:
+  with F8's slack of 0.10 no punch that counts would ever be short of full worth by distance.
+  New scenario `fight-range` (the man held with `box foe near`; `rule react 0` so he neither
+  slips nor guards): a jab from 1.595 m (the step of 0.45 leaves it at the far edge) glancing,
+  from 1.05 clean, from 0.62 glancing (smothered); a hook from 1.295 glancing, from 0.75 and
+  0.62 clean; 8/8. Unit tests: the factor at the far edge (0.55), between (0.7 .. 1), the best
+  distance (1), toe to toe (0.6 for the jab and the cross, 1 for the hook and the body shot)
+  and wide (0.6); a glancing blow's daze is its worth of a clean one's, it shows less, with no
+  stagger or stumble, and at full worth a blow is the clean one it was. Numbers (Studio, all
+  rules on, against F8): `fair-fight` won at clock 30.78 against 30.72 (and 30.67 before F8),
+  11/11; glancing 0 of 4 landed, short of the band of a tenth to a third (missed). In eight
+  fair fights of the unit test's kind (each style, `box edge` 1 and 2.5) 3 of 121 landed
+  punches glanced: with F8 the step brings nearly every punch to its best distance (the jab
+  1.05 to 1.09 m, the cross 1.00 to 1.05), so a punch
+  glances only when the step falls short (a hook from 0.84, a body shot from 1.04) or the man
+  is on top of him; a player who throws from anywhere will meet more. The band was not chased
+  by narrowing full worth round the best distance: that would take worth from a clean punch at
+  its best distance, which must not change. The combat batch 88 (the same as F8's but for the
+  head's turn in `spar-taken`, 117° → 107°, and `spar-follow` `snaps` 1 → 0, run to run);
+  `boxing` 15/15, `fight-feel` 21/21, `viaduct-fight` 14/14, `smoke` 8/8. With every rule off
+  the combat batch is `fight.json`'s exactly. Blocked and slipped outcomes are untouched code.
+  Before: every punch that counts is worth the
   same wherever it is thrown from. `boxing/contact.rs` gains `fn quality(d, off, mv, tune) ->
   Contact { Clean, Glancing }` and a factor: full worth within 0.12 m of the punch's best
   distance (F8's table), falling to 0.55 at the far edge and, for the straight punches, to 0.6

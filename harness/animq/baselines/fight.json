@@ -23,7 +23,7 @@
   "feet": 81,
   "body": 100,
   "snap": 72,
-  "response": 84,
+  "response": 85,
   "transition": 73,
   "pose": 82,
   "camera": 97,
@@ -1220,12 +1220,12 @@
       "settle_s": 0.933,
       "anticipation_pct": 360.6,
       "overshoot_pct": 935,
-      "peak_at": null,
+      "peak_at": 0,
       "start_kick": 0,
       "end_kick": 0.01,
       "rise_s": 0,
       "tail_s": 0.733,
-      "curve": "none",
+      "curve": "front-loaded (spring or exponential)",
       "extra": "anticipation and follow-through",
       "arc_pct": 2973.9,
       "start_acc_dps2": 3744,
@@ -1670,6 +1670,40 @@
     },
     {
      "cat": "response",
+     "id": "cross: latency_s",
+     "value": 0.017,
+     "score": 100,
+     "good": [
+      null,
+      0.067
+     ],
+     "bad": [
+      null,
+      0.2
+     ],
+     "from": "games",
+     "src": "response-budget",
+     "why": "first visible change within 4 frames; 200 ms reads as lag"
+    },
+    {
+     "cat": "response",
+     "id": "cross: t90_s",
+     "value": 0.2,
+     "score": 100,
+     "good": [
+      0.08,
+      0.3
+     ],
+     "bad": [
+      0.02,
+      0.6
+     ],
+     "from": "human",
+     "src": "punch",
+     "why": null
+    },
+    {
+     "cat": "response",
      "id": "stand down: latency_s",
      "value": 0.267,
      "score": 0,
@@ -2077,7 +2111,7 @@
     "feet": 100,
     "body": 100,
     "snap": 80,
-    "response": 88,
+    "response": 90,
     "transition": 45,
     "pose": 81,
     "camera": 100,

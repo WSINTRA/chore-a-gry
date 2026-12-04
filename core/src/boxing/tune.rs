@@ -39,6 +39,71 @@ pub(crate) struct Tune {
     pub(crate) tells: Tells,
     /// What wears the top of a man's wind (`wear.rs`; the rule `wear`).
     pub(crate) wear: Wear,
+    /// The step in behind a punch, and how far off it counts (`footwork.rs`; the rule `lunge`).
+    pub(crate) lunge: Lunge,
+    /// What a punch is worth by where it meets the man (`contact::quality`; the rule `glance`).
+    pub(crate) glance: Glance,
+}
+
+/// What a punch that counts is worth by where it meets the man (`contact::quality`; the rule
+/// `glance`): factors of a clean blow's worth.
+pub(crate) struct Glance {
+    /// Full worth within this of the punch's best distance (`Lunge`) on the near side, metres,
+    /// and within this on the far side (the task's 0.12 both ways: with `Lunge::slack` of 0.10
+    /// nothing that counts would be short of full worth by distance).
+    pub(crate) full: f32,
+    pub(crate) full_far: f32,
+    /// Worth at the far edge of where it counts.
+    pub(crate) far: f32,
+    /// A jab or a cross smothered, too close to straighten: worth at this distance (middle to
+    /// middle, metres) and closer.
+    pub(crate) smother: f32,
+    pub(crate) smothered: f32,
+    /// A man more than `off` radians off the thrower's front takes no more than `wide`.
+    pub(crate) off: f32,
+    pub(crate) wide: f32,
+    /// Under this worth a blow is a glancing one.
+    pub(crate) glancing: f32,
+    /// A glancing blow shows this much of a clean one's reaction.
+    pub(crate) shows: f32,
+}
+
+/// The step in behind a punch (`footwork.rs`; the rule `lunge`).
+pub(crate) struct Lunge {
+    /// Each punch's best distance, middle to middle, metres: where the fist meets him with the
+    /// arm not locked (the aimed pose's, `aim.rs`; the cross's 1.10 of the task left the fist
+    /// 4.5 cm short of his head, `render::animq`'s test, so 1.02).
+    pub(crate) jab: f32,
+    pub(crate) cross: f32,
+    pub(crate) hook: f32,
+    pub(crate) body: f32,
+    /// The longest step, metres; as much of it tired; and how much further off than the
+    /// longest step leaves a punch counting a man may be and still be stepped at (it misses).
+    pub(crate) most: f32,
+    pub(crate) tired: f32,
+    pub(crate) past: f32,
+    /// The step is taken over this much of the punch's way to its moment (the whole way, so a
+    /// man who walks off is followed until it lands).
+    pub(crate) over: f32,
+    /// A punch counts this far past its best distance, metres (the rule off: `Reach::slack`
+    /// past the book's reach). The task had 0.15: a cross counted 1.17 m off was drawn 13.6 cm
+    /// short of his head (`spar-range`), past the 6 the task allows; at 0.08 the harness's
+    /// fighter lost a fair fight it had won (`a_fair_fight_is_counted_and_pays_a_purse`).
+    pub(crate) slack: f32,
+}
+
+impl Lunge {
+    /// The best distance of a punch (none for a shove).
+    pub(crate) fn best(&self, mv: super::Move) -> Option<f32> {
+        use super::Move::*;
+        match mv {
+            Jab => Some(self.jab),
+            Cross => Some(self.cross),
+            Hook => Some(self.hook),
+            Body => Some(self.body),
+            Shove => None,
+        }
+    }
 }
 
 /// What wears the top of a man's wind, and a rocked man's punches (`wear.rs`; the rule `wear`).
@@ -315,5 +380,7 @@ pub(crate) static TUNE: Tune = Tune {
         round: 0.6,
     },
     wear: Wear { body: 0.03, missed: 0.25, blocked: 0.125, down: 0.08, least: 0.45, rocked: 0.3 },
+    lunge: Lunge { jab: 1.05, cross: 1.02, hook: 0.75, body: 0.95, most: 0.45, tired: 0.5, past: 0.4, over: 1.0, slack: 0.10 },
+    glance: Glance { full: 0.12, full_far: 0.05, far: 0.55, smother: 0.7, smothered: 0.6, off: 0.6, wide: 0.6, glancing: 0.7, shows: 0.4 },
     tells: Tells { boxer: 20.0, brawler: 22.0, big_lad: 26.0, slipped_open: 0.6, effort_vol: 0.55, swish_vol: 0.5, scuff_vol: 0.35 },
 };
