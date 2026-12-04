@@ -562,6 +562,7 @@ shipped! {
     "prop_skip",
     "prop_stall",
     "prop_tether",
+    "prop_townhall",
     "prop_trolley",
     "prop_washer",
     "prop_wheelie",
@@ -707,8 +708,12 @@ pub enum PropModel {
     /// `body` (the undercarriage), `house` and `glass` (the cab's panes), `boom`, `dipper`,
     /// `bucket`, each hung on the one before by its pivot; placed and posed by `town/plant.rs`.
     Excavator,
+    /// Skelby Town Hall, the whole building (assets/town_hall.py): its parts are its levels of
+    /// detail, `body` (the masses), `mid` (to 200 m) and `fine` (to 85 m); placed by
+    /// `town/places/townhall.rs`.
+    TownHall,
 }
-const PROP_KINDS: usize = PropModel::Excavator as usize + 1;
+const PROP_KINDS: usize = PropModel::TownHall as usize + 1;
 /// The props' files, in the order of `PropModel`.
 const PROP_FILES: [&str; PROP_KINDS] = [
     "prop_fridge",
@@ -741,6 +746,7 @@ const PROP_FILES: [&str; PROP_KINDS] = [
     "prop_prisongate",
     "prop_tether",
     "prop_excavator",
+    "prop_townhall",
 ];
 const M_PROP: [usize; PROP_KINDS] = model_ids(PROP_FILES);
 const PROP_TEX: [usize; PROP_KINDS] = crate::tex::ids(PROP_FILES);
@@ -1234,7 +1240,8 @@ pub struct Parts {
     pub trees: [Geo; 3],
     /// small planting drawn by distance like the trees (the allotments' beans and crops, on the
     /// atlases they name): three levels of detail, nearest first, over the trees' ranges; a
-    /// client without levels of detail draws the middle one
+    /// client without levels of detail draws the middle one. The town hall's smaller parts are
+    /// drawn the same way (`places/townhall.rs`: its ornament to 200 m, its railings to 85 m)
     pub veg: [Vec<(usize, Geo)>; 3],
     /// open water (`gfx::Mat::Water`), by kind
     pub water: Vec<(crate::gfx::WaterKind, Geo)>,

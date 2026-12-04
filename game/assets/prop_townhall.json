@@ -1,0 +1,61 @@
+{
+ "parts": [
+  "body",
+  "mid",
+  "fine"
+ ],
+ "pivots": {
+  "body": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "mid": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "fine": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "modules": [
+  "arch",
+  "bay_back",
+  "bay_court",
+  "bay_hall",
+  "bay_office",
+  "bay_pav",
+  "board",
+  "box_office",
+  "buttress",
+  "corner_pav",
+  "door_main",
+  "dormer_hall",
+  "dormer_off",
+  "dormer_pav",
+  "figure_a",
+  "figure_b",
+  "figure_c",
+  "figure_d",
+  "fleche",
+  "gable",
+  "hall_end",
+  "misc",
+  "niche",
+  "porch",
+  "railing",
+  "roof_corner",
+  "roof_hall",
+  "roof_office",
+  "roof_pav",
+  "stack",
+  "tower_door",
+  "tower_hi",
+  "tower_lo",
+  "tower_top",
+  "vent"
+ ]
+}
