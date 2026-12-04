@@ -189,6 +189,10 @@ rise 2.6 8 : 30,293
 rise 1.8 5 : 46,302 53,296
 area newbuild "Whinney Ings" : -81,183 -40,175 0,179 40,175 70,169 66,240 61,300 58,316 -48,325 -84,335
   -141,310 -143.5,309 -137.7,295 -129.6,280 -120.5,265 -111,249.6 -101.7,234 -93.1,218 -85.9,200.6
+# the corner of Church Street and the High Street beside the town hall's west pavilion, laid to
+# grass so that no shop stands in front of the hall (docs/townhall/): from the back of the two
+# pavements to the hall's site
+area green "" : -388,-569.3 -378.3,-569.3 -371.6,-629.8 -386.2,-630.2 -386.7,-605
 
 # ---------------------------------------------------------------- districts
 district centre "Skelby Town Centre" angle=4 : -655,-560 -400,-562 -395,-640 -412,-722 -470,-762 -560,-772 -650,-742 -662,-650
