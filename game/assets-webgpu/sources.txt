@@ -20,6 +20,9 @@ car_dumper_r.png game/assets/car_dumper_r.png=38159a8b644644a3
 car_hatch.hwm.z game/assets/car_hatch.hwm=7373a279070193d2
 car_hatch_n.png game/assets/car_hatch_n.png=a123f6d445aa3ec6
 car_hatch_r.png game/assets/car_hatch_r.png=5a555d1c78191414
+car_horsebox.hwm.z game/assets/car_horsebox.hwm=dad6ee5e3c9bcc7e
+car_horsebox_n.png game/assets/car_horsebox_n.png=cd552f651ba108f1
+car_horsebox_r.png game/assets/car_horsebox_r.png=1ec582f6deebd41a
 car_jeep.hwm.z game/assets/car_jeep.hwm=2aaba160b5dd0f3f
 car_jeep_n.png game/assets/car_jeep_n.png=f177c40631b89ad8
 car_jeep_r.png game/assets/car_jeep_r.png=bbae8e94668203b4
@@ -110,6 +113,12 @@ ktx2/car_hatch_n.astc.ktx2 game/assets-webgpu/car_hatch_n.png=0ef5f27024ddd83c
 ktx2/car_hatch_n.bc.ktx2 game/assets-webgpu/car_hatch_n.png=0ef5f27024ddd83c
 ktx2/car_hatch_r.astc.ktx2 game/assets-webgpu/car_hatch_r.png=d66065f07ed15db9 game/assets-webgpu/car_hatch_n.png=0ef5f27024ddd83c
 ktx2/car_hatch_r.bc.ktx2 game/assets-webgpu/car_hatch_r.png=d66065f07ed15db9 game/assets-webgpu/car_hatch_n.png=0ef5f27024ddd83c
+ktx2/car_horsebox.astc.ktx2 game/assets/car_horsebox.png=39329bc40e85f23a
+ktx2/car_horsebox.bc.ktx2 game/assets/car_horsebox.png=39329bc40e85f23a
+ktx2/car_horsebox_n.astc.ktx2 game/assets-webgpu/car_horsebox_n.png=ed053e9400569f15
+ktx2/car_horsebox_n.bc.ktx2 game/assets-webgpu/car_horsebox_n.png=ed053e9400569f15
+ktx2/car_horsebox_r.astc.ktx2 game/assets-webgpu/car_horsebox_r.png=b04b0680c63af49d game/assets-webgpu/car_horsebox_n.png=ed053e9400569f15
+ktx2/car_horsebox_r.bc.ktx2 game/assets-webgpu/car_horsebox_r.png=b04b0680c63af49d game/assets-webgpu/car_horsebox_n.png=ed053e9400569f15
 ktx2/car_jeep.astc.ktx2 game/assets/car_jeep.png=6e84d8dd9606f53f
 ktx2/car_jeep.bc.ktx2 game/assets/car_jeep.png=6e84d8dd9606f53f
 ktx2/car_jeep_n.astc.ktx2 game/assets-webgpu/car_jeep_n.png=1308f6125c93a188

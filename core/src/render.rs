@@ -365,6 +365,13 @@ pub struct Render {
     /// Harness: the deepest any hoof of a horse in the shafts near the camera has been under the
     /// ground since the start, metres (snapshot `hoof_sink`).
     pub(crate) hoof_sink: f32,
+    /// Harness: hooves planted on a horsebox's ramp let down (`sim::horsebox::ramp_y`) since the
+    /// start: the frames a horse had one there, the deepest one has been into its walking face,
+    /// and the most one has stood off it, metres (snapshot `ramp_frames`, `ramp_sink`,
+    /// `ramp_float`); and where each horse and its hooves were the frame before (a planted hoof
+    /// has not moved while the horse has: a frame the simulation did not step holds them all).
+    pub(crate) ramp_hooves: (u32, f32, f32),
+    ramp_was: HashMap<u32, ([V3; 4], f32, f32)>,
     /// Harness: the snap measure (`render/blend.rs`) of the player and of the people near the
     /// camera since it was last reset (snapshot `snap_*`, command `snap`).
     pub(crate) snap: blend::SnapStats,
@@ -593,6 +600,8 @@ impl Render {
             show: None,
             story_unarmed: false,
             hoof_sink: 0.0,
+            ramp_hooves: (0, 0.0, 0.0),
+            ramp_was: HashMap::new(),
             snap: Default::default(),
             snap_npc: Default::default(),
             drift: Default::default(),

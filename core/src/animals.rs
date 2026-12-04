@@ -28,9 +28,20 @@ pub struct Horse {
     pub(crate) alert: bool,
     /// Not there at the moment (the player's cob while it has been chored).
     pub(crate) away: bool,
-    /// STORY HOOK: being led off its tether to here at a walk (`lead` in a scene: into a
-    /// horsebox), where it is shut in: away from then on (`Animals::lead_horse`).
+    /// STORY HOOK: being led off its tether to here at a walk (`lead` in a scene), where it is
+    /// shut in: away from then on (`Animals::lead_horse`); into a horsebox, it stands in its
+    /// stall (`boxed`).
     pub(crate) led: Option<(f32, f32)>,
+    /// The way it is led, a point at a time, each with the pace to walk to it at, m/s: up a
+    /// horsebox's ramp, or down it (`sim::horsebox::load_way`, `unload_way`); else straight there.
+    way: Vec<(f32, f32, f32)>,
+    /// The horsebox it is being led into, and the stall (`sim::horsebox::STALLS`).
+    into: Option<(u32, usize)>,
+    /// STORY HOOK: in a horsebox's stall, going where it goes (until it is led out, or the box
+    /// is gone: then it is away).
+    pub(crate) boxed: Option<(u32, usize)>,
+    /// Led down out of a horsebox: it stands where it is led to (until nobody sees it).
+    out: bool,
     /// STORY HOOK: hay put down by it (`act setdown`): it goes to it as far as its tether lets
     /// it, and eats, head down, until the bale is gone.
     pub(crate) feed: Option<(f32, f32)>,
@@ -40,6 +51,13 @@ pub struct Horse {
     tz: f32,
     going: bool,
     hurry: bool,
+}
+
+impl Horse {
+    /// Led, or in a horsebox: kept whatever its tile does (`update_animals`).
+    fn with_box(&self) -> bool {
+        self.led.is_some() || self.boxed.is_some()
+    }
 }
 
 /// A sheep in a little flock. She grazes where she stands, now and then walks a few steps on to
@@ -359,7 +377,7 @@ pub(crate) fn cue(s: &mut Sim, c: HorseCue) -> Reply {
             (a.cob_away, a.mare_away) = (cob, mare);
         }
         HorseCue::Settle => with(s, |a, s| a.settle_cob(s)),
-        HorseCue::Lead { horse, to } => return Reply::Yes(mine(s).lead_horse(horse, to.0, to.1)),
+        HorseCue::Lead { horse, to } => return Reply::Yes(with(s, |a, s| a.lead_horse(s, horse, to.0, to.1))),
         HorseCue::Feed(x, z) => mine(s).feed_horses(x, z),
     }
     Reply::Done
@@ -436,14 +454,14 @@ impl Animals {
         let id = sim.id();
         let spot = crate::world::HorseSpot { x, z, yaw, coat, marks, scale: 1.0, roam: 0.0, home: false, mare: false };
         let cell = crate::grid::cell_of(x, z);
-        self.horses.push(Horse { id, cell, spot, x, z, h: yaw, speed: 0.0, stride: 0.0, alert: false, away: false, led: None, feed: None, t: 1e6, tx: x, tz: z, going: false, hurry: false });
+        self.horses.push(Horse { id, cell, spot, x, z, h: yaw, speed: 0.0, stride: 0.0, alert: false, away: false, led: None, way: vec![], into: None, boxed: None, out: false, feed: None, t: 1e6, tx: x, tz: z, going: false, hurry: false });
         id
     }
 
     pub(crate) fn animals_absorb(&mut self, sim: &mut Sim, k: (i32, i32)) {
         let Some(c) = sim.world().cells.get(&k) else { return };
         let (horses, courses, sheep) = (c.horses.clone(), c.coursing.clone(), c.sheep.clone());
-        self.horses.retain(|h| h.cell != k);
+        self.horses.retain(|h| h.cell != k || h.with_box());
         self.courses.retain(|c| c.cell != k);
         self.sheep.retain(|s| s.cell != k);
         for (i, spot) in sheep.into_iter().enumerate() {
@@ -454,9 +472,13 @@ impl Animals {
             self.sheep.push(Sheep { id, cell: k, spot, x: spot.x, z: spot.z, h: spot.yaw, speed: 0.0, stride: 0.0, alert: false, t, tx: spot.x, tz: spot.z, going: false, hurry: false, rng: Rng(hash(spot.x as i32, spot.z as i32, 417) | 1) });
         }
         for spot in horses {
+            // (not again while it is led or boxed: `with_box`)
+            if self.horses.iter().any(|h| h.cell == k && h.with_box() && h.spot.x == spot.x && h.spot.z == spot.z) {
+                continue;
+            }
             let id = sim.id();
             let t = 3.0 + (id % 11) as f32;
-            self.horses.push(Horse { id, cell: k, spot, x: spot.x, z: spot.z, h: spot.yaw, speed: 0.0, stride: 0.0, alert: false, away: false, led: None, feed: None, t, tx: spot.x, tz: spot.z, going: false, hurry: false });
+            self.horses.push(Horse { id, cell: k, spot, x: spot.x, z: spot.z, h: spot.yaw, speed: 0.0, stride: 0.0, alert: false, away: false, led: None, way: vec![], into: None, boxed: None, out: false, feed: None, t, tx: spot.x, tz: spot.z, going: false, hurry: false });
         }
         for spot in courses {
             let id = sim.id();
@@ -467,7 +489,7 @@ impl Animals {
     /// STORY HOOK: hay put down at (`x`, `z`) (`act setdown`): the horses near it, tethered or
     /// loose, go to it and eat.
     pub(crate) fn feed_horses(&mut self, x: f32, z: f32) {
-        for h in self.horses.iter_mut().filter(|h| !h.away && h.led.is_none() && (h.x - x).hypot(h.z - z) < 5.0) {
+        for h in self.horses.iter_mut().filter(|h| !h.away && h.led.is_none() && h.boxed.is_none() && (h.x - x).hypot(h.z - z) < 5.0) {
             h.feed = Some((x, z));
             h.going = false;
         }
@@ -475,7 +497,8 @@ impl Animals {
 
     pub(crate) fn update_animals(&mut self, sim: &mut Sim, dt: f32) {
         let cells = &sim.world().cells;
-        self.horses.retain(|h| cells.contains_key(&h.cell));
+        // (one led or boxed is kept, its cell gone or not: it goes with the horsebox)
+        self.horses.retain(|h| cells.contains_key(&h.cell) || h.with_box());
         self.sheep.retain(|s| cells.contains_key(&s.cell));
         self.courses.retain(|c| cells.contains_key(&c.cell));
         self.tether_boxes(sim);
@@ -503,7 +526,7 @@ impl Animals {
         let gone = (chored, self.mare_away);
         // (hay put down for a horse: `feed`)
         let bales: Vec<(f32, f32)> = if self.horses.iter().any(|h| h.feed.is_some()) { sim.props.iter().filter(|p| p.kind == crate::world::PropKind::Bale && p.state == 0).map(|p| (p.x, p.z)).collect() } else { vec![] };
-        let unseen: Vec<bool> = self.horses.iter().map(|h| h.led.is_none() && green_gone(h, gone).is_some_and(|g| h.away != g) && !sim.in_sight(h.x, h.z, 1.5)).collect();
+        let unseen: Vec<bool> = self.horses.iter().map(|h| h.led.is_none() && h.boxed.is_none() && green_gone(h, gone).is_some_and(|g| h.away != g) && !sim.in_sight(h.x, h.z, 1.5)).collect();
         // (the animals' dice out of the simulation for the loop: its vehicles are read by question)
         let mut dice = Rng(sim.rngs.animals.0);
         for (h, unseen) in self.horses.iter_mut().zip(unseen) {
@@ -517,20 +540,62 @@ impl Animals {
             }
             let dp = (h.x - px).hypot(h.z - pz);
             h.alert = dp < 7.0;
-            if let Some((tx, tz)) = h.led {
-                // STORY HOOK: led off at a walk, and shut in when it gets there
+            if let Some((cid, k)) = h.boxed {
+                // STORY HOOK: in its stall, where the box goes; away with it once it is gone
+                match sim.car(cid).filter(|c| !c.wreck) {
+                    Some(c) => {
+                        (h.x, h.z, h.h) = crate::sim::horsebox::stall(c, k);
+                        h.speed = 0.0;
+                        h.away = false;
+                    }
+                    None => {
+                        h.boxed = None;
+                        h.away = true;
+                    }
+                }
+                continue;
+            }
+            if h.led.is_some() {
+                // STORY HOOK: led off at a walk, a point at a time, and shut in when it gets
+                // there (into a horsebox: stood in its stall; out of one: stood there)
+                let Some(&(tx, tz, pace)) = h.way.first() else {
+                    h.led = None;
+                    continue;
+                };
+                // (into a horsebox: it waits behind it while the ramp comes down; if the ramp is
+                // put up, or never let down, it is in, as it was before there was a ramp)
+                if let Some(c) = h.into.and_then(|(cid, _)| sim.car(cid)).filter(|c| h.way.len() <= 3 && !crate::sim::horsebox::ramp_down(c)) {
+                    if c.trim & crate::sim::horsebox::RAMP_DOWN == 0 {
+                        (h.led, h.boxed, h.speed) = (None, h.into.take(), 0.0);
+                        h.way.clear();
+                        continue;
+                    }
+                    h.speed = (h.speed - 3.0 * dt).max(0.0);
+                    h.x += h.h.sin() * h.speed * dt;
+                    h.z += h.h.cos() * h.speed * dt;
+                    h.stride += h.speed * dt / horse_stride(h.speed.max(0.3));
+                    continue;
+                }
+                let last = h.way.len() == 1;
                 let (dx, dz) = (tx - h.x, tz - h.z);
                 let d = dx.hypot(dz);
-                if d < 0.4 {
-                    h.led = None;
-                    h.away = true;
-                    h.speed = 0.0;
+                if d < if last { if h.into.is_some() { 0.12 } else { 0.4 } } else { 0.45 } {
+                    h.way.remove(0);
+                    if h.way.is_empty() {
+                        h.led = None;
+                        h.speed = 0.0;
+                        match h.into.take() {
+                            Some(b) => h.boxed = Some(b),
+                            None => h.away = !h.out,
+                        }
+                    }
                     continue;
                 }
                 let err = wrap_angle(dx.atan2(dz) - h.h);
                 h.h += err.clamp(-1.6 * dt, 1.6 * dt);
-                let top: f32 = if err.abs() > 0.6 { 0.45 } else { 1.25 };
-                h.speed += (top.min(0.3 + d * 1.2) - h.speed).clamp(-3.0 * dt, 1.5 * dt);
+                let top: f32 = if err.abs() > 0.6 { 0.45 } else { pace };
+                let top = if last { top.min(0.3 + d * 1.2) } else { top };
+                h.speed += (top - h.speed).clamp(-3.0 * dt, 1.5 * dt);
                 h.x += h.h.sin() * h.speed * dt;
                 h.z += h.h.cos() * h.speed * dt;
                 h.stride += h.speed * dt / horse_stride(h.speed);
@@ -581,7 +646,7 @@ impl Animals {
                 if !self.horses.iter().any(|h| (h.spot.x - x).abs() < 0.1 && (h.spot.z - z).abs() < 0.1) && !sim.in_sight(x, z, 1.5) {
                     let spot = crate::world::HorseSpot { x, z, yaw: home.yaw + 0.5, coat: 1, marks: crate::coats::Marks::NONE, scale: 0.92, roam: 0.0, home: false, mare: false };
                     let id = sim.id();
-                    self.horses.push(Horse { id, cell, spot, x, z, h: spot.yaw, speed: 0.0, stride: 0.0, alert: false, away: false, led: None, feed: None, t: 5.0, tx: x, tz: z, going: false, hurry: false });
+                    self.horses.push(Horse { id, cell, spot, x, z, h: spot.yaw, speed: 0.0, stride: 0.0, alert: false, away: false, led: None, way: vec![], into: None, boxed: None, out: false, feed: None, t: 5.0, tx: x, tz: z, going: false, hurry: false });
                 }
             }
         }
@@ -752,7 +817,7 @@ impl Animals {
     /// down on him: P68).
     fn tether_boxes(&mut self, sim: &mut Sim) {
         for h in self.horses.iter().filter(|h| h.spot.roam == 0.0) {
-            sim.tether_box(h.cell, h.spot.x, h.spot.z, !h.away && h.led.is_none());
+            sim.tether_box(h.cell, h.spot.x, h.spot.z, !h.away && h.led.is_none() && h.boxed.is_none() && !h.out);
         }
     }
 
@@ -760,7 +825,7 @@ impl Animals {
     /// or a fresh start, when the picture changes anyway (`story::Director`).
     pub(crate) fn settle_cob(&mut self, sim: &mut Sim) {
         let gone = (self.cob_away || crate::jobs::of(sim).gry_chored(), self.mare_away);
-        for h in self.horses.iter_mut().filter(|h| h.led.is_none()) {
+        for h in self.horses.iter_mut().filter(|h| h.led.is_none() && h.boxed.is_none()) {
             if let Some(g) = green_gone(h, gone) {
                 if !g {
                     (h.x, h.z, h.h) = (h.spot.x, h.spot.z, h.spot.yaw);
@@ -773,12 +838,47 @@ impl Animals {
     /// STORY HOOK: the cob or Maureen's mare is led off its tether to (`x`, `z`) at a walk and
     /// shut in there (`lead` in a scene). Whether it stays away after is the story's flag
     /// (`cob.gone`, `mare.gone`). False if that horse is not about.
-    pub(crate) fn lead_horse(&mut self, which: &str, x: f32, z: f32) -> bool {
-        let Some(h) = self.horses.iter_mut().find(|h| if which == "mare" { h.spot.mare } else { h.spot.home }) else { return false };
-        h.away = false;
+    ///
+    /// Led to a horsebox (a point in its box, or by the foot of its ramp: `horsebox::serving`) it
+    /// is lined up behind the ramp, walks up it into a free stall and stands there, going where
+    /// the box goes (`boxed`); led anywhere else from a stall, it walks down the ramp and on to
+    /// the point, and stands there.
+    pub(crate) fn lead_horse(&mut self, sim: &Sim, which: &str, x: f32, z: f32) -> bool {
+        use crate::sim::horsebox;
+        let Some(i) = self.horses.iter().position(|h| if which == "mare" { h.spot.mare } else { h.spot.home }) else { return false };
+        let into = horsebox::serving(sim.cars(), x, z);
+        let from = self.horses[i].boxed.and_then(|(cid, k)| sim.car(cid).map(|c| (c, k)));
+        // (the stalls taken, by others boxed in it or on their way)
+        let taken: Vec<(u32, usize)> = self.horses.iter().enumerate().filter(|(j, _)| *j != i).filter_map(|(_, h)| h.boxed.or(h.into)).collect();
+        let h = &mut self.horses[i];
+        (h.away, h.out, h.into, h.feed) = (false, false, None, None);
         h.led = Some((x, z));
+        match (from, into) {
+            (Some((c, _)), Some(b)) if b.id == c.id => {
+                // (led to the box it is in: it stays in its stall)
+                h.led = None;
+                h.way.clear();
+            }
+            (Some((c, k)), _) => {
+                let (at, way) = horsebox::unload_way(c, k, (x, z));
+                (h.x, h.z, h.h) = at;
+                h.boxed = None;
+                h.out = true;
+                h.way = way;
+            }
+            (None, Some(c)) => {
+                let (right, _) = c.to_local(h.x, h.z);
+                let side = if right < 0.0 { 0 } else { 1 };
+                let k = [side, 1 - side].into_iter().find(|k| !taken.contains(&(c.id, *k))).unwrap_or(side);
+                h.way = horsebox::load_way(c, k, (h.x, h.z));
+                h.into = Some((c.id, k));
+            }
+            (None, None) => h.way = vec![(x, z, 1.25)],
+        }
         true
     }
+
+
 
     /// Snapshot fields for the harness: horses, traps, getting in and out, coursing.
     pub(crate) fn snapshot(&self, sim: &Sim) -> String {

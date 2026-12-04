@@ -49,6 +49,11 @@ pub enum CarKind {
     /// (`Car::color` is not used); its skip tips (`Car::tip`). Last, so nothing before it
     /// renumbers.
     Dumper,
+    /// A rigid horsebox lorry of seven and a half tonnes (assets/horsebox.py, `sim/horsebox.rs`):
+    /// driven as a heavy lorry, never in the traffic or at a kerb (a story scene's, or the
+    /// harness's). Its ramp lets down at the back (`Car::tip`) for horses to walk up into its two
+    /// stalls. Last, so nothing before it renumbers.
+    Horsebox,
 }
 
 /// The trap's axle sits this far behind the middle of the whole turnout (horse and cart).
@@ -143,6 +148,7 @@ impl CarKind {
             CarKind::Pickup => super::pickup::SPEC,
             CarKind::Trailer => super::trailer::SPEC,
             CarKind::Dumper => super::dumper::SPEC,
+            CarKind::Horsebox => super::horsebox::SPEC,
         }
     }
     pub fn is_cop(self) -> bool {
@@ -156,6 +162,7 @@ impl CarKind {
             CarKind::Tractor => tractor::STEER_RATE,
             CarKind::Quad => quad::STEER_RATE,
             CarKind::Dumper => dumper::STEER_RATE,
+            CarKind::Horsebox => horsebox::STEER_RATE,
             _ => 5.0,
         }
     }
@@ -1237,8 +1244,8 @@ impl Sim {
             c.soft = (moto || c.driver == Driver::Player || after_him) && super::moto::soft_ground(c.x, c.z);
             let max = if c.soft && !moto { max * super::moto::soft_car(c.kind) } else { max };
             // (FARM HOOK: the tractor and the quad go their own ways: `sim/tractor.rs`, `sim/quad.rs`)
-            // (and the site's dumper: `sim/dumper.rs`)
-            let farm = matches!(c.kind, CarKind::Tractor | CarKind::Quad | CarKind::Dumper);
+            // (and the site's dumper: `sim/dumper.rs`; and the horsebox: `sim/horsebox.rs`)
+            let farm = matches!(c.kind, CarKind::Tractor | CarKind::Quad | CarKind::Dumper | CarKind::Horsebox);
             if moto {
                 (vf, vl) = super::moto::ride(c, th, vf, vl, on_sand, dt);
             } else if c.kind == CarKind::Tractor {
@@ -1247,6 +1254,8 @@ impl Sim {
                 (vf, vl) = super::quad::ride(c, th, vf, vl, on_sand, dt);
             } else if c.kind == CarKind::Dumper {
                 (vf, vl) = super::dumper::drive(c, th, vf, vl, on_sand, dt);
+            } else if c.kind == CarKind::Horsebox {
+                (vf, vl) = super::horsebox::drive(c, th, vf, vl, on_sand, dt);
             } else if trap {
                 (vf, vl) = trap_paces(c, th, vf, vl, on_sand, kit, dt);
             } else if th > 0.0 {

@@ -24,6 +24,8 @@ pub(crate) mod parking;
 pub mod moto;
 /// PLANT: how the building site's dumper goes, and its skip (`CarKind::Dumper`).
 pub mod dumper;
+/// The horsebox: how it goes, its ramp and its stalls (`CarKind::Horsebox`).
+pub mod horsebox;
 /// FARM: how the farm's pickup goes (`CarKind::Pickup`).
 pub mod pickup;
 /// FARM: how the farm's quad goes (`CarKind::Quad`).

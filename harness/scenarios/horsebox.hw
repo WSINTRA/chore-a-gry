@@ -1,0 +1,164 @@
+# The horsebox (core/src/sim/horsebox.rs, assets/horsebox.py, harness/docs/game.md "Horseboxes"): scene 09 played with its cut scenes run in real time, not sought, so that the horses are seen to walk. The box stood in the yard at Gill Head; driven off; on The Green its ramp let down, the cob led round behind it and up the ramp into the nearside stall (his hooves on the ramp, `ramp_sink` and `ramp_float`), the mare up into the offside one and the ramp put up; both in the box (`boxed`) on the moor road; at the camp the ramp let down again and both led down it.
+hud off
+story reset
+story start 09-the-horsebox
+until story_scene == 09-the-horsebox 10
+expect story_me == sophi
+wait 1.5
+until story_n >= 1 60
+# --- at the farm: the box stood in the yard, and driven off
+orbit 215 16 3.2 1.6
+wait 1.0
+shot 01-farm-parked
+orbit 150 11 2.4 1.6
+wait 0.3
+shot 02-farm-near
+orbit off
+photo -2196 45 -870 -2196 0 -880
+wait 0.3
+shot 02b-farm-above
+photo off
+story mount box
+until in_car == true 4
+expect ramp == 0
+wait 0.6
+key w down
+wait 2.2
+expect car_kmh > 10
+shot 03-driving
+key w up
+story goto
+wait 1.5
+until story_n >= 2 60
+# --- The Green: Maureen, then the cob
+story goto
+until story_control == true 10
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+until story_n >= 3 60
+wait 0.5
+story goto
+until story_n >= 4 60
+# the cob's cut, played in real time: the ramp down, the cob round behind the box and up into it
+until story_mode == cut 10
+wait 4.5
+expect ramp > 0.95
+wait 7
+shot 04-cob-lining-up
+wait 7.5
+shot 05-cob-on-the-ramp
+photo -30 2.5 -52 -37 0.6 -59
+wait 0.3
+shot 05b-cob-on-the-ramp-photo
+photo off
+expect ramp_frames > 20
+expect ramp_sink < 0.05
+# (0.19 now: the cob's off hind, the step before he is up off the ramp onto the floor, is held
+# 19 cm over the ramp by his pose (beasts.rs; footing answers the ramp there) for a frame or two;
+# tighten these to 0.08 once a hind leg reaches down a ramp this steep)
+expect ramp_float < 0.25
+wait 8
+shot 06-cob-in
+expect boxed == 1
+until story_mode != cut 15
+until story_n >= 5 60
+# --- the mare
+wait 0.5
+story goto
+until story_n >= 6 60
+until story_mode == cut 10
+wait 18
+shot 07-mare-on-the-ramp
+wait 7
+shot 08-ramp-coming-up
+wait 4
+expect boxed == 2
+expect ramp < 0.05
+expect ramp_sink < 0.05
+expect ramp_float < 0.25
+until story_mode != cut 15
+until story_n >= 7 60
+# --- Garth Road and the constable, the horses in the box
+story mount box
+until in_car == true 4
+wait 0.6
+story goto
+wait 1.5
+until story_n >= 8 60
+expect boxed == 2
+story goto
+until story_control == true 10
+wait 0.7
+story next
+until story_mode == choose 60
+wait 0.5
+tap 1
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+until story_n >= 9 60
+wait 1.0
+until story_n >= 10 60
+# --- the moor road to the camp
+story mount box
+until in_car == true 4
+wait 0.6
+key w down
+wait 4
+shot 09-moor-road
+key w up
+story goto
+wait 1.5
+until story_n >= 11 60
+expect boxed == 2
+story goto
+until story_control == true 10
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+until story_n >= 12 60
+# --- the camp: the ramp down, the cob and the mare down it
+until story_mode == cut 10
+wait 7
+photo -2562 3 -1550 -2555 0.5 -1560
+wait 0.3
+shot 10a-camp-photo
+photo off
+wait 1.7
+shot 10-camp-cob-coming-down
+wait 2.5
+shot 11-camp-down
+expect boxed == 0
+expect ramp_sink < 0.05
+expect ramp_float < 0.25
+until story_mode != cut 20

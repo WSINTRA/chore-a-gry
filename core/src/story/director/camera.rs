@@ -46,6 +46,7 @@ pub(super) struct Aim {
 fn car_top(kind: CarKind) -> f32 {
     match kind {
         CarKind::Bus => 3.0,
+        CarKind::Horsebox => 3.3,
         CarKind::Van | CarKind::Swat => 2.1,
         CarKind::Jeep => 1.8,
         CarKind::Trap => 1.7,

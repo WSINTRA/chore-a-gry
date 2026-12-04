@@ -434,6 +434,8 @@ pub enum Ev {
     Drive { vehicle: String, from: Option<String>, to: String, secs: f32, on: bool },
     /// `door <vehicle> open|shut`: its nearside front door swings open or shut.
     Door { vehicle: String, open: bool },
+    /// `ramp <vehicle> down|up`: a horsebox's ramp is let down to the ground, or put up.
+    Ramp { vehicle: String, down: bool },
     Do(Vec<Effect>),
     End,
 }
@@ -1058,10 +1060,11 @@ fn parse_event(t: &[String], p: &mut P, n: usize) -> Option<CutEv> {
             Ev::Drive { vehicle: a(2), from, to: a(k + 1), secs, on: t.len() == k + 4 }
         }
         "door" if t.len() == 4 && (t[3] == "open" || t[3] == "shut") => Ev::Door { vehicle: a(2), open: t[3] == "open" },
+        "ramp" if t.len() == 4 && (t[3] == "down" || t[3] == "up") => Ev::Ramp { vehicle: a(2), down: t[3] == "down" },
         "do" => Ev::Do(parse_effects(&t[2..], p, n)),
         "end" => Ev::End,
         _ => {
-            p.err(n, format!("cannot read the timeline line \"{}\" (shot move face pose gesture hand look line sound music fade title paper gazette answer drive door do end)", t[1..].join(" ")));
+            p.err(n, format!("cannot read the timeline line \"{}\" (shot move face pose gesture hand look line sound music fade title paper gazette answer drive door ramp do end)", t[1..].join(" ")));
             return None;
         }
     };

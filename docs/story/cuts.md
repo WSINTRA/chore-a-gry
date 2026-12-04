@@ -26,6 +26,7 @@ Cut scenes are timelines. Every line starts with its time in seconds:
       9    do <effects>
       9    drive bus from busin to busstop 7  # a vehicle of the scene, in a straight line
       9    door bus open|shut
+      9    ramp box down|up                  # a horsebox's ramp, let down or put up
       10   end
 
 Shots must follow one another from 0 to `end` with no gap. `shot <secs> <framing> on <subject>`:
@@ -68,7 +69,13 @@ turn and it faces the way it goes. `from` puts it on that mark first (across tow
 the ground there is made), so a drive that starts a shot can jump it behind the cut; without
 it, it goes on from where it is. A shot `on` the vehicle follows it (a tracking shot, at `angle`
 round its heading); a shot `from` a mark watches it go by. `door <vehicle> open|shut` swings its
-nearside front door (the bus's entrance folds in two). With the effect `board <vehicle>` Ladjo is sat in it beside whoever is
+nearside front door (the bus's entrance folds in two). `ramp <vehicle> down|up` lets a
+horsebox's ramp down onto the ground behind it or puts it up (over three and a half seconds; the
+check refuses it for any other kind). A horse led (`lead`) to a mark in the box, on its ramp or
+near the ramp's foot walks round behind the box, lines up on the ramp and goes up it into a free
+stall (it waits at the foot while the ramp is up), and one in the box led anywhere comes down it;
+so let the ramp down first and put it up once they are in (a box driven off puts its ramp up).
+With the effect `board <vehicle>` Ladjo is sat in it beside whoever is
 driving, or on a bus in the first seat behind the entrance (a shot `on ladjo` then frames him in his seat; through the window at `angle 90` only on WebGPU, as WebGL's glass is not
 clear), and
 goes where it is driven; `teleport` gets him out again (a bus keeps its driver). A bus left

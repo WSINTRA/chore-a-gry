@@ -57,16 +57,21 @@ wait 0.3
 story seek 3.00
 wait 0.9
 shot 05-loadcob-loadcob-01-medium-sophi
-story seek 12.20
+story seek 11.60
 wait 0.3
-story seek 12.20
+story seek 11.60
 wait 0.9
-shot 05-loadcob-loadcob-02-wide-box
-story seek 19.40
+shot 05-loadcob-loadcob-02-wide-boxback
+story seek 21.40
 wait 0.3
-story seek 19.40
+story seek 21.40
 wait 0.9
-shot 05-loadcob-loadcob-03-mclose-sophi
+shot 05-loadcob-loadcob-03-wide-boxramp
+story seek 27.40
+wait 0.3
+story seek 27.40
+wait 0.9
+shot 05-loadcob-loadcob-04-mclose-sophi
 story play
 wait 0.4
 tap space
@@ -94,12 +99,22 @@ story seek 11.10
 wait 0.3
 story seek 11.10
 wait 0.9
-shot 07-loadmare-loadmare-02-wide-box
-story seek 18.80
+shot 07-loadmare-loadmare-02-wide-boxback
+story seek 20.90
 wait 0.3
-story seek 18.80
+story seek 20.90
 wait 0.9
-shot 07-loadmare-loadmare-03-full-sophi
+shot 07-loadmare-loadmare-03-wide-boxramp
+story seek 27.20
+wait 0.3
+story seek 27.20
+wait 0.9
+shot 07-loadmare-loadmare-04-wide-boxback
+story seek 31.40
+wait 0.3
+story seek 31.40
+wait 0.9
+shot 07-loadmare-loadmare-05-full-sophi
 story play
 wait 0.4
 tap space
@@ -169,14 +184,14 @@ story next
 until story_n >= 12 60
 # stage unload (cut 13)
 until story_mode == cut 10
-story seek 3.60
+story seek 7.20
 wait 0.3
-story seek 3.60
+story seek 7.20
 wait 0.9
-shot 13-unload-unload-01-wide-box
-story seek 7.20
+shot 13-unload-unload-01-wide-campramp
+story seek 13.20
 wait 0.3
-story seek 7.20
+story seek 13.20
 wait 0.9
 shot 13-unload-unload-02-xwide-fire
 story play

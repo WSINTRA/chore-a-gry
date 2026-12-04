@@ -485,6 +485,7 @@ shipped! {
     "car_bus": S.car().rough(0.6),
     "car_dumper": S.car().rough(0.75),
     "car_hatch": S.car().rough(0.6),
+    "car_horsebox": S.car().rough(0.6),
     "car_jeep": S.car().rough(0.6),
     "car_mini": S.car().rough(0.6),
     "car_moto": S.car().rough(0.6),
@@ -610,6 +611,8 @@ const M_PICKUP: usize = model_id("car_pickup");
 const M_TRAILER: usize = model_id("car_trailer");
 const M_DUMPER: usize = model_id("car_dumper");
 const T_DUMPER: usize = crate::tex::id("car_dumper");
+const M_HORSEBOX: usize = model_id("car_horsebox");
+const T_HORSEBOX: usize = crate::tex::id("car_horsebox");
 const M_FOLK_PROP: usize = model_id("prop_folk");
 
 /// The vehicles, in the order of `sim::CarKind` (the trap is `cart_models`).
@@ -628,8 +631,10 @@ pub(crate) const CAR_TRAILER: usize = 14;
 /// `CarKind::Dumper as usize`: the building site's dumper (assets/plant.py) comes after the
 /// farm's vehicles.
 pub(crate) const CAR_DUMPER: usize = 15;
+/// `CarKind::Horsebox as usize`: the horsebox (assets/horsebox.py) comes after the dumper.
+pub(crate) const CAR_HORSEBOX: usize = 16;
 /// Slots of the vehicles' delivery notes, indexed by `CarKind as usize` (the trap's is empty).
-const CAR_SLOTS: usize = CAR_DUMPER + 1;
+const CAR_SLOTS: usize = CAR_HORSEBOX + 1;
 /// The vehicles' models, in the order of `sim::CarKind`.
 const CAR_FILES: [&str; CAR_COUNT] = ["car_sedan", "car_sports", "car_van", "car_police", "car_swat", "car_hatch", "car_mini", "car_jeep"];
 const M_CARS: [usize; CAR_COUNT] = model_ids(CAR_FILES);
@@ -646,6 +651,7 @@ fn car_file(i: usize) -> Option<usize> {
         CAR_PICKUP => Some(M_PICKUP),
         CAR_TRAILER => Some(M_TRAILER),
         CAR_DUMPER => Some(M_DUMPER),
+        CAR_HORSEBOX => Some(M_HORSEBOX),
         _ => None,
     }
 }
@@ -814,6 +820,7 @@ pub fn car_tex(i: usize) -> usize {
         CAR_PICKUP => crate::tex::T_PICKUP,
         CAR_TRAILER => crate::tex::T_TRAILER,
         CAR_DUMPER => T_DUMPER,
+        CAR_HORSEBOX => T_HORSEBOX,
         _ => CAR_TEX[i],
     }
 }
@@ -936,6 +943,7 @@ static CAR_JSON: [&str; CAR_SLOTS] = [
     include_str!("../../game/assets/car_pickup.json"),
     include_str!("../../game/assets/car_trailer.json"),
     include_str!("../../game/assets/car_dumper.json"),
+    include_str!("../../game/assets/car_horsebox.json"),
 ];
 
 /// The delivery notes of vehicle `i` (`CarKind as usize`), if its `.json` is to hand and sound.

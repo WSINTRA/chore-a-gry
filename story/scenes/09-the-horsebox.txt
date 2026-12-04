@@ -12,9 +12,11 @@
 # Words: av-akai, dadus, gry, grasni (heard; Ladjo learns them at the fire in 12).
 #
 # DRAFT: every line here is a first draft for the author to revise.
-# Staged with what exists: the horsebox is the panel van (the town has no horsebox or trailer);
-# the horses walk up to its back off their tethers (`lead`) and are shut in as the shot changes;
-# the constable is a conversation with a choice, not a stealth stretch, and lets her by either way.
+# Staged with the horsebox (`vehicle ... horsebox`: assets/horsebox.py, a 7.5-tonne rigid box with
+# two stalls and a ramp at the back): on The Green its ramp is let down (`ramp`), each horse is
+# led off its tether (`lead`) round to behind it and walks up the ramp into its stall, and the
+# ramp comes up once both are in; at the camp it is let down again and they come down it. The
+# constable is a conversation with a choice, not a stealth stretch, and lets her by either way.
 
 scene 09-the-horsebox
 title "The horsebox"
@@ -31,21 +33,31 @@ place green  "The Green"
 place n14    "Number 14 Garth Road"
 place camp   "The Camp, Raven Gill"
 
-# the farmyard at Gill Head, the farmer's horsebox stood in it
-mark boxfarm  farm  front   3    8
-mark boxside  farm  front   0.6  6.4
+# the farmyard at Gill Head, the farmer's horsebox stood in it facing out of the yard, square to the
+# gateway onto the lane (3 m to the right its nose was on a gatepost); she starts by its cab door
+mark boxfarm  farm  front   0    11
+mark boxside  farm  front  -2.2  9
 # The Green (as in 02: the cob on his tether by the wagon, Maureen's mare by the east side, Maureen
-# out with a torch); the box pulled up on the grass between them, its back to the south, and the
-# camera up the green beyond its bonnet, which hides its back as each horse walks up into it
-mark boxspot  green centre   3   -27
-mark boxin    green centre   3   -25.3
+# out with a torch); the box pulled up on the grass between them, its back to the south, its
+# ramp let down onto the grass between the two tethers (its foot 6 m behind its middle, `boxin` on
+# it: a horse led there walks round behind it, lines up and goes up into a stall)
+mark boxspot  green centre   3   -24
+mark boxin    green centre   3   -19.2
+# the ramp's foot, and a little up it: what the shots of each horse going up are on
+mark boxback  green centre   3   -16.5
+mark boxramp  green centre   3   -19
 # where she walks to beside its back as each horse walks up (clear of the horse's way)
-mark boxeast  green centre   5.2 -24.0
-mark boxwest  green centre   0.8 -24.0
+mark boxeast  green centre   6.4 -17.0
+mark boxwest  green centre  -0.4 -17.0
+# behind it, over the shoulder of the way each horse comes (the cob from the west, the mare from
+# the east), and beside the ramp, square to it, on the side of the stall each goes into
+mark camback  green centre  10    -8
+mark camback2 green centre  -5    -8
+mark camside  green centre  -9   -15
+mark camside2 green centre  15   -15
 mark tether   green centre -11.2  -9.4
 mark mareside green centre  16.8 -18.0
 mark maureen  green centre  21.4 -23.2
-mark camnorth green centre   3   -42
 mark camsouth green centre   6   -6
 # Garth Road outside Number 14 (the door's own frame: the road's middle is about 16 m east of it,
 # the way north up the road to the moor is -z): a panda car pulled in on the far side, a constable
@@ -59,10 +71,18 @@ mark abseat   camp  centre  -5.6  -5.8
 mark campedge camp  centre  16     6
 mark campwide camp  centre  10     5
 mark camlane  camp  centre  26    14
+# the box stood on the flat of the pitch facing up the lane, its back to the intake to the west
+# (its ramp's foot on the grass 6 m behind its middle; further east the bank rises under it), the
+# camera off its back quarter, and where each horse is led down to on the way to the intake
+mark campbox  camp  centre   7     9
+mark campramp camp  centre   1.5   9
+mark camunload camp centre  -3     1.5
+mark outcob   camp  centre -14     8
+mark outmare  camp  centre -12    11.5
 
 clear copstop 45
 
-vehicle box   van    at boxfarm face away colour 4
+vehicle box   horsebox at boxfarm face away colour 4
 vehicle panda police at copcar face bearing 180
 cast maureen   at maureen face mareside gesture fold face afraid
 cast constable at cop face copstop gesture point face neutral
@@ -156,24 +176,29 @@ dialogue camp
   say a5 abraham "Then put the kettle on. We'll wait up." note "he sits back down; his hands are not quite steady" face warm gesture mug
 
 # ------------------------------------------------------------------ the cob, up into the box
+# (the ramp comes down behind her as she talks to him; he is led round behind the box from the
+# west, lines up on the ramp's foot and walks up it into the nearside stall: about 20 s)
 
 cut loadcob
   0    do park box boxspot 0
+  0    ramp box down
   0    face sophi bearing 120
   0    shot 5 medium on sophi angle -35 lens 45
   0    gesture sophi horse
   0.6  line l1
+  3.5  sound clank
   4.4  do lead cob boxin; flag cob.gone
   4.6  gesture sophi none
   4.8  move sophi to boxeast walk
-  5    shot 12 wide on box from camnorth lens 35 height 2.6
-  14   sound clank
-  17   shot 4 mclose on sophi angle 20 lens 50
-  17.2 face sophi box
-  17.4 line l2
-  21   end
+  5    shot 11 wide on boxback from camback lens 35 height 2.2
+  16   shot 9 wide on boxramp from camside lens 35 height 2
+  25   shot 4 mclose on sophi angle 20 lens 50
+  25.2 face sophi box
+  25.4 line l2
+  29   end
 
 # ------------------------------------------------------------------ the mare
+# (round from the east into the offside stall; the ramp comes up once she is in)
 
 cut loadmare
   0    face sophi bearing 250
@@ -183,19 +208,28 @@ cut loadmare
   4.2  do lead mare boxin; flag mare.gone
   4.4  gesture sophi none
   4.6  move sophi to boxwest walk
-  4.5  shot 11 wide on box from camnorth lens 35 height 2.6
+  4.5  shot 11 wide on boxback from camback2 lens 35 height 2.2
   9    line l4
-  15.5 shot 5.5 full on sophi from camsouth lens 40 height 1.6
-  16   sound door
-  16.4 sound clank
-  21   end
+  15.5 shot 9 wide on boxramp from camside2 lens 35 height 2
+  24.5 shot 4.5 wide on boxback from camback2 lens 35 height 2.2
+  24.5 ramp box up
+  24.6 sound door
+  28   sound clank
+  29   shot 4 full on sophi from camsouth lens 40 height 1.6
+  33   end
 
 # ------------------------------------------------------------------ the camp: the horses out into the intake, in the dark
+# (the box stood on the pitch, its ramp let down; the cob and then the mare come down it and are
+# led off west towards the intake)
 
 cut unload
-  0    shot 6 wide on box from campwide lens 35 height 2.2
+  0    do park box campbox 90
+  0    shot 12 wide on campramp from camunload lens 35 height 2.2
+  0.3  ramp box down
   0.4  move sophi to campedge walk
-  2.5  sound clank
-  6    shot 6 xwide on fire from camlane lens 24 height 8 rise 3
-  7    fade out 4
-  12   end
+  3.8  sound clank
+  4    do lead cob outcob
+  6    do lead mare outmare
+  12   shot 6 xwide on fire from camlane lens 24 height 8 rise 3
+  13   fade out 4
+  18   end
