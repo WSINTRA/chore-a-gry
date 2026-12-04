@@ -32,20 +32,23 @@ pub(crate) struct Mind {
     was: f32,
     /// The punch on its way that he has yet to take in, and the seconds until he has.
     seen: Option<f32>,
-    /// Seconds he has been circling out from the ring's edge (the rule `ring`, `corner`).
+    /// Seconds of circling out from the ring's edge he has used (the rule `ring`, `corner`):
+    /// they come back at half the pace away from the edge, so a spell is not had again at once.
     out: f32,
+    /// He is circling out just now.
+    circling: bool,
 }
 
 impl Default for Mind {
     fn default() -> Self {
-        Mind { was: -1.0, seen: None, out: 0.0 }
+        Mind { was: -1.0, seen: None, out: 0.0, circling: false }
     }
 }
 
 impl Mind {
     /// He is circling out from the ring's edge: he starts no punch of his own while he is.
     pub(crate) fn circling_out(&self) -> bool {
-        self.out > 0.0 && self.out < TUNE_RING.out_for
+        self.circling
     }
 }
 
@@ -60,15 +63,18 @@ pub(crate) struct Ring {
 /// How a man uses the ring: the other man within `cut` of its line, he takes the side that
 /// keeps him between that man and the middle; himself within `edge` of it, he circles out
 /// toward the middle before he throws, for `out_for` seconds at the most (then, pinned, he
-/// fights his way out); a side is taken only when it is worth more than `dead` of a metre.
+/// fights his way out; the time comes back at half the pace he is away from the edge); past
+/// the line he steps back in at `back` of his pace; a side is taken only when it is worth
+/// more than `dead` of a metre.
 pub(crate) struct RingTune {
     pub(crate) cut: f32,
     pub(crate) edge: f32,
     pub(crate) out_for: f32,
+    pub(crate) back: f32,
     pub(crate) dead: f32,
 }
 
-pub(crate) const TUNE_RING: RingTune = RingTune { cut: 1.5, edge: 1.2, out_for: 1.5, dead: 0.15 };
+pub(crate) const TUNE_RING: RingTune = RingTune { cut: 1.5, edge: 1.2, out_for: 1.5, back: 0.8, dead: 0.15 };
 
 /// Every step of his turn in a bout (the rule `ring`): which way he drifts across the line to
 /// the other man, in place of the dice's (`Fighter::strafe`: 1 to his own right). Himself near
@@ -90,18 +96,18 @@ pub(crate) fn corner(f: &mut Fighter, him: (f32, f32), other: (f32, f32), ring: 
     // (straight in or straight out from him, either way round will do: the one he has)
     let either = |s: f32, f: &Fighter| if s != 0.0 { s } else if f.strafe != 0.0 { f.strafe } else { 1.0 };
     let mine = room(him);
+    f.mind.circling = false;
     if mine < t.edge {
-        f.mind.out += dt;
-        // (past the line, knocked through, he comes back in however long it takes)
+        // (past the line, knocked through, round toward the middle whatever: `back_in` steps
+        // him in; the spell of not throwing is the same)
         if f.mind.out < t.out_for || mine < 0.0 {
-            if mine < 0.0 {
-                f.mind.out = f.mind.out.min(t.out_for * 0.5);
-            }
+            f.mind.circling = f.mind.out < t.out_for;
+            f.mind.out = (f.mind.out + dt).min(t.out_for);
             f.strafe = either(side(ring.mid), f);
             return;
         }
     } else {
-        f.mind.out = 0.0;
+        f.mind.out = (f.mind.out - dt * 0.5).max(0.0);
     }
     if room(other) < t.cut {
         // the place between the other man and the middle, as far from him as he is now
@@ -112,6 +118,18 @@ pub(crate) fn corner(f: &mut Fighter, him: (f32, f32), other: (f32, f32), ring: 
         let outside = (him.0 - other.0) * mx + (him.1 - other.1) * mz < 0.0;
         f.strafe = if outside { either(s, f) } else { s };
     }
+}
+
+/// Past the ring's line (knocked through), the step back in he adds to his own, at
+/// `RingTune::back` of his pace `speed`; inside it, none.
+pub(crate) fn back_in(him: (f32, f32), ring: &Ring, speed: f32) -> (f32, f32) {
+    let (ox, oz) = (him.0 - ring.mid.0, him.1 - ring.mid.1);
+    let r = ox.hypot(oz);
+    if r <= ring.line || r < 1e-3 {
+        return (0.0, 0.0);
+    }
+    let v = TUNE_RING.back * speed;
+    (-ox / r * v, -oz / r * v)
 }
 
 /// He has thought (`fight.rs`, every `StyleSpec::think` or so of his turn): with the rule
@@ -429,11 +447,25 @@ mod tests {
             corner(&mut f, (-1.0, 3.0), (-1.0, 1.5), &ring, DT);
         }
         assert!(!f.mind.circling_out(), "pinned inside the line, he fights his way out");
+        // away from the edge his time comes back at half the pace: a second away, half a
+        // second's circling
+        for _ in 0..(1.0 / DT) as u32 {
+            corner(&mut f, (-1.0, 1.0), (-1.0, -0.5), &ring, DT);
+        }
+        let mut spell = 0;
+        for _ in 0..(2.0 / DT) as u32 {
+            corner(&mut f, (-1.0, 3.0), (-1.0, 1.5), &ring, DT);
+            spell += f.mind.circling_out() as u32;
+        }
+        assert!((28..=32).contains(&spell), "half a second: {spell} steps");
         let mut g = Fighter::hostile(Style::Brawler);
         for _ in 0..(3.0 / DT) as u32 {
             corner(&mut g, (0.0, 3.8), (0.0, 2.5), &ring, DT);
         }
-        assert!(g.mind.circling_out() && g.strafe != 0.0, "past the line he keeps circling in");
+        assert!(!g.mind.circling_out() && g.strafe != 0.0, "past the line he keeps going round, and throws again");
+        let v = back_in((0.0, 3.8), &ring, 2.0);
+        assert!(v.0 == 0.0 && (v.1 + 1.6).abs() < 1e-5, "and steps back in: {v:?}");
+        assert_eq!(back_in((0.0, 3.4), &ring, 2.0), (0.0, 0.0));
         // the other man near the edge: between him and the middle, then still
         let mut h = Fighter::hostile(Style::Boxer);
         corner(&mut h, (1.0, 1.0), (0.0, 2.5), &ring, DT);

@@ -504,17 +504,18 @@ the knot):
   in `sim/moves.rs` `foot` on his velocity after `move_state`, not in a roll: `top` is a speed,
   and a limit by the way out needs the velocity. `boxing/mind.rs`: `corner` (every step of his
   turn in a bout), `Mind::circling_out` (no punch of his own while he is: `think`), `RingTune`.
-  Past the line he circles in for as long as it takes; inside it for 1.5 s at the most, then a
-  man pinned there fights his way out. Rule `ring` (`?ring=0`: the clamp, the player loose
+  He circles out for 1.5 s at the most and then, pinned, fights his way out; the time comes
+  back at half the pace while he is away from the edge, so the spell does not re-arm at once.
+  Knocked past the line he goes round toward the middle and steps back in (`back_in`, 0.8 of
+  his pace). `box auto` past the line walks back to the middle first (`auto_back_in`). Rule `ring` (`?ring=0`: the clamp, the player loose
   to 6.9 m, the dice's drift). Numbers (Studio, the same build, `ring=0` → on; every other
   rule on): `fair-fight` 12/12 → 12/12 with its new check `expect box_ring_jump < 1`: 76.8 cm
   → 0 (with the rule off the clamp set the other man's place 0.77 m in one step; with it off
   the check fails, which is what it is for), won at clock 30.62 → 30.77, 4 landed and 0 taken
   both; `boxing` 15/15, `fight-feel` 21/21, `viaduct-fight` 14/14, `smoke` 8/8 both ways; the
-  story's bout (`story-06-the-horse-fair`, the dealer, `box auto`, `box edge 4`) won both ways,
-  0 taken, but at clock 101.5 against 58.0 (4 knockdowns both; the dealer resting by the edge
-  circles out and throws nothing while he does, so the corner of `box auto`, who only walks
-  straight at him, takes longer). The combat batch with every rule on: the same in every check
+  story's bout (`story-06-the-horse-fair`, the dealer, `box auto`, `box edge 4`) won 6 runs of
+  6 at clock 57.75 to 58.32 (58.0 with `ring=0`), 4 knockdowns, 11 landed, 0 taken; `fair-fight`
+  three times more, won at 30.48 to 30.62, jump 0. The combat batch with every rule on: the same in every check
   with the rule on and off (overall 89; four numbers of `bout-camera` in the second decimal,
   `slide_total_cm` 2399.53 → 2399.55); with every rule off (`ring=0` added) `fight.json`'s in
   every number; do no harm passes. Unit tests: `ring::tests` (walking out stops at the line,
@@ -530,7 +531,12 @@ the knot):
   back); the unit test moves him aside. The first try of (b) stuck the story's bout for good: the
   dealer, knocked past the line and resting, stood straight out from the player, where "the
   side between him and the middle" is neither; now on the far side he goes round either way,
-  and past the line he keeps circling in. Before: In a bout the opponent's
+  and past the line he keeps circling in. That version still won the story's bout late (clock
+  101.5) and on the merge slot lost it one run in three: the circling re-armed each time the
+  dealer stepped 1.2 m in, the dealer knocked past the line stayed out of the player's reach (the
+  player held at the line, `box auto` pressing forward into it), and (the likely loss: not
+  caught in a run here) the player knocked past the onlookers, resting under `box auto`, stood
+  there until he had walked out. The three fixes above answer each. Before: In a bout the opponent's
   place is clamped to 3.5 m from the middle each step (`fighter_update`: a hard set of `h.x`,
   `h.z`), the player is not held at all and loses by standing 6.9 m out for 3 s. (a)
   `boxing/ring.rs`: `fn edge(pos, centre, r, v) -> v`: within 0.7 m of the onlookers' line the

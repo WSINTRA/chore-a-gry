@@ -760,6 +760,10 @@ impl Boxing {
             0.0
         };
         o.strafe = 0.0;
+        // (knocked through the ring's line, back in toward the middle first: the rule `ring`)
+        if let Some(way) = self.auto_back_in(sim, id) {
+            (o.fwd, o.strafe) = way;
+        }
         o.sprint = false;
         o.jump = false;
         o.fire = false;
@@ -789,6 +793,22 @@ impl Boxing {
             self.auto_pressed();
         }
         o
+    }
+
+    /// `box auto` in a fair fight's round with the rule `ring`, the player past the ring's line:
+    /// the keys (forward, strafe) that walk him to the middle, squared up to the man `id`.
+    fn auto_back_in(&self, sim: &Sim, id: u32) -> Option<(f32, f32)> {
+        let b = self.bout.as_ref().filter(|b| b.stage == BoutStage::Round && compare::on(Rule::Ring))?;
+        let (p, h) = (sim.him(), sim.person(id)?);
+        let (mx, mz) = (b.x - p.x, b.z - p.z);
+        let m = mx.hypot(mz);
+        if m <= ring::LINE {
+            return None;
+        }
+        // (his keys' frame: forward toward the man, strafe to his right, as `sim/moves.rs` reads them)
+        let fy = (h.x - p.x).atan2(h.z - p.z);
+        let (sy, cy) = (fy.sin(), fy.cos());
+        Some(((mx * sy + mz * cy) / m, (-mx * cy + mz * sy) / m))
     }
 
     /// BOXING HOOK (`update_player`, on foot or not): what the keys ask of his hands. Returns
@@ -1169,6 +1189,11 @@ impl Boxing {
         // reach the other, and the fight never ended (story-05)
         let (ax, az) = if fwd > 0.0 && d > 1.6 { Sim::steer_clear(sim.world(), h, ux, uz, dt) } else { (ux, uz) };
         (vx, vz) = (ax * fwd + uz * lat, az * fwd - ux * lat);
+        // (knocked through the ring's line, he steps back in: the rule `ring`)
+        if let Some(r) = &in_ring {
+            let (bx, bz) = mind::back_in((h.x, h.z), r, st.speed);
+            (vx, vz) = (vx + bx, vz + bz);
+        }
         if f.mv.is_some() {
             vx *= 0.35;
             vz *= 0.35;
