@@ -16,6 +16,7 @@
 //! | `TOPS` | the tops of solid boxes in the tiles made (a wall, a shed, a flat roof, a platform) | the climber |
 //! | `STAIRS` | the levels built one over another (the spire's stair and look-out) | the climber, a walker at a known height (a body set down from one) |
 //! | `DECKS` | a bridge's deck over a road or the railway | a wheel on the upper level, the climber, a walker or feet said to be up on it |
+//! | `LAID` | what a vehicle lays down to be walked on where it stands (a horsebox's floor, its ramp let down: `lay`) | feet |
 //! | `PIER` | the pier's deck, but for whoever is known to be under it on the sands | everyone |
 //! | `UNDER` | the land under a viaduct | whoever on foot is known to be under its deck |
 //! | `SEAFRONT` | the Front's promenade and sands as they are drawn | feet (kept) |
@@ -254,7 +255,7 @@ struct Provider {
 fn stack(who: Asker) -> &'static [Provider] {
     match who {
         Asker::Walker => &[STAIRS, WORKS, DECKS, PIER, UNDER, LAND],
-        Asker::Feet => &[DECKS, PIER, UNDER, FEET_KEPT],
+        Asker::Feet => &[LAID, DECKS, PIER, UNDER, FEET_KEPT],
         Asker::Climber(_) => &[TOPS, STAIRS, WORKS, DECKS, PIER, UNDER, LAND],
         Asker::Wheel => &[DECKS, PIER, WHEELS_KEPT],
     }
@@ -459,6 +460,57 @@ const WORKS: Provider = Provider {
     lay: |a| match a.who {
         Asker::Feet => town::site_floor(a.x, a.z).map(|y| Lay::Over(stood(y, Kind::Raised))),
         Asker::Climber(_) | Asker::Walker if a.hint.y != f32::NEG_INFINITY => town::site_level(a.x, a.z, a.hint.y).map(|y| Lay::Over(up(y, Kind::Stair))),
+        _ => None,
+    },
+};
+
+/// A flat piece of something a vehicle lays down to be walked on where it stands (the simulation
+/// hands them over every step: `lay`): a corner and the two edges from it, x, y and z each. Its
+/// height at a point is the plane's through them; it is stood on where it is over the point.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Laid {
+    pub o: [f32; 3],
+    pub u: [f32; 3],
+    pub v: [f32; 3],
+}
+
+impl Laid {
+    /// Its height over (`x`, `z`), if it is over it.
+    pub fn y_at(&self, x: f32, z: f32) -> Option<f32> {
+        let (dx, dz) = (x - self.o[0], z - self.o[2]);
+        let det = self.u[0] * self.v[2] - self.u[2] * self.v[0];
+        if det.abs() < 1e-9 {
+            return None;
+        }
+        let a = (dx * self.v[2] - dz * self.v[0]) / det;
+        let b = (self.u[0] * dz - self.u[2] * dx) / det;
+        ((0.0..=1.0).contains(&a) && (0.0..=1.0).contains(&b)).then(|| self.o[1] + a * self.u[1] + b * self.v[1])
+    }
+}
+
+thread_local! {
+    static LAYS: std::cell::RefCell<Vec<Laid>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// What the vehicles lay down to be walked on now, in place of what they laid before (the
+/// simulation's turn of its vehicles: `sim/horsebox.rs`). Empty: nothing.
+pub fn lay(laid: Vec<Laid>) {
+    LAYS.with(|l| *l.borrow_mut() = laid);
+}
+
+/// What the vehicles lay down for feet (`lay`): a horsebox's floor and its ramp let down, stood
+/// on where it is the higher (a hoof on the ramp's foot, where it meets the ground, is on
+/// whichever is the higher). Not kept: it moves.
+const LAID: Provider = Provider {
+    name: "laid",
+    lay: |a| match a.who {
+        Asker::Feet => LAYS.with(|l| {
+            let l = l.borrow();
+            if l.is_empty() {
+                return None;
+            }
+            l.iter().filter_map(|p| p.y_at(a.x, a.z)).reduce(f32::max).map(|y| Lay::Over(stood(y, Kind::Top)))
+        }),
         _ => None,
     },
 };

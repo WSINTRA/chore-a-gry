@@ -258,7 +258,28 @@ impl Render {
             let g = self.horses.get_mut(&h.id).unwrap();
             scene.node(g.rig.root).set_visibility(true);
             let anim = HorseAnim { x: h.x, z: h.z, level: footing::Level::Ground, heading: h.h, speed: h.speed, stride: h.stride, stride_m: crate::sim::horse_stride(h.speed), t: self.time, harness: false, turn: 0.0, feed: h.feed.is_some() && h.speed < 0.15 };
-            animate_horse(scene, g, &anim, dt);
+            let pts = animate_horse(scene, g, &anim, dt);
+            // (for the harness: the hooves planted on a horsebox's ramp of a horse being led up or
+            // down it, against the ramp)
+            let boxes = || sim.cars().iter().filter(|c| crate::sim::horsebox::ramp_down(c));
+            if h.led.is_some() && boxes().next().is_some() {
+                let was = self.ramp_was.insert(h.id, (pts.hooves, h.x, h.z));
+                let went = was.is_some_and(|(_, x, z)| (h.x - x).hypot(h.z - z) > 0.002);
+                let planted = |i: usize| went && was.is_some_and(|(w, _, _)| (w[i] - pts.hooves[i]).norm() < 0.004);
+                let gaps: Vec<f32> = (0..4).filter(|i| planted(*i)).filter_map(|i| {
+                    let p = pts.hooves[i];
+                    boxes().find_map(|c| crate::sim::horsebox::ramp_y(c, p.x, p.z)).map(|y| p.y - y)
+                }).collect();
+                if !gaps.is_empty() {
+                    let r = &mut self.ramp_hooves;
+                    r.0 += 1;
+                    for g in gaps {
+                        (r.1, r.2) = (r.1.max(-g), r.2.max(g));
+                    }
+                }
+            } else {
+                self.ramp_was.remove(&h.id);
+            }
         }
         let gone: Vec<u32> = self.horses.keys().filter(|k| !seen.contains(k)).copied().collect();
         for k in gone {

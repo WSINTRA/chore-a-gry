@@ -512,6 +512,7 @@ fn spawn(s: &mut Sim, word: &str, line: &str, a: &[f32]) {
         "quad" => Quad,
         "pickup" => Pickup,
         "dumper" => Dumper,
+        "horsebox" => Horsebox,
         _ => return js::error(&format!("unknown vehicle: \"{line}\"")),
     };
     let (h, x, z) = (s.him().heading, s.him().x, s.him().z);

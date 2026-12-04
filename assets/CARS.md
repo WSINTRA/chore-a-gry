@@ -182,6 +182,31 @@ assets/plant.py kind=dumper|excavator` (`quick=1` for unbaked previews; under a 
     `rams`: the lugs the three hydraulic rams run between, each in its own part's frame. The
     rams are not in the model (their length is the pose's): the game draws them.
 
+## The horsebox (`assets/horsebox.py`)
+
+**`car_horsebox`**, a late-90s British rigid horsebox of about 7.5 tonnes and of no real make (no
+badge, maker's name or livery; the plate is made up), a vehicle (`CarKind::Horsebox`, after the
+dumper, so nothing renumbers; `core/src/sim/horsebox.rs`, story scene 09). A flat-fronted day
+cab, `_paint` tinted (`Car::color`), on a ladder chassis with twin rear wheels; behind it a tall
+coachbuilt box, cream with a painted band (tinted), a rounded Luton over the cab, barred windows
+for the two stalls, a groom's door on the nearside, roof vents, rear posts and lamps, an underrun
+bar. Inside: lining, kick boards, a padded partition down the middle and a breast bar, the floor
+matted. 7.9 m long, 2.44 wide, 3.32 high; the box floor 0.95 up. 14016 triangles, a 2048 atlas.
+Bake with `harness/remote.sh blender run assets/horsebox.py` (`quick=1` for unbaked previews),
+then `tools/maps`.
+
+- Parts: `body` and `body_paint`, the wheels (`wheel_rl`, `wheel_rr` are the twin pairs, pivoted
+  on the inner wheel), the cab doors (`door_fl`, `door_fr` and their `_paint`, hinged at the
+  front), and `ramp` and `ramp_paint`: the full-width ramp at the back, built shut (standing up
+  with its walking face, the battens, towards the inside), pivoted at its hinge (`-3.875, 0.95,
+  0`) at the floor's level. Let down it turns about the file z axis with a **positive** angle
+  (its top swings back) by `ramp_deg` (113.18, solved so that its end is on the ground: a 23
+  degree slope), by `Car::tip` from 0 shut to 1 down (`render/farmgfx.rs`).
+- The `.json` adds `floor`, `ramp_deg`, `ramp_len` (2.25), `ramp_width` (2.20), `batten` (how
+  far the battens stand proud of the face, 0.03) and `box` (its back, the front wall of the box
+  and its half width); `sim/horsebox.rs` has the same numbers (its test checks the ramp against
+  the ground). `marks`: `driver_seat` (right-hand drive), `headlamps`, `taillamps`, `exhaust`.
+
 ## File format
 
 `HWM2`, exactly as written by `hwm.Kit.finish()` and read by `map/src/meshgen.rs` `parse_hwm`: u32 mesh

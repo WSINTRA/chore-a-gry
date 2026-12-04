@@ -454,7 +454,7 @@ fn check_marks(c: &mut C, sc: &Scene) {
 fn check_vehicles_and_props(c: &mut C, sc: &Scene) {
     let f = sc.file.as_str();
     for v in &sc.vehicles {
-        if !["hatch", "mini", "sedan", "sports", "jeep", "van", "police", "swat", "trap", "bus"].contains(&v.kind.as_str()) {
+        if !["hatch", "mini", "sedan", "sports", "jeep", "van", "police", "swat", "trap", "bus", "horsebox"].contains(&v.kind.as_str()) {
             c.err(f, v.line, format!("unknown vehicle kind \"{}\"", v.kind));
         }
         if sc.mark(&v.mark).is_none() {
@@ -705,6 +705,12 @@ fn check_cut_event(c: &mut C, sc: &Scene, cut: &Cut, e: &CutEv, shots: &mut Vec<
             }
         }
         Ev::Door { vehicle, .. } => c.vehicle(sc, e.line, vehicle),
+        Ev::Ramp { vehicle, .. } => {
+            c.vehicle(sc, e.line, vehicle);
+            if sc.vehicles.iter().any(|v| &v.id == vehicle && v.kind != "horsebox") {
+                c.err(f, e.line, format!("\"{}\" has no ramp: only a horsebox has", vehicle));
+            }
+        }
         Ev::Do(fx) => c.effects(sc, e.line, fx),
         _ => {}
     }

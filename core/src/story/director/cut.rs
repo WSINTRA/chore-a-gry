@@ -24,6 +24,8 @@ pub(super) struct CutRun {
     pub(super) drives: Vec<Drive>,
     /// Doors it has swung (`door`): the vehicle, when, open or shut.
     pub(super) doors: Vec<(u32, f32, bool)>,
+    /// Ramps it has let down or put up (`ramp`): the vehicle, when, down or up.
+    pub(super) ramps: Vec<(u32, f32, bool)>,
     /// Where the shot's camera stands to see its subject (`cut_camera`).
     pub(super) aim: Option<Aim>,
     /// Seconds it has been held at its end for its last take (the timeline stops at its end, so
@@ -33,7 +35,7 @@ pub(super) struct CutRun {
 
 impl CutRun {
     pub(super) fn new(cut: usize, start: Vec<(usize, f32, f32, f32)>, player0: (f32, f32, f32)) -> CutRun {
-        CutRun { cut, t: 0.0, paused: false, next: 0, shot: None, start, player0, line: None, title: None, fade: (0.0, 0.0, 0.0, 0.0), fx_done: 0, drives: vec![], doors: vec![], aim: None, held: 0.0 }
+        CutRun { cut, t: 0.0, paused: false, next: 0, shot: None, start, player0, line: None, title: None, fade: (0.0, 0.0, 0.0, 0.0), fx_done: 0, drives: vec![], doors: vec![], ramps: vec![], aim: None, held: 0.0 }
     }
 }
 
@@ -70,6 +72,10 @@ pub(super) fn cut_vehicles(sim: &mut Cued, c: &CutRun) {
     for &(vid, t0, open) in &c.doors {
         let k = ease((c.t - t0) / DOOR_SECS);
         sim.cue(Cue::Car(vid, CarCue::Door(if open { k } else { 1.0 - k })));
+    }
+    for &(vid, t0, down) in &c.ramps {
+        let k = ease((c.t - t0) / crate::sim::horsebox::RAMP_SECS);
+        sim.cue(Cue::Car(vid, CarCue::Ramp(if down { k } else { 1.0 - k })));
     }
 }
 
@@ -172,6 +178,12 @@ impl Director {
                     if let Some(vid) = self.vehicle(vehicle) {
                         c.doors.retain(|d| d.0 != vid);
                         c.doors.push((vid, e.t, *open));
+                    }
+                }
+                Ev::Ramp { vehicle, down } => {
+                    if let Some(vid) = self.vehicle(vehicle) {
+                        c.ramps.retain(|d| d.0 != vid);
+                        c.ramps.push((vid, e.t, *down));
                     }
                 }
                 Ev::Do(fx) => {

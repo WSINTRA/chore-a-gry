@@ -247,6 +247,9 @@ pub(crate) enum CarCue {
     Drive { x: f32, z: f32, h: f32, v: (f32, f32), stood: bool },
     /// How far its door stands open, 0 to 1.
     Door(f32),
+    /// How far a horsebox's ramp is let down, 0 up to 1 on the ground; it is left wanted where
+    /// it is nearer (`horsebox::RAMP_DOWN`), and goes on there by itself.
+    Ramp(f32),
     /// Set alight by the scene: a trap is done for (and charred later, `Charred`), a motor is
     /// a wreck.
     Burnt,
@@ -716,6 +719,10 @@ fn car(s: &mut Sim, id: u32, c: CarCue) {
             }
         }
         CarCue::Door(k) => car.door = k,
+        CarCue::Ramp(k) => {
+            car.tip = k.clamp(0.0, 1.0);
+            car.trim = if k >= 0.5 { car.trim | super::horsebox::RAMP_DOWN } else { car.trim & !super::horsebox::RAMP_DOWN };
+        }
         CarCue::Burnt => {
             if car.kind == CarKind::Trap {
                 car.hp = 0.0;

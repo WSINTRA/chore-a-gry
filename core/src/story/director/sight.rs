@@ -140,6 +140,7 @@ fn vehicle_kind(kind: &str) -> CarKind {
         "police" => Police,
         "swat" => Swat,
         "bus" => Bus,
+        "horsebox" => Horsebox,
         _ => Trap,
     }
 }

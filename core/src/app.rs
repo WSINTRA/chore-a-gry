@@ -107,6 +107,8 @@ pub const SNAPSHOT_KEYS: &[&str] = &[
     "mouth", "mouth_other", "lips", "lips_other",
     // App::ground_snapshot: the ground everything stands on is the ground drawn
     "ground_rescues", "ground_rescue", "far_gap", "cam_ground", "hoof_sink",
+    // App::horsebox_snapshot: the nearest horsebox's ramp, the horses in a box, their hooves on a ramp
+    "ramp", "boxed", "ramp_frames", "ramp_sink", "ramp_float",
     // App::blend_snapshot: the snap measure of the posing (`render/blend.rs`, harness/docs/blend.md)
     // App::animq_snapshot: the movement-quality probe (`render/animq.rs`, harness/docs/animq.md)
     "aq",
@@ -156,6 +158,26 @@ impl App {
             crate::roads::ground::far_y(x, z, crate::render::FAR_SINK) - crate::roads::ground::land(x, z),
             s.shot().pos.y - world::ground_y(s.shot().pos.x, s.shot().pos.z),
             self.render.hoof_sink,
+        )
+    }
+
+    /// The horseboxes (`sim/horsebox.rs`, harness/docs/game.md): how far the ramp of the nearest
+    /// to the player is let down (0 up, 1 on the ground; -1 none about), the horses stood in a
+    /// box's stall, and the hooves of horses on a ramp let down since the start: the frames there
+    /// were any, the deepest one has been into the ramp, and the most the lowest of a horse's
+    /// hooves on it stood off it (metres).
+    fn horsebox_snapshot(&self) -> String {
+        let s = &self.sim;
+        let (x, z) = (s.posing().him.x, s.posing().him.z);
+        let ramp = s.cars().iter().filter(|c| c.kind == crate::sim::CarKind::Horsebox).min_by(|a, b| (a.x - x).hypot(a.z - z).total_cmp(&(b.x - x).hypot(b.z - z))).map_or(-1.0, |c| c.tip);
+        let r = self.render.ramp_hooves;
+        format!(
+            ",\"ramp\":{:.2},\"boxed\":{},\"ramp_frames\":{},\"ramp_sink\":{:.3},\"ramp_float\":{:.3}",
+            ramp,
+            crate::animals::of(s).horses.iter().filter(|h| h.boxed.is_some()).count(),
+            r.0,
+            r.1,
+            r.2,
         )
     }
 
@@ -266,7 +288,7 @@ impl App {
             crate::daytime::clock_text(self.hour),
             self.story.day_hint().unwrap_or(""),
             crate::daytime::lamps_on(self.hour),
-            self.ground_snapshot() + &self.animq_snapshot(),
+            self.ground_snapshot() + &self.horsebox_snapshot() + &self.animq_snapshot(),
             self.blend_snapshot(),
             crate::animals::of(s).snapshot(s) + &crate::ride::snapshot(s),
             // the features' fields

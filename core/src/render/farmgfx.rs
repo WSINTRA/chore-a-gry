@@ -12,7 +12,7 @@
 use super::cars::{CarGfx, CarSurf};
 use super::motos::{rider_gait, Astride};
 use super::*;
-use crate::sim::{dumper, tractor, trailer};
+use crate::sim::{dumper, horsebox, tractor, trailer};
 
 /// The tractor's steering wheel goes round this many times as far as its front wheels turn; his
 /// hands go with it no further than `HANDS`, radians, and then feed it through.
@@ -33,9 +33,9 @@ pub(super) fn part_shown(c: &Car, name: &str) -> bool {
 }
 
 /// Drawn in full at any distance (their optional parts are not in the coarse far form, and a
-/// cab or a stock box coming and going at 55 m would show).
+/// cab or a stock box coming and going at 55 m would show; a horsebox's ramp is its back).
 pub(super) fn whole_always(kind: CarKind) -> bool {
-    matches!(kind, CarKind::Tractor | CarKind::Trailer | CarKind::Dumper)
+    matches!(kind, CarKind::Tractor | CarKind::Trailer | CarKind::Dumper | CarKind::Horsebox)
 }
 
 /// Steers with its back wheels, turned the other way to a car's front ones: the dumper.
@@ -63,6 +63,10 @@ pub(super) fn pose_parts(scene: &mut Scene, g: &CarGfx, s: &CarSurf, c: &Car) {
             // (the dumper's skip: forward about its axle-wise pivot, as a wheel rolls forward)
             "skip" => {
                 scene.node(*h).set_rotation(rot_z(-c.tip * dumper::TIP_ANGLE));
+            }
+            // (a horsebox's ramp: let down backwards about its hinge at the floor)
+            "ramp" | "ramp_paint" => {
+                scene.node(*h).set_rotation(rot_z(horsebox::ramp_angle(c)));
             }
             _ if name.starts_with("opt_") => {
                 let shown = part_shown(c, name);

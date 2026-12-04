@@ -30,6 +30,7 @@ const STEPS: &[&[(Phase, Step)]] = &[
     crate::scramblers::STEPS,
     crate::ride::STEPS,
     crate::strays::STEPS,
+    crate::sim::horsebox::STEPS,
 ];
 
 /// The features' prompts for the use key (`Sim::prompt`), each file's own list: the first that
