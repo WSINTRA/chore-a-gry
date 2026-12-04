@@ -294,6 +294,17 @@ the knot):
   peopled otherwise (the man in `spar-follow` is person 296, not 290, and the camera stands
   2.98 m off, not 3.32). Main at b86d02bb with the three rules off measures `fight.json` exactly.
   Rules off is the fight as it was; nothing to fix.
+  And why `npc-knockdown` `com_out_cm` is 5.56 with `react` on (0.19 off): he is on the floor.
+  `npc-knockdown` follows `be-hit` in the batch and starts without `box clear` (it stands him
+  on the green, `GREEN`, not `SPAR`), so the boxer of `be-hit` is still after him; with the
+  rule on `be-hit` is another fight (as above) and leaves him rocked enough that the boxer's
+  next blow puts him down in the settling second before the movement begins (the probe's
+  frames: on the floor from frame 30 to 262 of 321, a body shot of person 262's on its way at
+  him); his getting up is what the balance checks see (`root_lag_max_cm` 35, `lean_side_max_deg`
+  32). With `react=0` the leftover boxer lands a cross and he stays on his feet. Not a fault of
+  the rule: the movement measures a fight it does not set up. Not changed (the four old
+  movements are kept as `reference.json` has them); the remedy, when that baseline is next
+  retaken, is `SPAR` (with `box clear`) in place of `GREEN` for `npc-knockdown`.
 
 - [ ] **F6 Punches that can be read, and heard. (taste)** Opponents' heavy punches land 0.25 to
   0.38 s (15 to 23 frames) after they start; fighting-game players call 15 frames "virtually
