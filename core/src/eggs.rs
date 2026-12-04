@@ -99,7 +99,7 @@ impl Feature for Eggs {
                     let (px, pz) = (x + h.sin() * d, z + h.cos() * d);
                     cx.sim.stand(px, pz, (x - px).atan2(z - pz));
                     // (the camera behind him: W walks him up to the man)
-                    cx.sim.cam.yaw = (x - px).atan2(z - pz);
+                    cx.sim.look_along((x - px).atan2(z - pz));
                 }
             }
             // (he goes down as he does in play, `Sim::end_run`: flogged, or nicked)

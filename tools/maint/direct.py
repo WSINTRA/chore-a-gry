@@ -12,8 +12,8 @@ tests go in by `sim::Rig`. This stops the run if:
   (the renderer's own figures are `self.humans`, `self.cars`, `self.player`, and in `render/`
   `r.player` where the renderer is handed about as `r`): a count by pattern, kept at none so
   that no other struct grows a field that reads like the simulation's;
-- anything, tests included, assigns to a field of `him()`: the answer is a copy, and the write
-  is lost.
+- anything, tests included, assigns to a field of `him()`, `shot()` or `looks()`: the answer is
+  a copy, and the write is lost.
 
     python3 -B tools/maint/direct.py
 """
@@ -31,7 +31,8 @@ OPEN = re.compile(r'^\s*pub(\([^)]*\))?\s+(humans|cars|player)\s*:', re.M)
 
 # A write to a copy: `him()` answers with a copy of what is known of him, so `s.him().x = 1.0`
 # (or a tuple assignment with one in it) compiles and changes nothing. Tests included.
-LOST = re.compile(r'\bhim\(\)\.\w+([ \t]*,[^;=\n]*)?\)?[ \t]*[-+*/|&]?(?<![<>!=])=(?![=>])')
+# (`shot()` and `looks()`, the camera's answers, are copies too)
+LOST = re.compile(r'\b(?:him|shot|looks)\(\)(?:\.\w+)+([ \t]*,[^;=\n]*)?\)?[ \t]*[-+*/|&]?(?<![<>!=])=(?![=>])')
 
 
 def lost_writes():
@@ -71,8 +72,8 @@ def opened():
 def main():
     lost = lost_writes()
     if lost:
-        sys.exit('direct.py: A WRITE TO A COPY OF HIM (`him().field = ...` changes nothing: `sim::Him` is a copy): '
-                 + ', '.join(lost) + '. Change him by a verb of the simulation (`sim/verbs.rs`); a harness command or a test by `rig().him`.')
+        sys.exit('direct.py: A WRITE TO A COPY (`him().field = ...`, `shot().pos = ...`, `looks().yaw = ...` change nothing: the answers are copies): '
+                 + ', '.join(lost) + '. Change him by a verb of the simulation (`sim/verbs.rs`), the camera by `look_along`, `tilt`, `frame`; a harness command or a test changes him by `rig().him`.')
     how = ('Read by a question of `sim::Known` (`him()`, `his_car()`, `person(id)`, `car(id)`, `people()`, `cars()`), '
            'change by a verb of the simulation (`sim/verbs.rs`) or a cue, hold what the feature itself brought in by its '
            '`sim::Mine`; a harness command or a test goes in by `sim::Rig`.')

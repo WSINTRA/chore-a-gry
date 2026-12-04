@@ -677,8 +677,8 @@ fn camera_record() {
                         let dt = step(mode, &mut rng);
                         a.frame(dt);
                         st += dt;
-                        let (p, c) = (&a.sim.posing().him, &a.sim.cam);
-                        writeln!(rows, "{seg},{k},{dt:.5},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.5},{:.5},{:.5},{:.4},{:.4}", p.x, p.y, p.z, c.pos.x, c.pos.y, c.pos.z, c.target.x, c.target.y, c.target.z, c.fov, c.yaw, c.pitch, c.dist, c.lift).unwrap();
+                        let (p, c, l, (dist, lift)) = (&a.sim.posing().him, a.sim.shot(), a.sim.looks(), a.sim.follow_room());
+                        writeln!(rows, "{seg},{k},{dt:.5},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.5},{:.5},{:.5},{:.4},{:.4}", p.x, p.y, p.z, c.pos.x, c.pos.y, c.pos.z, c.target.x, c.target.y, c.target.z, c.fov, l.yaw, l.pitch, dist, lift).unwrap();
                         k += 1;
                     }
                 }

@@ -968,7 +968,7 @@ impl Gang {
                     p.z = z;
                     p.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
                     p.heading = h;
-                    sim.cam.yaw = h + PI;
+                    sim.look_along(h + PI);
                     sim.make_town_at(x, z);
                 }
             }

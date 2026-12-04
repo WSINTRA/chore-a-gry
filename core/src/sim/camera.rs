@@ -14,6 +14,40 @@
 use crate::footing::{self, Asker, Hint};
 use super::*;
 
+impl Sim {
+    /// The follow camera is pointed along a heading, and goes on from there by itself: he
+    /// has been put somewhere, or turned to something.
+    pub(crate) fn look_along(&mut self, yaw: f32) {
+        self.cam.yaw = yaw;
+    }
+
+    /// The follow camera looks down by this much (radians), and goes on from there by itself.
+    pub(crate) fn tilt(&mut self, pitch: f32) {
+        self.cam.pitch = pitch;
+    }
+
+    /// How far behind him the follow camera sits, metres, and how much higher than its tilt it
+    /// looks down from for want of room there: what the tests of its framing judge.
+    #[cfg(test)]
+    pub(crate) fn follow_room(&self) -> (f32, f32) {
+        (self.cam.dist, self.cam.lift)
+    }
+
+    /// The camera is shaken at least this hard, dying away as any shake does.
+    pub(crate) fn shake(&mut self, k: f32) {
+        self.cam.shake = self.cam.shake.max(k);
+    }
+
+    /// The picture is taken from here until the camera is next moved (by the follow camera in
+    /// the next step, if nobody gives another): whoever has the picture for the frame says
+    /// where from, at what and through what lens. The last to say in a frame has it.
+    pub(crate) fn frame(&mut self, shot: Shot) {
+        self.cam.pos = shot.pos;
+        self.cam.target = shot.target;
+        self.cam.fov = shot.fov;
+    }
+}
+
 pub struct Cam {
     pub(crate) yaw: f32,
     pub(crate) pitch: f32,

@@ -61,6 +61,24 @@ pub struct Shot {
     pub(crate) fov: f32,
 }
 
+/// The follow camera as he has it: the way he looks, whoever has the picture.
+#[derive(Clone, Copy, Debug)]
+pub struct Looks {
+    /// The heading it looks along, radians.
+    pub(crate) yaw: f32,
+    /// How far down it looks, radians.
+    pub(crate) pitch: f32,
+    /// How hard it is shaking, dying away.
+    pub(crate) shake: f32,
+}
+
+impl Shot {
+    /// The same lens somewhere else: from `pos`, at `target`.
+    pub(crate) fn aimed(self, pos: V3, target: V3) -> Shot {
+        Shot { pos, target, fov: self.fov }
+    }
+}
+
 /// The simulation, to read. See the module.
 pub trait Known {
     // ---- him
@@ -90,6 +108,8 @@ pub trait Known {
     // ---- the picture
     /// Play's own camera.
     fn shot(&self) -> Shot;
+    /// The way he looks: the follow camera's own heading and tilt, and its shaking.
+    fn looks(&self) -> Looks;
     /// Play's field of view as a multiple of the usual (his moves widen it).
     fn fov_scale(&self) -> f32;
     /// Whether something at a point, `r` metres about, may be in the picture as last drawn.
@@ -151,6 +171,9 @@ impl Known for Sim {
 
     fn shot(&self) -> Shot {
         Shot { pos: self.cam.pos, target: self.cam.target, fov: self.cam.fov }
+    }
+    fn looks(&self) -> Looks {
+        Looks { yaw: self.cam.yaw, pitch: self.cam.pitch, shake: self.cam.shake }
     }
     fn fov_scale(&self) -> f32 {
         moves::fov_scale(&self.player)

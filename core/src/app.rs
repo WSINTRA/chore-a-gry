@@ -122,7 +122,7 @@ impl App {
     /// Where the client puts its camera for this frame's `scene`: the follow camera, a harness
     /// camera or a story shot, whichever `frame` chose.
     pub fn camera(&self) -> Camera {
-        let c = &self.sim.cam;
+        let c = self.sim.shot();
         Camera { pos: c.pos, target: c.target, fov: c.fov }
     }
 
@@ -154,7 +154,7 @@ impl App {
             s.rescues.count,
             s.rescues.last,
             crate::roads::ground::far_y(x, z, crate::render::FAR_SINK) - crate::roads::ground::land(x, z),
-            s.cam.pos.y - world::ground_y(s.cam.pos.x, s.cam.pos.z),
+            s.shot().pos.y - world::ground_y(s.shot().pos.x, s.shot().pos.z),
             self.render.hoof_sink,
         )
     }
@@ -237,11 +237,11 @@ impl App {
             s.world().cells.len(),
             s.district,
             s.prompt,
-            s.cam.pos.x,
-            s.cam.pos.y,
-            s.cam.pos.z,
-            s.cam.yaw,
-            s.cam.pitch,
+            s.shot().pos.x,
+            s.shot().pos.y,
+            s.shot().pos.z,
+            s.looks().yaw,
+            s.looks().pitch,
             self.time_scale,
             self.hour,
             self.scene.len(),
@@ -425,7 +425,7 @@ impl App {
             sim.rig().him.x = js::dbg(1);
             sim.rig().him.z = js::dbg(2);
             sim.rig().him.y = footing::at(sim.him().x, sim.him().z, Asker::Walker, Hint::NONE).y;
-            sim.cam.yaw = js::dbg(3);
+            sim.look_along(js::dbg(3));
             sim.rig().him.heading = js::dbg(3) + std::f32::consts::PI;
             // every cell round the new start is made now, as `Sim::new` does for the usual one,
             // so the first frame drawn is complete and nothing arrives a cell a frame after it
@@ -550,14 +550,16 @@ impl App {
         }
         self.each_feature(|f, cx| f.after_story(cx));
         // MOVES HOOK: the view widens a little in a sprint (sim/moves.rs)
-        self.sim.cam.fov = crate::story::director::GAME_FOV * if self.photo_off() { sim::moves::fov_scale(self.sim.posing().him) } else { 1.0 };
+        let lens = crate::story::director::GAME_FOV * if self.photo_off() { sim::moves::fov_scale(self.sim.posing().him) } else { 1.0 };
+        // (the picture as the step and the harness's camera left it, through play's lens; a
+        // scene's shot, if one is held and no photo mode is, has it instead)
+        let mut shot = sim::Shot { fov: lens, ..self.sim.shot() };
         if let (Some((p, t, fov)), Photo::Off) = (self.story.camera, self.photo) {
-            self.sim.cam.pos = Vector3::new(p[0], p[1], p[2]);
-            self.sim.cam.target = Vector3::new(t[0], t[1], t[2]);
-            self.sim.cam.fov = fov;
+            shot = sim::Shot { pos: Vector3::new(p[0], p[1], p[2]), target: Vector3::new(t[0], t[1], t[2]), fov };
         }
+        self.sim.frame(shot);
         // (what this frame shows is what "in sight" means until the next: `Sim::in_sight`)
-        self.sim.view = Some((self.sim.cam.pos, self.sim.cam.target, self.sim.cam.fov));
+        self.sim.view = Some((self.sim.shot().pos, self.sim.shot().target, self.sim.shot().fov));
         self.render.story_unarmed = self.story.control;
         self.render.varder_show = self.story.varder_shown();
         for f in &mut self.features {

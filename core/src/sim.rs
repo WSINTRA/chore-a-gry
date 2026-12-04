@@ -66,7 +66,7 @@ mod known;
 pub(crate) mod progress;
 pub use progress::Progress;
 pub(crate) use progress::{KIT_COB, KIT_FEED, KIT_HARNESS, KIT_PAINT, KIT_WHEEL, UP_SPRINGS};
-pub use known::{Him, Known, Shot};
+pub use known::{Him, Known, Looks, Shot};
 /// The town as the renderer and the shell's snapshot read it: everything, to look at.
 mod posing;
 pub use posing::Posing;
@@ -178,7 +178,11 @@ pub struct Sim {
     tiles_at: (f32, f32),
     /// The safety net under the ground (`sim/rescue.rs`): how often it caught something.
     pub(crate) rescues: Rescues,
-    pub(crate) cam: Cam,
+    /// The camera: private to `sim/` (M34 (c5)). Outside it the picture is asked of
+    /// `Known::shot()` and the way he looks of `looks()`; the follow camera is pointed by
+    /// `look_along` and `tilt`, shaken by `shake`, and whoever has the picture for a frame (a
+    /// scene's shot, a photo mode, the fight's hold on the pair) gives it by `frame`.
+    cam: Cam,
     /// What is to be seen and heard this frame (`sim/shown.rs`: `Sim::show`).
     fx: Vec<Fx>,
     pub(crate) prompt: &'static str,

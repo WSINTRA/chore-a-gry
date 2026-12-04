@@ -82,7 +82,7 @@ fn a_left_bike_is_there_until_somebody_rides_it_off() {
     // (stood with his back to it: it comes on out of sight)
     s.stand(d.x - 16.0, d.z, -std::f32::consts::FRAC_PI_2);
     s.step(&Input::default(), DT);
-    s.cam.yaw = std::f32::consts::FRAC_PI_2 + std::f32::consts::PI;
+    s.look_along(std::f32::consts::FRAC_PI_2 + std::f32::consts::PI);
     steps(&mut s, 0.5);
     let at = kept(&s).dumps[0].2.expect("the first spot was not found");
     let i = s.cars().iter().position(|c| c.is_moto() && (c.x - at.0).hypot(c.z - at.1) < 1.0).expect("no bike at the first spot");

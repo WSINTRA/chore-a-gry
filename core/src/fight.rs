@@ -1119,7 +1119,7 @@ impl Boxing {
         let p = sim.him();
         let in_front = wrap_angle((p.x - h.x).atan2(p.z - h.z) - h.heading).abs() <= TUNE.reach.arc;
         // the way the camera looks, level, and how far off it he and the player are
-        let cam = &sim.cam;
+        let cam = sim.shot();
         let looks = (cam.target.x - cam.pos.x).atan2(cam.target.z - cam.pos.z);
         let off = |x: f32, z: f32| wrap_angle((x - cam.pos.x).atan2(z - cam.pos.z) - looks);
         let mine = off(h.x, h.z);
@@ -1724,15 +1724,17 @@ impl Boxing {
         let mut pos = look + dir * d;
         pos.y = pos.y.max(ground_y(pos.x, pos.z) + 0.35);
         // the blow: the nudge, and a small shake
-        let shake = sim.cam.shake * 0.12;
+        let shake = sim.looks().shake * 0.12;
         let t = sim.time * 47.0;
         pos += self.nudge + v3(t.sin(), (t * 1.7).cos(), (t * 1.3).sin()) * shake;
-        let cam = &mut sim.cam;
-        cam.yaw = lerp_angle(cam.yaw, yaw, (6.0 * dt).min(1.0));
-        cam.pitch += (0.2 - cam.pitch) * (4.0 * dt).min(1.0);
+        // (the follow camera is turned and tilted the fight's way, so that it is there when
+        // the fight lets go; the picture is eased from where it was to the fight's own)
+        let l = sim.looks();
+        sim.look_along(lerp_angle(l.yaw, yaw, (6.0 * dt).min(1.0)));
+        sim.tilt(l.pitch + (0.2 - l.pitch) * (4.0 * dt).min(1.0));
         let e = k * k * (3.0 - 2.0 * k);
-        cam.pos += (pos - cam.pos) * e;
-        cam.target += (look + self.nudge * 0.5 - cam.target) * e;
+        let cam = sim.shot();
+        sim.frame(cam.aimed(cam.pos + (pos - cam.pos) * e, cam.target + (look + self.nudge * 0.5 - cam.target) * e));
     }
 
     /// BOXING HOOK (`step`): the prompt at a venue.
@@ -2028,7 +2030,7 @@ impl Boxing {
         p.z = z + 1.6;
         p.y = footing::at(p.x, p.z, Asker::Walker, Hint::NONE).y;
         p.heading = PI;
-        sim.cam.yaw = PI;
+        sim.look_along(PI);
         if a(0) == "bout" {
             let (mut style, mut name, purse) = self.bill();
             if let Some(s) = args[1..].iter().find_map(|s| Style::from_key(s)) {
@@ -2245,7 +2247,7 @@ fn blow_shows(b: &mut Boxing, s: &mut Sim, his: bool, mv: Move, hit: &Landed, (h
         }
         b.impact(mv, c.down, dx, dz);
         if let Some(k) = c.shake {
-            s.cam.shake = s.cam.shake.max(k);
+            s.shake(k);
         }
     }
 }

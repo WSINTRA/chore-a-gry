@@ -233,7 +233,7 @@ pub(crate) const POSES: &[(Pass, Pose)] = &[
     (Pass::Ground, |r, cx| cx.moved = r.sync_cells(cx.scene, cx.sim)),
     (Pass::Around, |r, cx| r.sync_lights(cx.scene, cx.sim)),
     // how far indoors the camera is: a client takes the sky's light down under a roof
-    (Pass::Around, |_, cx| cx.scene.indoor = crate::docks::indoor(cx.sim.cam.pos.x, cx.sim.cam.pos.z)),
+    (Pass::Around, |_, cx| cx.scene.indoor = crate::docks::indoor(cx.sim.shot().pos.x, cx.sim.shot().pos.z)),
     (Pass::Around, |r, cx| r.sync_animals(cx.scene, cx.sim, cx.dt)),
     (Pass::Street, |r, cx| {
         cx.board = cx.sim.board_view();
@@ -775,7 +775,7 @@ impl Render {
     /// pass's in the order it is registered (`render::POSING`).
     pub fn sync(&mut self, scene: &mut Scene, sim: &mut Sim, dt: f32) {
         self.time += dt;
-        self.cam = sim.cam.pos;
+        self.cam = sim.shot().pos;
         let lamps_on = crate::daytime::lamps_on(self.hour);
         let mut cx = Posing { scene, sim, dt, lamps_on, moved: false, board: None, rider: None, load: LoadView::default(), seats: None };
         for pass in Pass::ALL {
@@ -901,7 +901,7 @@ impl Render {
                     self.markers.insert(pk.id, m);
                 }
                 let (root, beacon) = self.markers[&pk.id];
-                let near = (sim.cam.pos.x - pk.x).hypot(sim.cam.pos.z - pk.z) < MARKER_CLEAR;
+                let near = (sim.shot().pos.x - pk.x).hypot(sim.shot().pos.z - pk.z) < MARKER_CLEAR;
                 // (a marker over a vehicle moves with it)
                 scene.node(root).set_position(v3(pk.x, footing::at(pk.x, pk.z, Asker::Feet, Hint::NONE).y, pk.z)).set_visibility(!staged && !near);
                 let pulse = 1.0 + 0.07 * (self.time * 3.2).sin();
@@ -982,7 +982,7 @@ impl Render {
         for f in sim.shown() {
             self.apply_fx(scene, f);
         }
-        let cam = sim.cam.pos;
+        let cam = sim.shot().pos;
         self.fx.update(scene, sim.posing().vehicles, cam, dt);
         for list in [&mut self.tracers, &mut self.tracers_cop] {
             for t in list.iter_mut() {

@@ -552,7 +552,7 @@ impl Prejudice {
             p.z = z;
             p.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
             p.heading = h;
-            s.cam.yaw = h + std::f32::consts::PI;
+            s.look_along(h + std::f32::consts::PI);
             s.make_town_at(x, z);
         };
         match a(0) {

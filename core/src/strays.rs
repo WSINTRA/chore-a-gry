@@ -1278,7 +1278,7 @@ fn update(st: &mut Strays, sim: &mut Sim, dt: f32) {
         }
     }
     // a bark where the dog is: louder near, and from its side of him (`Fx::SoundAt`)
-    let (cp, ct) = (sim.cam.pos, sim.cam.target);
+    let (cp, ct) = (sim.shot().pos, sim.shot().target);
     let (fx_, fz_) = (ct.x - cp.x, ct.z - cp.z);
     let fl = fx_.hypot(fz_).max(1e-3);
     for (x, z, coat) in barks {
@@ -1299,7 +1299,7 @@ fn update(st: &mut Strays, sim: &mut Sim, dt: f32) {
 /// Counts dogs that come or go while the camera can see where they are (`stray_pops`):
 /// as `watch_traps` does for the traps.
 fn watch(st: &mut Strays, sim: &Sim) {
-    let (pos, target, _) = sim.view.unwrap_or((sim.cam.pos, sim.cam.target, sim.cam.fov));
+    let (pos, target, _) = sim.view.unwrap_or((sim.shot().pos, sim.shot().target, sim.shot().fov));
     let (p0, t0) = st.cam;
     let v = |a: [f32; 3]| nalgebra::Vector3::new(a[0], a[1], a[2]);
     let (p0, t0) = (v(p0), v(t0));
@@ -1426,7 +1426,7 @@ fn command(st: &mut Strays, sim: &mut Sim, args: &[&str]) {
             let h = (dx - p[0]).atan2(dz - p[1]);
             sim.stand(p[0], p[1], h);
             // (the follow camera behind him, as `goto` leaves it, so that W walks him at them)
-            sim.cam.yaw = h;
+            sim.look_along(h);
         }
         // a vehicle (`car`: a hatchback, `trap`: a horse and trap) sent along the nearest
         // pack's street towards them from 40 m off, on the near side of the road

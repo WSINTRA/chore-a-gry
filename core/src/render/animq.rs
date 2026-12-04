@@ -188,7 +188,7 @@ impl Render {
     /// `punch`).
     pub(crate) fn animq(&self, scene: &Scene, sim: &Sim) -> String {
         let mut o = String::with_capacity(4096);
-        let c = &sim.cam;
+        let c = sim.shot();
         // (the probe is the harness's: it reads everything, as the posing does)
         let town = sim.posing();
         let p = town.him;
@@ -374,7 +374,7 @@ mod tests {
         };
         assert_eq!(hidden(&a), 0.0, "the follow camera behind him has him in sight");
         // (the wall is on his right, 1.2 m off: 4 m that way is inside the building)
-        a.sim.cam.pos = v3(x - h.cos() * 4.0, y + 1.5, z + h.sin() * 4.0);
+        a.sim.frame(crate::sim::Shot { pos: v3(x - h.cos() * 4.0, y + 1.5, z + h.sin() * 4.0), ..a.sim.shot() });
         assert_eq!(hidden(&a), 1.0, "from inside the building the wall is between them");
     }
 

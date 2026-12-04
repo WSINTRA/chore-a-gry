@@ -282,7 +282,7 @@ impl Farmyard {
                 let (x, z) = c.local(d.0 + 0.5, d.1);
                 let h = (c.x - x).atan2(c.z - z);
                 sim.stand(x, z, h);
-                sim.cam.yaw = h;
+                sim.look_along(h);
             }
             // `farm here <kind>`: one 5 m in front of him, side on
             ["here", word] => {
@@ -299,7 +299,7 @@ impl Farmyard {
                 }
                 if let Some(i) = sim.car_index(it.id()) {
                     sim.seat_player(i);
-                    sim.cam.yaw = ph;
+                    sim.look_along(ph);
                 }
             }
             // `farm hitch`: the nearest trailer put on the tractor he is on, at once, in line

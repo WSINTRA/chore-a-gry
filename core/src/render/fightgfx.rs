@@ -138,7 +138,7 @@ pub(crate) const POSES: &[(Pass, Pose)] = &[(Pass::Far, |r, cx| r.extra.sync(cx.
 
 impl Extra {
     pub fn sync(&mut self, scene: &mut Scene, mats: &Mats, sim: &mut Sim) {
-        let cam = sim.cam.pos;
+        let cam = sim.shot().pos;
         let near = |x: f32, z: f32, r: f32| (x - cam.x).hypot(z - cam.z) < r;
         let loaded = |sim: &Sim, x: f32, z: f32| sim.world().cells.contains_key(&crate::grid::cell_of(x, z));
         // billboards, with the headline of the day

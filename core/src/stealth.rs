@@ -731,7 +731,7 @@ impl Stealth {
         }
         self.throw_cd = 1.2;
         let (px, pz) = (sim.him().x, sim.him().z);
-        let (dx, dz) = (sim.cam.yaw.sin(), sim.cam.yaw.cos());
+        let (dx, dz) = (sim.looks().yaw.sin(), sim.looks().yaw.cos());
         let (x, z) = first_hit(sim.world(), (px + dx * 0.6, pz + dz * 0.6), (px + dx * 14.0, pz + dz * 14.0));
         self.noise(NoiseKind::Throw, x, z);
         sim.face_him(dx.atan2(dz));
@@ -1257,7 +1257,7 @@ impl Stealth {
                 continue;
             }
             // the camera looks along (sin yaw, cos yaw)
-            let a = wrap_angle((h.x - px).atan2(h.z - pz) - sim.cam.yaw);
+            let a = wrap_angle((h.x - px).atan2(h.z - pz) - sim.looks().yaw);
             if !first {
                 o.push(',');
             }

@@ -584,7 +584,7 @@ impl Jobs {
         if let Some(i) = sim.player_car() {
             let c = &mut sim.rig().vehicles[i];
             (c.x, c.z, c.h, c.vx, c.vz) = (p[0], p[1], h, 0.0, 0.0);
-            sim.cam.yaw = h;
+            sim.look_along(h);
         }
     }
 
@@ -666,10 +666,10 @@ impl Jobs {
                 let inside = sim.him().car.is_some() && sim.him().car == job.car && (st.targets[ti].mode == Mode::Enter || st.targets[ti].follow_car);
                 // (STORY HOOK: not over a cut scene or a conversation, which hold the camera)
                 if !inside && !sim.asked.shield {
-                    let f = (sim.cam.target - sim.cam.pos).normalize();
+                    let f = (sim.shot().target - sim.shot().pos).normalize();
                     let r = f.cross(&crate::math::v3(0.0, 1.0, 0.0)).normalize();
                     let u = r.cross(&f);
-                    let p = crate::math::v3(mx, footing::at(mx, mz, Asker::Feet, Hint::NONE).y + 2.2, mz) - sim.cam.pos;
+                    let p = crate::math::v3(mx, footing::at(mx, mz, Asker::Feet, Hint::NONE).y + 2.2, mz) - sim.shot().pos;
                     let _ = write!(o, ",\"mk\":[{:.2},{:.2},{:.2}],\"dist\":{:.0}", p.dot(&r), p.dot(&u), p.dot(&f), dist);
                 }
             }
@@ -1243,8 +1243,7 @@ mod tests {
         // he gets down; the cob and trap stand where he pulled up while he can see them, and
         // the cob is not on his tether as well meanwhile
         let (tx, tz) = s.cars().iter().find(|c| c.id == car).map(|c| (c.x, c.z)).expect("the trap vanished as the job ended");
-        s.cam.pos = crate::math::v3(tx + 6.0, ground_y(tx, tz) + 1.7, tz + 6.0);
-        s.cam.target = crate::math::v3(tx, ground_y(tx, tz) + 1.0, tz);
+        s.frame(s.shot().aimed(crate::math::v3(tx + 6.0, ground_y(tx, tz) + 1.7, tz + 6.0), crate::math::v3(tx, ground_y(tx, tz) + 1.0, tz)));
         with(&mut s, |j, s| j.job_leave(s));
         assert!(s.cars().iter().any(|c| c.id == car), "the trap vanished in view");
         assert!(s.him().car.is_none() || s.posing().him.board.is_some(), "he is still sat on the trap");
@@ -1252,8 +1251,7 @@ mod tests {
         // he is down; he looks away: the trap goes, and the cob is home
         run(&mut s, 3.0);
         assert!(s.him().car.is_none() && s.posing().him.board.is_none());
-        s.cam.pos = crate::math::v3(tx + 400.0, 0.0, tz + 400.0);
-        s.cam.target = crate::math::v3(tx + 800.0, 0.0, tz + 800.0);
+        s.frame(s.shot().aimed(crate::math::v3(tx + 400.0, 0.0, tz + 400.0), crate::math::v3(tx + 800.0, 0.0, tz + 800.0)));
         with(&mut s, |j, s| j.job_leave(s));
         assert!(s.cars().iter().all(|c| c.id != car), "the trap is still about");
         assert!(!of(&s).gry_chored());

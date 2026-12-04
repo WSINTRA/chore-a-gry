@@ -377,7 +377,7 @@ impl Render {
     /// is on one (`Seats::in_car`).
     fn sync_motos(&mut self, scene: &mut Scene, sim: &Sim, board: Option<BoardView>, dt: f32) -> Option<(Frame, CarKind, f32)> {
         let mut m = std::mem::take(&mut self.motos);
-        let cam = sim.cam.pos;
+        let cam = sim.shot().pos;
         let mut seen: HashSet<u32> = HashSet::new();
         let mut seat = None;
         let mount = sim.mount();

@@ -183,8 +183,7 @@ fn a_ride_stage_whose_vehicle_has_gone_gets_it_back_and_does_not_fail_over_and_o
 
 /// Points the game's camera from `from` at `at` (as the follow camera would be).
 fn look(sim: &mut Sim, from: (f32, f32), at: (f32, f32)) {
-    sim.cam.pos = crate::math::v3(from.0, ground_y(from.0, from.1) + 1.7, from.1);
-    sim.cam.target = crate::math::v3(at.0, ground_y(at.0, at.1) + 1.0, at.1);
+    sim.frame(sim.shot().aimed(crate::math::v3(from.0, ground_y(from.0, from.1) + 1.7, from.1), crate::math::v3(at.0, ground_y(at.0, at.1) + 1.0, at.1)));
 }
 
 /// Nothing pops in or out in view: walking home at the end of 01 the cob is already off his
@@ -1035,7 +1034,7 @@ fn after_a_cut_the_games_camera_has_room_behind_him() {
         }
         assert_eq!(field(&d, "story_stage_id"), "phone", "{}", d.snapshot());
         d.goto(&mut sim.cued());
-        sim.cam.yaw = crate::math::wrap_angle(turn as f32 * PI / 4.0);
+        sim.look_along(crate::math::wrap_angle(turn as f32 * PI / 4.0));
         let mut seen = vec![];
         for _ in 0..(180.0 / DT) as usize {
             let before = field(&d, "story_mode");
@@ -1045,9 +1044,9 @@ fn after_a_cut_the_games_camera_has_room_behind_him() {
             if before == "cut" && field(&d, "story_mode") != "cut" {
                 // (the frame after: the camera as the simulation has it, following him)
                 sim.step(&Input::default(), DT);
-                let c = &sim.cam;
-                assert!(c.lift == 0.0 && c.dist >= 3.0, "turned {turn}, after the cut before {stage}: the camera {:.2} m behind him, lifted {:.2}", c.dist, c.lift);
-                assert!(!sim.world().solid_at(c.pos, 0.12), "turned {turn}, after the cut before {stage}: the camera is inside something");
+                let ((dist, lift), at) = (sim.follow_room(), sim.shot());
+                assert!(lift == 0.0 && dist >= 3.0, "turned {turn}, after the cut before {stage}: the camera {:.2} m behind him, lifted {:.2}", dist, lift);
+                assert!(!sim.world().solid_at(at.pos, 0.12), "turned {turn}, after the cut before {stage}: the camera is inside something");
                 seen.push(stage.clone());
             }
             if stage == "after" || d.scene_id().is_none() {

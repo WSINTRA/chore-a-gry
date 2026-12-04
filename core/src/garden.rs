@@ -26,7 +26,7 @@ pub(crate) fn heard(s: &Sim) -> Option<(f32, f32, f32)> {
     if d > RANGE {
         return None;
     }
-    let (c, t) = (s.cam.pos, s.cam.target);
+    let (c, t) = (s.shot().pos, s.shot().target);
     let (fx, fz) = (t.x - c.x, t.z - c.z);
     let f = fx.hypot(fz).max(1e-4);
     let (rx, rz) = (-fz / f, fx / f);

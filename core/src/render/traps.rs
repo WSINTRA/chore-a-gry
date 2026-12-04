@@ -240,7 +240,7 @@ impl Render {
     /// Horses on greens and in fields, and the coursing: nodes come and go with the simulation's
     /// lists, and anything a long way off is not drawn.
     pub(super) fn sync_animals(&mut self, scene: &mut Scene, sim: &Sim, dt: f32) {
-        let (px, pz) = (sim.cam.pos.x, sim.cam.pos.z);
+        let (px, pz) = (sim.shot().pos.x, sim.shot().pos.z);
         let mut seen: HashSet<u32> = HashSet::new();
         for h in &crate::animals::of(sim).horses {
             seen.insert(h.id);

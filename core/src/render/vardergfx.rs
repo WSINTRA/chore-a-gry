@@ -146,7 +146,7 @@ impl VarderGfx {
             scene.node(player).set_visibility(!show.hidden);
         }
         let Some(home) = crate::varder::home() else { return };
-        let cam = sim.cam.pos;
+        let cam = sim.shot().pos;
         let d = (cam.x - home.ox).hypot(cam.z - home.oz);
         if d > NEAR.1 {
             if let Some(b) = self.built.take() {
@@ -209,8 +209,7 @@ mod tests {
         let home = crate::varder::home().expect("The Green has his varder");
         let mut sim = Sim::new(20282);
         let (x, z) = home.plan(FOOT_DOWN + 5.0, 0.0);
-        sim.cam.pos = v3(x, home.gy + 1.7, z);
-        sim.cam.target = home.at(0.0, 0.0, 1.5);
+        sim.frame(sim.shot().aimed(v3(x, home.gy + 1.7, z), home.at(0.0, 0.0, 1.5)));
         let mut scene = Scene::new();
         let r = Render::new(&mut scene);
         (sim, scene, r, home)
@@ -310,10 +309,13 @@ mod tests {
         r.sync(&mut scene, &mut sim, DT);
         assert!(!scene.get(marker).unwrap().visible);
         // far off: taken away, and built again when he is back
-        sim.cam.pos.x += NEAR.1 + 50.0;
+        let mut far = sim.shot();
+        far.pos.x += NEAR.1 + 50.0;
+        sim.frame(far);
         r.sync(&mut scene, &mut sim, DT);
         assert!(r.varder.built.is_none() && [frame, leaves[0], leaves[1], marker].iter().all(|h| scene.get(*h).is_none()));
-        sim.cam.pos.x -= NEAR.1 + 50.0;
+        far.pos.x -= NEAR.1 + 50.0;
+        sim.frame(far);
         r.sync(&mut scene, &mut sim, DT);
         assert!(r.varder.built.is_some());
     }
