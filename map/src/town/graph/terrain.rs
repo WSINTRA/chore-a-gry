@@ -84,21 +84,37 @@ pub(super) fn ground_cover(n: &Net, gr: &ground::Ground, p: P) -> usize {
     let t = if matches!(t, T_CROP | T_FIELD | T_MOOR) && raised() {
         T_GRASS
     } else if matches!(t, T_CROP | T_FIELD | T_MOOR) {
-        match n.nearest_where(p[0], p[1], 34.0, |_, e| !matches!(e.class, Class::Track | Class::Path | Class::Alley)) {
-            Some(h) => {
-                let c = n.edges[h.edge as usize].class;
-                let beyond = h.d - c.corridor();
-                // how far the road stands above the land it crosses here
-                let lifted = gr.profile(n, h.edge, h.s) - ground::base(p[0], p[1]);
-                // (not on the open moor, where a road along a hillside stands that far over
-                // the land on its downhill side for a mile, and the heather comes up to the
-                // verge: Raven Howe Road ran between stripes of lawn and moor as the land
-                // rolled past the 1.2 m; a real embankment there is `raised`, above)
-                let reach = if lifted > 1.2 && t != T_MOOR { 13.0 + lifted * 1.2 } else { 2.6 };
-                if beyond < reach { T_GRASS } else { t }
+        // (by every road within reach, not the nearest alone, and wider by degrees as the road
+        // stands higher: the band jumped from 2.6 m to 14 m where the nearest road changed or
+        // rose past 1.2 m over the land, and its edge was a staircase of the ground's squares
+        // beside the road, Moor Road at Leazes Gate)
+        let mut near: Vec<(u32, f32, f32)> = vec![];
+        n.segs_near(p[0], p[1], 34.0, |e, k| {
+            let ed = &n.edges[e as usize];
+            if matches!(ed.class, Class::Track | Class::Path | Class::Alley) {
+                return;
             }
-            None => t,
-        }
+            let (d, f) = seg_dist(p, ed.pts[k as usize], ed.pts[k as usize + 1]);
+            let s = ed.cum[k as usize] + (ed.cum[k as usize + 1] - ed.cum[k as usize]) * f;
+            match near.iter_mut().find(|q| q.0 == e) {
+                Some(q) if d < q.1 => *q = (e, d, s),
+                Some(_) => {}
+                None => near.push((e, d, s)),
+            }
+        });
+        let verge = near.iter().any(|&(e, d, s)| {
+            let c = n.edges[e as usize].class;
+            let beyond = d - c.corridor();
+            // how far the road stands above the land it crosses here
+            let lifted = gr.profile(n, e, s) - ground::base(p[0], p[1]);
+            // (not on the open moor, where a road along a hillside stands that far over the
+            // land on its downhill side for a mile, and the heather comes up to the verge: Raven
+            // Howe Road ran between stripes of lawn and moor as the land rolled past the 1.2 m;
+            // a real embankment there is `raised`, above)
+            let bank = if t != T_MOOR { smooth01((lifted - 1.2) / 0.6) } else { 0.0 };
+            beyond < 2.6 + (10.4 + lifted.max(0.0) * 1.2) * bank
+        });
+        if verge { T_GRASS } else { t }
     } else {
         t
     };
@@ -215,13 +231,32 @@ pub(super) fn under_road(n: &Net, gr: &ground::Ground, p: P) -> bool {
         let (k, last) = (k as usize, ed.pts.len() - 2);
         let (d, t) = seg_dist(p, ed.pts[k], ed.pts[k + 1]);
         // (an A-road out of town draws its verges and no pavements: `edge_surface`)
-        let drawn = if c == Class::A && !in_town(n, p) { c.half() + c.verge() } else { c.corridor() };
+        // (nor a track's, which draws no verge: a stripe of bare tarmac ran along each side of
+        // every track through the grass)
+        let drawn = if c == Class::A && !in_town(n, p) { c.half() + c.verge() } else if c == Class::Track { c.half() } else { c.corridor() };
         // (past a road's end with the pavement across it, `end_kerb`, the corners of that too)
         if d >= drawn.hypot(end_pave(c)) - IN {
             return;
         }
         let s = ed.cum[k] + (ed.cum[k + 1] - ed.cum[k]) * t;
         let end = if t <= 0.0 && k == 0 { Some(ed.a) } else if t >= 1.0 && k == last { Some(ed.b) } else { None };
+        // (out in the country, at a junction of three roads or more, short of the end of a
+        // road's strip or past its end, only under the junction's own outline: the band each
+        // road would draw there ran on past the junction's corners where another road leaves
+        // alongside it, Leazes Gate's mouth off Moor Road, and behind the end of a wide road
+        // across the narrower one it meets, in a half circle of bare tarmac). Only where no road
+        // into it draws pavements, which go round its corners outside that outline (a main road
+        // just outside a district, High Street, would have had grass under its pavements).
+        let junction = if s < ed.ta { Some(ed.a) } else if s > ed.len - ed.tb { Some(ed.b) } else { None }.filter(|&ni| {
+            let nd = &n.nodes[ni as usize];
+            let bare = |o: &(u32, bool)| matches!(n.edges[o.0 as usize].class, Class::A | Class::Lane | Class::Track | Class::Path);
+            nd.out.len() >= 3 && nd.r == 0.0 && !in_town(n, [nd.x, nd.z]) && nd.out.iter().all(bare)
+        });
+        if let Some(ni) = junction {
+            let rim = &rims(n)[ni as usize];
+            hit = rim.len() >= 3 && roads::poly_contains(&rim, p) && roads::poly_dist(&rim, p) > IN && !gr.under_deck(e, s, p) && !gr.over_beck(e, s);
+            return;
+        }
         let ok = match end {
             None => d < drawn - IN,
             // (where one road runs on into the next, round the outside of the bend)
@@ -235,6 +270,13 @@ pub(super) fn under_road(n: &Net, gr: &ground::Ground, p: P) -> bool {
                 }
                 0 | 1 => false,
                 2 => d < drawn - IN,
+                // (and out in the country only under the junction's outline, `junction` above:
+                // behind the end of a wide street across the lane it meets, Viaduct Road at Raven
+                // Howe Road)
+                _ if !in_town(n, [n.nodes[ni as usize].x, n.nodes[ni as usize].z]) => {
+                    let rim = &rims(n)[ni as usize];
+                    d < c.half() && (rim.len() < 3 || roads::poly_contains(rim, p))
+                }
                 _ => d < c.half(),
             },
         };
@@ -243,6 +285,12 @@ pub(super) fn under_road(n: &Net, gr: &ground::Ground, p: P) -> bool {
         hit = ok && !gr.under_deck(e, s, p) && !gr.over_beck(e, s);
     });
     hit
+}
+
+/// Every junction's outline (`Net::junction_rim`), worked out once.
+fn rims(n: &Net) -> &'static Vec<Vec<P>> {
+    static RIMS: std::sync::OnceLock<Vec<Vec<P>>> = std::sync::OnceLock::new();
+    RIMS.get_or_init(|| (0..n.nodes.len() as u32).map(|ni| n.junction_rim(ni)).collect())
 }
 
 /// One square of the ground whose corners are covered with different things (`kq`, in the order

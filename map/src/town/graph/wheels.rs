@@ -422,7 +422,8 @@ fn roads_that_lie_over_each_other_are_at_one_height() {
         if nd.r > 0.0 || rim.is_empty() || rim.len() != nd.out.len() * PER {
             continue;
         }
-        let ends: Vec<f32> = nd.out.iter().map(|&(e, at_b)| { let ed = &n.edges[e as usize]; gr.profile(n, e, if at_b { ed.len - ed.tb } else { ed.ta }) }).collect();
+        let round = n.round(ni as u32);
+        let ends: Vec<f32> = round.iter().map(|&(e, at_b)| { let ed = &n.edges[e as usize]; gr.profile(n, e, if at_b { ed.len - ed.tb } else { ed.ta }) }).collect();
         for k in 0..ends.len() {
             let kerb = &rim[k * PER + 1..(k + 1) * PER];
             let len = roads::cumlen(kerb).last().copied().unwrap_or(0.0);
@@ -430,7 +431,7 @@ fn roads_that_lie_over_each_other_are_at_one_height() {
             corners += 1;
             // (a kerb of no length: the two ends are one point, or the roads run on into each other)
             if len > 0.5 && rise / len > 1.0 / 3.0 {
-                steep.push((rise / len, format!("{rise:.2} m in {len:.1} m of kerb at {:.0}, {:.0} between {} and {}", nd.x, nd.z, n.name(nd.out[k].0), n.name(nd.out[(k + 1) % ends.len()].0))));
+                steep.push((rise / len, format!("{rise:.2} m in {len:.1} m of kerb at {:.0}, {:.0} between {} and {}", nd.x, nd.z, n.name(round[k].0), n.name(round[(k + 1) % ends.len()].0))));
             }
         }
     }

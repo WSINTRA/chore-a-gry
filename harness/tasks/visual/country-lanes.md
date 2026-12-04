@@ -77,6 +77,16 @@ Done 2026-12-03 (CL1 to CL9), with what was found on the way:
   join the roadside wall: a short gap shows at some corners.
 - [ ] CL22 The grid is drawn level on the road; where the road has a crossfall the bars sit a
   centimetre or two proud on one side.
+- [x] CL23 Forks. Where a lane or track leaves a road at a shallow angle the two carriageways lie
+  over each other for tens of metres past the junction (Leazes Gate off Moor Road at Langrigg
+  Fields, 8 degrees, story 09's drive down to The Green: "road looks janked"). Scenario
+  `country-forks` (`leazes-gate-*`, by day and at night, from the van's camera and from the air);
+  `cargo test -p chore_map --release fork_census -- --ignored --nocapture` lists every such
+  junction with the tarmac ground left bare round it. Done when the junction's corners follow the
+  road's own edges, no tarmac ground shows beside it (`country_forks_leave_no_bare_tarmac`), the
+  lane's worn verge stays off the road it leaves, the road's centre line and outer edge line run
+  on through the junction, its edge line is broken across the lane's mouth, and no give-way line
+  lies out in the road.
 
 ## Left for later
 

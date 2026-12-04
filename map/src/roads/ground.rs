@@ -616,6 +616,12 @@ impl Ground {
         None
     }
 
+    /// The line junction `ni`'s surface is laid a skin over at a point (`Fan::top`), where it lays
+    /// one there.
+    pub(crate) fn junction_y(&self, ni: u32, p: P) -> Option<f32> {
+        self.fans[ni as usize].as_ref()?.top(p)
+    }
+
     /// A plain junction's carriageway as `node_surface` draws it at the least (it lifts its
     /// kerbs and rings over the ground, never lowers them): a fan straight out from its middle
     /// (`node_mid`) to its rim (`Net::junction_rim`), each road's end at that road's height there
@@ -631,8 +637,8 @@ impl Ground {
         if rim.is_empty() || rim.len() != nd.out.len() * PER {
             return None;
         }
-        let ends: Vec<f32> = nd
-            .out
+        let round = net.round(ni);
+        let ends: Vec<f32> = round
             .iter()
             .map(|&(e, at_b)| {
                 let ed = &net.edges[e as usize];
@@ -649,9 +655,9 @@ impl Ground {
         // laid a skin over there (`node_surface`: paved a kerb up in town and on the bigger
         // roads, else grass 3 cm up)
         let town = net.layout.district_at([nd.x, nd.z]).is_some();
-        let corners: Vec<(f32, f32)> = (0..nd.out.len())
+        let corners: Vec<(f32, f32)> = (0..round.len())
             .map(|k| {
-                let (ca, cb) = (net.edges[nd.out[k].0 as usize].class, net.edges[nd.out[(k + 1) % nd.out.len()].0 as usize].class);
+                let (ca, cb) = (net.edges[round[k].0 as usize].class, net.edges[round[(k + 1) % round.len()].0 as usize].class);
                 let (wa, wb) = (ca.verge() + ca.pavement(), cb.verge() + cb.pavement());
                 let paved = (wa > 0.0 || wb > 0.0) && (town || matches!(ca, Class::Estate | Class::Street | Class::Terrace | Class::Main));
                 (wa.max(wb).max(1.6), if paved { crate::roads::PAVE_Y } else { -0.01 })

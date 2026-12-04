@@ -354,6 +354,26 @@ the greens (`crowd::spots`).
   tussocks, ling, gorse; crossed cards near by, one card to 200 m). Far off a wall or hedge is a
   low ridge (`roadside_far`). Harness: scenario `country-lanes`; `cargo test -p chore_map
   --release roadside_census -- --ignored --nocapture` prints what is planned along every road.
+- **Junctions out in the country** (`town/graph/nodes.rs`, `town/graph/forks.rs`): a corner
+  between two arms of one road running on through a junction follows the road's own edges, not
+  the straight line between the ends of its strips (`Net::corner_along`, the rim and the ground
+  the same); a junction whose roads' first metres go round it in another order than the ends of
+  their strips is drawn round by the ends (`Net::round`); the ground is tarmac there only under
+  the junction's own outline (`terrain::under_road`); an A road's centre line, and its edge
+  line on the side no road leaves, run on across it (`lines_through`). Only where no road into
+  the junction draws pavements (A, lane, track, path): a main road or street just outside a
+  district keeps its town corners. The grass band beside a country road (`ground_cover`)
+  widens by degrees as the road stands higher over the land, from every road near, not by a
+  jump at 1.2 m from the nearest one. Where a lane or track
+  forks off a road at a shallow angle (`forks::fork`: Leazes Gate off Moor Road, Beacon Lane
+  along South Road) the two lie over each other past the junction: the lane's worn verge stays
+  off the other's carriageway, an A road's edge line is broken across the lane's mouth, no
+  give-way line is painted out in the road, and a track is laid a hair under the bigger road.
+  None of it moves a road or a junction, and wheels and feet stand where they did but on the
+  country junctions' corners. `cargo test -p chore_map --release fork_census -- --ignored
+  --nocapture` lists the forks and any junction leaving tarmac ground bare; `JUNCTION_R=50
+  JUNCTIONS=x,z harness/roads-picture.sh` draws one wider, with the paint and the lanes' wear.
+  Scenario `country-forks`.
 - **Buildings**: the builders (`terrace_row`, `council_block`, `parade`, `shed`, `tower` ...)
   given a frame at any angle (`F::free`); what they make solid is an oriented box (`world::Obb`).
 - **Traffic and people** (`sim/graph.rs`): the AI's three junctions are node numbers; a car

@@ -819,6 +819,78 @@ impl Net {
         (self.edges[h.edge as usize].class.band(h.off), Some(h))
     }
 
+    /// The roads of a junction in the order its surface goes round it (`junction_rim`,
+    /// `node_surface`): `Node::out`, clockwise by the way each road leaves over its first few
+    /// metres, but out in the country, where those first metres and the ends of the roads'
+    /// strips go round it in different orders, by the ends. (A lane that forks off a road at a
+    /// shallow angle may leave on the one side of it and run on to the other: Leazes Gate off
+    /// Moor Road, whose corners were drawn from the one side of the road to the other, across the
+    /// road, and left a wedge of it bare.) Not where a dual carriageway runs through
+    /// (`town::graph`'s `reservation` goes by `out`).
+    pub fn round(&self, ni: u32) -> Vec<(u32, bool)> {
+        let nd = &self.nodes[ni as usize];
+        let c = [nd.x, nd.z];
+        // (a road not cut back from the junction by its first few metres)
+        let end = |&(e, at_b): &(u32, bool)| {
+            let ed = &self.edges[e as usize];
+            let t = (if at_b { ed.tb } else { ed.ta }).max((ed.len * 0.5).min(4.0));
+            bearing(sub(ed.at(if at_b { ed.len - t } else { t }).0, c))
+        };
+        let ends: Vec<f32> = nd.out.iter().map(end).collect();
+        let m = ends.len();
+        let crossed = m >= 3 && (0..m).filter(|&k| ends[(k + 1) % m] < ends[k]).count() != 1;
+        // (nor where a road with pavements comes in, at the edge of the town)
+        let paved = nd.out.iter().any(|o| !matches!(self.edges[o.0 as usize].class, Class::A | Class::Lane | Class::Track | Class::Path));
+        if !crossed || self.layout.district_at(c).is_some() || paved {
+            return nd.out.clone();
+        }
+        let mut v = nd.out.clone();
+        v.sort_by(|a, b| end(a).total_cmp(&end(b)));
+        v
+    }
+
+    /// Out in the country, the line round the corner of junction `ni` between two of its roads
+    /// that are one road (of one name and class) running on nearly straight through it, from
+    /// the one (`a`, which end) to the other (`b`), `wa` out to
+    /// the right of the first and `wb` to the left of the second: along the roads' own lines from
+    /// the end of the first's strip to the middle and on to the end of the second's, as many
+    /// points as a kerb's curve (`kerb_straight`). None otherwise. (Drawn straight from end to
+    /// end, the kerb cut inside a road that bends through a junction, and the road's own edge
+    /// was left as bare tarmac on the outside of the bend: Raven Howe Road at Viaduct Road.)
+    pub(crate) fn corner_along(&self, ni: u32, a: (u32, bool), b: (u32, bool), wa: f32, wb: f32) -> Option<Vec<P>> {
+        let nd = &self.nodes[ni as usize];
+        if self.layout.district_at([nd.x, nd.z]).is_some() {
+            return None;
+        }
+        // a point `d` metres from the middle along a road of the junction, `w` to the left of
+        // the way it leaves
+        let at = |(e, at_b): (u32, bool), d: f32, w: f32| {
+            let ed = &self.edges[e as usize];
+            let (p, dir) = ed.at(if at_b { ed.len - d } else { d });
+            add(p, mul(left(if at_b { mul(dir, -1.0) } else { dir }), w))
+        };
+        let trim = |(e, at_b): (u32, bool)| {
+            let ed = &self.edges[e as usize];
+            if at_b { ed.tb } else { ed.ta }
+        };
+        let (ta, tb) = (trim(a), trim(b));
+        let way = |o: (u32, bool), t: f32| unit(sub(at(o, t + 0.5, 0.0), at(o, t, 0.0)));
+        let (ea, eb) = (&self.edges[a.0 as usize], &self.edges[b.0 as usize]);
+        // (a road with no pavements out here: the corners of one with pavements are as in town)
+        if ea.name != eb.name || ea.class != eb.class || !matches!(ea.class, Class::A | Class::Lane) || dot(way(a, ta), way(b, tb)) > -0.7 || ta + tb < 1.0 {
+            return None;
+        }
+        let m = KERB_ARC + 3;
+        Some(
+            (0..m)
+                .map(|i| {
+                    let d = (ta + tb) * i as f32 / (m - 1) as f32;
+                    if d <= ta { at(a, ta - d, -wa) } else { at(b, d - ta, wb) }
+                })
+                .collect(),
+        )
+    }
+
     /// The outline of the carriageway of a plain junction of three or more roads, or of a corner
     /// where two meet end to end (as `town::graph` surfaces it): round it clockwise, each arm's
     /// end from kerb to kerb and the kerb round the corner to the next. Empty for a roundabout, a
@@ -837,10 +909,9 @@ impl Net {
         if matches!(nd.kind, NodeKind::Roundabout | NodeKind::Head) || (kept < 3 && !corner) {
             return vec![];
         }
-        let arms: Vec<(P, P, Class)> = nd
-            .out
+        let kept: Vec<(u32, bool)> = self.round(ni).into_iter().filter(|o| keep(&self.edges[o.0 as usize])).collect();
+        let arms: Vec<(P, P, Class)> = kept
             .iter()
-            .filter(|o| keep(&self.edges[o.0 as usize]))
             .map(|&(e, at_b)| {
                 let ed = &self.edges[e as usize];
                 let (p, d) = ed.at(if at_b { ed.len - ed.tb } else { ed.ta });
@@ -852,7 +923,8 @@ impl Net {
             let ((pa, da, ca), (pb, db, cb)) = (arms[k], arms[(k + 1) % arms.len()]);
             let (ka, kb) = (add(pa, mul(left(da), -ca.half())), add(pb, mul(left(db), cb.half())));
             rim.push(add(pa, mul(left(da), ca.half())));
-            rim.extend(kerb_fillet(ka, da, kb, db).unwrap_or_else(|| kerb_straight(ka, kb)));
+            let along = || self.corner_along(ni, kept[k], kept[(k + 1) % kept.len()], ca.half(), cb.half());
+            rim.extend(kerb_fillet(ka, da, kb, db).or_else(along).unwrap_or_else(|| kerb_straight(ka, kb)));
         }
         rim
     }

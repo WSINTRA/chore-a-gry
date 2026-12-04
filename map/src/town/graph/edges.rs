@@ -376,7 +376,13 @@ pub(super) fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0
             Class::Alley => g.ribbon(T_COBBLE, a, b, -half, half, SKIN),
             // an unmade track: peaty mud, shingle and a tussock or two (in pasture's meadow grass
             // it read as a glowing lime ribbon across the moor, and grew the grass of a field)
-            Class::Track => g.ribbon(T_BANK, a, b, -half, half, SKIN),
+            // (a hair under the carriageway of a bigger road it lies over, which shows there:
+            // where a track forks off a road at a shallow angle the two were laid at one height
+            // and fought, a saw of mud along the tarmac: Beacon Lane beside South Road)
+            Class::Track => {
+                let under = super::forks::margin(n, e, mid, &|ed| ed.class.rank() < c.rank()) < half;
+                g.ribbon(T_BANK, a, b, -half, half, if under { SKIN - 0.012 } else { SKIN })
+            }
             // on a hill (The Quarry): a worn 1990s scar, and rough steps up one called `... Steps`
             Class::Path if hill_cover(lerp(a.p, b.p, 0.5)).is_some() => hill_path_surface(g, a, b, half, n.name(e).ends_with("Steps")),
             Class::Path => path_surface(g, a, b, half),
@@ -467,7 +473,7 @@ fn kerbed_stretch(g: &mut Gen, r: &RoadEdge, a: &Sec, b: &Sec, bare: bool) {
                 g.stripe(WHITE, a, b, -0.07, 0.07);
             }
             for o in [-(half - 0.25), half - 0.25] {
-                g.stripe(WHITE, a, b, o - 0.05, o + 0.05);
+                edge_line(g, r, a, b, o);
             }
         }
         _ if bare => {}
@@ -501,6 +507,36 @@ fn kerbed_stretch(g: &mut Gen, r: &RoadEdge, a: &Sec, b: &Sec, bare: bool) {
             for o in [half - 0.7, half - 0.45] {
                 g.stripe(YELLOW, a, b, s * o - 0.05, s * o + 0.05);
             }
+        }
+    }
+}
+
+/// An A road's edge line `o` left of its centre line between two cross-sections: solid, but out
+/// in the country broken (a metre on, a metre off) across the carriageway of a lesser road that
+/// lies over it, as across the mouth of a lane that forks off at a shallow angle (it ran on
+/// solid through the lane's tarmac, apart from its edge: Leazes Gate off Moor Road).
+fn edge_line(g: &mut Gen, r: &RoadEdge, a: &Sec, b: &Sec, o: f32) {
+    let RoadEdge { n, e, c, .. } = *r;
+    if in_town(n, lerp(a.p, b.p, 0.5)) {
+        g.stripe(WHITE, a, b, o - 0.05, o + 0.05);
+        return;
+    }
+    let lesser = |ed: &roads::Edge| ed.class.traffic() && ed.class.rank() > c.rank();
+    for (t0, t1, on) in super::forks::pieces(n, e, a, b, o, &lesser) {
+        let (p, q) = (super::forks::sec_between(a, b, t0), super::forks::sec_between(a, b, t1));
+        if !on {
+            g.stripe(WHITE, &p, &q, o - 0.05, o + 0.05);
+            continue;
+        }
+        let len = q.s - p.s;
+        let mut s = (p.s / 2.0).floor() * 2.0;
+        while len > 0.01 && s < q.s {
+            let (s0, s1) = (s.max(p.s), (s + 1.0).min(q.s));
+            if s1 > s0 + 0.05 {
+                let (u, v) = (super::forks::sec_between(&p, &q, (s0 - p.s) / len), super::forks::sec_between(&p, &q, (s1 - p.s) / len));
+                g.stripe(WHITE, &u, &v, o - 0.05, o + 0.05);
+            }
+            s += 2.0;
         }
     }
 }
@@ -541,9 +577,16 @@ fn give_way_lines(g: &mut Gen, r: &RoadEdge) {
         }
         // the approach lane is on the left of traffic arriving
         let side = if at_b { 1.0 } else { -1.0 };
+        // (at a fork in the country, none of it on the other road's carriageway: a lane's mouth
+        // there is still inside the road it leaves, and its give-way line lay across that
+        // road, apart from the end of either, `forks::fork`)
+        let fork = super::forks::fork(n, node);
         let mut o = 0.3;
         while o < half - 0.5 {
-            g.stripe(WHITE, &sa, &sb, (side * o).min(side * (o + 0.6)), (side * o).max(side * (o + 0.6)));
+            let mid = add(lerp(sa.p, sb.p, 0.5), mul(sa.l, side * (o + 0.3)));
+            if !(fork && super::forks::margin(n, r.e, mid, &|ed| ed.class.traffic()) < 0.0) {
+                g.stripe(WHITE, &sa, &sb, (side * o).min(side * (o + 0.6)), (side * o).max(side * (o + 0.6)));
+            }
             o += 0.9;
         }
     }

@@ -482,7 +482,7 @@ const GOLDEN: &[(&str, &str, u64)] = &[
     ("howe bank estate", "far",
         0xe6625a3f1e86a67b),
     ("bypass bridge", "ground",
-        0xf4b524c3ea159a79),
+        0xd1ef47d1f5ec7538),
     ("bypass bridge", "carriageway",
         0xdeaea9a2b5ac7f8b),
     ("bypass bridge", "pavements",
@@ -530,7 +530,7 @@ const GOLDEN: &[(&str, &str, u64)] = &[
     ("the soft hour", "far",
         0x744706eeecd12444),
     ("raven gill lane deer track", "ground",
-        0xeea6974941515d12),
+        0x528e3455de729161),
     ("raven gill lane deer track", "carriageway",
         0xa9f34c24b1b0401b),
     ("raven gill lane deer track", "country",
@@ -1875,10 +1875,12 @@ fn the_ground_never_comes_up_through_a_carriageway() {
 }
 
 /// Pictures of junctions as the tiles draw them, from above at 8 px to the metre: what the roads
-/// and junctions lay (`edge_surface`, `node_surface`) by texture, the highest on top, the kerbs'
-/// faces as dark lines, magenta where nothing is laid. `harness/roads-picture.sh` writes them to
-/// `harness/out/roads/junction-*.png`, for the places in `JUNCTION_PICTURES` and any
-/// `x,z[;x,z..]` in the environment's `JUNCTIONS`.
+/// and junctions lay (`edge_surface`, `node_surface`, a lane's worn verge, `roadside::wear`) by
+/// texture, the highest on top, the paint over it white, the kerbs' faces as dark lines, the
+/// ground dark red where it is tarmac with nothing laid over it (and the square metres of that
+/// printed). `harness/roads-picture.sh` writes them to `harness/out/roads/junction-*.png`, for
+/// the places in `JUNCTION_PICTURES` and any `x,z[;x,z..]` in the environment's `JUNCTIONS`,
+/// 30 m round each or `JUNCTION_R`.
 #[test]
 #[ignore]
 fn junction_pictures() {
@@ -1897,14 +1899,19 @@ fn junction_pictures() {
     }
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../harness/out/roads");
     std::fs::create_dir_all(&dir).unwrap();
-    const R: f32 = 30.0;
+    // (how far round each to draw: 30 m, or `JUNCTION_R`)
+    let reach: f32 = std::env::var("JUNCTION_R").ok().and_then(|v| v.parse().ok()).unwrap_or(30.0);
     for (name, c) in spots {
+        #[allow(non_snake_case)]
+        let R = reach;
         let (lo, hi) = (cell_of(c[0] - R - 20.0, c[1] - R - 20.0), cell_of(c[0] + R + 20.0, c[1] + R + 20.0));
         const S: f32 = 8.0;
         let mut im = Image::new(c[0] - R, c[1] - R, c[0] + R, c[1] + R, S);
         let mut top = vec![f32::MIN; im.w * im.h];
         let mut laid_top = vec![f32::MIN; im.w * im.h];
         let mut kerbs: Vec<[P; 2]> = vec![];
+        let mut paint = vec![false; im.w * im.h];
+        const PAINTED: u32 = 0xf4f4f0;
         // every triangle laid, each pixel the colour of the highest over it
         let mut draw = |im: &mut Image, q: [crate::math::V3; 3], col: u32, laid: bool| {
             let f = q.map(|v| [(v.x - (c[0] - R)) * S, (v.z - (c[1] - R)) * S]);
@@ -1924,6 +1931,10 @@ fn junction_pictures() {
                     }
                     let h = q[0].y * b0 + q[1].y * b1 + q[2].y * b2;
                     let k = y * im.w + x;
+                    if col == PAINTED {
+                        paint[k] = true;
+                        continue;
+                    }
                     if laid {
                         laid_top[k] = laid_top[k].max(h);
                     }
@@ -1948,6 +1959,10 @@ fn junction_pictures() {
                 }
                 let mut ground = crate::town::new_gen(ci, cj, crate::world::cell_kind(ci, cj));
                 super::terrain::ground_squares(&mut ground.p, ci, cj);
+                // (and the wear of the country lanes over their edges, `roadside::wear`)
+                for e in n.edges_in(tx - 14.0, tz - 14.0, tx + CELL + 14.0, tz + CELL + 14.0) {
+                    super::roadside::wear(&mut g, n, gr, e, tx, tz);
+                }
                 let l = g.lift;
                 for (laid, p) in [(false, &ground.p), (true, &g.p)] {
                     for (t, geo) in &p.tex {
@@ -1962,6 +1977,7 @@ fn junction_pictures() {
                             t if t == T_GRASS => 0x7fae5a,
                             t if t == T_SCAR || t == T_BANK => 0xb09a70,
                             t if t == T_CONCRETE => 0xa0a0a0,
+                            t if t == crate::tex::T_VERGE => 0x9cc040,
                             _ => 0x6a8aa8,
                         };
                         for tri in &geo.t {
@@ -1980,11 +1996,25 @@ fn junction_pictures() {
                         }
                     }
                 }
+                // the paint (what is drawn flat in a colour on the roads): white, over all
+                let geo = &g.p.solid;
+                for tri in &geo.t {
+                    let q = tri.0.map(|i| geo.v[i as usize].position);
+                    let flat = q.map(|v| [v.x, v.z]);
+                    if cross(sub(flat[1], flat[0]), sub(flat[2], flat[0])).abs() > 1e-4 && q.iter().all(|v| (v.y - q[0].y).abs() < 0.3) {
+                        draw(&mut im, q, PAINTED, false);
+                    }
+                }
             }
+        }
+        for k in (0..paint.len()).filter(|&k| paint[k]) {
+            im.px[k * 3..k * 3 + 3].copy_from_slice(&[0xf4, 0xf4, 0xf0]);
         }
         for k in &kerbs {
             im.line(k, 0.12, 0x202020);
         }
+        // (the ground left bare as tarmac, nothing laid over it: a dark band beside the road)
+        let bare = (0..top.len()).filter(|&k| im.px[k * 3..k * 3 + 3] == [0xc0, 0x20, 0x20]).count() as f32 / (S * S);
         std::fs::write(dir.join(format!("junction-{name}.png")), im.png()).unwrap();
         // (how much of what the roads lay the ground comes up through, and by how much)
         let through: Vec<f32> = (0..top.len()).filter(|&k| laid_top[k] > f32::MIN && top[k] > laid_top[k]).map(|k| top[k] - laid_top[k]).collect();
@@ -1997,7 +2027,7 @@ fn junction_pictures() {
         }
         std::fs::write(dir.join(format!("junction-{name}.png")), im.png()).unwrap();
         println!(
-            "junction-{name}.png at ({:.1}, {:.1}): the ground through the road over {:.1} m2, by up to {:.3} m",
+            "junction-{name}.png at ({:.1}, {:.1}): the ground through the road over {:.1} m2, by up to {:.3} m; bare tarmac ground {bare:.1} m2",
             c[0],
             c[1],
             through.len() as f32 / (S * S),

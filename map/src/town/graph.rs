@@ -396,7 +396,8 @@ pub(crate) fn junction_tops(ni: u32) -> std::sync::Arc<JunctionTops> {
         let ed = &n.edges[e as usize];
         ed.at(if at_b { ed.len - ed.tb } else { ed.ta }).0
     };
-    let class = |k: usize| n.edges[nd.out[k % nd.out.len()].0 as usize].class;
+    let round = n.round(ni);
+    let class = |k: usize| n.edges[round[k % round.len()].0 as usize].class;
     let through = nodes::reservation(n, ni).map(|(k0, k1)| (end(k0), end(k1)));
     let town = edges::in_town(n, [nd.x, nd.z]);
     let paved = (0..nd.out.len()).any(|k| nodes::corner_paved(town, class(k), class(k + 1)));
@@ -531,6 +532,8 @@ mod wheels;
 mod lxing;
 // the speed humps as they are drawn (`roads::humps`)
 mod humps;
+// where roads leave a junction close together out in the country
+mod forks;
 // what stands along the country lanes: walls, hedge banks, gateways
 mod roadside;
 pub(super) use roadside::roadside_far;

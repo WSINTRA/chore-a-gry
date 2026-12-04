@@ -1,0 +1,27 @@
+# Country forks (harness/tasks/visual/country-lanes.md, CL23): where a lane leaves a road at a shallow angle out of town, from the same fixed cameras each time, by day and at night: Leazes Gate leaving Moor Road at Langrigg Fields (node at -1760,-580, the lane 8 degrees off the A-road), seen as the van's camera sees it driving east in story scene 09, then from the air
+hud off
+time 15
+tp -1800 -586 1.4
+wait 5
+photo -1790.0 3.2 -584.5 -1730.0 0.5 -574.0
+wait 1.5
+shot leazes-gate-day
+photo -1758.0 3.2 -580.0 -1700.0 0.5 -572.0
+wait 1.5
+shot leazes-gate-fork-day
+photo -1762.0 45 -560.0 -1745.0 0 -578.0
+wait 1.5
+shot leazes-gate-above
+photo -1735.0 18 -548.0 -1752.0 0 -579.0
+wait 1.5
+shot leazes-gate-above-east
+photo off
+time 23.5
+photo -1790.0 3.2 -584.5 -1730.0 0.5 -574.0
+wait 3
+shot leazes-gate-night
+photo -1758.0 3.2 -580.0 -1700.0 0.5 -572.0
+wait 1.5
+shot leazes-gate-fork-night
+photo off
+expect fps > 20
