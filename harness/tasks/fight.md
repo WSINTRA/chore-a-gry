@@ -413,11 +413,13 @@ the knot):
   past where a punch now counts, so they miss (`counted` 1 → 0, missed band). `be-hit`: the
   boxer's crosses, 22 to 31 cm short from 1.32 m before, now arrive (0 to 8 cm) and the player's
   head is turned by them up to 140° (`head_yaw_max_deg` 100 → 140: AN18's, now that the blows
-  land). `spar-follow` `hand_off_cm` 1.65 → 16.7: the jab after the slip is at nobody (the
+  land; held to 75° since by the rule `neck`, AN18: 74.9). `spar-follow` `hand_off_cm` 1.65 → 16.7: the jab after the slip is at nobody (the
   cross before knocks the man to 1.84 m and nothing creeps the player after him now), and its
   book line is out of reach of a shoulder still back from the slip (missed band). `guard-punch`
-  `jab:` latency 0.017 s and t90 0.05 s as measured, unscored (its curve is called `none`: the
-  pose ends nearer where it started with no push after it). Squared-up slides (`spar-footwork`)
+  `jab:` latency 0.017 s and t90 0.05 s as measured, unscored at first (its curve was called
+  `none`: the pose ends next to where it started with no push after it, so its progress went
+  from a tenth to nine tenths in one frame; `measure.mjs` `shape` now calls that front-loaded,
+  and it is scored again: latency 100, t90 50). Squared-up slides (`spar-footwork`)
   23.57 / 65.84 cm a step against 23.56 / 65.85. Combat batch 89 → 88. In the unit test's fair
   fights (`box auto`) every punch that counted landed 0.77 to 1.09 m off, at or just past its
   best distance (`fair-fight`'s fist gaps are not measured by animq). A jab from 1.6 m arrives

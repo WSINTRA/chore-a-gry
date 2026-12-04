@@ -178,6 +178,9 @@ test('the shape of a move: eased, a plain lerp, a soft exponential, anticipation
   near(late.latency_s, 7 / 60, 1e-3)
   // never finished
   assert.equal(M.shape([...Array(30).keys()].map((i) => i / 100), dt).t90_s, null)
+  // the whole way in one frame (a strike out and back, its end pose next to its start): at once
+  const jump = M.shape([...Array(30).keys()].map((i) => (i < 3 ? 0 : i < 8 ? 3 : 1)), dt)
+  assert.equal(jump.curve, 'front-loaded (spring or exponential)'); near(jump.latency_s, 3 / 60, 1e-3); near(jump.t90_s, 3 / 60, 1e-3)
 })
 
 test('a transition from pose to pose, its latency, and a snap', () => {

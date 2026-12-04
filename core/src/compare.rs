@@ -63,10 +63,13 @@ pub(crate) enum Rule {
     /// and under 0.7 of a clean one it glances: less daze, a flinch, no pause
     /// (`boxing/contact.rs` `quality`); off, every punch that counts is clean.
     Glance,
+    /// A fighter's head, turned by his look and a blow's snap together, goes no further off
+    /// his chest than 75° (`render/people.rs` `pose_head`; task AN18); off, as far as they sum.
+    Neck,
 }
 
 /// Each by the name the command, the page and the snapshot use.
-const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear), ("lunge", Rule::Lunge), ("glance", Rule::Glance)];
+const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear), ("lunge", Rule::Lunge), ("glance", Rule::Glance), ("neck", Rule::Neck)];
 
 thread_local! {
     /// A bit for each that is off.

@@ -269,6 +269,14 @@ One pipeline, each stage in one obvious place under `core/src/render/pose/`:
   120 (a neck turns 80), snaps in the arms that are not punches. Joint limits applied to a pose as
   its last step (`Pose::clamp`, AN10) rather than left to each source. Measure: `be-hit`
   `head_yaw_max_deg` at most 80, `limit_worst_deg` 0. Size 2. After AN10.
+  Partly done 2026-12-04, for fighters only (with fight task F8, whose step made the blows
+  land and the turn worse: 100° → 140°): the rule `neck` (`render/people.rs` `pose_head`,
+  `NECK_TURN`) holds a fighter's head, turned by his look and a blow's snap together, to 75° off
+  his chest, measured against the chest's own turn. The turn had come from a hook's snap and the
+  look adding up, the head swung 160° in a frame. Numbers (Studio, all rules on): `be-hit`
+  `head_yaw_max_deg` 140 → 74.9, `limit_worst_deg` 55 → 1.3 (overall 83 → 90); `spar-taken`
+  117 → 75.9; every combat movement at most 78.8. Left: a clamp of every pose as its last step
+  for everyone (not only fighters), and the arm snaps.
 
 ## Order and what can run together
 
