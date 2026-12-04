@@ -24,6 +24,8 @@ pub(crate) mod mind;
 pub(crate) mod tells;
 /// The fight's numbers.
 pub(crate) mod tune;
+/// The weight of a blow: the picture held on it, the fight camera's own shake.
+pub(crate) mod weight;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Move {

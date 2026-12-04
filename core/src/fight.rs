@@ -15,6 +15,7 @@ pub(crate) use crate::boxing::contact::Outcome;
 use crate::boxing::contact::resolve;
 use crate::boxing::mind::{self, Geom};
 use crate::boxing::tells;
+use crate::boxing::weight;
 use crate::boxing::tune::TUNE;
 use crate::boxing::{Fighter, Hit, Move, Style, RISE};
 use crate::ragdoll::fall;
@@ -143,6 +144,10 @@ pub struct Boxing {
     /// places), and the nudge a heavy blow gives it (metres, dying away).
     cam_yaw: f32,
     nudge: V3,
+    /// The fight camera's own shake, which a blow adds to (`boxing/weight.rs`; the rule
+    /// `weight`), and how the picture's hold on a clean blow is chosen (`box tune pause`).
+    shake: weight::Shake,
+    pub(crate) pause: weight::Pause,
     /// A story fight's set piece (`backdrop <mark>` in a scene): where the camera looks, so
     /// that what is there (the viaduct's lit town) is behind the far man.
     pub(crate) backdrop: Option<(f32, f32)>,
@@ -334,17 +339,36 @@ impl Boxing {
         self.bout = Some(b);
     }
 
-    /// A blow landed clean, going along (`dx`, `dz`): the picture holds on it for a frame or
-    /// two (a jab two, a heavy three, one that puts a man down four), and a heavy one, or one
-    /// that puts him down, knocks the fight camera a few centimetres along its way.
-    fn impact(&mut self, mv: Move, down: bool, dx: f32, dz: f32) {
+    /// A blow reached a man, going along (`dx`, `dz`), and came to `outcome`: the picture holds
+    /// on a clean one for a frame or two (a jab two, a heavy three, one that puts a man down
+    /// four; with the rule `weight`, `boxing/weight.rs`, as long as it was hard, and a frame on
+    /// a guard), and a heavy one, or one that puts him down, knocks the fight camera a few
+    /// centimetres along its way. Gives the frames held (0: none).
+    fn impact(&mut self, mv: Move, outcome: Outcome, dx: f32, dz: f32) -> f32 {
         let t = &TUNE.pause;
-        let frames = if down { t.frames.2 } else if mv.heavy() { t.frames.1 } else { t.frames.0 };
-        self.hitstop = self.hitstop.max(frames * HITSTOP_FRAME);
-        if mv.heavy() || down {
+        let (clean, down) = match outcome {
+            Outcome::Clean { down, .. } => (true, down),
+            _ => (false, false),
+        };
+        let frames = if compare::on(Rule::Weight) {
+            weight::pause(outcome, mv, self.pause)
+        } else if !clean {
+            0.0
+        } else if down {
+            t.frames.2
+        } else if mv.heavy() {
+            t.frames.1
+        } else {
+            t.frames.0
+        };
+        if frames > 0.0 {
+            self.hitstop = self.hitstop.max(frames * HITSTOP_FRAME);
+        }
+        if clean && (mv.heavy() || down) {
             let k = if down { t.nudge.1 } else { t.nudge.0 };
             self.nudge = v3(dx * k, t.nudge_y, dz * k);
         }
+        frames
     }
 
     /// The key strip: shown through his first fight, and again after a long gap
@@ -413,6 +437,8 @@ impl Default for Boxing {
             cam_k: 0.0,
             cam_yaw: 0.0,
             nudge: v3(0.0, 0.0, 0.0),
+            shake: weight::Shake::default(),
+            pause: weight::Pause::default(),
             backdrop: None,
             taken_by: (0, 99.0),
             hitstop: 0.0,
@@ -1678,6 +1704,7 @@ impl Boxing {
         let k = &mut self.cam_k;
         *k = (*k + if target.is_some() { 3.5 } else { -3.5 } * dt).clamp(0.0, 1.0);
         self.nudge *= (-12.0 * dt).exp();
+        self.shake.fall(dt);
         let Some((ti, tx, tz)) = target else { return };
         let k = *k;
         self.orbit = (self.orbit - inp.mdx * 0.0024).clamp(-1.5, 1.5);
@@ -1740,7 +1767,8 @@ impl Boxing {
         // the blow: the nudge, and a small shake
         let shake = sim.looks().shake * 0.12;
         let t = sim.time * 47.0;
-        pos += self.nudge + v3(t.sin(), (t * 1.7).cos(), (t * 1.3).sin()) * shake;
+        let own = self.shake.offset(sim.time);
+        pos += self.nudge + v3(t.sin(), (t * 1.7).cos(), (t * 1.3).sin()) * shake + own;
         // (the follow camera is turned and tilted the fight's way, so that it is there when
         // the fight lets go; the picture is eased from where it was to the fight's own)
         let l = sim.looks();
@@ -1748,7 +1776,7 @@ impl Boxing {
         sim.tilt(l.pitch + (0.2 - l.pitch) * (4.0 * dt).min(1.0));
         let e = k * k * (3.0 - 2.0 * k);
         let cam = sim.shot();
-        sim.frame(cam.aimed(cam.pos + (pos - cam.pos) * e, cam.target + (look + self.nudge * 0.5 - cam.target) * e));
+        sim.frame(cam.aimed(cam.pos + (pos - cam.pos) * e, cam.target + (look + self.nudge * 0.5 + own * 0.5 - cam.target) * e));
     }
 
     /// BOXING HOOK (`step`): the prompt at a venue.
@@ -1955,6 +1983,13 @@ impl Boxing {
             }
             "auto" => self.auto = a(1) != "off",
             "edge" => self.edge = num(1, 1.0),
+            // (`box tune pause scaled|a|b`: how the picture's hold on a clean blow is chosen,
+            // with the rule `weight`: `boxing/weight.rs`)
+            "tune" if a(1) == "pause" => {
+                if let Some(p) = weight::Pause::named(a(2)) {
+                    self.pause = p;
+                }
+            }
             "lock" => {
                 // (the man in front, or else the nearest on his feet: the harness's `ped` puts
                 // people down to the side as well)
@@ -2259,14 +2294,24 @@ fn blow_shows(b: &mut Boxing, s: &mut Sim, his: bool, mv: Move, hit: &Landed, (h
         s.show(Fx::Hurt);
     }
     b.last = format!("{}:{}", mv.spec().name, hit.say);
-    if let Some(c) = hit.clean {
+    if hit.clean.is_some() {
         if his {
             b.landed += 1;
         } else {
             b.taken += 1;
         }
-        b.impact(mv, c.down, dx, dz);
-        if let Some(k) = c.shake {
+    }
+    let held = b.impact(mv, hit.outcome, dx, dz);
+    let weight = compare::on(Rule::Weight);
+    if weight && held > 0.0 {
+        // (a pad rumbles as long as the picture holds: `gamepad.js`)
+        s.show(Fx::Sound { name: "hold", vol: held / 10.0 });
+    }
+    if let Some(k) = hit.clean.and_then(|c| c.shake) {
+        // (the fight camera's own shake while it has the picture; the follow camera's else)
+        if weight && b.cam_k > 0.0 {
+            b.shake.add(k);
+        } else {
             s.shake(k);
         }
     }

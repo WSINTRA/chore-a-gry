@@ -38,10 +38,15 @@ pub(crate) enum Rule {
     /// foot stepped back from a blow are heard (`boxing/tells.rs`); off, the book's times and
     /// no such sounds.
     Tells,
+    /// The picture is held on a blow as long as it was hard (a clean one 2 to 7 frames by the
+    /// daze it did, a knockdown 8, one on a guard 1, a guard broken 2), a pad rumbles as long,
+    /// and the fight camera shakes by a number of its own (`boxing/weight.rs`); off, 2 / 3 / 4
+    /// frames, none on a guard, and the follow camera's shake.
+    Weight,
 }
 
 /// Each by the name the command, the page and the snapshot use.
-const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells)];
+const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight)];
 
 thread_local! {
     /// A bit for each that is off.

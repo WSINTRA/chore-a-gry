@@ -54,9 +54,12 @@ fn fixed_step_runs_the_same_whatever_the_frame_rate() {
 
 /// The hit-pause in fixed-step mode (`?auto=test`): a heavy blow's three frames hold the world
 /// exactly three frames, whatever the frames really took, and the fourth steps it again; under
-/// `speed` it holds as much longer; and a real fight's clean blows set it (2 to 4 frames).
+/// `speed` it holds as much longer; and a real fight's blows set it: with the rule `weight`
+/// (`boxing/weight.rs`) a clean one 2 to 7 frames by how hard it was, a knockdown 8, one on a
+/// guard 1; with it off a clean one 2 to 4 and one on a guard none.
 #[test]
 fn the_hit_pause_holds_the_world_for_its_frames() {
+    use crate::compare::{self, Rule};
     let mut a = App::new();
     a.fixed_step = true;
     for _ in 0..3 {
@@ -81,27 +84,53 @@ fn the_hit_pause_holds_the_world_for_its_frames() {
     a.time_scale = 0.25;
     assert_eq!(held(&mut a, 20, 1.0 / 60.0), 12, "a quarter speed holds it four times as many frames");
     a.time_scale = 1.0;
-    // a fight: every clean blow landed or taken holds it, none longer than four frames
-    a.command("box spar brawler 1");
-    a.command("box auto on");
-    a.command("box edge 2");
-    let (mut most, mut held_frames, mut blows) = (0.0f32, 0, 0);
-    let mut last = (0, 0);
-    for _ in 0..(60 * 25) {
-        a.frame(1.0 / 60.0);
-        most = most.max(crate::fight::of(&a.sim).hitstop);
-        let now = (crate::fight::of(&a.sim).landed, crate::fight::of(&a.sim).taken);
-        if now != last {
-            blows += 1;
-            last = now;
+    // a fight: every clean blow landed or taken holds it, and a blow on a guard as the rule says
+    let fight = |weight: bool| {
+        compare::set(Rule::Weight, weight);
+        let mut a = App::new();
+        a.fixed_step = true;
+        for _ in 0..3 {
+            a.frame(1.0 / 60.0);
         }
-        if crate::fight::of(&a.sim).hitstop > 0.0 {
-            held_frames += 1;
+        a.command("box spar brawler 1");
+        a.command("box auto on");
+        a.command("box edge 2");
+        let (mut most, mut held_frames, mut blows, mut guarded) = (0.0f32, 0, 0, None::<f32>);
+        let mut last = (0, 0);
+        let mut said = String::new();
+        let mut before = 0.0;
+        for _ in 0..(60 * 25) {
+            a.frame(1.0 / 60.0);
+            let b = crate::fight::of(&a.sim);
+            most = most.max(b.hitstop);
+            let now = (b.landed, b.taken);
+            if now != last {
+                blows += 1;
+                last = now;
+            }
+            if b.last != said {
+                said = b.last.clone();
+                // (a guard's hold, not what is left of a clean blow's before it)
+                if said.ends_with("blocked") && before == 0.0 {
+                    guarded = Some(guarded.unwrap_or(0.0).max(b.hitstop));
+                }
+            }
+            before = b.hitstop;
+            if b.hitstop > 0.0 {
+                held_frames += 1;
+            }
         }
-    }
-    assert!(blows >= 3, "{blows} clean blows in 25 s");
-    assert!(held_frames >= blows, "{held_frames} frames held for {blows} blows");
-    assert!(most <= 4.0 * crate::fight::HITSTOP_FRAME + 1e-6 && most >= 2.0 * crate::fight::HITSTOP_FRAME - 1e-6, "the longest pause {} frames", most / crate::fight::HITSTOP_FRAME);
+        compare::set(Rule::Weight, true);
+        assert!(blows >= 3, "{blows} clean blows in 25 s");
+        assert!(held_frames >= blows, "{held_frames} frames held for {blows} blows");
+        (most / crate::fight::HITSTOP_FRAME, guarded.map(|g| g / crate::fight::HITSTOP_FRAME))
+    };
+    let (most, guarded) = fight(false);
+    assert!((2.0 - 1e-3..=4.0 + 1e-3).contains(&most), "the rule off: the longest pause {most} frames");
+    assert!(guarded.map_or(true, |g| g < 1e-3), "the rule off: none on a guard ({guarded:?})");
+    let (most, guarded) = fight(true);
+    assert!((2.0 - 1e-3..=8.0 + 1e-3).contains(&most), "the longest pause {most} frames");
+    assert!(guarded.map_or(true, |g| (g - 1.0).abs() < 1e-3 || (g - 2.0).abs() < 1e-3), "a frame on a guard, two broken ({guarded:?})");
 }
 
 /// A press is remembered (the rule `buffer`, `boxing/buffer.rs`): a jab pressed in the last
@@ -142,7 +171,7 @@ fn a_press_he_cannot_act_on_yet_is_thrown_when_he_is_free() {
         for _ in 0..60 {
             a.frame(1.0 / 60.0);
         }
-        // a jab; five frames before his hand is back the picture is held three frames, and in
+        // a jab; five frames before his hand is back the picture is held eight frames, and in
         // the first of them he taps for a cross
         a.command("box wind 1");
         a.keys = js::K_FIRE;
@@ -155,7 +184,8 @@ fn a_press_he_cannot_act_on_yet_is_thrown_when_he_is_free() {
         for _ in 0..80 {
             let me = &crate::fight::of(&a.sim).me;
             if !tapped && me.mv == Some(Move::Jab) && (total - me.mv_t) * me.mv_slow <= 5.0 / 60.0 {
-                crate::fight::mine(&mut a.sim).hitstop = 3.0 * crate::fight::HITSTOP_FRAME;
+                // (as long as the longest hold, a knockdown's: `boxing/weight.rs`)
+                crate::fight::mine(&mut a.sim).hitstop = 8.0 * crate::fight::HITSTOP_FRAME;
                 a.keys = js::K_ALT;
                 tapped = true;
             } else {

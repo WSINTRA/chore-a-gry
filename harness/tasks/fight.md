@@ -343,7 +343,26 @@ the knot):
   change: daze, costs, reach; the player's timings. The author judges whether the fight got
   better or only slower. Size 3. After F2.
 
-- [ ] **F7 The weight of a blow. (taste)** The hit pause is 2 frames (a jab), 3 (heavy), 4 (a
+- [x] **F7 The weight of a blow. (taste)** Done 2026-12-04. `boxing/weight.rs`: `pause`
+  (round(2 + daze × 22) frames held 2..7 on a clean blow, 8 on a knockdown, 1 on a guard, 2 on
+  a guard broken; the presets `box tune pause a|b|scaled`, `Pause`, kept in `Boxing`, not in
+  `Tune`, since it is switched in play) and `Shake` (the fight's own: 0..1, added by a blow,
+  falling 0.8 a second, drawn as its square × 0.3 m through smooth value noise, a channel an
+  axis); `Boxing::impact` takes the outcome and gives the frames; a held blow sends the sound
+  `hold` (frames / 10), which `gamepad.js` turns into a pulse as long as the hold. With the
+  fight camera off (the follow camera has the picture) a blow still shakes the follow camera.
+  Rule `weight` (`?weight=0`). Numbers (Studio, all rules on, against F6's build): animq combat
+  overall 89 → 87; spar-follow 100 → 95: the movement's cross is pressed at a fixed time, 8
+  frames before he is free with the old 2-frame hold, at the buffer's very edge; a jab's hold
+  of 4 puts it 10 before and it is let go (`buffer` keeps 8 frames of steps; a press made in or
+  after the hold is kept as F3 says: the app test's press in the hold is thrown after it with
+  the hold at 8). spar-range 80 → 79 (the hook from the middle no longer counts: the held
+  frames move the scripted presses against the other man), be-hit 87 → 86, npc-knockdown 93 →
+  92, spar-taken 85 → 84 (the head turned further on a blow held longer); do no harm all pass.
+  With all five rules off every movement is `fight.json`'s exactly. Scenarios: `boxing` 15/15,
+  `fair-fight` 11/11 (won at clock 30.65), `fight-feel` 21/21 (its hold lines are now `<= 8`
+  and `<= 2` on a guard, and a pass with `rule weight 0` keeps `<= 4` and `== 0`),
+  `viaduct-fight` 14/14, `smoke` 8/8. Before: the hit pause is 2 frames (a jab), 3 (heavy), 4 (a
   knockdown), none on a guard; published fighting games hold 8 to 13, and one formula gives
   about 8 to 15 for a heavy blow (report 4.9). (a) `Tune::pause`: frames = clamp(round(2 +
   daze × 22), 2, 7) for a clean blow (a 0.07 jab 4, a 0.165 cross 6, a counter hook 7), 8 for
