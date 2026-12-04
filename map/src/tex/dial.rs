@@ -28,7 +28,7 @@ fn seg(x: f32, y: f32, a: (f32, f32), b: (f32, f32)) -> f32 {
 
 /// How much of a numeral's ink covers (x, y): x across its middle, y from its foot (0) to its
 /// top (1), in numeral heights; `px` a pixel's size there.
-fn numeral(s: &str, x: f32, y: f32, px: f32) -> f32 {
+pub(super) fn numeral(s: &str, x: f32, y: f32, px: f32) -> f32 {
     let width = |c: char| if c == 'I' { 0.3 } else { 0.66 };
     let gap = 0.1;
     let total: f32 = s.chars().map(width).sum::<f32>() + gap * (s.len() as f32 - 1.0);

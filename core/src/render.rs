@@ -1554,7 +1554,7 @@ mod tests {
         assert!(r.far.sky[0].is_none() && r.far.sky[1].is_none(), "on the hill its tiles are the square's, not drawn again");
         let n = crate::roads::net();
         let power = n.layout.places.iter().find(|p| p.kind == "power").expect("a power station");
-        let with = crate::town::skyline_of(n, &["football", "power"]);
+        let with = crate::town::skyline_of(n, &["football", "power", "townhall"]);
         assert!(with.contains(&crate::grid::cell_of(power.x, power.z)) && sky.iter().all(|c| with.contains(c)));
         // Beck Lane Ground is on it: every tile its site covers
         let ground = n.layout.places.iter().find(|p| p.kind == "football").expect("a football ground");

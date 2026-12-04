@@ -121,7 +121,7 @@ road lane "Mill Lane" : -90,1180 -170,1175 -240,1140
 # ---------------------------------------------------------------- open spaces and big sites
 area green "The Green" : -70,-84 -18,-86 5,-74 9,-45 5,-17 -18,-9 -70,-9
 area green "Back Green" : -68,-205 0,-210 2,-108 -68,-104
-area park "Bank Top Gardens" : -310,-690 -250,-690 -245,-600 -305,-596
+area park "Bank Top Gardens" : -310,-690 -250,-690 -245,-600 -244,-576 -315,-566 -310,-624
 area park "Carr Lane Rec" : -760,-90 -640,-95 -630,20 -750,30
 area park "Langrigg Rec" : -1130,-320 -1040,-300 -1030,-225 -1125,-215
 area field "Langrigg School Field" : -1045,-185 -964,-185 -964,-80 -1045,-80
@@ -315,3 +315,6 @@ place door "Number 31 Garth Road" -66,30
 # clocks gone soft over its branches (`clocks.rs`, `town/clocks.rs`); a deer track off the lane
 # leads to it, and it is not on the map
 place clocks "The Soft Hour" -2452,-1410
+# the town hall at the head of Bank Top, its clock tower on the corner where the street's straight
+# ends (`places/townhall.rs`, docs/townhall/); Bank Top Gardens run up to the main road beside it
+place townhall "Skelby Town Hall" -344,-600

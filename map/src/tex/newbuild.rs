@@ -277,7 +277,7 @@ pub(crate) fn sign_uv(i: usize) -> (f32, f32, f32, f32) {
 
 /// Lettering in the sign font, its ink laid over what is there: capitals `cap` pixels high, the
 /// left end of the baseline at (`x`, `y`).
-fn ink(im: &mut Img, text: &str, x: f32, y: f32, cap: f32, col: u32, face: Face) {
+pub(super) fn ink(im: &mut Img, text: &str, x: f32, y: f32, cap: f32, col: u32, face: Face) {
     let quads: Vec<[(f32, f32); 4]> = signfont::outline(text, face).into_iter().map(|q| q.map(|(u, v)| (x + u * cap, y - v * cap))).collect();
     if quads.is_empty() {
         return;

@@ -117,6 +117,7 @@ pub(crate) const SITES: &[Site] = &[
     Site { name: "spire", ..Site::NAME },
     Site { name: "wayside", ..Site::NAME },
     Site { name: "grid", snap: Snap::Lane, ..Site::NAME },
+    Site { name: "townhall", half: 30.0, ..Site::FREE_SITE },
 ];
 
 /// An unknown kind of place: a 64 m site, square to the map, paved and empty.
