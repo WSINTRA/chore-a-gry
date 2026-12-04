@@ -102,7 +102,7 @@ impl ClocksGfx {
 
     pub(super) fn sync(&mut self, scene: &mut Scene, mats: &Mats, sim: &Sim) {
         let Some(l) = layout() else { return };
-        let cam = sim.cam.pos;
+        let cam = sim.shot().pos;
         if (l.c[0] - cam.x).hypot(l.c[1] - cam.z) > NEAR {
             if !self.hands.is_empty() {
                 self.clear(scene);

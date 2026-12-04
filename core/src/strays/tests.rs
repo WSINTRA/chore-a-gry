@@ -13,8 +13,7 @@ fn at_haunt(near: (f32, f32)) -> (Sim, usize) {
     s.rig().him.z = h.z;
     let (x, z, hd) = viewpoint(&s).unwrap();
     s.stand(x, z, hd);
-    s.world.ensure(x, z, 10_000);
-    s.absorb_fresh_cells();
+    s.make_town_at(x, z);
     s.step(&Input::default(), DT);
     (s, k)
 }
@@ -24,7 +23,7 @@ fn at_haunt(near: (f32, f32)) -> (Sim, usize) {
 fn check(s: &Sim, what: &str) {
     for d in of(s).dogs() {
         assert!(d.off_t <= 2.0, "{what}: a dog {:.1} s on the road or in a wall at {:.1}, {:.1} ({:?})", d.off_t, d.x, d.z, d.act);
-        assert!(!s.world.inside_solid(d.x, d.z, 0.05), "{what}: a dog in a building at {:.1}, {:.1}", d.x, d.z);
+        assert!(!s.world().inside_solid(d.x, d.z, 0.05), "{what}: a dog in a building at {:.1}, {:.1}", d.x, d.z);
         assert_eq!(d.hit, 0, "{what}: a dog under a vehicle at {:.1}, {:.1}", d.x, d.z);
     }
 }
@@ -302,8 +301,7 @@ fn they_take_nothing_from_the_traffic_or_the_people() {
         s.rig().him.z = h.z;
         let (x, z, hd) = viewpoint(&s).unwrap();
         s.stand(x, z, hd);
-        s.world.ensure(x, z, 10_000);
-        s.absorb_fresh_cells();
+        s.make_town_at(x, z);
         for _ in 0..(20.0 / DT) as usize {
             s.step(&Input::default(), DT);
         }

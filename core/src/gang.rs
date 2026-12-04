@@ -599,7 +599,7 @@ impl Gang {
             }
             for (ci, c) in t.corners.iter().enumerate() {
                 let d = (c.0 - px).hypot(c.1 - pz);
-                if d > 120.0 || d < 30.0 || self.lookouts.len() >= 5 || self.lookouts.iter().any(|l| l.turf == ti && l.corner == ci) || self.corner_cd.get(&(ti, ci)).is_some_and(|v| *v > 0.0) || !sim.world.cells.contains_key(&cell_of(c.0, c.1)) {
+                if d > 120.0 || d < 30.0 || self.lookouts.len() >= 5 || self.lookouts.iter().any(|l| l.turf == ti && l.corner == ci) || self.corner_cd.get(&(ti, ci)).is_some_and(|v| *v > 0.0) || !sim.world().cells.contains_key(&cell_of(c.0, c.1)) {
                     continue;
                 }
                 let man = sim.bring_person(HKind::Ped, c.0, c.1);
@@ -627,7 +627,7 @@ impl Gang {
             l.los_t -= dt;
             if l.los_t <= 0.0 {
                 l.los_t = 0.3;
-                l.sees = fit && d < if in_car { 24.0 } else { 38.0 } && !sim.world.los_blocked(hx, hz, px, pz);
+                l.sees = fit && d < if in_car { 24.0 } else { 38.0 } && !sim.world().los_blocked(hx, hz, px, pz);
             }
             let calling = l.sees && fit && l.cd <= 0.0 && !sim.him().dead;
             if calling {
@@ -672,10 +672,10 @@ impl Gang {
             let Some(sp) = n.spot_near([px + a.sin() * r, pz + a.cos() * r], 40.0) else { continue };
             let p = n.pave(sp);
             let d = (p[0] - px).hypot(p[1] - pz);
-            if d < 16.0 || d > 60.0 || !sim.world.cells.contains_key(&cell_of(p[0], p[1])) {
+            if d < 16.0 || d > 60.0 || !sim.world().cells.contains_key(&cell_of(p[0], p[1])) {
                 continue;
             }
-            if attempt < 8 && !sim.world.los_blocked(p[0], p[1], px, pz) {
+            if attempt < 8 && !sim.world().los_blocked(p[0], p[1], px, pz) {
                 continue;
             }
             pick = Some(p);
@@ -687,13 +687,11 @@ impl Gang {
             Some(t) => turfs()[t].style,
             None => [Style::Brawler, Style::Brawler, Style::Boxer, Style::Coward, Style::BigLad][(self.sent as usize + sim.rngs.gang.idx(2)) % 5],
         };
-        let i = crate::fight::with(sim, |b, s| b.spawn_fighter(s, style, p[0], p[1]));
+        // (the lad the fight stood there for him is Mallone's own)
+        let m = crate::fight::with(sim, |b, s| b.spawn_fighter(s, style, p[0], p[1]));
         crate::fight::with(sim, |b, s| {
-            // (the lad the fight stood there for him is Mallone's own)
-            let id = s.people()[i].id;
-            let f = b.fighter_mut(id).unwrap();
+            let f = b.fighter_mut(m.id()).unwrap();
             f.gang = true;
-            let Some(m) = s.take_on::<Human>(id) else { return };
             let Some(h) = s.mine(m) else { return };
             if let Some(t) = boss {
                 f.name = turfs()[t].boss;
@@ -736,10 +734,10 @@ impl Gang {
             }
             let k = cand[sim.rngs.gang.idx(cand.len())];
             let (x, z) = node_pos(k as i32, 0);
-            if sim.cars().iter().any(|c| !c.asleep && (c.x - x).abs() < 10.0 && (c.z - z).abs() < 10.0) || !sim.world.cells.contains_key(&cell_of(x, z)) {
+            if sim.cars().iter().any(|c| !c.asleep && (c.x - x).abs() < 10.0 && (c.z - z).abs() < 10.0) || !sim.world().cells.contains_key(&cell_of(x, z)) {
                 continue;
             }
-            if attempt < 9 && !sim.world.los_blocked(x, z, px, pz) {
+            if attempt < 9 && !sim.world().los_blocked(x, z, px, pz) {
                 continue;
             }
             pick = Some(k as i32);
@@ -785,7 +783,7 @@ impl Gang {
         let mut best: Option<(f32, i32)> = None;
         for &k in cand {
             let (x, z) = node_pos(k as i32, 0);
-            if sim.cars().iter().any(|c| !c.asleep && (c.x - x).abs() < 10.0 && (c.z - z).abs() < 10.0) || !sim.world.cells.contains_key(&cell_of(x, z)) || sim.in_sight(x, z, 3.0) {
+            if sim.cars().iter().any(|c| !c.asleep && (c.x - x).abs() < 10.0 && (c.z - z).abs() < 10.0) || !sim.world().cells.contains_key(&cell_of(x, z)) || sim.in_sight(x, z, 3.0) {
                 continue;
             }
             let d = (x - px).hypot(z - pz).max(0.1);
@@ -814,15 +812,12 @@ impl Gang {
         for k in 0..n {
             let side = if k % 2 == 0 { 1.0 } else { -1.0 };
             let style = [Style::Brawler, Style::Boxer, Style::BigLad][(self.sent as usize) % 3];
-            let j = crate::fight::with(sim, |b, s| b.spawn_fighter(s, style, x + lx * 2.0 * side, z + lz * 2.0 * side));
             // (the lad the fight stood there for him is Mallone's own)
-            let lad = sim.people()[j].id;
-            if let Some(m) = sim.take_on::<Human>(lad) {
-                if let Some(hm) = sim.mine(m) {
-                    hm.look = Look::Town([8, 0, 18, 9, 30][(hm.id % 5) as usize]);
-                }
+            let m = crate::fight::with(sim, |b, s| b.spawn_fighter(s, style, x + lx * 2.0 * side, z + lz * 2.0 * side));
+            if let Some(hm) = sim.mine(m) {
+                hm.look = Look::Town([8, 0, 18, 9, 30][(hm.id % 5) as usize]);
             }
-            crate::fight::mine(sim).fighter_mut(lad).unwrap().gang = true;
+            crate::fight::mine(sim).fighter_mut(m.id()).unwrap().gang = true;
             self.sent += 1;
         }
         sim.snd("door", x, z, 0.8);
@@ -973,9 +968,8 @@ impl Gang {
                     p.z = z;
                     p.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
                     p.heading = h;
-                    sim.cam.yaw = h + PI;
-                    sim.world.ensure(x, z, 10_000);
-                    sim.absorb_fresh_cells();
+                    sim.look_along(h + PI);
+                    sim.make_town_at(x, z);
                 }
             }
             _ => {}
@@ -1052,8 +1046,7 @@ mod tests {
         s.rig().him.x = x;
         s.rig().him.z = z;
         s.rig().him.y = ground_y(x, z);
-        s.world.ensure(x, z, 10_000);
-        s.absorb_fresh_cells();
+        s.make_town_at(x, z);
     }
 
     fn run(s: &mut Sim, secs: f32) {

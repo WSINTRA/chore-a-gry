@@ -43,7 +43,8 @@ impl Sim {
         self.player.moves.crouch = on;
     }
 
-    /// Whatever he had to shoot with is spent: not a round left for anything.
+    /// Whatever he had to shoot with is spent: not a round left for anything (the simulation's
+    /// half of the fights' `bare_hands`).
     pub(crate) fn disarm(&mut self) {
         self.player.ammo = [0; 4];
     }
@@ -65,8 +66,19 @@ impl Sim {
         p.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
         p.heading = h;
         self.cam.yaw = h;
-        self.world.ensure(x, z, 10_000);
-        self.absorb_fresh_cells();
+        self.make_town_at(x, z);
+    }
+
+    /// He is on his feet at a point facing a heading, whatever fall he was in over: his mark
+    /// in a ring a scene has made for him. Nothing else of him is changed (what he may be sat
+    /// in is the caller's to have asked).
+    pub(crate) fn on_his_mark(&mut self, x: f32, z: f32, h: f32) {
+        let p = &mut self.player;
+        p.x = x;
+        p.z = z;
+        p.y = footing::at(p.x, p.z, Asker::Walker, Hint::NONE).y;
+        p.heading = h;
+        p.rag = None;
     }
 
     /// He is sat in a vehicle that somebody else drives, where he is: nothing else of him moves.
@@ -89,6 +101,33 @@ impl Sim {
     pub(crate) fn haul_him_out(&mut self) {
         self.exit_car();
         self.player.board = None;
+    }
+
+    // ---- the town
+    /// The town is made at a point at once, and what its tiles hold let in (what is parked
+    /// there, what lies about), before something is put there or looked at: not waited for
+    /// tile by tile as it is when he comes to it.
+    pub(crate) fn make_town_at(&mut self, x: f32, z: f32) {
+        self.world.ensure(x, z, 10_000);
+        self.absorb_fresh_cells();
+    }
+
+    /// A tethered horse's place in the town is solid while the horse stands at it and not
+    /// while it is away (`there`): the box the town put round the tether at (`x`, `z`) in
+    /// that tile, if it put one, comes and goes with the horse.
+    pub(crate) fn tether_box(&mut self, tile: (i32, i32), x: f32, z: f32, there: bool) {
+        let Some(cell) = self.world.cells.get_mut(&tile) else { return };
+        // (only a horse the town put there has one: not the second cob bought at the yard)
+        if !cell.horses.iter().any(|s| s.x == x && s.z == z) {
+            return;
+        }
+        let its = |c: &Collider| ((c.min_x + c.max_x) * 0.5 - x).abs() < 0.01 && ((c.min_z + c.max_z) * 0.5 - z).abs() < 0.01 && (c.max_x - c.min_x - 1.8).abs() < 0.01;
+        let has = cell.colliders.iter().any(its);
+        if has && !there {
+            cell.colliders.retain(|c| !its(c));
+        } else if !has && there {
+            cell.colliders.push(Collider { min_x: x - 0.9, max_x: x + 0.9, min_z: z - 0.9, max_z: z + 0.9, h: ground_y(x, z) + 1.8, los: false });
+        }
     }
 
     // ---- who is about

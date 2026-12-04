@@ -60,14 +60,14 @@ impl Genie {
     /// town there is built: the same place every game, as the town is.
     fn settle(&mut self, sim: &Sim) {
         let Some((x, z)) = corner() else { return };
-        if self.at.is_some() || !sim.world.cells.contains_key(&crate::grid::cell_of(x, z)) {
+        if self.at.is_some() || !sim.world().cells.contains_key(&crate::grid::cell_of(x, z)) {
             return;
         }
         let mut best: Option<(f32, f32, f32)> = None;
         for k in 0..32 {
             let a = k as f32 / 32.0 * std::f32::consts::TAU;
             let mut d = 0.5;
-            while d < 16.0 && !sim.world.inside_solid(x + a.sin() * d, z + a.cos() * d, 0.0) {
+            while d < 16.0 && !sim.world().inside_solid(x + a.sin() * d, z + a.cos() * d, 0.0) {
                 d += 0.2;
             }
             // (a wall, with room to stand in front of it)
@@ -85,7 +85,7 @@ impl Genie {
         sim.stand(x, z, 0.0);
         self.settle(sim);
         let (x, z) = self.bag().unwrap_or((x, z));
-        let a = (0..16).map(|k| k as f32 * 0.3927).find(|a| !sim.world.inside_solid(x + a.sin() * d, z + a.cos() * d, 0.3)).unwrap_or(0.0);
+        let a = (0..16).map(|k| k as f32 * 0.3927).find(|a| !sim.world().inside_solid(x + a.sin() * d, z + a.cos() * d, 0.3)).unwrap_or(0.0);
         let (px, pz) = (x + a.sin() * d, z + a.cos() * d);
         sim.stand(px, pz, (x - px).atan2(z - pz));
     }
@@ -187,9 +187,9 @@ mod tests {
         let m = crate::roads::net().layout.place("Market Place").unwrap();
         let d = (x - m.x).hypot(z - m.z);
         assert!(d > 25.0 && d < 60.0, "{d:.0} m from the middle");
-        assert!(!s.world.inside_solid(x, z, 0.05), "the bag is inside something");
+        assert!(!s.world().inside_solid(x, z, 0.05), "the bag is inside something");
         // against a wall
-        assert!((0..32).map(|k| (k as f32 * 0.19635).sin_cos()).map(|(sn, cs)| (x + sn * 0.8, z + cs * 0.8)).any(|(qx, qz)| s.world.inside_solid(qx, qz, 0.0)), "the bag lies out in the open");
+        assert!((0..32).map(|k| (k as f32 * 0.19635).sin_cos()).map(|(sn, cs)| (x + sn * 0.8, z + cs * 0.8)).any(|(qx, qz)| s.world().inside_solid(qx, qz, 0.0)), "the bag lies out in the open");
         assert!((s.him().x - x).hypot(s.him().z - z) < REACH);
     }
 

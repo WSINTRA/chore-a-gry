@@ -66,7 +66,7 @@ mod known;
 pub(crate) mod progress;
 pub use progress::Progress;
 pub(crate) use progress::{KIT_COB, KIT_FEED, KIT_HARNESS, KIT_PAINT, KIT_WHEEL, UP_SPRINGS};
-pub use known::{Him, Known, Shot};
+pub use known::{Him, Known, Looks, Shot};
 /// The town as the renderer and the shell's snapshot read it: everything, to look at.
 mod posing;
 pub use posing::Posing;
@@ -80,6 +80,9 @@ mod verbs;
 /// Him as a trap driver's guest: sat beside, set down (`ride.rs` says when).
 mod guest;
 pub(crate) use guest::THROWN;
+/// Struck by hand: shoved along, put on the floor, running from it (`fight.rs` says when).
+mod struck;
+pub(crate) use struck::{Floored, Whom};
 #[cfg(test)]
 mod traffic_tests;
 #[cfg(test)]
@@ -139,13 +142,19 @@ pub enum Fx {
 pub struct Sim {
     /// The systems it runs: handed in by whoever made it (`Sim::with`; `sim/systems.rs`).
     systems: &'static Systems,
-    pub(crate) world: World,
+    /// The map as built so far: private to `sim/` (M34 (c5)). Outside it what is solid is asked
+    /// of `Known::world()`, the town is made somewhere by `make_town_at`, the renderer takes
+    /// the tiles made and dropped by `take_tiles`, and the tests reach it through `rig()`.
+    world: World,
     /// The dice, a stream for each subsystem (`rngs.rs`).
     pub(crate) rngs: Rngs,
     pub(crate) time: f32,
-    pub(crate) player: Player,
-    pub(crate) cars: Vec<Car>,
-    pub(crate) humans: Vec<Human>,
+    /// Him, every vehicle and everybody: private to `sim/` (M34 (j)). Outside it they are read
+    /// by a question (`Known`), posed from `posing()`, changed by a verb or a cue, held by a
+    /// `Mine`, and reached by the harness and the tests through `rig()`.
+    player: Player,
+    cars: Vec<Car>,
+    humans: Vec<Human>,
     pub(crate) rockets: Vec<Rocket>,
     pub(crate) pickups: Vec<Pickup>,
     pub(crate) props: Vec<Prop>,
@@ -169,7 +178,11 @@ pub struct Sim {
     tiles_at: (f32, f32),
     /// The safety net under the ground (`sim/rescue.rs`): how often it caught something.
     pub(crate) rescues: Rescues,
-    pub(crate) cam: Cam,
+    /// The camera: private to `sim/` (M34 (c5)). Outside it the picture is asked of
+    /// `Known::shot()` and the way he looks of `looks()`; the follow camera is pointed by
+    /// `look_along` and `tilt`, shaken by `shake`, and whoever has the picture for a frame (a
+    /// scene's shot, a photo mode, the fight's hold on the pair) gives it by `frame`.
+    cam: Cam,
     /// What is to be seen and heard this frame (`sim/shown.rs`: `Sim::show`).
     fx: Vec<Fx>,
     pub(crate) prompt: &'static str,
@@ -378,8 +391,7 @@ impl Sim {
         self.player.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
         self.player.heading = h;
         self.cam.yaw = h + std::f32::consts::PI;
-        self.world.ensure(x, z, 10_000);
-        self.absorb_fresh_cells();
+        self.make_town_at(x, z);
         self.parking_tick(0.0, true);
         self.cars.retain(|c| !c.dead);
     }
@@ -406,7 +418,7 @@ impl Sim {
         self.absorb_fresh_cells();
     }
 
-    pub(crate) fn absorb_fresh_cells(&mut self) {
+    fn absorb_fresh_cells(&mut self) {
         let fresh = std::mem::take(&mut self.world.fresh);
         for k in fresh {
             self.tell(Event::Fresh(k));

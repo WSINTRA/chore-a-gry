@@ -79,7 +79,7 @@ impl Plant {
                 // (let go with its ground: put back when he comes again)
                 Some(None) => s.car = None,
                 None => {
-                    if sim.world.cells.contains_key(&cell_of(s.spot.x, s.spot.z)) {
+                    if sim.world().cells.contains_key(&cell_of(s.spot.x, s.spot.z)) {
                         s.car = Some(dumper::park(sim, s.spot.x, s.spot.z, s.spot.h));
                     }
                 }
@@ -97,7 +97,7 @@ impl Plant {
                 let id = dumper::park(sim, px, pz, ph);
                 if let Some(i) = sim.car_index(id) {
                     sim.seat_player(i);
-                    sim.cam.yaw = ph;
+                    sim.look_along(ph);
                 }
             }
             // `plant park <x> <z> [heading, degrees]`: a dumper stood parked at a point of the map

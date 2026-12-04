@@ -483,8 +483,7 @@ fn apply(s: &mut Sim, c: Cue) -> Reply {
         Cue::Car(id, c) => car(s, id, c),
         Cue::NewCar { kind, at, yaw, colour, role } => return Reply::Id(new_car(s, kind, at, yaw, colour, role)),
         Cue::Ground(x, z) => {
-            s.world.ensure(x, z, 10_000);
-            s.absorb_fresh_cells();
+            s.make_town_at(x, z);
         }
         Cue::CameraYaw(yaw) => s.cam.yaw = yaw,
         Cue::CameraBack => s.camera_hand_back(),
@@ -512,8 +511,7 @@ fn him(s: &mut Sim, c: HimCue) {
             p.heading = h;
             p.speed = 0.0;
             s.cam.yaw = h + PI;
-            s.world.ensure(x, z, 10_000);
-            s.absorb_fresh_cells();
+            s.make_town_at(x, z);
         }
         HimCue::PlayAs(look) => s.play_as(look),
         HimCue::Mount => s.mount_nearest(),

@@ -56,12 +56,12 @@ fn bikes_are_few_far_apart_and_never_in_the_traffic() {
     let mut s = Sim::new(5);
     lads(&mut s).dumps = vec![(None, false, None); DUMPS.len()];
     for (k, d) in DUMPS.iter().enumerate() {
-        s.world.ensure(d.x, d.z, 10_000);
+        s.rig().town.ensure(d.x, d.z, 10_000);
         let (x, z) = with(&mut s, |st, s| st.dump_spot(s, k)).unwrap_or_else(|| panic!("{}: no open ground near ({:.1}, {:.1})", d.what, d.x, d.z));
         assert!((x - d.x).hypot(z - d.z) < 12.0, "{}: left {:.1} m from its spot", d.what, (x - d.x).hypot(z - d.z));
         for f in [-1.0f32, 0.0, 1.0] {
             let (wx, wz) = (x + d.h.sin() * f, z + d.h.cos() * f);
-            assert!(!s.world.inside_solid(wx, wz, 0.3), "{}: in something solid at ({:.1}, {:.1})", d.what, wx, wz);
+            assert!(!s.world().inside_solid(wx, wz, 0.3), "{}: in something solid at ({:.1}, {:.1})", d.what, wx, wz);
         }
         println!("{}: ({:.1}, {:.1}), {}", d.what, x, z, crate::town::hard_ground(x, z));
     }
@@ -82,7 +82,7 @@ fn a_left_bike_is_there_until_somebody_rides_it_off() {
     // (stood with his back to it: it comes on out of sight)
     s.stand(d.x - 16.0, d.z, -std::f32::consts::FRAC_PI_2);
     s.step(&Input::default(), DT);
-    s.cam.yaw = std::f32::consts::FRAC_PI_2 + std::f32::consts::PI;
+    s.look_along(std::f32::consts::FRAC_PI_2 + std::f32::consts::PI);
     steps(&mut s, 0.5);
     let at = kept(&s).dumps[0].2.expect("the first spot was not found");
     let i = s.cars().iter().position(|c| c.is_moto() && (c.x - at.0).hypot(c.z - at.1) < 1.0).expect("no bike at the first spot");

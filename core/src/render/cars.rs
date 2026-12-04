@@ -591,7 +591,7 @@ impl Render {
         // doors that somebody is using: the player's, and a passenger's
         let open = doors_in_use(sim, &board, rider);
         let lit = Lights { sim, flash, lamps_on };
-        let cam = sim.cam.pos;
+        let cam = sim.shot().pos;
         for c in sim.posing().vehicles {
             // (the bikes are posed by `render/motos.rs`)
             if c.kind == CarKind::Moto {

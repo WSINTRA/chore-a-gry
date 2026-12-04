@@ -560,7 +560,7 @@ pub(super) fn rider_tick(sim: &mut Sim, job: &mut Job, pulled_up: bool, dt: f32)
         let (lr, lf) = sim.cars()[i].to_local(r.x, r.z);
         if lr.abs() < sp.w / 2.0 + 0.5 && lf.abs() < sp.len / 2.0 + 0.5 {
             let (mut x, mut z) = sim.cars()[i].local(-(sp.w / 2.0 + 2.4), sp.len / 2.0 + 0.4);
-            sim.world.collide_circle(&mut x, &mut z, 0.35);
+            sim.world().collide_circle(&mut x, &mut z, 0.35);
             (r.x, r.z) = (x, z);
         }
     }
@@ -695,7 +695,7 @@ pub(super) fn job_sync(sim: &mut Sim, job: &mut Job) {
     let (px, pz) = (sim.him().x, sim.him().z);
     for k in 0..job.props.len() {
         let jp = &job.props[k];
-        if jp.gone || (jp.id != 0 && sim.props.iter().any(|p| p.id == jp.id)) || !sim.world.cells.contains_key(&cell_of(jp.x, jp.z)) {
+        if jp.gone || (jp.id != 0 && sim.props.iter().any(|p| p.id == jp.id)) || !sim.world().cells.contains_key(&cell_of(jp.x, jp.z)) {
             continue;
         }
         let id = sim.id();
@@ -705,7 +705,7 @@ pub(super) fn job_sync(sim: &mut Sim, job: &mut Job) {
     if matches!(job.kind, JobKind::Fetch | JobKind::Gry | JobKind::Fair) && job.car.is_none() {
         let t = &job.stages[0].targets[0];
         let (x, z) = (t.x, t.z);
-        if (x - px).hypot(z - pz) < 250.0 && sim.world.cells.contains_key(&cell_of(x, z)) {
+        if (x - px).hypot(z - pz) < 250.0 && sim.world().cells.contains_key(&cell_of(x, z)) {
             sim.make_room(x, z, true);
             let h = job.fetch_h.unwrap_or((hash(job.seed as i32, 3, 5) % 628) as f32 / 100.0);
             let trap = job.fetch.0 == CarKind::Trap;
@@ -737,7 +737,7 @@ pub(super) fn job_sync(sim: &mut Sim, job: &mut Job) {
     }
     sim.pickups.retain(|p| p.tag != 1 || want.iter().any(|w| (w.0 - p.x).abs() < 0.3 && (w.1 - p.z).abs() < 0.3));
     for (x, z, r) in want {
-        if !sim.pickups.iter().any(|p| p.tag == 1 && (p.x - x).abs() < 0.3 && (p.z - z).abs() < 0.3) && sim.world.cells.contains_key(&cell_of(x, z)) {
+        if !sim.pickups.iter().any(|p| p.tag == 1 && (p.x - x).abs() < 0.3 && (p.z - z).abs() < 0.3) && sim.world().cells.contains_key(&cell_of(x, z)) {
             let id = sim.id();
             sim.pickups.push(Pickup { id, kind: PickKind::Ammo, x, z, ttl: -1.0, amount: (r * 10.0) as i64, tag: 1 });
         }

@@ -68,9 +68,9 @@ fn every_farm_has_its_vehicles_on_open_ground() {
             assert_eq!(c.unhitched, c.kind == CarKind::Trailer, "only a trailer is passed by");
             for e in [-1.0f32, 0.0, 1.0] {
                 let (x, z) = c.local(0.0, e * c.off);
-                assert!(!s.world.inside_solid(x, z, 0.3), "{}: the {} is in something solid at ({x:.1}, {z:.1})", pl.name, word_of(c.kind));
+                assert!(!s.world().inside_solid(x, z, 0.3), "{}: the {} is in something solid at ({x:.1}, {z:.1})", pl.name, word_of(c.kind));
                 let (mut qx, mut qz) = (x, z);
-                s.world.collide_circle(&mut qx, &mut qz, c.rad * 0.8);
+                s.world().collide_circle(&mut qx, &mut qz, c.rad * 0.8);
                 assert!((qx - x).hypot(qz - z) < 0.35, "{}: the {} at ({x:.1}, {z:.1}) stands {:.2} m into something", pl.name, word_of(c.kind), (qx - x).hypot(qz - z));
             }
             for o in &mine {
@@ -344,18 +344,18 @@ fn a_wall_stops_a_towed_trailer_and_the_tractor_with_it() {
     // a building 8 m square, its middle 14 m behind the tractor: 2 to 4 m behind the trailer's tail
     let (bx, bz) = (x - h.sin() * 14.0, z - h.cos() * 14.0);
     let top = crate::world::ground_y(bx, bz) + 3.0;
-    s.world.cells.get_mut(&crate::grid::cell_of(bx, bz)).expect("no ground there").colliders.push(crate::world::Collider { min_x: bx - 4.0, max_x: bx + 4.0, min_z: bz - 4.0, max_z: bz + 4.0, h: top, los: true });
+    s.rig().town.cells.get_mut(&crate::grid::cell_of(bx, bz)).expect("no ground there").colliders.push(crate::world::Collider { min_x: bx - 4.0, max_x: bx + 4.0, min_z: bz - 4.0, max_z: bz + 4.0, h: top, los: true });
     let pose = |s: &Sim, id: u32| {
         let c = &s.cars()[s.car_index(id).unwrap()];
         ((c.x, c.z), c.h, c.speed())
     };
-    assert!(!trailer::fouls(&s.world, pose(&s, r).0, pose(&s, r).1), "the trailer starts in the wall");
+    assert!(!trailer::fouls(s.world(), pose(&s, r).0, pose(&s, r).1), "the trailer starts in the wall");
     for k in 0..(8.0 / DT) as usize {
         s.step(&Input { fwd: -1.0, ..Default::default() }, DT);
         s.rig().people.clear();
         f.tick(&mut s, 2.0);
         let (at, rh, _) = pose(&s, r);
-        assert!(!trailer::fouls(&s.world, at, rh), "the trailer is in the wall after {:.1} s", k as f32 * DT);
+        assert!(!trailer::fouls(s.world(), at, rh), "the trailer is in the wall after {:.1} s", k as f32 * DT);
         let (tc, rc) = (&s.cars()[s.car_index(t).unwrap()], &s.cars()[s.car_index(r).unwrap()]);
         let (p, g) = (trailer::pin_at(tc).unwrap(), trailer::ring_at(rc));
         assert!((p.0 - g.0).hypot(p.1 - g.1) < 0.05, "the ring is {:.2} m off the pin", (p.0 - g.0).hypot(p.1 - g.1));

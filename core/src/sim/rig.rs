@@ -15,11 +15,20 @@ pub(crate) struct Rig<'a> {
     pub(crate) people: &'a mut Vec<Human>,
     /// Every vehicle about.
     pub(crate) vehicles: &'a mut Vec<Car>,
+    /// The map as built so far (a test's wall, a tile made and not let in): the tests' only.
+    #[cfg(test)]
+    pub(crate) town: &'a mut World,
 }
 
 impl Sim {
     /// The harness's and the tests' way in. See the module.
     pub(crate) fn rig(&mut self) -> Rig<'_> {
-        Rig { him: &mut self.player, people: &mut self.humans, vehicles: &mut self.cars }
+        Rig {
+            him: &mut self.player,
+            people: &mut self.humans,
+            vehicles: &mut self.cars,
+            #[cfg(test)]
+            town: &mut self.world,
+        }
     }
 }

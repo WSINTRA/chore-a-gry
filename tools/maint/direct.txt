@@ -1,7 +1,0 @@
-# Places outside `sim/` (tests apart) that name the simulation's `humans`, `cars` or `player`
-# directly, a file a line: file, count (tools/maint/direct.py makes and checks it: it stops the
-# run if a file has more than its line or has some and no line, and lowers a line that has
-# fallen). Numbers only ever fall: read by `sim::Known`, change by a verb (`sim/verbs.rs`) or
-# through `sim::Mine`; the harness and the tests by `sim::Rig`.
-render/animq.rs 8
-fight.rs 177

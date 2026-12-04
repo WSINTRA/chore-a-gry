@@ -246,8 +246,7 @@ mod tests {
         let (p, hd) = n.lane(h.edge, h.s, true);
         s.rig().him.x = p[0];
         s.rig().him.z = p[1];
-        s.world.ensure(p[0], p[1], 10_000);
-        s.absorb_fresh_cells();
+        s.make_town_at(p[0], p[1]);
         s.rig().vehicles.clear();
         s.rig().people.clear();
         s.spawn_t = 1.0e9;

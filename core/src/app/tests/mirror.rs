@@ -3,6 +3,7 @@
 use crate::app::App;
 use crate::gfx::mirror::Mirror;
 use crate::js;
+use crate::sim::Known;
 
 /// Runs the game for `frames` frames with `keys` held, the reference client checking every
 /// frame's changes.
@@ -44,7 +45,7 @@ fn a_reference_client_keeps_up_when_the_map_moves_under_it() {
     a.fixed_step = true;
     let mut m = Mirror::default();
     follow(&mut m, &mut a, 1, 0);
-    let start = a.sim.world.cells.len();
+    let start = a.sim.world().cells.len();
     a.command("place market");
     a.command("spawn van");
     a.command("ignite");
@@ -55,7 +56,7 @@ fn a_reference_client_keeps_up_when_the_map_moves_under_it() {
     follow(&mut m, &mut a, 90, 0);
     a.command("stealth dogs");
     follow(&mut m, &mut a, 59, 0);
-    assert!(start > 0 && a.sim.world.cells.len() > 0);
+    assert!(start > 0 && a.sim.world().cells.len() > 0);
 }
 
 /// A client gets everything it draws: lights after dark, fire as sprites, trees by distance.

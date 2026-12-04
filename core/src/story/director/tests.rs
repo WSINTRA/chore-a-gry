@@ -183,8 +183,7 @@ fn a_ride_stage_whose_vehicle_has_gone_gets_it_back_and_does_not_fail_over_and_o
 
 /// Points the game's camera from `from` at `at` (as the follow camera would be).
 fn look(sim: &mut Sim, from: (f32, f32), at: (f32, f32)) {
-    sim.cam.pos = crate::math::v3(from.0, ground_y(from.0, from.1) + 1.7, from.1);
-    sim.cam.target = crate::math::v3(at.0, ground_y(at.0, at.1) + 1.0, at.1);
+    sim.frame(sim.shot().aimed(crate::math::v3(from.0, ground_y(from.0, from.1) + 1.7, from.1), crate::math::v3(at.0, ground_y(at.0, at.1) + 1.0, at.1)));
 }
 
 /// Nothing pops in or out in view: walking home at the end of 01 the cob is already off his
@@ -999,7 +998,7 @@ fn the_camera_sees_past_nothing_in_the_way() {
     sim.rig().people.clear();
     crate::animals::mine(&mut sim).horses.clear();
     // looking along +x at a face 6 m off, over open ground (no walls there)
-    let open = |x: f32, z: f32| sim.world.ray_boxes(crate::math::v3(x, ground_y(x, z) + 1.6, z), crate::math::v3(1.0, 0.0, 0.0), 6.5).is_none();
+    let open = |x: f32, z: f32| sim.world().ray_boxes(crate::math::v3(x, ground_y(x, z) + 1.6, z), crate::math::v3(1.0, 0.0, 0.0), 6.5).is_none();
     let (x, z) = (0..80).map(|k| (x0 + (k % 9) as f32 * 4.0, z0 + (k / 9) as f32 * 4.0)).find(|&(x, z)| open(x, z)).expect("no open ground");
     let gy = ground_y(x, z);
     let (eye, face) = ([x, gy + 1.6, z], [x + 6.0, gy + 1.6, z]);
@@ -1035,7 +1034,7 @@ fn after_a_cut_the_games_camera_has_room_behind_him() {
         }
         assert_eq!(field(&d, "story_stage_id"), "phone", "{}", d.snapshot());
         d.goto(&mut sim.cued());
-        sim.cam.yaw = crate::math::wrap_angle(turn as f32 * PI / 4.0);
+        sim.look_along(crate::math::wrap_angle(turn as f32 * PI / 4.0));
         let mut seen = vec![];
         for _ in 0..(180.0 / DT) as usize {
             let before = field(&d, "story_mode");
@@ -1045,9 +1044,9 @@ fn after_a_cut_the_games_camera_has_room_behind_him() {
             if before == "cut" && field(&d, "story_mode") != "cut" {
                 // (the frame after: the camera as the simulation has it, following him)
                 sim.step(&Input::default(), DT);
-                let c = &sim.cam;
-                assert!(c.lift == 0.0 && c.dist >= 3.0, "turned {turn}, after the cut before {stage}: the camera {:.2} m behind him, lifted {:.2}", c.dist, c.lift);
-                assert!(!sim.world.solid_at(c.pos, 0.12), "turned {turn}, after the cut before {stage}: the camera is inside something");
+                let ((dist, lift), at) = (sim.follow_room(), sim.shot());
+                assert!(lift == 0.0 && dist >= 3.0, "turned {turn}, after the cut before {stage}: the camera {:.2} m behind him, lifted {:.2}", dist, lift);
+                assert!(!sim.world().solid_at(at.pos, 0.12), "turned {turn}, after the cut before {stage}: the camera is inside something");
                 seen.push(stage.clone());
             }
             if stage == "after" || d.scene_id().is_none() {
@@ -1681,7 +1680,7 @@ fn nobody_stands_in_a_wall_on_the_market_or_the_green() {
                 for h in sim.in_walls() {
                     let who = format!("{id} {}: {}", field(&d, "story_stage_id"), sim.who(h));
                     if !bad.iter().any(|b: &String| b.starts_with(&who)) {
-                        bad.push(format!("{who} at {:.2}, {:.2} in {:?}", h.x, h.z, sim.world.solids_at(h.x, h.z)));
+                        bad.push(format!("{who} at {:.2}, {:.2} in {:?}", h.x, h.z, sim.world().solids_at(h.x, h.z)));
                     }
                 }
             }
@@ -1703,7 +1702,7 @@ fn no_scene_starts_its_people_in_a_wall() {
         }
         run(&mut d, &mut sim, 1.0);
         for h in sim.in_walls().filter(|h| h.actor) {
-            bad.push(format!("{}: {} at {:.2}, {:.2} in {:?}", sc.id, sim.who(h), h.x, h.z, sim.world.solids_at(h.x, h.z)));
+            bad.push(format!("{}: {} at {:.2}, {:.2} in {:?}", sc.id, sim.who(h), h.x, h.z, sim.world().solids_at(h.x, h.z)));
         }
     }
     assert!(bad.is_empty(), "inside a wall:\n{}", bad.join("\n"));

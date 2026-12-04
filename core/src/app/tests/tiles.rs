@@ -23,16 +23,16 @@ fn drive(from: (f32, f32), to: (f32, f32), mps: f32, fps: f32) -> (usize, Option
         let t = d.min(len) / len;
         let (x, z) = (from.0 + dx * t, from.1 + dz * t);
         a.command(&format!("tp {x} {z} {h}"));
-        let before: HashSet<(i32, i32)> = a.sim.world.cells.keys().copied().collect();
+        let before: HashSet<(i32, i32)> = a.sim.world().cells.keys().copied().collect();
         a.frame(1.0 / fps);
         f += 1;
-        if a.sim.world.cells.keys().filter(|k| !before.contains(k)).count() > 1 {
+        if a.sim.world().cells.keys().filter(|k| !before.contains(k)).count() > 1 {
             over += 1;
         }
         let (ci, cj) = crate::grid::cell_of(a.sim.him().x, a.sim.him().z);
         if hole.is_none() {
             for (i, j) in (-3..=3).flat_map(|i| (-3..=3).map(move |j| (i, j))) {
-                if !a.sim.world.cells.contains_key(&(ci + i, cj + j)) {
+                if !a.sim.world().cells.contains_key(&(ci + i, cj + j)) {
                     hole = Some(format!("frame {f} at ({x:.0}, {z:.0}): tile {},{} missing", ci + i, cj + j));
                     break;
                 }

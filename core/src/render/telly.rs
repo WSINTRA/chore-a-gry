@@ -152,7 +152,7 @@ fn mark(hex: u32, w: f32, h: f32) -> Geo {
 }
 
 /// The screens' posing (`render::POSING`).
-pub(crate) const POSES: &[(Pass, Pose)] = &[(Pass::Street, |r, cx| r.telly.sync(cx.scene, &r.mats, cx.sim, cx.sim.cam.pos))];
+pub(crate) const POSES: &[(Pass, Pose)] = &[(Pass::Street, |r, cx| r.telly.sync(cx.scene, &r.mats, cx.sim, cx.sim.shot().pos))];
 
 impl TellyGfx {
     pub(super) fn sync(&mut self, scene: &mut Scene, mats: &Mats, sim: &Sim, cam: V3) {

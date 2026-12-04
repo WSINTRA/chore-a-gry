@@ -56,7 +56,7 @@ fn the_follow_camera_is_back_at_its_framing_a_second_after_every_action() {
             // W walks the way the camera looks; the mouse turns it to the stage's target
             "job" | "approach" | "play" if since >= STAND => {
                 let (tx, tz): (f32, f32) = (field(&snap, "job_tx").parse().unwrap_or(px), field(&snap, "job_tz").parse().unwrap_or(pz));
-                let err = wrap_angle((tx - px).atan2(tz - pz) - a.sim.cam.yaw);
+                let err = wrap_angle((tx - px).atan2(tz - pz) - a.sim.looks().yaw);
                 a.mdx = (-err / 0.0024 * 0.18).clamp(-45.0, 45.0);
                 if err.abs() < 1.1 {
                     a.keys = js::K_W;
@@ -78,14 +78,14 @@ fn the_follow_camera_is_back_at_its_framing_a_second_after_every_action() {
         a.frame(FIXED_DT);
         t += FIXED_DT;
         since += FIXED_DT;
-        let (cam, p, c) = (a.camera(), &a.sim.posing().him, &a.sim.cam);
+        let (cam, p, (dist, lift)) = (a.camera(), &a.sim.posing().him, a.sim.follow_room());
         let head = v3(p.x, p.y + 1.65, p.z);
         let what = format!("{act} at {t:.2} s ({mode} +{since:.2})");
         if mode == "act" || after.is_some() {
             if let Some(prev) = last_eye {
                 assert!((cam.pos - prev).norm() < 0.3, "{what}: the camera jumped {:.2} m in a frame", (cam.pos - prev).norm());
             }
-            assert!(!a.sim.world.solid_at(cam.pos, 0.12), "{what}: the camera is inside something");
+            assert!(!a.sim.world().solid_at(cam.pos, 0.12), "{what}: the camera is inside something");
         }
         if mode == "act" && since > 1.2 {
             assert!((cam.pos - head).norm() > 1.5, "{what}: the action's camera is {:.2} m from his head", (cam.pos - head).norm());
@@ -97,9 +97,9 @@ fn the_follow_camera_is_back_at_its_framing_a_second_after_every_action() {
                 let down = (d.y / d.norm().max(1e-3)).asin().to_degrees();
                 assert!(a.story.camera.is_none(), "{what}: the story still has the camera");
                 assert!(
-                    c.lift < 0.02 && c.dist > 4.5 && (4.5..5.4).contains(&(cam.pos - head).norm()) && (13.0..19.0).contains(&down),
+                    lift < 0.02 && dist > 4.5 && (4.5..5.4).contains(&(cam.pos - head).norm()) && (13.0..19.0).contains(&down),
                     "{what}: the follow camera is not at its framing: {:.2} m from his head, looking down {down:.0} degrees, dist {:.2}, lift {:.2}",
-                    (cam.pos - head).norm(), c.dist, c.lift
+                    (cam.pos - head).norm(), dist, lift
                 );
             }
             if *at >= STAND {

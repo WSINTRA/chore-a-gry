@@ -167,8 +167,7 @@ impl Puppets {
             if let Some((a, dist, up)) = p.cam {
                 let (x, y, z) = if p.id == 0 { (sim.him().x, sim.him().y, sim.him().z) } else { sim.people().iter().find(|h| h.id == p.id).map_or((0.0, 0.0, 0.0), |h| (h.x, h.y.max(footing::at(h.x, h.z, Asker::Feet, Hint::at(h.y)).y), h.z)) };
                 let (x, z) = (x + p.cam_at.0, z + p.cam_at.2);
-                sim.cam.target = crate::math::v3(x, y + up, z);
-                sim.cam.pos = crate::math::v3(x + a.sin() * dist, y + up, z + a.cos() * dist);
+                sim.frame(sim.shot().aimed(crate::math::v3(x + a.sin() * dist, y + up, z + a.cos() * dist), crate::math::v3(x, y + up, z)));
             }
         }
         let mut out = vec![];
@@ -191,7 +190,7 @@ impl Puppets {
             p.perf.look = match p.look.as_str() {
                 "player" => eyes(sim, 0),
                 "ped" => newest.filter(|n| *n != p.id).and_then(|n| eyes(sim, n)),
-                "cam" => Some([sim.cam.pos.x, sim.cam.pos.y, sim.cam.pos.z]),
+                "cam" => Some([sim.shot().pos.x, sim.shot().pos.y, sim.shot().pos.z]),
                 "left" => ahead(0.9, 0.0),
                 "right" => ahead(-0.9, 0.0),
                 "up" => ahead(0.0, 0.5),

@@ -33,8 +33,7 @@ pub(super) fn drive(pts: &[P], push: bool, quiet: bool, limit: f32) -> Ride {
     let p0 = pts[0];
     let aim = sub(pts[2], p0);
     (s.rig().him.x, s.rig().him.z) = (p0[0], p0[1]);
-    s.world.ensure(p0[0], p0[1], 10_000);
-    s.absorb_fresh_cells();
+    s.make_town_at(p0[0], p0[1]);
     s.rig().vehicles.clear();
     s.rig().people.clear();
     s.spawn_t = 1.0e9;
@@ -96,7 +95,7 @@ pub(super) fn drive(pts: &[P], push: bool, quiet: bool, limit: f32) -> Ride {
         }
         was = Some(y);
         if v_was - v > 1.5 {
-            r.events.push(format!("knock: {v_was:.1} to {v:.1} m/s at ({x:.0}, {z:.0}) on {} by {:?}", name_at(x, z), s.world.solids_near(x, z, 4.0).len()));
+            r.events.push(format!("knock: {v_was:.1} to {v:.1} m/s at ({x:.0}, {z:.0}) on {} by {:?}", name_at(x, z), s.world().solids_near(x, z, 4.0).len()));
         }
         if hp < hp_was - 0.01 {
             r.events.push(format!("hurt {:.1} at ({x:.0}, {z:.0}) on {}", hp_was - hp, name_at(x, z)));
@@ -106,7 +105,7 @@ pub(super) fn drive(pts: &[P], push: bool, quiet: bool, limit: f32) -> Ride {
         }
         slow_t = if v < 1.0 && r.secs > 3.0 { slow_t + dt } else { 0.0 };
         if slow_t > 4.0 {
-            r.events.push(format!("stuck at ({x:.0}, {z:.0}) on {}, {:.0} m along; solids {:?}", name_at(x, z), here, s.world.solids_near(x, z, 5.0)));
+            r.events.push(format!("stuck at ({x:.0}, {z:.0}) on {}, {:.0} m along; solids {:?}", name_at(x, z), here, s.world().solids_near(x, z, 5.0)));
             break;
         }
         if here >= next_mark {

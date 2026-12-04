@@ -200,8 +200,8 @@ impl App {
             "tp" if a.len() >= 2 => tp(s, &a),
             "face" => s.rig().him.heading = g(0, 0.0),
             "look" => {
-                s.cam.yaw = g(0, s.cam.yaw);
-                s.cam.pitch = g(1, s.cam.pitch);
+                s.look_along(g(0, s.looks().yaw));
+                s.tilt(g(1, s.looks().pitch));
             }
             "speed" => self.time_scale = g(0, 1.0).clamp(0.0, 8.0),
             // `perf 1|0`: the page's frame-time overlay is up or not (`app/perf.rs`)
@@ -484,7 +484,7 @@ fn tp(s: &mut Sim, a: &[f32]) {
     s.rig().him.board = None;
     if a.len() >= 3 {
         s.rig().him.heading = a[2];
-        s.cam.yaw = a[2] + std::f32::consts::PI;
+        s.look_along(a[2] + std::f32::consts::PI);
     }
 }
 
@@ -538,7 +538,7 @@ fn goto(s: &mut Sim, word: &str, a: &[f32]) {
             let (x, z) = (s.him().x, s.him().z);
             if let Some((x, z, h)) = s.wall_stand(x, z, g(0, 0.95), g(1, 3.4)) {
                 s.stand(x, z, h);
-                s.cam.yaw = h;
+                s.look_along(h);
             }
         }
         // `goto alongside [out]`: `out` m (1.2) from the face of the nearest building's wall with
@@ -547,7 +547,7 @@ fn goto(s: &mut Sim, word: &str, a: &[f32]) {
             let (x, z) = (s.him().x, s.him().z);
             if let Some((x, z, h)) = s.alongside_stand(x, z, g(0, 1.2)) {
                 s.stand(x, z, h);
-                s.cam.yaw = h;
+                s.look_along(h);
             }
         }
         // `goto slope [fall]`: the top of the nearest open slope that falls `fall` m (2.5) over
@@ -556,7 +556,7 @@ fn goto(s: &mut Sim, word: &str, a: &[f32]) {
             let (x, z) = (s.him().x, s.him().z);
             if let Some((x, z, h)) = s.slope_stand(x, z, g(0, 2.5)) {
                 s.stand(x, z, h);
-                s.cam.yaw = h;
+                s.look_along(h);
             }
         }
         // MOVES: `goto open [r]`: the nearest flat open ground, nothing within `r` m (8)
@@ -564,7 +564,7 @@ fn goto(s: &mut Sim, word: &str, a: &[f32]) {
             let (x, z, h) = (s.him().x, s.him().z, s.him().heading);
             if let Some((x, z)) = s.open_stand(x, z, g(0, 8.0)) {
                 s.stand(x, z, h);
-                s.cam.yaw = h;
+                s.look_along(h);
             }
         }
         // `goto parked` / `goto wreck`: beside the driver's door of the nearest car still at
@@ -603,9 +603,8 @@ fn goto_place(s: &mut Sim, word: &str) {
         s.rig().him.z = z;
         s.rig().him.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
         s.rig().him.heading = h;
-        s.cam.yaw = h;
-        s.world.ensure(x, z, 10_000);
-        s.absorb_fresh_cells();
+        s.look_along(h);
+        s.make_town_at(x, z);
         if word == "course" {
             // now the field exists: stand a few steps off the men, facing them
             if let Some(i) = crate::animals::of(s).nearest_course(s) {
@@ -616,7 +615,7 @@ fn goto_place(s: &mut Sim, word: &str) {
                 s.rig().him.z = z;
                 s.rig().him.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
                 s.rig().him.heading = h;
-                s.cam.yaw = h;
+                s.look_along(h);
             }
         }
     }
@@ -660,7 +659,8 @@ fn cartp(s: &mut Sim, word: &str, a: &[f32]) {
         c.vx = 0.0;
         c.vz = 0.0;
         c.upper = false;
-        s.cam.yaw = c.h;
+        let h = c.h;
+        s.look_along(h);
     }
 }
 

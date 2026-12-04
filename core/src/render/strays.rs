@@ -14,7 +14,7 @@ pub(crate) struct StraysGfx {
 }
 
 /// The strays' posing (`render::POSING`).
-pub(crate) const POSES: &[(Pass, Pose)] = &[(Pass::Around, |r, cx| r.strays.sync(cx.scene, cx.sim, &r.mats, &r.hound_surf, cx.sim.cam.pos, r.time, cx.dt))];
+pub(crate) const POSES: &[(Pass, Pose)] = &[(Pass::Around, |r, cx| r.strays.sync(cx.scene, cx.sim, &r.mats, &r.hound_surf, cx.sim.shot().pos, r.time, cx.dt))];
 
 impl Default for StraysGfx {
     fn default() -> Self {

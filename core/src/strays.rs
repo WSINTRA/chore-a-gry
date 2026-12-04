@@ -439,7 +439,7 @@ fn sunny(sim: &Sim, x: f32, z: f32) -> bool {
         return false;
     }
     let o = nalgebra::Vector3::new(x, crate::world::ground_y(x, z) + 0.3, z);
-    sim.world.ray_boxes(o, nalgebra::Vector3::new(s[0], s[1], s[2]), 60.0).is_none()
+    sim.world().ray_boxes(o, nalgebra::Vector3::new(s[0], s[1], s[2]), 60.0).is_none()
 }
 
 /// Something worth a sniff near a point: a bin, a postbox, a bench, scrap left out, a lamp
@@ -456,14 +456,14 @@ fn sniff_spot(sim: &Sim, x: f32, z: f32) -> Option<(f32, f32)> {
     for p in sim.props.iter().filter(|p| matches!(p.kind, Bin | Postbox | Bench | Fridge | Washer | Cooker | Trolley)) {
         try_at(p.x, p.z);
     }
-    if let Some(c) = sim.world.cells.get(&crate::grid::cell_of(x, z)) {
+    if let Some(c) = sim.world().cells.get(&crate::grid::cell_of(x, z)) {
         for t in c.colliders.iter().filter(|t| t.max_x - t.min_x < 0.6 && t.max_z - t.min_z < 0.6) {
             try_at((t.min_x + t.max_x) * 0.5, (t.min_z + t.max_z) * 0.5);
         }
     }
     let (ox, oz, d) = best?;
     let (sx, sz) = (ox + (x - ox) / d * 0.55, oz + (z - oz) / d * 0.55);
-    (!on_carriageway(sx, sz) && !crosses((x, z), (sx, sz)) && !sim.world.blocked(sx, sz, 0.2)).then_some((sx, sz))
+    (!on_carriageway(sx, sz) && !crosses((x, z), (sx, sz)) && !sim.world().blocked(sx, sz, 0.2)).then_some((sx, sz))
 }
 
 /// The leader's next stretch: on along its side of the road, at the end on to another of
@@ -568,7 +568,7 @@ fn back_off(sim: &Sim, d: &Stray) -> (f32, f32) {
     let (px, pz) = (sim.him().x, sim.him().z);
     let (dx, dz) = (d.x - px, d.z - pz);
     let l = dx.hypot(dz).max(0.1);
-    let ok = |x: f32, z: f32| !on_carriageway(x, z) && !sim.world.blocked(x, z, 0.25);
+    let ok = |x: f32, z: f32| !on_carriageway(x, z) && !sim.world().blocked(x, z, 0.25);
     let (ax, az) = (d.x + dx / l * 1.5, d.z + dz / l * 1.5);
     if ok(ax, az) {
         return (ax, az);
@@ -610,7 +610,7 @@ fn dog_go(sim: &Sim, d: &mut Stray, tx: f32, tz: f32, top: f32, dt: f32) {
         // a feeler a stride ahead: round a wall or a post rather than into it
         let free = |a: f32| {
             let (x, z) = (d.x + a.sin() * 0.8, d.z + a.cos() * 0.8);
-            !sim.world.blocked(x, z, 0.22) && !car_at(sim, x, z)
+            !sim.world().blocked(x, z, 0.22) && !car_at(sim, x, z)
         };
         if !free(a) && dist > 0.9 {
             if let Some(b) = (1..=6).flat_map(|k| [k as f32 * 0.45, -(k as f32) * 0.45]).map(|o| a + o).find(|b| free(*b)) {
@@ -627,7 +627,7 @@ fn dog_go(sim: &Sim, d: &mut Stray, tx: f32, tz: f32, top: f32, dt: f32) {
     d.speed = d.speed.max(0.0);
     d.x += d.h.sin() * d.speed * dt;
     d.z += d.h.cos() * d.speed * dt;
-    sim.world.collide_circle(&mut d.x, &mut d.z, 0.26 * d.scale.max(0.6));
+    sim.world().collide_circle(&mut d.x, &mut d.z, 0.26 * d.scale.max(0.6));
     let stride = (1.1 + (crate::animals::DOG_STRIDE - 1.1) * ((d.speed - 4.0) / 8.0).clamp(0.0, 1.0)) * d.scale;
     d.stride += d.speed * dt / stride;
 }
@@ -735,7 +735,7 @@ fn pack_step(sim: &Sim, pack: &mut Pack, rng: &mut Rng, pv: (f32, f32), barks: &
     // ---- never under a wheel, nor in anybody's way
     for d in pack.dogs.iter_mut() {
         dog_clear(sim, d, dt);
-        let off = on_carriageway(d.x, d.z) || sim.world.inside_solid(d.x, d.z, 0.05);
+        let off = on_carriageway(d.x, d.z) || sim.world().inside_solid(d.x, d.z, 0.05);
         d.off_t = if off { d.off_t + dt } else { 0.0 };
     }
     pack_room(pack, dt);
@@ -1130,7 +1130,7 @@ fn dog_clear(sim: &Sim, d: &mut Stray, dt: f32) {
     if sim.him().car.is_none() {
         push(sim.him().x, sim.him().z, 0.65);
     }
-    sim.world.collide_circle(&mut d.x, &mut d.z, 0.26 * d.scale.max(0.6));
+    sim.world().collide_circle(&mut d.x, &mut d.z, 0.26 * d.scale.max(0.6));
 }
 
 /// The pack of a haunt put down on its street, if there is room out of sight (or the
@@ -1159,13 +1159,13 @@ fn pack_try(sim: &Sim, st: &mut Strays, k: usize, fresh: bool) -> Option<Pack> {
         let s = (s0 + if fwd { -back } else { back }).clamp(ed.ta + 1.0, ed.len - ed.tb - 1.0);
         let p = walk_point(h.e, s, side);
         let (mut x, mut z) = (p[0], p[1]);
-        sim.world.collide_circle(&mut x, &mut z, 0.3);
-        if !sim.world.cells.contains_key(&crate::grid::cell_of(x, z))
+        sim.world().collide_circle(&mut x, &mut z, 0.3);
+        if !sim.world().cells.contains_key(&crate::grid::cell_of(x, z))
             || (x - px).hypot(z - pz) < if fresh { 6.0 } else { 25.0 }
             || (!fresh && sim.in_sight(x, z, 1.5))
             || in_keep(sim, x, z, 6.0)
             || on_carriageway(x, z)
-            || sim.world.inside_solid(x, z, 0.05)
+            || sim.world().inside_solid(x, z, 0.05)
         {
             return None;
         }
@@ -1221,7 +1221,7 @@ fn pack_try(sim: &Sim, st: &mut Strays, k: usize, fresh: bool) -> Option<Pack> {
 fn manage(sim: &Sim, st: &mut Strays, fresh: bool) {
     let (px, pz) = (sim.him().x, sim.him().z);
     let unseen = |x: f32, z: f32| fresh || !sim.in_sight(x, z, 1.5);
-    let loaded = |x: f32, z: f32| sim.world.cells.contains_key(&crate::grid::cell_of(x, z));
+    let loaded = |x: f32, z: f32| sim.world().cells.contains_key(&crate::grid::cell_of(x, z));
     let time = st.time;
     let mut away = vec![];
     st.packs.retain(|p| {
@@ -1278,7 +1278,7 @@ fn update(st: &mut Strays, sim: &mut Sim, dt: f32) {
         }
     }
     // a bark where the dog is: louder near, and from its side of him (`Fx::SoundAt`)
-    let (cp, ct) = (sim.cam.pos, sim.cam.target);
+    let (cp, ct) = (sim.shot().pos, sim.shot().target);
     let (fx_, fz_) = (ct.x - cp.x, ct.z - cp.z);
     let fl = fx_.hypot(fz_).max(1e-3);
     for (x, z, coat) in barks {
@@ -1299,7 +1299,7 @@ fn update(st: &mut Strays, sim: &mut Sim, dt: f32) {
 /// Counts dogs that come or go while the camera can see where they are (`stray_pops`):
 /// as `watch_traps` does for the traps.
 fn watch(st: &mut Strays, sim: &Sim) {
-    let (pos, target, _) = sim.view.unwrap_or((sim.cam.pos, sim.cam.target, sim.cam.fov));
+    let (pos, target, _) = sim.view.unwrap_or((sim.shot().pos, sim.shot().target, sim.shot().fov));
     let (p0, t0) = st.cam;
     let v = |a: [f32; 3]| nalgebra::Vector3::new(a[0], a[1], a[2]);
     let (p0, t0) = (v(p0), v(t0));
@@ -1421,12 +1421,12 @@ fn command(st: &mut Strays, sim: &mut Sim, args: &[&str]) {
             let (dx, dz) = (d.x, d.z);
             let l = (q[0] - dx).hypot(q[1] - dz).max(0.1);
             let (mut x, mut z) = (dx + (q[0] - dx) / l * dist, dz + (q[1] - dz) / l * dist);
-            sim.world.collide_circle(&mut x, &mut z, 0.4);
+            sim.world().collide_circle(&mut x, &mut z, 0.4);
             let p = [x, z];
             let h = (dx - p[0]).atan2(dz - p[1]);
             sim.stand(p[0], p[1], h);
             // (the follow camera behind him, as `goto` leaves it, so that W walks him at them)
-            sim.cam.yaw = h;
+            sim.look_along(h);
         }
         // a vehicle (`car`: a hatchback, `trap`: a horse and trap) sent along the nearest
         // pack's street towards them from 40 m off, on the near side of the road

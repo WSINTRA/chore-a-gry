@@ -36,7 +36,7 @@ pub(crate) fn heard(s: &Sim) -> Option<(f32, f32, f32)> {
 /// busker's tune, the soft clocks' ticking).
 pub(crate) fn cam_pan(s: &Sim, x: f32, z: f32) -> f32 {
     // the camera's right, flat on the ground (+x is to the left of somebody looking along +z)
-    let (c, t) = (s.cam.pos, s.cam.target);
+    let (c, t) = (s.shot().pos, s.shot().target);
     let (fx, fz) = (t.x - c.x, t.z - c.z);
     let f = fx.hypot(fz).max(1e-4);
     let (rx, rz) = (-fz / f, fx / f);

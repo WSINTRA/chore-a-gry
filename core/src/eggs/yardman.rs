@@ -49,7 +49,7 @@ impl YardMan {
         let there = self.who.is_some_and(|who| sim.people().iter().any(|m| m.id == who.id() && !m.remove));
         if !there {
             self.who = None;
-            if d < NEAR.0 && sim.world.cells.contains_key(&crate::grid::cell_of(x, z)) {
+            if d < NEAR.0 && sim.world().cells.contains_key(&crate::grid::cell_of(x, z)) {
                 let who = sim.bring_person(HKind::Ped, x, z);
                 if let Some(m) = sim.mine(who) {
                     m.look = Look::Cast(CastId::Yardman);
@@ -129,7 +129,7 @@ mod tests {
         let id = y.who.expect("he is there").id();
         let m = s.people().iter().find(|m| m.id == id).unwrap();
         assert!(m.actor && m.look == Look::Cast(CastId::Yardman));
-        assert!(!s.world.inside_solid(x, z, 0.2), "he stands in a wall");
+        assert!(!s.world().inside_solid(x, z, 0.2), "he stands in a wall");
         let road = crate::roads::net().nearest(x, z, 40.0).expect("a road by the yard");
         assert!(road.d > crate::roads::net().edges[road.edge as usize].class.corridor() - 3.5, "he stands in the road ({:.1} m from its middle)", road.d);
         y.tick(&mut s, &d);

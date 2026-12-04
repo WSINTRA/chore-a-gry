@@ -1665,7 +1665,7 @@ impl Render {
     /// The townspeople, the police and everyone else on foot.
     pub(super) fn sync_humans(&mut self, scene: &mut Scene, sim: &Sim, dt: f32) {
         // humans
-        let cam = sim.cam.pos;
+        let cam = sim.shot().pos;
         let mut seen: HashSet<u32> = HashSet::new();
         for h in sim.posing().people {
             seen.insert(h.id);
@@ -1756,7 +1756,7 @@ impl Render {
 
     /// Whoever is being given a lift.
     pub(super) fn sync_rider(&mut self, scene: &mut Scene, sim: &Sim, rider: Option<crate::jobs::RiderView>, dt: f32) {
-        let cam = sim.cam.pos;
+        let cam = sim.shot().pos;
         // whoever is being given a lift: waiting, walking round, getting in at the nearside door, sat
         match rider {
             Some(r) => {
@@ -1888,7 +1888,7 @@ impl Render {
             gait.seat = seat_local(CarKind::Trap).2;
             gait.duck = 0.06;
             gait.t = self.time;
-            gait.look = (wrap_angle_euclid(sim.cam.yaw - h), 0.0);
+            gait.look = (wrap_angle_euclid(sim.looks().yaw - h), 0.0);
             let hands = rein_hands(self.time);
             gait.hands = Some(hands);
             gait.grip = [crate::gesture::H_REINS; 2];
@@ -1904,7 +1904,7 @@ impl Render {
             gait.seat = seat_local(CarKind::Trap).2;
             gait.duck = 0.04;
             gait.t = self.time;
-            gait.look = (wrap_angle_euclid(sim.cam.yaw - h).clamp(-1.3, 1.3), 0.0);
+            gait.look = (wrap_angle_euclid(sim.looks().yaw - h).clamp(-1.3, 1.3), 0.0);
             gait.hands = Some(([v3(0.12, HIP_Y + 0.1, 0.24), v3(-0.12, HIP_Y + 0.1, 0.24)], [1.0, 1.0]));
             gait.perf = Perform { gesture: 0, pose: 0, hands: [0; 2], ..sim.posing().him.perf };
             gait.near = self.cam_near(hip);
@@ -1913,7 +1913,7 @@ impl Render {
             // DRIVEN HOOK: in the passenger seat, hands in his lap, looking where the camera looks
             let mut gait = seated_gait(passenger_local(kind), None, frame, self.time);
             let heading = sim.posing().vehicles.iter().find(|c| Some(c.id) == p.car).map_or(p.heading, |c| c.h);
-            gait.look = (wrap_angle_euclid(sim.cam.yaw - heading).clamp(-1.2, 1.2), 0.0);
+            gait.look = (wrap_angle_euclid(sim.looks().yaw - heading).clamp(-1.2, 1.2), 0.0);
             // (his face as the story has it: he talks on the way)
             gait.perf = Perform { gesture: 0, pose: 0, hands: [0; 2], ..sim.posing().him.perf };
             gait.near = self.cam_near(frame.0);
@@ -1929,7 +1929,7 @@ impl Render {
                 _ => seated_gait(seat_local(kind), Some(steer), frame, self.time),
             };
             let heading = sim.posing().vehicles.iter().find(|c| Some(c.id) == p.car).map_or(p.heading, |c| c.h);
-            gait.look = (wrap_angle_euclid(sim.cam.yaw - heading).clamp(-1.2, 1.2), 0.0);
+            gait.look = (wrap_angle_euclid(sim.looks().yaw - heading).clamp(-1.2, 1.2), 0.0);
             gait.grip = [crate::gesture::H_REINS; 2];
             gait.perf = Perform { gesture: 0, pose: 0, ..sim.posing().him.perf };
             gait.near = self.cam_near(frame.0);
@@ -1986,7 +1986,7 @@ impl Render {
     fn player_on_foot(&mut self, scene: &mut Scene, sim: &Sim, board: Option<BoardView>, carrying: bool, dt: f32) -> Option<[V3; 2]> {
         let p = sim.posing().him;
         // the camera looks down on the player, so the line of fire drops by its pitch
-        let elev = (0.04 - sim.cam.pitch).clamp(-1.0, 0.6);
+        let elev = (0.04 - sim.looks().pitch).clamp(-1.0, 0.6);
         let mut gait = Gait::on_foot(p.x, p.y.max(footing::at(p.x, p.z, Asker::Feet, Hint::at(p.y)).y), p.z, p.heading, p.phase, p.speed);
         gait.aiming = p.aim_t > 0.0 && board.is_none() && !carrying;
         gait.elev = elev;
@@ -1997,7 +1997,7 @@ impl Render {
         gait.dead = p.dead;
         // STEALTH HOOK: crouched (not while swimming: then he is low in the water)
         gait.sneak = if p.moves.crouch && !p.moves.swim { 1.0 } else { 0.0 };
-        gait.look = (wrap_angle_euclid(sim.cam.yaw - p.heading), elev);
+        gait.look = (wrap_angle_euclid(sim.looks().yaw - p.heading), elev);
         // (AN3: his head and shoulders ahead of his hips into a turn; not with that rule off)
         gait.turning = if crate::compare::on(crate::compare::Rule::Turn) { p.moves.turn } else { 0.0 };
         gait.t = self.time;

@@ -319,7 +319,7 @@ fn keep_clear(sim: &Sim, i: usize, err: f32, tgt: f32, steer: f32) -> (f32, f32,
     let feel = |a: f32, d: f32| {
         let h = ch + a;
         let (mut x, mut z) = (cx + h.sin() * d, cz + h.cos() * d);
-        sim.world.collide_circle(&mut x, &mut z, 0.8)
+        sim.world().collide_circle(&mut x, &mut z, 0.8)
     };
     // (along the line it is turning on, as well as straight ahead: leaned round a loop at
     // speed, a post on the curve is not dead ahead)
@@ -450,14 +450,14 @@ impl Scram {
             return Some(p);
         }
         let d = &DUMPS[k];
-        if !s.world.cells.contains_key(&crate::grid::cell_of(d.x, d.z)) {
+        if !s.world().cells.contains_key(&crate::grid::cell_of(d.x, d.z)) {
             return None;
         }
         let gy = |x: f32, z: f32| crate::world::ground_y(x, z);
         let open = |s: &Sim, x: f32, z: f32| {
             let (mut qx, mut qz) = (x, z);
             let y = gy(x, z);
-            s.world.collide_circle(&mut qx, &mut qz, 1.2).is_none() && !s.world.inside_solid(x, z, 1.1) && [(1.0f32, 0.0f32), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)].iter().all(|(dx, dz)| (gy(x + dx, z + dz) - y).abs() < 0.2)
+            s.world().collide_circle(&mut qx, &mut qz, 1.2).is_none() && !s.world().inside_solid(x, z, 1.1) && [(1.0f32, 0.0f32), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)].iter().all(|(dx, dz)| (gy(x + dx, z + dz) - y).abs() < 0.2)
         };
         let mut found = None;
         'rings: for ring in 0..20 {
@@ -721,7 +721,7 @@ impl Scram {
                 let d = n(2, 45.0);
                 let (x, z) = (r.x, r.z + d);
                 s.stand(x, z, std::f32::consts::PI);
-                s.cam.yaw = std::f32::consts::PI;
+                s.look_along(std::f32::consts::PI);
             }
             // `moto dump <k> [dist]`: stood `dist` m (5) west of parked bike `k`, facing it (it is
             // put there at once if it is not there yet: a jump is a new picture)
@@ -735,7 +735,7 @@ impl Scram {
                 let Some((x, z)) = self.dump_spot(s, k) else { return crate::js::error("moto dump: no open ground there") };
                 let back = n(2, 5.0);
                 s.stand(x - back, z, std::f32::consts::FRAC_PI_2);
-                s.cam.yaw = std::f32::consts::FRAC_PI_2;
+                s.look_along(std::f32::consts::FRAC_PI_2);
                 let (car, gone, _) = self.dumps[k];
                 if !gone && car.and_then(|id| s.car_index(id)).is_none() {
                     self.dump_put(s, k, true);
@@ -761,7 +761,7 @@ impl Scram {
                 let (x, z) = c.local(n(1, 0.0), n(2, 0.0));
                 let h = (cx - x).atan2(cz - z);
                 s.stand(x, z, h);
-                s.cam.yaw = h;
+                s.look_along(h);
             }
             // `moto ride [colour]`: a bike under him, facing his way, and him on it at once
             "ride" => {
@@ -773,7 +773,7 @@ impl Scram {
                 }
                 if let Some(i) = s.car_index(bike.id()) {
                     s.seat_player(i);
-                    s.cam.yaw = h;
+                    s.look_along(h);
                 }
             }
             // `moto aim`: him and the camera turned to the nearest lad on a bike (to shoot at)
@@ -783,10 +783,10 @@ impl Scram {
                     let (tx, tz) = (c.x + c.vx * 0.15, c.z + c.vz * 0.15);
                     let h = (tx - px).atan2(tz - pz);
                     s.face_him(h);
-                    s.cam.yaw = h;
+                    s.look_along(h);
                     // (the camera looks down at him from a little above his head: down just
                     // enough that the line of fire meets the rider rather than the grass)
-                    s.cam.pitch = (0.8 / (tx - px).hypot(tz - pz).max(4.0)).atan();
+                    s.tilt((0.8 / (tx - px).hypot(tz - pz).max(4.0)).atan());
                 }
             }
             // `moto off`: the nearest lad on a bike is knocked off it (as if hit)

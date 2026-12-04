@@ -27,7 +27,7 @@ impl Render {
     /// warehouse's.
     pub(super) fn sync_lights(&mut self, scene: &mut Scene, sim: &Sim) {
         scene.lights.clear();
-        let cam = sim.cam.pos;
+        let cam = sim.shot().pos;
         // (STEALTH HOOK: the warehouse floor's strips go out with the fuse; the office lamp,
         // a strip of power under 1, does not)
         let off = crate::stealth::of(sim).lights_off;

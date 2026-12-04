@@ -441,7 +441,7 @@ impl Animals {
     }
 
     pub(crate) fn animals_absorb(&mut self, sim: &mut Sim, k: (i32, i32)) {
-        let Some(c) = sim.world.cells.get(&k) else { return };
+        let Some(c) = sim.world().cells.get(&k) else { return };
         let (horses, courses, sheep) = (c.horses.clone(), c.coursing.clone(), c.sheep.clone());
         self.horses.retain(|h| h.cell != k);
         self.courses.retain(|c| c.cell != k);
@@ -474,7 +474,7 @@ impl Animals {
     }
 
     pub(crate) fn update_animals(&mut self, sim: &mut Sim, dt: f32) {
-        let cells = &sim.world.cells;
+        let cells = &sim.world().cells;
         self.horses.retain(|h| cells.contains_key(&h.cell));
         self.sheep.retain(|s| cells.contains_key(&s.cell));
         self.courses.retain(|c| cells.contains_key(&c.cell));
@@ -566,7 +566,7 @@ impl Animals {
                 h.speed = 0.0;
                 continue;
             }
-            horse_roam(h, dt, &mut dice, sim.cars(), &sim.world, &sim.keep_clear);
+            horse_roam(h, dt, &mut dice, sim.cars(), sim.world(), &sim.keep_clear);
         }
         sim.rngs.animals = dice;
         self.horses_keep_clear(sim, dt);
@@ -691,7 +691,7 @@ impl Animals {
             // (the way to the target was looked at; a step that leaves her grass all the same,
             // turning on the way, or strays too far from the flock, is not taken)
             // (nor into anything solid: an open gate, a hedgerow tree)
-            if s.speed > 0.0 && ((s.x - s.spot.x).hypot(s.z - s.spot.z) > SHEEP_ROAM + 6.0 || !crate::town::graze_ok([s.x, s.z], s.spot.field, s.spot.moor, crate::town::GRAZE_HARD) || sim.world.blocked(s.x + s.h.sin() * 0.55, s.z + s.h.cos() * 0.55, 0.3)) {
+            if s.speed > 0.0 && ((s.x - s.spot.x).hypot(s.z - s.spot.z) > SHEEP_ROAM + 6.0 || !crate::town::graze_ok([s.x, s.z], s.spot.field, s.spot.moor, crate::town::GRAZE_HARD) || sim.world().blocked(s.x + s.h.sin() * 0.55, s.z + s.h.cos() * 0.55, 0.3)) {
                 s.x = ox;
                 s.z = oz;
                 s.going = false;
@@ -752,20 +752,7 @@ impl Animals {
     /// down on him: P68).
     fn tether_boxes(&mut self, sim: &mut Sim) {
         for h in self.horses.iter().filter(|h| h.spot.roam == 0.0) {
-            let Some(cell) = sim.world.cells.get_mut(&h.cell) else { continue };
-            let (x, z) = (h.spot.x, h.spot.z);
-            // (only a horse the town put there has one: not the second cob bought at the yard)
-            if !cell.horses.iter().any(|s| s.x == x && s.z == z) {
-                continue;
-            }
-            let its = |c: &Collider| ((c.min_x + c.max_x) * 0.5 - x).abs() < 0.01 && ((c.min_z + c.max_z) * 0.5 - z).abs() < 0.01 && (c.max_x - c.min_x - 1.8).abs() < 0.01;
-            let there = !h.away && h.led.is_none();
-            let has = cell.colliders.iter().any(its);
-            if has && !there {
-                cell.colliders.retain(|c| !its(c));
-            } else if !has && there {
-                cell.colliders.push(Collider { min_x: x - 0.9, max_x: x + 0.9, min_z: z - 0.9, max_z: z + 0.9, h: ground_y(x, z) + 1.8, los: false });
-            }
+            sim.tether_box(h.cell, h.spot.x, h.spot.z, !h.away && h.led.is_none());
         }
     }
 
@@ -1017,8 +1004,7 @@ mod tests {
         let (x, z, _) = of(&s).find_place(&s, what).unwrap_or_else(|| panic!("no {what} on the map"));
         s.rig().him.x = x;
         s.rig().him.z = z;
-        s.world.ensure(x, z, 10_000);
-        s.absorb_fresh_cells();
+        s.make_town_at(x, z);
         s
     }
 
@@ -1031,21 +1017,21 @@ mod tests {
         let (x, z) = of(&s).horses.iter().find(|h| h.spot.home).map(|h| (h.spot.x, h.spot.z)).expect("the cob");
         let mid = crate::math::v3(x, ground_y(x, z) + 1.0, z);
         with(&mut s, |a, s| a.update_animals(s, 1.0 / 60.0));
-        assert!(s.world.solid_at(mid, 0.1), "the cob on its tether is not solid");
+        assert!(s.world().solid_at(mid, 0.1), "the cob on its tether is not solid");
         mine(&mut s).cob_away = true;
         with(&mut s, |a, s| a.settle_cob(s));
         with(&mut s, |a, s| a.update_animals(s, 1.0 / 60.0));
         assert!(of(&s).horses.iter().any(|h| h.spot.home && h.away));
-        assert!(!s.world.solid_at(mid, 0.1), "a box is left where the cob stood");
+        assert!(!s.world().solid_at(mid, 0.1), "a box is left where the cob stood");
         let (mut px, mut pz) = (x + 0.3, z);
-        assert!(s.world.collide_circle(&mut px, &mut pz, 0.3).is_none(), "he cannot walk where the cob stood");
+        assert!(s.world().collide_circle(&mut px, &mut pz, 0.3).is_none(), "he cannot walk where the cob stood");
         mine(&mut s).cob_away = false;
         with(&mut s, |a, s| a.settle_cob(s));
         with(&mut s, |a, s| a.update_animals(s, 1.0 / 60.0));
         with(&mut s, |a, s| a.update_animals(s, 1.0 / 60.0));
-        assert!(s.world.solid_at(mid, 0.1), "the cob is back and not solid");
+        assert!(s.world().solid_at(mid, 0.1), "the cob is back and not solid");
         let cell = of(&s).horses.iter().find(|h| h.spot.home).unwrap().cell;
-        let boxes = s.world.cells[&cell].colliders.iter().filter(|c| ((c.min_x + c.max_x) * 0.5 - x).abs() < 0.01 && ((c.min_z + c.max_z) * 0.5 - z).abs() < 0.01).count();
+        let boxes = s.world().cells[&cell].colliders.iter().filter(|c| ((c.min_x + c.max_x) * 0.5 - x).abs() < 0.01 && ((c.min_z + c.max_z) * 0.5 - z).abs() < 0.01).count();
         assert_eq!(boxes, 1, "the cob's box was put back more than once");
     }
 
@@ -1069,8 +1055,7 @@ mod tests {
         let (fx, fz) = (-290.0, 432.0);
         s.rig().him.x = fx;
         s.rig().him.z = fz;
-        s.world.ensure(fx, fz, 10_000);
-        s.absorb_fresh_cells();
+        s.make_town_at(fx, fz);
         let fair: Vec<&Horse> = of(&s).horses.iter().filter(|h| (h.x - fx).hypot(h.z - fz) < 40.0).collect();
         let mut coats: Vec<u8> = fair.iter().map(|h| h.spot.coat).collect();
         coats.sort();
@@ -1165,7 +1150,7 @@ mod tests {
     fn in_solid(s: &Sim, x: f32, z: f32, h: f32, half: f32, r: f32) -> Option<(f32, f32)> {
         for off in [half, 0.0, -half] {
             let (px, pz) = (x + h.sin() * off, z + h.cos() * off);
-            for c in s.world.cells.values() {
+            for c in s.world().cells.values() {
                 for o in &c.obbs {
                     let (dx, dz) = (px - o.cx, pz - o.cz);
                     let (lx, lz) = (dx * o.ax + dz * o.az, -dx * o.az + dz * o.ax);
@@ -1190,8 +1175,7 @@ mod tests {
             let Some(f) = crate::town::flocks_near(x, z, 1500.0).into_iter().next() else { continue };
             s.rig().him.x = f[0] + 30.0;
             s.rig().him.z = f[1];
-            s.world.ensure(f[0], f[1], 10_000);
-            s.absorb_fresh_cells();
+            s.make_town_at(f[0], f[1]);
             for k in 0..(60 * 50) {
                 if k == 60 * 30 {
                     // he walks in among them

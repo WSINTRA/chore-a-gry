@@ -167,7 +167,7 @@ fn post(sim: &mut Sim, who: Mine<Human>, on: bool) {
 
 /// The ground at a point is made.
 fn made(sim: &Sim, x: f32, z: f32) -> bool {
-    sim.world.cells.contains_key(&cell_of(x, z))
+    sim.world().cells.contains_key(&cell_of(x, z))
 }
 
 impl Site {
@@ -367,7 +367,7 @@ impl Site {
         if v > 0.0 {
             d.x += dx / l * v * dt;
             d.z += dz / l * v * dt;
-            sim.world.collide_circle(&mut d.x, &mut d.z, 0.3);
+            sim.world().collide_circle(&mut d.x, &mut d.z, 0.3);
         }
         d.speed = (d.x - ox).hypot(d.z - oz) / dt.max(1e-4);
         d.h = if d.speed > 0.3 { lerp_angle(d.h, (d.x - ox).atan2(d.z - oz), (8.0 * dt).min(1.0)) } else { lerp_angle(d.h, gh, (4.0 * dt).min(1.0)) };
@@ -382,7 +382,7 @@ impl Site {
         // (stood `back` metres short of a point, looking at it along a heading)
         let stand = |sim: &mut Sim, x: f32, z: f32, h: f32, back: f32| {
             sim.stand(x - h.sin() * back, z - h.cos() * back, h);
-            sim.cam.yaw = h;
+            sim.look_along(h);
         };
         match args {
             // `site at <where> [k]`: him stood at a place of the site
