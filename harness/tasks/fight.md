@@ -285,6 +285,15 @@ the knot):
   and `box edge 2.5` still ends `won` and takes within a quarter of the baseline's time.
   Must not change: what he throws and when (the picking of punches is moved, not altered), the
   turn tokens. Size 4. After F2.
+  Checked 2026-12-04, why `spar-follow` measures 88 with every rule off where the first
+  baseline had 86 (`head_yaw_max_deg` 88.1 -> 76.2): not the rules, and not chance. The first
+  baseline's build (656344c4) measures 86 again, twice, every number the same; the fight
+  branch before it took main (de8610f1, F3 to F5) with `buffer=0&aim=0&react=0` measures it
+  exactly, every movement and every number; the 88 came with main merged into the branch
+  (51a9e4f1, before the rules were done: `fight.json` was taken there), where the town is
+  peopled otherwise (the man in `spar-follow` is person 296, not 290, and the camera stands
+  2.98 m off, not 3.32). Main at b86d02bb with the three rules off measures `fight.json` exactly.
+  Rules off is the fight as it was; nothing to fix.
 
 - [ ] **F6 Punches that can be read, and heard. (taste)** Opponents' heavy punches land 0.25 to
   0.38 s (15 to 23 frames) after they start; fighting-game players call 15 frames "virtually
