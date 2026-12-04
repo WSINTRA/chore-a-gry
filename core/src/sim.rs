@@ -80,6 +80,9 @@ mod verbs;
 /// Him as a trap driver's guest: sat beside, set down (`ride.rs` says when).
 mod guest;
 pub(crate) use guest::THROWN;
+/// Struck by hand: shoved along, put on the floor, running from it (`fight.rs` says when).
+mod struck;
+pub(crate) use struck::{Floored, Whom};
 #[cfg(test)]
 mod traffic_tests;
 #[cfg(test)]

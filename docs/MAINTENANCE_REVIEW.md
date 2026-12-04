@@ -1955,6 +1955,55 @@ parallel with the other ∥ tasks of its batch (separate files).
       built after (j20), which changes a command they use: all ok, 179 of 179.
     - **Tried and put back**: nothing in this part. Not tried, on purpose: `fight.rs`,
       `core/src/boxing/`, `render/animq.rs`, `compare.rs`, `harness/animq/`.
+  - **(j) the fight: the design** (2026-12-03, on main `88e4e729`, which has the fight
+    mechanics F1, F3, F4, F5; written before the code). `fight.rs` named the three at 177
+    places. Not converted line by line: sorted first by what a fight is doing there.
+    - **What it reads** (131): where he is and how he faces (`x`, `z`, `heading`: 70), whether
+      he can fight at all (in something, down, dead, getting on: 13), his purse (1), what is
+      in his hand for the HUD (1); everybody about, looked through for who is after him, who
+      is near, who is in the lens (15), and one man by his place in the list (33: his id 17,
+      where he is and how he faces 8, his kind 2, whether he is down 3, the record 3); the
+      police's cars (1). Every one is a question `Known` has (`him()`, `people()`, `cars()`,
+      `person(id)`): **no new question**. A man found by his place in the list is still read
+      there (`people()[i]`: the place is found by a question in the same breath and not
+      kept); what changes him goes by his id.
+    - **What it changes, of a man who is not its own** (anybody about can be hit: a
+      passer-by, a constable, another feature's man), three things and no more:
+
+      | the fight means | it wrote | verb (`sim/struck.rs`, beside `knock_human`) | callers |
+      |---|---|---|---|
+      | he is carried along by the blow, a shove, his own step in | `kx`, `kz` added to (the man 1, him 2) | `shove(Whom, vx, vz)` | 3: a blow on a man, a blow on him, his step in behind a punch |
+      | he is put on the floor | `kx`, `kz`, `vy` set, `knock_human`/`knock_player`, the fall's script into his ragdoll (the man 6 places, him 6) | `floor(Whom, Floored { way, secs, fell, clear })` | 2: `knock_down`, `player_down` |
+      | he has had enough and runs | `panic`, `threat` | `bolt(id, from)` | 1: a coward or a bystander hit clean |
+
+      `Whom` is `Him` or `Man(id)`: a blow has somebody who takes it, and the body's
+      workings are the same for either, so the verbs are one each and not a pair. The fight
+      keeps what is the fight's (who is hit, how hard, which fall, how long down, what is a
+      crime, who is counted over, the dice: `secs` is drawn before the verb is called, as
+      now, and the verb draws from the effects' dice inside `knock_human` as now); the
+      simulation keeps what a body does (the 2.2 m/s backwards and 0.35 up, the ragdoll,
+      where the script goes). Stagger, turn and hold are not verbs: a stagger is the
+      fighter's own state (`boxing::Fighter`), and the man the step hands the fight to move
+      (`Fighting::moves(s, h, dt)`) is handed over as a record for that call, which is the
+      simulation's doing and names no field of it.
+    - **What it changes of him besides**: his purse twice (`pay`, there already); in a
+      story's fair fight he is stood at his mark in the ring (`x`, `z`, `y`, `heading`, his
+      fall ended: 5 writes) which no verb does bit for bit (`stand_him` has him out of a
+      vehicle, turns the camera and makes the town; `alight` stills him): `on_his_mark(x, z,
+      h)`, one caller, kept narrow on purpose. The rest are the harness's (`box venue`,
+      `weapon`: the rig; `box ped` turns him: `face_him`, there already).
+    - **Its own, by `Mine<Human>`**: the men it brings in (`spawn_fighter` answers with the
+      handle: gang's two `take_on`s go; the fair fight's man and referee; the onlookers it
+      sends for) and the men handed to it, who are taken on where they are handed over and
+      nowhere else: a scene's man made an opponent or put in a ring (`make_hostile`,
+      `bout_with`: "a man the story hands over" is what `take_on` was made for) and a
+      passer-by drawn in to watch, who carries the fight's `Stay` until it gives his own
+      back. `take_on`: gang 2 fewer, the fight 3 more.
+    - **"Bare hands only"**: `fight::bare_hands(sim)` is the warehouse's three lines
+      (`fists`, `has_gun`, his rounds); `Sim::disarm` stays as its half in the simulation
+      (his rounds are the player's record), with that one caller.
+    - **Left as it is**: `Event::ManDown(i)` tells a place in the list (what is left, 3); the
+      camera and the town's walls (`cam` 10 places, `world` 9) are (c5).
   - **(c5) `cam` and `world`: the design, not built.** Counted the same way (outside
     `sim/`, not tests): `cam` 167 places in 34 files, `world` 101 in 29.
     - `world` is nearly all reads (`cells` 31, `collide_circle` 12, `inside_solid` 8,

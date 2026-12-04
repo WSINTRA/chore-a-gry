@@ -43,7 +43,8 @@ impl Sim {
         self.player.moves.crouch = on;
     }
 
-    /// Whatever he had to shoot with is spent: not a round left for anything.
+    /// Whatever he had to shoot with is spent: not a round left for anything (the simulation's
+    /// half of the fights' `bare_hands`).
     pub(crate) fn disarm(&mut self) {
         self.player.ammo = [0; 4];
     }
@@ -67,6 +68,18 @@ impl Sim {
         self.cam.yaw = h;
         self.world.ensure(x, z, 10_000);
         self.absorb_fresh_cells();
+    }
+
+    /// He is on his feet at a point facing a heading, whatever fall he was in over: his mark
+    /// in a ring a scene has made for him. Nothing else of him is changed (what he may be sat
+    /// in is the caller's to have asked).
+    pub(crate) fn on_his_mark(&mut self, x: f32, z: f32, h: f32) {
+        let p = &mut self.player;
+        p.x = x;
+        p.z = z;
+        p.y = footing::at(p.x, p.z, Asker::Walker, Hint::NONE).y;
+        p.heading = h;
+        p.rag = None;
     }
 
     /// He is sat in a vehicle that somebody else drives, where he is: nothing else of him moves.

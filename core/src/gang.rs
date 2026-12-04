@@ -687,13 +687,11 @@ impl Gang {
             Some(t) => turfs()[t].style,
             None => [Style::Brawler, Style::Brawler, Style::Boxer, Style::Coward, Style::BigLad][(self.sent as usize + sim.rngs.gang.idx(2)) % 5],
         };
-        let i = crate::fight::with(sim, |b, s| b.spawn_fighter(s, style, p[0], p[1]));
+        // (the lad the fight stood there for him is Mallone's own)
+        let m = crate::fight::with(sim, |b, s| b.spawn_fighter(s, style, p[0], p[1]));
         crate::fight::with(sim, |b, s| {
-            // (the lad the fight stood there for him is Mallone's own)
-            let id = s.people()[i].id;
-            let f = b.fighter_mut(id).unwrap();
+            let f = b.fighter_mut(m.id()).unwrap();
             f.gang = true;
-            let Some(m) = s.take_on::<Human>(id) else { return };
             let Some(h) = s.mine(m) else { return };
             if let Some(t) = boss {
                 f.name = turfs()[t].boss;
@@ -814,15 +812,12 @@ impl Gang {
         for k in 0..n {
             let side = if k % 2 == 0 { 1.0 } else { -1.0 };
             let style = [Style::Brawler, Style::Boxer, Style::BigLad][(self.sent as usize) % 3];
-            let j = crate::fight::with(sim, |b, s| b.spawn_fighter(s, style, x + lx * 2.0 * side, z + lz * 2.0 * side));
             // (the lad the fight stood there for him is Mallone's own)
-            let lad = sim.people()[j].id;
-            if let Some(m) = sim.take_on::<Human>(lad) {
-                if let Some(hm) = sim.mine(m) {
-                    hm.look = Look::Town([8, 0, 18, 9, 30][(hm.id % 5) as usize]);
-                }
+            let m = crate::fight::with(sim, |b, s| b.spawn_fighter(s, style, x + lx * 2.0 * side, z + lz * 2.0 * side));
+            if let Some(hm) = sim.mine(m) {
+                hm.look = Look::Town([8, 0, 18, 9, 30][(hm.id % 5) as usize]);
             }
-            crate::fight::mine(sim).fighter_mut(lad).unwrap().gang = true;
+            crate::fight::mine(sim).fighter_mut(m.id()).unwrap().gang = true;
             self.sent += 1;
         }
         sim.snd("door", x, z, 0.8);

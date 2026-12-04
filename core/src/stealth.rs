@@ -608,9 +608,7 @@ impl Stealth {
             self.van = Some(sim.spawn_car(CarKind::Van, x, z, h, 0xe8e6e0));
         }
         sim.mend();
-        crate::fight::mine(sim).fists = true;
-        crate::fight::mine(sim).has_gun = false;
-        sim.disarm();
+        crate::fight::bare_hands(sim);
     }
 
     /// Back in the store room (the start, or beaten and dragged back), the door locked.

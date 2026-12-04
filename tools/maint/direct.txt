@@ -4,4 +4,3 @@
 # fallen). Numbers only ever fall: read by `sim::Known`, change by a verb (`sim/verbs.rs`) or
 # through `sim::Mine`; the harness and the tests by `sim::Rig`.
 render/animq.rs 8
-fight.rs 177

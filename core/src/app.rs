@@ -290,7 +290,8 @@ impl App {
         let s = &self.sim;
         let p = s.posing().him;
         let car = s.his_car();
-        let (weapon, ammo) = crate::fight::of(s).in_hand(s);
+        // (what he has in his hands: its name and the rounds left, -1 for his fists)
+        let (weapon, ammo) = if crate::fight::of(s).fists { ("Fists", -1) } else { (crate::sim::WEAPONS[p.weapon].name, p.ammo[p.weapon]) };
         let mut o = String::with_capacity(512);
         let _ = write!(
             o,
