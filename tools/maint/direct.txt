@@ -3,4 +3,3 @@
 # run if a file has more than its line or has some and no line, and lowers a line that has
 # fallen). Numbers only ever fall: read by `sim::Known`, change by a verb (`sim/verbs.rs`) or
 # through `sim::Mine`; the harness and the tests by `sim::Rig`.
-render/animq.rs 8

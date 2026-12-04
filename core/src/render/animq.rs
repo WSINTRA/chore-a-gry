@@ -189,13 +189,15 @@ impl Render {
     pub(crate) fn animq(&self, scene: &Scene, sim: &Sim) -> String {
         let mut o = String::with_capacity(4096);
         let c = &sim.cam;
-        let p = &sim.player;
+        // (the probe is the harness's: it reads everything, as the posing does)
+        let town = sim.posing();
+        let p = town.him;
         let _ = write!(o, "{{\"cam\":[");
         // (his chest, wherever he is: on foot, a ragdoll, in a seat; hidden from the camera if
         // anything solid of the world is on the line between them)
-        let chest = match (p.rag.as_ref(), sim.player_car()) {
+        let chest = match (p.rag.as_ref(), sim.his_car()) {
             (Some(rd), _) => rd.hips() + v3(0.0, 0.3, 0.0),
-            (None, Some(i)) => v3(sim.cars[i].x, sim.cars[i].footing().y + 1.2, sim.cars[i].z),
+            (None, Some(c)) => v3(c.x, c.footing().y + 1.2, c.z),
             _ => v3(p.x, p.y + 1.2, p.z),
         };
         let to = c.pos - chest;
@@ -208,7 +210,7 @@ impl Render {
         figure(scene, &self.player, &mut o);
         o.pop();
         o.push_str("],\"n\":[");
-        let mut near: Vec<(f32, &Human)> = sim.humans.iter().filter(|h| self.humans.contains_key(&h.id)).map(|h| ((h.x - p.x).hypot(h.z - p.z), h)).filter(|(d, _)| *d < NEAR).collect();
+        let mut near: Vec<(f32, &Human)> = town.people.iter().filter(|h| self.humans.contains_key(&h.id)).map(|h| ((h.x - p.x).hypot(h.z - p.z), h)).filter(|(d, _)| *d < NEAR).collect();
         near.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.id.cmp(&b.1.id)));
         for (_, h) in near.iter().take(MOST) {
             let _ = write!(o, "[{},", h.id);
@@ -223,10 +225,10 @@ impl Render {
         }
         o.push_str("],\"d\":[");
         let close = |x: f32, z: f32| (x - p.x).hypot(z - p.z) < NEAR;
-        let mut ids: Vec<u32> = sim.cars.iter().filter(|c| close(c.x, c.z)).map(|c| c.id).collect();
+        let mut ids: Vec<u32> = town.vehicles.iter().filter(|c| close(c.x, c.z)).map(|c| c.id).collect();
         ids.sort_unstable();
         for id in &ids {
-            let Some(car) = sim.cars.iter().find(|c| c.id == *id) else { continue };
+            let Some(car) = town.vehicles.iter().find(|c| c.id == *id) else { continue };
             let driver = self.traps.get(id).and_then(|t| t.driver.as_ref()).or_else(|| self.cars.get(id).and_then(|c| c.driver.as_ref()));
             if let Some(g) = driver {
                 let _ = write!(o, "[{id},");
@@ -241,7 +243,7 @@ impl Render {
         }
         o.push_str("],\"h\":[");
         for id in &ids {
-            let (Some(car), Some(t)) = (sim.cars.iter().find(|c| c.id == *id), self.traps.get(id)) else { continue };
+            let (Some(car), Some(t)) = (town.vehicles.iter().find(|c| c.id == *id), self.traps.get(id)) else { continue };
             let _ = write!(o, "[{id},");
             put(&mut o, &[car.x, car.z, car.speed()]);
             for h in &t.horse_points.hooves {
@@ -356,12 +358,12 @@ mod tests {
         for _ in 0..30 {
             a.frame(1.0 / 60.0);
         }
-        let was = (a.sim.player.x, a.sim.player.z);
+        let was = (a.sim.him().x, a.sim.him().z);
         a.command("goto alongside 1.2");
         for _ in 0..30 {
             a.frame(1.0 / 60.0);
         }
-        let p = &a.sim.player;
+        let p = a.sim.him();
         let (x, y, z, h) = (p.x, p.y, p.z, p.heading);
         assert!((x - was.0).hypot(z - was.1) > 1.0, "a wall to stand beside was found");
         let hidden = |a: &crate::app::App| {
@@ -397,7 +399,7 @@ mod tests {
         // in the plane of the way between them, and across it (they face each other along z)
         let off = |a: &crate::app::App| -> Vec<(&'static str, f32, f32)> {
             let t = a.render.time;
-            let h = a.sim.humans.iter().find(|h| h.id == id).unwrap();
+            let h = a.sim.people().iter().find(|h| h.id == id).unwrap();
             let (g, me) = (&a.render.humans[&id], &a.render.player);
             let (him, i) = (crate::fight::stood_man(&a.sim, h, t + id as f32), crate::fight::stood_him(&a.sim, t));
             let joint = |g: &HumanGfx, k: usize| people::world_point(&a.scene, g.arm[k], g.root, V3::zeros());
@@ -557,8 +559,8 @@ mod tests {
         }
         assert!(punches(&a).is_empty(), "nobody is throwing anything");
         let id = crate::fight::of(&a.sim).target;
-        let man = a.sim.humans.iter().find(|h| h.id == id).map(|h| (h.x, h.z)).unwrap();
-        let d = (man.0 - a.sim.player.x).hypot(man.1 - a.sim.player.z);
+        let man = a.sim.people().iter().find(|h| h.id == id).map(|h| (h.x, h.z)).unwrap();
+        let d = (man.0 - a.sim.him().x).hypot(man.1 - a.sim.him().z);
         assert!((d - 1.0).abs() < 0.05, "held where he was put: {d:.2} m off");
         a.keys = crate::js::K_FIRE;
         let (mut seen, mut moments, mut landed) = (0, 0, 0.0);
@@ -580,7 +582,7 @@ mod tests {
                 moments += 1;
                 landed = r[5];
                 // the point: over where the man stands, at the height of a head, a head's size
-                let h = a.sim.humans.iter().find(|h| h.id == id).unwrap();
+                let h = a.sim.people().iter().find(|h| h.id == id).unwrap();
                 assert!((r[6] - h.x).hypot(r[8] - h.z) < 0.25 && (1.5..1.8).contains(&(r[7] - h.y)), "thrown at his head: {r:?} (he is at {} {} {})", h.x, h.y, h.z);
                 assert!((0.09..0.13).contains(&r[9]));
             }
@@ -626,7 +628,7 @@ mod tests {
         let mut sat = 0;
         for _ in 0..900 {
             a.frame(1.0 / 60.0);
-            sat = if a.sim.player.car.is_some() { sat + 1 } else { 0 };
+            sat = if a.sim.him().car.is_some() { sat + 1 } else { 0 };
             if sat > 90 {
                 break;
             }
