@@ -80,7 +80,8 @@ Working in parallel (several agents' branches are merged the same day; these kee
   by a verb of the simulation in the caller's terms (`sim/verbs.rs`, or beside the mechanics it
   works) or a `Cue`, own what you bring in by `sim::Mine<T>` (`bring_person`, `bring_car`, `mine`,
   `send_off`; `take_on` is not a lock, so it is the word to look for in review), and only harness
-  commands, dev tools and tests go by `Sim::rig()`. `tools/maint/direct.py` holds the count.
+  commands, dev tools and tests go by `Sim::rig()`. The three are private to `sim/`: the compiler
+  holds it, and `tools/maint/direct.py` stops the run if they are opened again.
 - A feature is a file of its own and one line in each list it joins (`app::features::all`, `app::systems`' `STEPS`,
   `render::POSING`, `places::KINDS`): a line an entry, at the end where the order is behaviour;
   `mod` lines in alphabetical order; a new task a new file in its `harness/tasks/` folder.

@@ -10,8 +10,8 @@ for s in modgraph surface pubcheck cohesion complexity contracts tests history d
 done
 # the large dependency cycle has not grown (else this stops, naming the modules that joined: M26a)
 python3 -B knot.py
-# the simulation's people, vehicles and player are named directly outside sim/ at no more places
-# than before, file by file (else this stops, naming the files; direct.txt: M34 (j))
+# the simulation's people, vehicles and player are private to sim/ and named nowhere outside it
+# (else this stops, naming the files: M34 (j)); nor is a copy of him written to
 python3 -B direct.py
 # every module has its layer (else this stops, naming it); the upward edges
 python3 -B ../metrics/layers.py > out/layers.md

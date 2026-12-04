@@ -146,9 +146,12 @@ pub struct Sim {
     /// The dice, a stream for each subsystem (`rngs.rs`).
     pub(crate) rngs: Rngs,
     pub(crate) time: f32,
-    pub(crate) player: Player,
-    pub(crate) cars: Vec<Car>,
-    pub(crate) humans: Vec<Human>,
+    /// Him, every vehicle and everybody: private to `sim/` (M34 (j)). Outside it they are read
+    /// by a question (`Known`), posed from `posing()`, changed by a verb or a cue, held by a
+    /// `Mine`, and reached by the harness and the tests through `rig()`.
+    player: Player,
+    cars: Vec<Car>,
+    humans: Vec<Human>,
     pub(crate) rockets: Vec<Rocket>,
     pub(crate) pickups: Vec<Pickup>,
     pub(crate) props: Vec<Prop>,
