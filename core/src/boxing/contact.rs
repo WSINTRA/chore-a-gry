@@ -15,6 +15,53 @@ pub(crate) enum Outcome {
     Blocked { broke: bool },
     Clean { counter: bool, down: bool, daze: f32 },
     Shoved,
+    /// It met him, but not square (`Contact::Glancing`): less daze, a smaller reaction, no
+    /// stagger or stumble and no hit pause.
+    Glanced { down: bool, daze: f32 },
+}
+
+/// How a punch that counts met the man (task F9; the rule `glance`): square on, or a glancing
+/// blow that does less and shows less.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum Contact {
+    Clean,
+    Glancing,
+}
+
+/// How a punch met the man, and what it is worth for it: a factor of a clean blow's.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) struct Quality {
+    pub(crate) contact: Contact,
+    pub(crate) worth: f32,
+}
+
+impl Quality {
+    /// Square on and full worth (the rule `glance` off: every punch that counts).
+    pub(crate) const FULL: Quality = Quality { contact: Contact::Clean, worth: 1.0 };
+}
+
+/// How well a punch of `mv` meets a man `d` off (middle to middle) and `off` radians off the
+/// way its thrower faces, `far` being as far off as it still counts: full worth near its best
+/// distance (`Lunge`; within `Glance::full` closer, `Glance::full_far` further), falling to
+/// `Glance::far` at the far edge; a jab or a cross smothered, too close to straighten, down to
+/// `Glance::smothered` at `Glance::smother` and closer (a hook and a body shot are at their
+/// best close in); no more than `Glance::wide` on a man well off to the side. Under
+/// `Glance::glancing` it is a glancing blow. A shove is always clean.
+pub(crate) fn quality(d: f32, off: f32, mv: Move, far: f32) -> Quality {
+    let g = &TUNE.glance;
+    let Some(best) = TUNE.lunge.best(mv) else { return Quality::FULL };
+    let fall = |u: f32, to: f32| 1.0 - u.clamp(0.0, 1.0) * (1.0 - to);
+    let mut worth = 1.0;
+    if d > best + g.full_far {
+        worth = fall((d - best - g.full_far) / (far - best - g.full_far).max(0.01), g.far);
+    } else if d < best - g.full && matches!(mv, Move::Jab | Move::Cross) {
+        worth = fall((best - g.full - d) / (best - g.full - g.smother).max(0.01), g.smothered);
+    }
+    if off > g.off {
+        worth = worth.min(g.wide);
+    }
+    let contact = if worth < g.glancing { Contact::Glancing } else { Contact::Clean };
+    Quality { contact, worth }
 }
 
 /// One punch, thrown by `att`, arriving on `vic` (already known to be in reach): the rules of
@@ -23,6 +70,12 @@ pub(crate) enum Outcome {
 /// shot goes under a high guard and takes the wind; a punch that catches a man mid-swing or
 /// just after he has missed counts for more.
 pub(crate) fn resolve(att: &mut Fighter, vic: &mut Fighter, mv: Move, extra: f32) -> Outcome {
+    resolve_at(att, vic, mv, extra, Quality::FULL)
+}
+
+/// `resolve` for a punch that met the man as `q` says: what gets through a guard or a slip
+/// worth `q.worth` of a clean one, and a glancing one (`Outcome::Glanced`) only dazes him.
+pub(crate) fn resolve_at(att: &mut Fighter, vic: &mut Fighter, mv: Move, extra: f32, q: Quality) -> Outcome {
     let r = &TUNE.rules;
     let sp = mv.spec();
     let power = att.power() * extra;
@@ -87,13 +140,26 @@ pub(crate) fn resolve(att: &mut Fighter, vic: &mut Fighter, mv: Move, extra: f32
     if vic.stagger > 0.0 {
         d *= r.on_stagger;
     }
+    d *= q.worth;
+    if q.contact == Contact::Glancing {
+        // (it met him, not square: dazed by it and the wind out of him by as much, and a
+        // flinch, nothing more)
+        vic.daze += d;
+        if !sp.high {
+            vic.stamina = (vic.stamina - r.body_wind * power * q.worth).max(0.0);
+            wear::wear(vic, Worn::Body(power * q.worth));
+        }
+        vic.take(Hit::of(mv), (d / 0.15).clamp(0.35, 1.6) * TUNE.glance.shows);
+        att.landed = 1;
+        return Outcome::Glanced { down: vic.daze >= r.down_at, daze: d };
+    }
     vic.daze += d;
     // two clean ones close together take his feet from under him as one heavy one does
     let quick = vic.since_hit < r.quick.0 && d >= r.quick.1;
     vic.since_hit = 0.0;
     if !sp.high {
-        vic.stamina = (vic.stamina - r.body_wind * power).max(0.0);
-        wear::wear(vic, Worn::Body(power));
+        vic.stamina = (vic.stamina - r.body_wind * power * q.worth).max(0.0);
+        wear::wear(vic, Worn::Body(power * q.worth));
     }
     vic.take_punch(mv, d);
     att.landed = 1;
@@ -166,10 +232,15 @@ pub(crate) struct Clean {
 /// A punch that has reached a man: the rules (`resolve`), and what follows from the outcome.
 /// `edge`: what the thrower's punches count for beyond his own power.
 pub(crate) fn land(att: &mut Fighter, vic: &mut Fighter, mv: Move, edge: f32, side: Side) -> Landed {
+    land_at(att, vic, mv, edge, side, Quality::FULL)
+}
+
+/// `land` for a punch that met the man as `q` says (`quality`).
+pub(crate) fn land_at(att: &mut Fighter, vic: &mut Fighter, mv: Move, edge: f32, side: Side, q: Quality) -> Landed {
     let (b, k) = (side.blow(), &TUNE.knock);
     let his = side == Side::His;
     let loud = |v: (f32, f32, f32), daze: f32| (v.0 + daze * v.1).min(v.2);
-    let outcome = resolve(att, vic, mv, edge);
+    let outcome = resolve_at(att, vic, mv, edge, q);
     let mut l = Landed { outcome, knock: 0.0, sounds: vec![], say: "", clean: None };
     match outcome {
         Outcome::Slipped => {
@@ -213,6 +284,14 @@ pub(crate) fn land(att: &mut Fighter, vic: &mut Fighter, mv: Move, edge: f32, si
             l.knock = k.clean.0 + daze * k.clean.1;
             l.clean = Some(Clean { down, shake: (mv.heavy() || down).then(|| b.shake.0 + daze * b.shake.1) });
         }
+        Outcome::Glanced { down, daze } => {
+            // (the knock of knuckles off a shoulder or the side of the head: the block's
+            // sound; it counts, but nothing is held and the camera is left alone)
+            l.sounds.push(("block", b.block_vol.0));
+            l.say = if his { "glancing" } else { "you-glanced" };
+            l.knock = k.blocked + daze * k.clean.1;
+            l.clean = Some(Clean { down, shake: None });
+        }
     }
     l
 }
@@ -224,5 +303,62 @@ impl Landed {
         let k = &TUNE.knock;
         vic.react_dir = dir;
         vic.shuffle(self.knock / k.carried, dir, if vic.stumble > 0.0 { k.steps.1 } else { k.steps.0 });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::Style;
+    use super::*;
+
+    /// The factor at the five distances of the task: the far edge, between it and the best
+    /// distance, the best, toe to toe, and the best with the man off to the side.
+    #[test]
+    fn a_punch_is_worth_most_at_its_best_distance() {
+        let far = |mv: Move| TUNE.lunge.best(mv).unwrap() + TUNE.lunge.slack;
+        let at = |mv: Move, d: f32, off: f32| quality(d, off, mv, far(mv));
+        let jab = TUNE.lunge.jab;
+        assert_eq!(at(Move::Jab, jab, 0.0), Quality::FULL, "the best distance");
+        assert_eq!(at(Move::Jab, jab + 0.04, 0.0), Quality::FULL, "just past it");
+        let edge = at(Move::Jab, far(Move::Jab), 0.0);
+        assert_eq!(edge.contact, Contact::Glancing, "the far edge");
+        assert!((edge.worth - TUNE.glance.far).abs() < 1e-4);
+        let between = at(Move::Jab, jab + 0.065, 0.0);
+        assert!(between.worth > TUNE.glance.glancing && between.worth < 1.0, "{between:?}");
+        let toe = at(Move::Jab, 0.62, 0.0);
+        assert_eq!(toe.contact, Contact::Glancing, "toe to toe: smothered");
+        assert!((toe.worth - TUNE.glance.smothered).abs() < 1e-4);
+        assert_eq!(at(Move::Cross, 0.62, 0.0).contact, Contact::Glancing);
+        let wide = at(Move::Jab, jab, 0.8);
+        assert_eq!((wide.contact, wide.worth), (Contact::Glancing, TUNE.glance.wide), "off to the side");
+        // the hook and the body shot are at their best close in, and glance only far out
+        assert_eq!(at(Move::Hook, 0.62, 0.0), Quality::FULL, "a hook toe to toe");
+        assert_eq!(at(Move::Body, 0.62, 0.0), Quality::FULL, "a body shot toe to toe");
+        assert_eq!(at(Move::Hook, far(Move::Hook), 0.0).contact, Contact::Glancing);
+        assert_eq!(quality(3.0, 1.0, Move::Shove, 1.3), Quality::FULL, "a shove");
+    }
+
+    /// A glancing blow dazes less than a clean one and shows less, with no stagger or stumble;
+    /// one at full worth is the clean blow it always was.
+    #[test]
+    fn a_glancing_blow_does_less() {
+        let open = || {
+            let mut v = Fighter::hostile(Style::Brawler);
+            v.block = false;
+            v.slip = 0;
+            v
+        };
+        let (mut a, mut v) = (Fighter::hostile(Style::Brawler), open());
+        let clean = resolve(&mut a, &mut v, Move::Hook, 1.0);
+        let (mut a2, mut w) = (Fighter::hostile(Style::Brawler), open());
+        let glanced = resolve_at(&mut a2, &mut w, Move::Hook, 1.0, Quality { contact: Contact::Glancing, worth: 0.6 });
+        let (Outcome::Clean { daze: dc, .. }, Outcome::Glanced { daze: dg, .. }) = (clean, glanced) else {
+            panic!("{clean:?} {glanced:?}")
+        };
+        assert!((dg - dc * 0.6).abs() < 1e-5, "{dg} of {dc}");
+        assert!(w.react_pow < v.react_pow, "it shows less: {} {}", w.react_pow, v.react_pow);
+        assert_eq!((w.stagger, w.stumble), (0.0, 0.0), "no stagger, no stumble");
+        let (mut a3, mut u) = (Fighter::hostile(Style::Brawler), open());
+        assert_eq!(resolve_at(&mut a3, &mut u, Move::Hook, 1.0, Quality::FULL), clean, "full worth is as it was");
     }
 }

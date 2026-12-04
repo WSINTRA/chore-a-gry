@@ -41,6 +41,31 @@ pub(crate) struct Tune {
     pub(crate) wear: Wear,
     /// The step in behind a punch, and how far off it counts (`footwork.rs`; the rule `lunge`).
     pub(crate) lunge: Lunge,
+    /// What a punch is worth by where it meets the man (`contact::quality`; the rule `glance`).
+    pub(crate) glance: Glance,
+}
+
+/// What a punch that counts is worth by where it meets the man (`contact::quality`; the rule
+/// `glance`): factors of a clean blow's worth.
+pub(crate) struct Glance {
+    /// Full worth within this of the punch's best distance (`Lunge`) on the near side, metres,
+    /// and within this on the far side (the task's 0.12 both ways: with `Lunge::slack` of 0.10
+    /// nothing that counts would be short of full worth by distance).
+    pub(crate) full: f32,
+    pub(crate) full_far: f32,
+    /// Worth at the far edge of where it counts.
+    pub(crate) far: f32,
+    /// A jab or a cross smothered, too close to straighten: worth at this distance (middle to
+    /// middle, metres) and closer.
+    pub(crate) smother: f32,
+    pub(crate) smothered: f32,
+    /// A man more than `off` radians off the thrower's front takes no more than `wide`.
+    pub(crate) off: f32,
+    pub(crate) wide: f32,
+    /// Under this worth a blow is a glancing one.
+    pub(crate) glancing: f32,
+    /// A glancing blow shows this much of a clean one's reaction.
+    pub(crate) shows: f32,
 }
 
 /// The step in behind a punch (`footwork.rs`; the rule `lunge`).
@@ -356,5 +381,6 @@ pub(crate) static TUNE: Tune = Tune {
     },
     wear: Wear { body: 0.03, missed: 0.25, blocked: 0.125, down: 0.08, least: 0.45, rocked: 0.3 },
     lunge: Lunge { jab: 1.05, cross: 1.02, hook: 0.75, body: 0.95, most: 0.45, tired: 0.5, past: 0.4, over: 1.0, slack: 0.10 },
+    glance: Glance { full: 0.12, full_far: 0.05, far: 0.55, smother: 0.7, smothered: 0.6, off: 0.6, wide: 0.6, glancing: 0.7, shows: 0.4 },
     tells: Tells { boxer: 20.0, brawler: 22.0, big_lad: 26.0, slipped_open: 0.6, effort_vol: 0.55, swish_vol: 0.5, scuff_vol: 0.35 },
 };

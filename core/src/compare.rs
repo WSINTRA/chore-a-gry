@@ -59,10 +59,14 @@ pub(crate) enum Rule {
     /// little past that distance (`boxing/footwork.rs`); off, the player's fixed push behind
     /// every punch, none for opponents, and the book's reach.
     Lunge,
+    /// A punch that counts is worth what the distance and the angle it met the man at make it,
+    /// and under 0.7 of a clean one it glances: less daze, a flinch, no pause
+    /// (`boxing/contact.rs` `quality`); off, every punch that counts is clean.
+    Glance,
 }
 
 /// Each by the name the command, the page and the snapshot use.
-const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear), ("lunge", Rule::Lunge)];
+const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear), ("lunge", Rule::Lunge), ("glance", Rule::Glance)];
 
 thread_local! {
     /// A bit for each that is off.

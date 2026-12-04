@@ -8,7 +8,7 @@
 use crate::footing::{self, Asker, Hint};
 use crate::boxing::aim::{Aim, Stood};
 use crate::boxing::buffer::Ask;
-use crate::boxing::contact::{land, Landed, Side};
+use crate::boxing::contact::{self, land_at, Landed, Quality, Side};
 use crate::boxing::footwork::{self, Lunge};
 use crate::compare::{self, Rule};
 pub(crate) use crate::boxing::contact::Outcome;
@@ -192,6 +192,8 @@ pub struct Boxing {
     pub(crate) kos: u32,
     pub(crate) landed: u32,
     pub(crate) taken: u32,
+    /// Of those landed, how many glanced (the rule `glance`).
+    pub(crate) glanced: u32,
     /// What last happened, for the harness: "jab:clean", "cross:blocked", "hook:slipped", "ko".
     pub(crate) last: String,
     /// A street fight: how long it has gone on, and whether somebody has rung the police.
@@ -477,6 +479,7 @@ impl Default for Boxing {
             kos: 0,
             landed: 0,
             taken: 0,
+            glanced: 0,
             last: String::new(),
             street_t: 0.0,
             called: false,
@@ -1937,7 +1940,7 @@ impl Boxing {
         let (fs, fg, fd, fdist, fdown, fstyle) = foe.as_ref().map_or((0.0, 0.0, 0.0, -1.0, false, ""), |f| (f.1, f.2, f.3, f.4, f.5, f.6));
         let ff = self.fighter(self.target).filter(|_| b.lock);
         format!(
-            ",\"box_foe_move\":\"{}\",\"box_foe_wind\":{:.2},\"box_hitstop\":{},\"box_keys\":{},\"box_keys_shown\":{},\"box_story\":{},\"box_set\":{}",
+            ",\"box_foe_move\":\"{}\",\"box_foe_wind\":{:.2},\"box_hitstop\":{},\"box_keys\":{},\"box_keys_shown\":{},\"box_story\":{},\"box_set\":{},\"box_glanced\":{}",
             ff.and_then(|f| f.mv).map_or("", |m| m.spec().name),
             ff.map_or(0.0, |f| f.winding()),
             (b.hitstop / HITSTOP_FRAME - 0.01).ceil().max(0.0) as i32,
@@ -1945,6 +1948,7 @@ impl Boxing {
             b.keys_shown,
             self.story_fight(sim),
             self.story_fight(sim) && b.backdrop.is_some(),
+            b.glanced,
         ) + &format!(
             ",\"fists\":{},\"box_lock\":{},\"box_stance\":{:.2},\"box_stamina\":{:.2},\"box_guard\":{:.2},\
                 \"box_daze\":{:.2},\"box_move\":\"{}\",\"box_block\":{},\"box_last\":\"{}\",\"box_foes\":{},\
@@ -2319,8 +2323,9 @@ pub(crate) fn punch_lands(b: &mut Boxing, s: &mut Sim, by: Thrower, mv: Move) {
                 Box::new(f)
             });
             let innocent = !vf.hostile;
-            let hit = land(&mut b.me, &mut vf, mv, b.edge, side);
             let d = (hx - px).hypot(hz - pz);
+            let off = wrap_angle((hx - px).atan2(hz - pz) - s.him().heading).abs();
+            let hit = land_at(&mut b.me, &mut vf, mv, b.edge, side, met(mv, d, off));
             (d, (hx - px) / d.max(0.01), (hz - pz) / d.max(0.01), hit, Some((vf, innocent)))
         }
         Thrower::Man(_) => {
@@ -2337,7 +2342,7 @@ pub(crate) fn punch_lands(b: &mut Boxing, s: &mut Sim, by: Thrower, mv: Move) {
                 }
                 return;
             }
-            let hit = land(&mut af, &mut b.me, mv, 1.0, side);
+            let hit = land_at(&mut af, &mut b.me, mv, 1.0, side, met(mv, d, off));
             b.set_fighter(id, Some(af));
             if hit.clean.is_some() {
                 b.taken_by = (id, 0.0);
@@ -2349,6 +2354,16 @@ pub(crate) fn punch_lands(b: &mut Boxing, s: &mut Sim, by: Thrower, mv: Move) {
     match vf {
         Some((vf, innocent)) => on_a_man(b, s, i, vf, innocent, &hit, (dx, dz)),
         None => on_him(b, s, &hit, d, (dx, dz)),
+    }
+}
+
+/// How a punch of `mv` met a man `d` off and `off` radians off its thrower's front: as
+/// `contact::quality` says with the rule `glance`, else always square and full worth.
+fn met(mv: Move, d: f32, off: f32) -> Quality {
+    if compare::on(Rule::Glance) {
+        contact::quality(d, off, mv, reach_of(mv) + TUNE.reach.slack)
+    } else {
+        Quality::FULL
     }
 }
 
@@ -2404,6 +2419,7 @@ fn blow_shows(b: &mut Boxing, s: &mut Sim, his: bool, mv: Move, hit: &Landed, (h
     if hit.clean.is_some() {
         if his {
             b.landed += 1;
+            b.glanced += matches!(hit.outcome, Outcome::Glanced { .. }) as u32;
         } else {
             b.taken += 1;
         }
@@ -2626,6 +2642,7 @@ const SNAPSHOT_KEYS: &[&str] = &[
     "box_foe_down", "box_kos", "box_landed", "box_taken", "box_wins", "box_losses", "box_street", "bout",
     "bout_count", "bout_result", "onlookers",
     "box_foe_move", "box_foe_wind", "box_hitstop", "box_keys", "box_keys_shown", "box_story", "box_set",
+    "box_glanced",
 ];
 
 impl crate::feature::Feature for Fists {
