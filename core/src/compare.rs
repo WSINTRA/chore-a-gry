@@ -54,10 +54,15 @@ pub(crate) enum Rule {
     /// the other man's wind is left to his body, not a bar (`boxing/wear.rs`); off, his wind
     /// comes back in full whatever the fight has been.
     Wear,
+    /// The ring's edge holds both men in a fair fight by how they may move (the part of a
+    /// man's way that goes out is taken off near the onlookers' line), and the other man cuts
+    /// the ring off and circles out from the edge (`boxing/ring.rs`, `boxing/mind.rs`); off,
+    /// the other man's place is clamped, the player is not held, and his drift is the dice's.
+    Ring,
 }
 
 /// Each by the name the command, the page and the snapshot use.
-const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear)];
+const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear), ("ring", Rule::Ring)];
 
 thread_local! {
     /// A bit for each that is off.

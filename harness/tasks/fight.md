@@ -494,7 +494,49 @@ the knot):
   the gait out of a fight; punches' poses above the hips; the three scenarios' results. Size 8.
   After F1; best after AN7 (`animation.md`).
 
-- [ ] **F12 A ring that holds both men, and an opponent who uses it.** In a bout the opponent's
+- [x] **F12 A ring that holds both men, and an opponent who uses it.** Done 2026-12-04.
+  `boxing/ring.rs`: `edge` (the line 3.5 m from the middle, `LINE`, where the clamp held the
+  other man; the soft band 0.7 m inside it; past the line a man going along it is drawn back to
+  it at no more than a tenth of his pace across, since a step along a circle ends a hair outside
+  it and walking round the edge for 5 s put the player 0.1 m out; a man stood still where a blow
+  put him is left there), `Jumps` (the snapshot's `box_ring_jump`). The player's limit is a
+  new method of the step's `sim::Fighting` hook beside `top` (`edge`, `Boxing::box_edge`), called
+  in `sim/moves.rs` `foot` on his velocity after `move_state`, not in a roll: `top` is a speed,
+  and a limit by the way out needs the velocity. `boxing/mind.rs`: `corner` (every step of his
+  turn in a bout), `Mind::circling_out` (no punch of his own while he is: `think`), `RingTune`.
+  He circles out for 1.5 s at the most and then, pinned, fights his way out; the time comes
+  back at half the pace while he is away from the edge, so the spell does not re-arm at once.
+  Knocked past the line he goes round toward the middle and steps back in (`back_in`, 0.8 of
+  his pace). `box auto` past the line walks back to the middle first (`auto_back_in`). Rule `ring` (`?ring=0`: the clamp, the player loose
+  to 6.9 m, the dice's drift). Numbers (Studio, the same build, `ring=0` → on; every other
+  rule on): `fair-fight` 12/12 → 12/12 with its new check `expect box_ring_jump < 1`: 76.8 cm
+  → 0 (with the rule off the clamp set the other man's place 0.77 m in one step; with it off
+  the check fails, which is what it is for), won at clock 30.62 → 30.77, 4 landed and 0 taken
+  both; `boxing` 15/15, `fight-feel` 21/21, `viaduct-fight` 14/14, `smoke` 8/8 both ways; the
+  story's bout (`story-06-the-horse-fair`, the dealer, `box auto`, `box edge 4`) won 6 runs of
+  6 at clock 57.75 to 58.32 (58.0 with `ring=0`), 4 knockdowns, 11 landed, 0 taken; `fair-fight`
+  three times more, won at 30.48 to 30.62, jump 0. The combat batch with every rule on: the same in every check
+  with the rule on and off (overall 89; four numbers of `bout-camera` in the second decimal,
+  `slide_total_cm` 2399.53 → 2399.55); with every rule off (`ring=0` added) `fight.json`'s in
+  every number; do no harm passes. Unit tests: `ring::tests` (walking out stops at the line,
+  no step longer than his speed; a set of his place shows as a jump), `ring::bout` (on the
+  simulation: the player backing away and round at a sprint stays inside the line, with the
+  rule off he goes 1 m past it; knocked through 4 m, or out by a roll with his hands down, he
+  has walked out after 3 s and not before; a man started between the player and the edge is on
+  the middle's side within 4 s, four styles), `mind::tests::he_cuts_the_ring_off...`.
+  Changed from what is written below: the player has walked out past the onlookers' line (4.4
+  m), not 6.9 m, with the rule on (held at 3.5, he could never walk to 6.9; only a roll or a
+  blow takes him past 4.4). Found: the referee stands 3.4 m out, inside the soft band: a man
+  going round the edge into him is shouldered round him past the line (to 3.7 m, then drawn
+  back); the unit test moves him aside. The first try of (b) stuck the story's bout for good: the
+  dealer, knocked past the line and resting, stood straight out from the player, where "the
+  side between him and the middle" is neither; now on the far side he goes round either way,
+  and past the line he keeps circling in. That version still won the story's bout late (clock
+  101.5) and on the merge slot lost it one run in three: the circling re-armed each time the
+  dealer stepped 1.2 m in, the dealer knocked past the line stayed out of the player's reach (the
+  player held at the line, `box auto` pressing forward into it), and (the likely loss: not
+  caught in a run here) the player knocked past the onlookers, resting under `box auto`, stood
+  there until he had walked out. The three fixes above answer each. Before: In a bout the opponent's
   place is clamped to 3.5 m from the middle each step (`fighter_update`: a hard set of `h.x`,
   `h.z`), the player is not held at all and loses by standing 6.9 m out for 3 s. (a)
   `boxing/ring.rs`: `fn edge(pos, centre, r, v) -> v`: within 0.7 m of the onlookers' line the

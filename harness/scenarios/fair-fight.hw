@@ -28,6 +28,8 @@ until bout_result == won 60
 wait 0.5
 shot won
 state won
+# neither man's place jumped in a step (the ring holds them by how they move: the rule `ring`)
+expect box_ring_jump < 1
 expect cash >= 15
 expect heat == 0
 wait 7

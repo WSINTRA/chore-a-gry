@@ -156,6 +156,9 @@ pub struct Boxing {
     /// The side of the two men the ring-side camera keeps to (`boxing/ring.rs`; the rule
     /// `ringcam`).
     ring_side: ring::Side,
+    /// The most either man's place jumped in a step of this bout (`ring::Jumps`; the
+    /// snapshot's `box_ring_jump`).
+    pub(crate) ring_jumps: ring::Jumps,
     /// The last man whose punch landed clean on the player, and the seconds since (`mind.rs`:
     /// nobody else starts one on its heels).
     taken_by: (u32, f32),
@@ -344,6 +347,7 @@ impl Boxing {
         self.me.guard = 1.0;
         self.result = "";
         self.fists = true;
+        self.ring_jumps.clear();
         self.bout = Some(b);
     }
 
@@ -455,6 +459,7 @@ impl Default for Boxing {
             pause: weight::Pause::default(),
             backdrop: None,
             ring_side: ring::Side::default(),
+            ring_jumps: ring::Jumps::default(),
             taken_by: (0, 99.0),
             hitstop: 0.0,
             keys_shown: 0,
@@ -623,6 +628,9 @@ impl Fighting for Hands {
     fn top(&self, s: &Sim, sp: f32, sprint: bool) -> f32 {
         of(s).box_speed(sp, sprint)
     }
+    fn edge(&self, s: &Sim, v: (f32, f32)) -> (f32, f32) {
+        of(s).box_edge(s, v)
+    }
     fn gun(&self, s: &mut Sim) -> bool {
         !std::mem::replace(&mut mine(s).has_gun, true)
     }
@@ -689,6 +697,15 @@ impl Boxing {
         sp
     }
 
+    /// BOXING HOOK: in a fair fight's round the ring's edge holds him: of his velocity `v`, what
+    /// he may have where he stands (`ring::edge`; the rule `ring`).
+    pub(crate) fn box_edge(&self, sim: &Sim, v: (f32, f32)) -> (f32, f32) {
+        match self.bout.as_ref().filter(|b| b.stage == BoutStage::Round && compare::on(Rule::Ring)) {
+            Some(b) => ring::edge((sim.him().x, sim.him().z), (b.x, b.z), ring::LINE, v),
+            None => v,
+        }
+    }
+
     /// BOXING HOOK: the number keys and the wheel draw a gun only if he has one; G puts it away.
     pub(crate) fn box_weapon_keys(&mut self, sim: &mut Sim, inp: &Input) {
         if inp.holster {
@@ -743,6 +760,10 @@ impl Boxing {
             0.0
         };
         o.strafe = 0.0;
+        // (knocked through the ring's line, back in toward the middle first: the rule `ring`)
+        if let Some(way) = self.auto_back_in(sim, id) {
+            (o.fwd, o.strafe) = way;
+        }
         o.sprint = false;
         o.jump = false;
         o.fire = false;
@@ -772,6 +793,22 @@ impl Boxing {
             self.auto_pressed();
         }
         o
+    }
+
+    /// `box auto` in a fair fight's round with the rule `ring`, the player past the ring's line:
+    /// the keys (forward, strafe) that walk him to the middle, squared up to the man `id`.
+    fn auto_back_in(&self, sim: &Sim, id: u32) -> Option<(f32, f32)> {
+        let b = self.bout.as_ref().filter(|b| b.stage == BoutStage::Round && compare::on(Rule::Ring))?;
+        let (p, h) = (sim.him(), sim.person(id)?);
+        let (mx, mz) = (b.x - p.x, b.z - p.z);
+        let m = mx.hypot(mz);
+        if m <= ring::LINE {
+            return None;
+        }
+        // (his keys' frame: forward toward the man, strafe to his right, as `sim/moves.rs` reads them)
+        let fy = (h.x - p.x).atan2(h.z - p.z);
+        let (sy, cy) = (fy.sin(), fy.cos());
+        Some(((mx * sy + mz * cy) / m, (-mx * cy + mz * sy) / m))
     }
 
     /// BOXING HOOK (`update_player`, on foot or not): what the keys ask of his hands. Returns
@@ -1062,9 +1099,14 @@ impl Boxing {
             }
         }
         let was = h.heading;
+        // the ring's edge holds him by how he may move, not where he is put (the rule `ring`)
+        let soft = compare::on(Rule::Ring);
+        if let (Some((bx, bz, _)), true) = (bout, soft) {
+            (vx, vz) = ring::edge((h.x, h.z), (bx, bz), ring::LINE, (vx, vz));
+        }
         Sim::move_human(sim.world(), h, vx, vz, dt);
         h.heading = lerp_angle(was, face, (12.0 * dt).min(1.0));
-        if let Some((bx, bz, _)) = bout {
+        if let (Some((bx, bz, _)), false) = (bout, soft) {
             // the ring holds him
             let (rx, rz) = (h.x - bx, h.z - bz);
             let r = rx.hypot(rz);
@@ -1128,6 +1170,12 @@ impl Boxing {
             f.strafe = sim.rngs.fight.sign();
             f.strafe_t = sim.rngs.fight.range(1.2, 2.8);
         }
+        // in a bout he uses the ring: cuts it off, and circles out from its edge (the rule
+        // `ring`, `boxing/mind.rs`), his drift no longer the dice's there
+        let in_ring = self.bout.as_ref().filter(|_| f.bout && compare::on(Rule::Ring)).map(|b| mind::Ring { mid: (b.x, b.z), line: ring::LINE });
+        if let Some(r) = &in_ring {
+            mind::corner(f, (h.x, h.z), (px, pz), r, dt);
+        }
         let fwd = if d > want + 0.1 {
             if d > 4.5 { 3.7 } else { st.speed }
         } else if d < want - 0.22 {
@@ -1135,12 +1183,17 @@ impl Boxing {
         } else {
             0.0
         };
-        let lat = if d < 2.3 && f.mv.is_none() { f.strafe * 0.7 } else { 0.0 };
+        let lat = if (d < 2.3 || (in_ring.is_some() && d < 4.0)) && f.mv.is_none() { f.strafe * 0.7 } else { 0.0 };
         // coming in on him, he goes round what stands between them (a bench, a wall's end):
         // straight at him, the two of them stood either side of it for good, neither able to
         // reach the other, and the fight never ended (story-05)
         let (ax, az) = if fwd > 0.0 && d > 1.6 { Sim::steer_clear(sim.world(), h, ux, uz, dt) } else { (ux, uz) };
         (vx, vz) = (ax * fwd + uz * lat, az * fwd - ux * lat);
+        // (knocked through the ring's line, he steps back in: the rule `ring`)
+        if let Some(r) = &in_ring {
+            let (bx, bz) = mind::back_in((h.x, h.z), r, st.speed);
+            (vx, vz) = (vx + bx, vz + bz);
+        }
         if f.mv.is_some() {
             vx *= 0.35;
             vz *= 0.35;
@@ -1629,6 +1682,12 @@ impl Boxing {
         };
         let (ox, oz, o_down) = (sim.people()[oi].x, sim.people()[oi].z, sim.people()[oi].rag.is_some());
         let p_down = sim.him().down;
+        if matches!(b.stage, BoutStage::Round | BoutStage::Count) {
+            // (his own step's way over the ground, knock and all; the other man's speed and knock)
+            let (p, o) = (sim.him(), &sim.people()[oi]);
+            self.ring_jumps.see(0, (px, pz), p.vx.hypot(p.vz), p_down, dt);
+            self.ring_jumps.see(1, (ox, oz), o.speed + o.kx.hypot(o.kz) * 1.1, o_down, dt);
+        }
         // the referee keeps to the edge, looking at the men, and points when he counts
         if let Some(r) = sim.mine(b.referee) {
             let (mx, mz) = if b.stage == BoutStage::Count { if b.player_down { (px, pz) } else { (ox, oz) } } else { ((px + ox) * 0.5, (pz + oz) * 0.5) };
@@ -1648,7 +1707,10 @@ impl Boxing {
             }
             BoutStage::Round => {
                 // walking out of the ring is giving it up
-                if (px - b.x).hypot(pz - b.z) > RING + 2.5 {
+                // (held by the edge, only a roll or a blow takes him out: past the onlookers'
+                // line is out, the rule `ring`)
+                let out = if compare::on(Rule::Ring) { RING } else { RING + 2.5 };
+                if (px - b.x).hypot(pz - b.z) > out {
                     b.away += dt;
                     if b.away > 3.0 {
                         b.stage = BoutStage::Lost;
@@ -1942,7 +2004,7 @@ impl Boxing {
             b.bout.as_ref().filter(|q| q.stage == BoutStage::Count).map_or(0, |q| q.count.floor() as i32 + 1),
             b.result,
             b.watchers.len(),
-        )
+        ) + &format!(",\"box_ring_jump\":{:.1}", b.ring_jumps.most * 100.0)
     }
 
     // ------------------------------------------------------------------ making fights
@@ -2579,6 +2641,7 @@ const SNAPSHOT_KEYS: &[&str] = &[
     "box_foe_down", "box_kos", "box_landed", "box_taken", "box_wins", "box_losses", "box_street", "bout",
     "bout_count", "bout_result", "onlookers",
     "box_foe_move", "box_foe_wind", "box_hitstop", "box_keys", "box_keys_shown", "box_story", "box_set",
+    "box_ring_jump",
 ];
 
 impl crate::feature::Feature for Fists {
