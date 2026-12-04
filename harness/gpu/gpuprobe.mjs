@@ -77,6 +77,8 @@ const SPOTS = {
   'police-chase': { what: 'In a car on the High Street at 15:00, wanted (3 stars), police closing in', steps: 'time 15; street high street; wait 4; spawn sports; wait 0.5; mount; wait 1.5; heat 3 60; wait 8' },
   'moor-road': { what: 'Viaduct Road on the moor side of the viaduct, 13:00, looking west past the milestone to the bield', steps: 'time 13; tp -1425 -1047 -1.55; wait 6' },
   'moor-lane': { what: 'Raven Gill Lane half way down to the camp, 13:00, looking on past the fold to the barn', steps: 'time 13; tp -2150 -1385 -1.9; wait 6' },
+  // harness/tasks/visual/town-hall.md TH7: the town hall's front from across the High Street (one baked model of 21k triangles)
+  'town-hall': { what: 'Skelby Town Hall from across the High Street, 12:00, street level', steps: 'time 12; tp -362 -550 0; wait 4; photo -358 1.7 -551 -347 9 -583; wait 3' },
   'cut-scene': { what: 'Scene 01 "Out" from its start: the prison gate cut scene', steps: 'story reset; story start 01-out; wait 6' },
 }
 

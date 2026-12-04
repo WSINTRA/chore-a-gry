@@ -159,6 +159,11 @@ wait 2.5
 orbit 180 26 8 4
 wait 1
 shot warehouse
+place town hall
+wait 2.5
+orbit 180 30 9 9
+wait 1
+shot town-hall
 orbit off
 tp -884.5 -1176.9 -2.92
 wait 3
