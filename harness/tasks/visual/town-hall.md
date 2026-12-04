@@ -147,3 +147,18 @@ least.
 - The list entry was read from a mirror, paraphrased, not from Historic England's page.
 - The sight lines are worked from the map's heights and road lines; nothing was shot in the
   game.
+
+## The author's answers (2026-12-03)
+
+1. Site: the head of Bank Top (site A).
+2. Tower: scaled (44.5 m, about 0.85), as fits the site.
+3. Stone: soot-dark.
+4. Bank Top Gardens: yes, extend them to remove the three houses between the tower and the gardens.
+5. The four figures: the Sea, Iron, the Land and Learning.
+6. The clock: broken, stopped at 1:37 on every dial, and lit at night. It does not tell the game's
+   time and does not strike.
+7. On the building: a box office on one of its sides, with posters for coming comedians and shows:
+   "Chubby Frown", "The Verge", "Arctic Chunkies" (the author's invented acts; no real names,
+   likenesses or logos).
+8. The hall standing behind The Ship Launch in scene 08: acceptable.
+9. One whole baked model (not code plus a kit).
