@@ -1042,12 +1042,14 @@ parallel with the other ∥ tasks of its batch (separate files).
     | `crowd` | 1 field, 5 methods | 48 uses in `crowd.rs` | medium: `site.rs` and `garden.rs` read who stays where |
     | `record` | 1 field | 7 files write what he did | medium: a cue or an event, read by the Gazette |
     | `prej`, `gang`, `stealth`, `strays`, `boxing`, `jobs` | 14, 20, 24, 40, 46, 42 methods | 152 to 456 uses each | large: each is a part with methods of its own type (as `Scram`) once the step can hand it the world |
-- [ ] **M34 `Sim` is handed its systems.** Begun 2026-12-02: step 4 of the route away from the
-  `Sim` god object. **Slices (a) to (i3) done: the knot is gone (26 modules to none: the
-  simulation is in no dependency cycle); (c), the core's interface, is begun, and (j), its
-  people, vehicles and player behind questions, verbs and one handle, is 640 of 1,049 places
-  on** ("As built", "(c) as built", "(f) and (g) as built", "(h) as built", "(i) as built",
-  "(j) ... the design", "(j) as built" and "What is left", at the end).
+- [x] **M34 `Sim` is handed its systems.** Begun 2026-12-02, done 2026-12-03: step 4 of the
+  route away from the `Sim` god object, and the end of it. **The knot is gone (26 modules to
+  none: the simulation is in no dependency cycle); the core's interface is built; the
+  simulation's people, vehicles, player, map and camera are private to `sim/`, by the
+  compiler** ("As built", "(c) as built", "(f) and (g) as built", "(h) as built", "(i) as
+  built", "(j) ... the design", "(j) as built", "(j) the third part and (c5), as built",
+  "What `Sim` is now", "What the route achieved" and "What a later person should do next",
+  at the end).
   The design first, as measured on `f65fcc6d` before any code.
   - **What holds the knot, asked of the graph** (`modgraph.py`'s edges with the items that
     make them, and the cycle again with an edge taken out). 26 modules, 30 mutual pairs. Three
@@ -2004,7 +2006,8 @@ parallel with the other ∥ tasks of its batch (separate files).
       (his rounds are the player's record), with that one caller.
     - **Left as it is**: `Event::ManDown(i)` tells a place in the list (what is left, 3); the
       camera and the town's walls (`cam` 10 places, `world` 9) are (c5).
-  - **(c5) `cam` and `world`: the design, not built.** Counted the same way (outside
+  - **(c5) `cam` and `world`: the design** (built since: "(j) the third part and (c5), as
+    built", below). Counted the same way (outside
     `sim/`, not tests): `cam` 167 places in 34 files, `world` 101 in 29.
     - `world` is nearly all reads (`cells` 31, `collide_circle` 12, `inside_solid` 8,
       `los_blocked` 6, `ray_boxes` 4 ...), and `Known::world()` answers them already (33
@@ -2029,29 +2032,304 @@ parallel with the other ∥ tasks of its batch (separate files).
       holders are ever found in one frame: none was seen. `app/photo.rs` then has no need
       of the fields. Not forced into this part: 268 places, and every one of them is on
       screen, so it wants its own run of the scenarios' pictures, not only their checks.
-  - **What is left**, in order (no knot; the simulation names no feature):
-    1. (j, to finish) `humans`, `cars`, `player` private to the core. 185 places in 2 files
-       (`tools/maint/direct.txt`), and 52 in their tests; both wait for the fight mechanics
-       branch (F1, F3, F4, F5) to be merged into main, then, on main with that merge:
-       - `fight.rs` 177: by what a fight needs of a person, not line by line: strike, knock
-         down, stagger, face, step (verbs beside the mechanics, as `sim/moto/thrown.rs`);
-         the men a fight brings in by `Mine<Human>`, with `spawn_fighter` answering with
-         the handle (gang's two `take_on`s go, and `disarm` folds into a verb of the
-         fight's, above).
-       - `render/animq.rs` 8: the probe reads by `posing()`, and sets its scenes by the rig
-         (it is the harness's).
-       - their tests by the script used at (j19) (kept in the as-built note's terms: reads
-         to questions, writes to the rig; look for tuple assignments by hand, the ratchet
-         now stops at them).
-       - then the three fields lose `pub` (`sim/`'s child modules see a private field of
-         `sim.rs`), and `tools/maint/direct.py` becomes a check that the count is none.
-    2. (c5) `cam` and `world`: designed above, not built.
-    3. Ids for places in the list at the simulation's edge (`car_index`, `player_car`, the
-       verbs that take `i`), and `stand`, `spawn_car`, `spawn_human` behind `Mine` or the rig.
-    `Parts` can go for a feature when nothing is told to it or asked of it in the middle of
-    a step (then the feature holds its state, as `eggs.rs` does); for `record`,
-    `prejudice`, `strays`, `stealth`, `gang`, `fight`, `animals` and `jobs` that is not so,
-    and it stays.
+  - **(j) the third part and (c5), as built** (2026-12-03, from main `88e4e729`; the same
+    rule: a commit a slice, the full tests on the Studio for each, map 168 and core 459
+    passed, no golden file, snapshot, baseline or save pin in any diff). **The three fields
+    are private. So are `world` and `cam`.**
+
+    | after | `Sim` fields (private) | `Sim` methods (files) | outside writes (files) | direct uses of the three outside `sim/` (files) | score |
+    |---|---|---|---|---|---|
+    | the start (`88e4e729`) | 45 (9) | 199 (29) | 246 (68) | 185 (2) | 7.7 |
+    | (j21) the fight: `sim/struck.rs`, its men by `Mine`, `bare_hands` (`52fba990`) | 45 (9) | 203 (30) | 220 (69) | 8 (1) | 7.7 |
+    | (j22) the movement probe by the posing view (`c3927583`) | 45 (9) | 203 (30) | 220 (69) | none | 7.7 |
+    | (j23) `humans`, `cars`, `player` private; `direct.py` a check (`143de6ab`) | 45 (12) | 203 (30) | 220 (69) | none: the compiler's | 7.7 |
+    | (c5a) `world` private: `make_town_at`, `take_tiles`, `tether_box` (`fd0c1646`) | 45 (13) | 206 (30) | 220 (67) | | 7.7 |
+    | (c5b) `cam` private: `looks()`, `look_along`, `tilt`, `shake`, `frame` (`153614f8`) | 45 (14) | 211 (30) | 166 (60) | | 7.7 |
+
+    (The score's count of methods takes every `impl Sim` function, so each verb costs it
+    one, as before; its count of outside writes fell by 80 in this part, 54 of them the
+    camera's. The tests of `fight.rs` and `render/animq.rs` named the three at 52 places:
+    none now.)
+
+    - **What was built, by slice.**
+      - (j21) the fight, as designed above. `sim/struck.rs`: `shove(Whom, vx, vz)`,
+        `floor(Whom, Floored)`, `bolt(id, from)`; `on_his_mark(x, z, h)` in `sim/verbs.rs`.
+        `spawn_fighter` answers with a `Mine<Human>` (gang's two `take_on`s went);
+        `make_hostile` answers with the handle of the man it took on; `Bout::referee` and
+        `Watcher::man` are handles. `fight::bare_hands(sim)` is the warehouse's three lines.
+        `Boxing::in_hand` went: the HUD asks the fight whether it is his fists and reads the
+        gun from the posing view itself (one function fewer, and the fight no longer reads
+        his rounds). The harness's commands (`box venue`, `box foe`, `box clear`, `weapon`)
+        by the rig. A fair fight's referee in a test of the key strip is a handle had of a
+        simulation made for it: a handle cannot be made up, which is the point of it.
+        The dice: `floor` is called where `knock_human`/`knock_player` were, after the
+        fight has drawn how long he stays down, so the fight's stream and the effects'
+        stream are drawn from in the order they were.
+      - (j22) `render/animq.rs`: the probe reads by `posing()` (it is the harness's and reads
+        everything, as the posing does) and his vehicle by `his_car()`; it writes nothing, so
+        no rig. Its tests by `him()`, `people()`.
+      - (j23) the three lose `pub(crate)` in `sim.rs`. `tools/maint/direct.py` is a check and
+        no ratchet (`direct.txt` is gone): it stops the run if `sim.rs` declares one of the
+        three with a `pub`, if the old pattern is found outside `sim/` at all, or at a write
+        to a copy.
+      - (c5a) `world`, as designed: 78 places in 21 files of code and 39 in tests. Reads by
+        `Known::world()` (a script; one place lost an `&` to it and the compiler said so).
+        `make_town_at(x, z)` for the six `ensure` and `absorb_fresh_cells` pairs outside
+        (and nine in tests), which `stand`, `stand_him`, `HimCue::Teleport` and `Cue::Ground`
+        now call too; `absorb_fresh_cells` is private. `take_tiles() -> Tiles { made,
+        dropped }` (`sim/posing.rs`) hands the renderer what was built and dropped, once
+        (both lists taken at the top of `Render::sync_cells`, where the first was: nothing
+        between the two takes touched the simulation). **One thing the design had not
+        seen**: `animals.rs` wrote a tile's colliders (a tethered horse's box comes and goes
+        with the horse): `tether_box(tile, x, z, there)`, the same body moved. The rig has
+        `town` for two tests (a wall put up; a tile made and not let in), compiled for
+        tests only.
+      - (c5b) `cam`, as designed, with what the design left to be settled: 120 places in 30
+        files of code and 57 in tests. **What the camera is**: `Known::shot()` (there
+        already) and a second question, `looks() -> Looks { yaw, pitch, shake }`, the way
+        he looks, for the 15 places that read the follow camera's own heading (the
+        renderer turning his head, stealth's throw, the snapshot, the fight easing it).
+        **Who has it**: `look_along(yaw)` (26 callers), `tilt(pitch)` (3), `shake(k)` (1
+        outside; the simulation's own are as they were), and the held shot, `frame(Shot)`
+        (14: the shell's frame, the ten photo modes, the puppets' camera, the fight's hold
+        on the pair), written where the fields were written, so the last to say in a frame
+        still has it. `Shot::aimed(pos, target)` is the same lens somewhere else. The shell's
+        frame makes one shot (play's lens on the picture as it stands, or the scene's shot
+        whole) and gives it once, where it wrote the lens and then perhaps all three. The
+        fight's camera reads `looks()` and `shot()` and gives back `look_along`, `tilt` and
+        `frame` with the same arithmetic (`a += b` written `a + b`). Two tests of the
+        follow camera's framing read how far behind him it sits and its lift: a question
+        for tests only (`follow_room()`), not two more fields of `Looks`.
+        **A write to a copy, again**: the script turned a test's `sim.cam.pos.x += 50.0`
+        into `sim.shot().pos.x += 50.0`, which compiles and moves nothing; the test failed
+        and said so. `direct.py`'s check now stops at an assignment to anything of
+        `shot()` or `looks()` as well as `him()`.
+    - **The step's time** (`step_bench`, the Studio, `153614f8` against main `88e4e729`,
+      its sources put in `simcore-base` by hand; five each, turn about, the checksum
+      -53447.119 on every run). With the load at 1.5 to 5: after 532.0, 532.3, 532.9,
+      532.0 us, before 530.8, 534.4, 530.4, 529.9: the pairs +0.2%, -0.4%, +0.5%, +0.4%,
+      best against best +0.4%. The fifth pair was taken as another agent's build began
+      (load past 10): after 624.3, before 546.6, which measures that build. Two pairs
+      more at once after, with the load at 18 to 33: before 562.6, 561.9, after 571.9,
+      565.2 (+1.7%, +0.6%). Inside 3% on every pair but the one taken across the start of
+      somebody else's build.
+    - **The proof** (at `153614f8`, against main `88e4e729`): the full tests after every
+      commit (map 168, core 459); `sh tools/maint/run_all.sh` exit 0 at each; the WebGPU
+      client builds.
+      - `animq`, every raw number, against what `88e4e729`'s own build gives on the same
+        machine (`reference.json` has 46 movements and was taken before the fight came
+        in; the build has 50, so the base was run for itself first): all 50 movements,
+        25,757 numbers compared one by one, none differs. `--batch combat` with the three
+        rules on: 4,670 numbers, none differs. With them off (`--query
+        "buffer=0&aim=0&react=0"`): 4,681 numbers, none differs from the base, and none
+        from `animq/baselines/fight.json`. Do no harm: all pass, in all three.
+      - Scenarios on that client, 54 of them: `smoke gang strays stealth boxing fair-fight
+        eggs trap mount-trap moto-mount scramblers ride-along traffic-traps moor-ride
+        ride-on humps country-lanes warehouse`, the fifteen `job-*` and the twenty-one
+        `story-*`: 53 ok, 0 errors in any, 908 of 909 checks. `fight-feel` six times: six
+        passes, 17 of 17 each. The one check is one of `warehouse`'s two `fps > 50` (47),
+        the limit that is allowed to fail under load, with other agents building on the
+        Studio all evening. Run again, seven times more, six of them turn about with the
+        base's build (the two checks, and the load as each began): after one passed and 43 (3.8),
+        60/59 (13), 60/45 (4.8), 56/50 (5.4), 47/48 (30), 50/50 (9), 56/60 (4.3); before
+        50/43 (16), 56/53 (8), 53/59 (5), 50/52 (17), 55/55 (6), 57/58 (5). After: passed
+        2 of 8; before: 5 of 7 with the first run. Both builds fail it, the base's at
+        load 16 and 17 only, this one at 4 to 5 as well as passing there (the last, 56
+        and 60): the means of the runs are the same (51 to 57 fps each), the step is the
+        same to half a percent and the movement probe's numbers are the same to the
+        digit, so nothing measured tells the builds apart, **but it is not shown to be
+        the load and nothing else: it wants one run of `warehouse` on a quiet machine**,
+        as it did at the end of the second part. `stealth`'s `fps > 50` passed both
+        times it was run (59, and again).
+      - **The camera's pictures** (asked for after each `cam` commit; there is one). The
+        same 55 scenarios run on the base's build, and every shot's and state's snapshot
+        compared field by field: all 55 have the same checks passing but `warehouse`'s
+        frame rate; of 6,349 values of the camera and of where he is (`cam`, `cam_yaw`,
+        `cam_pitch`, `x`, `y`, `z`, `heading`) 5,532 are the same to the digit, and of all
+        409,956 snapshot fields 398,606 (97.2%). The scenarios run in real time, so two
+        runs of one build differ too: eleven of them run twice on the base's build have
+        1,478 of 1,939 camera and place values the same, and 97.2% of all fields: the same
+        share. Where the camera differs between the builds he differs with it, by
+        centimetres (`boxing`'s first shot: the camera 2 cm, his heading 0.01), as
+        between two runs of the base. Sixteen of the 55 have no camera or place value
+        different at all (`country-lanes`' 26 shots, `story-04`'s 41, `job-labour`,
+        `story-12` both). The movement probe is the exact measure, and it reads the
+        camera's hand-back and the fight's camera in its numbers: those are the 25,757
+        with none different.
+    - **Tried and put back**: nothing. Two things the scripts got wrong were caught
+      before a commit: an `&` lost from `&sim.world.cells` (the compiler), and a test's
+      write to a copy of `shot()` (the test; `direct.py` stops at it now). (j22) was
+      tested together with (j23)'s change in the tree, and its message says so.
+    - `Parts` is as it was: it can go for a feature when nothing is told to it or asked
+      of it in the middle of a step (then the feature holds its state, as `eggs.rs`
+      does); for `record`, `prejudice`, `strays`, `stealth`, `gang`, `fight`, `animals`
+      and `jobs` that is not so, and it stays.
+    - **The interface at the end** (callers counted by a script over code that is not
+      tests, outside `sim/`, at `153614f8`). Nothing listed has no caller.
+
+      | part | what | callers outside `sim/` |
+      |---|---|---|
+      | `Known` (`sim/known.rs`): 41 questions | `him()` | 563 (`fight.rs` 84, the director's stage 43, the commands 40, stealth 39, scramblers 36, strays 32) |
+      | | `people()` 90 (`fight.rs` 55), `cars()` 88, `person(id)` 36, `his_car()` 31, `car(id)` 30, `mount()` 15 | |
+      | | `shot()` 87, `world()` 85, `in_sight` 30, `looks()` 15, `parts()` 8, `progress()` 8, `props()` 5 | `shot()` and `world()` are what `cam` and `world` were read for |
+      | | `down_fade()` 3, `wanted()` 3, `in_closed_to` 2, `closed_between_to` 2, `fov_scale()` 1, `any_closed` 1, `shielded` 1 | one or two askers each: the simulation's own state with no other way to it |
+      | `Posing` (`Sim::posing()`) | everything of everybody, read only | 69: `render/` 50 in 10 files (the movement probe one of them), `app.rs` 17 (snapshot, HUD), `animals.rs` 1, `ride.rs` 1 |
+      | | `take_tiles()` | 1: the renderer, each frame |
+      | verbs on him (`sim/verbs.rs`) | `pay(n)` 8, `crouch(on)` 3, `face_him(h)` 3, `mend()` 2, `stand_him(x, z, h)` 2, `played_as(look)` 2, `nudge_him(x, z)` 2, `on_his_mark(x, z, h)` 1, `alight(x, z)` 1 and `HimCue::Alight`, `ride_in(car)` 1, `disarm()` 1, `haul_him_out()` 1 | |
+      | verbs on who is about and on the town | `make_town_at(x, z)` 6, `clear_cars(ids)` 3 and `TownCue::CarsGone`, `clear_people(ids)` 2 and `TownCue::PeopleGone`, `make_room(x, z, his_too)` 2, `mend_car(id)` 2, `tether_box(tile, x, z, there)` 1 | |
+      | a blow (`sim/struck.rs`) | `shove(Whom, vx, vz)` 3, `floor(Whom, Floored)` 2, `bolt(id, from)` 1 | the fight's only |
+      | the camera (`sim/camera.rs`) | `look_along(yaw)` 26 in 12 files, `frame(Shot)` 14, `tilt(pitch)` 3, `shake(k)` 1 | |
+      | verbs beside their mechanics | `sim/guest.rs`: `sit_beside` 1, `ask_down` 2, `set_down` 2, `reins_again` 1. `sim/moto/thrown.rs`: `take_knocks` 1, `throw_him` 1, `unseat_rider` 1. `sim/trailer.rs`: `hitch` 3, `unhitch` 5, `tow` 1. `sim/dumper.rs`: `tip_lever` 1, `work_skips` 1 | one feature each: that feature's half of a mechanism |
+      | `Mine<T>` (`sim/mine.rs`) | `mine(m)` 45, `bring_person` 13, `take_on::<T>(id)` 8, `bring_car` 6, `send_off(m)` 6, `mine_in_town(m)` 4, `bring(record)` 1, `send_off_now(&[m])` 1 | 11 files |
+      | `Cue` (`sim/cue.rs`) | 25 variants and ten groups under them | `cue(..)` 195 calls, all the story's but 9 |
+      | `Event` (`sim/systems.rs`) | 19 variants | `tell` 7 outside (`fight.rs` 6, `jobs/run.rs` 1) |
+      | `Systems` | 13 lists and functions the shell hands the simulation | one maker, `app/systems.rs` |
+      | `show(fx)` | what is seen and heard | 103 in 15 files |
+      | `Rig` (`Sim::rig()`) | `him`, `people`, `vehicles` to change (and `town`, in tests) | 73 lines in code: `app/commands.rs` 41, `fight.rs` 7 (its harness commands), `puppets.rs` 5, `app.rs` 4, `dev.rs` 4, `jobs.rs` 3, `prejudice.rs` 3, `gang.rs` 2, `carrying.rs`, `farmyard.rs`, `ride.rs`, `scramblers.rs` 1 each: every one in a harness command, a dev tool, the page's debug start or a test helper |
+
+      - **Shallow, by the rule (one field or one caller), and why each stands.**
+        - `disarm()`: folded as asked. The fight's verb is `fight::bare_hands(sim)` (his
+          fists, no gun in the fight's state, his rounds gone), which the warehouse calls;
+          `disarm` is the simulation's half of it, its one caller the fight, and it cannot
+          go further in: his rounds are the simulation's and the fight is not.
+        - `bolt(id, from)`, one caller: a man who runs from a blow is the simulation's
+          panic and threat (two fields and the crowd's rule for them), not the fight's. It
+          has the shape of `scare`, which is by place and for everybody near; one man by id
+          is another thing. It stays.
+        - `on_his_mark(x, z, h)`, one caller: he is put on his mark for a bout, on the
+          footing there, his fall ended. Nearly `stand_him`, and not it: `stand_him` empties
+          his seat, ends his getting on, turns the camera and makes the town, and a bout
+          that did so would not be the bout the fight's baselines pin. It stays.
+        - `tether_box`, one caller: the town's colliders are the simulation's, the horse
+          is the animals'. It is the one write a feature makes to the map, and a verb is
+          the honest size of it.
+        - `shake(k)`, one caller outside (a blow landing); the simulation's own shakes
+          are five. It stays for the fight.
+        - `take_tiles()`, one caller: there is one renderer.
+        - `ride_in(car)` and `alight(x, z)`, one caller each, both `driven.rs`: **not
+          folded, and still the one honestly shallow pair.** The fold is `driven`'s
+          seat-keeping moved beside the mechanics as the ride's was (`sim/guest.rs`): the
+          simulation would seat him at `start` and set him down at `end` itself, and both
+          verbs would go. That moves the heart of a file that the `ride-along` and story
+          scenarios pin, and `driven` holds its vehicle by `take_on` at each call (below), which the
+          same slice should end. Named follow-up, not done here: a slice of its own.
+      - **Still open beside the interface**, each a named follow-up with its count (none is
+        a way to the five private fields; each is a way to a place in a list or to a
+        mechanism with no handle):
+        - `Sim::stand(x, z, h)` 34 callers in 13 files (the harness's and features'
+          "put him here": the commands 8, `jobs.rs` 6, scramblers 5). It is deep (the town
+          made, his seat emptied and its brake on, the street parked, the wrecks cleared,
+          the camera turned to face him) and the callers mean what it does: it is a verb
+          already, in `sim.rs` and not `sim/verbs.rs`. Follow-up: move it beside
+          `stand_him`, which is the same first seven lines with the camera the other way
+          round and without the brake, the parking and the clearing, and make the two one
+          body with what differs said: no caller changes.
+        - `spawn_car` 7 (scramblers 3, the commands 2, `jobs/run` 1, stealth 1) and
+          `spawn_human` 3 (the commands 2, `carrying` 1): answer with a place in the list
+          or an id and no handle. The features' five should be `bring_car`/`bring_person`
+          (they keep what they bring); the commands' four are the harness's and could go
+          by the rig. `fight.rs`'s five `spawn_human` went in (j21).
+        - `car_index(id)` 11 and `player_car()` 11: places in the list, now of use only
+          to index `rig().vehicles` (the commands) or to hand to a verb that takes `i`
+          (`sit_beside`, `throw_him`, `unseat_rider`). Follow-up: those three take an id;
+          then both are `pub(in crate::sim)` but for the rig's callers, which can ask
+          `his_car()` for the id.
+        - `Event::ManDown(i)` carries a place in the list (the fight tells it, the
+          simulation hears it): an id, with the above.
+        - `knock_human` 1 (scramblers) and `knock_player` 1 (a command), `move_human` 7,
+          `steer_clear` 3, `scare` 2, `snd` 3, `crime` 8: mechanisms the features call as
+          they are. They take ids or places and write through the simulation; they were
+          never the fields' problem. `move_human(i, ..)` and `steer_clear(i, ..)` take a
+          place in the list (`fight.rs`, `prejudice.rs`, `site.rs`, `stealth.rs`): ids,
+          with the above.
+        - Visibility: of `impl Sim`'s 211 functions, about 131 can be seen from outside
+          `sim/` and 106 are called from code there; the other 25 are `pub(crate)` or
+          `pub` with no caller in code outside: eight have a test there (`hurt_human`,
+          `hurt_car`, `hurt_player`, `explode_car`, three questions of closed roads,
+          `follow_room`), seventeen have nothing (`ahead`, `bench_seat`, `bus_manage`,
+          `camera_hand_back`, `crowd_manage`, `give_way` ...; counted by name, so one
+          handed over as a function and never called by name outside would be among
+          them). Follow-up: `pub(in crate::sim)` for the seventeen, one commit, the
+          compiler says which.
+    - **`take_on` is not a lock**: eight callers now. `fight.rs` 3 (a man the street or a
+      scene hands the fight: `make_hostile`, `bout_with`, a watcher drawn from the
+      crowd), `driven` 2 and `jobs/run` 2 (a vehicle known by a mark it carries, taken on
+      again at each call), `prejudice` 1 (the panda car). Gang's two went: the fight hands
+      the lads over as `Mine`.
+  - **What `Sim` is now** (at the end of the route, `153614f8`).
+    - **45 fields, 14 private**: `systems`, `world`, `player`, `cars`, `humans`, `cam`,
+      `fx`, `next_id` and six timers and marks. The other 31 are `pub(crate)`: the dice (`rngs`),
+      the clock (`time`, `hour`), `parts` (the features' state kept with the world),
+      `asked`, `progress`, `props`, `heat`, `crowd`, `view`, and smaller things. They are
+      what the 166 outside writes of the score are to (the tool counts `sim/`'s files
+      but seven as outside, so some of the 166 are the simulation's own), and they are
+      mostly plain state with one meaning each, not lists of records with invariants
+      between them.
+    - **211 functions in `impl Sim` over 30 files**, about 131 visible outside `sim/`.
+      Outside `sim/` nobody can name a person, a vehicle, him, the map or the camera:
+      **the compiler holds it**, and `tools/maint/direct.py` stops the run if `sim.rs`
+      opens one of the three again, or anything assigns to a copy. To read: a question of
+      `Known` (the story has only these, through `Cued`), or `posing()` for the renderer
+      and the snapshot. To change: a verb in the caller's terms, a `Cue`, or a record
+      held by `Mine<T>`. To do anything at all: `rig()`, which is a word, searched for in
+      review, and found only in harness commands, dev tools and tests.
+    - **What it is not yet**: a small interface. 106 functions called from outside is a
+      wide one; the route made it explicit and closed the state behind it, and did not
+      make it few. The verbs are in the callers' terms and most have one feature for a
+      caller, which is the shape of a simulation with twenty features and not a fault of
+      the verbs; `him()` has 563 readers because everything in the game is about him.
+  - **What the route achieved, in the score's own numbers** (M26 to M34, `run_all.sh` at
+    the start of M26 and now):
+
+    | | at the start | now |
+    |---|---|---|
+    | the dependency knot | 30 modules in one cycle | none: the simulation is in no cycle, and names no feature |
+    | `Sim`'s fields | 62, all open | 45, 14 private (people, vehicles, him, the map, the camera among them) |
+    | `impl Sim` functions | 373 | 211 |
+    | writes to `Sim`'s fields from outside | 936 | 166 |
+    | direct uses of `humans`, `cars`, `player` outside `sim/` | 1,049 places (when first counted, at (j)) | none, by the compiler |
+    | `cam` and `world` outside `sim/` | 268 places (167 in 34 files, 101 in 29) | none, by the compiler |
+    | score | 6.76 | 7.7 |
+
+    The god object is not gone: `Sim` is still one struct that holds the town, and still
+    has 211 functions. What is gone is what made it one in the bad sense: every feature
+    writing its records, the simulation calling every feature by name, and every module in
+    one cycle with it. **The god-object route (steps 1 to 4, M26 to M34) is finished** by
+    its own measure: handed its systems, no knot, the core's interface built and its five
+    structures closed. The follow-ups above are narrowing, not route.
+  - **What a later person should do next**, in the order of value for the effort:
+    1. Ids at the edge (above): `sit_beside`, `throw_him`, `unseat_rider`, `move_human`,
+       `steer_clear`, `Event::ManDown` take ids; `car_index` and `player_car` go inside;
+       `spawn_car`/`spawn_human` behind `bring_*` or the rig. About 45 places.
+    2. `driven`'s seat-keeping into `sim/` (ends `ride_in`, `alight` and two `take_on`s).
+    3. The seventeen functions nobody outside calls: `pub(in crate::sim)`.
+    4. `stand` beside `stand_him`.
+    5. **A crate split, simulation below story and features: possible now, and not
+       cheap.** What allows it: the simulation is in no cycle; it names no feature in
+       code that is not tests but two (`sim/crowd.rs` uses `matchday`, and `sim/cue.rs`
+       names `boxing::Style` in two cues); the story reaches it only through `Cued` and
+       `Known`; the features through the interface above. What it would take:
+       - below the simulation with it, or in a crate under both: `gesture` (9 uses; it
+         names `face` and `varder`), `compare` (8, no dependencies), `ragdoll` (clean:
+         the map only), `boxing` (data and its tuning; clean but for `ragdoll`), and
+         `matchday` turned round (the crowd handed its fixture through `Systems`, as
+         everything else is);
+       - `Sim::new`'s test-only use of `app::systems::ALL` (`sim.rs`), `sim/pops.rs`'s
+         two tests that name `animals`, and `sim/parking/tests.rs`'s use of
+         `render::car_frame`: tests that would move up, or the helper down;
+       - every `pub(crate)` of the interface becomes `pub`: about 131 functions and 31
+         fields at once visible to anything that depends on the crate. That is the real
+         cost: `pub(crate)` is what makes `rig()` and the open fields tolerable today,
+         and a crate line would want the 31 fields behind questions first (the dice,
+         `parts`, `asked`, `time` are the bulk: `parts` and `asked` are typed maps already
+         and could keep one generic way in each);
+       - `Rig` behind a feature of the crate (`testkit`, as the map's helpers are), so
+         that a build of the game without the harness cannot name it.
+       What it would buy: the compiler holding "the story and the features cannot reach
+       inside the simulation" in place of a script and a review habit, and builds that
+       do not recompile the simulation for a change to a feature. Worth doing after 1 to
+       3, when the interface is narrower, and not before: a split now would publish the
+       wide one.
   - **For the author to decide**: (1) whether `bus` folded into `sim/` is right, or it
     should be a system of its own; (2) `ride-along` scores 93 in the retaken reference
     where M34/MR13 wrote 80: not looked into here; (3) `sim/pops.rs`'s two tests of the
