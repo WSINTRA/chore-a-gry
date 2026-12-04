@@ -424,14 +424,23 @@ pub(super) fn wear(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z
         if !inside(x0, z0, mid) || !rural(n, gr, e, (a.s + b.s) * 0.5, mid) {
             continue;
         }
-        // a strip from offset `o0` (the strip's top) to `o1` (its foot)
+        // a strip from offset `o0` (the strip's top) to `o1` (its foot); none of it on another
+        // road's carriageway (a lane that forks off another at a shallow angle lies over it for
+        // tens of metres, and its verge grew across the other's tarmac: Leazes Gate over Moor
+        // Road, `forks::pieces`)
         let lay = |g: &mut Gen, strip: u8, o0: f32, o1: f32, du: f32| {
             let (v0, v1) = strip_uv(strip);
-            let (ua, ub) = (a.s / STRIP_M + du, b.s / STRIP_M + du);
-            let q = [g.at(a, o0, SKIN + 0.018), g.at(a, o1, SKIN + 0.018), g.at(b, o1, SKIN + 0.018), g.at(b, o0, SKIN + 0.018)];
-            let uv = [(ua, v0), (ua, v1), (ub, v1), (ub, v0)];
-            let geo = g.p.tex(T_VERGE);
-            if (q[1] - q[0]).cross(&(q[2] - q[0])).y >= 0.0 { geo.quad_n(q, uv, [Vector3::y(); 4]) } else { geo.quad_n([q[3], q[2], q[1], q[0]], [uv[3], uv[2], uv[1], uv[0]], [Vector3::y(); 4]) }
+            for (t0, t1, on) in super::forks::pieces(n, e, a, b, (o0 + o1) * 0.5, &|_| true) {
+                if on {
+                    continue;
+                }
+                let (a, b) = (super::forks::sec_between(a, b, t0), super::forks::sec_between(a, b, t1));
+                let (ua, ub) = (a.s / STRIP_M + du, b.s / STRIP_M + du);
+                let q = [g.at(&a, o0, SKIN + 0.018), g.at(&a, o1, SKIN + 0.018), g.at(&b, o1, SKIN + 0.018), g.at(&b, o0, SKIN + 0.018)];
+                let uv = [(ua, v0), (ua, v1), (ub, v1), (ub, v0)];
+                let geo = g.p.tex(T_VERGE);
+                if (q[1] - q[0]).cross(&(q[2] - q[0])).y >= 0.0 { geo.quad_n(q, uv, [Vector3::y(); 4]) } else { geo.quad_n([q[3], q[2], q[1], q[0]], [uv[3], uv[2], uv[1], uv[0]], [Vector3::y(); 4]) }
+            }
         };
         if ed.class == Class::Track {
             lay(g, CROWN, -0.8, 0.8, shift);

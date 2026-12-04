@@ -39,6 +39,8 @@ struct Junction<'a> {
     town: bool,
     /// Each arm: where its trimmed end is, which way it leaves, its class.
     arms: &'a [(P, P, Class)],
+    /// The roads of the arms, in the same order (`Net::round`).
+    round: &'a [(u32, bool)],
     road_tex: usize,
 }
 
@@ -62,9 +64,10 @@ pub(super) fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
     let c = [nd.x, nd.z];
     let y = gr.node_y[ni as usize];
     let town = in_town(n, c);
-    // each arm: where its trimmed end is, which way it leaves, its class
-    let arms: Vec<(P, P, Class)> = nd
-        .out
+    // each arm, in the order round the junction its surface goes (`Net::round`): where its
+    // trimmed end is, which way it leaves, its class
+    let round = n.round(ni);
+    let arms: Vec<(P, P, Class)> = round
         .iter()
         .map(|&(e, at_b)| {
             let ed = &n.edges[e as usize];
@@ -74,7 +77,7 @@ pub(super) fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
         .collect();
     // (where only unadopted roads meet or end, their binder course: `Edge::unadopted`)
     let road_tex = if !nd.out.is_empty() && nd.out.iter().all(|&(e, _)| n.edges[e as usize].unadopted) { T_BINDER } else { T_TARMAC };
-    let j = Junction { n, gr, ni, nd, c, y, town, arms: &arms, road_tex };
+    let j = Junction { n, gr, ni, nd, c, y, town, arms: &arms, round: &round, road_tex };
     layers::mark(g, Layer::Carriageway);
     match nd.kind {
         NodeKind::Roundabout => roundabout(g, &j),
@@ -192,14 +195,14 @@ fn roundabout(g: &mut Gen, j: &Junction) {
 /// A junction where roads meet (plain, a mini roundabout or signals): the carriageway between
 /// the arms' ends, the corners round it, and what stands or is painted on it.
 fn crossing(g: &mut Gen, j: &Junction) {
-    let Junction { n, gr, ni, nd, c, arms, road_tex, .. } = *j;
+    let Junction { n, gr, ni, nd, c, arms, round, road_tex, .. } = *j;
     // (a corner where two roads meet end to end is one when they are cut back from it,
     // `roads::build::planarize`; a bend nearly straight on is not, and is the roads')
     if arms.len() < 2 || (arms.len() == 2 && !nd.out.iter().any(|&(e, at_b)| if at_b { n.edges[e as usize].tb } else { n.edges[e as usize].ta } > 0.0)) {
         return;
     }
     // each arm's end is at that road's own height where its strip begins (`corners`)
-    let ends: Vec<f32> = nd.out.iter().map(|&(e, at_b)| {
+    let ends: Vec<f32> = round.iter().map(|&(e, at_b)| {
         let ed = &n.edges[e as usize];
         gr.profile(n, e, if at_b { ed.len - ed.tb } else { ed.ta })
     }).collect();
@@ -238,6 +241,7 @@ fn crossing(g: &mut Gen, j: &Junction) {
     let y = mid;
     layers::mark(g, Layer::Carriageway);
     reservation_through(g, j, &ends);
+    lines_through(g, j);
     match nd.kind {
         NodeKind::Mini => {
             g.disc_paint(WHITE, c, 1.6, y + PAINT);
@@ -268,7 +272,7 @@ fn crossing(g: &mut Gen, j: &Junction) {
 /// The outline of a junction's carriageway (each point with its height) and its corners, each
 /// arm's end at the height `ends` gives it.
 fn corners(j: &Junction, ends: &[f32]) -> (Vec<(P, f32)>, Vec<Corner>) {
-    let Junction { town, arms, .. } = *j;
+    let Junction { n, ni, town, arms, round, .. } = *j;
     // The kerb between each arm and the next is a curve: the two kerb lines run on from
     // the arms' ends to the corner where they would meet, and the curve leaves each at
     // the same distance from that corner (so its radius is what the arms were cut back
@@ -310,7 +314,10 @@ fn corners(j: &Junction, ends: &[f32]) -> (Vec<(P, f32)>, Vec<Corner>) {
         let (la, lb) = (left(da), left(db));
         let (ka, kb) = (add(pa, mul(la, -ca.half())), add(pb, mul(lb, cb.half())));
         let curved = fillet(ka, da, kb, db);
-        let kerb = curved.clone().unwrap_or_else(|| straight(ka, kb));
+        // (out in the country, between two roads that run on nearly straight, along their own
+        // edges, `Net::corner_along`: the junction's rim draws the same)
+        let on = |wa: f32, wb: f32| n.corner_along(ni, round[k], round[(k + 1) % round.len()], wa, wb);
+        let kerb = curved.clone().or_else(|| on(ca.half(), cb.half())).unwrap_or_else(|| straight(ka, kb));
         let m = kerb.len() - 1;
         // (never under the ground, which is graded to the roads either side and on a
         // slope may stand a little over a line between them; the ends stay exactly at
@@ -331,7 +338,7 @@ fn corners(j: &Junction, ends: &[f32]) -> (Vec<(P, f32)>, Vec<Corner>) {
         // (out in the country a corner is the roads' grass verges, as wide as theirs)
         let (wa, wb) = if paved { (wa.max(1.6), wb.max(1.6)) } else { (ca.verge(), cb.verge()) };
         let (ba, bb) = (add(pa, mul(la, -(ca.half() + wa))), add(pb, mul(lb, cb.half() + wb)));
-        let back = if curved.is_some() { back_round(ba, da, bb, db) } else { straight(ba, bb) };
+        let back = if curved.is_some() { back_round(ba, da, bb, db) } else { on(ca.half() + wa, cb.half() + wb).unwrap_or_else(|| straight(ba, bb)) };
         // An estate road's kerbed grass verge goes on round the corner between the kerb
         // and the pavement, narrowing to nothing onto a road without one (the corner was
         // paved right out to the kerb, twice the width of the pavement it ran on into,
@@ -340,7 +347,7 @@ fn corners(j: &Junction, ends: &[f32]) -> (Vec<(P, f32)>, Vec<Corner>) {
         let (va, vb) = (kv(ca), kv(cb));
         let verge = (va > 0.0 || vb > 0.0).then(|| {
             let (qa, qb) = (add(pa, mul(la, -(ca.half() + va))), add(pb, mul(lb, cb.half() + vb)));
-            if curved.is_some() { back_round(qa, da, qb, db) } else { straight(qa, qb) }
+            if curved.is_some() { back_round(qa, da, qb, db) } else { on(ca.half() + va, cb.half() + vb).unwrap_or_else(|| straight(qa, qb)) }
         });
         corners.push((kerb, back, paved, verge));
     }
@@ -405,6 +412,64 @@ fn corner_paving(g: &mut Gen, corners: &[Corner]) {
             if dist(qa, qb) > 0.02 {
                 let q = [v3(qa[0], ta - 0.7 - l, qa[1]), v3(qb[0], tb - 0.7 - l, qb[1]), v3(qb[0], tb - l, qb[1]), v3(qa[0], ta - l, qa[1])];
                 g.p.tex(T_CONCRETE).quad2(q, [(0.0, 0.7), (1.0, 0.7), (1.0, 0.0), (0.0, 0.0)]);
+            }
+        }
+    }
+}
+
+/// Out in the country, the lines of an A road that runs on through a junction (two of its roads
+/// of the same name, nearly straight on), carried on across it along the road's own
+/// line: its centre line, dashed as along the road, and an A road's edge line on the side no
+/// other road leaves between them. (They stopped at the ends of the two roads' strips, as much
+/// as 40 m apart where a lane forks off at a shallow angle: Moor Road at Leazes Gate.)
+fn lines_through(g: &mut Gen, j: &Junction) {
+    let Junction { n, gr, ni, town, arms, round, .. } = *j;
+    if town || arms.iter().any(|a| a.2 == Class::Dual) {
+        return;
+    }
+    let m = arms.len();
+    for k0 in 0..m {
+        for k1 in k0 + 1..m {
+            let (ed0, ed1) = (&n.edges[round[k0].0 as usize], &n.edges[round[k1].0 as usize]);
+            if ed0.name != ed1.name || ed0.class != ed1.class || ed0.class != Class::A || dot(arms[k0].1, arms[k1].1) > -0.9 {
+                continue;
+            }
+            let c = ed0.class;
+            let (period, on) = if c == Class::A { (9.0, 6.0) } else { (9.0, 3.0) };
+            // (which side of each the corner between them with no road leaving is: the right of
+            // the one the corner leaves, the left of the next)
+            let side = if (k0 + 1) % m == k1 { Some(-1.0f32) } else if (k1 + 1) % m == k0 { Some(1.0) } else { None };
+            for (k, sg) in [(k0, side), (k1, side.map(|s| -s))] {
+                let (e, at_b) = round[k];
+                let ed = &n.edges[e as usize];
+                let trim = if at_b { ed.tb } else { ed.ta };
+                let steps = (trim / 0.5).ceil().max(1.0) as usize;
+                // a cross-section `d` metres out from the middle, the line `o` left of the
+                // centre line at the height of the junction's surface there
+                let sec = |d: f32, o: f32| -> Option<Sec> {
+                    let s = if at_b { ed.len - d } else { d };
+                    let (p, dir) = ed.at(s);
+                    let l = left(if at_b { mul(dir, -1.0) } else { dir });
+                    let q = add(p, mul(l, o));
+                    let y = gr.junction_y(ni, q)?.max(ground_y(q[0], q[1]));
+                    Some(Sec { p, l, y, s })
+                };
+                let mut lines: Vec<(f32, f32, bool)> = vec![(0.0, 0.07, true)];
+                if let (true, Some(sg)) = (c == Class::A, sg) {
+                    lines.push((sg * (c.half() - 0.25), 0.05, false));
+                }
+                for (o, w, dashed) in lines {
+                    for i in 0..steps {
+                        let (d0, d1) = (trim * i as f32 / steps as f32, trim * (i + 1) as f32 / steps as f32);
+                        let s = if at_b { ed.len - (d0 + d1) * 0.5 } else { (d0 + d1) * 0.5 };
+                        if dashed && s.rem_euclid(period) >= on {
+                            continue;
+                        }
+                        if let (Some(a), Some(b)) = (sec(d0, o), sec(d1, o)) {
+                            g.stripe(WHITE, &a, &b, o - w, o + w);
+                        }
+                    }
+                }
             }
         }
     }
