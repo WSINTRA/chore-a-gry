@@ -215,10 +215,109 @@ pub(super) fn atlas() -> TexOut {
     out(&im, 0.0, false, 0.6)
 }
 
+/// Metres a repeat of the walling covers (the model's `TILE`: keep the two in step); its courses
+/// down a repeat.
+const ASHLAR_M: f32 = 6.0;
+const COURSES: usize = 16;
+
+/// Where the joints fall along each course of the walling, in metres from the course's start:
+/// stones of 0.55 to 1.2 m, the last one taking what is left of the repeat.
+fn ashlar_joints() -> Vec<(f32, Vec<f32>)> {
+    (0..COURSES)
+        .map(|k| {
+            let k = k as i32;
+            let mut at = vec![0.0f32];
+            let mut i = 0;
+            while ASHLAR_M - at[at.len() - 1] > 1.75 {
+                at.push(at[at.len() - 1] + 0.55 + 0.65 * h2(k, i, 812));
+                i += 1;
+            }
+            at.push(ASHLAR_M);
+            (h2(k, 1, 811), at)
+        })
+        .collect()
+}
+
+/// The town hall's walling (`T_TOWNHALL_ASHLAR`, the model's part `ashlar`): sooted sandstone
+/// ashlar laid in level courses, a 6 m repeat at about 170 texels to the metre, so that the walls
+/// read stone by stone at the porch and the box office (the baked atlas gives them 20 to 35).
+/// Sixteen courses of 0.375 m, stones of 0.55 to 1.2 m, fine joints; each stone with a drafted
+/// margin round a face tooled in close, nearly upright strokes, its arrises worn round, its own
+/// shade of soot; broad crusts of soot, pale rain-washed streaks, and now and then a newer stone.
+pub(super) fn ashlar() -> TexOut {
+    const N: usize = 1024;
+    let px_m = N as f32 / ASHLAR_M;
+    let joints = ashlar_joints();
+    let mut rough = vec![0u8; N * N];
+    let mut im = tile(N, |x, y, u, v| {
+        let k = ((v * COURSES as f32) as usize).min(COURSES - 1);
+        let fv = v * COURSES as f32 - k as f32;
+        let (off, at) = &joints[k];
+        let along = (u - off).rem_euclid(1.0) * ASHLAR_M;
+        let i = at.iter().rposition(|a| *a <= along).unwrap_or(0).min(at.len() - 2);
+        let (ki, ii) = (k as i32, i as i32);
+        let course_h = ASHLAR_M / COURSES as f32;
+        let dx = (along - at[i]).min(at[i + 1] - along);
+        let dy = (fv * course_h).min((1.0 - fv) * course_h);
+        let d = dx.min(dy);
+        let g = h2(x as i32, y as i32, 815);
+        // the stone's own shade, and the newer one now and then
+        let tone = h2(ki, ii, 813);
+        let newer = h2(ki, ii, 814) > 0.985;
+        let mut c = mix3(hx(0x3d352d), hx(0x29231e), tone);
+        if newer {
+            c = mix3(c, hx(0x6c5e4a), 0.7);
+        }
+        c = mul(c, 0.9 + 0.12 * g + 0.05 * (0.5 - fv));
+        // the face: a drafted margin, smooth, round a face tooled in close strokes, the strokes
+        // a little out of upright, one way on one stone and the other on the next
+        let lean = (h2(ki, ii, 816) - 0.5) * 0.35;
+        let xm = u * ASHLAR_M + v * ASHLAR_M * lean;
+        let stroke = ((xm * px_m / 3.4 + 0.8 * h2(ki, ii, 817)) * std::f32::consts::TAU).sin();
+        let peck = h2((x / 2.0) as i32, (y / 2.0) as i32, 818);
+        let (mut h, mut r) = if d < 0.035 { (0.62, 0.8f32) } else { (0.66 + 0.035 * stroke + 0.03 * (peck - 0.5), 0.88) };
+        if d < 0.035 {
+            c = mul(c, 1.05);
+        }
+        // the arrises worn round, the joint between, dark with soot
+        h *= crate::math::smooth(d, 0.002, 0.016) * 0.7 + 0.3;
+        if d < 0.004 {
+            c = mul(hx(0x201c18), 0.85 + 0.3 * g);
+            h = 0.12;
+            r = 0.93;
+        }
+        // broad crusts of soot, and the rain's pale streaks running down through them
+        let crust = fbm(u, v, 3, 4, 819);
+        c = mix3(c, hx(0x1b1815), 0.55 * crate::math::smooth(crust, 0.52, 0.72));
+        let streak = vnoise(u * 44.0, v * 3.0, 44, 3, 820) * 0.7 + vnoise(u * 13.0, v * 2.0, 13, 2, 821) * 0.3;
+        let washed = crate::math::smooth(streak, 0.6, 0.78) * (1.0 - 0.6 * crate::math::smooth(crust, 0.5, 0.7));
+        c = mix3(c, hx(0x5c5042), 0.4 * washed);
+        rough[y as usize * N + x as usize] = (r * 255.0) as u8;
+        (c, h)
+    });
+    im.rg = rough;
+    out(&im, 3.0, true, 0.88)
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::probe::*;
     use super::*;
+
+    /// The walling is dark sooted stone, as dark as the baked stone round it (no clean buff),
+    /// its joints darker than its faces, and every course's stones fill the repeat.
+    #[test]
+    fn the_walling_is_sooted_ashlar() {
+        for (_, at) in ashlar_joints() {
+            assert!(at.windows(2).all(|w| w[1] - w[0] >= 0.5), "a stone shorter than half a metre: {at:?}");
+            assert_eq!(*at.last().unwrap(), ASHLAR_M);
+        }
+        let o = ashlar();
+        let all = mean(&o, (0.0, 0.0, 1.0, 1.0));
+        let lum = all.iter().sum::<f32>() / 3.0;
+        assert!(lum > 0.1 && lum < 0.26, "the walling's mean is {all:?}");
+        assert!(all[0] >= all[2], "the walling is not warm: {all:?}");
+    }
 
     /// The dial is pale with its hands where the clock stopped (dark along each hand, pale
     /// across from it) and it glows; the three bills are three different sheets; the sign is

@@ -81,6 +81,18 @@ should reach below y = -2.2.
 | 35 to 43.6 | Spire | stone, square on plan with broached corners to an octagon by 37; 6.7 m across at the foot; one gablet (lucarne) on each of the four main faces at 36.2 to 38.6; two raised bands at 39.5 and 41.5 |
 | 43.6 to 44.5 | Finial | a stone ball 0.9 m across on a short neck; a lightning rod 1.2 m above it |
 
+**As built after the second pass (2026-12-03), where it differs from the tables above.** The
+tower's stages stand 3 m lower (belfry 20.1 to 26, band 26.8 to 27.9, dials' middles at 29.6,
+parapet 32.2 to 33.1) so that the spire is longer for the same 44.5 m: an octagon 4.8 m across
+its flats (apothem 2.4), from 32.0 to 43.6, bands at 37.2 and 40.3, a lucarne on each main face
+from 32.5 to 36.7, and the corner pinnacles slimmed to 0.86 m across, their cones ending at 36.4
+so that they no longer hide its foot. The hall, the pavilions, the offices, the porch and its
+stairs stand 1.2 m up (`LIFT`) on a base course with a chamfered weathering, the ground climbing
+from 0.2 m over the lowest ground at the tower's east side to 1.7 m at the west end (`GROUND`):
+the stairs, railings, boards and box office stand on the paving, the tower rises from the street.
+The plain walling is its own part, `ashlar`, mapped by box projection to a tiling stone
+(`T_TOWNHALL_ASHLAR`, 6 m a repeat, about 170 texels to the metre).
+
 ## 4. The element list
 
 Counts are for the whole building. "Kit part" is the mesh name in the exported file: a part
