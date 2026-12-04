@@ -1411,6 +1411,7 @@ textures! {
     "topsoil" T_TOPSOIL: Gen(newbuild::topsoil_tile), S.rough(0.97).tile(3.0, 3.0);
     "tower" T_TOWER: Gen(works::tower_tile), S.tile(8.0, 8.0);
     "townhall" T_TOWNHALL: Gen(townhall::atlas), S.rough(0.6);
+    "townhall_ashlar" T_TOWNHALL_ASHLAR: Gen(townhall::ashlar), S.rough(0.88).tile(6.0, 6.0);
     "verge" T_VERGE: Gen(verge::verge_atlas), S.rough(0.9).flat();
     "water" T_WATER: Gen(water_tile), S.rough(0.08).tile(16.0, 16.0).flat();
     "wetsand" T_WETSAND: Gen(wet_sand_tile), S.tile(8.0, 8.0).flat();
@@ -2524,6 +2525,7 @@ mod tests {
         ("topsoil", 0x3ade658f7f9231c9),
         ("tower", 0xed558d873acd0c0d),
         ("townhall", 0xc523c2e15f0e1f04),
+        ("townhall_ashlar", 0xea81e15547052c35),
         ("verge", 0xfaa7f9c4bbf7eeeb),
         ("water", 0xe6e9faede0034cd1),
         ("wetsand", 0x05ad29633981ee80),

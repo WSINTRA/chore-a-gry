@@ -584,12 +584,12 @@ ktx2/prop_tether_n.astc.ktx2 game/assets-webgpu/prop_tether_n.png=c524b8113d9906
 ktx2/prop_tether_n.bc.ktx2 game/assets-webgpu/prop_tether_n.png=c524b8113d9906f8
 ktx2/prop_tether_r.astc.ktx2 game/assets-webgpu/prop_tether_r.png=adb0605885e1e691 game/assets-webgpu/prop_tether_n.png=c524b8113d9906f8
 ktx2/prop_tether_r.bc.ktx2 game/assets-webgpu/prop_tether_r.png=adb0605885e1e691 game/assets-webgpu/prop_tether_n.png=c524b8113d9906f8
-ktx2/prop_townhall.astc.ktx2 game/assets/prop_townhall.png=07dd3f2c591b84fe
-ktx2/prop_townhall.bc.ktx2 game/assets/prop_townhall.png=07dd3f2c591b84fe
-ktx2/prop_townhall_n.astc.ktx2 game/assets-webgpu/prop_townhall_n.png=a63357d98d83dfe0
-ktx2/prop_townhall_n.bc.ktx2 game/assets-webgpu/prop_townhall_n.png=a63357d98d83dfe0
-ktx2/prop_townhall_r.astc.ktx2 game/assets-webgpu/prop_townhall_r.png=2996e14a744733f9 game/assets-webgpu/prop_townhall_n.png=a63357d98d83dfe0
-ktx2/prop_townhall_r.bc.ktx2 game/assets-webgpu/prop_townhall_r.png=2996e14a744733f9 game/assets-webgpu/prop_townhall_n.png=a63357d98d83dfe0
+ktx2/prop_townhall.astc.ktx2 game/assets/prop_townhall.png=482c55f2c94ace28
+ktx2/prop_townhall.bc.ktx2 game/assets/prop_townhall.png=482c55f2c94ace28
+ktx2/prop_townhall_n.astc.ktx2 game/assets-webgpu/prop_townhall_n.png=06e4b52de13d2c2b
+ktx2/prop_townhall_n.bc.ktx2 game/assets-webgpu/prop_townhall_n.png=06e4b52de13d2c2b
+ktx2/prop_townhall_r.astc.ktx2 game/assets-webgpu/prop_townhall_r.png=2b8eb9b585219b0d game/assets-webgpu/prop_townhall_n.png=06e4b52de13d2c2b
+ktx2/prop_townhall_r.bc.ktx2 game/assets-webgpu/prop_townhall_r.png=2b8eb9b585219b0d game/assets-webgpu/prop_townhall_n.png=06e4b52de13d2c2b
 ktx2/prop_trolley.astc.ktx2 game/assets/prop_trolley.png=c8048dbddde77f6e
 ktx2/prop_trolley.bc.ktx2 game/assets/prop_trolley.png=c8048dbddde77f6e
 ktx2/prop_trolley_n.astc.ktx2 game/assets-webgpu/prop_trolley_n.png=ddabf5c83bbcbf48
@@ -873,9 +873,9 @@ prop_stall_r.png game/assets/prop_stall_r.png=ed95a99bb0bb5704
 prop_tether.hwm.z game/assets/prop_tether.hwm=339fd95b977730df
 prop_tether_n.png game/assets/prop_tether_n.png=4011bcac74125b1c
 prop_tether_r.png game/assets/prop_tether_r.png=99866de723121ac5
-prop_townhall.hwm.z game/assets/prop_townhall.hwm=bfb301d2eeaa06df
-prop_townhall_n.png game/assets/prop_townhall_n.png=8f3f4fa016ffb1f8
-prop_townhall_r.png game/assets/prop_townhall_r.png=78619c29a6c3021c
+prop_townhall.hwm.z game/assets/prop_townhall.hwm=ac0cdfa4b31f920d
+prop_townhall_n.png game/assets/prop_townhall_n.png=df95e0e2f66e6eab
+prop_townhall_r.png game/assets/prop_townhall_r.png=6a70042a010d5be3
 prop_trolley.hwm.z game/assets/prop_trolley.hwm=2b27033d9730c106
 prop_trolley_n.png game/assets/prop_trolley_n.png=28e5b7f5f3dd38f6
 prop_trolley_r.png game/assets/prop_trolley_r.png=891962cde5bdcf23

@@ -2,7 +2,8 @@
  "parts": [
   "body",
   "mid",
-  "fine"
+  "fine",
+  "ashlar"
  ],
  "pivots": {
   "body": [
@@ -16,6 +17,11 @@
    0.0
   ],
   "fine": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "ashlar": [
    0.0,
    0.0,
    0.0
@@ -52,6 +58,8 @@
   "roof_office",
   "roof_pav",
   "stack",
+  "stair_e",
+  "stair_w",
   "tower_door",
   "tower_hi",
   "tower_lo",
