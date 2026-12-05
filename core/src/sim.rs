@@ -18,6 +18,8 @@ mod hazards;
 pub use hazards::*;
 mod camera;
 pub use camera::*;
+/// Round a vehicle to its door and out beside it, and how far into it he went.
+pub(crate) mod doors;
 pub(crate) mod graph;
 pub(crate) mod parking;
 /// MOTO: how the scrambler goes (`CarKind::Moto`).
@@ -285,6 +287,7 @@ impl Sim {
                 moves: Default::default(),
                 look: None,
                 carry: false,
+                through: Default::default(),
             },
             cars: vec![],
             humans: vec![],
@@ -1139,12 +1142,18 @@ mod tests {
 
     #[test]
     fn the_driver_gets_in_from_the_right_and_the_trap_from_either_side() {
-        // a car heading west has its right-hand side to the north (smaller z)
-        let (mut s, _) = with_vehicle(CarKind::Hatch);
-        s.step(&Input { use_pressed: true, ..Default::default() }, 1.0 / 60.0);
-        let b = s.player.board.clone().unwrap();
-        assert_eq!(b.side, 1.0);
-        assert!(b.n >= 3, "he has to go round the car: {:?}", b.path);
+        // a car heading west has its right-hand side to the north (smaller z); without the rule
+        // `doors` he goes round to the driver's door, with it he takes the near one and slides
+        // across (`sim/doors.rs`)
+        for (rule, side) in [(false, 1.0), (true, -1.0)] {
+            crate::compare::set(crate::compare::Rule::Doors, rule);
+            let (mut s, _) = with_vehicle(CarKind::Hatch);
+            s.step(&Input { use_pressed: true, ..Default::default() }, 1.0 / 60.0);
+            let b = s.player.board.clone().unwrap();
+            assert_eq!(b.side, side, "the rule doors {rule}");
+            assert!(rule || b.n >= 3, "he has to go round the car: {:?}", b.path);
+        }
+        crate::compare::set(crate::compare::Rule::Doors, true);
         let (mut s, _) = with_vehicle(CarKind::Trap);
         s.step(&Input { use_pressed: true, ..Default::default() }, 1.0 / 60.0);
         let b = s.player.board.clone().unwrap();

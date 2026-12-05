@@ -579,6 +579,26 @@ fn goto(s: &mut Sim, word: &str, a: &[f32]) {
                 s.stand(x, z, h);
             }
         }
+        // `goto round <k> [clear]`: the `k`th of eight points round the nearest vehicle (0 before
+        // its front, 2 off its right side, 4 behind it, 6 off its left, the odd ones its corners),
+        // `clear` m (0.8) off its footprint (`sim/doors.rs`) but no further than 4.3 m from its
+        // middle, where F reaches it; facing its middle
+        "round" => {
+            let (x, z) = (s.him().x, s.him().z);
+            let near = s.cars().iter().min_by(|a, b| (a.x - x).hypot(a.z - z).total_cmp(&(b.x - x).hypot(b.z - z)));
+            if let Some(c) = near {
+                let fp = crate::sim::doors::footprint(c);
+                const AROUND: [(f32, f32); 8] = [(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (1.0, -1.0), (0.0, -1.0), (-1.0, -1.0), (-1.0, 0.0), (-1.0, 1.0)];
+                let (ur, uf) = AROUND[(g(0, 0.0) as i32).rem_euclid(8) as usize];
+                let cl = g(1, 0.8) * if ur != 0.0 && uf != 0.0 { std::f32::consts::FRAC_1_SQRT_2 } else { 1.0 };
+                let edge = |u: f32, lo: f32, hi: f32| if u > 0.0 { hi + cl } else if u < 0.0 { lo - cl } else { (lo + hi) / 2.0 };
+                let (r, f) = (edge(ur, fp[0], fp[1]), edge(uf, fp[2], fp[3]));
+                let k = (4.3 / r.hypot(f)).min(1.0);
+                let (x, z) = c.local(r * k, f * k);
+                let h = (c.x - x).atan2(c.z - z);
+                s.stand(x, z, h);
+            }
+        }
         "fingerpost" | "plate" | "stop" | "townsign" | "board" => {
             if let Some((x, z, h)) = sign_stand(s.him().x, s.him().z, word) {
                 s.stand(x, z, h);

@@ -67,10 +67,9 @@ shot 05b-cob-on-the-ramp-photo
 photo off
 expect ramp_frames > 20
 expect ramp_sink < 0.05
-# (0.19 now: the cob's off hind, the step before he is up off the ramp onto the floor, is held
-# 19 cm over the ramp by his pose (beasts.rs; footing answers the ramp there) for a frame or two;
-# tighten these to 0.08 once a hind leg reaches down a ramp this steep)
-expect ramp_float < 0.25
+# (a hind hoof down the ramp behind him is reached by his hind end let down to it: the rule
+# `haunch`, beasts/hooves.rs; it stood 19 cm over the ramp without)
+expect ramp_float < 0.08
 wait 8
 shot 06-cob-in
 expect boxed == 1
@@ -89,7 +88,7 @@ wait 4
 expect boxed == 2
 expect ramp < 0.05
 expect ramp_sink < 0.05
-expect ramp_float < 0.25
+expect ramp_float < 0.08
 until story_mode != cut 15
 until story_n >= 7 60
 # --- Garth Road and the constable, the horses in the box
@@ -160,5 +159,5 @@ wait 2.5
 shot 11-camp-down
 expect boxed == 0
 expect ramp_sink < 0.05
-expect ramp_float < 0.25
+expect ramp_float < 0.08
 until story_mode != cut 20

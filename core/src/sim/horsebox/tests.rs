@@ -295,11 +295,15 @@ fn only_the_windows_of_the_model_are_glass() {
     }
 }
 
-/// A cob led up the ramp and down it again as `animals.rs` leads one (its way, its paces), posed
-/// as the game poses it: every hoof planted on the ramp is on its battens' tops, within a few
-/// centimetres (`footing::lay` is what the hooves stand on). Printed: the worst, and where.
-#[test]
-fn a_cob_led_up_the_ramp_has_its_hooves_on_it() {
+/// How near the edge of a step a hoof is not measured, metres.
+const EDGE: f32 = 0.05;
+
+/// A cob (and a smaller mare) led up the ramp into each stall and down it again as `animals.rs`
+/// leads one (its way, its paces, slowing for the last point), from several places in its
+/// stride, posed as the game poses it; every hoof held down (`Hooves::down`) on the ramp or the
+/// box's floor and the furthest it stood off them (`footing::lay` is what the hooves stand on).
+/// Printed: the worst, and where.
+fn led_up_and_down(rule: bool) -> (u32, f32, String, f32, String) {
     use crate::beasts::{animate_horse, build_horse, rig_surf, HorseAnim};
     let mut s = Sim::new(3);
     let id = stood(&mut s, -80.0, -92.0, 0.4);
@@ -309,67 +313,103 @@ fn a_cob_led_up_the_ramp_has_its_hooves_on_it() {
     }
     let c = car(&s, id);
     assert!(ramp_down(c));
+    crate::compare::set(crate::compare::Rule::Haunch, rule);
     let surf = rig_surf(crate::meshgen::horse_models());
-    let mut scene = crate::gfx::Scene::new();
-    let mut g = build_horse(&mut scene, 0, crate::coats::Marks::NONE, &surf, 1.0, 5.0, None);
     let dt = 1.0 / 60.0;
-    let start = c.local(-12.0, -11.0);
-    let up = load_way(c, 0, start);
-    let ((sx, sz, sh), down) = unload_way(c, 0, c.local(-9.0, -16.0));
-    // (up, stood a moment in the stall, turned, and down)
-    let (mut x, mut z, mut h, mut v, mut stride) = (start.0, start.1, c.h, 0.0f32, 0.0f32);
-    let (mut sink, mut float, mut on, mut was): (f32, f32, u32, Option<[V3; 4]>) = (0.0, 0.0, 0, None);
+    let laid = lays(c);
+    let (mut sink, mut float, mut on, mut off) = (0.0f32, 0.0f32, 0u32, 0u32);
     let (mut sink_at, mut float_at) = (String::new(), String::new());
-    for (leg, way) in [(0, up), (1, down)] {
-        if leg == 1 {
-            (x, z, h, v) = (sx, sz, sh, 0.0);
-            was = None;
-        }
-        let mut k = 0;
-        let mut t = 0.0;
-        while k < way.len() && t < 60.0 {
-            let (tx, tz, pace) = way[k];
-            let (dx, dz) = (tx - x, tz - z);
-            let d = dx.hypot(dz);
-            if d < 0.3 {
-                k += 1;
-                continue;
-            }
-            let err = crate::math::wrap_angle(dx.atan2(dz) - h);
-            h += err.clamp(-1.6 * dt, 1.6 * dt);
-            let top = if err.abs() > 0.6 { 0.45 } else { pace };
-            v += (top - v).clamp(-3.0 * dt, 1.5 * dt);
-            x += h.sin() * v * dt;
-            z += h.cos() * v * dt;
-            let len = crate::sim::horse_stride(v);
-            stride += v * dt / len;
-            t += dt;
-            let a = HorseAnim { x, z, level: crate::footing::Level::Ground, heading: h, speed: v, stride, stride_m: len, t, harness: false, turn: 0.0, feed: false };
-            let pts = animate_horse(&mut scene, &mut g, &a, dt);
-            if let Some(w) = was {
-                for i in 0..4 {
-                    let p = pts.hooves[i];
-                    if (w[i] - p).norm() > 0.004 {
+    for (stall, scale) in [(0, 1.0f32), (1, 0.93)] {
+        for phase in 0..8 {
+            let mut scene = crate::gfx::Scene::new();
+            let mut g = build_horse(&mut scene, 0, crate::coats::Marks::NONE, &surf, scale, 5.0, None);
+            let start = c.local(-12.0 + phase as f32 * 0.37, -11.0);
+            let up = load_way(c, stall, start);
+            let ((sx, sz, sh), down) = unload_way(c, stall, c.local(-9.0, -16.0));
+            // (up, stood a moment in the stall, turned, and down)
+            let (mut x, mut z, mut h, mut v, mut stride) = (start.0, start.1, c.h, 0.0f32, phase as f32 * 0.125);
+            // (the hooves and where the horse was the frame before: a hoof is down if it has not
+            // moved while the horse has, as the game's measure has it, `render/traps.rs`)
+            let mut was: Option<([V3; 4], f32, f32)> = None;
+            let mut t = 0.0;
+            for (leg, way) in [(0, up), (1, down)] {
+                if leg == 1 {
+                    (x, z, h, v) = (sx, sz, sh, 0.0);
+                    was = None;
+                }
+                let mut k = 0;
+                let t0 = t;
+                while k < way.len() && t - t0 < 60.0 {
+                    let (tx, tz, pace) = way[k];
+                    let last = k + 1 == way.len();
+                    let (dx, dz) = (tx - x, tz - z);
+                    let d = dx.hypot(dz);
+                    if d < if last { 0.12 } else { 0.45 } {
+                        k += 1;
                         continue;
                     }
-                    let Some(y) = ramp_y(c, p.x, p.z) else { continue };
-                    on += 1;
-                    let (r, f) = c.to_local(p.x, p.z);
-                    if y - p.y > sink {
-                        sink = y - p.y;
-                        sink_at = format!("hoof {i} at ({r:.2}, {f:.2}) {}", if leg == 0 { "going up" } else { "coming down" });
+                    let err = crate::math::wrap_angle(dx.atan2(dz) - h);
+                    h += err.clamp(-1.6 * dt, 1.6 * dt);
+                    let top = if err.abs() > 0.6 { 0.45 } else { pace };
+                    let top = if last { top.min(0.3 + d * 1.2) } else { top };
+                    v += (top - v).clamp(-3.0 * dt, 1.5 * dt);
+                    x += h.sin() * v * dt;
+                    z += h.cos() * v * dt;
+                    let len = crate::sim::horse_stride(v);
+                    stride += v * dt / len;
+                    t += dt;
+                    let a = HorseAnim { x, z, level: crate::footing::Level::Ground, heading: h, speed: v, stride, stride_m: len, t, harness: false, turn: 0.0, feed: false };
+                    let pts = animate_horse(&mut scene, &mut g, &a, dt);
+                    if let Some((w, wx, wz)) = was.filter(|w| (x - w.1).hypot(z - w.2) > 0.002) {
+                        let _ = (wx, wz);
+                        for i in 0..4 {
+                            let p = pts.hooves[i];
+                            if (w[i] - p).norm() > 0.004 || !g.hooves.down[i] {
+                                continue;
+                            }
+                            let Some(y) = laid.iter().rev().find_map(|l| l.y_at(p.x, p.z)) else { continue };
+                            let (r, f) = c.to_local(p.x, p.z);
+                            // (not one on the edge of a step: the ramp's foot, its face 10 cm over
+                            // the road, or its head, its battens 3 cm over the floor)
+                            if [HINGE_X, ramp_back(c)].iter().any(|e| (f - e).abs() < EDGE) {
+                                continue;
+                            }
+                            on += 1;
+                            let feet = crate::footing::at(p.x, p.z, crate::footing::Asker::Feet, crate::footing::Hint::NONE).y;
+                            let at = || format!("hoof {i} at ({r:.2}, {f:.2}) {}, stall {stall}, phase {phase}; laid {y:.3}, footing {feet:.3}, hoof {:.3}", if leg == 0 { "going up" } else { "coming down" }, p.y);
+                            if y - p.y > sink {
+                                sink = y - p.y;
+                                sink_at = at();
+                            }
+                            if (p.y - y).abs() > 0.03 {
+                                off += 1;
+                            }
+                            if p.y - y > float {
+                                float = p.y - y;
+                                float_at = at();
+                            }
+                        }
                     }
-                    if p.y - y > float {
-                        float = p.y - y;
-                        float_at = format!("hoof {i} at ({r:.2}, {f:.2}) {}", if leg == 0 { "going up" } else { "coming down" });
-                    }
+                    was = Some((pts.hooves, x, z));
                 }
+                assert_eq!(k, way.len(), "the cob did not get along its way");
             }
-            was = Some(pts.hooves);
         }
-        assert_eq!(k, way.len(), "the cob did not get along its way");
     }
-    println!("{on} planted hooves on the ramp; deepest into it {:.3} m ({sink_at}), furthest off it {:.3} m ({float_at})", sink, float);
-    assert!(on > 60, "{on} planted hooves on the ramp");
-    assert!(sink < 0.03 && float < 0.05, "a hoof {sink:.3} m into the ramp ({sink_at}) or {float:.3} m off it ({float_at})");
+    crate::compare::set(crate::compare::Rule::Haunch, true);
+    println!("{off} of {on} more than 3 cm off it");
+    (on, sink, sink_at, float, float_at)
+}
+
+/// Every hoof planted on the ramp or the box's floor is within 3 cm of it, going up and coming
+/// down. Printed: the worst, and where, without the rule `haunch` (the hind end let down to a
+/// hoof on the ramp: it stood 19 cm off the top of it) and with it.
+#[test]
+fn a_cob_led_up_the_ramp_has_its_hooves_on_it() {
+    let (on, sink, sink_at, float, float_at) = led_up_and_down(false);
+    println!("without the rule: {on} planted hooves on the ramp or floor; deepest into it {sink:.3} m ({sink_at}), furthest off it {float:.3} m ({float_at})");
+    let (on, sink, sink_at, float, float_at) = led_up_and_down(true);
+    println!("with it: {on} planted hooves on the ramp or floor; deepest into it {sink:.3} m ({sink_at}), furthest off it {float:.3} m ({float_at})");
+    assert!(on > 600, "{on} planted hooves on the ramp");
+    assert!(sink < 0.03 && float < 0.03, "a hoof {sink:.3} m into the ramp ({sink_at}) or {float:.3} m off it ({float_at})");
 }

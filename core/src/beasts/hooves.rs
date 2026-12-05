@@ -130,6 +130,10 @@ struct Hoof {
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Hooves {
     hoof: [Hoof; 4],
+    /// how far the hind end and the fore are let down to a hoof (`Rule::Haunch`), radians
+    haunch: (f32, f32),
+    /// which hooves are down this frame, held to their points (not swung or stepping)
+    pub(crate) down: [bool; 4],
 }
 
 /// The pivots give this far down and up to keep a hoof where it is, metres.
@@ -153,31 +157,36 @@ const CLEAR_RISE: f32 = 0.1;
 /// before it does (metres: the sole comes down over that), and begins to go to it from this.
 const LAND: (f32, f32) = (0.10, 0.22);
 
-/// Each leg's pose and the body's height (above where it stands) for this frame of the stride,
-/// hooves planted. `root`: where the horse stands, how it is turned and its size (the model's
-/// +x is ahead).
-pub(super) fn plant(st: &mut Hooves, s: &Stride, root: (V3, Q, f32)) -> ([LegPose; 4], f32) {
+/// A leg as the stride alone has it: its swing and bend, its pivot's slide, how far through the
+/// swing it is (`None`: down), and the point its sole is held to (down) or would stand on with
+/// the leg straight (in the air), in the horse's own space on the ground drawn there.
+struct Base {
+    th: f32,
+    fl: f32,
+    sx: f32,
+    swing: Option<f32>,
+    sole: V3,
+}
+
+/// Each leg's pose, and where the body is (above where it stands) and how it is turned, for this
+/// frame of the stride, hooves planted. `root`: where the horse stands, how it is turned and its
+/// size (the model's +x is ahead).
+pub(super) fn plant(st: &mut Hooves, s: &Stride, root: (V3, Q, f32)) -> ([LegPose; 4], V3, Q) {
     let (base, root_q, size) = root;
     let to_world = |p: V3| base + root_q * (p * size);
     let to_root = |w: V3| root_q.inverse() * (w - base) / size;
     // the ground that is drawn under a point of the horse's own space, as a height in that space
+    // (no further off his own plane than a leg goes: further with `Rule::Haunch`, a hoof put on
+    // the foot of a horsebox's ramp)
+    let most = if crate::compare::on(crate::compare::Rule::Haunch) { HAUNCH_GROUND } else { 0.2 };
     let ground = |p: V3| {
         let w = to_world(p);
-        (p.y + (footing::at(w.x, w.z, Asker::Feet, Hint::on(s.level)).y - w.y) / size).clamp(-0.2, 0.2)
+        (p.y + (footing::at(w.x, w.z, Asker::Feet, Hint::on(s.level)).y - w.y) / size).clamp(-most, most)
     };
     let duty = s.duty.min(2.0 * (s.reach + s.slide) / s.len.max(0.5));
     let (reach, slide) = (s.reach * s.mv, s.slide * s.mv);
 
-    // each leg as the stride alone has it: its swing and bend, its pivot's slide, how far through
-    // the swing it is (`None`: down), and the point its sole is held to (down) or would stand on
-    // with the leg straight (in the air), in the horse's own space on the ground drawn there
-    struct Base {
-        th: f32,
-        fl: f32,
-        sx: f32,
-        swing: Option<f32>,
-        sole: V3,
-    }
+    // each leg as the stride alone has it (`Base`)
     let mut legs: Vec<Base> = Vec::with_capacity(4);
     for (i, leg) in LEGS.iter().enumerate() {
         let f = (s.ph - s.td[i]).rem_euclid(1.0);
@@ -255,10 +264,64 @@ pub(super) fn plant(st: &mut Hooves, s: &Stride, root: (V3, Q, f32)) -> ([LegPos
     let mean: f32 = LEGS.iter().zip(&legs).map(|(l, b)| (need(l, b, b.sole) - b.sole.y).max(-drop - 0.03)).sum::<f32>() / 4.0;
     let dy = floor + 0.6 * mean - 0.2 * drop + s.lift;
 
+    for (d, (b, h)) in st.down.iter_mut().zip(legs.iter().zip(&st.hoof)) {
+        *d = b.swing.is_none() && h.step.is_none();
+    }
+    let kept = *st;
+    let (out, off) = legs_posed(st, s, &legs, (s.body, v3(0.0, dy, 0.0)), &ground, &to_root, reach, duty);
+    // (`compare::Rule::Haunch`: a hoof down on ground that falls away from his own plane at one
+    // end of him (the top of a ramp), or rises to it, further than its leg reaches or folds, has
+    // that end let down or lifted to it, the body turned about the other end's pivots; eased back
+    // as it is no longer needed)
+    let rule = crate::compare::on(crate::compare::Rule::Haunch);
+    let want = |off: f32| if rule { (off / HAUNCH_SPAN).clamp(-HAUNCH_MOST, HAUNCH_MOST).asin() } else { 0.0 };
+    let ease = |was: f32, want: f32| was + (want - was).clamp(-HAUNCH_RATE * s.dt, HAUNCH_RATE * s.dt) * if want.abs() < was.abs() { HAUNCH_EASE } else { 1.0 };
+    let (haunch, withers) = (ease(kept.haunch.0, want(off[0])), ease(kept.haunch.1, want(off[1])));
+    if haunch.abs() <= 1e-5 && withers.abs() <= 1e-5 {
+        st.haunch = (0.0, 0.0);
+        return (out, v3(0.0, dy, 0.0), s.body);
+    }
+    *st = kept;
+    st.haunch = (haunch, withers);
+    // (the hind end turned down about the fore pivots, then the fore end about the hind ones)
+    let pivot = |a: usize, b: usize| v3(LEGS[a].at.x + (legs[a].sx + legs[b].sx) / 2.0, LEGS[a].at.y, 0.0);
+    let (fore, hind) = (pivot(1, 3), pivot(0, 2));
+    let (r1, r2) = (rot_z(haunch), rot_z(-withers));
+    let turn = r2 * r1;
+    let shift = r2 * (fore - r1 * fore - hind) + hind;
+    let (body, at) = (s.body * turn, v3(0.0, dy, 0.0) + s.body * shift);
+    let (out, _) = legs_posed(st, s, &legs, (body, at), &ground, &to_root, reach, duty);
+    (out, at, body)
+}
+
+/// An end of the horse let down (or lifted) to a hoof (`Rule::Haunch`), turned about the other
+/// end's pivots this far away (metres in the model's space), no further than this share of that
+/// (a sine), no faster than this, radians a second, and let back this share of that as it is no
+/// longer needed (a leg just lifted off the ramp is not snatched up).
+const HAUNCH_SPAN: f32 = 1.2;
+const HAUNCH_MOST: f32 = 0.25;
+const HAUNCH_RATE: f32 = 2.5;
+const HAUNCH_EASE: f32 = 0.3;
+/// How far off his own plane the ground under a hoof is taken to be with `Rule::Haunch` (a hoof
+/// on the foot of a horsebox's ramp); 0.2 without.
+const HAUNCH_GROUND: f32 = 0.32;
+
+/// Each leg's pose with the body turned `body.0` and lifted `body.1` (in the horse's own space):
+/// and, for the hind end and the fore, how far the furthest hoof that is down on ground lower
+/// than the horse stands is held off its point by what its leg reaches, or (under 0) the furthest
+/// one down on ground higher is pushed under it (metres in the model's space).
+#[allow(clippy::too_many_arguments)]
+fn legs_posed(st: &mut Hooves, s: &Stride, legs: &[Base], body: (Q, V3), ground: &dyn Fn(V3) -> f32, to_root: &dyn Fn(V3) -> V3, reach: f32, duty: f32) -> ([LegPose; 4], [f32; 2]) {
+    let need = |leg: &Leg, b: &Base, p: V3| {
+        let rest = leg.sole(0.0, if b.swing.is_some() { 0.0 } else { b.fl });
+        let (dx, dz) = (p.x - (leg.at.x + b.sx), p.z - leg.at.z);
+        p.y + (rest.0 * rest.0 + rest.1 * rest.1 - dx * dx - dz * dz).max(0.0).sqrt() - leg.at.y
+    };
     let mut out = [LegPose::of(&LEGS[0], 0.0, 0.0, (0.0, 0.0), 0.0); 4];
-    // (the body's own space: lifted `dy` and turned about the horse's middle)
-    let in_body = |p: V3| s.body.inverse() * (p - v3(0.0, dy, 0.0));
-    let from_body = |p: V3| s.body * p + v3(0.0, dy, 0.0);
+    let mut off = [0.0f32; 2];
+    // (the body's own space: lifted and turned about the horse's middle)
+    let in_body = |p: V3| body.0.inverse() * (p - body.1);
+    let from_body = |p: V3| body.0 * p + body.1;
     for (i, leg) in LEGS.iter().enumerate() {
         let b = &legs[i];
         let (habit_th, habit_fl) = s.habit[i];
@@ -283,11 +346,15 @@ pub(super) fn plant(st: &mut Hooves, s: &Stride, root: (V3, Q, f32)) -> ([LegPos
                     let sole = from_body(p.sole);
                     ground(sole).max(b.sole.y) - sole.y
                 };
-                if short > 1e-4 {
-                    LegPose::of(leg, th + habit_th, b.fl + habit_fl, (b.sx, give + short.min(0.12)), tip)
-                } else {
-                    p
+                let p = if short > 1e-4 { LegPose::of(leg, th + habit_th, b.fl + habit_fl, (b.sx, give + short.min(0.12)), tip) } else { p };
+                // (a hoof down on ground lower than he stands, held off it; or higher, under it)
+                if b.sole.y.abs() > 0.02 {
+                    let (o, by) = (&mut off[leg.fore as usize], p.sole.y - t.y);
+                    if b.sole.y < 0.0 && by > o.max(0.0) || b.sole.y > 0.0 && *o <= 0.0 && by < *o {
+                        *o = by;
+                    }
                 }
+                p
             }
             Some(sw) => {
                 // in the air: as the stride swings it. Lifting, the folding leg still goes to the
@@ -334,5 +401,5 @@ pub(super) fn plant(st: &mut Hooves, s: &Stride, root: (V3, Q, f32)) -> ([LegPos
             }
         };
     }
-    (out, dy)
+    (out, off)
 }

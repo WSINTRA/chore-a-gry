@@ -1,0 +1,760 @@
+# Round a vehicle to its door, not through it (core/src/sim/doors.rs, harness/tasks/visual/solid-walks-camp-ride.md D, T-D1 and T-D2): on open ground, a hatch, a van, the horsebox, the bus, a horse and trap, a tractor with its trailer hitched, a quad and a bike, each got into from eight points round it (`goto round`) and out of again; his body goes no further into the vehicle on his way to the door than it is at the door (`board_in`), is put clear of it getting out (`board_out`), and goes into nothing else (`board_by`). Shots from above of the walk round to the far door
+hud off
+time 12
+goto open 16
+wait 1.0
+# --- hatch
+goto open 16
+wait 0.5
+spawn hatch
+wait 0.5
+goto round 0
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 1
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 2
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 3
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 4
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 5
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 6
+wait 0.3
+aerial 16 4
+wait 0.3
+tap f
+burst hatch-from-6 4 0.25
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+aerial off
+shot hatch-out
+goto round 7
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+# --- van
+goto open 16
+wait 0.5
+spawn van
+wait 0.5
+goto round 0
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 1
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 2
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 3
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 4
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 5
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 6
+wait 0.3
+aerial 16 4
+wait 0.3
+tap f
+burst van-from-6 4 0.25
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+aerial off
+shot van-out
+goto round 7
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+# --- horsebox
+goto open 16
+wait 0.5
+spawn horsebox
+wait 0.5
+goto round 0
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 1
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 2
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 3
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 4
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 5
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 6
+wait 0.3
+aerial 16 4
+wait 0.3
+tap f
+burst horsebox-from-6 4 0.25
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+aerial off
+shot horsebox-out
+goto round 7
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+# --- bus
+goto open 16
+wait 0.5
+spawn bus
+wait 0.5
+goto round 1
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 2
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 3
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 5
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 6
+wait 0.3
+aerial 16 4
+wait 0.3
+tap f
+burst bus-from-6 4 0.25
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+aerial off
+shot bus-out
+goto round 7
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+# --- trap
+goto open 16
+wait 0.5
+spawn trap
+wait 0.5
+goto round 0
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 1
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 2
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 3
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 4
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 5
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 6
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 7
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+# --- tractor
+goto open 16
+wait 0.5
+farm ride tractor
+wait 0.3
+farm here trailer
+wait 0.3
+farm hitch
+wait 0.5
+tap f
+until in_car == false 4
+wait 1.0
+wait 0.5
+goto round 0
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 1
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 2
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 3
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 4
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 5
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 6
+wait 0.3
+aerial 16 4
+wait 0.3
+tap f
+burst tractor-from-6 4 0.25
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+aerial off
+shot tractor-out
+goto round 7
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+# --- quad
+goto open 16
+wait 0.5
+spawn quad
+wait 0.5
+goto round 0
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 1
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 2
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 3
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 4
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 5
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 6
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 7
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+# --- moto
+goto open 16
+wait 0.5
+spawn moto
+wait 0.5
+goto round 0
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 1
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 2
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 3
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 4
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 5
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 6
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
+goto round 7
+wait 0.3
+tap f
+until in_car == true 6
+expect board_in < 0.02
+expect board_by < 0.02
+tap f
+until in_car == false 4
+wait 0.8
+expect board_out < 0.02
+expect board_by < 0.02
