@@ -1880,8 +1880,17 @@ async function start() {
     beta.freshGame()
   }
   // (a phone or tablet has no pointer to lock: PLAY tapped plays as from the pad, mobile.js)
-  if (!AUTO && !gp.byPad()) { if (mobile.handheld) gp.play(); else document.body.requestPointerLock() }
+  if (!AUTO && !gp.byPad()) { if (mobile.handheld) gp.play(); else lockPointer() }
 }
+// The pointer lock refused (Chrome refuses it for about a second after Esc let it go, so a quick
+// CLICK TO RESUME; or the browser will not give it): the menu is put back up, not left hidden
+// over a game that does not run without the lock
+function lockPointer() {
+  const refused = () => { if (input.started && !input.locked) showPause() }
+  try { const p = document.body.requestPointerLock(); if (p && p.catch) p.catch(refused) } catch (e) { refused() }
+}
+// (a browser whose request returns no promise says so by this event)
+document.addEventListener('pointerlockerror', () => { if (!mobile.handheld && !gp.byPad() && input.started && !input.locked) showPause() })
 // (a real tap on a phone goes full screen by this same gesture, before anything is awaited: mobile.js)
 $('menu').addEventListener('click', (e) => { mobile.playTap(e); start().catch(() => { /* cannot run: beta.js's page says why */ }) })
 // The title screen: a click anywhere on it plays (PLAY is the button the keyboard reaches first),
