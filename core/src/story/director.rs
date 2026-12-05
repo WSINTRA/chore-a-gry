@@ -1298,7 +1298,10 @@ impl Director {
         let Some(run) = self.run.as_ref() else { return String::new() };
         let sc = &story().scenes[run.sc];
         let clean = |s: &str| s.chars().filter(|c| !matches!(c, ';' | '=' | '|') && !c.is_control()).collect::<String>();
-        let obj = sc.stages.get(run.stage).map(|s| self.render_hud(&s.text)).unwrap_or_default();
+        // (the stage a reload begins again at, or the last before it with an objective: a cut
+        // has none)
+        let k = self.st.at.map_or(run.stage, |(k, _)| k).min(run.stage);
+        let obj = sc.stages[..=k.min(sc.stages.len().saturating_sub(1))].iter().rev().map(|s| self.render_hud(&s.text)).find(|t| !t.is_empty()).unwrap_or_default();
         format!(";sx={}|{}", clean(&sc.title), clean(&obj))
     }
 

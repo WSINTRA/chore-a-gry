@@ -1949,6 +1949,9 @@ fn the_save_says_where_he_is_in_the_story() {
     let mut d = Director::default();
     assert_eq!(d.save_note(), "");
     assert!(d.start(&mut sim.cued(), "01-out", true), "{:?}", d.errors);
+    // (in the bus's cut, which has no objective: the stage a reload would begin at)
+    skip_until(&mut d, &mut sim, "bus");
+    assert_eq!(d.save_note(), ";sx=Out|The bus stop, down the road");
     skip_until(&mut d, &mut sim, "walk");
     assert_eq!(d.save_note(), ";sx=Out|Walk home to Whinney Garth");
     d.stop(&mut sim.cued());
