@@ -995,6 +995,14 @@ mod tests {
     /// the worst hoof slides while it is down (metres a stance), how far the worst goes under the
     /// ground, the highest the lowest hoof gets, and how far the body rises and falls.
     fn going(speed: f32, plant: bool, dt: f32) -> (f32, f32, f32, f32) {
+        let g = going_by(speed, plant, dt, false);
+        (g.0, g.1, g.2, g.3)
+    }
+
+    /// `going`, held to a trot whatever the pace if `trot` (a match's lengthened trot: the
+    /// stride `sim::trot_stride`), and the most seconds between the two hooves of a diagonal
+    /// pair coming down (near hind with off fore, near fore with off hind).
+    fn going_by(speed: f32, plant: bool, dt: f32, trot: bool) -> (f32, f32, f32, f32, f32) {
         // (down: within this of the ground, metres)
         const DOWN: f32 = 0.03;
         let surf = rig_surf(crate::meshgen::horse_models());
@@ -1003,8 +1011,11 @@ mod tests {
         crate::compare::set(crate::compare::Rule::Plant, plant);
         // (the sands below the Front: flat, as `app/tests/feel.rs` has them)
         let (x0, z0, heading) = (205.0f32, -230.0f32, 0.0f32);
-        let len = crate::sim::horse_stride(speed);
+        let len = if trot { crate::sim::trot_stride(speed) } else { crate::sim::horse_stride(speed) };
         let (mut stride, mut t, mut d) = (0.0f32, 0.0f32, 0.0f32);
+        // (when each hoof last came down, and the worst gap within a pair)
+        let mut landed = [f32::NAN; 4];
+        let mut pair = 0.0f32;
         let (mut slide, mut sink, mut up) = (0.0f32, 0.0f32, 0.0f32);
         let (mut lo, mut hi) = (f32::MAX, f32::MIN);
         let mut down: [Option<(V3, f32)>; 4] = [None; 4];
@@ -1016,7 +1027,7 @@ mod tests {
             t += step;
             d += speed * step;
             stride += speed * step / len;
-            let a = HorseAnim { x: x0 + heading.sin() * d, z: z0 + heading.cos() * d, level: Level::Ground, heading, speed, stride, stride_m: len, t, harness: true, turn: 0.0, feed: false, kept: 0.0, trot: false, tended: None };
+            let a = HorseAnim { x: x0 + heading.sin() * d, z: z0 + heading.cos() * d, level: Level::Ground, heading, speed, stride, stride_m: len, t, harness: true, turn: 0.0, feed: false, kept: 0.0, trot, tended: None };
             let pts = animate_horse(&mut scene, &mut g, &a, step);
             let body = scene.node(g.rig.parts["body"]).pos.y;
             if t < 3.0 {
@@ -1037,7 +1048,15 @@ mod tests {
                         slide = slide.max(far);
                         down[i] = Some((pts.hooves[i], far));
                     }
-                    (true, None) => down[i] = Some((pts.hooves[i], 0.0)),
+                    (true, None) => {
+                        down[i] = Some((pts.hooves[i], 0.0));
+                        landed[i] = t;
+                        // (its pair came down within half a stride of it, or comes down next)
+                        let other = landed[3 - i];
+                        if other.is_finite() && t - other < 0.5 * len / speed {
+                            pair = pair.max(t - other);
+                        }
+                    }
                     // (a frame in the air or on its way: the next one down begins a stance)
                     (false, Some(_)) => down[i] = None,
                     (false, None) => {}
@@ -1045,7 +1064,22 @@ mod tests {
             }
         }
         crate::compare::set(crate::compare::Rule::Plant, true);
-        (slide, sink, up, hi - lo)
+        (slide, sink, up, hi - lo, pair)
+    }
+
+    /// H11: a match's lengthened trot at its top, 30 km/h (`trotting::gait::TOP`), as the
+    /// movement-quality harness's foot checks have a horse: a hoof down stays where it came down,
+    /// none goes under the ground, the diagonal pairs come down together, and the body rises and
+    /// falls no more than a hand; with frames of even and of uneven length.
+    #[test]
+    fn the_long_trot_at_thirty_keeps_its_feet() {
+        for dt in [1.0 / 60.0, 1.0 / 30.0, 0.0] {
+            let (slide, sink, _, bob, pair) = going_by(crate::trotting::gait::TOP, true, dt, true);
+            assert!(slide < 0.03, "dt {dt}: a hoof slid {:.1} cm while down", slide * 100.0);
+            assert!(sink < 0.01, "dt {dt}: a hoof {:.1} cm under the ground", sink * 100.0);
+            assert!(pair < 0.05, "dt {dt}: a diagonal pair came down {:.0} ms apart", pair * 1000.0);
+            assert!(bob < 0.09, "dt {dt}: the body rises and falls {:.1} cm", bob * 100.0);
+        }
     }
 
     /// AN16: at a steady walk, trot and canter a hoof that is down stays where it came down (it
