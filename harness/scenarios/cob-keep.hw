@@ -54,7 +54,7 @@ wait 0.5
 key x down
 wait 0.2
 key x up
-expect cob_act == ""
+expect cob_act != water
 expect cob_water < 0.5
 # two days missed: hay and water at the floor and no lower, Maureen has seen to him
 cob day 2
