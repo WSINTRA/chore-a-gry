@@ -2,13 +2,17 @@
 //! `tend`; assets/props.py `tack`): the bucket carried by its bail and left by the cob's head,
 //! the mallet and the tether pin, the body brush and the hoof pick. Each is put where his hand
 //! is as he was drawn this frame, turned to what it is used on; what he leaves on the ground
-//! stays there until he is a way off.
+//! stays there until he is a way off. And what of it his cob sees (`tended`: `beasts/tended.rs`).
 use super::*;
 use crate::footing::{self, Asker, Hint};
 use crate::gesture::tend::{self, Pin, BAIL, BRUSH, BUCKET_AT, FEET, PEG, WATER};
 
 /// What he leaves on the ground is taken up once he is this far from it, metres.
 const LEAVE: f32 = 20.0;
+/// His cob turns to him within this of it (`cob.rs`' greeting), metres.
+const BY: f32 = 6.0;
+/// The water in the bucket over its bottom (assets/props.py `tack`).
+const WATER_Y: f32 = 0.20;
 
 struct Built {
     bucket: H,
@@ -173,5 +177,25 @@ impl Tack {
             scene.node(b.pick).set_position(r).set_rotation(aim(hoof - r, v3(0.0, 1.0, 0.0)));
         }
         show(scene, b.pick, pick);
+    }
+
+    /// What his cob sees of him (`beasts/tended.rs`; the rule `tended`): him by it, the hoof
+    /// in his hand, the bucket he left.
+    pub(crate) fn tended(&self, sim: &Sim, cob: (f32, f32)) -> Option<crate::beasts::tended::Tended> {
+        if !crate::compare::on(crate::compare::Rule::Tended) {
+            return None;
+        }
+        let p = sim.posing().him;
+        let by = p.car.is_none() && p.rag.is_none() && !p.dead && (p.x - cob.0).hypot(p.z - cob.1) < BY;
+        let feet = p.perf.gesture == FEET;
+        let t = p.perf.gesture_t;
+        let at = v3(p.x, ground(p.x, p.z, p.y), p.z);
+        Some(crate::beasts::tended::Tended {
+            look: by.then(|| v3(p.x, p.y + 1.6, p.z)),
+            // (not with a forefoot up: he stands on the other three)
+            rest: if feet { 1.0 - smooth(t, 0.0, 0.8) * (1.0 - smooth(t, 4.4, 5.2)) } else { 1.0 },
+            hoof: if feet && by { tend::hoof(t).map(|(h, w)| (tend::world(at, p.heading, h), w)) } else { None },
+            bucket: self.bucket.map(|(w, _, since)| (w + v3(0.0, WATER_Y, 0.0), since)),
+        })
     }
 }

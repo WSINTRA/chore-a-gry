@@ -182,7 +182,7 @@ impl Render {
         let pts = if c.unhitched {
             g.horse_points.clone()
         } else {
-            let anim = HorseAnim { x: hx, z: hz, level, heading: horse_h, speed: c.fwd().abs(), stride: c.stride, stride_m: crate::sim::trap_stride(c.fwd(), c.long_trot), t: time, harness: true, turn: c.yaw_rate, feed: false, kept: if c.trot_tell { TELL_HEAD } else { 0.0 }, trot: c.long_trot };
+            let anim = HorseAnim { x: hx, z: hz, level, heading: horse_h, speed: c.fwd().abs(), stride: c.stride, stride_m: crate::sim::trap_stride(c.fwd(), c.long_trot), t: time, harness: true, turn: c.yaw_rate, feed: false, kept: if c.trot_tell { TELL_HEAD } else { 0.0 }, trot: c.long_trot, tended: None };
             animate_horse(scene, &mut g.horse, &anim, dt)
         };
         g.horse_points = pts.clone();
@@ -261,7 +261,7 @@ impl Render {
             }
             let g = self.horses.get_mut(&h.id).unwrap();
             scene.node(g.rig.root).set_visibility(true);
-            let anim = HorseAnim { x: h.x, z: h.z, level: footing::Level::Ground, heading: h.h, speed: h.speed, stride: h.stride, stride_m: crate::sim::horse_stride(h.speed), t: self.time, harness: false, turn: 0.0, feed: h.feed.is_some() && h.speed < 0.15, kept: if h.spot.home { crate::cob::carriage(sim) } else { 0.0 }, trot: false };
+            let anim = HorseAnim { x: h.x, z: h.z, level: footing::Level::Ground, heading: h.h, speed: h.speed, stride: h.stride, stride_m: crate::sim::horse_stride(h.speed), t: self.time, harness: false, turn: 0.0, feed: h.feed.is_some() && h.speed < 0.15, kept: if h.spot.home { crate::cob::carriage(sim) } else { 0.0 }, trot: false, tended: if h.spot.home { self.tack.tended(sim, (h.x, h.z)) } else { None } };
             let pts = animate_horse(scene, g, &anim, dt);
             // (for the harness: the hooves planted on a horsebox's ramp of a horse being led up or
             // down it, against the ramp)

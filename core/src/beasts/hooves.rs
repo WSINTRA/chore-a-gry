@@ -43,8 +43,8 @@ pub(super) struct Leg {
     pub(super) name: &'static str,
     pub(super) fore: bool,
     pub(super) at: V3,
-    knee: (f32, f32),
-    foot: (f32, f32),
+    pub(super) knee: (f32, f32),
+    pub(super) foot: (f32, f32),
 }
 
 /// Near hind, near fore, off hind, off fore: the order of `HorsePoints::hooves`.

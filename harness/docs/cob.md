@@ -21,6 +21,9 @@ His own cob on the tether by the varder, kept day to day (`core/src/cob.rs`, `co
   s; it stays there until he is 20 m off), the tether pin pulled, a step on and knocked in with
   the mallet (6.4 s), the body brush along the neck, shoulder and back (4.4 s), the near forefoot
   taken up and picked out (5.0 s); off, the stand-in gestures where he stood (2.0, 4.8, 3.0, 4.8 s).
+- **The cob while tended** (the rule `tended`, `core/src/beasts/tended.rs`): within 6 m of him on
+  foot his cob turns its head to him, rests the near hind and swishes its tail now and then; it
+  gives him the near forefoot for the feet, and drinks from the bucket he leaves for 7 s.
 - **What care earns** (`cob/feel.rs`, the rule `keep`): his trap goes as he is kept
   (`sim::TrapFeel`, read by the trap's paces in `sim/cars.rs`). The middle of the scale (a fresh
   game: kept, `fit` and `trust` a half) is the trap as it always was. Where he stands on the scale
