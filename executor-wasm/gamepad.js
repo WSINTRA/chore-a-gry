@@ -409,6 +409,8 @@ const WORDS = [
   [/\bPRESS X AGAIN\b/g, 'PRESS <kbd class="kw" data-pad="↓">X</kbd> AGAIN'],
   [/\bW TROTS\b/g, '<kbd class="kw" data-pad="RT">W</kbd> TROTS'],
   [/\bSPACE\b/g, '<kbd class="kw" data-pad="A">SPACE</kbd>'],
+  // a conversation's next line (story/director.rs `ui`'s hint)
+  [/\bF: NEXT\b/g, '<kbd class="kw" data-pad="X">F</kbd>: NEXT'],
 ]
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))
 

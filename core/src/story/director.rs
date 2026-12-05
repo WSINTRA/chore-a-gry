@@ -1329,7 +1329,7 @@ impl Director {
                 Some(Phase::Cut(_) | Phase::Act(_)) => "SPACE SKIPS",
                 Some(Phase::Talk(t)) if t.choosing.is_some() => "1-4 TO ANSWER",
                 None if self.in_bed() => "SPACE SKIPS",
-                _ => "F: ON",
+                _ => "F: NEXT",
             });
             o.push('"');
         }
