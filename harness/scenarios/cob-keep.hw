@@ -1,0 +1,71 @@
+# Keeping the cob (harness/docs/cob.md; harness/tasks/horsemanship.md H6): a day gone by, each thing at the tether done with F (water, hay, his peg, a brush, his feet) and seen in the snapshot, then two days missed: the floor, Maureen has seen to him
+time 10
+tp -40 -50 0
+wait 3
+cob reset
+cob day 1
+expect cob_fed < 0.6
+expect cob_water < 0.5
+cob near
+wait 1
+hud off
+expect cob_dist < 2.8
+expect cob_offer ~ water
+orbit 120 4.5 1.6 1.1
+shot tether-offer
+tap f
+wait 0.6
+expect cob_act ~ water
+shot doing-water
+until cob_done >= 1 6
+expect cob_water > 0.99
+expect cob_offer ~ hay
+tap f
+wait 0.8
+expect cob_act ~ hay
+shot doing-hay
+until cob_done >= 2 6
+expect cob_fed > 0.99
+expect cob_offer ~ peg
+tap f
+wait 2
+shot doing-peg
+until cob_done >= 3 8
+expect cob_grass > 0.99
+expect cob_offer ~ brush
+tap f
+wait 1.2
+expect cob_act ~ brush
+shot doing-brush
+until cob_done >= 4 6
+expect cob_groomed > 0.99
+expect cob_offer ~ feet
+tap f
+wait 2
+expect cob_act ~ feet
+shot doing-feet
+until cob_done >= 5 8
+expect cob_picked > 0.99
+expect cob_trust > 0.65
+# walking off leaves a thing undone
+cob day 1
+tap f
+wait 0.5
+key x down
+wait 0.2
+key x up
+expect cob_act == ""
+expect cob_water < 0.5
+# two days missed: hay and water at the floor and no lower, Maureen has seen to him
+cob day 2
+expect cob_fed >= 0.3
+expect cob_fed < 0.31
+expect cob_water >= 0.3
+expect cob_water < 0.31
+expect cob_maureen >= 1
+cob day 5
+expect cob_fed >= 0.3
+expect cob_groomed >= 0.3
+expect cob_fit >= 0.2
+shot after-a-week-left
+state end

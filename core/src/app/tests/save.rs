@@ -87,7 +87,7 @@ fn the_save_is_these_bytes_and_comes_back_the_same() {
         run(&mut a, 30);
     }
     assert_eq!(field(&a.snapshot_json(), "job_last"), "done:chippy");
-    assert_eq!(a.sim.extra_save(), "gk=0;bw=0;bl=0;pm=0;bk=0;bg=1;rr=jb:1");
+    assert_eq!(a.sim.extra_save(), "gk=0;bw=0;bl=0;pm=0;bk=0;bg=1;rr=jb:1;cb=0.9997,0.9997,0.9999,0.9999,0.0005,0.9998,0.5000,0.5000,0.0123,0.0123,0.0000,47.9878,0,0,0");
     pinned("worked", &mut a, "v1;cash=60;rep=4;done=1;own=1;up=0;kit=0;disc=Whinney Garth Estate", "- - -");
     // and one lost: his name suffers
     a.command("job start chippy 4");

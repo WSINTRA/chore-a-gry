@@ -15,6 +15,7 @@ pub mod boxing;
 mod busker;
 mod carrying;
 mod clocks;
+mod cob;
 /// Switches to compare a change to how something moves with how it moved before (`rule`).
 mod compare;
 /// The time of day moving on by itself (`App::day`).
@@ -55,6 +56,7 @@ mod site;
 pub mod stealth;
 pub mod story;
 pub mod strays;
+mod trotting;
 /// His varder on The Green: its steps, doors and windows (going to bed, getting up).
 pub mod varder;
 pub mod weather;
