@@ -13,6 +13,7 @@ use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};
 
 pub(crate) mod hooves;
+pub(crate) mod tended;
 
 pub(crate) type RigSurf = Vec<(String, Mesh, V3)>;
 
@@ -143,6 +144,8 @@ pub(crate) struct HorseGfx {
     pub(crate) scale: f32,
     /// the hooves that are down, where they came down (`hooves.rs`)
     pub(crate) hooves: hooves::Hooves,
+    /// how far he is by, eased, and the turn of the head to him (`tended.rs`)
+    tend: tended::Eased,
 }
 
 /// What a horse is doing this frame.
@@ -173,6 +176,10 @@ pub(crate) struct HorseAnim {
     /// held to a trot whatever the pace (a match's lengthened trot, `sim::trot_stride`): the
     /// legs never go into a canter
     pub(crate) trot: bool,
+    /// His own cob while he sees to it (the rule `tended`, `tended.rs`): the head turned to
+    /// him, a leg rested, a forefoot given to his hand, a drink from the bucket; `None` for
+    /// every other horse
+    pub(crate) tended: Option<tended::Tended>,
 }
 
 /// Points on the horse in world space that the reins run through.
@@ -220,7 +227,7 @@ pub(crate) fn build_horse(scene: &mut Scene, coat: u8, marks: crate::coats::Mark
         let h = mesh_node(scene, s.clone(), true);
         scene.link(h, *body);
     }
-    HorseGfx { rig, seed: seed.rem_euclid(26.0), sp: 0.0, gait: 1.0, scale, hooves: Default::default() }
+    HorseGfx { rig, seed: seed.rem_euclid(26.0), sp: 0.0, gait: 1.0, scale, hooves: Default::default(), tend: Default::default() }
 }
 
 /// How much higher the neck is carried at the top of `HorseAnim::kept` (and lower at the
@@ -272,6 +279,9 @@ pub(crate) fn animate_horse(scene: &mut Scene, g: &mut HorseGfx, a: &HorseAnim, 
     let step = if sph < 1.0 { (sph * PI).sin() * graze } else { 0.0 };
     let rest = smooth(cyc, 3.0, 4.5) - smooth(cyc, 10.5, 12.0);
     let still = 1.0 - mv;
+    // (seen to by him: the near hind rested while he is by, `tended.rs`)
+    let by = tended::by(&mut g.tend, a.tended.as_ref(), dt);
+    let rested = by * a.tended.map_or(0.0, |t| t.rest);
 
     // ---- going: touchdown times of the near hind, near fore, off hind, off fore within a stride
     let td = [0.0, mix(0.25, 0.5, 0.22), mix(0.5, 0.5, 0.22), mix(0.75, 1.0, 0.45)];
@@ -284,17 +294,22 @@ pub(crate) fn animate_horse(scene: &mut Scene, g: &mut HorseGfx, a: &HorseAnim, 
             let k = if (i == 1) == (step_i == 0) { step } else { 0.0 } * still;
             (0.32 * k, -0.75 * k)
         }
+        2 if rested > 0.0 => {
+            let k = rest * still * graze * (1.0 - rested);
+            (0.16 * k, -0.42 * k)
+        }
         2 => (0.16 * rest * still * graze, -0.42 * rest * still * graze),
+        0 if rested > 0.0 => (0.16 * rested * still, -0.42 * rested * still),
         _ => (0.0, 0.0),
     });
     // (lifted through the moment of suspension at the canter)
     let air = (((ph - 0.80) / 0.2).clamp(0.0, 1.0) * PI).sin();
     let lift = wc * mv * 0.05 * air;
     let rock = wc * mv * 0.055 * (TAU * (ph - 0.12)).sin();
-    let body_q = rot_z(rock) * rot_x(-0.03 * rest * still * graze);
+    let body_q = if rested > 0.0 { rot_z(rock) * rot_x(-0.03 * rest * still * graze * (1.0 - rested) + 0.03 * rested * still) } else { rot_z(rock) * rot_x(-0.03 * rest * still * graze) };
     let s = g.scale;
     let (base, root_q) = stance(a.x, a.z, a.heading, HORSE_FORE * s, HORSE_HIND * s, a.level);
-    let (pose, at, body_q) = if crate::compare::on(crate::compare::Rule::Plant) {
+    let (mut pose, at, body_q) = if crate::compare::on(crate::compare::Rule::Plant) {
         // hooves planted (`hooves.rs`): a hoof down stays where it came down
         let stride = hooves::Stride { ph, td, duty, mv, flex, knee_up, reach: mix(0.36, 0.30, 0.30), slide: mix(0.12, 0.11, 0.12), len: a.stride_m / s, body: body_q, lift, habit, dt, level: a.level };
         hooves::plant(&mut g.hooves, &stride, (base, root_q, s))
@@ -334,6 +349,11 @@ pub(crate) fn animate_horse(scene: &mut Scene, g: &mut HorseGfx, a: &HorseAnim, 
         // the body rides on the lowest hoof (not all the way: a little give in the pasterns)
         (pose, v3(0.0, -low.min(0.05) * 0.7 + lift, 0.0), body_q)
     };
+    // (the near forefoot up in his hand)
+    if let Some((hoof, w)) = a.tended.and_then(|t| t.hoof) {
+        let i = tended::NEAR_FORE;
+        pose[i] = tended::lift(&hooves::LEGS[i], pose[i], tended::to_body(hoof, (base, root_q, s), at, body_q), w);
+    }
     let breath = 1.0 + 0.01 * (t * 1.7).sin() * still;
     if let Some(h) = g.rig.parts.get("body") {
         scene.node(*h).set_position(at).set_rotation(body_q).set_scale(v3(1.0, breath, breath));
@@ -353,17 +373,27 @@ pub(crate) fn animate_horse(scene: &mut Scene, g: &mut HorseGfx, a: &HorseAnim, 
     let head_go = rot_y(bend * 0.6) * rot_z(-0.1 - nod * 0.7 - if a.harness { 0.16 } else { 0.0 });
     let qn = blend(neck_idle, neck_go, mv);
     let qh = blend(head_idle, head_go, mv);
+    // (turned to him, down in his bucket: `tended.rs`)
+    let (qn, qh) = match &a.tended {
+        Some(tt) => tended::neck(&mut g.tend, tt, by, held, still, t, |w| tended::to_body(w, (base, root_q, s), at, body_q), (qn, qh), dt),
+        None => (qn, qh),
+    };
     g.rig.turn(scene, "neck", qn);
     g.rig.turn(scene, "head", qh);
     // ears: pricked when alert, the odd flick, laid back a little at the canter
     let flick = |p: f32| ((t * 0.9 + p).sin().max(0.0)).powi(12);
     // (and pricked further forward the better he is kept and the more he trusts: `kept`)
-    let back = -0.35 * wc * mv - 0.2 * a.kept.clamp(0.0, 1.0);
+    let back = -0.35 * wc * mv - 0.2 * a.kept.clamp(0.0, 1.0) - if by > 0.0 { 0.15 * by * still } else { 0.0 };
     g.rig.turn(scene, "ear_l", rot_z(-0.25 * up * still + 0.5 * flick(0.0) + back) * rot_x(-0.2 * graze * still));
     g.rig.turn(scene, "ear_r", rot_z(-0.25 * up * still + 0.5 * flick(2.1) + back) * rot_x(0.2 * graze * still));
     // tail: lazy swishes standing; carried and streaming behind when going
     let burst = 0.25 + 0.75 * (t * 0.37).sin().max(0.0).powi(4);
-    let tail_idle = rot_x(0.42 * (t * 2.6).sin() * burst) * rot_z(0.06 * (t * 1.9).sin() * burst);
+    let tail_idle = if by > 0.0 {
+        // (by him: quieter, and a swish now and then)
+        rot_x(0.42 * (t * 2.6).sin() * burst * (1.0 - 0.6 * by) + by * tended::swish(t)) * rot_z(0.06 * (t * 1.9).sin() * burst)
+    } else {
+        rot_x(0.42 * (t * 2.6).sin() * burst) * rot_z(0.06 * (t * 1.9).sin() * burst)
+    };
     let tail_go = rot_x(mix(0.10, 0.16, 0.12) * (2.0 * TAU * ph).sin()) * rot_z(-mix(0.06, 0.3, 0.55) + 0.06 * (TAU * ph).sin());
     g.rig.turn(scene, "tail", blend(tail_idle, tail_go, mv));
 
@@ -934,7 +964,7 @@ mod tests {
                     let d = (speed * t).rem_euclid(120.0);
                     let (d, heading) = if d < 60.0 { (d, 0.7f32) } else { (120.0 - d, 0.7 + PI) };
                     let (x, z) = (x + 0.7f32.sin() * d, z + 0.7f32.cos() * d);
-                    let a = HorseAnim { x, z, level: Level::Ground, heading, speed, stride, stride_m: len, t, harness, turn: 0.3 * (t * 0.5).sin(), feed: false, kept: 0.0, trot: false };
+                    let a = HorseAnim { x, z, level: Level::Ground, heading, speed, stride, stride_m: len, t, harness, turn: 0.3 * (t * 0.5).sin(), feed: false, kept: 0.0, trot: false, tended: None };
                     let pts = animate_horse(&mut scene, &mut g, &a, DT);
                     all_finite(&scene, &what);
                     for leg in ["fl", "fr", "hl", "hr"] {
@@ -965,6 +995,14 @@ mod tests {
     /// the worst hoof slides while it is down (metres a stance), how far the worst goes under the
     /// ground, the highest the lowest hoof gets, and how far the body rises and falls.
     fn going(speed: f32, plant: bool, dt: f32) -> (f32, f32, f32, f32) {
+        let g = going_by(speed, plant, dt, false);
+        (g.0, g.1, g.2, g.3)
+    }
+
+    /// `going`, held to a trot whatever the pace if `trot` (a match's lengthened trot: the
+    /// stride `sim::trot_stride`), and the most seconds between the two hooves of a diagonal
+    /// pair coming down (near hind with off fore, near fore with off hind).
+    fn going_by(speed: f32, plant: bool, dt: f32, trot: bool) -> (f32, f32, f32, f32, f32) {
         // (down: within this of the ground, metres)
         const DOWN: f32 = 0.03;
         let surf = rig_surf(crate::meshgen::horse_models());
@@ -973,8 +1011,11 @@ mod tests {
         crate::compare::set(crate::compare::Rule::Plant, plant);
         // (the sands below the Front: flat, as `app/tests/feel.rs` has them)
         let (x0, z0, heading) = (205.0f32, -230.0f32, 0.0f32);
-        let len = crate::sim::horse_stride(speed);
+        let len = if trot { crate::sim::trot_stride(speed) } else { crate::sim::horse_stride(speed) };
         let (mut stride, mut t, mut d) = (0.0f32, 0.0f32, 0.0f32);
+        // (when each hoof last came down, and the worst gap within a pair)
+        let mut landed = [f32::NAN; 4];
+        let mut pair = 0.0f32;
         let (mut slide, mut sink, mut up) = (0.0f32, 0.0f32, 0.0f32);
         let (mut lo, mut hi) = (f32::MAX, f32::MIN);
         let mut down: [Option<(V3, f32)>; 4] = [None; 4];
@@ -986,7 +1027,7 @@ mod tests {
             t += step;
             d += speed * step;
             stride += speed * step / len;
-            let a = HorseAnim { x: x0 + heading.sin() * d, z: z0 + heading.cos() * d, level: Level::Ground, heading, speed, stride, stride_m: len, t, harness: true, turn: 0.0, feed: false, kept: 0.0, trot: false };
+            let a = HorseAnim { x: x0 + heading.sin() * d, z: z0 + heading.cos() * d, level: Level::Ground, heading, speed, stride, stride_m: len, t, harness: true, turn: 0.0, feed: false, kept: 0.0, trot, tended: None };
             let pts = animate_horse(&mut scene, &mut g, &a, step);
             let body = scene.node(g.rig.parts["body"]).pos.y;
             if t < 3.0 {
@@ -1007,7 +1048,15 @@ mod tests {
                         slide = slide.max(far);
                         down[i] = Some((pts.hooves[i], far));
                     }
-                    (true, None) => down[i] = Some((pts.hooves[i], 0.0)),
+                    (true, None) => {
+                        down[i] = Some((pts.hooves[i], 0.0));
+                        landed[i] = t;
+                        // (its pair came down within half a stride of it, or comes down next)
+                        let other = landed[3 - i];
+                        if other.is_finite() && t - other < 0.5 * len / speed {
+                            pair = pair.max(t - other);
+                        }
+                    }
                     // (a frame in the air or on its way: the next one down begins a stance)
                     (false, Some(_)) => down[i] = None,
                     (false, None) => {}
@@ -1015,7 +1064,22 @@ mod tests {
             }
         }
         crate::compare::set(crate::compare::Rule::Plant, true);
-        (slide, sink, up, hi - lo)
+        (slide, sink, up, hi - lo, pair)
+    }
+
+    /// H11: a match's lengthened trot at its top, 30 km/h (`trotting::gait::TOP`), as the
+    /// movement-quality harness's foot checks have a horse: a hoof down stays where it came down,
+    /// none goes under the ground, the diagonal pairs come down together, and the body rises and
+    /// falls no more than a hand; with frames of even and of uneven length.
+    #[test]
+    fn the_long_trot_at_thirty_keeps_its_feet() {
+        for dt in [1.0 / 60.0, 1.0 / 30.0, 0.0] {
+            let (slide, sink, _, bob, pair) = going_by(crate::trotting::gait::TOP, true, dt, true);
+            assert!(slide < 0.03, "dt {dt}: a hoof slid {:.1} cm while down", slide * 100.0);
+            assert!(sink < 0.01, "dt {dt}: a hoof {:.1} cm under the ground", sink * 100.0);
+            assert!(pair < 0.05, "dt {dt}: a diagonal pair came down {:.0} ms apart", pair * 1000.0);
+            assert!(bob < 0.09, "dt {dt}: the body rises and falls {:.1} cm", bob * 100.0);
+        }
     }
 
     /// AN16: at a steady walk, trot and canter a hoof that is down stays where it came down (it
@@ -1061,7 +1125,7 @@ mod tests {
             z += heading.cos() * speed * DT;
             let len = crate::sim::horse_stride(speed);
             stride += speed * DT / len;
-            let a = HorseAnim { x, z, level: Level::Ground, heading, speed, stride, stride_m: len, t, harness: true, turn, feed: false, kept: 0.0, trot: false };
+            let a = HorseAnim { x, z, level: Level::Ground, heading, speed, stride, stride_m: len, t, harness: true, turn, feed: false, kept: 0.0, trot: false, tended: None };
             let pts = animate_horse(&mut scene, &mut g, &a, DT);
             all_finite(&scene, "planted");
             for leg in ["fl", "fr", "hl", "hr"] {
@@ -1099,7 +1163,7 @@ mod tests {
             let mut g = build_horse(&mut scene, 0, crate::coats::Marks::NONE, &surf, 1.0, 5.0, None);
             let mut low = 0.0;
             for f in 0..(3.0 / DT) as usize {
-                let a = HorseAnim { x, z, level: Level::Ground, heading, speed: 0.0, stride: 0.0, stride_m: crate::sim::horse_stride(0.0), t: f as f32 * DT, harness: true, turn: 0.0, feed: false, kept: 0.0, trot: false };
+                let a = HorseAnim { x, z, level: Level::Ground, heading, speed: 0.0, stride: 0.0, stride_m: crate::sim::horse_stride(0.0), t: f as f32 * DT, harness: true, turn: 0.0, feed: false, kept: 0.0, trot: false, tended: None };
                 let pts = animate_horse(&mut scene, &mut g, &a, DT);
                 low = pts.hooves.iter().map(|h| h.y - feet(h.x, h.z).y).fold(f32::MAX, f32::min);
             }
@@ -1147,7 +1211,7 @@ mod tests {
             let mut out = 0.0;
             // (sixteen seconds into the grazing cycle he stands with his head up)
             for f in 0..60 {
-                let a = HorseAnim { x: 205.0, z: -230.0, level: Level::Ground, heading: 0.0, speed: 0.0, stride: 0.0, stride_m: crate::sim::horse_stride(0.0), t: 16.0 + f as f32 * DT, harness: false, turn: 0.0, feed: false, kept, trot: false };
+                let a = HorseAnim { x: 205.0, z: -230.0, level: Level::Ground, heading: 0.0, speed: 0.0, stride: 0.0, stride_m: crate::sim::horse_stride(0.0), t: 16.0 + f as f32 * DT, harness: false, turn: 0.0, feed: false, kept, trot: false, tended: None };
                 let pts = animate_horse(&mut scene, &mut g, &a, DT);
                 let pad = (pts.terret[0] + pts.terret[1]) * 0.5;
                 let bit = (pts.bit[0] + pts.bit[1]) * 0.5;

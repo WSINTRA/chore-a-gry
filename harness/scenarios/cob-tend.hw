@@ -1,0 +1,79 @@
+# The cob kept with its tools (harness/docs/cob.md; the rules tend and tended): his cob turning to him as he comes up, then water, the peg, the brush and the feet each from its stand, with a still where his hands meet the bucket, the pin, the coat and the hoof
+time 10
+tp -40 -50 0
+wait 3
+cob reset
+cob day 1
+cob near 4.5
+wait 2.5
+hud off
+orbit 150 6 2.0 1.2
+shot cob-turns-to-him
+cob near 2.4
+wait 0.5
+expect cob_offer ~ water
+# water: carried up by the bail, set down by his head; the cob drinking from it
+tap f
+until cob_t >= 0.9 8
+speed 0
+orbit 75 3.0 1.3 0.7
+shot water-setdown
+speed 1
+until cob_done >= 1 6
+expect cob_water > 0.99
+wait 1.5
+speed 0
+orbit 120 3.6 1.5 0.7
+shot water-drinking
+speed 1
+cob do hay
+expect cob_offer ~ peg
+# the peg: the pin pulled, a step on, knocked in
+tap f
+until cob_t >= 1.3 10
+speed 0
+orbit 300 2.6 1.2 0.5
+shot peg-pull
+speed 1
+until cob_t >= 4.95 8
+speed 0
+orbit 290 2.6 1.1 0.4
+shot peg-blow
+speed 1
+until cob_done >= 2 8
+expect cob_grass > 0.99
+expect cob_offer ~ brush
+# the brush: neck, shoulder, back
+tap f
+until cob_t >= 0.85 10
+speed 0
+orbit 70 3.0 1.5 1.2
+shot brush-neck
+speed 1
+until cob_t >= 1.95 4
+speed 0
+shot brush-shoulder
+speed 1
+until cob_t >= 3.05 4
+speed 0
+shot brush-back
+speed 1
+until cob_done >= 3 8
+expect cob_groomed > 0.99
+expect cob_offer ~ feet
+# the feet: down the leg, the hoof given, held and picked out
+tap f
+until cob_t >= 0.9 10
+speed 0
+orbit 300 2.6 1.2 0.6
+shot feet-down-the-leg
+speed 1
+until cob_t >= 2.4 4
+speed 0
+shot feet-picking
+orbit 230 2.4 1.1 0.5
+shot feet-picking-2
+speed 1
+until cob_done >= 4 8
+expect cob_picked > 0.99
+state end

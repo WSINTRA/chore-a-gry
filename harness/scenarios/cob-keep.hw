@@ -17,7 +17,7 @@ tap f
 wait 0.6
 expect cob_act ~ water
 shot doing-water
-until cob_done >= 1 6
+until cob_done >= 1 8
 expect cob_water > 0.99
 expect cob_offer ~ hay
 tap f
@@ -30,21 +30,21 @@ expect cob_offer ~ peg
 tap f
 wait 2
 shot doing-peg
-until cob_done >= 3 8
+until cob_done >= 3 12
 expect cob_grass > 0.99
 expect cob_offer ~ brush
 tap f
 wait 1.2
 expect cob_act ~ brush
 shot doing-brush
-until cob_done >= 4 6
+until cob_done >= 4 10
 expect cob_groomed > 0.99
 expect cob_offer ~ feet
 tap f
 wait 2
 expect cob_act ~ feet
 shot doing-feet
-until cob_done >= 5 8
+until cob_done >= 5 10
 expect cob_picked > 0.99
 expect cob_trust > 0.65
 # walking off leaves a thing undone
