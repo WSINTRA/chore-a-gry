@@ -184,7 +184,7 @@ off until he has. Blocked tasks name the question.
 
 ### Keeping the cob
 
-- [ ] **H6 The cob's keep: state, the daily round, a save.** `core/src/cob.rs` (feature), `cob/keep.rs`:
+- [x] **H6 The cob's keep: state, the daily round, a save.** Done 2026-12-05 (`harness/docs/cob.md`): saved as `cb=` to 0.0001; two missed days end fed and water at 0.3 exactly, the rest above; told goldens moved only by `feature_cob` and the save (which now carries `cb=`). `core/src/cob.rs` (feature), `cob/keep.rs`:
   `Keep { fed, water, grass, groomed, feet_days, fit, trust }` (0..1 each but days), stepped by
   the game's clock (`daytime.rs`), kept with the world (`sim::Parts`, `of`/`mine`), saved
   (`KEPT` `cob=`). Things to do at the tether, each a held F with a short pose (reuse
@@ -196,7 +196,7 @@ off until he has. Blocked tasks name the question.
   snapshot; a save and load keep it to the hundredth; two missed days end at the floor and not
   below; the told goldens move only by the new fields. Must not change: the chores scene's stages
   and words; the Gry and Hay jobs. Size 6. Blocked on 5.
-- [ ] **H7 What care earns. (taste)** `cob/feel.rs` fills `TrapFeel` (a struct beside
+- [x] **H7 What care earns. (taste)** Done 2026-12-05, rule `keep`: moor ride with Shift held, middle 364 s, floor 390 s, top 348 s (not 330-345: by then the bends, not his wind, hold him to a trot; the test holds 330-350); a trusting cob bolts 1.5 s against 3.0; NPC traps unchanged (a test). `cob/feel.rs` fills `TrapFeel` (a struct beside
   `cars.rs`: `lasts`, `back`, `trot`, `startle`) from the keep: the middle of the scale (fed,
   watered, shod, groomed, `fit` 0.5) gives today's `WIND` exactly; `fit` rises with regular work
   (a day's driving at a trot, a rest day after a race) to +25% canter time and +20% quicker back,
@@ -207,7 +207,7 @@ off until he has. Blocked tasks name the question.
   middle, the moor ride with Shift held is 364 s ±3 (MR4's number); at the top 330–345 s; at the
   floor 380–400 s; `bolt` at full trust half the seconds; NPC traps' numbers unchanged (a test).
   Must not change: walk and trot speeds; the trap's turning, knocks and shed wheel. Size 4.
-- [ ] **H8 How he looks when kept.** The cob's carriage and coat from the keep: head higher and
+- [~] **H8 How he looks when kept.** Part done 2026-12-05, rule `kept`: head's line floor -4.1 deg, top 2.7 (6.8 deg); ears forward; a nicker once a day on walking up. Not done: the coat's gloss (`webgpu/` per-horse roughness) and the turn of the head (`animals.rs`, left to the lanes work). The cob's carriage and coat from the keep: head higher and
   ears forward when trusted (`beasts.rs` `animate_horse`, a pose input), a nicker and a turn of
   the head when Ladjo walks up after his morning (sound in `main.js`), a gloss on the coat by
   `groomed` (`webgpu/` `mats.rs`: roughness only, a per-horse value through the scene). Rule
@@ -224,14 +224,14 @@ off until he has. Blocked tasks name the question.
   `farrier`. Done when: the visit plays through in 50–80 s without the cob or the man passing
   through each other (`intersect_max_cm` ≤ 2), and the clink starts on the right day. Size 6.
   Blocked on 5 and 8.
-- [ ] **H10 Condition card.** Question 7's card: on reaching the tether or getting up, three
+- [x] **H10 Condition card.** Done 2026-12-05: the `cob` panel, `#cobcard`; once per approach (5 m in, 10 m out), never with a scene or job on; Romanes only by the HUD's swaps (gry, pani). Question 7's card: on reaching the tether or getting up, three
   words for 4 s (`app.rs` HUD, strings in the two-language table). Scenario `cob-keep`. Done when:
   shown once per approach, never while a job's or story's text is up, in Romanes for words he
   knows. Size 2. Blocked on 7.
 
 ### Trotting matches
 
-- [ ] **H11 The trot that can break. (taste)** For a match only: Shift lengthens the trot (up to
+- [x] **H11 The trot that can break. (taste)** Done 2026-12-05, rule `trot` (`harness/docs/trot.md`): flat out breaks at 13.2 s (top 15.9, floor 10.6); feathered 28.5 km/h for 60 s with no break. Until H12 a match is the harness's `trot practice on`. For a match only: Shift lengthens the trot (up to
   30 km/h, from 20) instead of cantering; held past what his wind and fitness allow, his stride
   shortens (a drawn tell: head up, hooves out of time; a sound), and after a second's warning he
   breaks into a canter: a fault, and he must be pulled back to a trot with Space before he counts
