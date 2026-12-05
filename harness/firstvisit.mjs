@@ -113,6 +113,22 @@ const again = await title('reload')
 check('a reload offers CONTINUE', /CONTINUE/.test(again), again)
 const line = await page.evaluate(() => { const e = document.getElementById('saveline'); return e ? e.innerText.replace(/\s+/g, ' ').trim() : '' })
 check('the title says what the save is', /Continue/.test(line), line)
+// Export and Import (the menu's buttons): the save goes out to a file, is wiped, comes back in
+// from the file the same, and the title still offers CONTINUE
+{
+  const kept = await save()
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#bexport')])
+  const file = path.join(OUT, 'exported-save.txt')
+  await dl.saveAs(file)
+  check('Export writes the save to a file', fs.readFileSync(file, 'utf8').includes(kept), path.basename(file))
+  await page.evaluate(() => localStorage.removeItem('chore-a-gry-save-v1'))
+  page.once('dialog', (d) => d.accept())
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#bimport')])
+  await Promise.all([page.waitForEvent('load'), chooser.setFiles(file)])
+  const back = await title('imported')
+  check('Import brings the same save back', (await save()) === kept, (await save()).slice(0, 80))
+  check('after Import the title offers CONTINUE', /CONTINUE/.test(back), back)
+}
 await page.mouse.click(width / 2, height / 2)
 await page.waitForTimeout(5000)
 const after = await snap()
