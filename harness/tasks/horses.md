@@ -78,3 +78,5 @@
   small lurcher rather than a real terrier and lying on its side reads as a log from a distance;
   on estate roads they often walk the grass verge rather than the flags; nobody else (the
   townspeople, other dogs) reacts to them.
+
+More for the horse (trotting matches, dealing at the fair, keeping the cob): `horsemanship.md`, tasks H6 onwards.

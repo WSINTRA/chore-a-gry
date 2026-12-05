@@ -25,6 +25,7 @@ does not meet in one file; tick a task and write what was done in the file it is
 | [terrain.md](terrain.md) | Terrain and countryside |
 | [blender.md](blender.md) | Blender-built assets |
 | [horses.md](horses.md) | Horses and traps |
+| [horsemanship.md](horsemanship.md) | Horsemanship: trotting matches on the lanes, dealing at the fair, keeping the cob; questions for the author first, then tasks H6–H18 (nothing built yet) |
 | [gameplay.md](gameplay.md) | Gameplay |
 | [map.md](map.md) | The map |
 | [story.md](story.md) | Story |
