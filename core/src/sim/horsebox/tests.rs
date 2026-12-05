@@ -369,9 +369,10 @@ fn led_up_and_down(rule: bool) -> (u32, f32, String, f32, String) {
                             }
                             let Some(y) = laid.iter().rev().find_map(|l| l.y_at(p.x, p.z)) else { continue };
                             let (r, f) = c.to_local(p.x, p.z);
-                            // (not one on the edge of a step: the ramp's foot, its face 10 cm over
-                            // the road, or its head, its battens 3 cm over the floor)
-                            if [HINGE_X, ramp_back(c)].iter().any(|e| (f - e).abs() < EDGE) {
+                            // (not one on the edge of the step at its head, its battens 3 cm over
+                            // the floor; the foot, its face 10 cm over the road, is measured: the
+                            // game's `ramp_sink` is)
+                            if (f - HINGE_X).abs() < EDGE {
                                 continue;
                             }
                             on += 1;

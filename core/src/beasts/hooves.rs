@@ -178,7 +178,8 @@ pub(super) fn plant(st: &mut Hooves, s: &Stride, root: (V3, Q, f32)) -> ([LegPos
     // the ground that is drawn under a point of the horse's own space, as a height in that space
     // (no further off his own plane than a leg goes: further with `Rule::Haunch`, a hoof put on
     // the foot of a horsebox's ramp)
-    let most = if crate::compare::on(crate::compare::Rule::Haunch) { HAUNCH_GROUND } else { 0.2 };
+    let haunch_on = crate::compare::on(crate::compare::Rule::Haunch);
+    let most = if haunch_on { HAUNCH_GROUND } else { 0.2 };
     let ground = |p: V3| {
         let w = to_world(p);
         (p.y + (footing::at(w.x, w.z, Asker::Feet, Hint::on(s.level)).y - w.y) / size).clamp(-most, most)
@@ -214,6 +215,12 @@ pub(super) fn plant(st: &mut Hooves, s: &Stride, root: (V3, Q, f32)) -> ([LegPos
         };
         let mut sole = v3(leg.at.x + b.sx + b.sole.x, 0.0, leg.at.z);
         sole.y = ground(sole);
+        // (with `Rule::Haunch`, the ground again where the sole is at that height: the body
+        // pitched, that is a centimetre or two along, and at the edge of a step, the foot of a
+        // horsebox's ramp, on the other side of it; the higher of the two)
+        if haunch_on {
+            sole.y = sole.y.max(ground(sole));
+        }
         legs.push(Base { sole, ..b });
     }
 
