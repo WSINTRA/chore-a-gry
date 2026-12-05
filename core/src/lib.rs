@@ -39,6 +39,8 @@ mod json;
 /// The match on the pubs' outdoor screens: worked out from the time, under the simulation.
 mod matchday;
 mod moveset;
+// a scene's long walk skipped behind a dip (first-ten.md FT5)
+mod onhome;
 mod plant;
 mod puppets;
 pub mod prejudice;

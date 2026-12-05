@@ -419,6 +419,15 @@ impl Director {
         }
     }
 
+    /// The mark and radius of the stage under way if it is a `go` he walks to with the
+    /// controls (`StoryView::walk_to`).
+    pub(crate) fn walk_to(&self) -> Option<(f32, f32, f32)> {
+        let run = self.run.as_ref().filter(|_| !self.control)?;
+        let st = story().scenes[run.sc].stages.get(run.stage)?;
+        let Verb::Go { mark, r } = &st.verb else { return None };
+        self.mark(mark).map(|m| (m.0, m.1, *r))
+    }
+
     /// PLAY-AS HOOK: the cast member the player is in the scene under way (Ladjo outside one).
     pub(crate) fn me(&self) -> &str {
         self.run.as_ref().map_or("ladjo", |r| r.me.as_str())

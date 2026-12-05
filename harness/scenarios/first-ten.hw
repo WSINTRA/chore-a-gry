@@ -32,3 +32,20 @@ expect story_text == Walk home to Whinney Garth
 hold w 26
 expect firsts ~ run
 expect firsts_new == 0
+# the way home drawn on the map (FT5 a)
+expect map_route > 2
+shot 04-walk-route
+# "on home" (FT5 b): offered 30 s into the walk; stood still, Space held, a fade puts him at the corner
+until on_home > 150 40
+shot 05-on-home-offer
+hold space 2.5
+until story_stage_id == search 15
+expect on_homes == 1
+shot 06-on-home-search
+# a fail in free play (FT7): the big message says where he came to and what went
+story stop
+wait 1
+eggs flog
+until big_text ~ came to 10
+expect big_text ~ flogged
+shot 07-flogged

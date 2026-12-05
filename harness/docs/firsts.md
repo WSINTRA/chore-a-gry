@@ -24,4 +24,12 @@ already), `hints` (the page's switch: `true` on).
 The page adds `toast_text` (the toast's words as shown, `""` when it has faded), `toast_last`
 (the last toast the game told, kept after it fades) and `big_text` (the big message's two lines
 joined by ` · `: `FLOGGED` or `NICKED` and where he comes to and what went; `""` when it has
-gone): FT1's hints and FT7's messages are read in a run by these.
+gone): FT1's hints and FT7's messages are read in a run by these. `map_route`: how many points
+the way to a story's objective drawn on the map has this frame (FT5; 0 when none: the objective
+is within 150 m or not a story's).
+
+"On home" (`core/src/onhome.rs`, first-ten.md FT5; rule `onhome`): on a scene's `go` stage on
+foot whose mark was over 600 m off (as the crow flies) when he set off, after 30 s, stood still with Space held 1.5 s, a dip
+to black puts him at the stage's mark. `on_home` (metres left of the walk it is offered on, 0:
+not offered), `on_home_hold` (how far the hold has got, 0 to 1), `on_homes` (times it has taken
+him). The page's panel is `onhome` (`say`, `hold`).

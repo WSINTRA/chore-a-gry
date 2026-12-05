@@ -34,6 +34,11 @@ pub(crate) trait StoryView {
     fn speaking(&self) -> bool {
         false
     }
+    /// Where a scene's stage wants him to walk to, if it is a `go` on foot he has the
+    /// controls for: its mark and its radius (`onhome.rs`).
+    fn walk_to(&self) -> Option<(f32, f32, f32)> {
+        None
+    }
     /// How a dip to black stands (`story/director/dip.rs`): none under way, or whether the
     /// picture has gone black yet (it has from the frame the dip's work is done).
     fn dip_black(&self) -> Option<bool> {

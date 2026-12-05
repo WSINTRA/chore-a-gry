@@ -1,0 +1,16 @@
+# The first ten minutes with the Hints switch off (?hints=0, first-ten.md FT2): 01's walk home tells nothing
+#@ query hints=0
+story reset
+firsts reset
+story start 01-out
+until story_scene == 01-out 10
+until story_mode == cut 10
+tap space
+until story_stage_id == tostop 10
+story goto
+until story_mode == cut 20
+tap space
+until story_stage_id == walk 20
+expect hints == false
+hold w 26
+expect firsts_new == 0

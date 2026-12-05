@@ -140,10 +140,10 @@ canvas:not(#map):not(#perfg) { position:fixed !important; inset:0; width:100vw !
 #choices li { background:rgba(13,16,32,.82); margin-top:6px; padding:8px 16px; border-radius:8px; font-size:21px; font-weight:700; text-shadow:none; }
 #choices li kbd { background:#fff; color:#111; border-radius:5px; padding:0 8px; margin-right:10px; font-family:inherit; }
 /* "ride on" (core/src/ride_on.rs): under the prompt, the bar under it filling while Space is held */
-#rideon { display:none; position:absolute; left:50%; bottom:calc(22% - 46px); transform:translateX(-50%); font-size:13px; letter-spacing:2px; opacity:.85; text-align:center; white-space:nowrap; text-shadow:0 2px 3px rgba(0,0,0,.8); }
-#rideon .bar { height:3px; margin-top:5px; background:rgba(244,234,210,.22); }
-#rideon .bar i { display:block; height:100%; width:0; background:var(--cream); }
-body.menu-up #rideon { visibility:hidden !important; }
+#rideon, #onhome { display:none; position:absolute; left:50%; bottom:calc(22% - 46px); transform:translateX(-50%); font-size:13px; letter-spacing:2px; opacity:.85; text-align:center; white-space:nowrap; text-shadow:0 2px 3px rgba(0,0,0,.8); }
+#rideon .bar, #onhome .bar { height:3px; margin-top:5px; background:rgba(244,234,210,.22); }
+#rideon .bar i, #onhome .bar i { display:block; height:100%; width:0; background:var(--cream); }
+body.menu-up #rideon, body.menu-up #onhome { visibility:hidden !important; }
 #shint { position:absolute; right:24px; bottom:calc(11vh + 10px); font-size:13px; letter-spacing:2px; opacity:.75; }
 #sobj { position:absolute; left:22px; top:18px; max-width:min(430px,44vw); background:rgba(13,16,32,.72); border-left:4px solid #9fd0ff; border-radius:4px 10px 10px 4px; padding:8px 14px; font-size:19px; font-weight:700; text-shadow:none; display:none; }
 #labels { position:absolute; inset:0; }

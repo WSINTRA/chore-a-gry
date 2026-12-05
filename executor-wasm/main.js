@@ -13,6 +13,7 @@ import * as beta from './beta.js'
 import './controls.js'
 // the graphics preset (low, medium, high) and its button on the menu
 import * as quality from './quality.js'
+import * as route from './route.js'
 // the developer's menu (`?dev=1`): nothing at all without it
 import * as dev from './dev.js'
 // how fast the day goes by (core/src/daytime.rs)
@@ -471,6 +472,8 @@ const el = {
   banner: $('banner'), mark: $('mark'),
 }
 let jobState = { boards: [] }
+// the points of the way to a story's objective drawn on the map this frame (0: none; `map_route`)
+let routeShown = 0
 // (with `?dev=1` the game plays on a dev save of its own: dev.js)
 const SAVE_KEY = dev.saveKey('chore-a-gry-save-v1')
 let noSave = false
@@ -678,6 +681,7 @@ function drawMap(x, z, heading, blips) {
   // work: boards (blue, the wagon gold), and the places the current job wants you
   const rim = (bx, bz) => { let dx = bx - x, dz = bz - z; const d = Math.hypot(dx, dz); if (d > R) { dx *= R / d; dz *= R / d } return [x + dx, z + dz, d > R] }
   const js = jobState
+  routeShown = 0
   if (!js.job) {
     let near = null
     for (const b of js.boards || []) { const d = Math.hypot(b[0] - x, b[1] - z); if (!near || d < near.d) near = { b, d } }
@@ -696,6 +700,19 @@ function drawMap(x, z, heading, blips) {
       g.beginPath(); g.arc(a[0], a[1], a[2], 0, 7); g.fill(); g.stroke()
       if (Math.hypot(a[0] - x, a[1] - z) > R + a[2]) { const [mx, mz] = rim(a[0], a[1]); g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(mx, mz, 7 * k, 0, 7); g.fill(); g.stroke() }
     }
+    // a story's objective more than 150 m off: the way to it on foot along the roads (route.js;
+    // first-ten.md FT5), under the markers
+    const tg0 = js.job.kind === 'story' && (js.job.tg || [])[0]
+    const wayPts = tg0 && Math.hypot(tg0[0] - x, tg0[1] - z) > 150 ? route.way(places.net, x, z, tg0[0], tg0[1]) : null
+    if (wayPts) {
+      g.beginPath(); g.moveTo(wayPts[0][0], wayPts[0][1]); for (const p of wayPts) g.lineTo(p[0], p[1])
+      g.lineCap = 'round'; g.lineJoin = 'round'
+      // (violet: no road on the map is, and the objective's own marker is gold)
+      g.strokeStyle = 'rgba(20,18,16,.8)'; g.lineWidth = 7 * k; g.stroke()
+      g.strokeStyle = '#c070ff'; g.lineWidth = 4 * k; g.stroke()
+      g.lineCap = 'butt'
+    }
+    routeShown = wayPts ? wayPts.length : 0
     const pulse = (9 + Math.sin(t * 0.6) * 2) * k
     for (const p of js.job.tg || []) {
       const [mx, mz] = rim(p[0], p[1])
@@ -743,7 +760,7 @@ window.hwTest = {
   perfLog() { return perf.log.map((h) => ({ ms: Math.round(h.ms * 10) / 10, at: Math.round(h.at), why: h.why })) },
   // its counts while it is up (null when down): for the debug info (beta.js)
   perfStats() { return perf.stats() },
-  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), ...media.state(), ...busker.state(), ...garden.state(), ...clocks.state(), ...gp.state(), ...quality.state(), ...dev.state(), ...mobile.state(), ...feedback.state(), hud_overlap: hudOverlap(), ...shownText() } : null },
+  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), ...media.state(), ...busker.state(), ...garden.state(), ...clocks.state(), ...gp.state(), ...quality.state(), ...dev.state(), ...mobile.state(), ...feedback.state(), hud_overlap: hudOverlap(), map_route: routeShown, ...shownText() } : null },
   // the HUD's layout: `fill` shows every panel at once with long text, `off` lets the game draw it again
   layout(what) {
     lay.fill = ['play', 'talk', 'cut'].includes(what) ? what : false
@@ -892,23 +909,26 @@ const PANELS = {
   garden: (j) => garden.frame(j.vol, j.pan, j.goals, j.since),
   clocks: (j) => clocks.frame(j.vol, j.pan, j.tick, j.hush),
   // "ride on": a journey made before, not driven again (core/src/ride_on.rs)
-  rideon: (j) => drawRideOn(j),
+  rideon: (j) => drawHold('rideon', j),
+  // "on home": a scene's long walk skipped (core/src/onhome.rs; first-ten.md FT5)
+  onhome: (j) => drawHold('onhome', j),
   // the dev menu's list of scenes (`story list`; dev.js)
   dev: (j) => dev.panel(j),
 }
 
-// "Ride on" (core/src/ride_on.rs): the words that offer it, and the bar that fills while the
-// reins are held in.
-const rideOn = { say: '', hold: -1 }
-function drawRideOn(j) {
-  const el = document.getElementById('rideon')
+// "Ride on" (core/src/ride_on.rs) and "on home" (core/src/onhome.rs): the words that offer it,
+// and the bar that fills while Space is held.
+const holds = {}
+function drawHold(id, j) {
+  const el = document.getElementById(id)
   if (!el) return
-  if (rideOn.say !== j.say) {
-    rideOn.say = j.say
+  const st = (holds[id] ||= { say: '', hold: -1 })
+  if (st.say !== j.say) {
+    st.say = j.say
     el.firstElementChild.innerHTML = gp.words(j.say || '')
     el.style.display = j.say ? 'block' : 'none'
   }
-  if (rideOn.hold !== j.hold) { rideOn.hold = j.hold; el.lastElementChild.firstElementChild.style.width = `${Math.round(j.hold * 100)}%` }
+  if (st.hold !== j.hold) { st.hold = j.hold; el.lastElementChild.firstElementChild.style.width = `${Math.round(j.hold * 100)}%` }
 }
 
 // ---------------------------------------------------------------- the fight, Mallone, the constable

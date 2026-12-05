@@ -123,6 +123,9 @@ impl crate::feature::StoryView for Director {
     fn speaking(&self) -> bool {
         Director::holds_the_floor(self)
     }
+    fn walk_to(&self) -> Option<(f32, f32, f32)> {
+        Director::walk_to(self)
+    }
     fn dip(&mut self, hours: f32) -> bool {
         self.dip_for(hours)
     }
