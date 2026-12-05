@@ -99,6 +99,41 @@ for (const size of sizes) {
   const still = await page.evaluate(() => getComputedStyle(document.getElementById('menu')).display !== 'none')
   check(r, 'opening More controls does not start the game', still)
   await page.screenshot({ path: path.join(OUT, `${tag}-more.png`) })
+  // no save yet: no line about one (first-ten.md FT4)
+  check(r, 'a first visit has no line about a save', await page.evaluate(() => { const e = document.getElementById('saveline'); return !e || getComputedStyle(e).display === 'none' }))
+  await ctx.close()
+}
+
+// A returning player (first-ten.md FT4): with a save in the browser the button ends on CONTINUE,
+// and a line under it says what the save is beside "New game"; the first size only.
+{
+  const size = sizes[0], tag = `${size.width}x${size.height}`
+  const r = { size: tag + ' saved', checks: [], loading: [] }
+  report.sizes.push(r)
+  const ctx = await browser.newContext({ viewport: size, deviceScaleFactor: 1 })
+  const SAVE = 'v1;cash=40;rep=4;done=1;own=1;up=0;kit=0;disc=The Green;sd=;sf=cob.gone;sw=;ss=;si=;sc=01-out;sn=4,10.00,20.00,0.000;hr=8.500;sx=Out|Walk home to Whinney Garth'
+  await ctx.addInitScript((s) => { try { localStorage.setItem('chore-a-gry-save-v1', s) } catch (e) { /* none */ } }, SAVE)
+  const page = await ctx.newPage()
+  await page.goto(base)
+  const t0 = Date.now()
+  let text = ''
+  while (Date.now() - t0 < 180000) {
+    text = await page.evaluate(() => document.getElementById('go').textContent)
+    if (/CONTINUE|CLICK TO PLAY|FAILED|NO WEBGPU/.test(text)) break
+    await page.waitForTimeout(100)
+  }
+  check(r, 'ends on CONTINUE', /CONTINUE/.test(text), text)
+  const line = await page.evaluate(() => { const e = document.getElementById('saveline'); return e && getComputedStyle(e).display !== 'none' ? e.innerText.replace(/\s+/g, ' ').trim() : '' })
+  check(r, 'the line says what the save is', /Continue: Out: Walk home to Whinney Garth/.test(line) && /£40, 1 jobs done/.test(line), line)
+  check(r, '"New game" is beside it', /New game/.test(line))
+  await page.waitForTimeout(400)
+  await page.screenshot({ path: path.join(OUT, `${tag}-save.png`) })
+  // "New game" asks first; turned down, nothing is wiped and the game does not start
+  page.once('dialog', (d) => d.dismiss())
+  await page.click('#newgame')
+  await page.waitForTimeout(300)
+  const after = await page.evaluate(() => ({ save: localStorage.getItem('chore-a-gry-save-v1') || '', menu: getComputedStyle(document.getElementById('menu')).display !== 'none' }))
+  check(r, '"New game" turned down keeps the save and the title', after.save.length > 0 && after.menu)
   await ctx.close()
 }
 await browser.close()

@@ -43,6 +43,10 @@ pub(crate) fn all() -> Features {
         Box::new(crate::cob::Cob::default()),
         // trotting matches (`trotting.rs`): its state is kept with the world, its shell side here
         Box::new(crate::trotting::Trot),
+        // a control told the first time it is needed (`firsts.rs`): its state kept with the world
+        Box::new(crate::firsts::Teach),
+        // a scene's long walk skipped by holding Space (`onhome.rs`)
+        Box::new(crate::onhome::OnHome::default()),
         // (the dev menu's switches, `dev.rs`, come after all of these: `App::new` adds them)
     ]
 }

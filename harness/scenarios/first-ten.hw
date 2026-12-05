@@ -1,0 +1,51 @@
+# The first ten minutes (harness/tasks/first-ten.md): 01 from the gate to the walk home, the controls told when first needed (FT1), and once only after a reload
+story reset
+firsts reset
+story start 01-out
+until story_scene == 01-out 10
+until story_mode == cut 10
+# the release: nothing is told over a cut scene
+wait 3
+expect firsts_new == 0
+tap space
+until story_stage_id == tostop 10
+wait 1
+shot 01-tostop
+story goto
+until story_mode == cut 20
+tap space
+until story_stage_id == walk 20
+# the walk home: 1.26 km, so the map is told as it begins and the run after 20 s of walking
+until firsts ~ map 6
+expect toast_last ~ M SHOWS THE MAP
+shot 02-walk-map
+hold w 26
+expect firsts ~ run
+expect toast_last ~ SHIFT RUNS
+expect firsts_new == 2
+shot 03-walk-run
+# a reload: the save has what was told (ft=) and the stage (FT3): nothing is told again
+wait 5
+reload
+until story_stage_id == walk 60
+expect story_text == Walk home to Whinney Garth
+hold w 26
+expect firsts ~ run
+expect firsts_new == 0
+# the way home drawn on the map (FT5 a)
+expect map_route > 2
+shot 04-walk-route
+# "on home" (FT5 b): offered 30 s into the walk; stood still, Space held, a fade puts him at the corner
+until on_home > 150 40
+shot 05-on-home-offer
+hold space 2.5
+until story_stage_id == search 15
+expect on_homes == 1
+shot 06-on-home-search
+# a fail in free play (FT7): the big message says where he came to and what went
+story stop
+wait 1
+eggs flog
+until big_text ~ came to 10
+expect big_text ~ flogged
+shot 07-flogged

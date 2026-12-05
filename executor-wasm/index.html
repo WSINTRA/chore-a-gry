@@ -77,6 +77,7 @@
       <div id="rideon"><span></span><div class="bar"><i></i></div></div>
       <!-- the cob's condition card (core/src/cob.rs) -->
       <div id="cobcard"></div>
+      <div id="onhome"><span></span><div class="bar"><i></i></div></div>
       <div id="toast"></div>
       <div id="big"><h1></h1><p></p></div>
     </div>
@@ -109,6 +110,8 @@
         <h1 class="logo"><span class="mast">Chore-A-Gry</span><span class="strap">Skelby &middot; the late nineties</span></h1>
         <p class="gloss">Angloromani for &ldquo;steal a horse&rdquo;</p>
         <button id="go" type="button">LOADING…</button>
+        <!-- what the save is and "New game", on the title screen when there is one (beta.js saveLine) -->
+        <p id="saveline"></p>
         <p class="free"><b>Free. In your browser.</b> Keyboard and mouse or a controller, on a browser with WebGPU.</p>
         <!-- the controls, the keyboard's (.k-only) and the controller's (.p-only, shown in their place
              while the pad is in use: gamepad.js), drawn from the one table in controls.js -->
@@ -126,7 +129,9 @@
           <div class="keys k-only"></div>
         </details>
         <!-- the graphics preset, for weaker machines (quality.js) -->
-        <div id="gfxset"><button id="quality" type="button" title="Lower it if the game stutters or the fans roar">Graphics: high</button> <span id="qualitynote"></span></div>
+        <div id="gfxset"><button id="quality" type="button" title="Lower it if the game stutters or the fans roar">Graphics: high</button> <span id="qualitynote"></span>
+          <!-- the first-time hints of the controls (core/src/firsts.rs; main.js `hints`) -->
+          <button id="hints" type="button" title="A line the first time a control is needed: the map, the run, the mouse">Hints: on</button></div>
         <div id="book"><h3>WORDS YOU KNOW</h3><ol></ol></div>
         <p class="credits">Story, voices and music by the author &nbsp;·&nbsp; some models from Blend Swap (CC BY), textures from Poly Haven and ambientCG (CC0) &nbsp;·&nbsp; <a href="assets/CREDITS.txt" target="_blank" rel="noopener">Credits</a></p>
         <p class="credits privacy">Privacy: nothing is collected (no cookies, no tracking; your save stays in this browser) and the server keeps no access logs. Feedback keeps only what you send.</p>

@@ -32,6 +32,8 @@ use act::*;
 mod bed;
 // the developer's jumps to a scene or a stage (the page's dev menu)
 mod jump;
+// a reload resumes the scene at the stage it was on (first-ten.md FT3)
+mod resume;
 pub(crate) use days::calendar_flags;
 
 /// How well a word is known: heard in someone's speech, met over the thing itself, known.
@@ -47,8 +49,11 @@ pub struct State {
     pub(crate) words: BTreeMap<String, u8>,
     pub(crate) standing: BTreeMap<String, i32>,
     pub(crate) items: BTreeMap<String, i32>,
-    /// The scene being played (it restarts from its beginning after a reload).
+    /// The scene being played (it restarts from its beginning after a reload, unless `at`).
     pub(crate) scene: Option<String>,
+    /// The last stage of it begun that a reload can begin again cold (`resume.rs`), and where
+    /// he stood when it began (its retry point): a reload resumes the scene there.
+    pub(crate) at: Option<(usize, (f32, f32, f32))>,
 }
 
 impl State {
@@ -129,17 +134,23 @@ impl State {
             Effect::Music(_) | Effect::Toast(_) | Effect::Clock(_) | Effect::Teleport(_) | Effect::Put(..) | Effect::Park(..) | Effect::Board(_) | Effect::Burn(..) | Effect::Play(_) | Effect::Lead(..) => true,
         }
     }
-    /// `sd=..;sf=..;sw=..;ss=..;si=..;sc=..` (joined into the game's save string).
+    /// `sd=..;sf=..;sw=..;ss=..;si=..;sc=..` (joined into the game's save string), and
+    /// `;sn=<stage>,<x>,<z>,<heading>` while a scene is on with a stage to resume at (`at`).
     pub fn save(&self) -> String {
         let j = |v: Vec<String>| v.join("|");
+        let at = match (&self.scene, self.at) {
+            (Some(_), Some((k, (x, z, h)))) => format!(";sn={k},{x:.2},{z:.2},{h:.3}"),
+            _ => String::new(),
+        };
         format!(
-            "sd={};sf={};sw={};ss={};si={};sc={}",
+            "sd={};sf={};sw={};ss={};si={};sc={}{}",
             j(self.done.iter().cloned().collect()),
             j(self.flags.iter().cloned().collect()),
             j(self.words.iter().map(|(k, v)| format!("{}:{}", k, v)).collect()),
             j(self.standing.iter().map(|(k, v)| format!("{}:{}", k, v)).collect()),
             j(self.items.iter().map(|(k, v)| format!("{}:{}", k, v)).collect()),
-            self.scene.clone().unwrap_or_default()
+            self.scene.clone().unwrap_or_default(),
+            at
         )
     }
     pub fn load(s: &str) -> State {
@@ -155,6 +166,13 @@ impl State {
                 "ss" => st.standing = pairs(v).into_iter().collect(),
                 "si" => st.items = pairs(v).into_iter().collect(),
                 "sc" if !v.is_empty() => st.scene = Some(v.to_string()),
+                // (a save from before it has none: its scene starts again from the beginning)
+                "sn" => {
+                    let n: Vec<f32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+                    if let [k, x, z, h] = n[..] {
+                        st.at = (k >= 0.0).then_some((k as usize, (x, z, h)));
+                    }
+                }
                 _ => {}
             }
         }
@@ -390,6 +408,26 @@ impl Director {
         self.run.is_some()
     }
 
+    /// A cut scene plays, or somebody is saying a line or a choice is up (in a conversation,
+    /// narration, or on a ride): `StoryView::speaking`.
+    pub(crate) fn holds_the_floor(&self) -> bool {
+        match self.run.as_ref().map(|r| &r.phase) {
+            Some(Phase::Cut(_)) => true,
+            Some(Phase::Talk(t)) => t.line.is_some() || t.choosing.is_some(),
+            Some(Phase::Ride { talk: Some(t), .. }) => t.line.is_some(),
+            _ => false,
+        }
+    }
+
+    /// The mark and radius of the stage under way if it is a `go` he walks to with the
+    /// controls (`StoryView::walk_to`).
+    pub(crate) fn walk_to(&self) -> Option<(f32, f32, f32)> {
+        let run = self.run.as_ref().filter(|_| !self.control)?;
+        let st = story().scenes[run.sc].stages.get(run.stage)?;
+        let Verb::Go { mark, r } = &st.verb else { return None };
+        self.mark(mark).map(|m| (m.0, m.1, *r))
+    }
+
     /// PLAY-AS HOOK: the cast member the player is in the scene under way (Ladjo outside one).
     pub(crate) fn me(&self) -> &str {
         self.run.as_ref().map_or("ladjo", |r| r.me.as_str())
@@ -575,6 +613,10 @@ impl Director {
         self.st.scene = Some(sc.id.clone());
         sim.cue(Cue::StoryMoved);
         self.run = Some(run);
+        // (a new picture: play's camera looks the way he is to go first, if on foot: FT6)
+        if jump || blind {
+            self.face_ahead(sim, 0);
+        }
         // (the town knows a scene is on from this frame: no free-play toasts as it begins)
         self.hold(sim);
         true
@@ -612,6 +654,7 @@ impl Director {
         self.control = false;
         self.labels.clear();
         self.st.scene = None;
+        self.st.at = None;
         if let Some(s) = self.score.as_mut().filter(|s| !s.hold) {
             s.ended = true;
         }
@@ -1247,6 +1290,21 @@ impl Director {
         )
     }
 
+    /// Where the game is in the story, in words, for the title screen (first-ten.md FT4):
+    /// `;sx=<scene title>|<the stage's objective>` in the save while a scene is on ("Out|Walk
+    /// home to Whinney Garth"; the objective empty if the stage has none). Not read back by
+    /// the game.
+    pub fn save_note(&self) -> String {
+        let Some(run) = self.run.as_ref() else { return String::new() };
+        let sc = &story().scenes[run.sc];
+        let clean = |s: &str| s.chars().filter(|c| !matches!(c, ';' | '=' | '|') && !c.is_control()).collect::<String>();
+        // (the stage a reload begins again at, or the last before it with an objective: a cut
+        // has none)
+        let k = self.st.at.map_or(run.stage, |(k, _)| k).min(run.stage);
+        let obj = sc.stages[..=k.min(sc.stages.len().saturating_sub(1))].iter().rev().map(|s| self.render_hud(&s.text)).find(|t| !t.is_empty()).unwrap_or_default();
+        format!(";sx={}|{}", clean(&sc.title), clean(&obj))
+    }
+
     /// What the page shows (letterbox, fade, titles, subtitles, choices, the objective, words
     /// over things, the wordbook) as JSON, or None when nothing has changed since last time.
     pub fn ui(&mut self, sim: &dyn Known) -> Option<String> {
@@ -1329,7 +1387,7 @@ impl Director {
                 Some(Phase::Cut(_) | Phase::Act(_)) => "SPACE SKIPS",
                 Some(Phase::Talk(t)) if t.choosing.is_some() => "1-4 TO ANSWER",
                 None if self.in_bed() => "SPACE SKIPS",
-                _ => "F: ON",
+                _ => "F: NEXT",
             });
             o.push('"');
         }

@@ -193,6 +193,33 @@ impl Director {
         };
     }
 
+    /// The picture is being handed back (a cut scene over, a scene jumped to or begun under a
+    /// dip): if the scene's next stage from `from` (past any `wait`s and stages passed over)
+    /// is a place he is to reach on foot, play's camera looks along the way to it, so that W
+    /// walks him towards it (first-ten.md FT6, the rule `facegoal`). The camera is framed
+    /// afresh from there (`Cue::CameraBack` looks round for room if it has none). Nothing in a
+    /// vehicle, nor when the next stage is anything else.
+    pub(super) fn face_ahead(&mut self, sim: &mut Cued, from: usize) {
+        if !crate::compare::on(crate::compare::Rule::Facegoal) || sim.him().car.is_some() {
+            return;
+        }
+        let Some(run) = self.run.as_ref() else { return };
+        let sc = &story().scenes[run.sc];
+        let Some(st) = sc.stages.iter().skip(from).find(|s| self.st.holds(&s.cond) && !matches!(s.verb, Verb::Wait { .. })) else { return };
+        let to = match &st.verb {
+            Verb::Go { mark, .. } | Verb::Fetch { mark, .. } | Verb::Deliver { mark, .. } => self.mark(mark).map(|m| (m.0, m.1)),
+            Verb::Talk { cast, .. } => self.actor_pos(&**sim, cast).map(|p| (p.0, p.1)),
+            _ => None,
+        };
+        let Some((x, z)) = to else { return };
+        let (dx, dz) = (x - sim.him().x, z - sim.him().z);
+        if dx.hypot(dz) < 1.0 {
+            return;
+        }
+        sim.cue(Cue::CameraYaw(dx.atan2(dz)));
+        sim.cue(Cue::CameraBack);
+    }
+
     /// Each frame, before the stages: the camera a hand-back had last frame is not the story's.
     pub(super) fn back_begin(&mut self) {
         if self.back.is_some() {

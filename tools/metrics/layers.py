@@ -33,6 +33,8 @@ LAYERS = [
                       # placed 2026-12-03 (M34: the harness's `act` out of gesture.rs, and its
                       # handles on what the townsfolk carry and on his moves out of `sim/`)
                       "puppets", "carrying", "moveset",
+                      # placed 2026-12-05 (first-ten.md FT1, FT5): features
+                      "firsts", "onhome",
                       # placed 2026-12-03 (M34 h1): the match on the pubs' screens, out of
                       # garden.rs; it names nothing of the simulation (the time and the map only)
                       "matchday",

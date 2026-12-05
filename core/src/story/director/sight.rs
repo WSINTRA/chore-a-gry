@@ -491,7 +491,10 @@ impl Director {
         let Some(run) = self.run.as_mut() else { return };
         let n = std::mem::take(&mut run.cut_set);
         sim.cue(Cue::Town(TownCue::Reopen(n)));
-        // (the game's camera comes back on a cut, at its own framing where he is now)
+        // (the game's camera comes back on a cut, at its own framing where he is now, looking
+        // the way he is to go next if that is somewhere on foot: `face_ahead`)
+        let next = self.run.as_ref().map_or(0, |r| r.stage + 1);
+        self.face_ahead(sim, next);
         self.hand_back(sim, false);
     }
 

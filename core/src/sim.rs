@@ -63,7 +63,7 @@ pub(crate) use rngs::Rngs;
 mod parts;
 /// The systems the simulation is handed to run.
 mod systems;
-pub(crate) use systems::{Event, Fighting, Hear, Kept, Keys, Solid, Stood, Systems};
+pub(crate) use systems::{Event, Fighting, Hear, Kept, Keys, Lost, Solid, Stood, Systems};
 /// POPS: what comes or goes near the camera in view (the harness's `pops`).
 pub(crate) mod pops;
 mod shown;
@@ -1634,6 +1634,44 @@ mod tests {
         assert!(!s.player.dead);
         assert_eq!(s.player.cash, 900, "nothing more taken on waking");
         assert!((s.player.x - want.0).abs() < 0.5 && (s.player.z - want.1).abs() < 0.5, "not put back at the stage's start");
+    }
+
+    /// FT7 (first-ten.md): knocked down in free play he comes to where he fell (on its
+    /// pavement), and the message says so and names what went; with nothing to take it says
+    /// so; nicked, he is let go with a caution; in a scene, back where he set off from. With
+    /// the rule `cometo` off he is put a street away, as before.
+    #[test]
+    fn going_down_says_where_he_comes_to_and_what_went() {
+        let big = |s: &Sim| s.shown().iter().rev().find_map(|f| if let Fx::Big(a, b) = f { Some(format!("{a} {b}")) } else { None }).unwrap_or_default();
+        let mut s = Sim::new(12);
+        s.player.cash = 1000;
+        let (x0, z0) = (s.player.x, s.player.z);
+        s.end_run(false);
+        let says = big(&s);
+        assert!(says.starts_with("FLOGGED You came to ") && says.ends_with("\u{b7} \u{2212}\u{a3}100") && !says.contains("General"), "{says}");
+        for _ in 0..(8 * 30) {
+            s.step(&Input::default(), 1.0 / 30.0);
+        }
+        assert!(!s.player.dead && (s.player.x - x0).hypot(s.player.z - z0) < hazards::COME_TO + 2.0, "he came to {:.0} m from where he fell", (s.player.x - x0).hypot(s.player.z - z0));
+        let mut s = Sim::new(12);
+        s.player.cash = 0;
+        s.end_run(true);
+        assert_eq!(big(&s), "NICKED Let go with a caution \u{b7} Nothing taken");
+        let mut s = Sim::new(12);
+        s.player.cash = 50;
+        s.asked.retry = Some((s.player.x + 6.0, s.player.z, 0.0));
+        s.end_run(false);
+        assert_eq!(big(&s), "FLOGGED You came to where you set off from \u{b7} \u{2212}\u{a3}5");
+        crate::compare::set(crate::compare::Rule::Cometo, false);
+        let mut s = Sim::new(12);
+        let (x0, z0) = (s.player.x, s.player.z);
+        s.end_run(false);
+        assert!(big(&s).contains("a street away"), "{}", big(&s));
+        for _ in 0..(8 * 30) {
+            s.step(&Input::default(), 1.0 / 30.0);
+        }
+        crate::compare::set(crate::compare::Rule::Cometo, true);
+        assert!((s.player.x - x0).hypot(s.player.z - z0) > 40.0, "the rule off: he came to where he fell");
     }
 
     /// Shielded (a cut scene, a conversation), nothing hurts him and he is neither arrested

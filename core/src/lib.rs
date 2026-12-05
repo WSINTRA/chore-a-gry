@@ -27,6 +27,8 @@ pub mod face;
 mod farmyard;
 mod feature;
 pub mod fight;
+// the first time a control is needed, it is told (first-ten.md FT1)
+mod firsts;
 pub mod fx;
 pub mod gang;
 /// A pub's beer garden and the match on its outdoor screen.
@@ -38,6 +40,8 @@ mod json;
 /// The match on the pubs' outdoor screens: worked out from the time, under the simulation.
 mod matchday;
 mod moveset;
+// a scene's long walk skipped behind a dip (first-ten.md FT5)
+mod onhome;
 mod plant;
 mod puppets;
 pub mod prejudice;

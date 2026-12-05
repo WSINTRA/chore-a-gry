@@ -1902,3 +1902,133 @@ fn every_staged_walk_has_a_clear_way() {
     let gone: Vec<&String> = known.difference(&found).collect();
     assert!(new.is_empty() && gone.is_empty(), "staged walks against walks.txt:\nnew:\n  {}\nno longer found (take them off):\n  {}", new.iter().map(|s| s.as_str()).collect::<Vec<_>>().join("\n  "), gone.iter().map(|s| s.as_str()).collect::<Vec<_>>().join("\n  "));
 }
+
+/// Skips the scene under way on until the stage `id` has begun.
+fn skip_until(d: &mut Director, sim: &mut Sim, id: &str) {
+    for _ in 0..60 {
+        d.update(&mut sim.cued(), DT);
+        if field(d, "story_stage_id") == id && field(d, "story_mode") != "none" {
+            return;
+        }
+        d.skip(&mut sim.cued());
+    }
+    panic!("never at {id}: {}", d.snapshot());
+}
+
+/// FT3 (first-ten.md): a save made on a stage that can be begun cold resumes the scene there,
+/// with him where it began and the story's state as saved: 02 at the fire (the bale not yet
+/// fetched, the words of the stages before known), 01 on the walk home (at the bus station,
+/// not the prison gate, and the hour the save's). A save from before (no `sn=`), or one made
+/// in a cut scene, begins the scene from its beginning.
+#[test]
+fn a_reload_resumes_the_scene_at_the_stage_it_was_on() {
+    // 02 at the fire
+    let mut sim = Sim::new(20268);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim.cued(), "02-the-green", true), "{:?}", d.errors);
+    skip_until(&mut d, &mut sim, "fire");
+    let at = (sim.him().x, sim.him().z);
+    let saved = d.st.save();
+    assert!(saved.contains(";sc=02-the-green;sn=3,"), "{saved}");
+    let mut sim2 = Sim::new(20268);
+    let mut d2 = Director::new(&saved);
+    assert!(d2.resume(&mut sim2.cued(), "02-the-green"), "{:?}", d2.errors);
+    d2.update(&mut sim2.cued(), DT);
+    assert_eq!(field(&d2, "story_stage_id"), "fire", "{}", d2.snapshot());
+    assert!((sim2.him().x - at.0).hypot(sim2.him().z - at.1) < 1.0, "not put back where the stage began");
+    assert!(d2.st.known("varder") && d2.st.known("gry") && !d2.st.known("yog"), "{:?}", d2.st.words);
+    assert_eq!(d2.st.items.get("hay").copied().unwrap_or(0), 0, "the bale is not fetched yet");
+    assert!(d2.errors.is_empty(), "{:?}", d2.errors);
+    // the same save from before FT3: from the beginning
+    let old: String = saved.split(';').filter(|kv| !kv.starts_with("sn=")).collect::<Vec<_>>().join(";");
+    let mut sim3 = Sim::new(20268);
+    let mut d3 = Director::new(&old);
+    assert!(d3.resume(&mut sim3.cued(), "02-the-green"));
+    d3.update(&mut sim3.cued(), DT);
+    assert_eq!(field(&d3, "story_stage_id"), "door", "{}", d3.snapshot());
+
+    // 01 on the walk home
+    let mut sim = Sim::new(20269);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim.cued(), "01-out", true), "{:?}", d.errors);
+    // (in the release: nothing to resume at)
+    d.update(&mut sim.cued(), DT);
+    assert!(!d.st.save().contains("sn="), "{}", d.st.save());
+    skip_until(&mut d, &mut sim, "walk");
+    let at = (sim.him().x, sim.him().z);
+    let saved = d.st.save();
+    let mut sim2 = Sim::new(20269);
+    let mut d2 = Director::new(&saved);
+    d2.hour = 8.5;
+    assert!(d2.resume(&mut sim2.cued(), "01-out"), "{:?}", d2.errors);
+    assert!(!d2.out.iter().any(|o| matches!(o, Out::Hour(_) | Out::Clock(_))), "the scene's hour over the save's: {:?}", d2.out);
+    d2.update(&mut sim2.cued(), DT);
+    assert_eq!(field(&d2, "story_stage_id"), "walk", "{}", d2.snapshot());
+    assert_eq!(field(&d2, "story_text"), "Walk home to Whinney Garth");
+    let station = d2.mark("busdoor").unwrap();
+    assert!((sim2.him().x - at.0).hypot(sim2.him().z - at.1) < 1.0 && (sim2.him().x - station.0).hypot(sim2.him().z - station.1) < 15.0, "not at the bus station");
+    assert!(d2.errors.is_empty(), "{:?}", d2.errors);
+}
+
+/// FT4 (first-ten.md): the save says where he is in the story in words, for the title screen
+/// (the scene's title and the stage's objective), and nothing out of a scene.
+#[test]
+fn the_save_says_where_he_is_in_the_story() {
+    let mut sim = Sim::new(20270);
+    let mut d = Director::default();
+    assert_eq!(d.save_note(), "");
+    assert!(d.start(&mut sim.cued(), "01-out", true), "{:?}", d.errors);
+    // (in the bus's cut, which has no objective: the stage a reload would begin at)
+    skip_until(&mut d, &mut sim, "bus");
+    assert_eq!(d.save_note(), ";sx=Out|The bus stop, down the road");
+    skip_until(&mut d, &mut sim, "walk");
+    assert_eq!(d.save_note(), ";sx=Out|Walk home to Whinney Garth");
+    d.stop(&mut sim.cued());
+    assert_eq!(d.save_note(), "");
+}
+
+/// How far off the follow camera's look a point is, radians (0: dead ahead).
+fn off_look(sim: &Sim, (x, z): (f32, f32)) -> f32 {
+    crate::math::wrap_angle((x - sim.him().x).atan2(z - sim.him().z) - sim.looks().yaw).abs()
+}
+
+/// FT6 (first-ten.md): when a cut scene hands the picture back and the next place to reach is
+/// on foot, play's camera looks the way to it, whichever way it was turned before: in 01 at the
+/// stop after the release and at the corner after the bus (past the stage that waits). With the
+/// rule `facegoal` off it is left as it was.
+#[test]
+fn control_comes_back_facing_the_next_place_to_go() {
+    for (turn, rule) in [(0, true), (3, true), (6, true), (3, false)] {
+        crate::compare::set(crate::compare::Rule::Facegoal, rule);
+        let mut sim = Sim::new(20267);
+        let mut d = Director::default();
+        assert!(d.start(&mut sim.cued(), "01-out", true), "{:?}", d.errors);
+        d.update(&mut sim.cued(), DT);
+        for (stage, mark) in [("tostop", "stop"), ("arrive", "corner")] {
+            sim.look_along(crate::math::wrap_angle(turn as f32 * PI / 4.0 + 1.0));
+            let before = sim.looks().yaw;
+            assert_eq!(field(&d, "story_mode"), "cut", "{}", d.snapshot());
+            d.skip(&mut sim.cued());
+            d.update(&mut sim.cued(), DT);
+            assert_eq!(field(&d, "story_stage_id"), stage, "{}", d.snapshot());
+            let to = d.mark(mark).map(|m| (m.0, m.1)).unwrap();
+            if rule {
+                assert!(off_look(&sim, to) < 0.6, "turned {turn}: after the cut before {stage} the camera looks {:.0} degrees off {mark}", off_look(&sim, to).to_degrees());
+            } else if stage == "tostop" {
+                // (the release ends where he was turned; only the hand-back's own look for room)
+                assert!(crate::math::wrap_angle(sim.looks().yaw - before).abs() < 1.6, "the rule off: the camera was turned at {stage}");
+            }
+            if stage == "tostop" {
+                d.goto(&mut sim.cued());
+                for _ in 0..90 {
+                    sim.step(&Input::default(), DT);
+                    d.update(&mut sim.cued(), DT);
+                    if field(&d, "story_mode") == "cut" {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    crate::compare::set(crate::compare::Rule::Facegoal, true);
+}

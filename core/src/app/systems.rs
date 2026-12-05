@@ -7,10 +7,10 @@
 //! for the use key a `fn(&mut Sim) -> Option<&'static str>` in a `PROMPTS` list; a new feature
 //! adds its lists to `STEPS` or `PROMPTS` below, at the end, and does not edit `Sim::step`.
 //! Phases run in order and, within one, the systems in the order of these lists.
-use crate::sim::{Handed, Hear, Kept, Keys, Phase, Prompt, Reply, Sim, Solid, Step, Stood, Systems, Use};
+use crate::sim::{Handed, Hear, Kept, Keys, Lost, Phase, Prompt, Reply, Sim, Solid, Step, Stood, Systems, Use};
 
 /// The whole game's systems.
-pub(crate) static ALL: Systems = Systems { steps: STEPS, prompts: PROMPTS, uses: USES, hears: HEARS, cue, weigh: crate::prejudice::weigh, kept: KEPT, stood: STOOD, solid: SOLID, hunt: crate::gang::hunt, fight: &crate::fight::Hands, keys: KEYS, sought: crate::jobs::sought };
+pub(crate) static ALL: Systems = Systems { steps: STEPS, prompts: PROMPTS, uses: USES, hears: HEARS, cue, weigh: crate::prejudice::weigh, kept: KEPT, stood: STOOD, solid: SOLID, hunt: crate::gang::hunt, fight: &crate::fight::Hands, keys: KEYS, sought: crate::jobs::sought, lost: LOST };
 
 /// The systems of the simulation's step (`Sim::step`), each file's own list, in registration
 /// order. The step runs the phases in order (`sim::Phase::ALL`) and, within a phase, the systems
@@ -122,4 +122,9 @@ const KEPT: &[Kept] = &[
     crate::record::KEPT,
     crate::clocks::KEPT,
     crate::cob::KEPT,
+    crate::firsts::KEPT,
 ];
+
+/// What else he loses when he goes down or is nicked, said in the message (`sim::Lost`,
+/// `Sim::end_run`): each in this order. A new one goes at the end.
+const LOST: &[Lost] = &[crate::jobs::lost];
