@@ -575,6 +575,10 @@ impl Director {
         self.st.scene = Some(sc.id.clone());
         sim.cue(Cue::StoryMoved);
         self.run = Some(run);
+        // (a new picture: play's camera looks the way he is to go first, if on foot: FT6)
+        if jump || blind {
+            self.face_ahead(sim, 0);
+        }
         // (the town knows a scene is on from this frame: no free-play toasts as it begins)
         self.hold(sim);
         true

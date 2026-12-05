@@ -1873,3 +1873,49 @@ fn an_effect_changes_the_storys_state_by_one_set_of_rules() {
     assert_eq!(sim.shown().iter().filter(|f| matches!(f, Fx::Toast(t) if t.starts_with(NEW_WORD))).count(), 1, "a word learnt is told him, once");
     assert_eq!(d.labels.len(), 1, "a word met is shown over the thing");
 }
+
+/// How far off the follow camera's look a point is, radians (0: dead ahead).
+fn off_look(sim: &Sim, (x, z): (f32, f32)) -> f32 {
+    crate::math::wrap_angle((x - sim.him().x).atan2(z - sim.him().z) - sim.looks().yaw).abs()
+}
+
+/// FT6 (first-ten.md): when a cut scene hands the picture back and the next place to reach is
+/// on foot, play's camera looks the way to it, whichever way it was turned before: in 01 at the
+/// stop after the release and at the corner after the bus (past the stage that waits). With the
+/// rule `facegoal` off it is left as it was.
+#[test]
+fn control_comes_back_facing_the_next_place_to_go() {
+    for (turn, rule) in [(0, true), (3, true), (6, true), (3, false)] {
+        crate::compare::set(crate::compare::Rule::Facegoal, rule);
+        let mut sim = Sim::new(20267);
+        let mut d = Director::default();
+        assert!(d.start(&mut sim.cued(), "01-out", true), "{:?}", d.errors);
+        d.update(&mut sim.cued(), DT);
+        for (stage, mark) in [("tostop", "stop"), ("arrive", "corner")] {
+            sim.look_along(crate::math::wrap_angle(turn as f32 * PI / 4.0 + 1.0));
+            let before = sim.looks().yaw;
+            assert_eq!(field(&d, "story_mode"), "cut", "{}", d.snapshot());
+            d.skip(&mut sim.cued());
+            d.update(&mut sim.cued(), DT);
+            assert_eq!(field(&d, "story_stage_id"), stage, "{}", d.snapshot());
+            let to = d.mark(mark).map(|m| (m.0, m.1)).unwrap();
+            if rule {
+                assert!(off_look(&sim, to) < 0.6, "turned {turn}: after the cut before {stage} the camera looks {:.0} degrees off {mark}", off_look(&sim, to).to_degrees());
+            } else if stage == "tostop" {
+                // (the release ends where he was turned; only the hand-back's own look for room)
+                assert!(crate::math::wrap_angle(sim.looks().yaw - before).abs() < 1.6, "the rule off: the camera was turned at {stage}");
+            }
+            if stage == "tostop" {
+                d.goto(&mut sim.cued());
+                for _ in 0..90 {
+                    sim.step(&Input::default(), DT);
+                    d.update(&mut sim.cued(), DT);
+                    if field(&d, "story_mode") == "cut" {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    crate::compare::set(crate::compare::Rule::Facegoal, true);
+}
