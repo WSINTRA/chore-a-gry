@@ -198,6 +198,12 @@ Each is one commit. Heavy work goes through `harness/remote.sh` on the Studio. S
 - Fixed when: T1 lists zero; T2 still passes for 07, 09-the-horsebox, 12-home and 12-the-papers.
 - Goldens: the tile goldens for the camp's west neighbour, if it is a golden tile (`map/src/town/places/tests.rs`): its reach now holds colliders. Say so in the commit.
 - Must not change: what is drawn; the trap's way in to `campedge`.
+- [x] Done: `hide` has `reach: 40.0` (the camp reaches 27 m from its point), so tiles
+  (-30,-17), (-29,-18) and (-30,-18) build it too and keep their share; T1 lists no `site hide`
+  line (700 left). The cob on a tether west of the edge: its box is now the west tile's, and
+  `Sim::tether_box` (`core/src/sim/verbs.rs`) looks for it in the tile its middle is in, not
+  the tile that built the horse (it was put back there each frame, where nothing asks). Not a
+  golden tile either side: no golden moved. No `graph.rs` change.
 
 **T6. Camp props that never had a footprint, and the scenario.**
 - Files: `map/src/town/camp.rs` (hearth as a low box of about 0.7 m, chair, water carrier, gas bottle; washing marked walk-through); new `harness/scenarios/camp-solid.hw`; a core test that walks Ladjo at every camp collider from four sides.

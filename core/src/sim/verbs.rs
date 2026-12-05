@@ -114,13 +114,16 @@ impl Sim {
 
     /// A tethered horse's place in the town is solid while the horse stands at it and not
     /// while it is away (`there`): the box the town put round the tether at (`x`, `z`) in
-    /// that tile, if it put one, comes and goes with the horse.
+    /// that tile, if it put one, comes and goes with the horse. The box is the tile's its middle
+    /// is in (`graph::keep_own`), which is the next one for a horse over its tile's edge (the
+    /// camp at Raven Gill's cob west of it: put back in the tile that built the horse, it was
+    /// never asked for there, and he walked into the horse).
     pub(crate) fn tether_box(&mut self, tile: (i32, i32), x: f32, z: f32, there: bool) {
-        let Some(cell) = self.world.cells.get_mut(&tile) else { return };
         // (only a horse the town put there has one: not the second cob bought at the yard)
-        if !cell.horses.iter().any(|s| s.x == x && s.z == z) {
+        if !self.world.cells.get(&tile).is_some_and(|c| c.horses.iter().any(|s| s.x == x && s.z == z)) {
             return;
         }
+        let Some(cell) = self.world.cells.get_mut(&crate::grid::cell_of(x, z)) else { return };
         let its = |c: &Collider| ((c.min_x + c.max_x) * 0.5 - x).abs() < 0.01 && ((c.min_z + c.max_z) * 0.5 - z).abs() < 0.01 && (c.max_x - c.min_x - 1.8).abs() < 0.01;
         let has = cell.colliders.iter().any(its);
         if has && !there {

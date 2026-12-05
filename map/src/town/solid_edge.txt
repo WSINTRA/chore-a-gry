@@ -699,15 +699,4 @@ site docks built by 5,-10: box at 252.9,-977.0
 site docks built by 5,-10: box at 254.0,-978.2
 site docks built by 5,-10: box at 256.9,-977.0
 site docks built by 5,-10: box at 260.4,-977.0
-site hide built by -29,-17: box at -2561.3,-1568.9
-site hide built by -29,-17: box at -2562.4,-1565.1
-site hide built by -29,-17: box at -2564.5,-1573.0
-site hide built by -29,-17: box at -2565.2,-1575.0
-site hide built by -29,-17: box at -2566.3,-1568.5
-site hide built by -29,-17: box at -2581.8,-1562.3
-site hide built by -29,-17: turned box at -2561.7,-1584.4
-site hide built by -29,-17: turned box at -2570.1,-1581.5
-site hide built by -29,-17: turned box at -2571.6,-1568.7
-site hide built by -29,-17: turned box at -2575.7,-1578.1
-site hide built by -29,-17: turned box at -2576.8,-1566.7
 site postoffice built by -4,-5: turned box at 12.7,-37.6
