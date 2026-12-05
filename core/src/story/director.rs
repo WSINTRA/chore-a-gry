@@ -32,6 +32,8 @@ use act::*;
 mod bed;
 // the developer's jumps to a scene or a stage (the page's dev menu)
 mod jump;
+// a reload resumes the scene at the stage it was on (first-ten.md FT3)
+mod resume;
 pub(crate) use days::calendar_flags;
 
 /// How well a word is known: heard in someone's speech, met over the thing itself, known.
@@ -47,8 +49,11 @@ pub struct State {
     pub(crate) words: BTreeMap<String, u8>,
     pub(crate) standing: BTreeMap<String, i32>,
     pub(crate) items: BTreeMap<String, i32>,
-    /// The scene being played (it restarts from its beginning after a reload).
+    /// The scene being played (it restarts from its beginning after a reload, unless `at`).
     pub(crate) scene: Option<String>,
+    /// The last stage of it begun that a reload can begin again cold (`resume.rs`), and where
+    /// he stood when it began (its retry point): a reload resumes the scene there.
+    pub(crate) at: Option<(usize, (f32, f32, f32))>,
 }
 
 impl State {
@@ -129,17 +134,23 @@ impl State {
             Effect::Music(_) | Effect::Toast(_) | Effect::Clock(_) | Effect::Teleport(_) | Effect::Put(..) | Effect::Park(..) | Effect::Board(_) | Effect::Burn(..) | Effect::Play(_) | Effect::Lead(..) => true,
         }
     }
-    /// `sd=..;sf=..;sw=..;ss=..;si=..;sc=..` (joined into the game's save string).
+    /// `sd=..;sf=..;sw=..;ss=..;si=..;sc=..` (joined into the game's save string), and
+    /// `;sn=<stage>,<x>,<z>,<heading>` while a scene is on with a stage to resume at (`at`).
     pub fn save(&self) -> String {
         let j = |v: Vec<String>| v.join("|");
+        let at = match (&self.scene, self.at) {
+            (Some(_), Some((k, (x, z, h)))) => format!(";sn={k},{x:.2},{z:.2},{h:.3}"),
+            _ => String::new(),
+        };
         format!(
-            "sd={};sf={};sw={};ss={};si={};sc={}",
+            "sd={};sf={};sw={};ss={};si={};sc={}{}",
             j(self.done.iter().cloned().collect()),
             j(self.flags.iter().cloned().collect()),
             j(self.words.iter().map(|(k, v)| format!("{}:{}", k, v)).collect()),
             j(self.standing.iter().map(|(k, v)| format!("{}:{}", k, v)).collect()),
             j(self.items.iter().map(|(k, v)| format!("{}:{}", k, v)).collect()),
-            self.scene.clone().unwrap_or_default()
+            self.scene.clone().unwrap_or_default(),
+            at
         )
     }
     pub fn load(s: &str) -> State {
@@ -155,6 +166,13 @@ impl State {
                 "ss" => st.standing = pairs(v).into_iter().collect(),
                 "si" => st.items = pairs(v).into_iter().collect(),
                 "sc" if !v.is_empty() => st.scene = Some(v.to_string()),
+                // (a save from before it has none: its scene starts again from the beginning)
+                "sn" => {
+                    let n: Vec<f32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+                    if let [k, x, z, h] = n[..] {
+                        st.at = (k >= 0.0).then_some((k as usize, (x, z, h)));
+                    }
+                }
                 _ => {}
             }
         }
@@ -616,6 +634,7 @@ impl Director {
         self.control = false;
         self.labels.clear();
         self.st.scene = None;
+        self.st.at = None;
         if let Some(s) = self.score.as_mut().filter(|s| !s.hold) {
             s.ended = true;
         }

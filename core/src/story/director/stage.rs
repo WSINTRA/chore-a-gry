@@ -187,6 +187,7 @@ impl Director {
             return true;
         }
         let st = &sc.stages[run.stage];
+        let run_stage = run.stage;
         let phase = std::mem::replace(&mut run.phase, Phase::Enter);
         let (phase, done) = match phase {
             Phase::Enter => {
@@ -198,6 +199,8 @@ impl Director {
                 }
                 // (where he goes back to if he goes down on this stage)
                 self.run.as_mut().unwrap().retry = Some((sim.him().x, sim.him().z, sim.him().heading));
+                // (and where a reload begins the scene again, if it can be from here: FT3)
+                self.note_stage(sim, run_stage);
                 for e in st.start.clone() {
                     self.apply(sim, &e);
                 }

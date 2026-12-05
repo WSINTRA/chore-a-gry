@@ -448,11 +448,12 @@ impl App {
         sim.load_progress(&saved);
         sim.extra_load(&saved);
         // STORY HOOK: the story's own part of the save; a fresh game opens on the first scene
-        // when the page allows it (not under the harness), a reload starts the scene it was in again
+        // when the page allows it (not under the harness), a reload begins the scene it was in
+        // again at the stage it was on (`director/resume.rs`; from its beginning if it cannot)
         let mut story = crate::story::Director::new(&saved);
         story.autostart = saved.is_empty() && js::dbg(6) > 0.5;
         if let Some(id) = story.st.scene.clone() {
-            story.start(&mut sim.cued(), &id, true);
+            story.resume(&mut sim.cued(), &id);
         }
         if js::dbg(0) > 0.5 {
             sim.rig().him.x = js::dbg(1);

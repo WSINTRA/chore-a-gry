@@ -1874,6 +1874,73 @@ fn an_effect_changes_the_storys_state_by_one_set_of_rules() {
     assert_eq!(d.labels.len(), 1, "a word met is shown over the thing");
 }
 
+/// Skips the scene under way on until the stage `id` has begun.
+fn skip_until(d: &mut Director, sim: &mut Sim, id: &str) {
+    for _ in 0..60 {
+        d.update(&mut sim.cued(), DT);
+        if field(d, "story_stage_id") == id && field(d, "story_mode") != "none" {
+            return;
+        }
+        d.skip(&mut sim.cued());
+    }
+    panic!("never at {id}: {}", d.snapshot());
+}
+
+/// FT3 (first-ten.md): a save made on a stage that can be begun cold resumes the scene there,
+/// with him where it began and the story's state as saved: 02 at the fire (the bale not yet
+/// fetched, the words of the stages before known), 01 on the walk home (at the bus station,
+/// not the prison gate, and the hour the save's). A save from before (no `sn=`), or one made
+/// in a cut scene, begins the scene from its beginning.
+#[test]
+fn a_reload_resumes_the_scene_at_the_stage_it_was_on() {
+    // 02 at the fire
+    let mut sim = Sim::new(20268);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim.cued(), "02-the-green", true), "{:?}", d.errors);
+    skip_until(&mut d, &mut sim, "fire");
+    let at = (sim.him().x, sim.him().z);
+    let saved = d.st.save();
+    assert!(saved.contains(";sc=02-the-green;sn=3,"), "{saved}");
+    let mut sim2 = Sim::new(20268);
+    let mut d2 = Director::new(&saved);
+    assert!(d2.resume(&mut sim2.cued(), "02-the-green"), "{:?}", d2.errors);
+    d2.update(&mut sim2.cued(), DT);
+    assert_eq!(field(&d2, "story_stage_id"), "fire", "{}", d2.snapshot());
+    assert!((sim2.him().x - at.0).hypot(sim2.him().z - at.1) < 1.0, "not put back where the stage began");
+    assert!(d2.st.known("varder") && d2.st.known("gry") && !d2.st.known("yog"), "{:?}", d2.st.words);
+    assert_eq!(d2.st.items.get("hay").copied().unwrap_or(0), 0, "the bale is not fetched yet");
+    assert!(d2.errors.is_empty(), "{:?}", d2.errors);
+    // the same save from before FT3: from the beginning
+    let old: String = saved.split(';').filter(|kv| !kv.starts_with("sn=")).collect::<Vec<_>>().join(";");
+    let mut sim3 = Sim::new(20268);
+    let mut d3 = Director::new(&old);
+    assert!(d3.resume(&mut sim3.cued(), "02-the-green"));
+    d3.update(&mut sim3.cued(), DT);
+    assert_eq!(field(&d3, "story_stage_id"), "door", "{}", d3.snapshot());
+
+    // 01 on the walk home
+    let mut sim = Sim::new(20269);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim.cued(), "01-out", true), "{:?}", d.errors);
+    // (in the release: nothing to resume at)
+    d.update(&mut sim.cued(), DT);
+    assert!(!d.st.save().contains("sn="), "{}", d.st.save());
+    skip_until(&mut d, &mut sim, "walk");
+    let at = (sim.him().x, sim.him().z);
+    let saved = d.st.save();
+    let mut sim2 = Sim::new(20269);
+    let mut d2 = Director::new(&saved);
+    d2.hour = 8.5;
+    assert!(d2.resume(&mut sim2.cued(), "01-out"), "{:?}", d2.errors);
+    assert!(!d2.out.iter().any(|o| matches!(o, Out::Hour(_) | Out::Clock(_))), "the scene's hour over the save's: {:?}", d2.out);
+    d2.update(&mut sim2.cued(), DT);
+    assert_eq!(field(&d2, "story_stage_id"), "walk", "{}", d2.snapshot());
+    assert_eq!(field(&d2, "story_text"), "Walk home to Whinney Garth");
+    let station = d2.mark("busdoor").unwrap();
+    assert!((sim2.him().x - at.0).hypot(sim2.him().z - at.1) < 1.0 && (sim2.him().x - station.0).hypot(sim2.him().z - station.1) < 15.0, "not at the bus station");
+    assert!(d2.errors.is_empty(), "{:?}", d2.errors);
+}
+
 /// How far off the follow camera's look a point is, radians (0: dead ahead).
 fn off_look(sim: &Sim, (x, z): (f32, f32)) -> f32 {
     crate::math::wrap_angle((x - sim.him().x).atan2(z - sim.him().z) - sim.looks().yaw).abs()
