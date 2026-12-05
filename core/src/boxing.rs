@@ -14,6 +14,8 @@ use std::f32::consts::PI;
 
 /// Where a punch's hand goes: to the man it is thrown at.
 pub(crate) mod aim;
+/// Ladjo does not tire in a fight: his wind kept full while one is on.
+pub(crate) mod bottle;
 /// A press remembered until he can act on it.
 pub(crate) mod buffer;
 /// A blow landing: the rules, and what follows from them.
@@ -32,6 +34,8 @@ pub(crate) mod tune;
 pub(crate) mod wear;
 /// The weight of a blow: the picture held on it, the fight camera's own shake.
 pub(crate) mod weight;
+/// A winded man is easier to hurt: more daze from the player's punch on a man out of wind.
+pub(crate) mod winded;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Move {
@@ -618,7 +622,7 @@ impl Fighter {
             self.guard = (self.guard + 0.04 * dt).min(1.0);
         }
         // a clear head takes a while: nothing for two seconds after a punch, then slowly
-        if self.since_hit > 2.0 {
+        if self.since_hit > 2.0 && winded::clears(self) {
             self.daze = (self.daze - 0.035 * dt).max(0.0);
         }
         let want = if self.up { 1.0 } else { 0.0 };

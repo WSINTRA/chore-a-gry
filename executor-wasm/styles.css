@@ -200,6 +200,10 @@ body.menu-up :is(#job, #work, #prompt, #toast, #banner, #mark, #search, #cross, 
 #fight .bar { width:130px; height:5px; margin:0; background:rgba(0,0,0,.5); border-radius:3px; overflow:hidden; }
 #fight .bar div { height:100%; background:linear-gradient(90deg,#d9e6ea,#ffffff); width:100%; border-radius:3px; }
 #ffoe .bar div { margin-left:auto; }
+/* how hurt he is (his daze: at full he goes down), with the rule `hurt` */
+#fight .hurt { display:none; width:130px; height:4px; margin-top:3px; background:rgba(0,0,0,.5); border-radius:2px; overflow:hidden; }
+#fight .hurt div { height:100%; width:0; background:linear-gradient(90deg,#b8322a,#ff6a4a); border-radius:2px; }
+#ffoe .hurt div { margin-left:auto; }
 #fight .fside.blown .bar div { background:linear-gradient(90deg,#ff7a45,#ffb38f); }
 #fight .fside.blown b { animation:blink .9s steps(2) infinite; }
 #fmid { position:absolute; left:50%; bottom:20px; transform:translateX(-50%); text-align:center; width:max-content; max-width:min(560px,calc(100vw - 420px)); }
