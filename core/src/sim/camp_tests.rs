@@ -134,7 +134,8 @@ fn he_walks_at_everything_at_the_camp_from_four_sides_and_never_into_it() {
 }
 
 /// Prints the steps of `harness/scenarios/camp-solid.hw` that walk him at each solid thing at the
-/// camp: from two clear sides, 1.85 m out from its footprint, two seconds at it, and where he
+/// camp: from two clear sides, 1.85 m out from the middle of the side of its box, two seconds
+/// straight at it along the follow camera, and where he
 /// must have stopped short of it. Run it again (and paste) if the camp is laid out anew:
 /// `cargo test -p chore_core --release --lib camp_solid_steps -- --ignored --nocapture`.
 #[test]
@@ -159,30 +160,39 @@ fn camp_solid_steps() {
             println!("# {name} at {tx:.1}, {tz:.1}: nothing solid");
             continue;
         };
-        let reach = k.hx.hypot(k.hz);
+        println!("# {name}: a box {:.2} x {:.2} about {:.2}, {:.2}", k.hx * 2.0, k.hz * 2.0, k.cx, k.cz);
         let mut n = 0;
-        for (side, dx, dz, heading, axis) in [("west", -1.0f32, 0.0f32, 1.571f32, "x"), ("east", 1.0, 0.0, -1.571, "x"), ("north", 0.0, -1.0, 0.0, "z"), ("south", 0.0, 1.0, 3.1416, "z")] {
-            // where along the line from that side its footprint begins, from the point
-            let edge = (0..400).map(|i| reach + 0.5 - i as f32 * 0.01).find(|d| {
-                let (lx, lz) = k.local(tx + dx * d, tz + dz * d);
-                lx.abs() <= k.hx && lz.abs() <= k.hz
-            });
-            let Some(edge) = edge else { continue };
-            let start = edge + 1.85;
-            let (sx, sz) = (tx + dx * start, tz + dz * start);
+        // (square at the middle of each side of its box, along its own axes, so that he meets it
+        // head on and does not slide off round it; its long sides first)
+        let (across, along) = ([(-1.0f32, 0.0f32), (1.0, 0.0)], [(0.0f32, -1.0f32), (0.0, 1.0)]);
+        let sides = if k.hx > k.hz + 0.1 { [along, across].concat() } else { [across, along].concat() };
+        for (lx, lz) in sides {
+            let half = if lx != 0.0 { k.hx } else { k.hz };
+            let (sx, sz) = k.world(lx * (half + 1.85), lz * (half + 1.85));
+            let (fx, fz) = k.world(lx * half, lz * half);
+            let (dx, dz) = (fx - sx, fz - sz);
             // (from open ground, with nothing else between)
-            if s.world.blocked(sx, sz, 0.45) || (0..10).any(|i| s.world.blocked(tx + dx * (edge + 0.4 + i as f32 * 0.15), tz + dz * (edge + 0.4 + i as f32 * 0.15), 0.3)) {
+            if s.world.blocked(sx, sz, 0.45) || (0..10).any(|i| {
+                let t = 0.4 + i as f32 * 0.15;
+                let (px, pz) = k.world(lx * (half + t), lz * (half + t));
+                s.world.blocked(px, pz, 0.3)
+            }) {
                 continue;
             }
-            let (bound, op) = match (axis, dx + dz > 0.0) {
-                ("x", false) => (tx - edge, "<"),
-                ("x", true) => (tx + edge, ">"),
-                (_, false) => (tz - edge, "<"),
-                (_, true) => (tz + edge, ">"),
+            let heading = dx.atan2(dz);
+            let from = match (dx.abs() > dz.abs(), dx + dz > 0.0) {
+                (true, true) => "west",
+                (true, false) => "east",
+                (false, true) => "north",
+                (false, false) => "south",
             };
-            println!("# {name}, from the {side}");
-            println!("tp {sx:.2} {sz:.2} {heading}\nlook {heading} 0.28\norbit 60 3.2 1.8 0.9\nwait 0.4\nkey w down\nwait 2\nkey w up\nwait 0.3\nexpect {axis} {op} {bound:.2}");
-            let shot = format!("{}-{side}", name.replace(['\'', ' '], "-"));
+            // (the face's coordinate along the way he walks most: he stops short of it)
+            let (axis, op, bound) = if dx.abs() > dz.abs() { ("x", if dx > 0.0 { "<" } else { ">" }, fx) } else { ("z", if dz > 0.0 { "<" } else { ">" }, fz) };
+            println!("# {name}, from the {from}");
+            // (W walks him the way the follow camera looks: the orbiting camera for the picture only
+            // once he has stopped)
+            println!("orbit off\ntp {sx:.2} {sz:.2} {heading:.3}\nlook {heading:.3} 0.28\nwait 0.4\nkey w down\nwait 2\nkey w up\norbit 60 3.2 1.8 0.9\nwait 0.3\nexpect {axis} {op} {bound:.2}");
+            let shot = format!("{}-{from}", name.replace(['\'', ' '], "-"));
             let k = shots.entry(shot.clone()).or_insert(0);
             *k += 1;
             println!("shot {shot}{}", if *k > 1 { format!("-{k}") } else { String::new() });
