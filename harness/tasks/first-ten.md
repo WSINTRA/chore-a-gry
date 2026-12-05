@@ -201,12 +201,14 @@ Sizes are agent-hours. Each waits on the question named; the order is value for 
   tenth of the cash, the job lost, the story's retry point. Size 2.
 - [x] **FT8 "F: ON"** (question 6): the conversation hint's word, `core/src/story/director.rs`
   (`hint`); the pad's button by `gp.words`. Re-bless `story_page.told` (the hint field). Size 0.3.
-- [ ] **FT9 The trap brought home is left by Maureen, or she comes over.** In 02, after "Find
+- [x] **FT9 The trap brought home is left by Maureen, or she comes over.** In 02, after "Find
   the cob" the trap stops at the kerb by the wagon and "Tell Maureen" is 161 m by road (60 m
   across the green): either her mark for `back` is by the tether, or the kerb mark is nearer
   her. Staging only (a mark in `02-the-green.txt`: the author's file, so ask). Size 0.5.
-  *Waiting on the author (2026-12-05):* not covered by the answers above. Which: move 02's
-  `back` mark for Maureen to the tether, or the trap's kerb mark nearer her?
+  *The author's answer (2026-12-05):* Maureen's mark for `back` moves to the cob's tether; the
+  trap's kerb mark stays. Done: a mark `waitback` by the tether, and she is put there as the
+  `cob` stage begins (`start ... put maureen waitback`: out of sight she is placed, in view she
+  walks), so "Tell Maureen" is a few metres from the wagon. No line changed.
 - [x] **FT10 A first-visit run in the harness.** `harness/firstvisit.mjs`: the page without
   `?auto` in a fresh browser, the title while loading and ready, the click (the pointer lock
   faked in headless Chromium), a minute with no input, Space, W, the save, a reload and what

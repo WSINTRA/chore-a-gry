@@ -28,6 +28,8 @@ mark hay      green centre -22.6 -12.4
 mark mareside green centre  16.0 -17.4
 mark manger   green centre  17.4 -18.4
 mark maureen  green centre  21.4 -23.2
+# where Maureen waits for him to bring the cob back: by its tether (first-ten.md FT9)
+mark waitback green centre -11.8  -8.0
 
 cast maureen at maureen face mareside gesture fold face wary
 prop haybale bale at hay
@@ -67,7 +69,7 @@ stage feed deliver hay mareside
 
 stage cob job gry 1
   text "Find the {gry|cob}"
-  start unflag cob.gone
+  start unflag cob.gone; put maureen waitback
 
 stage back talk maureen back
   text "Tell Maureen"
