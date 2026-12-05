@@ -218,7 +218,8 @@ Each is one commit. Heavy work goes through `harness/remote.sh` on the Studio. S
   `sim::camp_tests::everything_at_the_camp_is_solid` (each named thing and both tethered cobs,
   with the animals about) and `he_walks_at_everything_at_the_camp_from_four_sides_and_never_into_it`
   (every solid thing within 30 m, four sides, two seconds each); scenario `camp-solid` (each
-  thing from two clear sides, its steps made by the ignored test `camp_solid_steps`). Story-07 has
+  thing from two clear sides, straight at the middle of a side of its box so that he does not
+  slide off round it, its steps made by the ignored test `camp_solid_steps`). Story-07 has
   no `kindle` (its fire is the prop `campfire`; `act kindle` is 02's, at The Green's camp, which
   is untouched).
 
