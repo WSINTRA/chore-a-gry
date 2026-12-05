@@ -224,6 +224,17 @@ Each is one commit. Heavy work goes through `harness/remote.sh` on the Studio. S
 - Files: `map/src/town/graph/tests.rs` or a new `map/src/town/solid_tests.rs`; a walk-through scope in `map/src/town.rs` (recorded in tests only, like `layers::mark`); the list file beside the tile goldens.
 - Fixed when: the test passes against the recorded list, and the camp has zero entries.
 - Goldens: none.
+- [x] Done: `map/src/town/solid_tests.rs`, `whatever_stands_drawn_is_solid`, over
+  `town_tiles()`: each tile's drawn points (solid, gloss, near and textured geometry, not the
+  ground's or the roads' layers) on a 0.25 m grid, a square standing where something drawn rises
+  from within 0.3 m of the ground to over 0.45 m; joined squares 0.25 m and more across both
+  ways must have a box in them or within 0.2 m (a door on a wall passes). The walk-through scope
+  is `layers::through` (washing on its line and its poles, `Gen::washing`). The list
+  `map/src/town/solid_drawn.txt`, 4524 lines when it landed: 4029 `plots` (most 1.9 m high:
+  the council semis' back-garden fences, built `solid: false`, and their garden sheds, which
+  have no box), 127 `country`, 75 `structures`, 68 `front`, 56 `site power`, 48 `site farm`,
+  22 `site enginehouse`, 15 `site busstation`, 12 `site market`, 11 `site pub`, 11 `areas`,
+  8 `furniture` and a few each of the other sites; none at the camp (`site hide`: asserted).
 
 **T8. Burn the list down, one place per commit.**
 - Order: warehouse structure (stanchions, jambs, pallet truck: after the warehouse dressing plan, see section 4), then building site, docks yard, farms, market, the greens.

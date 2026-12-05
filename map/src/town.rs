@@ -936,6 +936,8 @@ impl Gen {
 
     /// Washing on a line between two points, `y` above the ground at each end.
     fn washing(&mut self, f: &F, a: (f32, f32), b: (f32, f32), y: f32) {
+        // (walked through: the line, what hangs on it and its two thin poles)
+        layers::through(self, true);
         let cols = [0xf2f2ee, 0xd8322e, 0x2f5fa8, 0xf2d23c, 0x1a1a1c, 0xe88ab0, 0xf2f2ee, 0x3aa06a];
         let l = self.lift;
         let (pa, pb) = (f.v(a.0, self.gy(f, a.0, a.1) + y - l, a.1), f.v(b.0, self.gy(f, b.0, b.1) + y - l, b.1));
@@ -957,6 +959,7 @@ impl Gen {
             let col = cols[self.rng.idx(8)];
             self.p.col(col).quad2([c - w - v3(0.0, hgt, 0.0) + sway, c + w - v3(0.0, hgt, 0.0) + sway, c + w, c - w], [(0.0, 0.0); 4]);
         }
+        layers::through(self, false);
     }
 
     // ----- houses -----

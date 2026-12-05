@@ -132,3 +132,184 @@ fn no_solid_thing_is_dropped_at_a_tiles_edge() {
     }
     check_list("solid_edge.txt", &found, "solid things no tile keeps");
 }
+
+/// The grid the footprint audit lays over a tile, metres.
+const G: f32 = 0.25;
+/// What stands up from the ground at least this high must block a walker...
+const TALL: f32 = 0.45;
+/// ... if it is at least this wide both ways.
+const ACROSS: f32 = 0.25;
+/// ... by standing in it or within this of it.
+const NEAR: f32 = 0.2;
+
+/// The geometries the audit looks at: what stands drawn in the palette or a texture, near or
+/// far, not glass, water, light or plants (`Parts::trees`, `veg`: trees stand in their own
+/// trunks' boxes, crops are walked through).
+fn audited(b: &Buf) -> bool {
+    matches!(b, Buf::Solid | Buf::Gloss | Buf::Near | Buf::Tex(_))
+}
+
+/// The layers it looks at: not the ground and the roads' surfaces, which are walked on.
+fn audited_layer(l: Layer) -> bool {
+    !matches!(l, Layer::Ground | Layer::Carriageway | Layer::Pavements)
+}
+
+/// A thing drawn standing that nothing solid stands in: its layer, middle, width, depth, height.
+type Unblocked = (Layer, f32, f32, f32, f32, f32);
+
+/// Everything a tile draws standing up from the ground (`TALL` and more, from within 0.3 m of
+/// it, `ACROSS` and more both ways), by layer, that nothing solid stands in. What is drawn inside
+/// a walk-through stretch (`layers::through`) is left out.
+fn unblocked(t: (i32, i32), parts: &crate::meshgen::Parts, rec: &Record, world: &crate::world::World) -> Vec<Unblocked> {
+    use crate::town::layers::rec::{geos, Lens};
+    use crate::world::ground_y;
+    let (x0, z0) = (road_x(t.0), road_z(t.1));
+    let n = (CELL / G) as usize;
+    let marks: Vec<_> = rec.marks.iter().filter(|m| !m.reach).collect();
+    let len_at = |l: &Lens, b: &Buf| l.get(b).map_or(0, |x| x.1);
+    // the points drawn, by layer: (x, z, y)
+    let mut by_layer: BTreeMap<Layer, Vec<(f32, f32, f32)>> = BTreeMap::new();
+    for (b, g) in geos(parts).iter().filter(|(b, _)| audited(b)) {
+        let through: Vec<(usize, usize)> = rec.through.iter().map(|(s, e)| (len_at(s, b), e.as_ref().map_or(g.t.len(), |e| len_at(e, b)))).collect();
+        for (k, m) in marks.iter().enumerate() {
+            if !audited_layer(m.layer) {
+                continue;
+            }
+            let t0 = len_at(&m.lens, b);
+            let t1 = marks.get(k + 1).map_or(g.t.len(), |n| len_at(&n.lens, b));
+            let pts = by_layer.entry(m.layer).or_default();
+            for ti in t0..t1 {
+                if through.iter().any(|&(s, e)| ti >= s && ti < e) {
+                    continue;
+                }
+                let [a, b2, c] = g.t[ti].0.map(|i| g.v[i as usize].position);
+                let e = (a - b2).norm().max((b2 - c).norm()).max((c - a).norm());
+                let s = ((e / G).ceil() as usize).clamp(1, 12);
+                for i in 0..=s {
+                    for j in 0..=(s - i) {
+                        let p = a + (b2 - a) * (i as f32 / s as f32) + (c - a) * (j as f32 / s as f32);
+                        if p.x >= x0 && p.z >= z0 && p.x < x0 + CELL && p.z < z0 + CELL {
+                            pts.push((p.x, p.z, p.y));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // (the ground under each square, asked once)
+    let mut ground = vec![f32::NAN; n * n];
+    let mut out = vec![];
+    for (layer, pts) in by_layer {
+        // each square's lowest and highest drawn point over the ground, and where in it
+        let mut lo = vec![f32::MAX; n * n];
+        let mut hi = vec![f32::MIN; n * n];
+        let mut ext = vec![(f32::MAX, f32::MAX, f32::MIN, f32::MIN); n * n];
+        for &(x, z, y) in &pts {
+            let i = (((x - x0) / G) as usize).min(n - 1) + (((z - z0) / G) as usize).min(n - 1) * n;
+            if ground[i].is_nan() {
+                ground[i] = ground_y(x0 + ((i % n) as f32 + 0.5) * G, z0 + ((i / n) as f32 + 0.5) * G);
+            }
+            let h = y - ground[i];
+            lo[i] = lo[i].min(h);
+            hi[i] = hi[i].max(h);
+            let e = &mut ext[i];
+            *e = (e.0.min(x), e.1.min(z), e.2.max(x), e.3.max(z));
+        }
+        let standing: Vec<bool> = (0..n * n).map(|i| lo[i] < 0.3 && hi[i] > TALL).collect();
+        let mut seen = vec![false; n * n];
+        for s in 0..n * n {
+            if !standing[s] || seen[s] {
+                continue;
+            }
+            // the squares joined to this one
+            let mut cl = vec![s];
+            seen[s] = true;
+            let mut k = 0;
+            while k < cl.len() {
+                let (ix, iz) = ((cl[k] % n) as i64, (cl[k] / n) as i64);
+                for (dx, dz) in [(1i64, 0i64), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
+                    let (jx, jz) = (ix + dx, iz + dz);
+                    if jx >= 0 && jz >= 0 && jx < n as i64 && jz < n as i64 {
+                        let j = jx as usize + jz as usize * n;
+                        if standing[j] && !seen[j] {
+                            seen[j] = true;
+                            cl.push(j);
+                        }
+                    }
+                }
+                k += 1;
+            }
+            let (ax, az, bx, bz) = cl.iter().fold((f32::MAX, f32::MAX, f32::MIN, f32::MIN), |a, &i| (a.0.min(ext[i].0), a.1.min(ext[i].1), a.2.max(ext[i].2), a.3.max(ext[i].3)));
+            if bx - ax < ACROSS || bz - az < ACROSS {
+                continue;
+            }
+            // (a thing drawn against something solid, a door or a drainpipe on a wall, is not
+            // walked into either)
+            if !cl.iter().any(|&i| world.blocked(x0 + ((i % n) as f32 + 0.5) * G, z0 + ((i / n) as f32 + 0.5) * G, NEAR)) {
+                let h = cl.iter().map(|&i| hi[i]).fold(0.0f32, f32::max);
+                out.push((layer, (ax + bx) * 0.5, (az + bz) * 0.5, bx - ax, bz - az, h));
+            }
+        }
+    }
+    out
+}
+
+/// Whatever a tile draws standing up from the ground, `TALL` (0.45 m) and more and `ACROSS`
+/// (0.25 m) and more both ways, blocks a walker somewhere in its footprint or within `NEAR`
+/// (0.2 m) of it (a box of the tile's or a neighbour's), unless it is drawn as walked through (`layers::through`: washing on its
+/// line): over the tiles of the town and of every named place. Each line: the layer, the tile,
+/// the middle of what was drawn to the metre, its size and height. The known ones are
+/// `solid_drawn.txt`; the camp at Raven Gill has none.
+#[test]
+fn whatever_stands_drawn_is_solid() {
+    let tiles = town_tiles();
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let chunk = tiles.len().div_ceil(threads).max(1);
+    let built: Vec<((i32, i32), Cell, crate::meshgen::Parts, Record)> = std::thread::scope(|s| {
+        let hs: Vec<_> = tiles
+            .chunks(chunk)
+            .map(|ch| {
+                s.spawn(move || {
+                    ch.iter()
+                        .map(|&(i, j)| {
+                            let ((c, p), rec) = record(|| gen_cell(i, j));
+                            ((i, j), c, p, rec)
+                        })
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        hs.into_iter().flat_map(|h| h.join().unwrap()).collect()
+    });
+    // the world of all of them, for what the next tile keeps
+    let mut world = crate::world::World::default();
+    let mut built: Vec<((i32, i32), crate::meshgen::Parts, Record)> = built
+        .into_iter()
+        .map(|(t, c, p, rec)| {
+            world.cells.insert(t, c);
+            (t, p, rec)
+        })
+        .collect();
+    built.sort_by_key(|b| b.0);
+    let world = &world;
+    let found: BTreeSet<String> = std::thread::scope(|s| {
+        let hs: Vec<_> = built
+            .chunks(chunk)
+            .map(|ch| {
+                s.spawn(move || {
+                    let mut v = vec![];
+                    for (t, p, rec) in ch {
+                        for (l, x, z, w, d, h) in unblocked(*t, p, rec, world) {
+                            v.push(format!("{} {},{}: {x:.0},{z:.0} {w:.1} x {d:.1}, {h:.1} high", l.name(), t.0, t.1));
+                        }
+                    }
+                    v
+                })
+            })
+            .collect();
+        hs.into_iter().flat_map(|h| h.join().unwrap()).collect()
+    });
+    let camp: Vec<&String> = found.iter().filter(|l| l.starts_with("site hide ")).collect();
+    assert!(camp.is_empty(), "drawn and walked through at the camp: {camp:?}");
+    check_list("solid_drawn.txt", &found, "drawn standing and walked through");
+}
