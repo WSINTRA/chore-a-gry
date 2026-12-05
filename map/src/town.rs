@@ -79,6 +79,8 @@ mod dress;
 mod shopfronts;
 mod signs;
 mod sitepave;
+#[cfg(test)]
+mod solid_tests;
 mod stadium;
 mod station;
 mod superstore;

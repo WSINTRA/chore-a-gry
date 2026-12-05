@@ -157,6 +157,12 @@ Each is one commit. Heavy work goes through `harness/remote.sh` on the Studio. S
 - Shows it: the test's own list; scenario `moor-camp`.
 - Fixed when: the test exists and its failure lists the `hide` colliders (wagons, logs, rail, wood pile, crates, drawbar) and any other kinds. Land it with the list recorded as known.
 - Goldens: none. Must not change: any tile.
+- [x] Done: `map/src/town/solid_tests.rs`, `no_solid_thing_is_dropped_at_a_tiles_edge` (a file of
+  its own beside the tile goldens' helpers rather than `graph/tests.rs`), over `town_tiles()`;
+  the list `map/src/town/solid_edge.txt`, 711 lines when it landed: 359 `furniture` (the
+  Front's: tiles 5,*), 251 `country`, 42 `front`, 34 `areas`, 12 `site docks`, 11 `site hide`
+  (the camp: both wagons, the three log seats, a crate, the rail, the wood pile, the caravan's
+  body and drawbar, the cob at local (-21, 15.5)), 1 `site chippy`, 1 `site postoffice`.
 
 **T2. Staged-walk validation (test only).**
 - Files: `core/src/story/director/tests.rs` (new test `every_staged_walk_has_a_clear_way`), a small helper the `story_pipeline` test also calls, `docs/STORY_PIPELINE.md`.
