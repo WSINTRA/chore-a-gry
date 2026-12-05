@@ -20,3 +20,8 @@ public.
 `deploy.sh` stages exactly what `serve.mjs` serves (never `voice/raw`, the scripts or `.git`),
 writes `music/index.json`, gzips what should go compressed, and uploads everything but the page
 first and the page last. Only deploy a commit of `main` that has passed the full tests.
+
+**The feedback form's service** (`/api/feedback`) is not static: a container of its own on the
+same server, behind an nginx snippet included in this site. It is set up once by hand, with
+sudo; `tools/feedback/README.md` has the steps. Until it is, the page's form says feedback isn't
+available.

@@ -83,8 +83,8 @@ d-pad do nothing else. The title screen and the pause menu: the d-pad (or the st
 down PLAY / RESUME, the look speed (left and right change it), invert, rumble, More controls,
 the beta's Copy debug info, Credits and Export save, and last the full-screen button in the
 corner (`executor-wasm/beta.js`, `mobile.js`: A on it is refused by the browser, which takes only
-a tap, a click or a key, and the page says so; not Send
-feedback, a new window, nor Import save and the reset, which ask by `confirm()`, which a pad
+a tap, a click or a key, and the page says so; not
+Feedback, a form to type in (while it is open the pad does nothing but B, which closes it), nor Import save and the reset, which ask by `confirm()`, which a pad
 cannot answer); A chooses, B shuts More controls (or the credits, or the debug info's box: up
 and down scroll them) or resumes, Menu resumes. The controls listed, the keyboard's and the pad's,
 come from one table, `executor-wasm/controls.js` (a row's `pad` field). A pad's button does not count as a click

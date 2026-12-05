@@ -6,9 +6,11 @@
 // info. Raise it for each beta you hand out.
 export const BETA = 1
 
-// Where "Send feedback" goes: a web form's address ("https://...") or an email address
-// ("mailto:someone@example.com"). Empty: the link is shown greyed out with "not set yet".
-export const FEEDBACK = 'mailto:will@formasimplex.com'
+// Where the "Feedback" form posts (feedback.js): the feedback service behind the site's nginx
+// (tools/feedback). Its health is asked at `${FEEDBACK}/health` before the form is shown; with no
+// service there (tools/serve/serve.mjs, the harness) the form says it isn't available. Empty:
+// the button is shown greyed out with "not set yet".
+export const FEEDBACK = '/api/feedback'
 
 // The developer's menu (executor-wasm/dev.js: jump to any story scene or stage, the testing
 // switches, dev saves). Leave it false here: turn it on for one visit with `?dev=1` in the page's

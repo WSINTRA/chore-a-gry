@@ -146,6 +146,23 @@ what a browser gives the game and what the game uses of it: `node harness/browse
   home screen, the frame rate on the Pixel 7 (open it with `?perf=1`, which puts the frame-time
   overlay up without a keyboard, play a minute, Copy debug info), and touch controls (a later
   decision).
+- [ ] **B18 A feedback form (page and service done here; the author to deploy the service).**
+  The author's decision (2026-12-05): "a small bun TS service with sqlite inside a docker
+  container", on the VPS. "Feedback" on the title screen, the pause menu and the "cannot run"
+  page (it replaces B2's mailto) opens a form over the page (`executor-wasm/feedback.js`): free
+  text, a 1-5 for fun, an optional name or email, and "include game details" (on by default:
+  the build, the story's scene and stage, position, district and street, the time of day and the
+  day, browser and user agent, GPU and backend, quality, screen, and the page's last 200 lines of
+  log) with "What's sent" showing the post exactly. The game is held while it is open (`hw.active`)
+  and the keys typed are kept from it. It posts to `/api/feedback` (config.js `FEEDBACK`); with
+  no service there it says only "Feedback isn't available right now". The service is
+  `tools/feedback/` (Bun, `bun:sqlite`, Docker, an nginx snippet; its README has the deploy steps,
+  which need sudo). Checked by scenario `feedback` (a stand-in service: `page stub feedback`),
+  `browsers.mjs pages` (no service), `bun test` and `tools/feedback/test/docker-check.sh`.
+  Still to do: the author deploys the service (README, "Deploying it on the VPS") and the page with
+  the next release; decides how long entries are kept (`FEEDBACK_RETENTION_DAYS`; kept until
+  deleted for now); and the privacy line on the title screen now says feedback keeps only what is
+  sent (B14).
 
 ## Browsers
 

@@ -1,0 +1,12 @@
+{
+  "name": "chore-a-gry-feedback",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun src/server.ts",
+    "test": "bun test",
+    "list": "bun src/cli.ts list",
+    "show": "bun src/cli.ts show",
+    "export": "bun src/cli.ts export"
+  }
+}

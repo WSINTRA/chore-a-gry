@@ -1,6 +1,10 @@
 // Chore-A-Gry - page side: input, HUD, minimap and synthesized audio.
 // The game itself is a Rust WebAssembly module: the Bevy/WebGPU client in ./pkg-webgpu.
 // The controller is gamepad.js (`gp`): what it gives is added to the keyboard's and the mouse's.
+// the feedback form, first: its key listener must come before the page's others (all but
+// mobile.js's Alt+Enter, which its imports bring in ahead of it), to keep the keys typed into
+// the form from the game
+import * as feedback from './feedback.js'
 import { gp } from './gamepad.js'
 
 // the public beta's pieces (the browser check and its page, the version, feedback, debug info,
@@ -417,6 +421,8 @@ let px = 0
 addEventListener('keydown', (e) => {
   const b = KEYBITS[e.code]
   if (!b) return
+  // (the feedback form's keys stop before here: one that did not is counted, for the harness)
+  if (feedback.isOpen()) return feedback.leak()
   if (!(input.keys & b)) input.pressed |= b
   input.keys |= b
   if (input.locked) e.preventDefault()
@@ -731,7 +737,7 @@ window.hwTest = {
   perfLog() { return perf.log.map((h) => ({ ms: Math.round(h.ms * 10) / 10, at: Math.round(h.at), why: h.why })) },
   // its counts while it is up (null when down): for the debug info (beta.js)
   perfStats() { return perf.stats() },
-  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), ...media.state(), ...busker.state(), ...garden.state(), ...clocks.state(), ...gp.state(), ...quality.state(), ...dev.state(), ...mobile.state(), hud_overlap: hudOverlap() } : null },
+  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), ...media.state(), ...busker.state(), ...garden.state(), ...clocks.state(), ...gp.state(), ...quality.state(), ...dev.state(), ...mobile.state(), ...feedback.state(), hud_overlap: hudOverlap() } : null },
   // the HUD's layout: `fill` shows every panel at once with long text, `off` lets the game draw it again
   layout(what) {
     lay.fill = ['play', 'talk', 'cut'].includes(what) ? what : false
@@ -773,8 +779,9 @@ window.hw = {
   axis: (i) => gp.axis(i),
   // (under the harness the game starts once it is ready, so that every run starts alike; a game
   // started or resumed from the pad runs without the pointer locked)
-  // (held while a phone in play is upright: the turn-sideways screen, mobile.js)
-  active: () => !mobile.holding() && (input.locked || gp.playing() || (TEST ? !!window.__hwReady : !!AUTO)),
+  // (held while a phone in play is upright: the turn-sideways screen, mobile.js; and while the
+  // feedback form is open, under the harness too)
+  active: () => !mobile.holding() && !feedback.isOpen() && (input.locked || gp.playing() || (TEST ? !!window.__hwReady : !!AUTO)),
   fixedStep: () => TEST && !REAL_STEP,
   clock: (t) => { gameClock = t },
   commands: (json) => { COMMANDS = JSON.parse(json) },

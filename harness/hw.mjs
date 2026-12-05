@@ -158,13 +158,30 @@ async function runScenario(browser, base, name, steps, size, query = '', device 
         }
         case 'cmd': await g.cmd(a.join(' ')); break
         // the page as a person uses it: a real key, a click on an element, the game up again
-        // after the page reloaded itself (the dev menu: `page key F9`)
+        // after the page reloaded itself (the dev menu: `page key F9`); text typed where the
+        // focus is, and a stand-in for the feedback service (`page stub feedback`: its health
+        // and its POST answer as tools/feedback does, the posts kept in the report)
         case 'page': {
           if (a[0] === 'key') { await page.keyboard.press(a[1]); await wait(0.15) }
           // (a click may reload the page: no game clock is asked for until `page ready`)
           else if (a[0] === 'click') { await page.click(st.raw.replace(/^page\s+click\s+/, ''), { timeout: 5000 }); await page.waitForTimeout(250) }
           else if (a[0] === 'ready') { await page.waitForLoadState('load'); await waitReady(page, 120000); await wait(0.6) }
-          else throw new Error(`page ${a[0]}: key <code>, click <selector> or ready`)
+          // (real time, not the game's: the game may be held, as it is while the feedback form is open)
+          else if (a[0] === 'type') { await page.keyboard.type(st.raw.replace(/^page\s+type\s+/, ''), { delay: 15 }); await page.waitForTimeout(250) }
+          else if (a[0] === 'stub' && a[1] === 'feedback') {
+            report.feedback = []
+            await page.route(/\/api\/feedback(\/health)?$/, (route) => {
+              const q = route.request()
+              const json = (status, body) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
+              if (/\/health$/.test(q.url())) return json(200, { ok: true })
+              if (q.method() !== 'POST') return json(405, { ok: false, error: 'method not allowed' })
+              let body = null
+              try { body = JSON.parse(q.postData() || '') } catch (e) { return json(400, { ok: false, error: 'not JSON' }) }
+              report.feedback.push(body)
+              return json(201, { ok: true })
+            })
+          }
+          else throw new Error(`page ${a[0]}: key <code>, click <selector>, ready, type <text> or stub feedback`)
           break
         }
         case 'radio': await call('radio', a[0], a[1]); await page.waitForTimeout(150); break

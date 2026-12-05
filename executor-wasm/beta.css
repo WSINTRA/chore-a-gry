@@ -1,6 +1,7 @@
 /* The public beta's pieces (beta.js): the row under the controls on the title screen and the pause
    menu, the panel over it (credits, debug info to copy by hand, messages) and the page that says
-   the browser cannot run the game, in the title screen's colours (styles.css #menu). */
+   the browser cannot run the game, in the title screen's colours (styles.css #menu); and the
+   feedback form (feedback.js), at the end. */
 #beta { margin-top:14px; font-size:14px; }
 #beta .brow { margin:0; display:flex; flex-wrap:wrap; gap:4px 16px; align-items:baseline; }
 #beta a, #beta button { font:inherit; color:var(--sign); background:none; border:0; padding:2px 0; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
@@ -48,3 +49,39 @@
 #firsttip kbd { background:#fff; color:#111; border-radius:5px; padding:1px 7px; margin-right:5px; font-family:inherit; }
 #firsttip.out { opacity:0; }
 @media (max-width:640px) { #firsttip { white-space:normal; text-align:center; font-size:14px; } }
+
+/* the feedback form (feedback.js): the panel's look, over everything (the "cannot run" page too) */
+#fbpanel { --red:#b3121a; --sign:#f3c13a; --shade:#3a0907; --cream:#f4ead2; --dusk:14,10,16; position:fixed; inset:0; z-index:40; display:flex; align-items:center; justify-content:center; background:rgba(var(--dusk),.78); color:var(--cream); cursor:default; padding:16px; box-sizing:border-box; user-select:text; -webkit-user-select:text; }
+#fbpanel .bbox { background:rgb(var(--dusk)); border-left:4px solid var(--sign); width:min(620px,100%); max-height:calc(100vh - 32px); overflow:auto; padding:16px 22px; box-sizing:border-box; box-shadow:0 10px 40px rgba(0,0,0,.6); }
+#fbpanel h2 { margin:0 0 10px; font:900 26px/1.1 "Rockwell","Clarendon","Bookman Old Style",Georgia,serif; color:var(--sign); }
+#fbpanel p { font-size:15px; line-height:1.4; margin:0 0 10px; }
+#fbpanel .fbmsg { font-size:18px; margin:6px 0 16px; }
+#fbpanel .fbl, #fbpanel legend { display:block; font-size:15px; font-weight:700; margin:0 0 6px; padding:0; }
+#fbpanel .fbopt { font-weight:400; opacity:.75; }
+#fbpanel textarea, #fbpanel input[type=text], #fbpanel input[type=email] { width:100%; box-sizing:border-box; font-family:inherit; font-size:15px; line-height:1.4; background:#000; color:var(--cream); border:1px solid rgba(244,234,210,.35); border-radius:3px; padding:7px 9px; }
+#fbpanel textarea { resize:vertical; min-height:110px; }
+#fbpanel textarea:focus, #fbpanel input:focus { outline:2px solid var(--sign); outline-offset:1px; }
+#fbpanel .fbcount { text-align:right; font-size:12px; opacity:.6; margin:2px 0 8px; }
+#fbpanel fieldset { border:0; margin:0 0 12px; padding:0; }
+#fbpanel .fbrate { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+#fbpanel .fbrate legend { width:100%; }
+#fbpanel .fbrate input { position:absolute; opacity:0; width:1px; height:1px; }
+#fbpanel .fbrate label { display:inline-block; min-width:34px; text-align:center; padding:5px 0; font-weight:800; border:1px solid rgba(244,234,210,.4); border-radius:3px; cursor:pointer; }
+#fbpanel .fbrate input:checked + label { background:var(--sign); color:#141210; border-color:var(--sign); }
+#fbpanel .fbrate input:focus-visible + label { outline:2px solid var(--cream); outline-offset:2px; }
+#fbpanel .fbends { font-size:12px; opacity:.6; margin-left:6px; }
+#fbpanel .fbcheck { display:block; font-size:15px; margin:0 0 6px; cursor:pointer; }
+#fbpanel .fbcheck input { accent-color:var(--sign); margin-right:6px; }
+#fbpanel details { margin:0 0 12px; font-size:14px; }
+#fbpanel summary { cursor:pointer; color:var(--sign); text-decoration:underline; text-underline-offset:3px; }
+#fbpanel pre { white-space:pre-wrap; word-break:break-word; max-height:220px; overflow:auto; font:12px/1.4 ui-monospace,Menlo,Consolas,monospace; background:#000; color:#eee; padding:8px; margin:6px 0 0; border:1px solid rgba(255,255,255,.2); }
+#fbpanel .fbcontact { display:flex; flex-wrap:wrap; gap:8px; }
+#fbpanel .fbcontact legend { width:100%; }
+#fbpanel .fbcontact input { flex:1 1 200px; width:auto; }
+#fbpanel .fbhp { position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; }
+#fbpanel .fbprivacy { font-size:12px; opacity:.75; }
+#fbpanel .fberr { color:#ffb4a8; }
+#fbpanel .fberr:empty { display:none; }
+#fbpanel .fbbtns { display:flex; gap:18px; align-items:center; margin:4px 0 0; }
+#fbpanel .fblink { font:inherit; font-size:15px; color:var(--sign); background:none; border:0; padding:2px 0; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+#fbpanel .ubtn:disabled { opacity:.6; cursor:wait; }

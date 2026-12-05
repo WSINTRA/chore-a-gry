@@ -50,6 +50,8 @@ server {
 
     # nothing hidden (dotfiles), and nothing but files
     location ~ /\. { return 404; }
+    # the feedback form's service, once it is set up (tools/feedback/README.md; no file, no line)
+    include /etc/nginx/snippets/choreagry-feedback*.conf;
     location / { try_files $uri $uri/ =404; }
 }
 EOF
