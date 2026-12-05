@@ -79,6 +79,23 @@ pub fn horse_stride(v: f32) -> f32 {
     }
 }
 
+/// Ground covered by one stride of a trot lengthened past the road trot (a match's,
+/// `trotting/gait.rs`), metres: longer strides, a little quicker, never a canter's; at the road
+/// trot and under, `horse_stride`.
+pub fn trot_stride(v: f32) -> f32 {
+    let v = v.abs();
+    if v <= TRAP_TROT {
+        horse_stride(v)
+    } else {
+        horse_stride(TRAP_TROT) * (v / TRAP_TROT).powf(0.6)
+    }
+}
+
+/// The stride a trap's horse goes by: a match's trot, or its paces' (`horse_stride`).
+pub fn trap_stride(v: f32, long_trot: bool) -> f32 {
+    if long_trot { trot_stride(v) } else { horse_stride(v) }
+}
+
 /// What the player's cob has in him beyond a trot: how fast his canter is, m/s, how many seconds
 /// his wind lasts at it (and fed, `KIT_FEED`), and how many it takes to come back (and in a
 /// new harness, `KIT_HARNESS`).
@@ -337,6 +354,10 @@ pub struct Car {
     pub(crate) pace: f32,
     /// Stride count (see `horse_stride`); the fraction is where the legs are in the stride.
     pub(crate) stride: f32,
+    /// Held to a match's trot this step (`TrapHeld`): the legs keep to a trot at any pace
+    /// (`trot_stride`); and whether the stride is short (the tell before a break: the head up).
+    pub(crate) long_trot: bool,
+    pub(crate) trot_tell: bool,
     /// STORY HOOK: no horse in its shafts (`vehicle <id> trap ... unhitched`): the shafts rest on
     /// the ground, nobody can get up on it, and it goes nowhere.
     pub(crate) unhitched: bool,
@@ -536,8 +557,11 @@ pub fn door_local(kind: CarKind, side: f32) -> (f32, f32) {
 
 /// The trap: its cob's paces and wind (`kit`: what has been bought for him), and the long
 /// turnout's steering. Takes and gives back its speed ahead and sideways, as the bike's
-/// `moto::ride` does.
-fn trap_paces(c: &mut Car, th: f32, vf: f32, vl: f32, on_sand: bool, kit: u8, dt: f32) -> (f32, f32) {
+/// `moto::ride` does. The player's own cob goes as he is kept (`feel`: the trap as it always was
+/// at its default); nobody else's reads it. A trap a match holds to a pace (`held`, `TrapHeld`:
+/// the pace and whether it is a trot) goes at that pace in place of its trot and canter, and its
+/// wind is the match's to count, not the paces'.
+fn trap_paces(c: &mut Car, th: f32, vf: f32, vl: f32, on_sand: bool, kit: u8, feel: &TrapFeel, held: Option<Held>, dt: f32) -> (f32, f32) {
     let sp = c.kind.spec();
     let (mut vf, mut vl) = (vf, vl);
     // A horse has paces, not a throttle: it walks off, settles into a road trot, and
@@ -550,13 +574,14 @@ fn trap_paces(c: &mut Car, th: f32, vf: f32, vl: f32, on_sand: bool, kit: u8, dt
     let mine = c.driver == Driver::Player;
     let kit = if mine { kit } else { 0 };
     let w = wind_of(mine);
-    if vf > TRAP_TROT + 0.8 && !bolting {
-        c.wind = (c.wind - dt / if kit & crate::sim::KIT_FEED != 0 { w.lasts_fed } else { w.lasts }).max(0.0);
+    let feel = if mine { *feel } else { TrapFeel::default() };
+    if vf > TRAP_TROT + 0.8 && !bolting && held.is_none() {
+        c.wind = (c.wind - dt / (if kit & crate::sim::KIT_FEED != 0 { w.lasts_fed } else { w.lasts } * feel.lasts)).max(0.0);
         if c.wind <= 0.0 {
             c.blown = true;
         }
     } else {
-        c.wind = (c.wind + dt / if kit & crate::sim::KIT_HARNESS != 0 { w.back_harness } else { w.back }).min(1.0);
+        c.wind = (c.wind + dt * feel.back / if kit & crate::sim::KIT_HARNESS != 0 { w.back_harness } else { w.back }).min(1.0);
         if c.wind > 0.4 {
             c.blown = false;
         }
@@ -567,7 +592,15 @@ fn trap_paces(c: &mut Car, th: f32, vf: f32, vl: f32, on_sand: bool, kit: u8, dt
     } else if bolting {
         (TRAP_CANTER * 0.95, 4.5)
     } else if th > 0.0 {
-        let g = if c.hb { TRAP_WALK } else if canter { w.canter } else { TRAP_TROT };
+        let g = if c.hb {
+            TRAP_WALK
+        } else if let Some(h) = held {
+            h.pace
+        } else if canter {
+            w.canter
+        } else {
+            TRAP_TROT * feel.trot
+        };
         let g = if c.pace > 0.0 { g.min(c.pace.max(1.0)) } else { g };
         (g.min(hold), if vf > g { 3.0 } else { sp.acc })
     } else if th < 0.0 {
@@ -587,7 +620,9 @@ fn trap_paces(c: &mut Car, th: f32, vf: f32, vl: f32, on_sand: bool, kit: u8, dt
     let yaw = c.steer * 1.25 * (vf / 5.5).clamp(-1.0, 1.0) / (1.0 + vf.abs() / 20.0) * if bolting { 0.6 } else { 1.0 };
     c.yaw_rate = yaw;
     c.h += yaw * dt;
-    c.stride += vf.abs() * dt / horse_stride(vf);
+    c.long_trot = held.is_some_and(|h| h.trot) && !bolting;
+    c.trot_tell = held.is_some_and(|h| h.tell);
+    c.stride += vf.abs() * dt / trap_stride(vf, c.long_trot);
     (vf, vl)
 }
 
@@ -1219,6 +1254,10 @@ impl Sim {
         // lasts longer; a new harness, it comes back quicker; a better wheel, a knocked trap
         // does not go lame
         let kit = self.progress.kit;
+        let feel = self.trap_feel();
+        // (a trotting match's pace for it, if it is in one: `TrapHeld`)
+        let held_id = self.cars[i].id;
+        let held = self.parts.get::<TrapHeld>().and_then(|h| h.by.iter().find(|b| b.id == held_id)).copied();
         let cops_bog = !self.asked.cops_fly_grass;
         {
             let c = &mut self.cars[i];
@@ -1257,7 +1296,7 @@ impl Sim {
             } else if c.kind == CarKind::Horsebox {
                 (vf, vl) = super::horsebox::drive(c, th, vf, vl, on_sand, dt);
             } else if trap {
-                (vf, vl) = trap_paces(c, th, vf, vl, on_sand, kit, dt);
+                (vf, vl) = trap_paces(c, th, vf, vl, on_sand, kit, &feel, held, dt);
             } else if th > 0.0 {
                 if vf < max {
                     vf += th * sp.acc * dt * if vf < 0.0 { 2.0 } else { 1.0 };
