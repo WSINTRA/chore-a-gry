@@ -210,6 +210,15 @@ Each is one commit. Heavy work goes through `harness/remote.sh` on the Studio. S
 - Fixed when: in `camp-solid` and the test he is never inside any camp prop's footprint (`humans_in_walls == 0`, position checks); the `kindle` action at the fire still plays in `story-07`.
 - Goldens: the camp tile's `site hide` line.
 - Note: P69 (placeholder chair and crates, open) will replace some of these; whoever does P69 keeps the footprints.
+- [x] Done: the hearth a box 2.4 m square and 0.7 m high round its ring (the kettle iron's
+  upright, a rod, is not), the chair, the water carrier and the gas bottle boxes of their own, the
+  stacked milk crates' box as high as the two; the washing and its poles walked through. Tests
+  `sim::camp_tests::everything_at_the_camp_is_solid` (each named thing and both tethered cobs,
+  with the animals about) and `he_walks_at_everything_at_the_camp_from_four_sides_and_never_into_it`
+  (every solid thing within 30 m, four sides, two seconds each); scenario `camp-solid` (each
+  thing from two clear sides, its steps made by the ignored test `camp_solid_steps`). Story-07 has
+  no `kindle` (its fire is the prop `campfire`; `act kindle` is 02's, at The Green's camp, which
+  is untouched).
 
 **T7. Footprint audit test with its list.**
 - Files: `map/src/town/graph/tests.rs` or a new `map/src/town/solid_tests.rs`; a walk-through scope in `map/src/town.rs` (recorded in tests only, like `layers::mark`); the list file beside the tile goldens.

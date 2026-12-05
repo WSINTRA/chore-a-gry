@@ -91,6 +91,8 @@ pub(crate) use struck::{Floored, Whom};
 mod traffic_tests;
 #[cfg(test)]
 mod lip_tests;
+#[cfg(test)]
+mod camp_tests;
 
 // ---------------------------------------------------------------------------------------------
 // Data

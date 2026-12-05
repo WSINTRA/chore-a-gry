@@ -89,6 +89,8 @@ mod works;
 pub use far::{far_cell, far_ground_graph, skyline_cells, FarCell, BLOB_LEAF, BLOB_PINE};
 #[cfg(any(test, feature = "testkit"))]
 pub use far::skyline_of;
+#[cfg(any(test, feature = "testkit"))]
+pub use camp::solid_things as camp_solid_things;
 pub use graph::{map_json, verge_horses, ROAD_SKIN};
 pub(crate) use graph::{road_top, wheel_top};
 pub use graph::{flocks_near, graze_ok, hard_ground, hedge_view, GRAZE_CLEAR, GRAZE_HARD};
