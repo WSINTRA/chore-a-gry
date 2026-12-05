@@ -719,6 +719,49 @@ the knot):
   `executor-wasm/` only. Page switch `?touchfight=0`. Done when: the touch controls' own task
   lands and names its test. Size 3 then.
 
+- [x] **F21-F23 Mallone goes down: Ladjo's bottle, how hurt a man is, a winded man.** Done
+  2026-12-05, at the author's word after "he won't go down" in the viaduct fight
+  (`viaduct-close`, from commit dd86e0f2: pressing in and punching left Ladjo blown, his punches
+  at 0.6 of their power and 1.4 times slower, and the HUD's bar of Mallone's wind read as his
+  health). The author's choices: "Ladjo should not get tired fighting, thats always been our
+  advantage"; "Show his hurt"; "Winded = easier to hurt". Three rules, each on by default:
+  **`bottle` (F21)**, `boxing/bottle.rs` `keep`: while a fight is on (a bout, a street fight not
+  yet quiet, or squared up) the player's wind and its top are kept full at the end of
+  `update_boxing`, so he is never tired in one and his punches keep their power and pace; his
+  head is not his wind (dazed and put down as before); opponents tire as they did; wear (F13)
+  is left for them. No line or text says so. **`hurt` (F22)**: the panel gains `hurt` (the
+  channel `panel_fight`), and with it the page draws a thin red bar of each man's daze under
+  his name (`main.js` `drawFight`, `index.html`, `styles.css`), Ladjo's under his wind; the
+  other man's `st` is left out in every fight (as F13 did for fair fights), his body showing
+  his wind. **`winded` (F23)**, `boxing/winded.rs`: the player's punch does more daze to a man
+  out of wind, from a wind of 0.5 down (where the tired pose begins) to 2.5 times at the tired
+  line and under (`Tune::winded`); an opponent's head does not clear while he is blown (under
+  the line, or backing off until 0.55); a glancing blow resets `since_hit` as a clean one does.
+  1.5 at the tired line alone, as first asked, did not shorten either viaduct scenario (a man
+  is under the line only a moment before he backs off). New scenario `viaduct-steady`: the
+  same close fight at 3.7 s a round (jab, cross, hook, body, then a breath) where
+  `viaduct-close` takes 2.2. Numbers (Studio, every rule on, against the same build with the
+  three off, which is main 04749f63's fight): `viaduct-close` Mallone down for good between
+  28.9 and 36.2 s (states 7.5 s apart; its per-round twin 31.0 s, and 28.4 to 31.3 s with the
+  start moved a frame or three), first down at 12.8 s; before, no knockdown in 76 s (one in
+  the per-round twin, at 33.9 s). `viaduct-steady` down for good between 22.8 and 33.9 s; its
+  per-round twin 60.2 s, and 44.0, 63.9, 35.5 s with the start moved: the second knockdown
+  at a steady pace swings with a frame's timing and is over the band of 30 to 45 s in half
+  the runs (a man backing off behind his guard is hard to reach at that pace); before, no
+  knockdown in 95 s. Ladjo's `box_stamina` 1.00 in every state squared up (before 0.00 to
+  0.12 in `viaduct-close`). `fair-fight` (`box auto`, `box edge 2.5`) won 18.9 s after
+  `round` three times, against 18.9 s (Ladjo did not tire there before either: 0.97 left);
+  the horse fair's bout (`story-06`, `box edge 4`) 40.1 s from round to won three times,
+  against 48.6 s (a sixth shorter: 10 landed against 13). Passing: `viaduct-close` 7/7,
+  `viaduct-steady` 7/7, `fight-feel` 21/21, `boxing` 15/15, `fair-fight` 12/12 (3 times),
+  `fight-range` 8/8, `viaduct-fight` 14/14, `story-06-the-horse-fair` 20/20 (3 times),
+  `story-05-crossing-over` 29/29, `smoke` 8/8; no story fight changes its winner. With every
+  rule off the combat batch is `fight.json`'s exactly. Unit tests `he_does_not_tire_in_a_fight`,
+  `a_winded_man_takes_more_daze`, `a_blown_mans_head_does_not_clear`,
+  `a_glancing_blow_keeps_his_head_from_clearing`; `stamina_and_guard_run_down_in_a_fight_and_come_back`
+  runs with `bottle` off. The author plays it: the viaduct fight pressed in close, and at an
+  easier pace.
+
 ## Order and what can run together
 
 | Batch | Tasks | Together? |

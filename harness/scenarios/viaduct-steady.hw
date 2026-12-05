@@ -1,0 +1,278 @@
+# The viaduct fight fought close at a steadier pace than viaduct-close's button-mashing (its twin, for the rules bottle, hurt and winded of harness/tasks/fight.md F21-F23): squared up to Mallone and walking into him, a jab, a cross, a hook and a body shot, then a breath of 1.4 s before the next (3.7 s a round where viaduct-close takes 2.2), Ladjo's head cleared each round so that only Mallone is measured. Mallone (the big lad, down twice, the second for good) must be down for good by the end
+story reset
+story start 11-the-viaduct
+until story_scene == 11-the-viaduct 10
+wait 1.5
+story goto
+until story_mode == cut 10
+wait 0.5
+tap space
+until story_mode != cut 5
+until story_n >= 2 60
+box lock
+until box_lock == true 10
+wait 0.5
+state start
+key w down
+# round of punches 1
+box daze 0
+hold fire 0.05
+wait 0.33
+hold alt 0.05
+wait 0.55
+hold shift+fire 0.05
+wait 0.65
+hold shift+alt 0.05
+wait 2.0
+# round of punches 2
+box daze 0
+hold fire 0.05
+wait 0.33
+hold alt 0.05
+wait 0.55
+hold shift+fire 0.05
+wait 0.65
+hold shift+alt 0.05
+wait 2.0
+# round of punches 3
+box daze 0
+hold fire 0.05
+wait 0.33
+hold alt 0.05
+wait 0.55
+hold shift+fire 0.05
+wait 0.65
+hold shift+alt 0.05
+wait 2.0
+state steady-3
+# round of punches 4
+box daze 0
+hold fire 0.05
+wait 0.33
+hold alt 0.05
+wait 0.55
+hold shift+fire 0.05
+wait 0.65
+hold shift+alt 0.05
+wait 2.0
+# round of punches 5
+box daze 0
+hold fire 0.05
+wait 0.33
+hold alt 0.05
+wait 0.55
+hold shift+fire 0.05
+wait 0.65
+hold shift+alt 0.05
+wait 2.0
+# round of punches 6
+box daze 0
+hold fire 0.05
+wait 0.33
+hold alt 0.05
+wait 0.55
+hold shift+fire 0.05
+wait 0.65
+hold shift+alt 0.05
+wait 2.0
+state steady-6
+# round of punches 7
+box daze 0
+hold fire 0.05
+wait 0.33
+hold alt 0.05
+wait 0.55
+hold shift+fire 0.05
+wait 0.65
+hold shift+alt 0.05
+wait 2.0
+# round of punches 8
+box daze 0
+hold fire 0.05
+wait 0.33
+hold alt 0.05
+wait 0.55
+hold shift+fire 0.05
+wait 0.65
+hold shift+alt 0.05
+wait 2.0
+# round of punches 9
+box daze 0
+hold fire 0.05
+wait 0.33
+hold alt 0.05
+wait 0.55
+hold shift+fire 0.05
+wait 0.65
+hold shift+alt 0.05
+wait 2.0
+state steady-9
+# round of punches 10
+box daze 0
+hold fire 0.05
+wait 0.33
+hold alt 0.05
+wait 0.55
+hold shift+fire 0.05
+wait 0.65
+hold shift+alt 0.05
+wait 2.0
+# round of punches 11
+box daze 0
+hold fire 0.05
+wait 0.33
+hold alt 0.05
+wait 0.55
+hold shift+fire 0.05
+wait 0.65
+hold shift+alt 0.05
+wait 2.0
+# round of punches 12
+box daze 0
+hold fire 0.05
+wait 0.33
+hold alt 0.05
+wait 0.55
+hold shift+fire 0.05
+wait 0.65
+hold shift+alt 0.05
+wait 2.0
+state steady-12
+# round of punches 13
+box daze 0
+hold fire 0.05
+wait 0.33
+hold alt 0.05
+wait 0.55
+hold shift+fire 0.05
+wait 0.65
+hold shift+alt 0.05
+wait 2.0
+# round of punches 14
+box daze 0
+hold fire 0.05
+wait 0.33
+hold alt 0.05
+wait 0.55
+hold shift+fire 0.05
+wait 0.65
+hold shift+alt 0.05
+wait 2.0
+# round of punches 15
+box daze 0
+hold fire 0.05
+wait 0.33
+hold alt 0.05
+wait 0.55
+hold shift+fire 0.05
+wait 0.65
+hold shift+alt 0.05
+wait 2.0
+state steady-15
+# round of punches 16
+box daze 0
+hold fire 0.05
+wait 0.33
+hold alt 0.05
+wait 0.55
+hold shift+fire 0.05
+wait 0.65
+hold shift+alt 0.05
+wait 2.0
+# round of punches 17
+box daze 0
+hold fire 0.05
+wait 0.33
+hold alt 0.05
+wait 0.55
+hold shift+fire 0.05
+wait 0.65
+hold shift+alt 0.05
+wait 2.0
+# round of punches 18
+box daze 0
+hold fire 0.05
+wait 0.33
+hold alt 0.05
+wait 0.55
+hold shift+fire 0.05
+wait 0.65
+hold shift+alt 0.05
+wait 2.0
+state steady-18
+# round of punches 19
+box daze 0
+hold fire 0.05
+wait 0.33
+hold alt 0.05
+wait 0.55
+hold shift+fire 0.05
+wait 0.65
+hold shift+alt 0.05
+wait 2.0
+# round of punches 20
+box daze 0
+hold fire 0.05
+wait 0.33
+hold alt 0.05
+wait 0.55
+hold shift+fire 0.05
+wait 0.65
+hold shift+alt 0.05
+wait 2.0
+# round of punches 21
+box daze 0
+hold fire 0.05
+wait 0.33
+hold alt 0.05
+wait 0.55
+hold shift+fire 0.05
+wait 0.65
+hold shift+alt 0.05
+wait 2.0
+state steady-21
+# round of punches 22
+box daze 0
+hold fire 0.05
+wait 0.33
+hold alt 0.05
+wait 0.55
+hold shift+fire 0.05
+wait 0.65
+hold shift+alt 0.05
+wait 2.0
+# round of punches 23
+box daze 0
+hold fire 0.05
+wait 0.33
+hold alt 0.05
+wait 0.55
+hold shift+fire 0.05
+wait 0.65
+hold shift+alt 0.05
+wait 2.0
+# round of punches 24
+box daze 0
+hold fire 0.05
+wait 0.33
+hold alt 0.05
+wait 0.55
+hold shift+fire 0.05
+wait 0.65
+hold shift+alt 0.05
+wait 2.0
+state steady-24
+# round of punches 25
+box daze 0
+hold fire 0.05
+wait 0.33
+hold alt 0.05
+wait 0.55
+hold shift+fire 0.05
+wait 0.65
+hold shift+alt 0.05
+wait 2.0
+key w up
+state end
+expect box_kos >= 2
+expect story_flags ~ viaduct.won
