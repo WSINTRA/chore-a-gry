@@ -140,6 +140,7 @@ pub(crate) const COMMANDS: &[&str] = &[
     "clock",
     "cobs",
     "course",
+    "deserted",
     "face",
     "gfx",
     "goto",
@@ -275,6 +276,21 @@ impl App {
                     crate::ride::meet(s);
                 } else {
                     js::error(&format!("ride: \"{line}\" (ride meet)"));
+                }
+            }
+            // `deserted [off]`: nobody else on the roads near him: the traffic and the people
+            // walking about within 400 m taken away, and none come while it lasts (a scenario
+            // that drives blind down a street runs nobody down); `deserted off` lets them come again
+            "deserted" => {
+                if word == "off" {
+                    s.spawn_t = 0.0;
+                } else {
+                    let (px, pz) = (s.him().x, s.him().z);
+                    let mine = s.him().car;
+                    s.spawn_t = 1.0e9;
+                    s.rig().vehicles.retain(|c| Some(c.id) == mine || c.driver != Driver::Ai || c.own > 0 || c.job || (c.x - px).hypot(c.z - pz) > 400.0);
+                    let stays: Vec<u32> = s.people().iter().filter(|h| s.crowd.stay(h.id).is_some()).map(|h| h.id).collect();
+                    s.rig().people.retain(|h| h.kind != HKind::Ped || h.actor || stays.contains(&h.id) || (h.x - px).hypot(h.z - pz) > 400.0);
                 }
             }
             "traffic" => {

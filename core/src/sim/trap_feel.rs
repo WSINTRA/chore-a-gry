@@ -51,6 +51,40 @@ impl Sim {
         self.parts.own()
     }
 
+    /// What a driver in the traffic (vehicle `id`, at `x`, `z` heading `h`) does about the traps
+    /// a match holds this step (`TrapHeld`), if any are near: one coming the other way stands
+    /// (0) until they are past, one behind them goes at the slower's pace and never by them
+    /// (none: nothing of a match near, or it is in it). Nothing else on the road is changed.
+    pub(crate) fn clear_of_match(&self, id: u32, x: f32, z: f32, h: f32) -> Option<f32> {
+        if !crate::compare::on(crate::compare::Rule::Match) {
+            return None;
+        }
+        let held = self.parts.get::<TrapHeld>().filter(|t| !t.by.is_empty())?;
+        if held.by.iter().any(|b| b.id == id) {
+            return None;
+        }
+        let (fx, fz) = (h.sin(), h.cos());
+        let mut pace: Option<f32> = None;
+        for b in &held.by {
+            let Some(o) = self.cars.iter().find(|c| c.id == b.id) else { continue };
+            let (rx, rz) = (o.x - x, o.z - z);
+            let (ahead, lat) = (rx * fx + rz * fz, -rx * fz + rz * fx);
+            let way = (o.h - h).cos();
+            let p = if way < -0.3 && ahead > -2.0 && ahead < 90.0 && lat.abs() < 10.0 {
+                // coming the other way: it stands where it is
+                0.0
+            } else if way > 0.3 && ahead > 0.0 && ahead < 70.0 && lat.abs() < 8.0 {
+                // behind them: sat back at the pace of the slower, closer in slower still
+                let v = o.fwd().max(0.0);
+                if ahead < 9.0 { 0.0 } else if ahead < 16.0 { v * 0.8 } else { v }
+            } else {
+                continue;
+            };
+            pace = Some(pace.map_or(p, |q| q.min(p)));
+        }
+        pace
+    }
+
     /// How the cob goes this step (`TrapFeel`): as it always has if nobody says otherwise.
     pub(crate) fn trap_feel(&self) -> TrapFeel {
         self.parts.get::<TrapFeel>().copied().unwrap_or_default()

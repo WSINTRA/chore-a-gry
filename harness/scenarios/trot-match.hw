@@ -1,0 +1,70 @@
+# Trotting matches (harness/docs/trot.md; harness/tasks/horsemanship.md H12-H14), his trap driven by the bot (feathered). match-keld-lane: a farmer waits at the top of Keld Lane, pulled up beside him the match is taken on, the cap drops and the stake (10 a side for a new face) goes with it, and the 963 m are trotted to the Keld Green turn. match-raven-gill and match-panda: a Romani man at the viaduct's end; a panda car comes on the match, which is called off (both stakes back), sits behind him till he pulls up and books him; the other man is waved on.
+# Done when: the Keld Lane match is decided in 115-165 s (120-170 s a km: 125 in the tests); the stake leaves with the cap; his trap is never hit (car_hp as it was); the panda car books him with no chase (heat stays 0: the points on his name are the unit test's) and the stakes come back (cash as before the match).
+time 13
+tp -2030 -600 0
+wait 3
+spawn trap 2
+mount
+until on_trap == true 4
+cash 200
+trot bot feather
+trot match keld-lane farmer steady
+cartp lane -2010 -544 -0.27
+hud on
+expect match == offered
+expect match_stake == 0
+until match == lined 8
+expect match_stake == 10
+orbit 30 9 2.2 1.2
+shot match-keld-lane-cap
+until match == on 5
+expect cash == 190
+expect trot_on == true
+orbit 150 9 2.4 1.2
+wait 4
+shot match-keld-lane-off
+until match_m > 450 90
+orbit 70 7 1.8 1.1
+shot match-keld-lane-mid
+until match == over 150
+expect matches == 1
+expect match_secs > 115
+expect match_secs < 165
+expect car_hp > 79
+state keld
+orbit off
+# match-raven-gill, match-panda
+trot match raven-gill romani front
+cartp lane -1371 -1042 -1.9
+wait 1
+cash 200
+until match == lined 8
+until match == on 5
+until match_m > 120 40
+orbit 160 10 2.6 1.2
+shot match-raven-gill
+trot panda
+wait 1
+expect match_last == police
+expect match == over
+expect heat == 0
+until panda == behind 3
+wait 3
+shot match-panda-behind
+until panda == out 30
+wait 2
+orbit 60 7 1.8 1.2
+shot match-panda-out
+until panda == booked 25
+expect heat == 0
+wait 2
+shot match-panda-booked
+until panda != booked 20
+expect heat == 0
+# (both stakes back: 200, or 220 if new ground was found on the way)
+expect cash > 199
+expect cash != 190
+expect matches == 1
+trot bot off
+release
+state end

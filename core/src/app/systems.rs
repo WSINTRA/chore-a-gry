@@ -98,6 +98,8 @@ const KEYS: &[Keys] = &[
     crate::jobs::keys,
     // the harness and the tests let him fight by himself
     crate::fight::keys,
+    // and drive a trotting match by himself
+    crate::trotting::keys,
 ];
 
 /// Who else stands about beside the simulation's people and vehicles (`sim::Stood`): what

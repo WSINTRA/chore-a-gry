@@ -241,7 +241,16 @@ off until he has. Blocked tasks name the question.
   the middle breaks at 8–15 s; feathered (Shift on and off on the tell), a player holds 26–30 km/h
   for 60 s without a break; the trot's legs keep their timing at 30 km/h (animq `vehicles` foot
   slide no worse than now). Must not change: the trap out of a match. Size 6.
-- [ ] **H12 A match on a lane.** `core/src/trotting.rs` (feature): offered by a driver at the fair,
+- [x] **H12 A match on a lane.** Done 2026-12-05, rule `match` (`harness/docs/trot.md`,
+  `trotting/game.rs`, `course.rs`, `rival.rs`; tests `trotting::match_tests`; scenario
+  `trot-match`). Courses `raven-gill` (809 m) and `keld-lane` (963 m). A feathered match takes
+  125 s a km on an empty road (both courses), 121 s for Keld Lane in the scenario; over 40 seeds
+  with the town's traffic the feathering bot beats a steady man 24 times (60%), the flat-out bot
+  1 (2%); no vehicle into a trap of the match in any of the 80. `Event::Matched` to the record
+  (`tm`, `tw`; `bk` for bookings). NPC traps out of a match are as they were (`clear_of_match`
+  only answers while a match holds traps). Not done: a match "out to a mark and back"
+  (courses are point to point), and a match offered by a named driver at the fair (a man on the
+  Fair Field or The Green says where he will wait). Offered by a driver at the fair,
   on The Green or pulled up on a lane (question 1). A course of 0.8–2 km on the country lanes,
   out to a mark (a milestone, a gate, a wayside thing from MR6) and back, or point to point;
   a man drops a cap to start; the first trap home trotting wins; a break that gains ground puts
@@ -253,11 +262,22 @@ off until he has. Blocked tasks name the question.
   of 40 seeds and a flat-out bot in under 20%; 0 car-trap collisions in 40 runs; the record
   counts matches (`record.rs` hears an `Event`, no Gazette page without the author). Must not
   change: NPC trap traffic outside a match. Size 10. After H11; blocked on 1 and 10.
-- [ ] **H13 The stake.** A third man holds both stakes (cash moves on the drop of the cap and at
+- [x] **H13 The stake.** Done 2026-12-05 (`core/src/trotting/stake.rs`): £10/20/30/40/60 a side
+  by his standing (`jobs::TIERS`), never more than he has (under £10: for the name of it); taken
+  when the cap drops, twice back to the winner, both back if called off; no odds screen. Tests:
+  1000 matches balance to the penny (the held stakes always paid out); in the whole match the
+  stake moves as the end says in 80 matches with traffic (`trotting::match_tests`). A third man holds both stakes (cash moves on the drop of the cap and at
   the line); sums by tier (question 2). Files `trotting/stake.rs`. Done when: cash in and out
   always balance in a test of 1000 matches; a match abandoned (police, a crash) gives both stakes
   back. Size 2. Blocked on 2.
-- [ ] **H14 The police and a match.** Question 3's answer, built with `prejudice.rs`'s weighing,
+- [x] **H14 The police and a match.** Done 2026-12-05 (`core/src/trotting/panda.rs`, the verb
+  `Sim::booked` in `sim/verbs.rs`): a panda car going about its business within 70 m, in sight,
+  calls the match off (stakes back) and the other man is waved on; it sits 11 m behind him, blue
+  light going, until he pulls up; the constable walks up and books him for "furious driving"
+  (Highway Act 1835): 1 point weighed by `prejudice.rs` (1.5 on his name), no heat level, no
+  chase, no arrest; never pulled up, a summons in the post after 45 s. `Event::Booked` to the
+  record. Test `a_panda_car_books_him_and_waves_the_other_man_on` (booked 16.8 s after it
+  came); scenario `trot-match` (`match-panda-behind`, `-out`, `-booked`). Question 3's answer, built with `prejudice.rs`'s weighing,
   never a new chase; `police.rs` only through a verb in `sim/verbs.rs`. Scenario `trotting`
   (`match-panda`). Size 3. Blocked on 3.
 
@@ -343,3 +363,7 @@ recommendation above:
     calendar after the story's fair.
 
 - 2026-12-05, the author: H7's top at 348 s (the bends hold him) is fine; the band stays 330–350.
+- 2026-12-05, the author, on H12–H14:
+  - Shift pulsed on and off (the gait's loophole) stays as it is.
+  - Rivals' cobs at 1.3–1.5 against his 1.0 is fine.
+  - The HUD calls every rival "A CHALLENGER": never his kind.
