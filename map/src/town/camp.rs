@@ -16,9 +16,11 @@ use crate::roads::{self, poly_contains, poly_dist, Net, P};
 /// nearly square on, another family's turned in beside it): where (in the camp's frame) and
 /// which way their shafts point (radians from the frame's +x).
 const WAGONS: [(f32, f32, f32); 2] = [(-23.5, -1.5, 0.33), (-19.0, 9.5, -0.6)];
-/// Half the side of the box the fire's ring of stones stands in (the stones are 1.05 m out and
-/// 0.26 m long).
-const HEARTH_R: f32 = 1.2;
+/// Half the side of the square the fire's ring of stones stands in (the stones are 1.05 m out
+/// and 0.26 m long), and how high its boxes stand: over a step (`moves::STEP`), under a camera
+/// low over the fire.
+const HEARTH_R: f32 = 1.18;
+const HEARTH_H: f32 = 0.5;
 /// The caravan across the north side, its door to the fire, its drawbar away from the lane.
 const CARAVAN: (f32, f32, f32) = (-10.5, -13.5, PI);
 
@@ -59,7 +61,7 @@ pub fn solid_things(x: f32, z: f32, face: P) -> Vec<(&'static str, f32, f32)> {
     let at = |x: f32, z: f32| cf.p(x, z);
     let mut v = vec![];
     let (fx, fz) = at(-9.0, 0.0);
-    v.push(("hearth", fx, fz));
+    v.push(("hearth's ring", fx + HEARTH_R - 0.13, fz));
     for (dx, dz) in [(2.6f32, 1.4f32), (-2.4, 1.8), (-0.6, -2.7)] {
         v.push(("log seat", fx + dx, fz + dz));
     }
@@ -135,10 +137,18 @@ pub(super) fn camp(g: &mut Gen, n: &Net, k: usize) {
 
 /// The fire spot: a round bed of grey ash with charcoal in the middle in a ring of stones, the
 /// fire laid on it, the kettle iron with the black kettle hung over the flames, logs to sit on.
-/// The ring and the fire in it are a low box he walks round (the iron's upright, a rod, is not).
+/// The ring of stones is a low wall he walks round, four boxes along its four sides (the iron's
+/// upright, a rod, is not): hollow, so that a camera low over it still sees the fire in the
+/// middle (`clear_view` stops at any box, and a box over the fire hid it from 07's `firecam`).
 fn hearth(g: &mut Gen, fx: f32, fz: f32) {
     let gy = ground_y(fx, fz);
-    g.c.colliders.push(Collider { min_x: fx - HEARTH_R, max_x: fx + HEARTH_R, min_z: fz - HEARTH_R, max_z: fz + HEARTH_R, h: gy + 0.7, los: false });
+    let (o, i, h) = (HEARTH_R, HEARTH_R - 0.26, gy + HEARTH_H);
+    for s in [-1.0f32, 1.0] {
+        let (a, b) = (fx + s * i, fx + s * o);
+        g.c.colliders.push(Collider { min_x: a.min(b), max_x: a.max(b), min_z: fz - i, max_z: fz + i, h, los: false });
+        let (a, b) = (fz + s * i, fz + s * o);
+        g.c.colliders.push(Collider { min_x: fx - o, max_x: fx + o, min_z: a.min(b), max_z: a.max(b), h, los: false });
+    }
     g.p.col(0x4a4640).prism(&tr(fx, gy, fz), 1.0, 0.96, 0.05, 14, true);
     g.p.col(0x1a1714).prism(&tr(fx, gy + 0.04, fz), 0.62, 0.5, 0.04, 12, true);
     for i in 0..9 {

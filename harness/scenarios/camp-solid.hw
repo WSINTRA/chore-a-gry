@@ -26,19 +26,8 @@ key w up
 wait 0.3
 expect x > -2574.0
 shot varder-east
-# hearth, from the west
-tp -2566.97 -1570.27 1.571
-look 1.571 0.28
-orbit 60 3.2 1.8 0.9
-wait 0.4
-key w down
-wait 2
-key w up
-wait 0.3
-expect x < -2565.12
-shot hearth-west
-# hearth, from the east
-tp -2560.88 -1570.27 -1.571
+# hearth's ring, from the east
+tp -2560.90 -1570.27 -1.571
 look -1.571 0.28
 orbit 60 3.2 1.8 0.9
 wait 0.4
@@ -46,8 +35,8 @@ key w down
 wait 2
 key w up
 wait 0.3
-expect x > -2562.73
-shot hearth-east
+expect x > -2562.75
+shot hearth-s-ring-east
 # log seat, from the east
 tp -2558.58 -1568.87 -1.571
 look -1.571 0.28

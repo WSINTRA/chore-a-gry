@@ -210,8 +210,10 @@ Each is one commit. Heavy work goes through `harness/remote.sh` on the Studio. S
 - Fixed when: in `camp-solid` and the test he is never inside any camp prop's footprint (`humans_in_walls == 0`, position checks); the `kindle` action at the fire still plays in `story-07`.
 - Goldens: the camp tile's `site hide` line.
 - Note: P69 (placeholder chair and crates, open) will replace some of these; whoever does P69 keeps the footprints.
-- [x] Done: the hearth a box 2.4 m square and 0.7 m high round its ring (the kettle iron's
-  upright, a rod, is not), the chair, the water carrier and the gas bottle boxes of their own, the
+- [x] Done: the hearth a low wall round its ring of stones, four boxes 0.5 m high on a square
+  2.36 m across, hollow (a 0.7 m box over the fire hid it, and Abraham behind it, from 07's
+  `firecam` shot: `the_story_cameras_have_their_peoples_heads_in_the_picture`; the kettle
+  iron's upright, a rod, is not solid), the chair, the water carrier and the gas bottle boxes of their own, the
   stacked milk crates' box as high as the two; the washing and its poles walked through. Tests
   `sim::camp_tests::everything_at_the_camp_is_solid` (each named thing and both tethered cobs,
   with the animals about) and `he_walks_at_everything_at_the_camp_from_four_sides_and_never_into_it`
