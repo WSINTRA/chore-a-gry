@@ -52,7 +52,7 @@ Each has a recommendation; nothing that depends on one starts until it is answer
    barks (the dealer's "she's worth every penny", a farmer's "you're on") as DRAFT lines in a
    `barks` scene for you to rewrite and record, or none.
 9. **The trap or a sulky for races?** Real trotting uses a light two-wheeled sulky. *Recommend
-   the trap for now* (it is his, it is drawn and driven); a sulky (H17) only if you want races to
+   the trap for now* (it is his, it is drawn and driven); a sulky (H18) only if you want races to
    look the part.
 10. **Who deals and who races.** Most trotting men in Wales are farmers and tradesmen, a quarter
     Travellers (the interview below). *Recommend mixed fields of both,* and dealers at the fair
@@ -310,3 +310,34 @@ off until he has. Blocked tasks name the question.
 
 About 69 agent-hours with all of them; the three strands' cores (H6, H7, H11, H12, H15, H16)
 are about 40.
+
+## The author's answers (2026-12-05)
+
+The author answered "start as recommended" to all thirteen questions. Each answer is the
+recommendation above:
+
+1. **Races:** free play only, offered at the fair, on The Green or by a driver on a lane, after
+   scene 06. No scene needs one and none changes.
+2. **Betting:** a stake, not a book. Two drivers put up the same sum, a third man holds it, the
+   winner takes both. Capped by his tier, £10–£60; no odds screen, no side-bets menu; losing costs
+   the stake and nothing else.
+3. **The police:** as recommended. A panda that comes on a race sits behind with its blue light
+   going and books him for "furious driving" (Highway Act 1835); the other driver is waved on.
+   Heat 1, through the prejudice weighing already there; no chase, no arrest unless he drives
+   into the car. Races start where no panda is in sight.
+4. **Haggling:** a short minigame, easy to finish and hard to do well; the dealer reads only what
+   the player did.
+5. **Neglect:** care can slip from "kushti" to "dull" and stops there; he never suffers on screen.
+   After two missed days Maureen sees to him (hay and water, no line).
+6. **Losing the cob:** never for good. His own cob cannot be sold or staked; other horses he buys
+   can be sold on.
+7. **A HUD for his condition:** no new bar; a small card of three words (fed, feet, fit) for four
+   seconds at the tether or getting up on the trap.
+8. **The story:** stays the same. No new scene; barks only as DRAFT lines in a `barks` scene for
+   the author, or none.
+9. **The trap or a sulky:** the trap. No sulky (H18 is not built).
+10. **Who deals and who races:** mixed fields of Romani and non-Romani men; no trickery mechanic.
+11. **Words:** only from the Lav wordbook, then kratylos, each asked of the author before use.
+12. **The cob's name:** none. He stays "the cob" / "the gry".
+13. **Fair days in free play:** the Fair Field holds a fair one day in seven of the game's
+    calendar after the story's fair.
