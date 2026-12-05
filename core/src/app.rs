@@ -109,6 +109,8 @@ pub const SNAPSHOT_KEYS: &[&str] = &[
     "ground_rescues", "ground_rescue", "far_gap", "cam_ground", "hoof_sink",
     // App::horsebox_snapshot: the nearest horsebox's ramp, the horses in a box, their hooves on a ramp
     "ramp", "boxed", "ramp_frames", "ramp_sink", "ramp_float",
+    // App::board_snapshot: how far into vehicles he went getting in and out the last time (`sim/doors.rs`)
+    "board_in", "board_out", "board_by",
     // App::blend_snapshot: the snap measure of the posing (`render/blend.rs`, harness/docs/blend.md)
     // App::animq_snapshot: the movement-quality probe (`render/animq.rs`, harness/docs/animq.md)
     "aq",
@@ -179,6 +181,15 @@ impl App {
             r.1,
             r.2,
         )
+    }
+
+    /// Getting in and out (`sim/doors.rs`, harness/docs/game.md): how far his body went into the
+    /// vehicle the last time he got in, on his way to its door; into it where he was put the
+    /// last time he got out; into any other vehicle on his way to the door (metres, past how far
+    /// he is at the door or step itself).
+    fn board_snapshot(&self) -> String {
+        let t = self.sim.posing().him.through;
+        format!(",\"board_in\":{:.3},\"board_out\":{:.3},\"board_by\":{:.3}", t.walk, t.out, t.by)
     }
 
     /// The snap measure of the posing since `snap reset` (harness/docs/blend.md): the worst turn
@@ -288,7 +299,7 @@ impl App {
             crate::daytime::clock_text(self.hour),
             self.story.day_hint().unwrap_or(""),
             crate::daytime::lamps_on(self.hour),
-            self.ground_snapshot() + &self.horsebox_snapshot() + &self.animq_snapshot(),
+            self.ground_snapshot() + &self.horsebox_snapshot() + &self.board_snapshot() + &self.animq_snapshot(),
             self.blend_snapshot(),
             crate::animals::of(s).snapshot(s) + &crate::ride::snapshot(s),
             // the features' fields

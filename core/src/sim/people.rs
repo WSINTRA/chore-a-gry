@@ -374,6 +374,9 @@ pub struct Player {
     /// STORY HOOK: a bale of hay in his arms, taken up by a scene (`act lift`, put down by `act
     /// setdown`): drawn as a job's is, and he walks with it, no faster.
     pub(crate) carry: bool,
+    /// Harness: how far his body went into vehicles the last time he got in and out
+    /// (`doors::Through`).
+    pub(crate) through: doors::Through,
 }
 
 /// PLAY-AS HOOK: what is kept of Ladjo while the player is somebody else, and given back to him
@@ -610,11 +613,34 @@ impl Sim {
         let (r0, f0) = self.cars[i].to_local(px, pz);
         // a bike is got on its own ways (`How::Bike`: `sim/moto/mount.rs`)
         if kind == CarKind::Moto && !ride {
+            self.through_from(i);
             moto::board_on(self, i, r0, f0);
             return;
         }
         // (FARM HOOK: the tractor and the quad are climbed onto as the trap is, from either side)
         let trap = kind.climbed();
+        let (side, path, n, len) = if crate::compare::on(crate::compare::Rule::Doors) {
+            // round it to the nearer door or step, clear of it and of what is beside it
+            // (`sim/doors.rs`): up beside a driver the nearside step; the bus by its one door
+            self.way_to_door(i, (r0, f0), if ride { &[-1.0] } else { doors::sides(kind) })
+        } else {
+            self.way_to_door_was(i, kind, ride, trap, (r0, f0))
+        };
+        // (up beside a driver: he goes round to the nearside step while the driver pulls up,
+        // climbs up and sits beside them; not with the police after him: nobody stops for that)
+        if ride && self.heat.level > 0 {
+            self.fx.push(Fx::Toast("NOBODY STOPS FOR YOU WITH THE MUSKRA'S ABOUT".into()));
+            return;
+        }
+        self.through_from(i);
+        self.player.board = Some(Board { car: id, leaving: false, t: 0.0, total: 0.0, path, n, len, side, how: if ride { How::Beside } else if trap { How::Step } else { How::Door }, latch: false });
+        self.player.kx = 0.0;
+        self.player.kz = 0.0;
+    }
+
+    /// The walk to a door as it was before `Rule::Doors`: the side, the way in the vehicle's
+    /// frame, how many points and its length.
+    fn way_to_door_was(&self, i: usize, kind: CarKind, ride: bool, trap: bool, (r0, f0): (f32, f32)) -> (f32, [(f32, f32); 4], usize, f32) {
         let sp = kind.spec();
         // The driver's door is on the right; the trap has a step either side. If the door is
         // against a wall he goes in from the other side and slides across. (Up beside a driver
@@ -659,15 +685,7 @@ impl Sim {
         path[n] = door;
         n += 1;
         let len = (1..n).map(|k| (path[k].0 - path[k - 1].0).hypot(path[k].1 - path[k - 1].1)).sum();
-        // (up beside a driver: he goes round to the nearside step while the driver pulls up,
-        // climbs up and sits beside them; not with the police after him: nobody stops for that)
-        if ride && self.heat.level > 0 {
-            self.fx.push(Fx::Toast("NOBODY STOPS FOR YOU WITH THE MUSKRA'S ABOUT".into()));
-            return;
-        }
-        self.player.board = Some(Board { car: id, leaving: false, t: 0.0, total: 0.0, path, n, len, side, how: if ride { How::Beside } else if trap { How::Step } else { How::Door }, latch: false });
-        self.player.kx = 0.0;
-        self.player.kz = 0.0;
+        (side, path, n, len)
     }
 
     /// The player is in the seat: the vehicle is his.
@@ -707,17 +725,27 @@ impl Sim {
         // out of the driver's door unless something is in the way
         let mut side = 1.0;
         let mut spot = (0.0, 0.0);
-        for _ in 0..2 {
+        if crate::compare::on(crate::compare::Rule::Doors) {
+            // (a wall or another vehicle: `sim/doors.rs`)
+            side = self.side_out(i);
             let d = door_local(kind, side);
             let (mut wx, mut wz) = self.cars[i].local(d.0 + side * 0.25, d.1);
-            let (ox, oz) = (wx, wz);
             self.world.collide_circle(&mut wx, &mut wz, 0.4);
             spot = (wx, wz);
-            if (wx - ox).hypot(wz - oz) < 0.25 {
-                break;
+        } else {
+            for _ in 0..2 {
+                let d = door_local(kind, side);
+                let (mut wx, mut wz) = self.cars[i].local(d.0 + side * 0.25, d.1);
+                let (ox, oz) = (wx, wz);
+                self.world.collide_circle(&mut wx, &mut wz, 0.4);
+                spot = (wx, wz);
+                if (wx - ox).hypot(wz - oz) < 0.25 {
+                    break;
+                }
+                side = -side;
             }
-            side = -side;
         }
+        self.player.through.out = 0.0;
         self.player.car = None;
         self.player.heading = h;
         if sp > 4.0 {
@@ -725,6 +753,7 @@ impl Sim {
             self.player.z = spot.1;
             self.player.kx = vx * 0.6;
             self.player.kz = vz * 0.6;
+            self.player.through.out = self.through_now(i, door_local(kind, side)).0;
             self.fx.push(Fx::Sound { name: "door", vol: 0.8 });
             if sp > 12.0 {
                 self.hurt_player((sp - 10.0) * 1.2);
@@ -773,9 +802,20 @@ impl Sim {
             if r.hypot(f) > 10.0 {
                 return;
             }
+            let doors = crate::compare::on(crate::compare::Rule::Doors) && b.how.bike().is_none();
+            // (with the rule, out of its way if it comes at him: `sim/doors.rs`)
+            if doors {
+                self.out_of_its_way(i);
+            }
+            let (r, f) = self.cars[i].to_local(self.player.x, self.player.z);
             let old = b.path[0];
             b.path[0] = (r, f);
             b.len += (b.path[1].0 - r).hypot(b.path[1].1 - f) - (b.path[1].0 - old.0).hypot(b.path[1].1 - old.1);
+            // (and the way round from where he is now to the same door, when the one he had
+            // would go through it)
+            if doors && !self.way_holds(i, &b.path, b.n) {
+                (_, b.path, b.n, b.len) = self.way_to_door(i, (r, f), &[b.side]);
+            }
             b.t = 0.0;
             self.player.speed = 0.0;
             self.player.board = Some(b);
@@ -798,6 +838,9 @@ impl Sim {
                 p.kz = kz;
                 p.speed = 0.0;
                 self.world.collide_circle(&mut self.player.x, &mut self.player.z, 0.38);
+                let (out, by) = self.through_now(i, b.path[1]);
+                let t = &mut self.player.through;
+                (t.out, t.by) = (t.out.max(out), t.by.max(by));
             } else if b.how == How::Beside {
                 self.tell(Event::SatBeside(i));
             } else {
@@ -862,7 +905,17 @@ impl Sim {
         p.heading = heading;
         p.speed = speed;
         p.phase += speed * dt * gait_rate(speed);
-        p.board = Some(b);
+        // (the measure: into it on the walk to the door, into it or anything else; and where
+        // he stands getting out, once he is out of the seat)
+        let (into, by) = self.through_now(i, if b.leaving { b.path[1] } else { b.path[b.n - 1] });
+        let t = &mut self.player.through;
+        match stage {
+            BoardStage::Approach => (t.walk, t.by) = (t.walk.max(into - t.from.0), t.by.max(by - t.from.1)),
+            // (off a bike he stands to it, holding it, as `sim/moto/mount.rs` has him)
+            BoardStage::Clear if b.how.bike().is_none() => (t.out, t.by) = (t.out.max(into), t.by.max(by)),
+            _ => {}
+        }
+        self.player.board = Some(b);
     }
 
     /// For the renderer: how the player is getting in or out right now.

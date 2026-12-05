@@ -71,10 +71,19 @@ pub(crate) enum Rule {
     /// A fighter's head, turned by his look and a blow's snap together, goes no further off
     /// his chest than 75° (`render/people.rs` `pose_head`; task AN18); off, as far as they sum.
     Neck,
+    /// The walk to a vehicle's door goes round it (and round anything beside it) to the nearer
+    /// door, and getting out he is put clear of it and of what stands beside it (`sim/doors.rs`);
+    /// off, the right-hand side by the nearer end, whatever is there.
+    Doors,
+    /// A horse's hind end (or fore) is let down to a hoof planted on ground that falls away from
+    /// it (the top of a horsebox's ramp), or lifted to one on ground that rises, so the hoof
+    /// stands on it (`beasts/hooves.rs`); off, the leg reaches no further than its pivot gives
+    /// and the hoof can stand off the ramp, or in it.
+    Haunch,
 }
 
 /// Each by the name the command, the page and the snapshot use.
-const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear), ("ring", Rule::Ring), ("lunge", Rule::Lunge), ("glance", Rule::Glance), ("neck", Rule::Neck)];
+const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear), ("ring", Rule::Ring), ("lunge", Rule::Lunge), ("glance", Rule::Glance), ("neck", Rule::Neck), ("doors", Rule::Doors), ("haunch", Rule::Haunch)];
 
 thread_local! {
     /// A bit for each that is off.

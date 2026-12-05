@@ -201,6 +201,12 @@ pub fn ramp_angle(c: &Car) -> f32 {
     }
 }
 
+/// How far ahead of its middle the ramp's end is as it stands now (behind it: under 0), let down
+/// or on its way, metres; up, the hinge's.
+pub(crate) fn ramp_back(c: &Car) -> f32 {
+    HINGE_X - ramp_angle(c).sin().max(0.0) * RAMP_LEN
+}
+
 /// What it lays for feet as it stands: the box's floor, and the ramp while it is down (the
 /// tops of its battens, which a hoof stands on).
 pub(crate) fn lays(c: &Car) -> Vec<Laid> {
@@ -209,7 +215,10 @@ pub(crate) fn lays(c: &Car) -> Vec<Laid> {
     if ramp_down(c) {
         let (down, n) = ramp_axes(ramp_angle(c));
         let o = v3(HINGE_X, FLOOR, -RAMP_W / 2.0) + n * BATTEN;
-        out.push(laid(&fr, o, down * RAMP_LEN, v3(0.0, 0.0, RAMP_W)));
+        // (drawn back up its slope to the floor's edge: lifted off the hinge by its battens, it
+        // would start a little behind the floor, and a foot between the two would find the road)
+        let back = if down.x < -0.1 { (o.x - HINGE_X) / down.x } else { 0.0 };
+        out.push(laid(&fr, o - down * back, down * (RAMP_LEN + back), v3(0.0, 0.0, RAMP_W)));
     }
     out
 }

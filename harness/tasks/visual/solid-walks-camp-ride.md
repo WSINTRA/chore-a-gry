@@ -226,15 +226,26 @@ would ghost through a car to get to the other side before entering". Not yet rep
 measured. Guess, to be confirmed: the walk to the door goes straight to the door's place and the
 car's own body is not an obstacle to it.
 
-- [ ] **T-D1 See it.** A scenario that stands him at eight points round a parked car (and a van,
+- [x] **T-D1 See it.** A scenario that stands him at eight points round a parked car (and a van,
   the trap, a bike) and asks to get in from each; a measure of how far his body is inside the
   car's footprint on the way to the door and on the way out. Nothing changes in play. Done when
   the fault shows as a number, by vehicle and side.
+  Done: `harness/scenarios/doors.hw` (`goto round <k>`; snapshot `board_in`, `board_out`,
+  `board_by`) and the test `sim::doors::tests::he_walks_round_a_vehicle_to_its_door_not_through_it`
+  (every kind, eight points, printed with the rule off and on). Without the rule: on open ground
+  the cars were already walked round (0); the bus 1.44 m through itself (its one door is on its
+  near side whichever side he came from), a sedan with a van at its door 0.32 m into the van, a
+  sedan that pulled up as he walked 0.27 m into it, a tractor's trailer 0.06 m.
 - [ ] **T-D2 He walks round.** The walk to a door goes round the car's footprint (the walker of
   task A, `Sim::clear_way`, if it serves; otherwise by the nearer end of the car), and where he
   is put getting out is clear of the car and of what stands beside it. Behind a `compare.rs`
   rule; the mount animations' animq numbers no worse. Done when T-D1's measure is zero and the
   author has played it.
+  Built, to be played: the rule `doors` (`core/src/sim/doors.rs`): the nearer door by the walk
+  round (the driver's unless the passenger's is 1.5 m shorter: he slides across), the path round
+  the footprint's corners the shorter way, a door blocked by a wall or another vehicle not
+  chosen, the way made again if the car moves, and getting out on the side that is clear. All
+  three measures 0 with it.
 
 
 ## 4. Overlap with the two other plans
