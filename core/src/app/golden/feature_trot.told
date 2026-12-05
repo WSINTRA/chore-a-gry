@@ -1,3 +1,17 @@
+match	0:""
+match_course	0:""
+match_free	0:false
+match_last	0:""
+match_len	0:0
+match_m	0:0
+match_rival	0:""
+match_rival_m	0:0
+match_secs	0:0.0
+match_stake	0:0
+match_style	0:""
+match_wins	0:0
+matches	0:0
+panda	0:""
 trot_breaks	0:0
 trot_broken	0:false
 trot_long	0:0.00

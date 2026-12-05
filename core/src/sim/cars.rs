@@ -1107,6 +1107,12 @@ impl Sim {
                 }
             }
         }
+        // a trotting match on the road (`TrapHeld`): it waits behind the traps at their pace,
+        // and one coming the other way stands until they are by
+        if let Some(pace) = self.clear_of_match(self.cars[i].id, me.x, me.z, me.h) {
+            tgt = tgt.min(pace);
+            halt |= pace <= 0.0;
+        }
         let (blocked, stuck_on) = self.car_held_up(i, ai, me, &mut tgt);
         // steer off the cars left at the kerb rather than brush them (`sim/parking.rs`)
         if !trap {

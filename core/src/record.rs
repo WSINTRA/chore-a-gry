@@ -46,6 +46,17 @@ pub(crate) fn hear(s: &mut Sim, ev: &Event) {
         }
         Event::Wanted { from, to } => mine(s).heat(from, to),
         Event::Paid(key) => mine(s).job(key),
+        Event::Matched { won } => {
+            let r = mine(s);
+            r.matches += 1;
+            r.match_wins += won as u32;
+            r.dirty = true;
+        }
+        Event::Booked => {
+            let r = mine(s);
+            r.booked += 1;
+            r.dirty = true;
+        }
         _ => {}
     }
 }
@@ -97,6 +108,11 @@ pub struct RunRecord {
     pub horses: u32,
     /// Times he was stopped and searched (the prejudice the paper never reports).
     pub searches: u32,
+    /// Trotting matches decided, and how many of them he won; times he was booked for one
+    /// ("furious driving"). Counted, and no Gazette page made of them without the author.
+    pub matches: u32,
+    pub match_wins: u32,
+    pub booked: u32,
     /// The story's part: the fight on The Green (05), the fair won (06) after losing so many fair
     /// fights, Mallone's van taken (10), Mallone beaten on the viaduct and left there (11).
     pub green: bool,
@@ -357,6 +373,9 @@ impl RunRecord {
             ("fl", self.fair_lost),
             ("vn", b(self.van)),
             ("vd", b(self.viaduct)),
+            ("tm", self.matches),
+            ("tw", self.match_wins),
+            ("bk", self.booked),
         ]
     }
 
@@ -379,6 +398,9 @@ impl RunRecord {
             "fl" => self.fair_lost = v,
             "vn" => self.van = v > 0,
             "vd" => self.viaduct = v > 0,
+            "tm" => self.matches = v,
+            "tw" => self.match_wins = v,
+            "bk" => self.booked = v,
             _ => return false,
         }
         self.dirty = true;

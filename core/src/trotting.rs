@@ -1,6 +1,10 @@
 //! Trotting matches (`harness/tasks/horsemanship.md`, H11–H14): free play only, after scene 06
 //! (the author's answers, 2026-12-05). In a match, and only there, his cob trots: Shift
-//! lengthens the trot and can break it (`trotting/gait.rs`, the rule `trot`).
+//! lengthens the trot and can break it (`trotting/gait.rs`, the rule `trot`). A match is
+//! offered by a man waiting at a course's start on the lanes, or on the Fair Field or The Green
+//! (`trotting/game.rs`, the rule `match`), trotted point to point against him (`rival.rs`,
+//! `course.rs`), for a stake held by the man with the cap (`stake.rs`); a panda car that comes
+//! on it books him and waves the other man on (`panda.rs`).
 //!
 //! Its state is its own, kept with the world (`sim::Parts`: `of`, `mine`) because its system
 //! runs in the step, before the cars are moved: it hands the traps it holds to a pace to the
@@ -9,10 +13,25 @@ use crate::compare::{self, Rule};
 use crate::feature::{Cx, Feature, StoryView};
 use crate::sim::{Driver, Fx, Held, Input, Known, Phase, Sim, Step};
 
+pub(crate) mod course;
 pub(crate) mod gait;
+pub(crate) mod game;
 pub(crate) mod panda;
+pub(crate) mod rival;
 pub(crate) mod stake;
 use gait::{Bottom, Stride};
+use game::{Game, Stage};
+use rival::{Hands, Kind, Style};
+
+/// Who drives his trap in a match for the harness and the tests (`trot bot`): nobody (his own
+/// keys), a driver who feathers well, or one who holds it flat out.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Bot {
+    #[default]
+    Off,
+    Feather,
+    Flat,
+}
 
 /// The matches' own state.
 #[derive(Default)]
@@ -23,6 +42,26 @@ pub(crate) struct Trotting {
     stride: Stride,
     /// Seconds Shift has been held since he last let it go.
     pushed: f32,
+    /// He may be offered a match: free play after scene 06, no scene on (the shell's to say
+    /// each frame), or the harness's say.
+    free: bool,
+    free_harness: bool,
+    /// The match offered, lined up, trotted or being cleared away.
+    game: Option<Game>,
+    /// A panda car that came on a match, until it is done with him.
+    panda: Option<panda::Panda>,
+    /// Seconds until a match is offered again.
+    cd: f32,
+    /// Matches offered so far (each one's seed).
+    n: u32,
+    /// Matches decided, and won; times booked; how the last one ended.
+    matches: u32,
+    wins: u32,
+    last: &'static str,
+    /// Who drives his trap in a match (`Bot`), his hands, and his keys for the next step.
+    bot: Bot,
+    hands: Option<Hands>,
+    keys: (bool, bool),
 }
 
 /// To read (nothing has happened yet: none).
@@ -43,38 +82,89 @@ pub(crate) const STEPS: &[(Phase, Step)] = &[(Phase::Player, |s, inp, dt| step(s
 impl Trotting {
     /// His trap goes by a match's trot now.
     fn trotting(&self) -> bool {
-        self.practice
+        self.practice || self.game.as_ref().is_some_and(|g| g.stage == Stage::On)
     }
 }
 
-/// The step's work: his cob's stride from his keys, handed to the trap.
+/// The step's work: the match, and his cob's stride from his keys, handed to the trap.
 fn step(s: &mut Sim, inp: &Input, dt: f32) {
     if s.parts().get::<Trotting>().is_none() {
         return;
     }
     s.trap_held().by.clear();
-    if !compare::on(Rule::Trot) || !of(s).trotting() {
+    let mut t = s.parts.lend::<Trotting>();
+    if compare::on(Rule::Trot) {
+        game::step(&mut t, s, dt);
+        stride(&mut t, s, inp, dt);
+    }
+    s.parts.back(t);
+}
+
+/// His cob's stride in a match, from his keys (or the bot's), handed to his trap.
+fn stride(t: &mut Trotting, s: &mut Sim, inp: &Input, dt: f32) {
+    if !t.trotting() {
         return;
     }
     let Some((id, v)) = s.his_car().filter(|c| c.is_trap() && c.driver == Driver::Player).map(|c| (c.id, c.fwd())) else { return };
     let f = s.trap_feel();
     let bottom = Bottom { lasts: f.lasts, back: f.back };
-    let t = mine(s);
+    let (push, pull) = if t.bot == Bot::Off { (inp.sprint, inp.jump) } else { t.keys };
     let was = t.stride.telling();
-    let (pace, trot) = t.stride.step(inp.sprint, inp.jump, v, bottom, dt);
-    t.pushed = if inp.sprint && !inp.jump { t.pushed + dt } else { 0.0 };
+    let (pace, trot) = t.stride.step(push, pull, v, bottom, dt);
+    t.pushed = if push && !pull { t.pushed + dt } else { 0.0 };
     let tell = t.stride.telling();
     s.trap_held().by.push(Held { id, pace, trot, tell });
     if tell && !was {
         s.show(Fx::Sound { name: "snort", vol: 0.8 });
     }
+    // the bot's keys for the next step
+    let left = t.game.as_ref().map_or(f32::MAX, |g| g.course().len - g.s);
+    t.keys = match t.bot {
+        Bot::Off => (false, false),
+        Bot::Flat => (!t.stride.broken, t.stride.broken),
+        Bot::Feather => t.hands.get_or_insert(Hands::new(Style::Steady, 2.0, 0.0)).reins(&t.stride, left, dt),
+    };
+}
+
+/// His keys while the bot drives him in a match (`sim::Keys`, `app::systems::KEYS`): steered
+/// along the course's line, forward, Shift and Space as the bot's hands say; stood with the
+/// reins in until the cap drops.
+pub(crate) fn keys(s: &mut Sim, inp: &Input) -> Input {
+    let t = of(s);
+    if t.bot == Bot::Off {
+        return *inp;
+    }
+    let Some(g) = t.game.as_ref() else { return *inp };
+    let Some(c) = s.his_car().filter(|c| c.is_trap() && c.driver == Driver::Player) else { return *inp };
+    if g.stage != Stage::On {
+        return Input { jump: true, ..*inp };
+    }
+    let co = g.course();
+    let v = c.fwd();
+    let (aim, _) = co.at(g.s + 4.0 + v.abs() * 0.6, 0.0);
+    let wrap = |a: f32| (a + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+    let err = wrap((aim[0] - c.x).atan2(aim[1] - c.z) - c.h);
+    let bend = rival::bend_ahead(co, g.s, c.h);
+    let (push, pull) = t.keys;
+    // (and never into anything slower in front of him in his lane: off the reins until it is
+    // clear)
+    let (fx, fz) = (c.h.sin(), c.h.cos());
+    let held_up = rival::someone_ahead(s, c.x, c.z, c.h, v)
+        || s.cars().iter().any(|o| {
+            let (rx, rz) = (o.x - c.x, o.z - c.z);
+            let (ahead, lat) = (rx * fx + rz * fz, -rx * fz + rz * fx);
+            o.id != c.id && ahead > 0.5 && ahead < 6.0 + v.max(0.0) * 1.2 + o.kind.spec().len * 0.5 && lat.abs() < 1.9 && o.vx * fx + o.vz * fz < v - 0.5
+        });
+    Input { fwd: if held_up { 0.0 } else { 1.0 }, strafe: -(err * 2.2).clamp(-1.0, 1.0), sprint: push && !bend && !held_up, jump: pull, ..*inp }
 }
 
 /// The shell's side of it.
 #[derive(Default)]
 pub(crate) struct Trot;
 
-const SNAPSHOT_KEYS: &[&str] = &["trot_on", "trot_long", "trot_strain", "trot_tell", "trot_broken", "trot_breaks", "trot_pushed"];
+const SNAPSHOT_KEYS: &[&str] = &[
+    "trot_on", "trot_long", "trot_strain", "trot_tell", "trot_broken", "trot_breaks", "trot_pushed", "match", "match_course", "match_rival", "match_style", "match_stake", "match_m", "match_rival_m", "match_len", "match_secs", "match_last", "matches", "match_wins", "match_free", "panda",
+];
 
 impl Feature for Trot {
     fn name(&self) -> &'static str {
@@ -86,18 +176,85 @@ impl Feature for Trot {
     }
 
     /// `trot practice on|off`: his trap trots as in a match, with no match on; `trot strain
-    /// <v>`: his cob's strain set.
+    /// <v>`: his cob's strain set; `trot match <course> [kind] [style]`: a man waiting at the
+    /// course's start now; `trot free on|off`: matches offered whatever the story; `trot bot
+    /// feather|flat|off`: his trap driven in a match for him; `trot rival <lasts>`: the man's
+    /// cob's bottom; `trot panda`: a panda car comes on the match.
     fn command(&mut self, cx: &mut Cx, _line: &str, args: &[&str]) {
         let s = &mut *cx.sim;
+        let on = |w: &str| w != "off" && w != "0";
         match args {
-            ["practice", on] => {
+            ["practice", w] => {
                 let t = mine(s);
-                t.practice = *on != "off" && *on != "0";
+                t.practice = on(w);
                 t.stride = Stride::default();
             }
             ["strain", v] => mine(s).stride.strain = v.parse().unwrap_or(0.0),
-            _ => crate::js::error("trot practice on|off, trot strain <v>"),
+            ["match", key, rest @ ..] => {
+                let Some(k) = course::find(key) else { return crate::js::error("trot match raven-gill|keld-lane [farmer|tradesman|romani] [steady|front|finisher]") };
+                if let Some(mut g) = mine(s).game.take() {
+                    g.send_off(s);
+                }
+                let t = mine(s);
+                t.n += 1;
+                let seed = t.n.wrapping_mul(2654435761) ^ 0x5eed;
+                let mut g = Game::drawn(k, seed, true);
+                if let Some(kind) = rest.first().and_then(|w| Kind::from_key(w)) {
+                    g.kind = kind;
+                }
+                if let Some(style) = rest.get(1).and_then(|w| Style::from_key(w)) {
+                    g.style = style;
+                }
+                g.bring_rival(s);
+                let t = mine(s);
+                t.game = Some(g);
+                t.cd = 0.0;
+            }
+            ["free", w] => mine(s).free_harness = on(w),
+            ["bot", w] => {
+                let t = mine(s);
+                t.bot = match *w {
+                    "feather" => Bot::Feather,
+                    "flat" => Bot::Flat,
+                    _ => Bot::Off,
+                };
+                t.hands = None;
+            }
+            ["rival", v] => {
+                let lasts = v.parse().unwrap_or(1.0);
+                if let Some(r) = mine(s).game.as_mut().and_then(|g| g.rival.as_mut()) {
+                    r.bottom = Bottom { lasts, back: lasts };
+                }
+            }
+            ["panda"] => {
+                // a panda car going about its business, coming up behind him
+                let Some((x, z, h)) = s.his_car().map(|c| (c.x, c.z, c.h)) else { return };
+                let (bx, bz) = (x - h.sin() * 40.0, z - h.cos() * 40.0);
+                let car = s.bring_car(crate::sim::CarKind::Police, bx, bz, h, 0);
+                if let Some(c) = s.mine(car) {
+                    c.driver = Driver::Ai;
+                    c.hb = false;
+                    c.pristine = false;
+                    c.officers = 2;
+                }
+                let kind = of(s).game.as_ref().map_or("THE OTHER MAN", |g| g.kind.says());
+                if let Some(p) = panda::Panda::come(s, car.id(), kind) {
+                    mine(s).panda = Some(p);
+                }
+            }
+            _ => crate::js::error("trot practice on|off, strain <v>, match <course> [kind] [style], free on|off, bot feather|flat|off, rival <lasts>, panda"),
         }
+    }
+
+    /// Free play after scene 06, with no scene on: matches may be offered.
+    fn after_story(&mut self, cx: &mut Cx) {
+        let free = cx.story().done("06-the-horse-fair") && !cx.story().active();
+        let (_, s) = cx.split();
+        if s.parts().get::<Trotting>().is_none() && !free {
+            return;
+        }
+        let t = mine(s);
+        t.free = free || t.free_harness;
     }
 
     fn snapshot_keys(&self) -> &'static [&'static str] {
@@ -107,8 +264,9 @@ impl Feature for Trot {
     fn snapshot(&self, sim: &Sim, _story: &dyn StoryView) -> String {
         let t = of(sim);
         let on = compare::on(Rule::Trot) && t.trotting();
+        let g = t.game.as_ref();
         format!(
-            ",\"trot_on\":{},\"trot_long\":{:.2},\"trot_strain\":{:.2},\"trot_tell\":{},\"trot_broken\":{},\"trot_breaks\":{},\"trot_pushed\":{:.1}",
+            ",\"trot_on\":{},\"trot_long\":{:.2},\"trot_strain\":{:.2},\"trot_tell\":{},\"trot_broken\":{},\"trot_breaks\":{},\"trot_pushed\":{:.1},\"match\":\"{}\",\"match_course\":\"{}\",\"match_rival\":\"{}\",\"match_style\":\"{}\",\"match_stake\":{},\"match_m\":{:.0},\"match_rival_m\":{:.0},\"match_len\":{:.0},\"match_secs\":{:.1},\"match_last\":\"{}\",\"matches\":{},\"match_wins\":{},\"match_free\":{},\"panda\":\"{}\"",
             on,
             t.stride.long,
             t.stride.strain,
@@ -116,9 +274,29 @@ impl Feature for Trot {
             t.stride.broken,
             t.stride.breaks,
             t.pushed,
+            g.map_or("", |g| g.stage.key()),
+            g.map_or("", |g| g.course().key),
+            g.map_or("", |g| g.kind.key()),
+            g.map_or("", |g| g.style.key()),
+            g.map_or(0, |g| g.stake.each),
+            g.map_or(0.0, |g| g.s),
+            g.and_then(|g| g.rival.as_ref()).map_or(0.0, |r| r.s),
+            g.map_or(0.0, |g| g.course().len),
+            g.map_or(0.0, |g| g.clock),
+            t.last,
+            t.matches,
+            t.wins,
+            t.free,
+            t.panda.as_ref().map_or("", |p| match p.stage {
+                panda::Stage::Behind => "behind",
+                panda::Stage::Out => "out",
+                panda::Stage::Back => "booked",
+            }),
         )
     }
 }
 
+#[cfg(test)]
+mod match_tests;
 #[cfg(test)]
 mod tests;

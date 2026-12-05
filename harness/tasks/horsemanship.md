@@ -241,7 +241,16 @@ off until he has. Blocked tasks name the question.
   the middle breaks at 8–15 s; feathered (Shift on and off on the tell), a player holds 26–30 km/h
   for 60 s without a break; the trot's legs keep their timing at 30 km/h (animq `vehicles` foot
   slide no worse than now). Must not change: the trap out of a match. Size 6.
-- [ ] **H12 A match on a lane.** `core/src/trotting.rs` (feature): offered by a driver at the fair,
+- [x] **H12 A match on a lane.** Done 2026-12-05, rule `match` (`harness/docs/trot.md`,
+  `trotting/game.rs`, `course.rs`, `rival.rs`; tests `trotting::match_tests`; scenario
+  `trot-match`). Courses `raven-gill` (809 m) and `keld-lane` (963 m). A feathered match takes
+  125 s a km on an empty road (both courses), 121 s for Keld Lane in the scenario; over 40 seeds
+  with the town's traffic the feathering bot beats a steady man 24 times (60%), the flat-out bot
+  1 (2%); no vehicle into a trap of the match in any of the 80. `Event::Matched` to the record
+  (`tm`, `tw`; `bk` for bookings). NPC traps out of a match are as they were (`clear_of_match`
+  only answers while a match holds traps). Not done: a match "out to a mark and back"
+  (courses are point to point), and a match offered by a named driver at the fair (a man on the
+  Fair Field or The Green says where he will wait). Offered by a driver at the fair,
   on The Green or pulled up on a lane (question 1). A course of 0.8–2 km on the country lanes,
   out to a mark (a milestone, a gate, a wayside thing from MR6) and back, or point to point;
   a man drops a cap to start; the first trap home trotting wins; a break that gains ground puts

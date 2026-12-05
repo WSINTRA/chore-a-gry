@@ -162,6 +162,9 @@ pub(crate) enum Event {
     /// Squared up to a man he rolled or ducked: a slip (1 to his left, 2 to his right, 3 a
     /// duck).
     Slipped(u8),
+    /// A trotting match he drove has been decided at the line (or by a break that put a man
+    /// out): whether he won it.
+    Matched { won: bool },
     /// He has been booked by a constable for something that brings no chase ("furious
     /// driving": `Sim::booked`).
     Booked,
