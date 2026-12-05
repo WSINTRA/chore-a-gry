@@ -60,10 +60,10 @@ Expected score: ~5.3 after 1–7, ~6.2 after 8–9, ~7 after 10.
 | 1 Module dependency structure | 15 | 8.2 | largest component cycle 5/64 -> 10.0; mutual component pairs 6 -> 7.6; component graph density 0.10 -> 9.2; core modules used per client [9] -> 5.5 |
 | 2 Cohesion | 12 | 5.0 | code in files >1000 lines 23% -> 7.8; Sim methods 218 in 32 files -> 1.5; largest file 2218 code lines -> 5.6 |
 | 3 API surface and encapsulation | 15 | 9.0 | pub share of all struct fields 13% -> 10.0; external writes to Sim fields 168 from 64 files -> 8.4; top-level items pub 27% -> 10.0; string contracts: 4 mismatches, schema-checked: yes -> 8.0 |
-| 4 Change coupling (history) | 15 | 8.0 | hub files per merge 1.7/9 (the last 30 merges) -> 10.0; core commits also touching harness code / page 23% -> 6.1; busiest file in 16% of commits -> 7.3; top code merge hotspot in 18% of merges -> 8.9; median files per commit 5 -> 7.8 |
+| 4 Change coupling (history) | 15 | 8.0 | hub files per merge 1.7/9 (the last 30 merges) -> 10.0; core commits also touching harness code / page 23% -> 6.1; busiest file in 16% of commits -> 7.4; top code merge hotspot in 18% of merges -> 8.9; median files per commit 5 -> 7.8 |
 | 5 Client contract | 10 | 9.3 | core commits touching WebGPU client 7% -> 9.5; core items imported by the client and tools 41 -> 8.4; contract tests (gfx, app::tests::mirror) 7 -> 10.0 |
 | 6 Complexity | 8 | 5.8 | p90 function length 46 -> 7.7; core functions >100 lines 67 -> 0.0; core functions >50 decision points 11 -> 8.3; literals per named const 15:1 -> 7.1 |
-| 7 Tests as a safety net | 12 | 7.6 | code in modules without tests 22% -> 8.1; end-to-end share of unit tests 49% -> 6.8; tests per kLOC 8.5 -> 5.6; harness checks 2621, deterministic stepping: yes -> 10.0 |
+| 7 Tests as a safety net | 12 | 7.6 | code in modules without tests 22% -> 8.1; end-to-end share of unit tests 50% -> 6.7; tests per kLOC 8.5 -> 5.6; harness checks 2621, deterministic stepping: yes -> 10.0 |
 | 8 Duplication | 5 | 8.8 | exact clone lines 2.0% -> 9.1; renamed clone lines 3.9% -> 8.5 |
 | 9 Docs and hygiene | 5 | 9.2 | doc code refs resolving 97.9% -> 9.0; TODO/FIXME 0 -> 10.0; dead-code allows 2 -> 9.3; harness/README.md changed on both sides of 21% of merges -> 8.4 |
 | 10 Build/asset/parallel-work factors | 3 | 2.5 | largest core crate (chore_core; chore_core 44765, chore_map 39158) 44765 code lines in one compilation unit -> 1.3; core include_bytes! into game/assets 19 -> 3.7 |
@@ -80,70 +80,70 @@ File modules: 282; file edges: 1436
 | component | LOC (incl tests) | Ca | Ce | I | items used by others | depends on |
 |---|---|---|---|---|---|---|
 | math | 204 | 36 | 0 | 0.0 | 16 |  |
-| sim | 16880 | 32 | 17 | 0.35 | 126 | town, meshgen, footing, look, plan, sun, compare, coats, ragdoll, gesture, matchday, roads, grid, docks, boxing, math, world |
-| roads | 8489 | 26 | 5 | 0.16 | 88 | tex, grid, terrain, math, plan |
-| feature | 177 | 25 | 3 | 0.11 | 5 | js, json, sim |
+| sim | 16880 | 32 | 17 | 0.35 | 126 | ragdoll, roads, meshgen, look, math, gesture, world, town, footing, sun, boxing, coats, matchday, plan, grid, docks, compare |
+| roads | 8489 | 26 | 5 | 0.16 | 88 | math, plan, grid, tex, terrain |
+| feature | 177 | 25 | 3 | 0.11 | 5 | sim, json, js |
 | grid | 25 | 19 | 0 | 0.0 | 5 |  |
-| world | 1075 | 19 | 7 | 0.27 | 18 | meshgen, coats, roads, grid, terrain, math, plan |
-| footing | 591 | 17 | 3 | 0.15 | 10 | town, roads, world |
+| world | 1075 | 19 | 7 | 0.27 | 18 | roads, meshgen, math, coats, plan, grid, terrain |
+| footing | 591 | 17 | 3 | 0.15 | 10 | roads, world, town |
 | js | 376 | 14 | 0 | 0.0 | 57 |  |
-| town | 29375 | 13 | 11 | 0.46 | 53 | tex, meshgen, signfont, coats, world, roads, gfx, grid, docks, math, plan |
-| fight | 3147 | 10 | 13 | 0.57 | 22 | footing, ragdoll, feature, jobs, face, gesture, roads, grid, math, sim, boxing, compare, world |
+| town | 29375 | 13 | 11 | 0.46 | 53 | roads, meshgen, math, gfx, world, signfont, coats, plan, grid, tex, docks |
+| fight | 3147 | 10 | 13 | 0.57 | 22 | face, ragdoll, roads, sim, feature, math, gesture, world, footing, jobs, grid, compare, boxing |
 | look | 425 | 10 | 1 | 0.09 | 9 | tex |
-| meshgen | 1775 | 10 | 5 | 0.33 | 28 | tex, look, gfx, models, math |
-| gesture | 1256 | 9 | 6 | 0.4 | 43 | meshgen, face, gfx, models, math, varder |
-| gfx | 615 | 9 | 3 | 0.25 | 13 | tex, meshgen, math |
+| meshgen | 1775 | 10 | 5 | 0.33 | 28 | models, look, math, gfx, tex |
+| gesture | 1256 | 9 | 6 | 0.4 | 43 | face, meshgen, models, math, gfx, varder |
+| gfx | 615 | 9 | 3 | 0.25 | 13 | tex, math, meshgen |
 | coats | 236 | 8 | 0 | 0.0 | 10 |  |
 | compare | 164 | 8 | 0 | 0.0 | 4 |  |
-| boxing | 4555 | 7 | 5 | 0.42 | 50 | look, ragdoll, math, models, compare |
-| jobs | 3560 | 7 | 9 | 0.56 | 16 | town, footing, look, feature, roads, grid, sim, math, world |
-| tex | 8425 | 7 | 4 | 0.36 | 76 | coats, signfont, meshgen, math |
-| animals | 1347 | 6 | 8 | 0.57 | 10 | town, coats, jobs, roads, grid, sim, math, world |
+| boxing | 4555 | 7 | 5 | 0.42 | 50 | ragdoll, models, look, math, compare |
+| jobs | 3560 | 7 | 9 | 0.56 | 16 | roads, sim, feature, look, math, world, footing, town, grid |
+| tex | 8425 | 7 | 4 | 0.36 | 76 | math, meshgen, signfont, coats |
+| animals | 1347 | 6 | 8 | 0.57 | 10 | roads, sim, math, world, town, jobs, coats, grid |
 | sun | 31 | 6 | 0 | 0.0 | 2 |  |
-| face | 692 | 5 | 3 | 0.38 | 11 | math, meshgen, gfx |
-| gang | 1248 | 5 | 9 | 0.64 | 15 | footing, feature, roads, grid, math, sim, boxing, fight, world |
+| face | 692 | 5 | 3 | 0.38 | 11 | gfx, math, meshgen |
+| gang | 1248 | 5 | 9 | 0.64 | 15 | roads, sim, feature, math, world, footing, grid, fight, boxing |
 | json | 109 | 5 | 0 | 0.0 | 3 |  |
-| models | 408 | 5 | 2 | 0.29 | 28 | meshgen, math |
+| models | 408 | 5 | 2 | 0.29 | 28 | math, meshgen |
 | plan | 538 | 5 | 1 | 0.17 | 10 | grid |
 | daytime | 135 | 4 | 1 | 0.2 | 5 | sun |
-| docks | 529 | 4 | 4 | 0.5 | 33 | sun, roads, math, world |
-| ragdoll | 742 | 4 | 4 | 0.5 | 9 | footing, models, math, world |
-| render | 10813 | 4 | 39 | 0.91 | 10 | look, animals, jobs, gesture, matchday, gfx, eggs, docks, boxing, fight, varder, clocks, strays, signals, roads, grid, sim, models, compare, town, prejudice, beasts, meshgen, fx, face, daytime, world, math, tex, signfont, footing, coats, sun, site, stealth, ragdoll, act, ride, gang |
-| matchday | 253 | 3 | 5 | 0.62 | 6 | town, footing, gesture, roads, math |
-| prejudice | 764 | 3 | 8 | 0.73 | 10 | footing, feature, roads, grid, math, sim, fight, gang |
+| docks | 529 | 4 | 4 | 0.5 | 33 | math, roads, world, sun |
+| ragdoll | 742 | 4 | 4 | 0.5 | 9 | math, models, world, footing |
+| render | 10813 | 4 | 39 | 0.91 | 10 | face, clocks, sim, meshgen, models, beasts, look, world, grid, docks, animals, strays, boxing, ragdoll, gfx, town, signfont, varder, matchday, fx, coats, math, gesture, act, sun, jobs, gang, tex, ride, signals, compare, roads, eggs, stealth, footing, prejudice, fight, daytime, site |
+| matchday | 253 | 3 | 5 | 0.62 | 6 | roads, math, gesture, footing, town |
+| prejudice | 764 | 3 | 8 | 0.73 | 10 | roads, sim, feature, math, footing, gang, grid, fight |
 | signfont | 366 | 3 | 0 | 0.0 | 5 |  |
-| site | 495 | 3 | 13 | 0.81 | 3 | town, render, footing, look, animals, stealth, feature, grid, math, js, sim, fight, world |
-| stealth | 1645 | 3 | 11 | 0.79 | 8 | footing, animals, feature, world, roads, math, docks, sim, boxing, fight, gang |
-| varder | 139 | 3 | 3 | 0.5 | 25 | roads, math, world |
+| site | 495 | 3 | 13 | 0.81 | 3 | feature, render, sim, look, js, math, stealth, world, footing, town, grid, fight, animals |
+| stealth | 1645 | 3 | 11 | 0.79 | 8 | feature, sim, roads, math, world, footing, gang, fight, docks, animals, boxing |
+| varder | 139 | 3 | 3 | 0.5 | 25 | math, world, roads |
 | act | 80 | 2 | 1 | 0.33 | 5 | math |
-| busker | 133 | 2 | 6 | 0.75 | 2 | feature, gesture, roads, grid, js, sim |
-| clocks | 255 | 2 | 7 | 0.78 | 6 | town, feature, busker, js, sim, math, world |
-| driven | 306 | 2 | 3 | 0.6 | 4 | gesture, sim, roads |
-| eggs | 860 | 2 | 9 | 0.82 | 4 | town, render, look, feature, roads, grid, js, sim, math |
-| fx | 821 | 2 | 5 | 0.71 | 4 | footing, gfx, sim, math, world |
-| record | 504 | 2 | 5 | 0.71 | 6 | prejudice, json, feature, sim, fight |
+| busker | 133 | 2 | 6 | 0.75 | 2 | feature, sim, roads, js, gesture, grid |
+| clocks | 255 | 2 | 7 | 0.78 | 6 | busker, feature, sim, js, math, world, town |
+| driven | 306 | 2 | 3 | 0.6 | 4 | roads, sim, gesture |
+| eggs | 860 | 2 | 9 | 0.82 | 4 | feature, sim, render, roads, look, js, math, town, grid |
+| fx | 821 | 2 | 5 | 0.71 | 4 | sim, math, gfx, world, footing |
+| record | 504 | 2 | 5 | 0.71 | 6 | json, feature, sim, prejudice, fight |
 | ride | 456 | 2 | 1 | 0.33 | 5 | sim |
-| signals | 59 | 2 | 4 | 0.67 | 9 | js, sim, roads, feature |
-| story | 11304 | 2 | 20 | 0.91 | 5 | driven, look, animals, json, jobs, gesture, boxing, fight, varder, record, roads, sim, compare, feature, face, math, world, footing, act, js |
-| strays | 1528 | 2 | 8 | 0.8 | 9 | sun, animals, feature, roads, grid, sim, math, world |
+| signals | 59 | 2 | 4 | 0.67 | 9 | js, feature, sim, roads |
+| story | 11304 | 2 | 20 | 0.91 | 5 | face, sim, look, world, animals, boxing, js, varder, json, math, gesture, act, jobs, compare, driven, feature, roads, footing, record, fight |
+| strays | 1528 | 2 | 8 | 0.8 | 9 | roads, sim, feature, math, world, sun, grid, animals |
 | terrain | 126 | 2 | 3 | 0.6 | 4 | grid, math, plan |
-| beasts | 1657 | 1 | 8 | 0.89 | 28 | tex, meshgen, render, footing, coats, gfx, math, compare |
-| carrying | 107 | 1 | 4 | 0.8 | 1 | footing, sim, roads, feature |
-| dev | 140 | 1 | 3 | 0.75 | 1 | js, sim, feature |
-| farmyard | 432 | 1 | 7 | 0.88 | 1 | town, feature, roads, grid, js, sim, math |
-| firsts | 156 | 1 | 4 | 0.8 | 2 | jobs, sim, math, feature |
-| garden | 170 | 1 | 5 | 0.83 | 1 | feature, gesture, matchday, js, sim |
-| moveset | 49 | 1 | 2 | 0.67 | 1 | sim, feature |
-| onhome | 167 | 1 | 4 | 0.8 | 1 | compare, sim, daytime, feature |
-| plant | 209 | 1 | 5 | 0.83 | 1 | town, feature, grid, js, sim |
-| puppets | 213 | 1 | 5 | 0.83 | 1 | footing, face, gesture, sim, math |
-| radio | 54 | 1 | 6 | 0.86 | 1 | json, feature, roads, story, js, sim |
-| ride_on | 368 | 1 | 7 | 0.88 | 1 | fight, feature, jobs, roads, sim, daytime, gang |
-| scramblers | 916 | 1 | 13 | 0.93 | 4 | town, footing, look, site, feature, roads, grid, math, js, sim, boxing, fight, world |
-| weather | 110 | 1 | 2 | 0.67 | 1 | gfx, math |
+| beasts | 1657 | 1 | 8 | 0.89 | 28 | render, meshgen, math, gfx, footing, coats, tex, compare |
+| carrying | 107 | 1 | 4 | 0.8 | 1 | feature, sim, roads, footing |
+| dev | 140 | 1 | 3 | 0.75 | 1 | js, feature, sim |
+| farmyard | 432 | 1 | 7 | 0.88 | 1 | feature, sim, roads, js, math, town, grid |
+| firsts | 158 | 1 | 4 | 0.8 | 2 | math, sim, jobs, feature |
+| garden | 170 | 1 | 5 | 0.83 | 1 | feature, sim, js, gesture, matchday |
+| moveset | 49 | 1 | 2 | 0.67 | 1 | feature, sim |
+| onhome | 167 | 1 | 4 | 0.8 | 1 | compare, feature, sim, daytime |
+| plant | 209 | 1 | 5 | 0.83 | 1 | feature, sim, js, town, grid |
+| puppets | 213 | 1 | 5 | 0.83 | 1 | face, sim, math, gesture, footing |
+| radio | 54 | 1 | 6 | 0.86 | 1 | json, feature, sim, roads, js, story |
+| ride_on | 368 | 1 | 7 | 0.88 | 1 | feature, sim, roads, gang, jobs, fight, daytime |
+| scramblers | 916 | 1 | 13 | 0.93 | 4 | roads, sim, feature, look, js, math, world, footing, town, grid, fight, site, boxing |
+| weather | 110 | 1 | 2 | 0.67 | 1 | math, gfx |
 | (map) | 26 | 0 | 0 | 0.0 | 0 |  |
 | (root) | 71 | 0 | 0 | 0.0 | 0 |  |
-| app | 1776 | 0 | 45 | 1.0 | 0 | dev, driven, carrying, render, look, animals, json, jobs, gfx, moveset, eggs, fight, radio, weather, strays, clocks, signals, record, busker, story, roads, sim, compare, farmyard, town, prejudice, scramblers, feature, fx, garden, daytime, world, ride_on, firsts, footing, coats, sun, plant, stealth, site, puppets, ride, onhome, js, gang |
+| app | 1776 | 0 | 45 | 1.0 | 0 | clocks, busker, render, sim, carrying, plant, look, onhome, world, ride_on, animals, strays, farmyard, weather, firsts, js, gfx, town, story, coats, radio, fx, json, puppets, sun, dev, gang, jobs, ride, signals, compare, scramblers, roads, feature, driven, eggs, stealth, footing, prejudice, record, garden, fight, daytime, moveset, site |
 
 ### Cycles
 
@@ -163,8 +163,8 @@ Mutual (two-way) component pairs: 6 (items used each way; the thin direction is 
 | render | site | 1 | DogView | 1 | Render |
 
 File-level SCCs (size>1): 12
-- size 18: gfx, look, meshgen, models, tex, tex::allot, tex::decals, tex::dial, tex::fronts, tex::garage, tex::hedge, tex::limestone, tex::newbuild, tex::softtrees, tex::superstore, tex::townhall, tex::verge, tex::works
 - size 6: roads, roads::build, roads::hill, roads::layout, roads::patterns, roads::sites
+- size 18: gfx, look, meshgen, models, tex, tex::allot, tex::decals, tex::dial, tex::fronts, tex::garage, tex::hedge, tex::limestone, tex::newbuild, tex::softtrees, tex::superstore, tex::townhall, tex::verge, tex::works
 - size 2: roads::ground, roads::ground::meet
 - size 74: town, town::camp, town::clocks, town::dress, town::drystone, town::far, town::farm, town::furniture, town::gatehouse, town::graph, town::graph::edges, town::graph::forks, town::graph::humps, town::graph::lxing, town::graph::nodes, town::graph::roadside, town::hedge, town::layers, town::newbuild, town::newbuild::house, town::newbuild::yard, town::places, town::places::allot, town::places::busstation, town::places::camp, town::places::cemetery, town::places::chippy, town::places::church, town::places::clocks, town::places::coursing, town::places::enginehouse, town::places::fair, town::places::farm, town::places::field, town::places::folly, town::places::football, town::places::gasworks, town::places::gate, town::places::green, town::places::grid, town::places::harbour, town::places::hide, town::places::horses, town::places::kind, town::places::market, town::places::mast, town::places::newbuild, town::places::phonebox, town::places::pier, town::places::postoffice, town::places::power, town::places::prison, town::places::school, town::places::scrapyard, town::places::shops, town::places::spire, town::places::station, town::places::supermarket, town::places::townhall, town::places::trig, town::places::viaduct, town::places::warehouse, town::places::wayside, town::plant, town::quarry, town::rock, town::shopfronts, town::signs, town::sitepave, town::stadium, town::station, town::superstore, town::water, town::works
 - size 2: gesture, gesture::varder
@@ -273,7 +273,7 @@ File-level SCCs (size>1): 12
 | boxing::winded | 137 | 2 | 3 | 0.6 |
 | busker | 133 | 2 | 7 | 0.78 |
 | eggs::mushroom | 137 | 2 | 4 | 0.67 |
-| firsts | 156 | 2 | 4 | 0.67 |
+| firsts | 158 | 2 | 4 | 0.67 |
 | fx | 821 | 2 | 5 | 0.71 |
 | render::animq | 670 | 2 | 6 | 0.75 |
 | render::blend | 1194 | 2 | 2 | 0.5 |
@@ -1320,7 +1320,7 @@ Mean: 1.7 hub files per merge, over the last 30 merges into main.
 
 ## Tests (generated by tests.py)
 
-core #[test] functions: 710 (36 #[ignore]d: reports/pictures run by hand). 351 (49%) build the whole game state (Sim/App/Render/World) - end-to-end in process; 359 test a module through its own API.
+core #[test] functions: 711 (36 #[ignore]d: reports/pictures run by hand). 352 (50%) build the whole game state (Sim/App/Render/World) - end-to-end in process; 359 test a module through its own API.
 Modules with no tests: 87 holding 18147 of 83923 code lines (22%).
 
 | module | code LOC | tests | ignored | end-to-end | test LOC | tests per kLOC |
@@ -1469,7 +1469,7 @@ Modules with no tests: 87 holding 18147 of 83923 code lines (22%).
 | roads::build | 598 | 3 | 0 | 2 | 75 | 5.0 |
 | roads::patterns | 592 | 5 | 0 | 0 | 175 | 8.4 |
 | render::blend | 586 | 14 | 0 | 2 | 328 | 23.9 |
-| app | 532 | 36 | 5 | 32 | 1870 | 67.7 |
+| app | 532 | 37 | 5 | 33 | 1881 | 69.5 |
 | prejudice | 531 | 4 | 0 | 3 | 108 | 7.5 |
 | story::gen | 490 | 4 | 0 | 0 | 73 | 8.2 |
 | town::places::spire | 481 | 2 | 0 | 2 | 118 | 4.2 |
@@ -1593,7 +1593,7 @@ Modules with no tests: 87 holding 18147 of 83923 code lines (22%).
 | boxing::bottle | 8 | 1 | 0 | 0 | 27 | 125.0 |
 | sim::pickup | 6 | 1 | 0 | 0 | 16 | 166.7 |
 
-By component (a submodule may be covered by its parent's tests): no tests at all in puppets (179 LOC), onhome (120 LOC), firsts (101 LOC), feature (87 LOC), carrying (82 LOC), (lib) (48 LOC), signals (41 LOC), moveset (32 LOC). Test density per component: town 3.5/kLOC, sim 12.3/kLOC, story 12.0/kLOC, render 7.6/kLOC, tex 3.1/kLOC, roads 8.4/kLOC, jobs 11.1/kLOC, fight 5.0/kLOC, boxing 23.6/kLOC, app 27.1/kLOC, strays 7.8/kLOC, stealth 6.6/kLOC, meshgen 8.1/kLOC, beasts 7.4/kLOC, animals 6.8/kLOC, gang 7.2/kLOC, world 3.9/kLOC, gesture 9.1/kLOC, scramblers 8.2/kLOC, fx 3.3/kLOC, prejudice 7.5/kLOC, ragdoll 19.7/kLOC, face 6.9/kLOC, plan 7.3/kLOC, record 19.8/kLOC, site 13.3/kLOC, footing 19.3/kLOC, eggs 27.8/kLOC, farmyard 20.6/kLOC, gfx 12.1/kLOC, docks 16.3/kLOC
+By component (a submodule may be covered by its parent's tests): no tests at all in puppets (179 LOC), onhome (120 LOC), firsts (101 LOC), feature (87 LOC), carrying (82 LOC), (lib) (48 LOC), signals (41 LOC), moveset (32 LOC). Test density per component: town 3.5/kLOC, sim 12.3/kLOC, story 12.0/kLOC, render 7.6/kLOC, tex 3.1/kLOC, roads 8.4/kLOC, jobs 11.1/kLOC, fight 5.0/kLOC, boxing 23.6/kLOC, app 27.8/kLOC, strays 7.8/kLOC, stealth 6.6/kLOC, meshgen 8.1/kLOC, beasts 7.4/kLOC, animals 6.8/kLOC, gang 7.2/kLOC, world 3.9/kLOC, gesture 9.1/kLOC, scramblers 8.2/kLOC, fx 3.3/kLOC, prejudice 7.5/kLOC, ragdoll 19.7/kLOC, face 6.9/kLOC, plan 7.3/kLOC, record 19.8/kLOC, site 13.3/kLOC, footing 19.3/kLOC, eggs 27.8/kLOC, farmyard 20.6/kLOC, gfx 12.1/kLOC, docks 16.3/kLOC
 
 ### Harness scenarios
 
@@ -1620,18 +1620,18 @@ Screenshot-only scenarios: anim-look, crag, districts, farms, garages, gestures,
 
 ## Change history (generated by history.py)
 
-Non-merge commits: 855 (history spans 2026-11-21 .. 2026-12-05); merges: 263.
+Non-merge commits: 858 (history spans 2026-11-21 .. 2026-12-05); merges: 263.
 Files per non-merge commit (code+docs, generated excluded): median 5, p75 11, p90 19, max 219.
 Areas per commit (core, webgpu, page, harness-code, scenarios, docs, tasks, blender, story, map-data ...): median 2, p90 5.
 
-### Of 630 commits that touch core/src, the share that also touch ...
+### Of 631 commits that touch core/src, the share that also touch ...
 
 | area | commits | share |
 |---|---|---|
 | docs | 174 | 28% |
 | tools | 159 | 25% |
 | tasks | 156 | 25% |
-| harness-code | 142 | 23% |
+| harness-code | 143 | 23% |
 | scenarios | 141 | 22% |
 | page | 74 | 12% |
 | other | 73 | 12% |
@@ -1738,7 +1738,7 @@ Cross-area pairs among them (the change crossed a boundary): core/src/app.rs + e
 
 Window: 6 consecutive non-trivial lines, at least 120 normalised characters.
 
-### exact: 2158 of 109837 lines (2.0%) are inside a repeated window
+### exact: 2158 of 109846 lines (2.0%) are inside a repeated window
 
 | file | duplicated lines | lines | share |
 |---|---|---|---|
@@ -1760,7 +1760,7 @@ Window: 6 consecutive non-trivial lines, at least 120 normalised characters.
 
 Cross-file clone pairs (shared windows): assets/person_kit.py ~ assets/player.py (99); tools/maint/tohtml.mjs ~ tools/signoff/tohtml.mjs (56); assets/carkit.py ~ assets/hwm.py (40); assets/farm_parts.py ~ assets/moto.py (16); assets/horse.py ~ assets/shapes.py (10); harness/firstvisit.mjs ~ harness/title.mjs (9); map/src/tex/allot.rs ~ map/src/tex/hedge.rs (9); assets/horsebox.py ~ assets/plant.py (8); assets/quad.py ~ assets/tractor.py (8); assets/blendswap.py ~ assets/hwm.py (5); core/src/app/tests.rs ~ core/src/app/tests/told.rs (5); assets/horse.py ~ assets/sheep.py (4); assets/shapes.py ~ assets/sheep.py (4); core/src/sim/dumper.rs ~ core/src/sim/tractor.rs (4); map/src/footing.rs ~ map/src/footing/tests.rs (4)
 
-### renamed: 4279 of 109837 lines (3.9%) are inside a repeated window
+### renamed: 4279 of 109846 lines (3.9%) are inside a repeated window
 
 | file | duplicated lines | lines | share |
 |---|---|---|---|
@@ -1831,7 +1831,7 @@ Overall: 525/540 path refs and 372/376 symbol refs resolve (97.9%). Symbol check
 
 ### Markers
 
-TODO/FIXME/XXX/HACK in 457 code files (182341 lines): 0. `#[allow(dead_code|unused)]`: 2 (core/src/render.rs 1, map/src/footing.rs 1).
+TODO/FIXME/XXX/HACK in 457 code files (182357 lines): 0. `#[allow(dead_code|unused)]`: 2 (core/src/render.rs 1, map/src/footing.rs 1).
 "<NAME> HOOK" comments marking where a feature is wired into shared files: 172 in 34 files (render/people.rs 26, fight.rs 13, sim.rs 12, animals.rs 11, app.rs 11, render.rs 9, sim/people.rs 8, sim/cars.rs 7, gang.rs 6, story/director/stage.rs 6).
 
 ### include_bytes!/include_str! (compile-time coupling to data files)
