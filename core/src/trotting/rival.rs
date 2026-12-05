@@ -28,13 +28,9 @@ impl Kind {
         }
     }
 
-    /// What the HUD calls him.
+    /// What the HUD calls him: the same whoever he is (the author, 2026-12-05).
     pub(crate) fn says(self) -> &'static str {
-        match self {
-            Kind::Farmer => "A FARMER",
-            Kind::Tradesman => "A COAL MAN",
-            Kind::Romani => "A ROMANI MAN",
-        }
+        "A CHALLENGER"
     }
 
     pub(crate) fn from_key(k: &str) -> Option<Kind> {
