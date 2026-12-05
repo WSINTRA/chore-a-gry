@@ -358,6 +358,9 @@ pub struct Car {
     /// (`trot_stride`); and whether the stride is short (the tell before a break: the head up).
     pub(crate) long_trot: bool,
     pub(crate) trot_tell: bool,
+    /// Held to a match's canter this step: broken out of the trot (`TrapHeld`, a pace that is
+    /// not a trot); its driver jolts as it goes (`render/drive.rs`).
+    pub(crate) trot_broke: bool,
     /// STORY HOOK: no horse in its shafts (`vehicle <id> trap ... unhitched`): the shafts rest on
     /// the ground, nobody can get up on it, and it goes nowhere.
     pub(crate) unhitched: bool,
@@ -622,6 +625,7 @@ fn trap_paces(c: &mut Car, th: f32, vf: f32, vl: f32, on_sand: bool, kit: u8, fe
     c.h += yaw * dt;
     c.long_trot = held.is_some_and(|h| h.trot) && !bolting;
     c.trot_tell = held.is_some_and(|h| h.tell);
+    c.trot_broke = held.is_some_and(|h| !h.trot) && !bolting;
     c.stride += vf.abs() * dt / trap_stride(vf, c.long_trot);
     (vf, vl)
 }

@@ -34,6 +34,8 @@ pub(crate) use cars::{car_frame, model_set};
 mod clocks;
 /// The automatic sliding doors (the supermarkets'), opened as people come up to them.
 mod doors;
+/// A trap's driver by his pace and effort (the rule `drive`).
+pub(crate) mod drive;
 // the three eggs' things (`eggs.rs`): clock trees, the mushrooms, the bag, the Genie's funnel
 mod eggs;
 mod far;

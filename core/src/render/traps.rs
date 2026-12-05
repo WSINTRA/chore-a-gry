@@ -23,6 +23,9 @@ pub(super) struct TrapGfx {
     pub(super) charred: bool,
     /// How far the driver has shifted along the seat to make room (0..1).
     pub(super) shift: f32,
+    /// How the driver sits by his pace and effort (`render/drive.rs`, the rule `drive`), the
+    /// player's as anyone's.
+    pub(super) drive: super::drive::Drive,
 }
 
 /// RIDE HOOK: metres the driver moves along the seat for Ladjo, and where Ladjo sits then
@@ -87,7 +90,7 @@ impl Render {
         if c.wreck || c.unhitched {
             scene.node(horse.rig.root).set_visibility(false);
         }
-        TrapGfx { root: rig.root, body: rig.parts["body"], wheels: [rig.parts["wheel_l"], rig.parts["wheel_r"]], horse, driver: None, load: vec![], reins, cart_h: c.h, lead: 0.0, horse_points: HorsePoints { bit: [z, z], terret: [z, z], hooves: [z; 4] }, charred: c.wreck, shift: 0.0 }
+        TrapGfx { root: rig.root, body: rig.parts["body"], wheels: [rig.parts["wheel_l"], rig.parts["wheel_r"]], horse, driver: None, load: vec![], reins, cart_h: c.h, lead: 0.0, horse_points: HorsePoints { bit: [z, z], terret: [z, z], hooves: [z; 4] }, charred: c.wreck, shift: 0.0, drive: Default::default() }
     }
 
     /// Draws a horse and trap: the cart on its axle, the horse between the shafts a little ahead
@@ -198,6 +201,7 @@ impl Render {
         let hip = at(seat.0);
         let rider = at(RIDER_RIGHT);
         let mut hands: Option<[V3; 2]> = None;
+        g.drive.step(c, dt);
         if let Some(d) = g.driver.as_mut() {
             let dh = at(seat.0 + SHIFT * crate::math::smooth01(g.shift));
             let (sx, sz) = (dh.x, dh.z);
@@ -206,7 +210,10 @@ impl Render {
             gait.seat = seat.2;
             gait.duck = 0.06;
             gait.t = time;
-            let h = rein_hands(time + c.id as f32);
+            let mut h = rein_hands(time + c.id as f32);
+            if crate::compare::on(crate::compare::Rule::Drive) {
+                h = g.drive.pose(&mut gait, c.stride, time + c.id as f32);
+            }
             gait.hands = Some(h);
             gait.grip = [crate::gesture::H_REINS; 2];
             gait.near = near_cam(cam, hip);

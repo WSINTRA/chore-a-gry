@@ -27,3 +27,18 @@ Free play only, after scene 06 (`core/src/trotting.rs`, `core/src/trotting/`;
 a break a second off if pushed), `trot_broken` (broken into a canter, until he is pulled back),
 `trot_breaks` (times he has broken), `trot_pushed` (seconds Shift has been held, since he last
 let it go).
+
+## The driver's body (rule `drive`)
+
+`core/src/render/drive.rs`: any trap's driver, his own, a rival's or the traffic's, sits by what
+his trap says (`sim::Car`: its pace, `push` (Shift), `hb` (Space, the reins held in) and
+`trot_broke`, a match's break into a canter, set from `sim::TrapHeld`): stood and at a walk sat up
+and loose, the hands low; at a working trot leaning forward, the hands out and the reins short;
+asking for more (Shift: a match's lengthened trot, or a canter) further forward, the hands taking
+and giving in turn with the stride, a rock with it, his head up and his mouth calling the cob on
+(a word every second and a half; no sound); pulling back (Space, or S, while still faster than a walk; somebody else's
+trap broken and not pushed) sat back, the hands drawn in to him; the moment the cob breaks, a
+jolt, thrown back and forward again over a second. Each is eased into over about a quarter of a
+second. Off (`?drive=0`, `rule drive 0`), he sits as before at any pace. A match's rival shows
+his pull if his trap's `hb` is set (or it is broken and not pushed).
+

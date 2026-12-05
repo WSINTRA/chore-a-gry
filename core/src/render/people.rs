@@ -1902,10 +1902,14 @@ impl Render {
             gait.duck = 0.06;
             gait.t = self.time;
             gait.look = (wrap_angle_euclid(sim.looks().yaw - h), 0.0);
-            let hands = rein_hands(self.time);
-            gait.hands = Some(hands);
+            let mut hands = rein_hands(self.time);
             gait.grip = [crate::gesture::H_REINS; 2];
             gait.perf = Perform { gesture: 0, pose: 0, ..sim.posing().him.perf };
+            // (by his pace and effort: `render/drive.rs`)
+            if let (true, Some(t), Some(c)) = (crate::compare::on(crate::compare::Rule::Drive), self.traps.get(&id), sim.posing().vehicles.iter().find(|c| c.id == id)) {
+                hands = t.drive.pose(&mut gait, c.stride, self.time);
+            }
+            gait.hands = Some(hands);
             gait.near = self.cam_near(hip);
             pose_human(scene, &mut self.player, &gait, dt);
             player_hands = Some((id, hand_world(&gait, &hands.0)));
