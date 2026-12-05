@@ -55,7 +55,7 @@ mod way;
 mod rescue;
 pub use rescue::Rescues;
 mod trap_feel;
-pub(crate) use trap_feel::{Held, TrapFeel, TrapHeld};
+pub(crate) use trap_feel::{BoxAct, BoxActs, Held, TrapFeel, TrapHeld};
 /// The dice, a stream for each subsystem.
 mod rngs;
 pub(crate) use rngs::Rngs;

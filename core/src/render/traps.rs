@@ -214,6 +214,11 @@ impl Render {
             if crate::compare::on(crate::compare::Rule::Drive) {
                 h = g.drive.pose(&mut gait, c.stride, time + c.id as f32);
             }
+            // (the winner's arm, the loser's nod, cued by a match: `sim::BoxActs`)
+            if g.drive.cued.0 != 0 {
+                (gait.perf.gesture, gait.perf.gesture_t) = g.drive.cued;
+                h = super::drive::on_box(&mut gait, h);
+            }
             gait.hands = Some(h);
             gait.grip = [crate::gesture::H_REINS; 2];
             gait.near = near_cam(cam, hip);

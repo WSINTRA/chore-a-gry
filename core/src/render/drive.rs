@@ -82,12 +82,15 @@ pub(super) struct Drive {
     broke: bool,
     /// The last effort read (for the snapshot and the scenario).
     pub(super) effort: Effort,
+    /// What the driver does on the box this frame (`sim::BoxActs`: a gesture and its seconds;
+    /// 0 none), for somebody else's trap.
+    pub(super) cued: (u8, f32),
 }
 
 impl Default for Drive {
     fn default() -> Self {
         let (lean, hands) = target(Effort::Walk);
-        Drive { lean, hands, work: 0.0, jolt: JOLT, broke: false, effort: Effort::Walk }
+        Drive { lean, hands, work: 0.0, jolt: JOLT, broke: false, effort: Effort::Walk, cued: (0, 0.0) }
     }
 }
 
@@ -145,6 +148,25 @@ impl Drive {
         }
         (hands, [1.0, 1.0])
     }
+}
+
+/// A gesture made up on the box (`gesture::on_box`: `winarm`, `losenod`, as `gait.perf` has it):
+/// the right hand taken off the reins to it as far as it wants, the left kept on them. Any other
+/// gesture, or none, leaves the hands as they are. (Not behind the rule `drive`: nothing moves
+/// until a match cues one.)
+pub(super) fn on_box(gait: &mut Gait, hands: ([V3; 2], [f32; 2])) -> ([V3; 2], [f32; 2]) {
+    let g = gait.perf.gesture;
+    if !crate::gesture::on_box(g) {
+        return hands;
+    }
+    let b = crate::gesture::body(g, gait.perf.gesture_t, gait.t, true);
+    let Some((at, w)) = b.hands else { return hands };
+    let (mut h, k) = hands;
+    h[1] += (at[1] - h[1]) * w[1];
+    if w[1] > 0.5 {
+        gait.grip[1] = b.hand[1];
+    }
+    (h, k)
 }
 
 #[cfg(test)]

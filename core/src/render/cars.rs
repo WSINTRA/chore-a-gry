@@ -599,6 +599,10 @@ impl Render {
             }
             seen.insert(c.id);
             if c.kind == CarKind::Trap {
+                // (what its driver does on the box, if anything: `sim::BoxActs`)
+                if let Some(g) = self.traps.get_mut(&c.id) {
+                    g.drive.cued = sim.parts().get::<BoxActs>().and_then(|b| b.by.iter().find(|a| a.id == c.id)).map_or((0, 0.0), |a| (a.gesture, a.t));
+                }
                 let (hip, h, rider) = self.sync_trap(scene, c, self.time, dt, crate::ride::view(sim, c.id));
                 if mount == Mount::Driving(c.id) {
                     seat = Some((hip, h, c.id));

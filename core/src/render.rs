@@ -47,6 +47,8 @@ mod farmgfx;
 pub mod fightgfx;
 /// The townsfolk's things: the pram, the trolley, the busker's guitar and case.
 mod folk;
+/// The notes and the cap in the hands of a trotting match's gestures.
+mod held;
 mod lights;
 use lights::*;
 /// SCRAMBLERS: the bikes and the lads riding them (`scramblers.rs`).

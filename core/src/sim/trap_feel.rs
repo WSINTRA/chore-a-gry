@@ -45,7 +45,30 @@ pub(crate) struct Held {
     pub(crate) tell: bool,
 }
 
+/// What the drivers of other men's traps do up on the box (`gesture::on_box`: the winner's arm,
+/// the loser's nod), by the trap: filled by whoever cues it (a match at its line) and read by the
+/// renderer; empty, every driver drives. (His own is his `Perform`, `HimCue::Perf`.)
+#[derive(Default)]
+pub(crate) struct BoxActs {
+    pub(crate) by: Vec<BoxAct>,
+}
+
+/// One trap's driver acting on the box.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct BoxAct {
+    /// The trap.
+    pub(crate) id: u32,
+    /// The gesture (`gesture::GESTURES`, one `on_box`) and the seconds since it was asked for.
+    pub(crate) gesture: u8,
+    pub(crate) t: f32,
+}
+
 impl Sim {
+    /// What the drivers of other men's traps do on the box, to fill (`BoxActs`).
+    pub(crate) fn box_acts(&mut self) -> &mut BoxActs {
+        self.parts.own()
+    }
+
     /// The traps a match holds to a pace this step, to fill (`TrapHeld`).
     pub(crate) fn trap_held(&mut self) -> &mut TrapHeld {
         self.parts.own()

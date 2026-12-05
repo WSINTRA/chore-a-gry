@@ -42,3 +42,26 @@ jolt, thrown back and forward again over a second. Each is eased into over about
 second. Off (`?drive=0`, `rule drive 0`), he sits as before at any pace. A match's rival shows
 his pull if his trap's `hb` is set (or it is broken and not pushed).
 
+## Gestures of the match
+
+`core/src/gesture/matchday.rs`, in `gesture::GESTURES` (story syntax and `act <who> gesture
+<g>` too). Each plays once and lets go; cue one as `cob.rs` does, a `Perform { gesture,
+gesture_t }` each step with the seconds since it began (the player:
+`Cue::Him(HimCue::Perf(..))`; a townsman brought in: `sim.acting.set_perf(id, ..)`; the driver of
+somebody else's trap up on the box: `Sim::box_acts().by`, a `sim::BoxAct { id: trap, gesture, t }`
+kept while it plays). The two-man ones are made for two men stood facing each other
+`gesture::APART` (0.8 m) apart, cued at the same moment.
+
+| Gesture | Index | Seconds | What |
+| --- | --- | --- | --- |
+| `startcap` | 29 | 3.4 | a cap held up high in his right hand, shaken; swept down at `gesture::STARTCAP_DROP` (2.2 s): they are off. Cue it 2.2 s before the start |
+| `stakein` | 30 | 3.2 | his stake from his trouser pocket, held out to the third man; the notes leave his hand at `gesture::PASS` (1.65 s). With `staketake` on the third man |
+| `stakepay` | 31 | 4.6 | the third man's wad from his pocket, counted note by note into the winner's hand at `gesture::COUNTS` (1.3, 2.0, 2.7, 3.4 s), his eyes on it. With `paytake` on the winner |
+| `shakeon` | 32 | 2.8 | right hands met by 0.7 s, shaken three times, a nod. Both men |
+| `winarm` | 33 | 3.0 | the winner's right arm punched up at the line, the fist high, his head up. Stood or up on the box (`gesture::on_box`: the left hand keeps the reins) |
+| `losenod` | 34 | 2.4 | the loser's nod, and his right hand up open at the shoulder a moment. Stood or up on the box |
+| `staketake` | 35 | 3.6 | the third man's hand out palm up under the notes, closed on them at `PASS`, a look, into his pocket |
+| `paytake` | 36 | 4.6 | the winner's hand out palm up for the count, the notes in it from the first, closed and pocketed |
+
+The notes and the cap are drawn in the hands while a gesture wants them (`render/held.rs`: built
+on a figure the first time one does).
