@@ -10,7 +10,7 @@
 //       debug info and the page's errors -> out/browsers/<browser>/probe.json
 //   node browsers.mjs pages [--browser chromium|firefox]
 //       the beta's pieces, checked and shot: the title screen and the pause menu (version,
-//       feedback, debug info, credits), the page for a browser that cannot run the game (no
+//       feedback (the form, with no service behind it here), debug info, credits), the page for a browser that cannot run the game (no
 //       navigator.gpu, requestAdapter giving nothing or failing, a short adapter, a panic),
 //       saves (an old one loads, a broken one starts fresh with a note, export, import of a good
 //       and a bad file) -> out/browsers/pages-<browser>/ (report.json, *.png); exit 1 if one fails
@@ -171,8 +171,16 @@ if (command === 'probe') {
     await shot(page, 'title')
     const ver = await text(page, '#beta .bver')
     check('the title shows the version, stamped by the build', /^Beta \d+ · [0-9a-f]{7,}\+? · \d{4}-\d\d-\d\d$/.test(ver || ''), ver)
-    check('the title has Send feedback, Copy debug info, Credits, Export and Import', /Send feedback.*Copy debug info.*Credits.*Export save.*Import save/s.test(await text(page, '#beta .brow') || ''))
-    check('Send feedback is a mailto to the author, the version in the subject', await page.evaluate(() => /^mailto:will@formasimplex\.com\?subject=Chore-A-Gry%20Beta/.test(document.getElementById('bfeedback').href)))
+    check('the title has Feedback, Copy debug info, Credits, Export and Import', /Feedback.*Copy debug info.*Credits.*Export save.*Import save/s.test(await text(page, '#beta .brow') || ''))
+    // the feedback form (feedback.js): this server has no service behind /api/feedback, so it
+    // says so and nothing else; Esc shuts it, and the click did not start the game
+    await page.click('#bfeedback')
+    await page.waitForFunction(() => /available/.test((document.querySelector('#fbpanel .fbbody') || {}).textContent || ''), null, { timeout: 10000 }).catch(() => {})
+    const fb = (await text(page, '#fbpanel .fbbody')) || ''
+    check('Feedback with no service says only that it isn\'t available', /^Feedback isn.t available right now\.\s*Close$/.test(fb.trim()) && !(await page.$('#fbform')), fb)
+    await shot(page, 'feedback-unavailable')
+    await page.keyboard.press('Escape')
+    check('Esc shuts the feedback panel, the title still up', !(await page.$('#fbpanel')) && await page.evaluate(() => document.getElementById('menu').style.display !== 'none'))
     const src = (await text(page, '#menu .source')) || ''
     check('the title says open source, pull requests welcome on GitHub', /Open source/.test(src) && /pull requests welcome/.test(src) && await page.evaluate(() => document.querySelector('#menu .source a').href === 'https://github.com/WSINTRA/chore-a-gry'), src)
     check('the controls are drawn (W A S D first, Esc in the first five)', /W A S D[\s\S]*Esc/.test(await text(page, '#keys') || ''))

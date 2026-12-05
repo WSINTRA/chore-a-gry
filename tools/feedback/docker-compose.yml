@@ -1,0 +1,31 @@
+# The feedback service on the VPS (README.md). Published on 127.0.0.1 only: nginx's
+# `location /api/feedback` (nginx-feedback.conf) is the one way in from outside.
+services:
+  feedback:
+    build: .
+    image: chore-a-gry-feedback
+    container_name: chore-a-gry-feedback
+    restart: unless-stopped
+    # FEEDBACK_SALT (required) and the optional settings: copy .env.example to .env
+    env_file: .env
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - feedback-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 64
+    # (the service logs only its start and errors, never a message; kept small all the same)
+    logging:
+      driver: json-file
+      options:
+        max-size: 1m
+        max-file: "2"
+
+volumes:
+  feedback-data:

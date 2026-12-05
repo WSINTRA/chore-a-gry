@@ -3,7 +3,7 @@
 // of time, so that a first load through Tailscale Funnel does not move 150 MB raw. See README.md.
 //
 //   node tools/serve/serve.mjs [--host 127.0.0.1] [--port 4173] [--root executor-wasm]
-//                              [--cache <dir>] [--quiet] [--precompress]
+//                              [--cache <dir>] [--quiet] [--precompress] [--feedback <url>]
 //
 // --precompress makes the compressed copies and exits; without it the server starts at once,
 // sends files as they are until their copies are ready, and remakes a copy when its file changes.
@@ -29,6 +29,10 @@ const ROOT = path.resolve(flag('root', path.join(HERE, '..', '..', 'executor-was
 const HOST = flag('host', '127.0.0.1')
 const PORT = Number(flag('port', 4173))
 const QUIET = has('quiet')
+// --feedback http://127.0.0.1:8787: the feedback form's requests (/api/feedback and its health)
+// go on to a feedback service running there (tools/feedback/README.md, "Trying it locally");
+// without it they get a 404 and the form says feedback isn't available
+const FEEDBACK = flag('feedback', '')
 const CACHE = path.resolve(flag('cache', process.env.XDG_CACHE_HOME ? path.join(process.env.XDG_CACHE_HOME, 'chore-a-gry-serve') : path.join(os.homedir(), 'Library', 'Caches', 'chore-a-gry-serve')))
 
 // What the page asks for, and nothing else: the page itself, the two builds, the models and
@@ -215,12 +219,24 @@ function log(req, res, t0, enc, bytes) {
   console.log(`${t} ${who} ${req.method} ${req.url} ${res.statusCode} ${enc || '-'} ${bytes} ${Date.now() - t0}ms`)
 }
 
+// as nginx-feedback.conf does on the site: the body capped, the player's address in X-Real-IP
+function toFeedback(req, res, end) {
+  if (Number(req.headers['content-length'] || 0) > 100 * 1024) return end(413, 'too large\n')
+  const up = http.request(new URL(req.url, FEEDBACK), { method: req.method, headers: { 'content-type': req.headers['content-type'] || '', 'x-real-ip': req.socket.remoteAddress || '' } }, (r) => {
+    res.writeHead(r.statusCode, { 'content-type': r.headers['content-type'] || 'application/json', 'cache-control': 'no-store' })
+    r.pipe(res)
+  })
+  up.on('error', () => { if (!res.headersSent) end(502, 'no feedback service at ' + FEEDBACK + '\n') })
+  req.pipe(up)
+}
+
 const server = http.createServer(async (req, res) => {
   const t0 = Date.now()
   let enc = null
   let bytes = 0
   res.on('finish', () => log(req, res, t0, enc, bytes))
   const end = (code, text, headers = {}) => { res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8', ...headers }); bytes = text ? Buffer.byteLength(text) : 0; res.end(req.method === 'HEAD' ? undefined : text) }
+  if (FEEDBACK && /^\/api\/feedback(\/health)?$/.test(urlPath(req.url) || '')) return toFeedback(req, res, end)
   if (req.method !== 'GET' && req.method !== 'HEAD') return end(405, 'method not allowed\n', { allow: 'GET, HEAD' })
   const p = urlPath(req.url)
   if (!p) return end(400, 'bad path\n')

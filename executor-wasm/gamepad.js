@@ -174,6 +174,8 @@ function poll() {
   if (dev && down('l3') && down('r3') && (hit('l3') || hit('r3'))) { dev.toggle('pad'); zero(); pad.sprint = false; pad.held = now; return }
   if (dev && dev.isOpen()) { zero(); devMenu(dev, hit, down, ls) }
   else if (padSetupOpen()) { zero() }
+  // the feedback form (feedback.js): written on a keyboard; the pad does nothing there but B, which closes it
+  else if (window.__feedback && window.__feedback.isOpen()) { zero(); if (hit('b')) window.__feedback.close() }
   else if (menuOpen()) { zero(); menu(hit, down, ls) }
   else if (ctx.started()) game(hit, down, ls, rs, lt, rt, g)
   else zero()
@@ -286,8 +288,8 @@ function decorate() {
 const menuOpen = () => { const m = $('menu'); return !!m && m.style.display !== 'none' && getComputedStyle(m).display !== 'none' }
 // (in the order they are on the page, so that down goes down)
 // (with the graphics preset, quality.js, and the beta's row, beta.js: the credits, debug info and
-// Export save. Not Send feedback, a new
-// window a pad's button may not open, nor Import save and the reset, which ask by confirm())
+// Export save. Not Feedback, a form to type in,
+// nor Import save and the reset, which ask by confirm())
 // (and last, the full-screen button in the corner, mobile.js: up from PLAY)
 const menuItems = () => ['go', 'moresum', 'padlook', 'padinvert', 'padrumble', 'padsetupbtn', 'quality', 'bcopy', 'bcredits', 'bexport', 'fsmenu'].map((id) => (id === 'moresum' ? $('more') && $('more').querySelector('summary') : $(id))).filter(shown)
   .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))

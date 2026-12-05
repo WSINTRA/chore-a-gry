@@ -1,14 +1,16 @@
 // The public beta's part of the page (harness/tasks/beta.md): whether this browser can run the
 // game, and a page that says so plainly when it cannot (or when the game stops); the build's
-// version; "Send feedback" and "Copy debug info"; saving the save to a file and loading it back;
-// the credits screen. Nothing here sends anything anywhere: debug info goes to the clipboard,
-// a save to a file the player keeps.
+// version; "Feedback" (the form: feedback.js) and "Copy debug info"; saving the save to a file and
+// loading it back; the credits screen. Nothing here sends anything anywhere: debug info goes to
+// the clipboard, a save to a file the player keeps (the feedback form sends only what the player
+// sends, and only to the site's own service).
 //
 // main.js imports it first, so its error log starts before anything else runs. Settings the
 // author fills in are in config.js.
 import { BETA, FEEDBACK } from './config.js'
 import { quality, reloadNeeded } from './quality.js'
 import { debugLines as mobileLines } from './mobile.js'
+import * as feedback from './feedback.js'
 
 const $ = (id) => document.getElementById(id)
 const params = new URLSearchParams(location.search)
@@ -209,12 +211,12 @@ export function unsupported(r) {
     <h3>Browsers that run it</h3>
     <ul class="ubrowsers">${BROWSERS.map(([n, w]) => `<li><b>${esc(n)}</b> ${esc(w)}</li>`).join('')}</ul>
     <p class="small">It needs a keyboard and mouse or a controller, and a computer from the last few years: a Mac with Apple silicon, or a PC with a graphics card or recent built-in graphics. A recent phone can run it, with a controller.</p>`}
-    <p class="uhelp">Still stuck? <button type="button" class="ulink" data-do="copy">Copy debug info</button> and paste it into your <a class="ulink" data-do="feedback">feedback</a>. Nothing is sent from here.</p>
+    <p class="uhelp">Still stuck? <button type="button" class="ulink" data-do="feedback">Send feedback</button> (it can say which browser and graphics card you have), or <button type="button" class="ulink" data-do="copy">copy debug info</button> to paste where you like.</p>
     <p class="small uver">${esc(version.text)}</p>
   </div>`
   document.body.append(page)
   // (the version may come in after the page is up: the check does not wait for it)
-  versionReady.then(() => { page.querySelector('.uver').textContent = version.text; hookFeedback(page.querySelector('[data-do=feedback]')) })
+  versionReady.then(() => { page.querySelector('.uver').textContent = version.text })
   hookFeedback(page.querySelector('[data-do=feedback]'))
   page.querySelector('[data-do=copy]').addEventListener('click', (e) => copyDebug(e.currentTarget))
   const rl = page.querySelector('[data-do=reload]')
@@ -228,18 +230,15 @@ export function unsupported(r) {
 function stopped(why, detail) { unsupported({ why, detail: String(detail).split('\n').slice(0, 2).join(' ') }) }
 
 // ---------------------------------------------------------------- feedback
+// The form over the page (feedback.js), from the menu's row and the "cannot run" page.
 function hookFeedback(a) {
-  if (!a) return
-  if (FEEDBACK) {
-    const mail = FEEDBACK.startsWith('mailto:')
-    a.href = mail ? `${FEEDBACK}${FEEDBACK.includes('?') ? '&' : '?'}subject=${encodeURIComponent('Chore-A-Gry ' + version.text)}` : FEEDBACK
-    // a web form opens in a new tab; a mailto goes to the player's mail app (no blank tab)
-    if (!mail) { a.target = '_blank'; a.rel = 'noopener' }
-  } else if (!a.classList.contains('unset')) {
-    a.href = '#'
+  if (!a || a.dataset.hooked) return
+  a.dataset.hooked = '1'
+  if (FEEDBACK) a.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); feedback.open() })
+  else {
     a.classList.add('unset')
-    a.title = 'The feedback address is not set yet (executor-wasm/config.js, FEEDBACK)'
-    a.addEventListener('click', (e) => e.preventDefault())
+    a.title = 'The feedback service is not set yet (executor-wasm/config.js, FEEDBACK)'
+    a.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation() })
   }
 }
 
@@ -409,14 +408,14 @@ async function credits() {
 }
 
 // ---------------------------------------------------------------- the title screen and the pause menu
-// Under the controls: the version, Send feedback, Copy debug info, the credits, and the save to a
+// Under the controls: the version, Feedback, Copy debug info, the credits, and the save to a
 // file and back (index.html #beta); a note when a broken save was put aside.
 function drawMenu() {
   const box = $('beta')
   if (!box) return
   if (!box.dataset.made) {
     box.dataset.made = '1'
-    box.innerHTML = `<p class="brow"><a id="bfeedback" data-do="feedback">Send feedback</a> <button id="bcopy" type="button" data-do="copy">Copy debug info</button> <button id="bcredits" type="button" data-do="credits">Credits</button> <button id="bexport" type="button" data-do="export" title="Download your saved game as a small text file">Export save</button> <button id="bimport" type="button" data-do="import" title="Load a saved game from a file you exported">Import save</button></p><p class="bnote"></p><p class="bver"></p>`
+    box.innerHTML = `<p class="brow"><button id="bfeedback" type="button" data-do="feedback" title="Tell us what you think, or report a bug">Feedback</button> <button id="bcopy" type="button" data-do="copy">Copy debug info</button> <button id="bcredits" type="button" data-do="credits">Credits</button> <button id="bexport" type="button" data-do="export" title="Download your saved game as a small text file">Export save</button> <button id="bimport" type="button" data-do="import" title="Load a saved game from a file you exported">Import save</button></p><p class="bnote"></p><p class="bver"></p>`
     box.addEventListener('click', (e) => {
       e.stopPropagation()
       const d = e.target.dataset && e.target.dataset.do
@@ -428,7 +427,6 @@ function drawMenu() {
     // the old credits link opens the screen in place of the bare file
     for (const a of document.querySelectorAll('#menu .credits a')) a.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); credits() })
   }
-  // (again on each draw: the subject takes the build's version, which may arrive after the first)
   hookFeedback(box.querySelector('[data-do=feedback]'))
   box.querySelector('.bver').textContent = version.text
   const n = box.querySelector('.bnote')

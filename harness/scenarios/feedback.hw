@@ -1,0 +1,37 @@
+# The feedback form (executor-wasm/feedback.js, tools/feedback): opened from the pause menu, the game held while it is open (its clock does not move, though the harness runs the game under the menu) and the keys typed into it not the game's (W A S D among them), a 4 for fun, what is sent shown under "What's sent", sent to a stand-in for the service, thanks, shut; the game going on again after
+time 12
+hud on
+wait 1
+page stub feedback
+pad connect
+pad tap start
+expect menu_open == true
+expect feedback_open == false
+# (from here until it is shut the game clock stands still: only page steps, which wait in real time)
+page click [id="bfeedback"]
+page click [id="fb-text"]
+page type wasd the horse walked through the wall by the chip shop
+page click label[for="fb-rate-4"]
+page click [id="fb-what"] summary
+shot form
+page click [id="fb-send"]
+shot thanks
+page click [id="fbpanel"] [data-do="close"]
+expect feedback_open == false
+expect feedback_status == sent
+expect feedback_opened == 1
+expect feedback_moved == 0
+expect feedback_leaked == 0
+expect feedback_sent_text ~ wasd the horse walked
+expect feedback_sent_rating == 4
+expect feedback_sent_details ~ build
+expect feedback_sent_details ~ scene
+expect feedback_sent_details ~ position
+expect feedback_sent_details ~ time
+expect feedback_sent_details ~ gpu
+# the menu is still up behind it, and the game goes on once it is shut
+expect menu_open == true
+pad tap start
+expect menu_open == false
+wait 1
+shot after
