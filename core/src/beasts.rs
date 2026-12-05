@@ -142,7 +142,7 @@ pub(crate) struct HorseGfx {
     gait: f32,
     pub(crate) scale: f32,
     /// the hooves that are down, where they came down (`hooves.rs`)
-    hooves: hooves::Hooves,
+    pub(crate) hooves: hooves::Hooves,
 }
 
 /// What a horse is doing this frame.
@@ -281,7 +281,7 @@ pub(crate) fn animate_horse(scene: &mut Scene, g: &mut HorseGfx, a: &HorseAnim, 
     let body_q = rot_z(rock) * rot_x(-0.03 * rest * still * graze);
     let s = g.scale;
     let (base, root_q) = stance(a.x, a.z, a.heading, HORSE_FORE * s, HORSE_HIND * s, a.level);
-    let (pose, dy) = if crate::compare::on(crate::compare::Rule::Plant) {
+    let (pose, at, body_q) = if crate::compare::on(crate::compare::Rule::Plant) {
         // hooves planted (`hooves.rs`): a hoof down stays where it came down
         let stride = hooves::Stride { ph, td, duty, mv, flex, knee_up, reach: mix(0.36, 0.30, 0.30), slide: mix(0.12, 0.11, 0.12), len: a.stride_m / s, body: body_q, lift, habit, dt, level: a.level };
         hooves::plant(&mut g.hooves, &stride, (base, root_q, s))
@@ -319,11 +319,11 @@ pub(crate) fn animate_horse(scene: &mut Scene, g: &mut HorseGfx, a: &HorseAnim, 
             p
         });
         // the body rides on the lowest hoof (not all the way: a little give in the pasterns)
-        (pose, -low.min(0.05) * 0.7 + lift)
+        (pose, v3(0.0, -low.min(0.05) * 0.7 + lift, 0.0), body_q)
     };
     let breath = 1.0 + 0.01 * (t * 1.7).sin() * still;
     if let Some(h) = g.rig.parts.get("body") {
-        scene.node(*h).set_position(v3(0.0, dy, 0.0)).set_rotation(body_q).set_scale(v3(1.0, breath, breath));
+        scene.node(*h).set_position(at).set_rotation(body_q).set_scale(v3(1.0, breath, breath));
     }
     for (leg, p) in hooves::LEGS.iter().zip(&pose) {
         if let Some(h) = g.rig.parts.get(&format!("{}_u", leg.name)) {
@@ -355,7 +355,7 @@ pub(crate) fn animate_horse(scene: &mut Scene, g: &mut HorseGfx, a: &HorseAnim, 
 
     set(scene, g.rig.root, base, root_q);
     // where the bit rings and the pad terrets are, for the reins
-    let world = |p: V3| base + root_q * ((v3(0.0, dy, 0.0) + body_q * p) * s);
+    let world = |p: V3| base + root_q * ((at + body_q * p) * s);
     let neck_p = v3(NECK_P.0, NECK_P.1, 0.0);
     let to_poll = v3(POLL_P.0 - NECK_P.0, POLL_P.1 - NECK_P.1, 0.0);
     let bit = |sz: f32| world(neck_p + qn * (to_poll + qh * v3(0.38, -0.27, sz * 0.085)));
