@@ -95,10 +95,24 @@ pub(crate) enum Rule {
     /// stands on it (`beasts/hooves.rs`); off, the leg reaches no further than its pivot gives
     /// and the hoof can stand off the ramp, or in it.
     Haunch,
+    /// The player's cob goes as he is kept: fitter, his canter lasts up to a quarter longer and
+    /// his wind comes back up to a fifth quicker, left dull as much less, and trusting him he
+    /// bolts for as little as half as long; in the middle of the scale, as before
+    /// (`cob/feel.rs`, `sim::TrapFeel`); off, the trap as before however he is kept.
+    Keep,
+    /// His own cob on the tether looks as he is kept: his neck carried higher and his ears
+    /// forward the better kept and the more he trusts him, lower when dull, and the first time in
+    /// a day he walks up the cob nickers to him (`cob::carriage`, `beasts.rs` `animate_horse`);
+    /// off, as every other horse.
+    Kept,
+    /// In a trotting match his cob trots: Shift lengthens the trot (up to 30 km/h) instead of
+    /// cantering, and held past his wind it shortens and breaks into a canter until he is pulled
+    /// back with Space (`trotting/gait.rs`); off, the trap as out of a match.
+    Trot,
 }
 
 /// Each by the name the command, the page and the snapshot use.
-const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear), ("ring", Rule::Ring), ("lunge", Rule::Lunge), ("glance", Rule::Glance), ("neck", Rule::Neck), ("bottle", Rule::Bottle), ("hurt", Rule::Hurt), ("winded", Rule::Winded), ("doors", Rule::Doors), ("haunch", Rule::Haunch)];
+const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear), ("ring", Rule::Ring), ("lunge", Rule::Lunge), ("glance", Rule::Glance), ("neck", Rule::Neck), ("bottle", Rule::Bottle), ("hurt", Rule::Hurt), ("winded", Rule::Winded), ("doors", Rule::Doors), ("haunch", Rule::Haunch), ("keep", Rule::Keep), ("kept", Rule::Kept), ("trot", Rule::Trot)];
 
 thread_local! {
     /// A bit for each that is off.

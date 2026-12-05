@@ -166,6 +166,13 @@ pub(crate) struct HorseAnim {
     /// STORY HOOK: at hay put down for it (`Horse::feed`): head down in it, pulling at it and
     /// chewing, now and then lifting its head to chew a mouthful
     pub(crate) feed: bool,
+    /// How he carries himself, kept as he is (`cob::carriage`: his own cob only, -1 dull to 1
+    /// well kept and trusting, 0 as every other horse): the neck carried higher and the ears
+    /// forward the better he is kept, a little lower the worse
+    pub(crate) kept: f32,
+    /// held to a trot whatever the pace (a match's lengthened trot, `sim::trot_stride`): the
+    /// legs never go into a canter
+    pub(crate) trot: bool,
 }
 
 /// Points on the horse in world space that the reins run through.
@@ -216,6 +223,10 @@ pub(crate) fn build_horse(scene: &mut Scene, coat: u8, marks: crate::coats::Mark
     HorseGfx { rig, seed: seed.rem_euclid(26.0), sp: 0.0, gait: 1.0, scale, hooves: Default::default() }
 }
 
+/// How much higher the neck is carried at the top of `HorseAnim::kept` (and lower at the
+/// bottom), radians.
+const KEPT_LIFT: f32 = 0.1;
+
 const NECK_P: (f32, f32) = (0.70, 1.30);
 const POLL_P: (f32, f32) = (1.18, 1.84);
 
@@ -226,7 +237,7 @@ pub(crate) fn animate_horse(scene: &mut Scene, g: &mut HorseGfx, a: &HorseAnim, 
     let t = a.t + g.seed;
     g.sp += (a.speed - g.sp) * (dt * 8.0).min(1.0);
     let sp = g.sp;
-    let gt = 1.0 + smooth(sp, 2.3, 3.4) + smooth(sp, 6.3, 7.6);
+    let gt = 1.0 + smooth(sp, 2.3, 3.4) + if a.trot { 0.0 } else { smooth(sp, 6.3, 7.6) };
     g.gait += (gt - g.gait) * (dt * 5.0).min(1.0);
     let (ww, wt, wc) = ((2.0 - g.gait).clamp(0.0, 1.0), 1.0 - (g.gait - 2.0).abs().min(1.0), (g.gait - 2.0).clamp(0.0, 1.0));
     let mv = smooth(sp, 0.1, 0.8);
@@ -248,7 +259,9 @@ pub(crate) fn animate_horse(scene: &mut Scene, g: &mut HorseGfx, a: &HorseAnim, 
     };
     let reach = 0.06 * (t * 0.31).sin();
     let look = up * if a.harness { 0.22 * (t * 0.23).sin() + 0.1 * (t * 0.61).sin() } else { 0.5 * ((cyc - 14.0) * 0.8).sin() };
-    let neck_idle = rot_y(look + graze * 0.12 * (t * 0.23).sin()) * rot_z(-1.72 * graze + 0.1 * up + reach * graze);
+    // (kept well, the neck carried higher; dull, a little lower: `HorseAnim::kept`)
+    let held = KEPT_LIFT * a.kept;
+    let neck_idle = rot_y(look + graze * 0.12 * (t * 0.23).sin()) * rot_z(-1.72 * graze + 0.1 * up + reach * graze + held);
     let tear = graze * (0.07 * (t * 5.5).sin().max(0.0) + 0.04 * (t * 1.3).sin());
     // (chewing: the head working with the jaw)
     let chew = if a.feed { 0.035 * (t * 9.0).sin() * (0.4 + up * 2.0) } else { 0.0 };
@@ -336,7 +349,7 @@ pub(crate) fn animate_horse(scene: &mut Scene, g: &mut HorseGfx, a: &HorseAnim, 
     let nod = ww * 0.075 * (2.0 * TAU * ph + 0.8).sin() + wt * 0.02 * (2.0 * TAU * ph).sin() + wc * 0.10 * (TAU * (ph - 0.1)).sin();
     let carriage = if a.harness { 0.10 } else { -0.12 } + wt * 0.06 - wc * 0.12;
     let bend = (a.turn * 0.45).clamp(-0.4, 0.4);
-    let neck_go = rot_y(bend) * rot_z(carriage + nod);
+    let neck_go = rot_y(bend) * rot_z(carriage + nod + held);
     let head_go = rot_y(bend * 0.6) * rot_z(-0.1 - nod * 0.7 - if a.harness { 0.16 } else { 0.0 });
     let qn = blend(neck_idle, neck_go, mv);
     let qh = blend(head_idle, head_go, mv);
@@ -344,7 +357,8 @@ pub(crate) fn animate_horse(scene: &mut Scene, g: &mut HorseGfx, a: &HorseAnim, 
     g.rig.turn(scene, "head", qh);
     // ears: pricked when alert, the odd flick, laid back a little at the canter
     let flick = |p: f32| ((t * 0.9 + p).sin().max(0.0)).powi(12);
-    let back = -0.35 * wc * mv;
+    // (and pricked further forward the better he is kept and the more he trusts: `kept`)
+    let back = -0.35 * wc * mv - 0.2 * a.kept.clamp(0.0, 1.0);
     g.rig.turn(scene, "ear_l", rot_z(-0.25 * up * still + 0.5 * flick(0.0) + back) * rot_x(-0.2 * graze * still));
     g.rig.turn(scene, "ear_r", rot_z(-0.25 * up * still + 0.5 * flick(2.1) + back) * rot_x(0.2 * graze * still));
     // tail: lazy swishes standing; carried and streaming behind when going
@@ -920,7 +934,7 @@ mod tests {
                     let d = (speed * t).rem_euclid(120.0);
                     let (d, heading) = if d < 60.0 { (d, 0.7f32) } else { (120.0 - d, 0.7 + PI) };
                     let (x, z) = (x + 0.7f32.sin() * d, z + 0.7f32.cos() * d);
-                    let a = HorseAnim { x, z, level: Level::Ground, heading, speed, stride, stride_m: len, t, harness, turn: 0.3 * (t * 0.5).sin(), feed: false };
+                    let a = HorseAnim { x, z, level: Level::Ground, heading, speed, stride, stride_m: len, t, harness, turn: 0.3 * (t * 0.5).sin(), feed: false, kept: 0.0, trot: false };
                     let pts = animate_horse(&mut scene, &mut g, &a, DT);
                     all_finite(&scene, &what);
                     for leg in ["fl", "fr", "hl", "hr"] {
@@ -972,7 +986,7 @@ mod tests {
             t += step;
             d += speed * step;
             stride += speed * step / len;
-            let a = HorseAnim { x: x0 + heading.sin() * d, z: z0 + heading.cos() * d, level: Level::Ground, heading, speed, stride, stride_m: len, t, harness: true, turn: 0.0, feed: false };
+            let a = HorseAnim { x: x0 + heading.sin() * d, z: z0 + heading.cos() * d, level: Level::Ground, heading, speed, stride, stride_m: len, t, harness: true, turn: 0.0, feed: false, kept: 0.0, trot: false };
             let pts = animate_horse(&mut scene, &mut g, &a, step);
             let body = scene.node(g.rig.parts["body"]).pos.y;
             if t < 3.0 {
@@ -1047,7 +1061,7 @@ mod tests {
             z += heading.cos() * speed * DT;
             let len = crate::sim::horse_stride(speed);
             stride += speed * DT / len;
-            let a = HorseAnim { x, z, level: Level::Ground, heading, speed, stride, stride_m: len, t, harness: true, turn, feed: false };
+            let a = HorseAnim { x, z, level: Level::Ground, heading, speed, stride, stride_m: len, t, harness: true, turn, feed: false, kept: 0.0, trot: false };
             let pts = animate_horse(&mut scene, &mut g, &a, DT);
             all_finite(&scene, "planted");
             for leg in ["fl", "fr", "hl", "hr"] {
@@ -1085,7 +1099,7 @@ mod tests {
             let mut g = build_horse(&mut scene, 0, crate::coats::Marks::NONE, &surf, 1.0, 5.0, None);
             let mut low = 0.0;
             for f in 0..(3.0 / DT) as usize {
-                let a = HorseAnim { x, z, level: Level::Ground, heading, speed: 0.0, stride: 0.0, stride_m: crate::sim::horse_stride(0.0), t: f as f32 * DT, harness: true, turn: 0.0, feed: false };
+                let a = HorseAnim { x, z, level: Level::Ground, heading, speed: 0.0, stride: 0.0, stride_m: crate::sim::horse_stride(0.0), t: f as f32 * DT, harness: true, turn: 0.0, feed: false, kept: 0.0, trot: false };
                 let pts = animate_horse(&mut scene, &mut g, &a, DT);
                 low = pts.hooves.iter().map(|h| h.y - feet(h.x, h.z).y).fold(f32::MAX, f32::min);
             }
@@ -1119,6 +1133,33 @@ mod tests {
             }
         }
         assert!(roads >= 5 && flags >= 5, "{roads} carriageways and {flags} pavements tried");
+    }
+
+    /// How he carries himself kept (`HorseAnim::kept`, `cob::carriage`; harness/tasks/
+    /// horsemanship.md H8): stood with his head up, the line from his pad to the bit is 6–12
+    /// degrees higher at the top of the scale than at the floor; at 0 he is posed as before.
+    #[test]
+    fn a_well_kept_cob_carries_his_head_higher() {
+        let surf = rig_surf(crate::meshgen::horse_models());
+        let pitch = |kept: f32| {
+            let mut scene = Scene::new();
+            let mut g = build_horse(&mut scene, 0, crate::coats::Marks::NONE, &surf, 1.0, 0.0, None);
+            let mut out = 0.0;
+            // (sixteen seconds into the grazing cycle he stands with his head up)
+            for f in 0..60 {
+                let a = HorseAnim { x: 205.0, z: -230.0, level: Level::Ground, heading: 0.0, speed: 0.0, stride: 0.0, stride_m: crate::sim::horse_stride(0.0), t: 16.0 + f as f32 * DT, harness: false, turn: 0.0, feed: false, kept, trot: false };
+                let pts = animate_horse(&mut scene, &mut g, &a, DT);
+                let pad = (pts.terret[0] + pts.terret[1]) * 0.5;
+                let bit = (pts.bit[0] + pts.bit[1]) * 0.5;
+                let d = bit - pad;
+                out = d.y.atan2(d.x.hypot(d.z)).to_degrees();
+            }
+            out
+        };
+        let (floor, mid, top) = (pitch(crate::cob::CARRIAGE_FLOOR), pitch(0.0), pitch(1.0));
+        println!("the head's line: floor {floor:.1}°, middle {mid:.1}°, top {top:.1}°");
+        assert!((6.0..=12.0).contains(&(top - floor)), "top {top:.1}° against the floor {floor:.1}°");
+        assert!(top > mid && mid > floor);
     }
 
     /// A ewe near by at every pace, grazing, looking up and watching somebody, and far off as one

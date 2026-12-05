@@ -358,7 +358,7 @@ fn led_up_and_down(rule: bool) -> (u32, f32, String, f32, String) {
                     let len = crate::sim::horse_stride(v);
                     stride += v * dt / len;
                     t += dt;
-                    let a = HorseAnim { x, z, level: crate::footing::Level::Ground, heading: h, speed: v, stride, stride_m: len, t, harness: false, turn: 0.0, feed: false };
+                    let a = HorseAnim { x, z, level: crate::footing::Level::Ground, heading: h, speed: v, stride, stride_m: len, t, harness: false, turn: 0.0, feed: false, kept: 0.0, trot: false };
                     let pts = animate_horse(&mut scene, &mut g, &a, dt);
                     if let Some((w, wx, wz)) = was.filter(|w| (x - w.1).hypot(z - w.2) > 0.002) {
                         let _ = (wx, wz);

@@ -350,6 +350,11 @@ class Sfx {
       case 'blow': this.burst(0.55, 700, 0.16 * v, 'lowpass', 0.6); this.burst(0.4, 1900, 0.05 * v, 'bandpass', 0.8, 0.05); break
       case 'crackle': for (let k = 0, n = 1 + Math.floor(Math.random() * 3); k < n; k++) this.burst(0.012 + Math.random() * 0.02, 2200 + Math.random() * 2600, (0.08 + Math.random() * 0.12) * v, 'bandpass', 2.5, Math.random() * 0.25); break
       case 'creak': this.tone(210, 150, 0.16, 0.12 * v, 'sawtooth'); this.tone(320, 260, 0.1, 0.07 * v, 'sawtooth', 0.09); this.burst(0.05, 500, 0.2 * v, 'lowpass', 2, 0.14); break
+      // the cob's low nicker as he walks up to him (core/src/cob.rs, rule `kept`): a soft
+      // fluttering grunt through the nose, five beats falling; and a snort, a horse's tell that
+      // he is being asked too much (core/src/trotting/gait.rs)
+      case 'nicker': for (let k = 0; k < 5; k++) { this.tone(150 - k * 9, 120 - k * 8, 0.07, (0.09 - k * 0.012) * v, 'sawtooth', k * 0.075); this.burst(0.06, 420, 0.05 * v, 'lowpass', 1.2, k * 0.075) } break
+      case 'snort': this.burst(0.28, 900, 0.32 * v, 'bandpass', 0.7); this.burst(0.18, 2200, 0.1 * v, 'highpass', 1, 0.04); break
     }
   }
   frame(engineOn, speed, siren, heli, surf, skid, level) {
@@ -887,8 +892,18 @@ const PANELS = {
   clocks: (j) => clocks.frame(j.vol, j.pan, j.tick, j.hush),
   // "ride on": a journey made before, not driven again (core/src/ride_on.rs)
   rideon: (j) => drawRideOn(j),
+  // the cob's condition card: three words for a few seconds at the tether (core/src/cob.rs)
+  cob: (j) => drawCobCard(j),
   // the dev menu's list of scenes (`story list`; dev.js)
   dev: (j) => dev.panel(j),
+}
+
+// The cob's condition card (core/src/cob.rs, `cob/card.rs`): up while the game sends its words.
+function drawCobCard(j) {
+  const el = document.getElementById('cobcard')
+  if (!el) return
+  if (j.card && el.textContent !== j.card) el.textContent = j.card
+  el.style.opacity = j.card ? 1 : 0
 }
 
 // "Ride on" (core/src/ride_on.rs): the words that offer it, and the bar that fills while the

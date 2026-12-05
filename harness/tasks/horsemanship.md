@@ -52,7 +52,7 @@ Each has a recommendation; nothing that depends on one starts until it is answer
    barks (the dealer's "she's worth every penny", a farmer's "you're on") as DRAFT lines in a
    `barks` scene for you to rewrite and record, or none.
 9. **The trap or a sulky for races?** Real trotting uses a light two-wheeled sulky. *Recommend
-   the trap for now* (it is his, it is drawn and driven); a sulky (H17) only if you want races to
+   the trap for now* (it is his, it is drawn and driven); a sulky (H18) only if you want races to
    look the part.
 10. **Who deals and who races.** Most trotting men in Wales are farmers and tradesmen, a quarter
     Travellers (the interview below). *Recommend mixed fields of both,* and dealers at the fair
@@ -184,7 +184,7 @@ off until he has. Blocked tasks name the question.
 
 ### Keeping the cob
 
-- [ ] **H6 The cob's keep: state, the daily round, a save.** `core/src/cob.rs` (feature), `cob/keep.rs`:
+- [x] **H6 The cob's keep: state, the daily round, a save.** Done 2026-12-05 (`harness/docs/cob.md`): saved as `cb=` to 0.0001; two missed days end fed and water at 0.3 exactly, the rest above; told goldens moved only by `feature_cob` and the save (which now carries `cb=`). `core/src/cob.rs` (feature), `cob/keep.rs`:
   `Keep { fed, water, grass, groomed, feet_days, fit, trust }` (0..1 each but days), stepped by
   the game's clock (`daytime.rs`), kept with the world (`sim::Parts`, `of`/`mine`), saved
   (`KEPT` `cob=`). Things to do at the tether, each a held F with a short pose (reuse
@@ -196,7 +196,7 @@ off until he has. Blocked tasks name the question.
   snapshot; a save and load keep it to the hundredth; two missed days end at the floor and not
   below; the told goldens move only by the new fields. Must not change: the chores scene's stages
   and words; the Gry and Hay jobs. Size 6. Blocked on 5.
-- [ ] **H7 What care earns. (taste)** `cob/feel.rs` fills `TrapFeel` (a struct beside
+- [x] **H7 What care earns. (taste)** Done 2026-12-05, rule `keep`: moor ride with Shift held, middle 364 s, floor 390 s, top 348 s (not 330-345: by then the bends, not his wind, hold him to a trot; the test holds 330-350); a trusting cob bolts 1.5 s against 3.0; NPC traps unchanged (a test). `cob/feel.rs` fills `TrapFeel` (a struct beside
   `cars.rs`: `lasts`, `back`, `trot`, `startle`) from the keep: the middle of the scale (fed,
   watered, shod, groomed, `fit` 0.5) gives today's `WIND` exactly; `fit` rises with regular work
   (a day's driving at a trot, a rest day after a race) to +25% canter time and +20% quicker back,
@@ -207,7 +207,7 @@ off until he has. Blocked tasks name the question.
   middle, the moor ride with Shift held is 364 s ±3 (MR4's number); at the top 330–345 s; at the
   floor 380–400 s; `bolt` at full trust half the seconds; NPC traps' numbers unchanged (a test).
   Must not change: walk and trot speeds; the trap's turning, knocks and shed wheel. Size 4.
-- [ ] **H8 How he looks when kept.** The cob's carriage and coat from the keep: head higher and
+- [~] **H8 How he looks when kept.** Part done 2026-12-05, rule `kept`: head's line floor -4.1 deg, top 2.7 (6.8 deg); ears forward; a nicker once a day on walking up. Not done: the coat's gloss (`webgpu/` per-horse roughness) and the turn of the head (`animals.rs`, left to the lanes work). The cob's carriage and coat from the keep: head higher and
   ears forward when trusted (`beasts.rs` `animate_horse`, a pose input), a nicker and a turn of
   the head when Ladjo walks up after his morning (sound in `main.js`), a gloss on the coat by
   `groomed` (`webgpu/` `mats.rs`: roughness only, a per-horse value through the scene). Rule
@@ -224,14 +224,14 @@ off until he has. Blocked tasks name the question.
   `farrier`. Done when: the visit plays through in 50–80 s without the cob or the man passing
   through each other (`intersect_max_cm` ≤ 2), and the clink starts on the right day. Size 6.
   Blocked on 5 and 8.
-- [ ] **H10 Condition card.** Question 7's card: on reaching the tether or getting up, three
+- [x] **H10 Condition card.** Done 2026-12-05: the `cob` panel, `#cobcard`; once per approach (5 m in, 10 m out), never with a scene or job on; Romanes only by the HUD's swaps (gry, pani). Question 7's card: on reaching the tether or getting up, three
   words for 4 s (`app.rs` HUD, strings in the two-language table). Scenario `cob-keep`. Done when:
   shown once per approach, never while a job's or story's text is up, in Romanes for words he
   knows. Size 2. Blocked on 7.
 
 ### Trotting matches
 
-- [ ] **H11 The trot that can break. (taste)** For a match only: Shift lengthens the trot (up to
+- [x] **H11 The trot that can break. (taste)** Done 2026-12-05, rule `trot` (`harness/docs/trot.md`): flat out breaks at 13.2 s (top 15.9, floor 10.6); feathered 28.5 km/h for 60 s with no break. Until H12 a match is the harness's `trot practice on`. For a match only: Shift lengthens the trot (up to
   30 km/h, from 20) instead of cantering; held past what his wind and fitness allow, his stride
   shortens (a drawn tell: head up, hooves out of time; a sound), and after a second's warning he
   breaks into a canter: a fault, and he must be pulled back to a trot with Space before he counts
@@ -310,3 +310,36 @@ off until he has. Blocked tasks name the question.
 
 About 69 agent-hours with all of them; the three strands' cores (H6, H7, H11, H12, H15, H16)
 are about 40.
+
+## The author's answers (2026-12-05)
+
+The author answered "start as recommended" to all thirteen questions. Each answer is the
+recommendation above:
+
+1. **Races:** free play only, offered at the fair, on The Green or by a driver on a lane, after
+   scene 06. No scene needs one and none changes.
+2. **Betting:** a stake, not a book. Two drivers put up the same sum, a third man holds it, the
+   winner takes both. Capped by his tier, £10–£60; no odds screen, no side-bets menu; losing costs
+   the stake and nothing else.
+3. **The police:** as recommended. A panda that comes on a race sits behind with its blue light
+   going and books him for "furious driving" (Highway Act 1835); the other driver is waved on.
+   Heat 1, through the prejudice weighing already there; no chase, no arrest unless he drives
+   into the car. Races start where no panda is in sight.
+4. **Haggling:** a short minigame, easy to finish and hard to do well; the dealer reads only what
+   the player did.
+5. **Neglect:** care can slip from "kushti" to "dull" and stops there; he never suffers on screen.
+   After two missed days Maureen sees to him (hay and water, no line).
+6. **Losing the cob:** never for good. His own cob cannot be sold or staked; other horses he buys
+   can be sold on.
+7. **A HUD for his condition:** no new bar; a small card of three words (fed, feet, fit) for four
+   seconds at the tether or getting up on the trap.
+8. **The story:** stays the same. No new scene; barks only as DRAFT lines in a `barks` scene for
+   the author, or none.
+9. **The trap or a sulky:** the trap. No sulky (H18 is not built).
+10. **Who deals and who races:** mixed fields of Romani and non-Romani men; no trickery mechanic.
+11. **Words:** only from the Lav wordbook, then kratylos, each asked of the author before use.
+12. **The cob's name:** none. He stays "the cob" / "the gry".
+13. **Fair days in free play:** the Fair Field holds a fair one day in seven of the game's
+    calendar after the story's fair.
+
+- 2026-12-05, the author: H7's top at 348 s (the bends hold him) is fine; the band stays 330–350.

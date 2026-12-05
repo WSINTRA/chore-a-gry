@@ -46,6 +46,8 @@ canvas:not(#map):not(#perfg) { position:fixed !important; inset:0; width:100vw !
 #prompt { position:absolute; left:50%; bottom:22%; transform:translateX(-50%); font-size:20px; font-weight:700; background:rgba(13,16,32,.7); padding:7px 16px; border-radius:20px; display:none; }
 #prompt kbd { background:#fff; color:#111; border-radius:5px; padding:1px 8px; margin-right:8px; text-shadow:none; font-family:inherit; }
 #toast { position:absolute; left:50%; top:15%; transform:translateX(-50%); font-size:26px; font-weight:800; font-style:italic; letter-spacing:1px; opacity:0; transition:opacity .3s; text-align:center; width:max-content; max-width:calc(100vw - 40px); }
+/* the cob's condition card (core/src/cob.rs): three words under where the toasts come */
+#cobcard { position:absolute; left:50%; top:24%; transform:translateX(-50%); font-size:17px; font-weight:700; letter-spacing:1px; padding:6px 14px; background:rgba(13,16,32,.72); border-left:4px solid var(--gold); border-radius:4px 10px 10px 4px; text-shadow:none; opacity:0; transition:opacity .3s; width:max-content; max-width:calc(100vw - 40px); pointer-events:none; }
 #big { position:absolute; inset:0; display:none; align-items:center; justify-content:center; flex-direction:column; background:rgba(10,8,20,.45); }
 #big h1 { font-size:clamp(48px,9vw,120px); margin:0; font-style:italic; font-weight:900; letter-spacing:4px; color:var(--pink); text-shadow:0 5px 0 #000, 0 0 40px rgba(255,63,164,.6); }
 #big p { font-size:24px; margin:8px 0 0; font-weight:600; }
@@ -158,11 +160,11 @@ body.menu-up #rideon { visibility:hidden !important; }
 #sbook li, #book li { font-size:16px; padding:2px 0; break-inside:avoid; }
 #sbook li b, #book li b { color:var(--gold); font-size:18px; margin-right:6px; }
 #sbook li.heard, #book li.heard { opacity:.55; }
-#hud.cine #job, #hud.cine #mark, #hud.cine #prompt, #hud.cine #cross, #hud.cine #bl, #hud.cine #tr, #hud.cine #br, #hud.cine #radio, #hud.cine #work, #hud.cine #toast, #hud.cine #banner, #hud.cine #big { visibility:hidden; }
+#hud.cine #job, #hud.cine #mark, #hud.cine #prompt, #hud.cine #cross, #hud.cine #bl, #hud.cine #tr, #hud.cine #br, #hud.cine #radio, #hud.cine #work, #hud.cine #toast, #hud.cine #cobcard, #hud.cine #banner, #hud.cine #big { visibility:hidden; }
 /* under the pause menu: the panels that come and go, the story's words and the crosshair are not
    drawn through it (the corner blocks, the letterbox and a fade stay); no F prompt while the
    story has the floor; no work board under a fade (main.js: menuUp, drawStory) */
-body.menu-up :is(#job, #work, #prompt, #toast, #banner, #mark, #search, #cross, #sobj, #sub, #choices, #shint, #labels, #sbook, #stitle, #spaper) { visibility:hidden !important; }
+body.menu-up :is(#job, #work, #prompt, #toast, #cobcard, #banner, #mark, #search, #cross, #sobj, #sub, #choices, #shint, #labels, #sbook, #stitle, #spaper) { visibility:hidden !important; }
 #hud.told #prompt, #hud.faded #prompt, #hud.faded #work { visibility:hidden; }
 /* where the panels that come and go sit is measured every frame (main.js layoutHud); on a small
    screen the corner blocks are smaller to leave the middle room */

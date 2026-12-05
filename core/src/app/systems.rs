@@ -31,6 +31,8 @@ const STEPS: &[&[(Phase, Step)]] = &[
     crate::ride::STEPS,
     crate::strays::STEPS,
     crate::sim::horsebox::STEPS,
+    crate::cob::STEPS,
+    crate::trotting::STEPS,
 ];
 
 /// The features' prompts for the use key (`Sim::prompt`), each file's own list: the first that
@@ -119,4 +121,5 @@ const KEPT: &[Kept] = &[
     crate::fight::KEPT_GAP,
     crate::record::KEPT,
     crate::clocks::KEPT,
+    crate::cob::KEPT,
 ];

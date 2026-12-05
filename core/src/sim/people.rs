@@ -541,6 +541,8 @@ impl Sim {
             self.scream_cd = 1.2;
             self.snd("scream", x, z, 0.9);
         }
+        // (his own cob takes a fright as long as how he is kept says: `TrapFeel::startle`)
+        let startle = self.trap_feel().startle;
         for c in self.cars.iter_mut() {
             if (c.x - x).abs() < r && (c.z - z).abs() < r {
                 if let Some(ai) = c.ai.as_mut() {
@@ -550,7 +552,7 @@ impl Sim {
                 }
                 // gunfire and bangs close by: a horse in harness takes fright and runs
                 if c.is_trap() && !c.broken() && (c.x - x).hypot(c.z - z) < r * 0.6 {
-                    c.bolt = c.bolt.max(3.0);
+                    c.bolt = c.bolt.max(3.0 * if c.driver == Driver::Player { startle } else { 1.0 });
                 }
             }
         }
