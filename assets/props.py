@@ -927,12 +927,65 @@ def tether():
     return (0.3, 0.3, 0.32), 256
 
 
-PROPS = {"fridge": fridge, "washer": washer, "cooker": cooker, "bale": bale, "roundbale": roundbale, "roundbale_hay": roundbale_hay, "stall": stall, "board": board,
+def tack():
+    """What he keeps the cob with (core/src/render/tack.rs, the chores of core/src/cob.rs). Parts,
+    each about its own origin:
+    `bucket`: a galvanised pail with a little water in it, the origin on the ground under its
+    middle, its bail stood up over it, the grip at the top of the bail 0.40 up (`BAIL`), the bail
+    across x;
+    `brush`: a body brush, the origin at the middle of its back where the palm goes under the
+    strap, the bristles down (-z), its length along y;
+    `pick`: a hoof pick, the origin at the middle of its handle (the grip), the handle along y,
+    the hook at its -y end curled down (-z);
+    `mallet`: a wooden mallet, the origin where it is gripped, the shaft along y, the head at its
+    -y end, 0.26 m off, its faces up and down (z)."""
+    galv = paint("galv", (0.52, 0.53, 0.52), [{"c": (0, 0, 0.0), "r": (0.2, 0.2, 0.06), "col": (0.30, 0.29, 0.26), "a": 0.5, "soft": 0.6},
+                                                {"c": (0, 0, 0), "r": (9, 9, 9), "col": (0.68, 0.69, 0.68), "a": 0.35, "soft": 0.1, "noise": 40.0, "thresh": 0.6, "width": 0.1}],
+                 mottle=0.25, mottle_scale=60.0, rough=0.45, surf="metal")
+    water = paint("water", (0.05, 0.065, 0.07), mottle=0.05, rough=0.05, surf="paint")
+    wire_m = paint("bailwire", (0.30, 0.30, 0.29), mottle=0.1, rough=0.5, surf="metal")
+    # -- the bucket
+    k.set_part("bucket", (0, 0, 0))
+    k.lathe("pail", [(0.0, 0.002), (0.108, 0.002), (0.113, 0.006), (0.137, 0.266), (0.143, 0.272), (0.144, 0.280), (0.136, 0.280), (0.131, 0.268), (0.106, 0.016), (0.0, 0.016)], (0, 0, 0), galv, segs=20)
+    k.cyl("water", 0.122, 0.004, (0, 0, 0.20), water, segs=20)
+    for sx in (-1, 1):
+        k.box("ear", (0.012, 0.03, 0.035), (sx * 0.146, 0, 0.255), galv)
+    k.tube("bail", [(0.150 * math.cos(a), 0.0, 0.255 + 0.145 * math.sin(a)) for a in [i / 12 * PI for i in range(13)]], 0.0035, wire_m, segs=6)
+    k.cyl("grip", 0.011, 0.07, (0, 0, 0.400), paint("bailgrip", (0.10, 0.07, 0.05), mottle=0.2, rough=0.7, surf="wood"), rot=(0, PI / 2, 0), segs=8)
+    # -- the body brush: an oval wooden back, dark bristles, a leather strap over it
+    k.set_part("brush", (0, 0, 0))
+    wood = paint("brushwood", (0.42, 0.25, 0.12), [{"c": (0, 0, 0), "r": (9, 9, 9), "col": (0.30, 0.17, 0.08), "a": 0.4, "soft": 0.1, "noise": 90.0, "thresh": 0.55, "width": 0.1}], mottle=0.2, mottle_scale=80.0, rough=0.6, surf="wood")
+    bristle = paint("bristle", (0.07, 0.06, 0.05), weave=0.4, period=0.003, mottle=0.2, rough=0.95, surf="cloth")
+    strap = paint("strap", (0.16, 0.10, 0.06), mottle=0.2, wear=0.2, rough=0.75, surf="leather")
+    k.box("back", (0.075, 0.19, 0.026), (0, 0, -0.016), wood, bevel=0.011)
+    k.box("bristles", (0.066, 0.178, 0.028), (0, 0, -0.042), bristle, bevel=0.006)
+    k.box("strap", (0.088, 0.055, 0.005), (0, 0, 0.012), strap, bevel=0.002)
+    for sx in (-1, 1):
+        k.box("strap_side", (0.005, 0.055, 0.03), (sx * 0.0425, 0, -0.004), strap)
+    # -- the hoof pick: a red handle, a steel hook
+    k.set_part("pick", (0, 0, 0))
+    steel = paint("pickiron", (0.40, 0.40, 0.41), mottle=0.15, rough=0.4, surf="metal")
+    k.cyl("handle", 0.011, 0.10, (0, 0.0, 0), paint("pickhandle", (0.55, 0.06, 0.04), mottle=0.1, rough=0.45, surf="paint"), rot=(PI / 2, 0, 0), segs=10, r2=0.012)
+    k.tube("hook", [(0, -0.048, 0), (0, -0.072, 0), (0, -0.088, -0.010), (0, -0.090, -0.026), (0, -0.082, -0.038)], 0.0038, steel, segs=6)
+    # -- the mallet: an ash shaft, a beech head
+    k.set_part("mallet", (0, 0, 0))
+    ash = paint("ash", (0.58, 0.45, 0.30), mottle=0.15, mottle_scale=90.0, wear=0.2, rough=0.65, surf="wood")
+    beech = paint("beech", (0.50, 0.33, 0.20), [{"c": (0, -0.26, 0.06), "r": (0.05, 0.05, 0.02), "col": (0.32, 0.22, 0.14), "a": 0.6, "soft": 0.5},
+                                                {"c": (0, -0.26, -0.06), "r": (0.05, 0.05, 0.02), "col": (0.32, 0.22, 0.14), "a": 0.6, "soft": 0.5}],
+                  mottle=0.2, mottle_scale=60.0, rough=0.7, surf="wood")
+    k.cyl("shaft", 0.013, 0.31, (0, -0.10, 0), ash, rot=(PI / 2, 0, 0), segs=10)
+    k.cyl("head", 0.042, 0.13, (0, -0.26, 0), beech, segs=14)
+    return (0.30, 0.40, 0.42), 256
+
+
+PROPS = {"fridge": fridge,"washer": washer, "cooker": cooker, "bale": bale, "roundbale": roundbale, "roundbale_hay": roundbale_hay, "stall": stall, "board": board,
          "phonebox": phonebox, "postbox": postbox, "wheelie": wheelie, "trolley": trolley, "cone": cone, "bench": bench, "skip": skip, "beacon": beacon,
          # what the townsfolk carry (assets/people.py FOLK): after the rest, its own file at the end of the game's list
          "folk": folk,
          # a story's: the tether stake on The Green with its cut rope (core/src/act.rs)
-         "tether": tether}
+         "tether": tether,
+         # the cob's keeping: his bucket, brush, hoof pick and mallet (core/src/render/tack.rs)
+         "tack": tack}
 GREY = (0.22, 0.22, 0.23)
 # see-through materials, by prop: the opacity written into the atlas's alpha (assets/MAPS.md,
 # "Glass"). Under a half: the WebGL client cuts the pane out, the WebGPU client draws it as glass.

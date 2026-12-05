@@ -13,8 +13,9 @@
 //! count his work at a trot (`STEPS`), and saved (`KEPT`: `cb=`). Of the simulation it reads
 //! `sim::Known` and the animals' own record of his cob; what it does to him goes in by `Cue`.
 use crate::feature::{Cx, Feature, Page, StoryView};
-use crate::gesture::{Perform, EXAMINE, SETDOWN};
-use crate::sim::{Cue, HimCue, Input, Kept, Known, Phase, Sim, Step};
+use crate::gesture::{tend, Perform, BRUSH, EXAMINE, FEET, PEG, SETDOWN, WATER};
+use crate::math::{lerp_angle, smooth, wrap_angle};
+use crate::sim::{Cue, HimCue, Input, Kept, Known, Phase, Sim, Step, Still};
 
 mod card;
 mod feel;
@@ -29,9 +30,17 @@ const WORKING: f32 = 4.5;
 const HAND_ON: u8 = 12;
 
 /// What each thing at the tether looks like and how long it takes: the gesture, its seconds,
-/// whether a bale is in his arms for it, and the prompt for F.
+/// whether a bale is in his arms for it, and the prompt for F. With the rule `tend` water, the
+/// peg, the brush and his feet are done with their own tools from a stand by the cob
+/// (`gesture/tend.rs`), walked to first (`Walk`).
 fn how(a: Act) -> (u8, f32, bool, &'static str) {
+    let len = |g: u8| crate::gesture::once(g).unwrap_or(3.0);
+    let on = crate::compare::on(crate::compare::Rule::Tend);
     match a {
+        Act::Water if on => (WATER, len(WATER), false, "F: WATER THE COB"),
+        Act::Peg if on => (PEG, len(PEG), false, "F: MOVE HIS PEG TO FRESH GRASS"),
+        Act::Brush if on => (BRUSH, len(BRUSH), false, "F: BRUSH THE COB OVER"),
+        Act::Feet if on => (FEET, len(FEET), false, "F: PICK OUT HIS FEET"),
         Act::Water => (SETDOWN, 2.0, false, "F: WATER THE COB"),
         Act::Hay => (SETDOWN, 2.0, true, "F: HAY FOR THE COB"),
         Act::Peg => (EXAMINE, 4.8, false, "F: MOVE HIS PEG TO FRESH GRASS"),
@@ -84,9 +93,88 @@ fn work(s: &mut Sim, dt: f32) {
 }
 
 /// His cob where it stands on its tether, if it is there to be seen to: its place and heading,
-/// and whether it has hay put down by it (the morning chores').
-fn his_cob(s: &Sim) -> Option<(f32, f32, f32, bool)> {
-    crate::animals::of(s).horses.iter().find(|h| h.spot.home && !h.away && h.led.is_none() && h.boxed.is_none()).map(|h| (h.x, h.z, h.h, h.feed.is_some()))
+/// whether it has hay put down by it (the morning chores'), and its size.
+fn his_cob(s: &Sim) -> Option<(f32, f32, f32, bool, f32)> {
+    crate::animals::of(s).horses.iter().find(|h| h.spot.home && !h.away && h.led.is_none() && h.boxed.is_none()).map(|h| (h.x, h.z, h.h, h.feed.is_some(), h.spot.scale))
+}
+
+/// A point of his cob's own space (x ahead of its middle, z to its off side: `beasts.rs`) in
+/// the world.
+fn by_cob(c: (f32, f32, f32, bool, f32), x: f32, z: f32) -> (f32, f32) {
+    let (sn, cs) = c.2.sin_cos();
+    (c.0 + (x * sn - z * cs) * c.4, c.1 + (x * cs + z * sn) * c.4)
+}
+
+/// Where he stands to do one of the things with its own tools (`gesture::tend::stand`) by his
+/// cob, and the way he faces there; `None` when the cob is not about.
+pub(crate) fn stand_for(s: &Sim, g: u8) -> Option<(f32, f32, f32)> {
+    let c = his_cob(s)?;
+    let (x, z, face) = tend::stand(g);
+    let (wx, wz) = by_cob(c, x, z);
+    Some((wx, wz, c.2 + face))
+}
+
+/// His walk to the stand of a thing done with its tools: the points still to go through (the
+/// last the stand), the way he faces at the end, where he is and his pace, and how long he has
+/// been walking.
+struct Walk {
+    way: Vec<(f32, f32)>,
+    heading: f32,
+    at: (f32, f32),
+    v: f32,
+    t: f32,
+}
+
+/// His pace to the stand, m/s.
+const WALK_V: f32 = 1.2;
+
+impl Walk {
+    /// To the stand of `g` from where he is: by a point ahead of the cob's head if he is on its
+    /// off side, so as not to walk through it.
+    fn to(s: &Sim, g: u8) -> Option<Walk> {
+        let c = his_cob(s)?;
+        let (x, z, heading) = stand_for(s, g)?;
+        let me = s.him();
+        let (sn, cs) = c.2.sin_cos();
+        let off = -(me.x - c.0) * cs + (me.z - c.1) * sn;
+        let mut way = vec![];
+        if off > 0.0 {
+            way.push(by_cob(c, 2.3, -0.4));
+        }
+        way.push((x, z));
+        Some(Walk { way, heading, at: (me.x, me.z), v: 0.0, t: 0.0 })
+    }
+
+    /// One frame of it (as the director walks him to an action, `story/director/act.rs`): true
+    /// once he is on the stand and facing the way.
+    fn step(&mut self, s: &mut Sim, dt: f32) -> bool {
+        self.t += dt;
+        let ph = s.him().heading;
+        let (tx, tz) = self.way[0];
+        let (dx, dz) = (tx - self.at.0, tz - self.at.1);
+        let d = dx.hypot(dz);
+        let last = self.way.len() == 1;
+        if d > 0.03 && self.t < 8.0 {
+            let want = if last { WALK_V.min(0.3 + d * 1.8) } else { WALK_V };
+            self.v += (want - self.v).clamp(-4.0 * dt, 3.0 * dt);
+            let step = (self.v * dt).min(d);
+            self.at = (self.at.0 + dx / d * step, self.at.1 + dz / d * step);
+            let walk_h = dx.atan2(dz);
+            let face = if last { lerp_angle(self.heading, walk_h, smooth(d, 0.15, 0.6)) } else { walk_h };
+            let heading = lerp_angle(ph, face, (7.0 * dt).min(1.0));
+            s.cued().cue(Cue::Him(HimCue::Step { x: self.at.0, z: self.at.1, heading, speed: self.v, dt, still: Still::Moves }));
+            return false;
+        }
+        if !last {
+            self.way.remove(0);
+            return false;
+        }
+        self.at = (tx, tz);
+        let done = wrap_angle(self.heading - ph).abs() < 0.07 || self.t >= 8.0;
+        let heading = if done { self.heading } else { lerp_angle(ph, self.heading, (6.0 * dt).min(1.0)) };
+        s.cued().cue(Cue::Him(HimCue::Step { x: tx, z: tz, heading, speed: 0.0, dt: 0.0, still: Still::Moves }));
+        done
+    }
 }
 
 fn on_foot(s: &Sim) -> bool {
@@ -101,8 +189,10 @@ pub(crate) struct Cob {
     hour: Option<f32>,
     /// The game's time last seen (`Sim::time`), for the seconds of an act.
     last_t: f32,
-    /// What he is doing at the tether, and for how long.
+    /// What he is doing at the tether, and for how long; his walk to its stand first, if it is
+    /// done with its tools.
     act: Option<(Act, f32)>,
+    walk: Option<Walk>,
     /// What F would do now.
     offer: Option<Act>,
     /// The chores' hay by the cob has been counted.
@@ -151,10 +241,24 @@ impl Cob {
             self.stop(s, bale);
             return;
         }
+        if let Some(w) = self.walk.as_mut() {
+            // (on his way to the stand, the tools in his hands)
+            if w.step(s, dt) {
+                self.walk = None;
+            }
+            s.cued().cue(Cue::Him(HimCue::Perf(Perform { gesture, gesture_t: 0.0, ..Default::default() })));
+            return;
+        }
         if t >= len {
             mine(s).done(a);
             self.count += 1;
             self.stop(s, bale);
+            if gesture == PEG {
+                // (on a step, where the peg left him: `gesture::tend::PEG_STEP`)
+                let me = s.him();
+                let (x, z) = (me.x + me.heading.sin() * tend::PEG_STEP, me.z + me.heading.cos() * tend::PEG_STEP);
+                s.cued().cue(Cue::Him(HimCue::Step { x, z, heading: me.heading, speed: 0.0, dt: 0.0, still: Still::Moves }));
+            }
             return;
         }
         s.cued().cue(Cue::Him(HimCue::Perf(Perform { gesture, gesture_t: t, ..Default::default() })));
@@ -165,9 +269,14 @@ impl Cob {
         let Some((x, z, ..)) = his_cob(s) else { return };
         let (gesture, _, bale, _) = how(a);
         let me = s.him();
+        if tend::is(gesture) {
+            self.walk = Walk::to(s, gesture);
+        }
         let mut c = s.cued();
         c.cue(Cue::Him(HimCue::Halt));
-        c.cue(Cue::Him(HimCue::Face((x - me.x).atan2(z - me.z))));
+        if !tend::is(gesture) {
+            c.cue(Cue::Him(HimCue::Face((x - me.x).atan2(z - me.z))));
+        }
         if bale {
             c.cue(Cue::Him(HimCue::Carry(true)));
         }
@@ -182,6 +291,7 @@ impl Cob {
         }
         c.cue(Cue::Him(HimCue::NoGesture));
         self.act = None;
+        self.walk = None;
     }
 
     /// The condition card (H10): up for `card::SHOWN` seconds on coming to the tether or getting
@@ -231,7 +341,7 @@ impl Cob {
 }
 
 /// The snapshot's fields (harness/docs/cob.md).
-const SNAPSHOT_KEYS: &[&str] = &["cob_fed", "cob_water", "cob_grass", "cob_groomed", "cob_picked", "cob_feet_days", "cob_fit", "cob_trust", "cob_days", "cob_maureen", "cob_act", "cob_offer", "cob_done", "cob_dist", "cob_carriage", "cob_card", "cob_cards"];
+const SNAPSHOT_KEYS: &[&str] = &["cob_fed", "cob_water", "cob_grass", "cob_groomed", "cob_picked", "cob_feet_days", "cob_fit", "cob_trust", "cob_days", "cob_maureen", "cob_act", "cob_offer", "cob_done", "cob_dist", "cob_carriage", "cob_card", "cob_cards", "cob_t"];
 
 impl Feature for Cob {
     fn name(&self) -> &'static str {
@@ -258,7 +368,7 @@ impl Feature for Cob {
                 None => crate::js::error("cob do: water hay peg brush feet"),
             },
             "near" => {
-                let Some((x, z, h, _)) = his_cob(s) else { return crate::js::error("cob near: his cob is not about") };
+                let Some((x, z, h, ..)) = his_cob(s) else { return crate::js::error("cob near: his cob is not about") };
                 let d = num(1, 1.8);
                 // (at his shoulder, on the near side)
                 let (px, pz) = (x + h.cos() * d, z - h.sin() * d);
@@ -281,7 +391,7 @@ impl Feature for Cob {
         let me = sim.him();
         let dist = his_cob(sim).map_or(-1.0, |(x, z, ..)| (me.x - x).hypot(me.z - z));
         format!(
-            ",\"cob_fed\":{:.2},\"cob_water\":{:.2},\"cob_grass\":{:.2},\"cob_groomed\":{:.2},\"cob_picked\":{:.2},\"cob_feet_days\":{:.2},\"cob_fit\":{:.2},\"cob_trust\":{:.2},\"cob_days\":{},\"cob_maureen\":{},\"cob_act\":\"{}\",\"cob_offer\":\"{}\",\"cob_done\":{},\"cob_dist\":{:.1},\"cob_carriage\":{:.2},\"cob_card\":{},\"cob_cards\":{}",
+            ",\"cob_fed\":{:.2},\"cob_water\":{:.2},\"cob_grass\":{:.2},\"cob_groomed\":{:.2},\"cob_picked\":{:.2},\"cob_feet_days\":{:.2},\"cob_fit\":{:.2},\"cob_trust\":{:.2},\"cob_days\":{},\"cob_maureen\":{},\"cob_act\":\"{}\",\"cob_offer\":\"{}\",\"cob_done\":{},\"cob_dist\":{:.1},\"cob_carriage\":{:.2},\"cob_card\":{},\"cob_cards\":{},\"cob_t\":{:.2}",
             k.fed,
             k.water,
             k.grass,
@@ -299,6 +409,7 @@ impl Feature for Cob {
             carriage(sim),
             crate::json::string(self.card.as_ref().map_or("", |c| c.0.as_str())),
             self.cards,
+            self.act.map_or(0.0, |a| a.1),
         )
     }
 

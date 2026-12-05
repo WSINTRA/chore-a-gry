@@ -14,8 +14,13 @@ His own cob on the tether by the varder, kept day to day (`core/src/cob.rs`, `co
   each day after while he still does nothing.
 - **At the tether**: on foot within 2.8 m of his cob, no scene under way, F does the first thing
   the cob wants of water (from the butt), hay (from behind the varder), his peg moved to fresh
-  grass, a brush over and his feet picked out: a few seconds with a pose (setting down, down on a
-  knee, a hand on his neck), which X leaves. The morning chores' hay and water fill fed and water.
+  grass, a brush over and his feet picked out: a few seconds with a pose, which X leaves. The
+  morning chores' hay and water fill fed and water. With the rule `tend` (`core/src/gesture/tend.rs`,
+  `core/src/render/tack.rs`) water, the peg, the brush and the feet are done with their own tools
+  from a stand by the cob he walks to first: the bucket carried up and set down by its head (2.3
+  s; it stays there until he is 20 m off), the tether pin pulled, a step on and knocked in with
+  the mallet (6.4 s), the body brush along the neck, shoulder and back (4.4 s), the near forefoot
+  taken up and picked out (5.0 s); off, the stand-in gestures where he stood (2.0, 4.8, 3.0, 4.8 s).
 - **What care earns** (`cob/feel.rs`, the rule `keep`): his trap goes as he is kept
   (`sim::TrapFeel`, read by the trap's paces in `sim/cars.rs`). The middle of the scale (a fresh
   game: kept, `fit` and `trust` a half) is the trap as it always was. Where he stands on the scale
@@ -50,4 +55,5 @@ tether: `water hay peg brush feet`, or empty), `cob_offer` (what F would do ther
 `cob_done` (things done at the tether this game), `cob_dist` (metres to his cob, -1 when it is not
 about), `cob_carriage` (how his cob carries himself, -1 to 1; 0 with the rule `kept` off),
 `cob_card` (the condition card's words while it is up, else empty), `cob_cards` (times it has
-come up this game).
+come up this game), `cob_t` (seconds into what he is doing at the tether, 0 while he walks to
+its stand or does nothing).

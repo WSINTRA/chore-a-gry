@@ -587,6 +587,12 @@ ktx2/prop_stall_n.astc.ktx2 game/assets-webgpu/prop_stall_n.png=24a20eb5c199699c
 ktx2/prop_stall_n.bc.ktx2 game/assets-webgpu/prop_stall_n.png=24a20eb5c199699c
 ktx2/prop_stall_r.astc.ktx2 game/assets-webgpu/prop_stall_r.png=b21935fc540a925a game/assets-webgpu/prop_stall_n.png=24a20eb5c199699c
 ktx2/prop_stall_r.bc.ktx2 game/assets-webgpu/prop_stall_r.png=b21935fc540a925a game/assets-webgpu/prop_stall_n.png=24a20eb5c199699c
+ktx2/prop_tack.astc.ktx2 game/assets/prop_tack.png=c7c908c00d7bd084
+ktx2/prop_tack.bc.ktx2 game/assets/prop_tack.png=c7c908c00d7bd084
+ktx2/prop_tack_n.astc.ktx2 game/assets-webgpu/prop_tack_n.png=2113589050a0a96f
+ktx2/prop_tack_n.bc.ktx2 game/assets-webgpu/prop_tack_n.png=2113589050a0a96f
+ktx2/prop_tack_r.astc.ktx2 game/assets-webgpu/prop_tack_r.png=3a063fbe8e75a80e game/assets-webgpu/prop_tack_n.png=2113589050a0a96f
+ktx2/prop_tack_r.bc.ktx2 game/assets-webgpu/prop_tack_r.png=3a063fbe8e75a80e game/assets-webgpu/prop_tack_n.png=2113589050a0a96f
 ktx2/prop_tether.astc.ktx2 game/assets/prop_tether.png=bb297f6de5e47703
 ktx2/prop_tether.bc.ktx2 game/assets/prop_tether.png=bb297f6de5e47703
 ktx2/prop_tether_n.astc.ktx2 game/assets-webgpu/prop_tether_n.png=c524b8113d9906f8
@@ -879,6 +885,9 @@ prop_skip_r.png game/assets/prop_skip_r.png=b02cc2eb43614d41
 prop_stall.hwm.z game/assets/prop_stall.hwm=25874cfdc9c7a6fd
 prop_stall_n.png game/assets/prop_stall_n.png=a1910493188c2625
 prop_stall_r.png game/assets/prop_stall_r.png=ed95a99bb0bb5704
+prop_tack.hwm.z game/assets/prop_tack.hwm=402e7c397e47596b
+prop_tack_n.png game/assets/prop_tack_n.png=d715c907cc69a922
+prop_tack_r.png game/assets/prop_tack_r.png=eef23ec346c6e6c5
 prop_tether.hwm.z game/assets/prop_tether.hwm=339fd95b977730df
 prop_tether_n.png game/assets/prop_tether_n.png=4011bcac74125b1c
 prop_tether_r.png game/assets/prop_tether_r.png=99866de723121ac5

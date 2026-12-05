@@ -562,6 +562,7 @@ shipped! {
     "prop_signs",
     "prop_skip",
     "prop_stall",
+    "prop_tack",
     "prop_tether",
     "prop_townhall",
     "prop_trolley",
@@ -718,8 +719,11 @@ pub enum PropModel {
     /// detail, `body` (the masses), `mid` (to 200 m) and `fine` (to 85 m); placed by
     /// `town/places/townhall.rs`.
     TownHall,
+    /// What he keeps his cob with (assets/props.py `tack`): parts `bucket`, `brush`, `pick` and
+    /// `mallet`, each about its own origin; carried and put down by `render/tack.rs`.
+    Tack,
 }
-const PROP_KINDS: usize = PropModel::TownHall as usize + 1;
+const PROP_KINDS: usize = PropModel::Tack as usize + 1;
 /// The props' files, in the order of `PropModel`.
 const PROP_FILES: [&str; PROP_KINDS] = [
     "prop_fridge",
@@ -753,6 +757,7 @@ const PROP_FILES: [&str; PROP_KINDS] = [
     "prop_tether",
     "prop_excavator",
     "prop_townhall",
+    "prop_tack",
 ];
 const M_PROP: [usize; PROP_KINDS] = model_ids(PROP_FILES);
 const PROP_TEX: [usize; PROP_KINDS] = crate::tex::ids(PROP_FILES);

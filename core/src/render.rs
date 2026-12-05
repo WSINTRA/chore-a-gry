@@ -59,6 +59,8 @@ mod signals;
 mod sitegfx;
 mod stealthgfx;
 mod strays;
+/// What he keeps his cob with, in his hands and on the ground (`gesture/tend.rs`).
+mod tack;
 /// The match on a pub's outdoor screen (`garden.rs`).
 mod telly;
 mod traps;
@@ -226,6 +228,8 @@ const POSING: &[(&str, &[(Pass, Pose)])] = &[
     ("eggs", eggs::POSES),
     // Around: after the animals and the guards' dogs, as the watchman's dog is one of them
     ("sitegfx", sitegfx::POSES),
+    // Player: after the player's, in whose hands it goes
+    ("tack", tack::POSES),
 ];
 
 /// The renderer's own posing.
@@ -339,6 +343,8 @@ pub struct Render {
     /// is this frame (set by the app before `sync`, `Feature::pose`).
     site: sitegfx::SiteGfx,
     pub(crate) site_dog: Option<crate::site::DogView>,
+    /// The bucket, brush, hoof pick, mallet and pin he keeps his cob with (`render/tack.rs`).
+    tack: tack::Tack,
     humans: HashMap<u32, HumanGfx>,
     player: HumanGfx,
     /// PLAY-AS HOOK: whom `player` is drawn as (`Player::look`), and the others built so far,
@@ -620,6 +626,7 @@ impl Render {
             eggs_show: Default::default(),
             site: Default::default(),
             site_dog: None,
+            tack: Default::default(),
             humans: HashMap::new(),
             cam: V3::zeros(),
             player,
@@ -1018,7 +1025,7 @@ mod tests {
     #[test]
     fn posing_runs_in_the_order_registered() {
         let names: Vec<&str> = POSING.iter().map(|p| p.0).collect();
-        assert_eq!(names, ["render", "doors", "stealthgfx", "strays", "far", "fightgfx", "telly", "clocks", "signals", "motos", "vardergfx", "eggs", "sitegfx"]);
+        assert_eq!(names, ["render", "doors", "stealthgfx", "strays", "far", "fightgfx", "telly", "clocks", "signals", "motos", "vardergfx", "eggs", "sitegfx", "tack"]);
         // and each pass a list poses in is one `sync` runs
         assert!(POSING.iter().flat_map(|p| p.1).all(|(pass, _)| Pass::ALL.contains(pass)));
     }
