@@ -141,10 +141,15 @@ pub(crate) enum Rule {
     /// swish of the tail now and then while he is by, the forefoot given to his hand and the
     /// muzzle down in the bucket he leaves (`beasts/tended.rs`); off, as every other horse.
     Tended,
+    /// A trap's driver sits by his pace and his effort: upright and loose at a walk, forward with
+    /// his hands out and the reins short at a trot, rein work and a rock in time with the stride
+    /// and a call to the cob when he asks for more, back with his hands drawn in when he pulls up,
+    /// a jolt as the cob breaks into a canter (`render/drive.rs`); off, sat the same at any pace.
+    Drive,
 }
 
 /// Each by the name the command, the page and the snapshot use.
-const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear), ("ring", Rule::Ring), ("lunge", Rule::Lunge), ("glance", Rule::Glance), ("neck", Rule::Neck), ("bottle", Rule::Bottle), ("hurt", Rule::Hurt), ("winded", Rule::Winded), ("doors", Rule::Doors), ("haunch", Rule::Haunch), ("keep", Rule::Keep), ("kept", Rule::Kept), ("trot", Rule::Trot), ("facegoal", Rule::Facegoal), ("cometo", Rule::Cometo), ("onhome", Rule::Onhome), ("match", Rule::Match), ("grid", Rule::Grid), ("tend", Rule::Tend), ("tended", Rule::Tended)];
+const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear), ("ring", Rule::Ring), ("lunge", Rule::Lunge), ("glance", Rule::Glance), ("neck", Rule::Neck), ("bottle", Rule::Bottle), ("hurt", Rule::Hurt), ("winded", Rule::Winded), ("doors", Rule::Doors), ("haunch", Rule::Haunch), ("keep", Rule::Keep), ("kept", Rule::Kept), ("trot", Rule::Trot), ("facegoal", Rule::Facegoal), ("cometo", Rule::Cometo), ("onhome", Rule::Onhome), ("match", Rule::Match), ("grid", Rule::Grid), ("tend", Rule::Tend), ("tended", Rule::Tended), ("drive", Rule::Drive)];
 
 thread_local! {
     /// A bit for each that is off.

@@ -1,0 +1,132 @@
+# Trotting match animations without a match (harness/docs/trot.md: the driver's body, rule `drive`; the match's gestures; the show, core/src/trotshow.rs). Two townsmen facing each other play each gesture together; then Ladjo on his trap at each pace with a townsman's trap kept beside him, the break and the pull back, and the gestures on the box
+time 13
+tp -1310 -548 1.57
+wait 3
+hud off
+# the match's gestures, stood: two men 0.8 m apart, a camera square on to them
+speed 0.3
+trotshow men startcap startcap
+trotshow men cam 0 3.4 1.5
+until men_t > 1.2 12
+shot men-startcap-up
+until men_t > 2.4 12
+shot men-startcap-dropped
+trotshow men stakein staketake
+trotshow men cam 0 2.4 1.3
+until men_t > 1.45 12
+shot men-stakein-held-out
+until men_t > 1.95 12
+shot men-stakein-taken
+trotshow men cam 35 2.0 1.5
+until men_t > 2.5 12
+shot men-staketake-look
+trotshow men stakepay paytake
+trotshow men cam 0 2.4 1.3
+until men_t > 1.0 12
+shot men-stakepay-wad
+until men_t > 2.05 12
+shot men-stakepay-count
+trotshow men cam 35 2.0 1.5
+until men_t > 2.75 12
+shot men-stakepay-count-close
+trotshow men shakeon shakeon
+trotshow men cam 0 2.6 1.4
+until men_t > 1.2 12
+shot men-shakeon
+trotshow men winarm losenod
+trotshow men cam 0 3.4 1.5
+until men_t > 1.2 12
+shot men-winarm-losenod
+expect men_t > 1
+trotshow men off
+speed 1
+# on his trap, the match's trot on, a townsman's trap beside him
+spawn trap 2
+mount
+until on_trap == true 4
+trot practice on
+cartp -1322.6 -596.9 -3.142
+expect trot_on == true
+trotshow pair 3.2
+wait 1.5
+expect drive == walk
+expect drive_pair == walk
+orbit 300 7.5 2.0 1.2
+shot drive-stood
+# a walk: the reins held in
+key w down
+key space down
+wait 4
+expect drive == walk
+orbit 300 7.5 2.0 1.2
+shot drive-walk
+orbit 100 4.6 1.9 1.5
+shot drive-walk-side
+# a working trot
+key space up
+wait 4
+expect drive == trot
+expect drive_pair == trot
+expect pair_gap > -2
+expect pair_gap < 2
+orbit 300 7.5 2.0 1.2
+shot drive-trot
+orbit 100 4.6 1.9 1.5
+shot drive-trot-side
+orbit 265 5 1.9 1.4
+shot drive-trot-pair
+# pushed on: Shift, the trot lengthens
+key shift down
+wait 3
+expect drive == push
+expect drive_pair == push
+speed 0.25
+orbit 300 7.5 2.0 1.2
+burst drive-push 3 0.12
+orbit 100 4.6 1.9 1.5
+shot drive-push-side
+speed 1
+# held on past his wind: the tell, then the break (a jolt)
+until trot_tell == true 16
+speed 0.2
+orbit 100 4.6 1.9 1.5
+until trot_broken == true 10
+burst drive-break 4 0.08
+speed 1
+expect trot_breaks == 1
+# pulled back with Space: sat back, the hands drawn in
+key shift up
+key space down
+wait 0.3
+expect drive == pull
+speed 0.3
+shot drive-pull
+orbit 100 4.6 1.9 1.5
+shot drive-pull-side
+speed 1
+until trot_broken == false 6
+key space up
+wait 3
+expect drive == trot
+# at the line: his arm up (the box's gesture, the left hand on the reins); the other man's nod
+act player gesture winarm
+trotshow pair act losenod
+speed 0.3
+wait 2.4
+orbit 300 7.5 2.0 1.2
+shot box-winarm-losenod
+speed 1
+wait 3
+act player gesture losenod
+trotshow pair act winarm
+speed 0.3
+wait 3.2
+shot box-losenod-winarm
+speed 1
+act off
+key w up
+release
+trotshow pair off
+trot practice off
+orbit off
+state end

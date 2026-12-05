@@ -62,6 +62,8 @@ mod site;
 pub mod stealth;
 pub mod story;
 pub mod strays;
+/// The harness's show of a trotting match's animations without a match.
+mod trotshow;
 mod trotting;
 /// His varder on The Green: its steps, doors and windows (going to bed, getting up).
 pub mod varder;

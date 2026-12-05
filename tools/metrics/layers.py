@@ -41,7 +41,9 @@ LAYERS = [
                       # placed 2026-12-05 (horsemanship H6, H11): features over the simulation
                       "cob", "trotting",
                       # placed 2026-12-05: the cattle grid's rattle and the cob's refusal, a feature
-                      "cattle_grid"}),
+                      "cattle_grid",
+                      # placed 2026-12-05: the harness's show of a match's animations, a feature
+                      "trotshow"}),
 
     ("4 story", {"story"}),
     ("5 shell registry", {"feature"}),

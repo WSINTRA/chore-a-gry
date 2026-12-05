@@ -34,6 +34,8 @@ pub(crate) use cars::{car_frame, model_set};
 mod clocks;
 /// The automatic sliding doors (the supermarkets'), opened as people come up to them.
 mod doors;
+/// A trap's driver by his pace and effort (the rule `drive`).
+pub(crate) mod drive;
 // the three eggs' things (`eggs.rs`): clock trees, the mushrooms, the bag, the Genie's funnel
 mod eggs;
 mod far;
@@ -45,6 +47,8 @@ mod farmgfx;
 pub mod fightgfx;
 /// The townsfolk's things: the pram, the trolley, the busker's guitar and case.
 mod folk;
+/// The notes and the cap in the hands of a trotting match's gestures.
+mod held;
 mod lights;
 use lights::*;
 /// SCRAMBLERS: the bikes and the lads riding them (`scramblers.rs`).

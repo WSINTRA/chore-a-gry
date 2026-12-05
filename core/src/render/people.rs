@@ -115,6 +115,9 @@ pub(super) struct HumanGfx {
     /// How far his head and shoulders are turned ahead of his hips into a turn, radians, and how
     /// fast that is changing (`Gait::turning`): 0 whenever he is not turning.
     pub(super) lead: (f32, f32),
+    /// The notes and the cap of a trotting match's gestures (`render/held.rs`), built the first
+    /// time one asks for them.
+    pub(super) held: Option<super::held::HeldGfx>,
 }
 
 /// What posing meant of a figure's hands this frame (left, right), kept for the probe.
@@ -438,7 +441,7 @@ pub(super) fn build_human(scene: &mut Scene, hs: &HumanSurf, scale: f32) -> Huma
         look: (0.0, 0.0), face, fingers, trunk, hunch: 1.0, aimed: None, carry: None, nod: (99.0, 0.0), act: -1.0, was: (0, 0.0),
         tab, joints: vec![], inertia: Default::default(), meter: Default::default(), crouch: Default::default(),
         seated: Default::default(), seat_was: 0, interrupt: false, draw: None, plain: None, guard: None,
-        keep_up: false, hands_at: HandsAt::default(), lead: (0.0, 0.0)
+        keep_up: false, hands_at: HandsAt::default(), lead: (0.0, 0.0), held: None
     }.with_joints()
 }
 
@@ -1187,6 +1190,7 @@ pub(super) fn pose_figure(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32
     if let Some(t) = &g.tab {
         pose_tab(scene, t, tab, p.t);
     }
+    super::held::pose(scene, g, &act);
     if let Some(rig) = &g.skin {
         // the skinned mesh's bounds are about the root (a ragdoll leaves it elsewhere)
         if scene.get(rig.node).is_some_and(|n| n.pos != V3::zeros() || n.rot != id) {
@@ -1902,10 +1906,17 @@ impl Render {
             gait.duck = 0.06;
             gait.t = self.time;
             gait.look = (wrap_angle_euclid(sim.looks().yaw - h), 0.0);
-            let hands = rein_hands(self.time);
-            gait.hands = Some(hands);
+            let mut hands = rein_hands(self.time);
             gait.grip = [crate::gesture::H_REINS; 2];
-            gait.perf = Perform { gesture: 0, pose: 0, ..sim.posing().him.perf };
+            // (of the gestures, only those made on the box: the winner's arm, the loser's nod)
+            let perf = sim.posing().him.perf;
+            gait.perf = Perform { gesture: if crate::gesture::on_box(perf.gesture) { perf.gesture } else { 0 }, pose: 0, ..perf };
+            // (by his pace and effort: `render/drive.rs`)
+            if let (true, Some(t), Some(c)) = (crate::compare::on(crate::compare::Rule::Drive), self.traps.get(&id), sim.posing().vehicles.iter().find(|c| c.id == id)) {
+                hands = t.drive.pose(&mut gait, c.stride, self.time);
+            }
+            hands = super::drive::on_box(&mut gait, hands);
+            gait.hands = Some(hands);
             gait.near = self.cam_near(hip);
             pose_human(scene, &mut self.player, &gait, dt);
             player_hands = Some((id, hand_world(&gait, &hands.0)));

@@ -33,6 +33,8 @@ const STEPS: &[&[(Phase, Step)]] = &[
     crate::sim::horsebox::STEPS,
     crate::cob::STEPS,
     crate::trotting::STEPS,
+    // (after the match's: his trap's held pace is handed on to the trap beside him)
+    crate::trotshow::STEPS,
 ];
 
 /// The features' prompts for the use key (`Sim::prompt`), each file's own list: the first that

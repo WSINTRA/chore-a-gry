@@ -15,8 +15,9 @@ use std::f32::consts::PI;
 /// The gestures of the story syntax, by index (`Human::gesture`). The first nine are held as
 /// long as they are set; of the rest `nod shake shrug tab cap` play once and let go, and so do
 /// the actions (`examine peer kindle lift setdown bed rise`, and the cob's keeping, `water peg brush
-/// feet`: the whole body, `action`).
-pub const GESTURES: [&str; 33] = ["none", "pockets", "fold", "point", "mug", "reach", "wave", "explain", "search", "nod", "shake", "shrug", "horse", "gate", "tab", "cap", "reins", "phone", "strum", "pint", "cheer", "groan", "examine", "peer", "kindle", "lift", "setdown", "bed", "rise", "water", "peg", "brush", "feet"];
+/// feet`: the whole body, `action`) and a trotting match's moments (`startcap` to `paytake`:
+/// `gesture/matchday.rs`).
+pub const GESTURES: [&str; 41] = ["none", "pockets", "fold", "point", "mug", "reach", "wave", "explain", "search", "nod", "shake", "shrug", "horse", "gate", "tab", "cap", "reins", "phone", "strum", "pint", "cheer", "groan", "examine", "peer", "kindle", "lift", "setdown", "bed", "rise", "water", "peg", "brush", "feet", "startcap", "stakein", "stakepay", "shakeon", "winarm", "losenod", "staketake", "paytake"];
 /// The actions (a stage's `act`, docs/story/actions.md): the whole body, knees and all, at
 /// something on the ground or in front of him. `examine`: down on one knee by it, the thing on
 /// the ground taken up in his right hand (`Body::hold`), turned over, a look off, and up again.
@@ -39,6 +40,26 @@ pub const BED: u8 = 27;
 pub const RISE: u8 = 28;
 pub mod tend;
 pub use tend::{BRUSH, FEET, PEG, WATER};
+/// A trotting match's moments (`gesture/matchday.rs`, harness/docs/trot.md): the cap dropped
+/// to start them (`STARTCAP`); the stake handed to the third man (`STAKEIN`, and his side of it,
+/// `STAKETAKE`); the stakes counted into the winner's hand (`STAKEPAY`, and his, `PAYTAKE`); the
+/// hands shaken on it (`SHAKEON`, both men); the winner's arm up (`WINARM`) and the loser's nod
+/// (`LOSENOD`), stood or up on the box (`on_box`). Each plays once.
+pub const STARTCAP: u8 = 33;
+pub const STAKEIN: u8 = 34;
+pub const STAKEPAY: u8 = 35;
+pub const SHAKEON: u8 = 36;
+pub const WINARM: u8 = 37;
+pub const LOSENOD: u8 = 38;
+pub const STAKETAKE: u8 = 39;
+pub const PAYTAKE: u8 = 40;
+pub use matchday::{APART, COUNTS, PASS, STARTCAP_DROP};
+mod matchday;
+/// The gestures a driver makes up on his trap's box, his left hand keeping the reins: the right
+/// hand's is taken over the reins' (`render/drive.rs` `on_box`).
+pub fn on_box(g: u8) -> bool {
+    matches!(g, WINARM | LOSENOD)
+}
 mod varder;
 const EXAMINE_LEN: f32 = 4.8;
 const PEER_LEN: f32 = 3.8;
@@ -220,11 +241,15 @@ pub struct Body {
     /// How far what he has reached for is in his right hand (or, for the bale, both), 0..1: the
     /// rope's end of `examine`, the bale of `lift` and `setdown`.
     pub(crate) hold: f32,
+    /// (a trotting match's) A few notes in each hand (left, right), and a cap in the right
+    /// (`render/held.rs`).
+    pub(crate) notes: [bool; 2],
+    pub(crate) cap: bool,
 }
 
 impl Default for Body {
     fn default() -> Self {
-        Body { hands: None, chest: false, hand: [H_RELAXED; 2], wrist: [0.0; 2], flex: [0.0; 2], head: (0.0, 0.0, 0.0), shrug: 0.0, lean: 0.0, steady: 0.0, elbows: None, tab: None, legs: None, rise: 0.0, fwd: 0.0, ground: false, hold: 0.0 }
+        Body { hands: None, chest: false, hand: [H_RELAXED; 2], wrist: [0.0; 2], flex: [0.0; 2], head: (0.0, 0.0, 0.0), shrug: 0.0, lean: 0.0, steady: 0.0, elbows: None, tab: None, legs: None, rise: 0.0, fwd: 0.0, ground: false, hold: 0.0, notes: [false; 2], cap: false }
     }
 }
 
@@ -637,6 +662,14 @@ pub fn body(gesture: u8, t: f32, clock: f32, sat: bool) -> Body {
         BED => b = varder::bed(t),
         RISE => b = varder::rise(t),
         g if tend::is(g) => b = tend::body(g, t),
+        STARTCAP => b = matchday::startcap(t),
+        STAKEIN => b = matchday::stakein(t),
+        STAKETAKE => b = matchday::staketake(t),
+        STAKEPAY => b = matchday::stakepay(t),
+        PAYTAKE => b = matchday::paytake(t),
+        SHAKEON => b = matchday::shakeon(t),
+        WINARM => b = matchday::winarm(t),
+        LOSENOD => b = matchday::losenod(t),
         // tipping the cap: fingers to the peak, a small nod
         15 => {
             let k = pulse(t, 1.5, 0.35);
@@ -727,6 +760,14 @@ pub fn once(gesture: u8) -> Option<f32> {
         BED => Some(varder::BED_LEN),
         RISE => Some(varder::RISE_LEN),
         g if tend::is(g) => Some(tend::len(g)),
+        STARTCAP => Some(matchday::STARTCAP_LEN),
+        STAKEIN => Some(matchday::STAKEIN_LEN),
+        STAKETAKE => Some(matchday::STAKETAKE_LEN),
+        STAKEPAY => Some(matchday::STAKEPAY_LEN),
+        PAYTAKE => Some(matchday::PAYTAKE_LEN),
+        SHAKEON => Some(matchday::SHAKEON_LEN),
+        WINARM => Some(matchday::WINARM_LEN),
+        LOSENOD => Some(matchday::LOSENOD_LEN),
         _ => None,
     }
 }
