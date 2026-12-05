@@ -17,7 +17,7 @@ const CELL: f32 = 256.0;
 const SIZE: usize = 1024;
 
 /// The sprays (swaying): hawthorn, hawthorn with its haws turning red, blackthorn with sloes,
-/// hazel, holly, elder in flower, dog rose in flower, and a bramble's arching shoot.
+/// hazel, holly, elder in berry, dog rose in hip, and a bramble's arching shoot (all August).
 pub(crate) const HAWTHORN: (u8, u8) = (0, 0);
 pub(crate) const HAWS: (u8, u8) = (1, 0);
 pub(crate) const BLACKTHORN: (u8, u8) = (2, 0);
@@ -378,7 +378,7 @@ fn verge(p: &mut Paint, parsley: bool, seed: u32) {
         }
     }
     if parsley {
-        // cow parsley: thin stems to the top of the card, ferny leaves low, flat white heads
+        // cow parsley: thin stems to the top of the card, ferny leaves low, flat heads (gone to seed)
         for s in 0..6u32 {
             let x = 24.0 + rnd(s, seed + 20) * 208.0;
             let top = 18.0 + rnd(s, seed + 21) * 50.0;
@@ -389,7 +389,8 @@ fn verge(p: &mut Paint, parsley: bool, seed: u32) {
                 let side = if (j + s) % 2 == 0 { -1.0 } else { 1.0 };
                 p.leaf((x + lean * 0.1, y), (x + side * 30.0, y - 20.0), 22.0, 0x4e7030, 0.3, 6.0, 0.6, 0.0, 0.95, 0.55, seed + s * 5 + j);
             }
-            p.umbel((x + lean, top + 10.0), 22.0 + rnd(s, seed + 23) * 10.0, 0xece8da, 0x6a7c3e, 0.8, seed + s);
+            // August: gone to seed, the heads brown
+            p.umbel((x + lean, top + 10.0), 22.0 + rnd(s, seed + 23) * 10.0, 0x8a7652, 0x7a6a44, 0.8, seed + s);
         }
     } else {
         // docks: broad leaves low down
@@ -454,13 +455,18 @@ pub(crate) fn hedge_atlas() -> TexOut {
     spray(&mut p, &Kind { col: 0x1f3a1c, alt: 0x284a22, len: 24.0, w: 0.55, round: 0.5, lobes: 3.5, depth: 0.5, teeth: 0.0, n: 170 }, 0x3a4630, None, 5);
     p.at(ELDER, false);
     spray(&mut p, &Kind { col: 0x557a30, alt: 0x648a36, len: 24.0, w: 0.45, round: 0.4, lobes: 0.0, depth: 0.0, teeth: 0.1, n: 190 }, 0x7a6c56, None, 6);
+    // August: the heads in berry, near black on red-purple stalks (the flowers are June's)
     for (x, y) in [(70.0, 70.0), (180.0, 90.0), (120.0, 40.0)] {
-        p.umbel((x, y), 26.0, 0xe8e2c4, 0x6a7a40, 1.0, 7);
+        p.umbel((x, y), 26.0, 0x2c1a26, 0x7a3a44, 1.0, 7);
     }
     p.at(ROSE, false);
     spray(&mut p, &Kind { col: 0x46682c, alt: 0x52763a, len: 13.0, w: 0.6, round: 0.6, lobes: 0.0, depth: 0.0, teeth: 0.1, n: 260 }, 0x5a5a30, None, 8);
+    // August: hips, orange-red, in twos and threes (the flowers are June's)
     for c in 0..7u32 {
-        p.flower((40.0 + rnd(c, 9) * 176.0, 30.0 + rnd(c, 10) * 130.0), 11.0, 0xf0bcc4, 1.0, 9 + c);
+        let (x, y) = (40.0 + rnd(c, 9) * 176.0, 30.0 + rnd(c, 10) * 130.0);
+        for j in 0..(2 + c % 2) {
+            p.blob((x + j as f32 * 6.0 - 4.0, y + (j % 2) as f32 * 5.0), 3.6, if j == 1 { 0xa8301a } else { 0xc4441e }, 1.0, 9 + c);
+        }
     }
     p.at(BRAMBLE, false);
     p.clear(0x3e5e28, 0.0, false);

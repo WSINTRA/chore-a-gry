@@ -2494,7 +2494,7 @@ mod tests {
         ("garage_door", 0xa879f8e3f65681b9),
         ("grass", 0x044efecd7deffd0c),
         ("hedge", 0xf05e63cc5a292eee),
-        ("hedgerow", 0xe8772287af090794),
+        ("hedgerow", 0x751730c45d820535),
         ("heras", 0xca21b27b06c66e47),
         ("hoarding", 0x737e84cb3e609a36),
         ("holder", 0x39afe6bef16eeb42),

@@ -488,7 +488,7 @@ type Flora = &'static [((u8, u8), f32, f32, u32)];
 /// of the verge, at the foot of the wall or the bank and along the open moor's edge, in drifts
 /// of a kind, by the land beyond: heather, bleached grass, bracken and rushes on the moor;
 /// bracken, grasses in seed, knapweed, foxgloves and rosebay under a wall; cow parsley gone
-/// over, grasses, rosebay, knapweed and meadowsweet under a hedge. Each of every few has a low
+/// over, grasses, rosebay, knapweed and meadowsweet under a hedge. One in four has a low
 /// tuft of grass or heather at its foot, a little nearer the road, so that the plants do not
 /// stand in a row on the mown verge. Cards in the cell's planting, crossed near by (three for a
 /// bush) and single further off, none far away.
@@ -505,7 +505,7 @@ pub(super) fn verge_plants(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0
     let cor = ed.class.corridor();
     let key = n.ekey(e);
     let l = g.lift;
-    const GAP: f32 = 0.8;
+    const GAP: f32 = 0.9;
     // (only the part of the road that can be in this tile is gone along)
     let near = |p: P| p[0] > x0 - 6.0 && p[0] < x0 + CELL + 6.0 && p[1] > z0 - 6.0 && p[1] < z0 + CELL + 6.0;
     let (Some(k0), Some(k1)) = ((0..ed.pts.len()).find(|k| near(ed.pts[*k])), (0..ed.pts.len()).rev().find(|k| near(ed.pts[*k]))) else { return };
@@ -555,7 +555,7 @@ pub(super) fn verge_plants(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0
             // (further off, one card across the way the road is looked along)
             plant_card(g.p.veg(1, T_VERGE), cell, v3(q[0], ground_y(q[0], q[1]) - l - 0.04, q[1]), v3(lf[0], 0.0, lf[1]) * w, ht);
             // a low tuft at its foot, a little nearer the road and along it, near by only
-            if r(28) < 0.5 {
+            if r(28) < 0.25 {
                 let tuft = if moor { LING } else if r(4) < 0.5 { GRASSES } else { TUSSOCK };
                 let (c2, _) = ed.at(s + (r(0) - 0.5) * 0.9 + if r(24) < 0.5 { 0.35 } else { -0.35 });
                 let q2 = add(c2, mul(lf, out - 0.25 - 0.2 * r(12)));

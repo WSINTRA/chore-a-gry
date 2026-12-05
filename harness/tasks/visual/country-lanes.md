@@ -167,9 +167,13 @@ Done 2026-12-05 (the second pass; scenario `country-lanes-close` for the close c
   no gap of a sampling step between them (Keld Lane at -2196,-79).
 - The verge: four more plants in the atlas (knapweed, grasses in seed, spear thistle,
   meadowsweet; the strips are half as deep to make room), each land's mix wider, a plant every
-  0.8 m in place of 1 m, sizes from 0.65 to 1.35, standing from the back of the mown verge to
-  the wall's or the bank's foot; half of them with a low tuft of grass or heather at the foot,
+  0.9 m in place of 1 m, sizes from 0.65 to 1.35, standing from the back of the mown verge to
+  the wall's or the bank's foot; one in four with a low tuft of grass or heather at the foot,
   nearer the road; bracken and gorse three cards near by; every card darker towards its foot.
+  (First 0.8 m and one in two: `moor-lane` cost 2 ms more of GPU time than main, so thinned.)
+- The hedges are August's too: the elder in berry, the dog rose in hip, the cow parsley at the
+  hedge's foot gone to seed (they were in June's flower, white and pink); the bramble flowers
+  and fruits in August and is as it was.
 
 Still not good enough: the plant cards are still lit from above (CL19's leaf material wants
 the strips and the plants apart in two textures first: the strips must not sway); the grid is
