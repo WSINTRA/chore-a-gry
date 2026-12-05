@@ -43,6 +43,17 @@ pub(crate) struct Tune {
     pub(crate) lunge: Lunge,
     /// What a punch is worth by where it meets the man (`contact::quality`; the rule `glance`).
     pub(crate) glance: Glance,
+    /// How much more daze the player's punch does to a man out of wind (`winded.rs`; the rule
+    /// `winded`).
+    pub(crate) winded: Winded,
+}
+
+/// How much more daze the player's punch does to a man out of wind (`winded.rs`).
+pub(crate) struct Winded {
+    /// From this wind down it does more (where the tired pose begins: his wind over a half)...
+    pub(crate) from: f32,
+    /// ...rising to this many times as much at the tired line (`TIRED`) and under it.
+    pub(crate) most: f32,
 }
 
 /// What a punch that counts is worth by where it meets the man (`contact::quality`; the rule
@@ -383,4 +394,7 @@ pub(crate) static TUNE: Tune = Tune {
     lunge: Lunge { jab: 1.05, cross: 1.02, hook: 0.75, body: 0.95, most: 0.45, tired: 0.5, past: 0.4, over: 1.0, slack: 0.10 },
     glance: Glance { full: 0.12, full_far: 0.05, far: 0.55, smother: 0.7, smothered: 0.6, off: 0.6, wide: 0.6, glancing: 0.7, shows: 0.4 },
     tells: Tells { boxer: 20.0, brawler: 22.0, big_lad: 26.0, slipped_open: 0.6, effort_vol: 0.55, swish_vol: 0.5, scuff_vol: 0.35 },
+    // (1.5 at the tired line alone, as first asked, did not shorten viaduct-close or
+    // viaduct-steady: a man out of breath is under the line only a moment before he backs off)
+    winded: Winded { from: 0.5, most: 2.5 },
 };

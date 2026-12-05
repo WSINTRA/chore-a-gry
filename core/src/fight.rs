@@ -7,6 +7,7 @@
 //! poses. Hooks in `sim.rs` are marked `BOXING HOOK`.
 use crate::footing::{self, Asker, Hint};
 use crate::boxing::aim::{Aim, Stood};
+use crate::boxing::bottle;
 use crate::boxing::buffer::Ask;
 use crate::boxing::contact::{self, land_at, Landed, Quality, Side};
 use crate::boxing::footwork::{self, Lunge};
@@ -1337,6 +1338,9 @@ impl Boxing {
         self.update_bout(sim, dt);
         let b = &mut *self;
         b.me.up = on_foot && b.fists && (b.lock || b.up_t > 0.0 || b.me.mv.is_some());
+        // (in a fight his wind is kept: `boxing/bottle.rs`)
+        let fighting = b.bout.is_some() || b.street_t > 0.0 || b.lock;
+        bottle::keep(&mut b.me, fighting);
         if b.keys_clock(dt) {
             // (the save remembers that he has been shown the keys)
             sim.progress.stale();
@@ -1962,7 +1966,8 @@ impl Boxing {
     }
 
     /// What the page shows of the fight (its `fight` panel, `hw.panel`): the player's wind (and
-    /// guard and head, which the page leaves to the bodies), the man in front of him, the fair
+    /// guard and head, which the page leaves to the bodies but for the head with the rule
+    /// `hurt`, the panel's `hurt`), the man in front of him, the fair
     /// fight's stage and count, whether to show the key strip (`keys`: his first fight, or
     /// after a long gap), and whether it is a story's fight (`story`: no map, the HUD cut to
     /// the bars) and its set piece (`set`). A JSON fragment (no braces).
@@ -1975,10 +1980,16 @@ impl Boxing {
         if compare::on(Rule::Wear) {
             let _ = write!(o, "\"top\":{:.2},", b.me.wind_top);
         }
+        // (with the rule `hurt` the page shows how hurt each man is, his `dz`, under his name)
+        let hurt = compare::on(Rule::Hurt);
+        if hurt {
+            o.push_str("\"hurt\":true,");
+        }
         let _ = write!(o, "\"on\":{},\"lock\":{},\"fists\":{},\"st\":{:.2},\"gd\":{:.2},\"dz\":{:.2},\"block\":{},\"keys\":{},\"story\":{},\"set\":{}", on, b.lock, b.fists, b.me.stamina, b.me.guard, b.me.daze.min(1.0), b.me.block, b.keys_now, story, story && b.backdrop.is_some());
         if let Some((name, st, gd, dz, _, down, _)) = self.foe_view(sim) {
-            // (in a fair fight with the rule `wear` his body tells his wind, not a bar)
-            let body = b.bout.as_ref().is_some_and(|q| !q.story) && compare::on(Rule::Wear);
+            // (in a fair fight with the rule `wear`, and in any with the rule `hurt`, his body
+            // tells his wind, not a bar: a bar of his wind is read as how near he is to beaten)
+            let body = (b.bout.as_ref().is_some_and(|q| !q.story) && compare::on(Rule::Wear)) || hurt;
             let st = if body { String::new() } else { format!("\"st\":{:.2},", st) };
             let _ = write!(o, ",\"foe\":{{\"name\":\"{}\",{}\"gd\":{:.2},\"dz\":{:.2},\"down\":{}}}", name, st, gd, dz.min(1.0), down);
         }
@@ -2942,7 +2953,9 @@ mod tests {
         });
         assert!(of(&s).lock, "a man coming for him squares him up without being asked");
         assert!(of(&s).me.guard < 0.95 || of(&s).me.broken > 0.0 || of(&s).taken > 0, "the guard has been worked on: {} (taken {})", of(&s).me.guard, of(&s).taken);
-        // now he throws everything he has (at the air: nobody to put him on the floor meanwhile)
+        // now he throws everything he has (at the air: nobody to put him on the floor meanwhile;
+        // his wind as it runs down without the rule `bottle`, which keeps it full in a fight)
+        compare::set(Rule::Bottle, false);
         s.rig().people.clear();
         s.rig().him.rag = None;
         mine(&mut s).me.stamina = 1.0;
@@ -2956,6 +2969,7 @@ mod tests {
         s.rig().people.clear();
         run(&mut s, 12.0, |_, _| Input::default());
         assert!(of(&s).me.stamina > 0.9 && of(&s).me.guard > 0.9, "left alone he gets it back");
+        compare::set(Rule::Bottle, true);
     }
 
     #[test]

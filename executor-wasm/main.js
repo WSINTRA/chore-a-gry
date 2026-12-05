@@ -900,7 +900,8 @@ function drawRideOn(j) {
 const fx = { root: $('fight'), bout: $('fbout'), me: $('fme'), foe: $('ffoe'), keys: $('fkeys'), gang: $('gang'), search: $('search') }
 let fightState = { turfs: [], fronts: [], threat: 0 }
 // One bar each, the wind (red and blinking when he is blown); the guard, the hurt and the
-// breathing are on the bodies. The key strip only when the game says (his first fight, or after a
+// breathing are on the bodies. With the rule `hurt` a thin red bar under each name shows how hurt
+// he is (his daze: full, he goes down), and the other man's wind is left to his body. The key strip only when the game says (his first fight, or after a
 // long gap). A story's fight leaves the map and the rest of the HUD out (`sfight`), its set piece
 // the stage's line too (`fset`).
 function drawFight(j) {
@@ -917,6 +918,9 @@ function drawFight(j) {
     fx.me.querySelector('.bar').style.width = j.top == null ? '' : (130 * j.top) + 'px'
     fx.me.querySelector('.bar div').style.width = (j.st / (j.top || 1) * 100) + '%'
     fx.me.classList.toggle('blown', j.st < 0.22)
+    // (how hurt he is, his daze, a thin bar under his wind: the rule `hurt`)
+    fx.me.querySelector('.hurt').style.display = j.hurt ? 'block' : 'none'
+    if (j.hurt) fx.me.querySelector('.hurt div').style.width = (j.dz * 100) + '%'
     fx.foe.style.display = j.foe ? 'block' : 'none'
     if (j.foe) {
       fx.foe.firstElementChild.textContent = j.foe.down ? j.foe.name.toUpperCase() + ' (DOWN)' : j.foe.name.toUpperCase()
@@ -924,6 +928,9 @@ function drawFight(j) {
       fx.foe.querySelector('.bar').style.display = j.foe.st == null ? 'none' : ''
       if (j.foe.st != null) fx.foe.querySelector('.bar div').style.width = (j.foe.st * 100) + '%'
       fx.foe.classList.toggle('blown', j.foe.st != null && j.foe.st < 0.22)
+      // (how hurt he is, what puts him down, not his wind: the rule `hurt`)
+      fx.foe.querySelector('.hurt').style.display = j.hurt ? 'block' : 'none'
+      if (j.hurt) fx.foe.querySelector('.hurt div').style.width = (j.foe.dz * 100) + '%'
     }
     fx.keys.style.display = j.keys ? 'block' : 'none'
   }

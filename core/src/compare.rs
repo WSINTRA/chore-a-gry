@@ -71,10 +71,25 @@ pub(crate) enum Rule {
     /// A fighter's head, turned by his look and a blow's snap together, goes no further off
     /// his chest than 75° (`render/people.rs` `pose_head`; task AN18); off, as far as they sum.
     Neck,
+    /// The player's wind is kept full while a fight is on, so he never tires in one; his top is
+    /// kept whole (`boxing/bottle.rs`); off, his punches, slips and guard cost him wind as an
+    /// opponent's do.
+    Bottle,
+    /// The page shows how hurt each man is (his daze, what puts him down) under his name, and
+    /// leaves the other man's wind to his body, in story fights and fair fights alike
+    /// (`fight.rs` `fight_json`, the panel's `hurt`; `main.js` `drawFight`); off, the bars of
+    /// wind as before.
+    Hurt,
+    /// A man out of wind (from a half of it down, the most at the tired line) takes more daze
+    /// from the player's punch, and an opponent's head does not clear while he is blown; a
+    /// glancing blow puts off the clearing of a man's head as a clean one does
+    /// (`boxing/winded.rs`); off, the same daze winded or not, a head that clears whatever the
+    /// wind, and a glancing blow leaves the clock alone.
+    Winded,
 }
 
 /// Each by the name the command, the page and the snapshot use.
-const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear), ("ring", Rule::Ring), ("lunge", Rule::Lunge), ("glance", Rule::Glance), ("neck", Rule::Neck)];
+const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear), ("ring", Rule::Ring), ("lunge", Rule::Lunge), ("glance", Rule::Glance), ("neck", Rule::Neck), ("bottle", Rule::Bottle), ("hurt", Rule::Hurt), ("winded", Rule::Winded)];
 
 thread_local! {
     /// A bit for each that is off.

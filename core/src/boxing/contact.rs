@@ -76,6 +76,12 @@ pub(crate) fn resolve(att: &mut Fighter, vic: &mut Fighter, mv: Move, extra: f32
 /// `resolve` for a punch that met the man as `q` says: what gets through a guard or a slip
 /// worth `q.worth` of a clean one, and a glancing one (`Outcome::Glanced`) only dazes him.
 pub(crate) fn resolve_at(att: &mut Fighter, vic: &mut Fighter, mv: Move, extra: f32, q: Quality) -> Outcome {
+    resolve_on(att, vic, mv, extra, q, 1.0)
+}
+
+/// `resolve_at` with the daze that gets through multiplied by `winded` (the player's punch on a
+/// man out of wind: `winded::by`).
+fn resolve_on(att: &mut Fighter, vic: &mut Fighter, mv: Move, extra: f32, q: Quality, winded: f32) -> Outcome {
     let r = &TUNE.rules;
     let sp = mv.spec();
     let power = att.power() * extra;
@@ -140,11 +146,12 @@ pub(crate) fn resolve_at(att: &mut Fighter, vic: &mut Fighter, mv: Move, extra: 
     if vic.stagger > 0.0 {
         d *= r.on_stagger;
     }
-    d *= q.worth;
+    d *= q.worth * winded;
     if q.contact == Contact::Glancing {
         // (it met him, not square: dazed by it and the wind out of him by as much, and a
         // flinch, nothing more)
         vic.daze += d;
+        super::winded::glanced(vic);
         if !sp.high {
             vic.stamina = (vic.stamina - r.body_wind * power * q.worth).max(0.0);
             wear::wear(vic, Worn::Body(power * q.worth));
@@ -240,7 +247,9 @@ pub(crate) fn land_at(att: &mut Fighter, vic: &mut Fighter, mv: Move, edge: f32,
     let (b, k) = (side.blow(), &TUNE.knock);
     let his = side == Side::His;
     let loud = |v: (f32, f32, f32), daze: f32| (v.0 + daze * v.1).min(v.2);
-    let outcome = resolve_at(att, vic, mv, edge, q);
+    // (a man out of wind takes more of the player's punch: `winded.rs`)
+    let winded = if his { super::winded::by(vic) } else { 1.0 };
+    let outcome = resolve_on(att, vic, mv, edge, q, winded);
     let mut l = Landed { outcome, knock: 0.0, sounds: vec![], say: "", clean: None };
     match outcome {
         Outcome::Slipped => {
