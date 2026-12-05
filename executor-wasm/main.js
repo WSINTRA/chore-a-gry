@@ -1880,7 +1880,8 @@ const moduleGame = beta.preflight()
       $('go').classList.remove('loading')
       return main
     })
-moduleGame.then(() => { $('go').textContent = 'CLICK TO PLAY'; if (!input.started) $('go').focus() }, (e) => {
+// (with a save the title says CONTINUE, and what the save is, with "New game" beside it: beta.js)
+moduleGame.then(() => { $('go').textContent = !input.started && beta.hasSave(SAVE_KEY) ? 'CONTINUE' : 'CLICK TO PLAY'; if (!input.started) $('go').focus() }, (e) => {
   const no = e && e.message === NO_WEBGPU
   $('go').textContent = no ? NO_WEBGPU : 'FAILED TO LOAD'
   if (no) console.warn(NO_WEBGPU, window.__hwUnsupported)
@@ -1893,6 +1894,8 @@ async function start() {
     input.started = true
     const main = await moduleGame
     $('menu').style.display = 'none'
+    // (the title's line about the save is for the title only, not the pause menu)
+    if ($('saveline')) $('saveline').style.display = 'none'
     // (Enter or Space on PLAY are the game's keys too: they are not carried into it)
     input.keys = 0; input.pressed = 0
     main()
@@ -1918,13 +1921,15 @@ $('menu').addEventListener('click', (e) => { mobile.playTap(e); start().catch(()
 ;(function titleScreen() {
   for (const e of [$('more'), ...document.querySelectorAll('#menu .credits a, #menu .source a')]) if (e) e.addEventListener('click', (ev) => ev.stopPropagation())
 })()
-$('reset').addEventListener('click', (e) => {
-  e.stopPropagation()
+// "Reset saved progress", and the title's "New game" beside the save's line (beta.js `saveLine`)
+function wipeSave() {
   if (!confirm('Wipe your money, name and motors and start again?')) return
   noSave = true
   try { localStorage.removeItem(SAVE_KEY) } catch (err) { /* nothing saved */ }
   location.reload()
-})
+}
+$('reset').addEventListener('click', (e) => { e.stopPropagation(); wipeSave() })
+if (!AUTO) beta.saveLine(SAVE_KEY, wipeSave)
 // the day's clock at the rate config.js sets (the harness's starts stopped at the core's rate)
 if (!TEST) test.cmds.push('clock rate ' + CLOCK_MINUTES)
 // ?blend=0 turns the pose blending off (core/src/render/blend.rs), to compare in play

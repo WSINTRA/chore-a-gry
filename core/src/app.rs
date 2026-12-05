@@ -703,7 +703,8 @@ impl App {
         }
         if self.sim.progress.due() {
             // (BOXING HOOK, GANG HOOK: the ground he knows, his fair-fight record)
-            js::save(&format!("{};{};{};hr={:.3}", self.sim.save_string(), self.story.st.save(), self.sim.extra_save(), self.hour));
+            // (and where he is in the story, in words, for the title screen: FT4)
+            js::save(&format!("{};{};{};hr={:.3}{}", self.sim.save_string(), self.story.st.save(), self.sim.extra_save(), self.hour, self.story.save_note()));
         }
         self.hud_t -= real_dt;
         if self.hud_t <= 0.0 {

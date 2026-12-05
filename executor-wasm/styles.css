@@ -243,6 +243,10 @@ body.fset #sobj { visibility:hidden; }
 #more .keys { margin-top:6px; font-size:15px; }
 #menu .credits, #menu .source { margin:16px 0 0; font-size:13px; line-height:1.45; opacity:.88; }
 #menu .credits a, #menu .source a { color:var(--sign); }
+/* the save's line under CONTINUE, and "New game" (beta.js saveLine; first-ten.md FT4) */
+#saveline { display:none; margin:10px 0 0; font-size:15px; line-height:1.4; }
+#saveline .sl-sum { opacity:.75; font-size:13px; }
+#newgame { margin-left:8px; font:inherit; font-size:13px; color:var(--cream); opacity:.85; background:none; border:0; padding:2px 0; text-decoration:underline; cursor:pointer; }
 #reset { margin-top:10px; font:inherit; font-size:13px; color:var(--cream); opacity:.8; background:none; border:0; padding:2px 0; text-decoration:underline; cursor:pointer; }
 #menu :focus-visible { outline:3px solid var(--cream); outline-offset:3px; }
 #go:focus-visible { outline:3px solid var(--cream); outline-offset:4px; }

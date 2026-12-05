@@ -333,10 +333,31 @@ export function loadSave(key) {
   drawMenu()
   return ''
 }
+const saveGet = (s, k) => (new RegExp(`(?:^|;)${k}=([^;]*)`).exec(s) || [])[1] || ''
 const summary = (s) => {
-  const get = (k) => (new RegExp(`(?:^|;)${k}=([^;]*)`).exec(s) || [])[1] || ''
+  const get = (k) => saveGet(s, k)
   const done = get('sd') ? get('sd').split('|').length : 0
   return `£${Number(get('cash') || 0).toLocaleString()}, ${get('done') || 0} jobs done, ${done} story scene${done === 1 ? '' : 's'} done`
+}
+// Where a save is in the story, in words: the scene's title and the stage's objective
+// (`sx=`, story/director.rs `Director::save_note`), "" for a save from before it or out of a scene
+const whereIn = (s) => { const [t, o] = saveGet(s, 'sx').split('|'); return t ? (o ? `${t}: ${o}` : t) : '' }
+
+// ---------------------------------------------------------------- the title screen knows the save
+// With a save (a readable one), the title's button says CONTINUE, and a line under it says what
+// the save is (where in the story, the money, the jobs and scenes done) beside a small "New game"
+// that wipes it, as "Reset saved progress" does (first-ten.md FT4). Without one, as before.
+export function hasSave(key) { if (key) saveKey = key; const s = readSave(); return !!s && !checkSave(s) }
+export function saveLine(key, newGame) {
+  if (key) saveKey = key
+  const box = $('saveline')
+  if (!box) return
+  const s = readSave()
+  if (!s || checkSave(s)) { box.style.display = 'none'; return }
+  const w = whereIn(s)
+  box.innerHTML = `<span class="sl-what">${esc(w ? 'Continue: ' + w : 'Continue your game')} <span class="sl-sum">(${esc(summary(s))})</span></span> <button id="newgame" type="button" title="Wipe the saved game and start again from the prison gate">New game</button>`
+  box.style.display = 'block'
+  box.querySelector('#newgame').addEventListener('click', (e) => { e.stopPropagation(); newGame() })
 }
 function exportSave() {
   const s = readSave()

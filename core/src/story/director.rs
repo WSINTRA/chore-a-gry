@@ -1270,6 +1270,18 @@ impl Director {
         )
     }
 
+    /// Where the game is in the story, in words, for the title screen (first-ten.md FT4):
+    /// `;sx=<scene title>|<the stage's objective>` in the save while a scene is on ("Out|Walk
+    /// home to Whinney Garth"; the objective empty if the stage has none). Not read back by
+    /// the game.
+    pub fn save_note(&self) -> String {
+        let Some(run) = self.run.as_ref() else { return String::new() };
+        let sc = &story().scenes[run.sc];
+        let clean = |s: &str| s.chars().filter(|c| !matches!(c, ';' | '=' | '|') && !c.is_control()).collect::<String>();
+        let obj = sc.stages.get(run.stage).map(|s| self.render_hud(&s.text)).unwrap_or_default();
+        format!(";sx={}|{}", clean(&sc.title), clean(&obj))
+    }
+
     /// What the page shows (letterbox, fade, titles, subtitles, choices, the objective, words
     /// over things, the wordbook) as JSON, or None when nothing has changed since last time.
     pub fn ui(&mut self, sim: &dyn Known) -> Option<String> {

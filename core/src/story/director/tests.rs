@@ -1941,6 +1941,20 @@ fn a_reload_resumes_the_scene_at_the_stage_it_was_on() {
     assert!(d2.errors.is_empty(), "{:?}", d2.errors);
 }
 
+/// FT4 (first-ten.md): the save says where he is in the story in words, for the title screen
+/// (the scene's title and the stage's objective), and nothing out of a scene.
+#[test]
+fn the_save_says_where_he_is_in_the_story() {
+    let mut sim = Sim::new(20270);
+    let mut d = Director::default();
+    assert_eq!(d.save_note(), "");
+    assert!(d.start(&mut sim.cued(), "01-out", true), "{:?}", d.errors);
+    skip_until(&mut d, &mut sim, "walk");
+    assert_eq!(d.save_note(), ";sx=Out|Walk home to Whinney Garth");
+    d.stop(&mut sim.cued());
+    assert_eq!(d.save_note(), "");
+}
+
 /// How far off the follow camera's look a point is, radians (0: dead ahead).
 fn off_look(sim: &Sim, (x, z): (f32, f32)) -> f32 {
     crate::math::wrap_angle((x - sim.him().x).atan2(z - sim.him().z) - sim.looks().yaw).abs()

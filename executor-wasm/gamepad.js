@@ -291,7 +291,7 @@ const menuOpen = () => { const m = $('menu'); return !!m && m.style.display !== 
 // Export save. Not Feedback, a form to type in,
 // nor Import save and the reset, which ask by confirm())
 // (and last, the full-screen button in the corner, mobile.js: up from PLAY)
-const menuItems = () => ['go', 'moresum', 'padlook', 'padinvert', 'padrumble', 'padsetupbtn', 'quality', 'bcopy', 'bcredits', 'bexport', 'fsmenu'].map((id) => (id === 'moresum' ? $('more') && $('more').querySelector('summary') : $(id))).filter(shown)
+const menuItems = () => ['go', 'newgame', 'moresum', 'padlook', 'padinvert', 'padrumble', 'padsetupbtn', 'quality', 'bcopy', 'bcredits', 'bexport', 'fsmenu'].map((id) => (id === 'moresum' ? $('more') && $('more').querySelector('summary') : $(id))).filter(shown)
   .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
 
 function menu(hit, down, ls) {
