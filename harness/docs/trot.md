@@ -16,9 +16,14 @@ Free play only, after scene 06 (`core/src/trotting.rs`, `core/src/trotting/`;
 
 ## Commands
 
+`trotshow` is the harness's show of a match's animations without a match (`core/src/trotshow.rs`,
+scenario `race-anim`): nothing of it runs until asked.
+
 | Command | What it does |
 | --- | --- |
 | `trot practice on\|off` | his trap trots as in a match, with no match on. `trot strain <v>`: his cob's strain set (0.8 is the tell) |
+| `trotshow pair [right]` | a trap `right` m (3.2; under 0 his left) beside his, its driver a townsman, kept level with him and going as he goes: his keys, his pace, and in the match's trot (`trot practice on`) his held pace and his break. `trotshow pair act <gesture>`: its driver makes a gesture on the box; `trotshow pair off` |
+| `trotshow men <g> <g> [ahead]` | two townsmen stood facing each other `APART` apart across his way, `ahead` m (4) in front of him, the first on his left, each playing his gesture from its start together; `trotshow men again` from the start again; `trotshow men cam <deg> <dist> <height>` a camera on them (0 square on from his side, 90 over the second man's shoulder at the first), `cam off`; `trotshow men off` |
 
 ## Snapshot fields
 
@@ -26,7 +31,9 @@ Free play only, after scene 06 (`core/src/trotting.rs`, `core/src/trotting/`;
 0 to 1), `trot_strain` (how far he is strained: the tell at 0.8), `trot_tell` (his stride short:
 a break a second off if pushed), `trot_broken` (broken into a canter, until he is pulled back),
 `trot_breaks` (times he has broken), `trot_pushed` (seconds Shift has been held, since he last
-let it go).
+let it go). The show (`core/src/trotshow.rs`, scenario `race-anim`): `drive` (his trap's driver: `walk`, `trot`, `push`, `pull`, `break`; `""` off a
+trap), `drive_pair` (the same for the trap beside him), `pair_gap` (metres it is ahead of his),
+`men_t` (seconds into the two men's gestures).
 
 ## The driver's body (rule `drive`)
 

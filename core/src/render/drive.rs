@@ -32,6 +32,19 @@ pub(crate) enum Effort {
     Break,
 }
 
+impl Effort {
+    /// Its name for the snapshot and the docs.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Effort::Walk => "walk",
+            Effort::Trot => "trot",
+            Effort::Push => "push",
+            Effort::Pull => "pull",
+            Effort::Break => "break",
+        }
+    }
+}
+
 /// What a trap's driver is doing, from the trap alone. The reins held in (Space) or pulling up
 /// (S) are a pull while he still goes faster than a walk: held in at a walk is how a walk is
 /// driven. (Somebody else's trap broken and not pushed is being pulled back: a match's rival
