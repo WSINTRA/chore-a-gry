@@ -169,6 +169,12 @@ Each is one commit. Heavy work goes through `harness/remote.sh` on the Studio. S
 - Shows it: `story-09-the-exchange`.
 - Fixed when: it reports `09-the-exchange.txt:121` (sophi to pass, pallet in the way) and whatever else it finds, each with file and line. The count is the baseline.
 - Goldens: none.
+- [x] Done: `core/src/story/director/walks.rs` (`staged_walks`, which the story pipeline prints
+  as warnings) and the test, held to `core/src/story/director/walks.txt`. Baseline 4: `01-out:171`
+  ladjo to busdoor unroutable; `09-the-exchange:121` sophi to pass blocked (the pallet);
+  `09-the-horsebox:192` sophi to boxeast blocked (the home cob's tether box on The Green);
+  `11-the-viaduct:154` ladjo to walkaway blocked (a parapet). Cuts' `move`s only (not `put` or
+  `follow`).
 
 **T3. The walker.**
 - Files: new `core/src/story/director/walk.rs`; `cut.rs` (`move_actors` calls it); `core/src/sim/way.rs` (`clear_way` takes `&World`); `docs/story/cuts.md`.

@@ -45,6 +45,13 @@ The heavy work runs on the build machine (`harness/remote.sh`, slot `CAG_SLOT`, 
 unless the check is clean, and it always writes the same bytes for the same story files (and the
 same recorded takes): everything is generated in a fixed order from the files alone.
 
+It also prints, as warnings, every staged walk (a cut's `move`) that goes wrong on the town as
+built (`core/src/story/director/walks.rs`): `blocked`, something solid across the straight line
+from where the cast member stands to the mark (a cut's walker steps straight at it and treads on
+the spot there), or `unroutable`, no way to the mark at all; each with its scene file and line.
+The test `every_staged_walk_has_a_clear_way` holds them to the list
+`core/src/story/director/walks.txt`, which only shrinks (`WALKS_BLESS=1` to write it).
+
 "Shots looked at" counts only when the contact sheet you looked at is the one on disk now: run
 `node harness/story.mjs looked <scene>` after looking (it records the sheet's hash in
 `story/looked.txt`); a new run makes it stale.
