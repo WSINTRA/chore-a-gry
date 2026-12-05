@@ -541,7 +541,7 @@ function drawJobs(j) {
 
 const mapCtx = el.map.getContext('2d')
 let last = {}
-let toastTimer = 0
+let toastTimer = 0, toastAt = -1e9
 let cashShown = 0
 // the town's named places and its roads (sent once by the game), and how the map is being shown
 let places = { lm: [] }
@@ -837,8 +837,14 @@ window.hw = {
   save: (s) => { dev.saved(s); if (!noSave) try { localStorage.setItem(SAVE_KEY, s) } catch (e) { /* private mode: play on without saving */ } },
   // (a save that is not one is put aside and the game starts fresh: beta.js `loadSave`)
   load: () => beta.loadSave(SAVE_KEY),
+  // (two in the same moment, a new word and the job it starts in 02, are shown together: the
+  // second no longer wipes the first before it is seen)
   toast: (s) => {
-    el.toast.innerHTML = gp.words(s); el.toast.style.opacity = 1
+    const now = performance.now(), html = gp.words(s), lines = el.toast.innerHTML.split('<br>')
+    const fresh = now - toastAt < 500 && el.toast.style.opacity === '1'
+    toastAt = now
+    if (!(fresh && lines.includes(html))) el.toast.innerHTML = (fresh && lines.length < 2 ? el.toast.innerHTML + '<br>' : '') + html
+    el.toast.style.opacity = 1
     clearTimeout(toastTimer); toastTimer = setTimeout(() => (el.toast.style.opacity = 0), 2600)
   },
   big: (a, b) => {
