@@ -216,3 +216,20 @@ Sizes are agent-hours. Each waits on the question named; the order is value for 
 The parked cars on pavements (P27), passers-by appearing (P59), the stutter at speed (PF1-PF4),
 and the staging of 01 and 02 (P53-P56, P65) are in their own files and in B16; they are in the
 first ten minutes too.
+
+## The author's answers (2026-12-05)
+
+"Start as recommended": the recommended option of each question above.
+
+1. **Tutorial style:** in-world prompts, each control once at the moment it is first needed.
+2. **Hints:** a "Hints" switch on the menu, on by default.
+3. **Saves:** one autosave slot plus Export/Import. Save and resume at the stage. The title
+   screen shows "Continue: …" and "New game". No extra slots.
+4. **The fail state:** gentle, with an honest message. Knocked out, he comes to where he fell;
+   "at the General" is dropped. Nicked inside a story scene, he keeps the scene's place, as now.
+   Outside the story, "let go with a caution" near where it happened: no police station place.
+5. **The first goal:** the scenes and their order stay. The route on the minimap, the "Hold
+   Space: on home" skip after 30 s of the walk, and Shift's run taught on the walk. No new
+   narration and no change to the bus.
+6. **"F: ON"** becomes "F: NEXT" ("X: NEXT" on the pad).
+7. **Cars on the walk home:** left takeable; the fail message made clear.
