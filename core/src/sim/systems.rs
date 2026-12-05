@@ -162,6 +162,9 @@ pub(crate) enum Event {
     /// Squared up to a man he rolled or ducked: a slip (1 to his left, 2 to his right, 3 a
     /// duck).
     Slipped(u8),
+    /// He has been booked by a constable for something that brings no chase ("furious
+    /// driving": `Sim::booked`).
+    Booked,
 }
 
 /// Somebody told of an `Event`.

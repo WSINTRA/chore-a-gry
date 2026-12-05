@@ -33,6 +33,18 @@ impl Sim {
         self.player.z = z;
     }
 
+    /// He is booked on the spot for an offence of `pts` (what it would be for anybody): it goes
+    /// on his name with the police, weighed as anything of his is, and nobody comes after him
+    /// for it, now or for what is already on his name: no chase, no arrest. What it came to.
+    pub(crate) fn booked(&mut self, pts: f32) -> f32 {
+        if self.player.dead || self.asked.stand_down || self.asked.no_police {
+            return 0.0;
+        }
+        let w = self.weighed(pts);
+        self.heat.points += w;
+        w
+    }
+
     /// He is turned to face a heading.
     pub(crate) fn face_him(&mut self, h: f32) {
         self.player.heading = h;

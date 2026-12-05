@@ -10,6 +10,7 @@ use crate::feature::{Cx, Feature, StoryView};
 use crate::sim::{Driver, Fx, Held, Input, Known, Phase, Sim, Step};
 
 pub(crate) mod gait;
+pub(crate) mod panda;
 pub(crate) mod stake;
 use gait::{Bottom, Stride};
 

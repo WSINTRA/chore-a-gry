@@ -261,7 +261,14 @@ off until he has. Blocked tasks name the question.
   the line); sums by tier (question 2). Files `trotting/stake.rs`. Done when: cash in and out
   always balance in a test of 1000 matches; a match abandoned (police, a crash) gives both stakes
   back. Size 2. Blocked on 2.
-- [ ] **H14 The police and a match.** Question 3's answer, built with `prejudice.rs`'s weighing,
+- [x] **H14 The police and a match.** Done 2026-12-05 (`core/src/trotting/panda.rs`, the verb
+  `Sim::booked` in `sim/verbs.rs`): a panda car going about its business within 70 m, in sight,
+  calls the match off (stakes back) and the other man is waved on; it sits 11 m behind him, blue
+  light going, until he pulls up; the constable walks up and books him for "furious driving"
+  (Highway Act 1835): 1 point weighed by `prejudice.rs` (1.5 on his name), no heat level, no
+  chase, no arrest; never pulled up, a summons in the post after 45 s. `Event::Booked` to the
+  record. Test `a_panda_car_books_him_and_waves_the_other_man_on` (booked 16.8 s after it
+  came); scenario `trot-match` (`match-panda-behind`, `-out`, `-booked`). Question 3's answer, built with `prejudice.rs`'s weighing,
   never a new chase; `police.rs` only through a verb in `sim/verbs.rs`. Scenario `trotting`
   (`match-panda`). Size 3. Blocked on 3.
 
