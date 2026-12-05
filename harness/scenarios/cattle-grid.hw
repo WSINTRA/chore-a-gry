@@ -1,0 +1,58 @@
+# The cattle grid on Raven Howe Road (Howe Bank Grid, core/src/cattle_grid.rs; harness/tasks/visual/country-lanes.md, the author's answer 5): the trap driven up at it at a trot pulls up short and will not go on; held Space walks the cob through the gate, and the trap stands beyond it; with the rule off it goes over, and the bars are heard
+hud off
+time 15
+tp -1727 -967 2.663
+wait 3
+spawn trap 2
+mount
+until on_trap == true 4
+# up the lane at a trot, straight at the grid
+cartp -1736.0 -949.6 2.663
+key w down
+wait 8
+orbit 120 7 2.6 1.2
+wait 1
+shot refused
+expect grid_refused == true
+expect car_kmh < 1
+expect grid_left > -0.05
+expect grid_dist < 9
+# W held on: he still will not
+wait 2
+expect car_kmh < 1
+expect grid_refusals == 1
+key w up
+# pulled up, Space held: through the gate
+key space down
+wait 3
+key space up
+wait 3
+expect grid_leads == 1
+expect grid_refused == false
+orbit 200 8 3.0 1.2
+wait 1
+shot through-the-gate
+expect on_trap == true
+# and on up the lane, nothing more asked of it
+key w down
+wait 3
+expect car_kmh > 10
+key w up
+# coming down at it from the moor side: refused again
+cartp -1700.0 -1018.6 -0.484
+key w down
+wait 7
+expect grid_refused == true
+expect car_kmh < 1
+expect grid_refusals == 2
+key w up
+# the rule off: the cob goes over as before, and the wheels on the bars are heard
+rule grid 0
+key w down
+wait 5
+expect grid_refused == false
+expect grid_rattles > 0
+expect grid_dist > 8
+key w up
+rule grid 1
+expect fps > 20

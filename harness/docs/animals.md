@@ -123,6 +123,20 @@ offered: `camp`, `green`, empty when not offered: test it with `~`), `ride_on_le
 the way left to that end, 0 when not offered), `ride_on_hold` (how far the hold has got, 0 to
 1), `ride_ons` (times it has taken him). The page's panel is `rideon` (`say`, `hold`).
 
+The cattle grid (`core/src/cattle_grid.rs`; scenario `cattle-grid`, Howe Bank Grid on Raven
+Howe Road): every pair of wheels that comes onto its bars is heard (`grid<n>`, n the wheels'
+speed in m/s: a rattle of fourteen knocks, quicker and harder the faster), from where it is, up
+to 70 m from the camera. His own trap's cob will not cross it (the rule `grid`): driven at it,
+from as far out as it needs to pull up, forward is taken out of the keys and the reins held in,
+and at its line (its nose 0.6 m short of the kerb) it stands; backing off and steering are his.
+Pulled up there the page says HE WON'T CROSS THE GRID: PULL UP AND HOLD SPACE TO WALK HIM
+THROUGH THE GATE; Space held 1.5 s with no W dips the picture (two minutes on the clock) and
+the trap comes back stood 3.5 m beyond the far kerb, as far across the lane, facing on, him on
+it. The traffic's traps go over. Fields: `grid_dist` (metres to the nearest grid's middle, -1
+none), `grid_refused` (his cob is refusing one now), `grid_left` (then, metres from its nose to
+its line; under 0 past it), `grid_rattles`, `grid_refusals`, `grid_leads` (since the start). The
+page's panel is `grid` (`say`, `hold`).
+
 The cob goes off his tether (the gry job, the story's `cob.gone`) and comes back to it only while
 the tether is out of sight (`Sim::in_sight`, `core/src/animals.rs`), or at once on a cut or a jump
 to a scene: a shot of the empty tether looks away first (`job-gry`). Scenario `green-horse`:

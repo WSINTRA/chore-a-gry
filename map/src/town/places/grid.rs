@@ -33,6 +33,24 @@ fn widths(n: &Net, pl: &Place) -> (f32, f32) {
     })
 }
 
+/// A cattle grid as the simulation knows it (`core/src/cattle_grid.rs`: what rattles over it,
+/// and the cob that will not): its middle on the lane's centre line, the way along the lane it
+/// faces, half its length along the lane (the bars and the kerbs at each end) and half its width
+/// across (the carriageway the bars span).
+#[derive(Clone, Copy, Debug)]
+pub struct Grid {
+    pub at: P,
+    pub face: P,
+    pub half_len: f32,
+    pub half_w: f32,
+}
+
+/// Every cattle grid on the map.
+pub fn grids() -> Vec<Grid> {
+    let n = roads::net();
+    n.layout.places.iter().filter(|p| p.kind == KIND.name).map(|p| Grid { at: [p.x, p.z], face: p.face, half_len: HALF_LEN + 0.22, half_w: widths(n, p).0 }).collect()
+}
+
 /// The road's surface at a point of it (the verge's or the ground's beside it).
 fn top(q: P) -> f32 {
     crate::town::graph::road_top(q[0], q[1]).1.unwrap_or_else(|| ground_y(q[0], q[1]))

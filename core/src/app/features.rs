@@ -39,6 +39,9 @@ pub(crate) fn all() -> Features {
         Box::new(crate::site::Site::default()),
         // a journey made before, not driven again (`ride_on.rs`): its state is the feature's own
         Box::new(crate::ride_on::RideOn::default()),
+        // the cattle grid's rattle and the cob that will not cross it (`cattle_grid.rs`): its
+        // state is the feature's own
+        Box::new(crate::cattle_grid::CattleGrid::default()),
         // (the dev menu's switches, `dev.rs`, come after all of these: `App::new` adds them)
     ]
 }

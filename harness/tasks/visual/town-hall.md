@@ -200,3 +200,8 @@ above (there is now a tiling stone, and the land no longer buries the west end):
    likenesses or logos).
 8. The hall standing behind The Ship Launch in scene 08: acceptable.
 9. One whole baked model (not code plus a kit).
+
+## The author's answers (2026-12-05)
+
+Kept as they are: the finial stays at 44.5 m, the stone's tone stays as it is, and the figure of
+Learning keeps her book and lamp.

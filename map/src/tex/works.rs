@@ -1,5 +1,6 @@
 //! Surfaces for the moor's dry-stone walls and the works by the river (generated, after every
-//! other slot): `T_RUBBLE`, the gritstone rubble of a dry-stone wall in rough courses; `T_HOLDER`,
+//! other slot): `T_RUBBLE`, the gritstone rubble of a dry-stone wall in rough courses; `T_WALLING`,
+//! the bigger, paler coursed gritstone of a roadside wall seen from the lane; `T_HOLDER`,
 //! a gas holder's lifts of riveted steel plate in faded paint, rust bleeding from the seams;
 //! `T_TOWER`, a cooling tower's concrete shell, the lift lines of its formwork and the rain's
 //! streaks down it.
@@ -104,6 +105,119 @@ pub(crate) fn rubble_tile() -> TexOut {
         (c, 0.35 + 0.45 * round.sqrt() + 0.12 * grain + 0.08 * rnd(24))
     });
     out(&im, 6.0, true, 0.93)
+}
+
+/// A roadside wall's face seen from the lane (`T_WALLING`, 2.8 m by 1.4 m a repeat;
+/// `town/drystone.rs`, `along`): gritstone in courses of a hand's depth to a forearm's, the
+/// stones longer than they are deep and pillowed by the weather, pale buff and grey in the sun
+/// (the moor walls' `T_RUBBLE` is darker and smaller, seen across a field); dry joints dark
+/// between them, wedged with pinning stones; grey-green lichen in rosettes over the faces and
+/// the odd yellow spot, moss on the stones' tops and in the joints low down (v towards 1 is the
+/// foot of the wall).
+pub(crate) fn walling_tile() -> TexOut {
+    const W: f32 = 2.8;
+    const H: f32 = 1.4;
+    let raw = [0.19f32, 0.13, 0.22, 0.15, 0.11, 0.2, 0.17, 0.12, 0.21];
+    let sum: f32 = raw.iter().sum();
+    let rows: Vec<f32> = raw.iter().map(|r| r * H / sum).collect();
+    let tops: Vec<f32> = rows.iter().scan(0.0, |t, r| {
+        let a = *t;
+        *t += r;
+        Some(a)
+    }).collect();
+    // each course's stones: lengths along it (now and then a short one, rarely a long through),
+    // scaled to fill the repeat
+    let ends: Vec<Vec<f32>> = (0..rows.len())
+        .map(|r| {
+            let mut ls = vec![];
+            let mut t = 0.0;
+            let mut k = 0;
+            while t < W - 0.2 {
+                let l = 0.2 + 0.46 * h2(r as i32, k, 421).powf(1.3);
+                ls.push(l);
+                t += l;
+                k += 1;
+            }
+            let s = W / t;
+            ls.iter().scan(0.0, |a, l| {
+                *a += l * s;
+                Some(*a)
+            }).collect()
+        })
+        .collect();
+    let im = tile(1024, |x, y, u, v| {
+        let mx = u * W;
+        let my = (v * H + 0.04 * (fbm(u, v, 5, 2, 423) - 0.5)).rem_euclid(H);
+        let r = tops.iter().rposition(|t| *t <= my).unwrap_or(0);
+        let (top, rh) = (tops[r], rows[r]);
+        let off = h2(r as i32, 0, 422) * W;
+        let sx = (mx + off).rem_euclid(W);
+        let k = ends[r].iter().position(|e| *e > sx).unwrap_or(ends[r].len() - 1);
+        let s0 = if k == 0 { 0.0 } else { ends[r][k - 1] };
+        let s1 = ends[r][k];
+        let id = hash(r as i32, k as i32, 425);
+        let rnd = |n: u32| ((id >> n) & 255) as f32 / 255.0;
+        // (a stone does not fill its course: it sits a little high or low, and its ends taper)
+        let (sy0, sy1) = (top + 0.01 + 0.016 * rnd(0), top + rh - 0.006 - 0.02 * rnd(8));
+        let along = (sx - s0) / (s1 - s0);
+        let taper = 0.012 * (1.0 - (1.0 - (2.0 * along - 1.0).abs()).min(0.25) * 4.0) * (0.5 + rnd(20));
+        let (ex, ey) = ((sx - s0).min(s1 - sx), (my - sy0 - taper).min(sy1 - taper - my));
+        let rc = 0.018 + 0.025 * rnd(16);
+        let e = if ex < rc && ey < rc { rc - (rc - ex).hypot(rc - ey) } else { ex.min(ey) };
+        let bite = 0.005 + 0.011 * fbm(u, v, 26, 3, 424);
+        let grain = fbm(u, v, 56, 3, 426);
+        let g = h2(x as i32, y as i32, 427);
+        let low = v.powf(1.6);
+        if e < bite || my < sy0 + taper || my > sy1 - taper {
+            // the dry joint: shadow, the back of the wall's hearting, a pinning stone wedged in
+            let pin = fbm(u, v, 30, 2, 428) > 0.66;
+            let moss = fbm(u, v, 9, 2, 429) * (0.5 + 0.7 * low);
+            let mut c = mul(hx(0x3a352c), 0.8 + 0.3 * g);
+            if pin {
+                c = mul(hx(0x6e675a), 0.8 + 0.3 * g);
+            }
+            if moss > 0.55 {
+                c = mix3(c, mul(hx(0x3e4c20), 0.8 + 0.4 * g), 0.7);
+            }
+            return (c, if pin { 0.28 } else { 0.04 });
+        }
+        // the face: weathered gritstone, buff to grey, a stone here and there darker or rusty
+        let pal = [0x9a917c, 0x8a8372, 0xa79c84, 0x7f786a, 0x958a72, 0xaaa290, 0x857b66, 0x8f8676];
+        let mut c = mul(hx(pal[(id % 8) as usize]), 0.82 + 0.22 * grain + 0.08 * g);
+        if rnd(24) > 0.9 {
+            c = mix3(c, hx(0x8a6e4e), 0.45);
+        } else if rnd(24) < 0.08 {
+            c = mul(c, 0.78);
+        }
+        c = mul(c, 1.0 - 0.14 * low);
+        // pillowed: the face rolls off towards its edges, the top edge lit, the foot in shade
+        let round = (e / 0.035).min(1.0);
+        let up = ((sy1 - my) / (sy1 - sy0)).clamp(0.0, 1.0);
+        c = mul(c, (0.8 + 0.2 * round.sqrt()) * (0.94 + 0.08 * up));
+        // the bedding of the stone: faint lines along it
+        let bed = (fbm(u * 0.5, v * 3.0, 40, 2, 430) - 0.5) * 0.12;
+        c = mul(c, 1.0 + bed);
+        // lichen: pale grey-green rosettes, bigger than the moor walls', and yellow spots
+        let li = fbm(u + 0.37, v, 11, 3, 431);
+        if li > 0.66 {
+            c = mix3(c, hx(0xaab09a), ((li - 0.66) * 4.0).min(0.45));
+        }
+        let dots = fbm(u, v, 70, 2, 432);
+        if dots > 0.74 {
+            c = mix3(c, hx(0x5c5a50), 0.5);
+        }
+        if h2((x / 4.0) as i32, (y / 4.0) as i32, 433) > 0.996 {
+            c = mix3(c, hx(0xc9a23e), 0.75);
+        }
+        // moss along a stone's top, where the rain sits, more of it low down
+        let on_top = ((my - sy0) / 0.035).min(1.0);
+        let mo = fbm(u, v, 13, 3, 434) * (0.45 + 0.8 * low);
+        if mo > 0.52 && on_top < 1.0 {
+            c = mix3(c, mul(hx(0x50622a), 0.85 + 0.3 * g), (1.0 - on_top) * ((mo - 0.52) * 6.0).min(0.85));
+        }
+        (c, 0.3 + 0.5 * round.sqrt() + 0.12 * grain + 0.06 * rnd(28))
+    });
+    out(&im, 6.5, true, 0.92)
 }
 
 /// A gas holder's lift (`T_HOLDER`, 3 m by 1.5 m a repeat): riveted plates two to a course,

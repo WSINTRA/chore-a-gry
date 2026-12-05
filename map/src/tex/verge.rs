@@ -2,10 +2,11 @@
 //! worn edges of the lane itself (`town/graph/roadside.rs`; `docs/lanes/report.html` for what is
 //! there and when). Painted with the hedges' brushes (`hedge::Paint`), cut out by alpha.
 //!
-//! 1024 px square. The top half is a grid of 4 by 2 cells of 256 px, one plant a cell, each
-//! card's foot at the bottom middle of its cell (`plant_uv`): bracken at its full height, a
-//! foxglove going to seed, rosebay willowherb in flower, cow parsley's brown skeletons, a clump
-//! of soft rush, a tussock of bleached moor grass, ling in flower, and gorse. The bottom half is
+//! 1024 px square. The top three quarters are a grid of 4 by 3 cells of 256 px, one plant a
+//! cell, each card's foot at the bottom middle of its cell (`plant_uv`): bracken at its full
+//! height, a foxglove going to seed, rosebay willowherb in flower, cow parsley's brown skeletons,
+//! a clump of soft rush, a tussock of bleached moor grass, ling in flower, gorse; knapweed in
+//! flower, grasses in seed, a spear thistle and meadowsweet gone creamy. The bottom quarter is
 //! two strips that repeat across the whole width (`strip_uv`): the frayed edge of a lane's
 //! tarmac, where the verge has grown in over it and the chippings have drifted (the verge's side
 //! at the top of the strip, bare road, cut away, at the bottom), and the grass crown down the
@@ -23,6 +24,10 @@ pub(crate) const RUSH: (u8, u8) = (0, 1);
 pub(crate) const TUSSOCK: (u8, u8) = (1, 1);
 pub(crate) const LING: (u8, u8) = (2, 1);
 pub(crate) const GORSE: (u8, u8) = (3, 1);
+pub(crate) const KNAPWEED: (u8, u8) = (0, 2);
+pub(crate) const GRASSES: (u8, u8) = (1, 2);
+pub(crate) const THISTLE: (u8, u8) = (2, 2);
+pub(crate) const MEADOWSWEET: (u8, u8) = (3, 2);
 
 /// The strips: the lane's frayed edge, the track's grass crown.
 pub(crate) const EDGE: u8 = 0;
@@ -39,7 +44,7 @@ pub(crate) fn plant_uv(c: (u8, u8)) -> (f32, f32, f32, f32) {
 /// The v of a strip's two long edges (u runs along the road, one repeat every `STRIP_M`).
 pub(crate) fn strip_uv(strip: u8) -> (f32, f32) {
     let e = 3.0 / SIZE as f32;
-    (0.5 + strip as f32 * 0.25 + e, 0.75 + strip as f32 * 0.25 - e)
+    (0.75 + strip as f32 * 0.125 + e, 0.875 + strip as f32 * 0.125 - e)
 }
 
 /// Bracken: fronds arching out from the foot, each a stem with pairs of pinnae that shorten to
@@ -124,27 +129,27 @@ fn bush(p: &mut Paint, h: f32, twig: u32, leaf: u32, flower: u32, flowers: f32, 
 /// One of the strips: `cover(u, v)` says how much of the texel is grown over (cut away under a
 /// half), v from 0 at the strip's top to 1 at its foot.
 fn strip(im: &mut Img, strip: u8, seed: u32, cover: impl Fn(f32, f32) -> f32) {
-    let y0 = SIZE / 2 + strip as usize * SIZE / 4;
-    for y in 0..SIZE / 4 {
+    let y0 = SIZE * 3 / 4 + strip as usize * SIZE / 8;
+    for y in 0..SIZE / 8 {
         for x in 0..SIZE {
-            let (u, v) = (x as f32 / SIZE as f32, y as f32 / (SIZE / 4) as f32);
+            let (u, v) = (x as f32 / SIZE as f32, y as f32 / (SIZE / 8) as f32);
             let i = (y0 + y) * SIZE + x;
             let k = cover(u, v);
-            let g = h2(x as i32, y as i32, seed);
-            let blade = h2(x as i32 / 2, (y / 5) as i32, seed + 1);
+            let g = h2(x as i32, y as i32 * 2, seed);
+            let blade = h2(x as i32 / 2, (y * 2 / 5) as i32, seed + 1);
             // grass as the verge's is, bleached in patches, with the soil and the drifted
             // chippings showing where it thins towards the road
             let straw = fbm(u * 4.0, v, 6, 3, seed + 2);
             let mut c = mix3(mix3(hx(0x3e5a26), hx(0x6f8a3a), 0.35 + 0.65 * blade), hx(0x8a8650), ((straw - 0.5) * 3.0).clamp(0.0, 0.4));
             let thin = ((k - 0.5) * 5.0).clamp(0.0, 1.0);
             if thin < 0.55 {
-                let grit = h2(x as i32 / 3, y as i32 / 3, seed + 3);
+                let grit = h2(x as i32 / 3, y as i32 * 2 / 3, seed + 3);
                 let ground = if grit > 0.55 { mix3(hx(0x6e6a62), hx(0x97928a), grit) } else { hx(0x4a3f30) };
                 c = mix3(ground, c, thin / 0.55 * blade);
             }
             im.c[i] = mul(c, 0.72 + 0.27 * g);
             im.hg[i] = 0.4 + 0.3 * thin * blade;
-            im.a[i] = if k > 0.5 && y > 2 && y < SIZE / 4 - 3 { 1.0 } else { 0.0 };
+            im.a[i] = if k > 0.5 && y > 2 && y < SIZE / 8 - 3 { 1.0 } else { 0.0 };
         }
     }
 }
@@ -216,10 +221,89 @@ pub(crate) fn verge_atlas() -> TexOut {
     p.at(GORSE, false);
     p.clear(0x2f4a26, 0.0, false);
     bush(&mut p, 236.0, 0x3a4028, 0x2f4a26, 0xe0c02a, 0.12, 140);
+    p.at(KNAPWEED, false);
+    p.clear(0x4a6030, 0.0, false);
+    // common knapweed: wiry branching stems, narrow leaves low down, a hard dark knob at each
+    // tip crowned with a purple brush
+    spires(&mut p, 6, 0x56683a, 0x4e6634, 24.0, 0.28, 0.45, 170, |p, q, t, i| {
+        if t > 0.93 {
+            p.blob((q.0, q.1 + 3.0), 6.0, 0x4a3a2a, 0.7, 171 + i);
+            for k in 0..9u32 {
+                let a = -2.6 + 2.0 * k as f32 / 8.0;
+                p.stalk((q.0, q.1), (q.0 + a.cos() * 9.0, q.1 + a.sin() * 8.0), 2.4, 1.2, if k % 3 == 0 { 0x8a3a8a } else { 0xa04aa0 }, 0.9, 172 + i * 9 + k);
+            }
+        } else if rnd(i, 173) < 0.18 {
+            // (a side branch with its own bud)
+            let side = if rnd(i, 174) < 0.5 { -1.0 } else { 1.0 };
+            let tip = (q.0 + side * 24.0, q.1 - 30.0);
+            p.stalk(q, tip, 1.8, 1.2, 0x56683a, 0.4, 175 + i);
+            p.blob(tip, 4.6, 0x5a3c4a, 0.7, 176 + i);
+            p.blob((tip.0, tip.1 - 3.0), 3.0, 0x9a4a9a, 0.8, 177 + i);
+        }
+    });
+    p.at(GRASSES, false);
+    p.clear(0xb0a070, 0.0, false);
+    // grasses gone to seed: fine stems, cocksfoot's one-sided clusters and Yorkshire fog's soft
+    // pinkish plumes, straw and green leaves at the foot
+    blades(&mut p, 70, 90.0, 1.6, 2.6, [0x7a8a40, 0x9a965a, 0x6f8a3a, 0xa89c62], 180);
+    for s in 0..18u32 {
+        let x = 30.0 + rnd(s, 181) * 196.0;
+        let top = 18.0 + rnd(s, 182) * 90.0;
+        let lean = (rnd(s, 183) - 0.5) * 60.0;
+        let tip = (x + lean, top);
+        p.strap((x, 256.0), (x + lean * 0.3, (256.0 + top) * 0.5), tip, 1.6, 1.0, [0xb8ac74, 0x9a965a, 0xc9bd8a][(s % 3) as usize], 0.4, 184 + s);
+        let fog = rnd(s, 185) < 0.5;
+        for k in 0..14u32 {
+            let t = k as f32 / 13.0;
+            let q = (tip.0 + (rnd(s * 20 + k, 186) - 0.5) * if fog { 12.0 } else { 18.0 }, tip.1 + t * if fog { 38.0 } else { 30.0 });
+            if fog {
+                p.blob(q, 3.4 - 1.4 * t, if k % 2 == 0 { 0xc8a8a0 } else { 0xb89890 }, 0.7, 187 + s * 20 + k);
+            } else if k % 3 == 0 {
+                p.blob(q, 3.8, 0x8a8a50, 0.7, 188 + s * 20 + k);
+            }
+        }
+    }
+    p.at(THISTLE, false);
+    p.clear(0x4c6232, 0.0, false);
+    // spear thistle: a stout winged stem, spiny lobed leaves up it, a few purple brushes on
+    // their spiny bulbs, one gone to white down
+    for k in 0..6u32 {
+        let a = -1.25 + 2.5 * k as f32 / 5.0;
+        p.leaf((128.0, 250.0), (128.0 + a.sin() * 92.0, 250.0 - a.cos() * 40.0 - 8.0), 22.0, 0x4e6a34, 0.15, 6.0, 0.6, 0.35, 0.85, 0.4, 190 + k);
+    }
+    spires(&mut p, 3, 0x5a6a3a, 0x52703a, 34.0, 0.34, 0.6, 191, |p, q, t, i| {
+        if t > 0.9 {
+            p.blob((q.0, q.1 + 6.0), 7.0, 0x5a6a3a, 0.7, 192 + i);
+            if rnd(i, 193) < 0.3 {
+                p.blob((q.0, q.1 - 2.0), 9.0, 0xe8e2d4, 0.9, 194 + i);
+            } else {
+                for k in 0..11u32 {
+                    let a = -2.8 + 2.6 * k as f32 / 10.0;
+                    p.stalk((q.0, q.1 + 2.0), (q.0 + a.cos() * 10.0, q.1 + a.sin() * 11.0), 2.4, 1.4, if k % 2 == 0 { 0xb04a90 } else { 0x9a3a80 }, 0.9, 195 + i * 11 + k);
+                }
+            }
+        } else if (i % 3) == 0 {
+            let side = if i % 2 == 0 { -1.0 } else { 1.0 };
+            p.leaf(q, (q.0 + side * 26.0, q.1 - 8.0), 9.0, 0x4e6a34, 0.15, 4.0, 0.6, 0.35, 0.9, 0.5, 196 + i);
+        }
+    });
+    p.at(MEADOWSWEET, false);
+    p.clear(0x4a6232, 0.0, false);
+    // meadowsweet in a damp verge: dark pinnate leaves, red-tinged stems and frothy cream heads
+    spires(&mut p, 5, 0x7a4a3a, 0x3e5a2c, 28.0, 0.34, 0.75, 200, |p, q, t, i| {
+        for k in 0..3u32 {
+            let c = (q.0 + (rnd(i * 3 + k, 201) - 0.5) * (26.0 - 14.0 * t), q.1 + (rnd(i * 3 + k, 202) - 0.5) * 8.0);
+            p.blob(c, 4.2 - 1.4 * t, if k == 0 { 0xd8d0b0 } else { 0xe6dfc2 }, 0.8, 203 + i * 3 + k);
+        }
+    });
     // (the cards stand in full sun with the sky's light on both faces: painted as dark as the
     // hedges' leaves look beside them)
-    for c in &mut p.im.c[..SIZE * SIZE / 2] {
-        *c = mul(*c, 0.6);
+    // and darker low down, in their own shade and the grass's, so that a card stands in the
+    // verge and not on it
+    for (i, c) in p.im.c[..SIZE * SIZE * 3 / 4].iter_mut().enumerate() {
+        let v = ((i / SIZE) % (SIZE / 4)) as f32 / (SIZE / 4) as f32;
+        let low = ((v - 0.5) / 0.5).clamp(0.0, 1.0).powf(1.4);
+        *c = mul(*c, 0.6 * (1.0 - 0.42 * low));
     }
     // the strips. The lane's edge: grown right over at the top, in tongues and tufts out over
     // the tarmac, a few chippings and tufts beyond them
@@ -255,7 +339,7 @@ mod tests {
     fn every_cell_of_the_verge_atlas_is_painted_as_it_is_used() {
         let o = verge_atlas();
         assert_eq!((o.w, o.h, o.alpha), (SIZE as u32, SIZE as u32, true));
-        for c in [BRACKEN, FOXGLOVE, ROSEBAY, PARSLEY, RUSH, TUSSOCK, LING, GORSE] {
+        for c in [BRACKEN, FOXGLOVE, ROSEBAY, PARSLEY, RUSH, TUSSOCK, LING, GORSE, KNAPWEED, GRASSES, THISTLE, MEADOWSWEET] {
             let r = plant_uv(c);
             let k = opaque(&o, r);
             assert!((0.04..0.9).contains(&k), "card {:?}: {:.2} of it solid", c, k);
@@ -270,5 +354,7 @@ mod tests {
         assert!(band(c0, c1, 0.4, 0.6) > 0.7 && band(c0, c1, 0.0, 0.08) < 0.1 && band(c0, c1, 0.92, 1.0) < 0.1, "the track's crown: {:.2} in the middle", band(c0, c1, 0.4, 0.6));
         let m = |c: (u8, u8)| mean(&o, plant_uv(c));
         assert!(m(BRACKEN)[1] > m(BRACKEN)[0] && m(BRACKEN)[1] > m(BRACKEN)[2], "bracken is not green: {:?}", m(BRACKEN));
+        // (and no plant cell runs into a strip)
+        assert!(plant_uv(MEADOWSWEET).3 < strip_uv(EDGE).0);
     }
 }

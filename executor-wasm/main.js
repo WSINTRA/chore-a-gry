@@ -350,6 +350,20 @@ class Sfx {
       case 'blow': this.burst(0.55, 700, 0.16 * v, 'lowpass', 0.6); this.burst(0.4, 1900, 0.05 * v, 'bandpass', 0.8, 0.05); break
       case 'crackle': for (let k = 0, n = 1 + Math.floor(Math.random() * 3); k < n; k++) this.burst(0.012 + Math.random() * 0.02, 2200 + Math.random() * 2600, (0.08 + Math.random() * 0.12) * v, 'bandpass', 2.5, Math.random() * 0.25); break
       case 'creak': this.tone(210, 150, 0.16, 0.12 * v, 'sawtooth'); this.tone(320, 260, 0.1, 0.07 * v, 'sawtooth', 0.09); this.burst(0.05, 500, 0.2 * v, 'lowpass', 2, 0.14); break
+      // a pair of wheels over a cattle grid's bars (core/src/cattle_grid.rs): `grid<n>`, n the
+      // wheels' speed in m/s; fourteen bars 0.19 m apart, each a short steel knock over a low
+      // thrum, closer together and harder the faster it goes
+      default:
+        if (name.startsWith('grid')) {
+          const ms = Math.max(1, parseFloat(name.slice(4)) || 5), gap = 0.19 / ms
+          const hard = Math.min(1, 0.35 + ms / 16)
+          for (let k = 0; k < 14; k++) {
+            const d = k * gap * (0.94 + Math.random() * 0.12)
+            this.burst(0.022, 1150 + Math.random() * 500, 0.16 * v * hard, 'bandpass', 4, d)
+            this.tone(95 + ms * 3, 70, 0.04, 0.06 * v * hard, 'square', d)
+          }
+          this.burst(Math.min(0.9, 14 * gap), 320, 0.12 * v * hard, 'lowpass', 1)
+        }
     }
   }
   frame(engineOn, speed, siren, heli, surf, skid, level) {
@@ -650,6 +664,16 @@ function drawMap(x, z, heading, blips) {
   for (const l of places.lm) {
     const d = Math.hypot(l[0] - x, l[1] - z)
     if (d > span * 1.5) continue
+    // a cattle grid (core/src/cattle_grid.rs): a small mark, bars on a dark ground, named only on the big map
+    if (l[2] === 'grid') {
+      const h = 2.6 / S
+      g.fillStyle = '#222'; g.fillRect(l[0] - h, l[1] - h, 2 * h, 2 * h)
+      g.strokeStyle = '#c9ccd0'; g.lineWidth = 0.8 / S; g.beginPath()
+      for (const o of [-0.5, 0, 0.5]) { g.moveTo(l[0] - h, l[1] + o * h * 1.6); g.lineTo(l[0] + h, l[1] + o * h * 1.6) }
+      g.stroke()
+      if (mapView.big) label(l[0], l[1], l[3], 12)
+      continue
+    }
     g.fillStyle = LM_COLORS[l[2]] || '#e6d9b8'; g.strokeStyle = '#111'; g.lineWidth = 1.2 / S
     g.beginPath(); g.arc(l[0], l[1], 3.4 / S, 0, 7); g.fill(); g.stroke()
     if (mapView.big) label(l[0], l[1], l[3], 15)
@@ -887,6 +911,8 @@ const PANELS = {
   clocks: (j) => clocks.frame(j.vol, j.pan, j.tick, j.hush),
   // "ride on": a journey made before, not driven again (core/src/ride_on.rs)
   rideon: (j) => drawRideOn(j),
+  // the cattle grid: the cob will not cross it, the gate beside it is the way (core/src/cattle_grid.rs)
+  grid: (j) => drawGridSay(j),
   // the dev menu's list of scenes (`story list`; dev.js)
   dev: (j) => dev.panel(j),
 }
@@ -903,6 +929,20 @@ function drawRideOn(j) {
     el.style.display = j.say ? 'block' : 'none'
   }
   if (rideOn.hold !== j.hold) { rideOn.hold = j.hold; el.lastElementChild.firstElementChild.style.width = `${Math.round(j.hold * 100)}%` }
+}
+
+// The cattle grid (core/src/cattle_grid.rs): what the page says while the cob refuses it, and the
+// bar that fills while Space is held to walk him through the gate.
+const gridSay = { say: '', hold: -1 }
+function drawGridSay(j) {
+  const el = document.getElementById('gridsay')
+  if (!el) return
+  if (gridSay.say !== j.say) {
+    gridSay.say = j.say
+    el.firstElementChild.innerHTML = gp.words(j.say || '')
+    el.style.display = j.say ? 'block' : 'none'
+  }
+  if (gridSay.hold !== j.hold) { gridSay.hold = j.hold; el.lastElementChild.firstElementChild.style.width = `${Math.round(j.hold * 100)}%` }
 }
 
 // ---------------------------------------------------------------- the fight, Mallone, the constable

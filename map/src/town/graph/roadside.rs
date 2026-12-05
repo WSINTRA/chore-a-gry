@@ -180,6 +180,11 @@ fn plan_edge(n: &Net, gr: &ground::Ground, e: u32) -> Vec<Piece> {
                 }
                 let field_of = |s: f32| at[(((s - lo) / (hi - lo) * m as f32).round() as usize).clamp(i, j)].unwrap().1;
                 let off = side * line_off(ed.class, kind);
+                // (a wall that takes over from a hedge, or gives way to one, runs on into the
+                // hedge's end, its head hidden in the leaves: no gap between them)
+                let hedge_at = |k: usize| at[k].is_some_and(|x| x.0 == Edging::Hedge);
+                let a = if kind == Edging::Wall && i > 0 && hedge_at(i - 1) { a - STEP * 0.9 } else { a };
+                let b = if kind == Edging::Wall && j < m && hedge_at(j + 1) { b + STEP * 0.9 } else { b };
                 let mut from = a;
                 for g0 in gates.iter().copied().chain([b]) {
                     cut(ed, off, from, g0, |s0, s1, first, last| out.push(Piece { side, s0, s1, what: What::Run(kind), ends: (first, last), field: field_of((s0 + s1) * 0.5) }));
@@ -264,7 +269,9 @@ pub(super) fn roadside(g: &mut Gen, n: &Net, e: u32, x0: f32, z0: f32) {
                 // (one piece in seven is down, not the first or the last of its length; its
                 // stones lie in the field)
                 let tumble = !p.ends.0 && !p.ends.1 && hash((a[0] * 10.0) as i32, (a[1] * 10.0) as i32, 787) % 7 == 0;
-                drystone::along(g, &pts, &Spec { tumble, spill: p.side, ..wall_spec(p.field, p.side) }, p.ends);
+                // (the field is on the road's `left` times the side: `drystone`'s left is the
+                // other way, so its spill is the side turned round)
+                drystone::along(g, &pts, &Spec { tumble, spill: -p.side, ..wall_spec(p.field, p.side) }, p.ends);
             }
             What::Run(Edging::Hedge) => hedge_bank(g, n, e, p, &pts),
             What::Gate(k) => gateway(g, p, a, b, k),
@@ -328,14 +335,32 @@ fn gateway(g: &mut Gen, p: &Piece, a: P, b: P, kind: Edging) {
         v3(q[0], ground_y(q[0], q[1]) + y - l, q[1])
     };
     let h = hash((a[0] * 10.0) as i32, (a[1] * 10.0) as i32, 791);
-    let posts = [0.22, len - 0.22];
+    // (a wall's stoops stand against its heads, half a head's width into the gateway, so that
+    // no slot of light shows between the two; a hedge's posts stand in the gap)
+    let inset = if kind == Edging::Wall { 0.15 } else { 0.22 };
+    let posts = [inset, len - inset];
+    // (the stoops stand a hand over the wall's cope, whatever the waller's height)
+    let body = wall_spec(p.field, p.side).body;
     for (i, s) in posts.into_iter().enumerate() {
         if kind == Edging::Wall {
-            // a stoop: a rough pillar of gritstone, a little out of plumb, its head rounded off
+            // a stoop: a squared pillar of gritstone as deep as the wall's head, a little out of
+            // plumb, set well down in the ground; a capstone on it, and the gate's iron hooks
             let r = (hash(h as i32, i as i32, 792) & 0xff) as f32 / 255.0;
-            let rot = UnitQuaternion::from_euler_angles((r - 0.5) * 0.08, 0.0, (0.5 - r) * 0.07);
+            let rot = UnitQuaternion::from_euler_angles((r - 0.5) * 0.06, 0.0, (0.5 - r) * 0.05);
+            let top = body + drystone::RIDGE + 0.12 + 0.1 * r;
+            let tall = top + 0.4;
             for lod in 0..3 {
-                drystone::stone(g.p.veg(lod, T_RUBBLE), on(s, 0.5), rot * d3, rot * up, rot * side3, v3(0.3, 1.7, 0.24), r);
+                drystone::stone(g.p.veg(lod, T_WALLING), on(s, top - tall * 0.5), rot * d3, rot * up, rot * side3, v3(0.34, tall, 0.4), r);
+            }
+            drystone::stone(g.p.veg(0, T_WALLING), on(s, top + 0.04), rot * d3, rot * up, rot * side3, v3(0.42, 0.08, 0.48), (r * 3.7).fract());
+            if i == 0 {
+                for y in [0.3, 1.0] {
+                    let geo = g.p.veg(0, T_HEDGEROW);
+                    let keep = geo.uv_fix;
+                    geo.uv_fix = Some(swatch_uv(SW_GALV));
+                    geo.cuboid_m(&Matrix4::new_translation(&(on(s + 0.19, y) + side3 * (p.side * 0.06))), v3(0.07, 0.025, 0.025), (1.0, 1.0, 1.0));
+                    geo.uv_fix = keep;
+                }
             }
         } else {
             for lod in 0..2 {
@@ -462,13 +487,16 @@ type Flora = &'static [((u8, u8), f32, f32, u32)];
 /// The verge of a country lane in August (`tex/verge.rs`): tall plants standing along the back
 /// of the verge, at the foot of the wall or the bank and along the open moor's edge, in drifts
 /// of a kind, by the land beyond: heather, bleached grass, bracken and rushes on the moor;
-/// bracken, foxgloves and rosebay under a wall; cow parsley gone over and rosebay under a hedge.
-/// Cards in the cell's planting, crossed near by and single further off, none far away.
+/// bracken, grasses in seed, knapweed, foxgloves and rosebay under a wall; cow parsley gone
+/// over, grasses, rosebay, knapweed and meadowsweet under a hedge. Each of every few has a low
+/// tuft of grass or heather at its foot, a little nearer the road, so that the plants do not
+/// stand in a row on the mown verge. Cards in the cell's planting, crossed near by (three for a
+/// bush) and single further off, none far away.
 pub(super) fn verge_plants(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: f32) {
     use crate::tex::verge::*;
-    const MOOR: Flora = &[(LING, 1.0, 0.5, 34), (TUSSOCK, 0.9, 0.55, 30), (BRACKEN, 1.7, 1.25, 18), (RUSH, 0.9, 0.85, 12), (GORSE, 1.7, 1.5, 6)];
-    const WALL: Flora = &[(BRACKEN, 1.8, 1.4, 30), (TUSSOCK, 0.9, 0.6, 24), (FOXGLOVE, 1.0, 1.45, 14), (ROSEBAY, 1.2, 1.5, 14), (PARSLEY, 1.2, 1.1, 14), (RUSH, 0.9, 0.8, 4)];
-    const HEDGE: Flora = &[(PARSLEY, 1.3, 1.15, 38), (ROSEBAY, 1.2, 1.5, 20), (TUSSOCK, 0.9, 0.6, 22), (BRACKEN, 1.7, 1.3, 12), (FOXGLOVE, 1.0, 1.4, 8)];
+    const MOOR: Flora = &[(LING, 1.0, 0.5, 34), (TUSSOCK, 0.9, 0.55, 24), (BRACKEN, 1.6, 1.2, 14), (RUSH, 0.9, 0.85, 10), (GRASSES, 0.9, 0.7, 8), (GORSE, 1.7, 1.5, 5), (THISTLE, 0.9, 1.0, 3)];
+    const WALL: Flora = &[(BRACKEN, 1.6, 1.3, 20), (TUSSOCK, 0.9, 0.6, 14), (GRASSES, 1.0, 0.8, 14), (KNAPWEED, 0.9, 0.95, 12), (ROSEBAY, 1.2, 1.5, 10), (PARSLEY, 1.2, 1.1, 10), (FOXGLOVE, 1.0, 1.4, 8), (THISTLE, 1.0, 1.2, 5), (LING, 1.0, 0.5, 4), (RUSH, 0.9, 0.8, 3)];
+    const HEDGE: Flora = &[(PARSLEY, 1.3, 1.15, 24), (GRASSES, 1.0, 0.85, 18), (ROSEBAY, 1.2, 1.5, 14), (KNAPWEED, 0.9, 0.95, 12), (TUSSOCK, 0.9, 0.6, 10), (MEADOWSWEET, 1.1, 1.2, 8), (BRACKEN, 1.6, 1.25, 6), (THISTLE, 1.0, 1.2, 6), (FOXGLOVE, 1.0, 1.4, 4)];
     let ed = &n.edges[e as usize];
     if !matches!(ed.class, Class::Lane | Class::Track) || ed.unadopted {
         return;
@@ -477,7 +505,7 @@ pub(super) fn verge_plants(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0
     let cor = ed.class.corridor();
     let key = n.ekey(e);
     let l = g.lift;
-    const GAP: f32 = 1.0;
+    const GAP: f32 = 0.8;
     // (only the part of the road that can be in this tile is gone along)
     let near = |p: P| p[0] > x0 - 6.0 && p[0] < x0 + CELL + 6.0 && p[1] > z0 - 6.0 && p[1] < z0 + CELL + 6.0;
     let (Some(k0), Some(k1)) = ((0..ed.pts.len()).find(|k| near(ed.pts[*k])), (0..ed.pts.len()).rev().find(|k| near(ed.pts[*k]))) else { return };
@@ -495,12 +523,13 @@ pub(super) fn verge_plants(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0
             // what the land is, and so how far out the plants stand and how thick
             let fid = field_at(add(c, mul(lf, cor + 7.0))).0;
             let moor = field_land(fid) == Land::Moor;
+            // (under a wall or a bank they stand from the back of the mown verge to the foot)
             let (flora, out, thick) = if moor {
                 (MOOR, cor - 0.25 + 2.6 * r(8) * r(8), 0.7)
             } else if ruggedness(c[0], c[1]) > 0.4 || hill_cover(c).is_some() {
-                (WALL, cor - 0.45 + 0.55 * r(8), 0.8)
+                (WALL, cor - 0.6 + 0.62 * r(8), 0.8)
             } else {
-                (HEDGE, cor - 0.4 + 0.45 * r(8), 0.6)
+                (HEDGE, cor - 0.55 + 0.58 * r(8), 0.65)
             };
             // in drifts: thick for a few metres, thin for a few
             let drift = fr((((s + 40.0 * (side + 1.0)) / 9.0).floor() as i32, key), side, 797);
@@ -518,26 +547,48 @@ pub(super) fn verge_plants(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0
                 flora.iter().find(|f| if t < f.3 { true } else { t -= f.3; false }).unwrap_or(&flora[0])
             };
             let &(cell, w, ht, _) = if r(24) < 0.7 { pick(fr((((s + 40.0 * (side + 1.0)) / 9.0).floor() as i32, key), side, 798)) } else { pick(r(4)) };
-            let k = 0.85 + 0.5 * r(12);
+            let k = 0.65 + 0.7 * r(12);
             let (w, ht) = (w * k * 0.5, ht * k * 0.5);
-            let foot = v3(q[0], ground_y(q[0], q[1]) - l - 0.04, q[1]);
             let a = r(20) * PI;
-            let (right, up) = (v3(a.cos(), 0.0, a.sin()) * w, v3(0.0, ht, 0.0));
-            let (u0, v0, u1, v1) = plant_uv(cell);
-            let card = |geo: &mut crate::meshgen::Geo, right: V3| {
-                let c = foot + up;
-                let p = [c - right - up, c + right - up, c + right + up, c - right + up];
-                let uv = [(u0, v1), (u1, v1), (u1, v0), (u0, v0)];
-                let nm = [Vector3::y(); 4];
-                geo.quad_n(p, uv, nm);
-                geo.quad_n([p[3], p[2], p[1], p[0]], [uv[3], uv[2], uv[1], uv[0]], nm);
-            };
-            card(g.p.veg(0, T_VERGE), right);
-            card(g.p.veg(0, T_VERGE), v3(-right.z, 0.0, right.x));
+            let bush = cell == BRACKEN || cell == GORSE;
+            plant(g, cell, v3(q[0], ground_y(q[0], q[1]) - l - 0.04, q[1]), a, w, ht, if bush { 3 } else { 2 });
             // (further off, one card across the way the road is looked along)
-            card(g.p.veg(1, T_VERGE), v3(lf[0], 0.0, lf[1]) * w);
+            plant_card(g.p.veg(1, T_VERGE), cell, v3(q[0], ground_y(q[0], q[1]) - l - 0.04, q[1]), v3(lf[0], 0.0, lf[1]) * w, ht);
+            // a low tuft at its foot, a little nearer the road and along it, near by only
+            if r(28) < 0.5 {
+                let tuft = if moor { LING } else if r(4) < 0.5 { GRASSES } else { TUSSOCK };
+                let (c2, _) = ed.at(s + (r(0) - 0.5) * 0.9 + if r(24) < 0.5 { 0.35 } else { -0.35 });
+                let q2 = add(c2, mul(lf, out - 0.25 - 0.2 * r(12)));
+                if inside(x0, z0, q2) && n.clearance(q2, |_| true, |c| c.half()) >= 0.6 {
+                    let k2 = 0.45 + 0.25 * r(16);
+                    plant(g, tuft, v3(q2[0], ground_y(q2[0], q2[1]) - l - 0.03, q2[1]), a + 1.1, 0.5 * k2, 0.35 * k2, 2);
+                }
+            }
         }
     }
+}
+
+/// A plant near by: `n` cards of a cell (`plant_uv`) crossed about its foot, the first turned
+/// `a` round from east, `w` half its width and `ht` half its height.
+fn plant(g: &mut Gen, cell: (u8, u8), foot: V3, a: f32, w: f32, ht: f32, n: usize) {
+    let geo = g.p.veg(0, crate::tex::T_VERGE);
+    for k in 0..n {
+        let b = a + PI * k as f32 / n as f32;
+        plant_card(geo, cell, foot, v3(b.cos(), 0.0, b.sin()) * w, ht);
+    }
+}
+
+/// One card of a plant, both faces: `right` half its width across, `ht` half its height, lit
+/// from above (so that neither face is dark).
+fn plant_card(geo: &mut crate::meshgen::Geo, cell: (u8, u8), foot: V3, right: V3, ht: f32) {
+    let (u0, v0, u1, v1) = crate::tex::verge::plant_uv(cell);
+    let up = v3(0.0, ht, 0.0);
+    let c = foot + up;
+    let p = [c - right - up, c + right - up, c + right + up, c - right + up];
+    let uv = [(u0, v1), (u1, v1), (u1, v0), (u0, v0)];
+    let nm = [Vector3::y(); 4];
+    geo.quad_n(p, uv, nm);
+    geo.quad_n([p[3], p[2], p[1], p[0]], [uv[3], uv[2], uv[1], uv[0]], nm);
 }
 
 /// The same from afar, where the real tile is not drawn: each piece of this tile's as a low
@@ -690,6 +741,13 @@ mod tests {
                     }
                 };
                 for p in plan(e).iter().filter(|p| p.side == side) {
+                    // (the gateways and the tumbled lengths, where they are: for cameras)
+                    let pts = piece_line(n, e, p);
+                    let (a, b) = (pts[0], pts[pts.len() - 1]);
+                    let tumbled = p.what == What::Run(Edging::Wall) && !p.ends.0 && !p.ends.1 && hash((a[0] * 10.0) as i32, (a[1] * 10.0) as i32, 787) % 7 == 0;
+                    if matches!(p.what, What::Gate(_)) || tumbled {
+                        println!("    {} at ({:.1},{:.1}) to ({:.1},{:.1})", if tumbled { "tumbled" } else { "gateway" }, a[0], a[1], b[0], b[1]);
+                    }
                     let w = match p.what {
                         What::Run(Edging::Wall) | What::Gate(Edging::Wall) => "wall",
                         _ => "hedge",

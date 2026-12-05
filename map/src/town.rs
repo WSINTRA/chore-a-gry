@@ -68,6 +68,7 @@ mod layers;
 mod places;
 mod plant;
 pub use plant::{dumper_spots, DumperSpot};
+pub use places::grid::{grids, Grid};
 pub use places::market_stall;
 pub use places::wayside::NAME as WAYSIDE;
 mod pubs;

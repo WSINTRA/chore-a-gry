@@ -1413,6 +1413,7 @@ textures! {
     "townhall" T_TOWNHALL: Gen(townhall::atlas), S.rough(0.6);
     "townhall_ashlar" T_TOWNHALL_ASHLAR: Gen(townhall::ashlar), S.rough(0.88).tile(6.0, 6.0);
     "verge" T_VERGE: Gen(verge::verge_atlas), S.rough(0.9).flat();
+    "walling" T_WALLING: Gen(works::walling_tile), S.rough(0.9).tile(2.8, 1.4);
     "water" T_WATER: Gen(water_tile), S.rough(0.08).tile(16.0, 16.0).flat();
     "wetsand" T_WETSAND: Gen(wet_sand_tile), S.tile(8.0, 8.0).flat();
 }
@@ -2526,7 +2527,8 @@ mod tests {
         ("tower", 0xed558d873acd0c0d),
         ("townhall", 0xc523c2e15f0e1f04),
         ("townhall_ashlar", 0xea81e15547052c35),
-        ("verge", 0xfaa7f9c4bbf7eeeb),
+        ("verge", 0x0c7d67a5e88c7d4e),
+        ("walling", 0x0a39e36ca8c541d9),
         ("water", 0xe6e9faede0034cd1),
         ("wetsand", 0x05ad29633981ee80),
     ];

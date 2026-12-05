@@ -1,0 +1,25 @@
+# The country lanes up close (harness/tasks/visual/country-lanes.md, the second pass): a few fixed cameras a few metres from the roadside walls and the verge, where the first pass read worst stood beside it: a field gateway in the wall on Raven Howe Road, the wall's foot and its verge, a tumbled length on Raven Gill Lane, Keld Lane where its hedge gives way to wall
+hud off
+time 15
+tp -1727 -962 2.663
+wait 5
+photo -1728.8 1.7 -963.3 -1719.65 0.8 -969.75
+wait 1.5
+shot gateway-close
+photo -1729.5 1.5 -963.5 -1730.5 0.5 -974.5
+wait 1.5
+shot wall-foot
+photo off
+tp -2372 -1476 -2.03
+wait 5
+photo -2373.5 1.7 -1477.0 -2381.0 0.5 -1475.9
+wait 1.5
+shot tumbled-close
+photo off
+tp -2188 -96 -0.49
+wait 5
+photo -2188.8 1.7 -95.0 -2199.0 0.8 -60.5
+wait 1.5
+shot keld-hedge-to-wall
+photo off
+expect fps > 20

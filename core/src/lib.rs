@@ -14,6 +14,8 @@ pub mod boxing;
 /// The busker's tune, heard near him in the market place.
 mod busker;
 mod carrying;
+/// The cattle grid: its rattle, and the cob that will not cross it.
+mod cattle_grid;
 mod clocks;
 /// Switches to compare a change to how something moves with how it moved before (`rule`).
 mod compare;
