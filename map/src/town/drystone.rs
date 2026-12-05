@@ -231,10 +231,10 @@ fn face_in(geo: &mut crate::meshgen::Geo, q: [V3; 4], uv: [(f32, f32); 4], out: 
     }
 }
 
-/// A box of walling stone (`T_RUBBLE`: a window of the repeat as big as the stone, somewhere in
+/// A box of walling stone (`T_WALLING`: a window of the repeat as big as the stone, somewhere in
 /// it by `r`) at `c` on the axes `x`, `y`, `z`, without its underside.
 pub(crate) fn stone(geo: &mut crate::meshgen::Geo, c: V3, x: V3, y: V3, z: V3, size: V3, r: f32) {
-    let (tu, tv) = tile_m(T_RUBBLE);
+    let (tu, tv) = tile_m(T_WALLING);
     let (uo, vo) = (r * 7.31, (r * 13.7).fract() * 0.55);
     let (hx, hy, hz) = (size.x * 0.5, size.y * 0.5, size.z * 0.5);
     let p = |a: f32, b: f32, k: f32| c + x * (a * hx) + y * (b * hy) + z * (k * hz);
@@ -304,7 +304,7 @@ pub(crate) fn along(g: &mut Gen, pts: &[P], spec: &Spec, ends: (bool, bool)) {
             (s, v3(p[0], ground_y(p[0], p[1]) - l, p[1]), d, v3(-d.z, 0.0, d.x), height(s, p))
         })
         .collect();
-    let (tu, tv) = tile_m(T_RUBBLE);
+    let (tu, tv) = tile_m(T_WALLING);
     let u0 = hr(a[0], a[1], 504) * tu * 4.0;
     let foot = foot_w + (foot_w - top_w) * ROAD_SINK / body;
     let down = v3(0.0, ROAD_SINK, 0.0);
@@ -317,12 +317,12 @@ pub(crate) fn along(g: &mut Gen, pts: &[P], spec: &Spec, ends: (bool, bool)) {
             let (o0, o1) = (l0 * sg, l1 * sg);
             let q = [p0 + o0 * foot - down, p1 + o1 * foot - down, p1 + o1 * half_at(h1) + up(h1), p0 + o0 * half_at(h0) + up(h0)];
             let uv = [(ua * sg, (body + ROAD_SINK) / tv), (ub * sg, (body + ROAD_SINK) / tv), (ub * sg, (body - h1) / tv), (ua * sg, (body - h0) / tv)];
-            face(g, q, uv, o0 + v3(0.0, 0.3, 0.0));
+            face_in(g.p.tex(T_WALLING), q, uv, o0 + v3(0.0, 0.3, 0.0));
         }
         // (the top shows only where the wall is down: elsewhere the cope or its ridge is on it)
         if h0 < body - 1e-3 || h1 < body - 1e-3 {
             let q = [p0 + l0 * half_at(h0) + up(h0), p1 + l1 * half_at(h1) + up(h1), p1 - l1 * half_at(h1) + up(h1), p0 - l0 * half_at(h0) + up(h0)];
-            face(g, q, [(ua, 0.0), (ub, 0.0), (ub, 0.4 / tv), (ua, 0.4 / tv)], v3(0.0, 1.0, 0.0));
+            face_in(g.p.tex(T_WALLING), q, [(ua, 0.0), (ub, 0.0), (ub, 0.4 / tv), (ua, 0.4 / tv)], v3(0.0, 1.0, 0.0));
         }
     }
     // its squared ends (wall heads)
@@ -332,7 +332,7 @@ pub(crate) fn along(g: &mut Gen, pts: &[P], spec: &Spec, ends: (bool, bool)) {
         }
         let (_, p, d, lf, h) = st[k];
         let q = [p - lf * foot - down, p + lf * foot - down, p + lf * half_at(h) + up(h + RIDGE * 0.8), p - lf * half_at(h) + up(h + RIDGE * 0.8)];
-        face(g, q, [(0.0, (body + ROAD_SINK) / tv), (2.0 * foot / tu, (body + ROAD_SINK) / tv), (2.0 * foot / tu, 0.0), (0.0, 0.0)], d * sg);
+        face_in(g.p.tex(T_WALLING), q, [(0.0, (body + ROAD_SINK) / tv), (2.0 * foot / tu, (body + ROAD_SINK) / tv), (2.0 * foot / tu, 0.0), (0.0, 0.0)], d * sg);
     }
     // the wall at `s`: on the ground there, the way it runs, its left, its height
     let frame = |s: f32| -> (V3, V3, V3, f32) {
@@ -344,7 +344,7 @@ pub(crate) fn along(g: &mut Gen, pts: &[P], spec: &Spec, ends: (bool, bool)) {
     // further off: a ridge of the same stone where the cope is (and the coverband under it)
     let band = spec.cope == Cope::Slab;
     for lod in 1..3 {
-        let geo = g.p.veg(lod, T_RUBBLE);
+        let geo = g.p.veg(lod, T_WALLING);
         for k in 0..n {
             let (s0, p0, _, l0, h0) = st[k];
             let (s1, p1, _, l1, h1) = st[k + 1];
@@ -383,7 +383,7 @@ pub(crate) fn along(g: &mut Gen, pts: &[P], spec: &Spec, ends: (bool, bool)) {
             let rot = UnitQuaternion::from_axis_angle(&Vector3::y_axis(), (r(514) - 0.5) * 0.14) * UnitQuaternion::from_axis_angle(&nalgebra::Unit::new_normalize(lf), lean);
             // (a leaning stone is let down so that its low corner beds on the wall)
             let c = c0 + up(bed + ht * 0.5 * lean.cos() - 0.02 - 0.3 * th * lean.sin().abs());
-            stone(g.p.veg(0, T_RUBBLE), c, rot * d, rot * Vector3::y(), rot * lf, v3(th, ht, across), r(515));
+            stone(g.p.veg(0, T_WALLING), c, rot * d, rot * Vector3::y(), rot * lf, v3(th, ht, across), r(515));
         }
         s += th * if spec.cope == Cope::Lean { 0.95 } else { 1.0 } + 0.006 + 0.02 * r(517);
         i += 1;
@@ -397,7 +397,7 @@ pub(crate) fn along(g: &mut Gen, pts: &[P], spec: &Spec, ends: (bool, bool)) {
             let w = (0.42 + 0.4 * r(540)).min(len - s);
             let (c0, d, lf, h) = frame(s + w * 0.5);
             if h >= body - 1e-3 {
-                stone(g.p.veg(0, T_RUBBLE), c0 + up(body + 0.03), d, Vector3::y(), lf, v3(w - 0.012, 0.075, 2.0 * top_w + 0.13 + 0.08 * r(541)), r(542));
+                stone(g.p.veg(0, T_WALLING), c0 + up(body + 0.03), d, Vector3::y(), lf, v3(w - 0.012, 0.075, 2.0 * top_w + 0.13 + 0.08 * r(541)), r(542));
             }
             s += w;
         }
@@ -410,25 +410,30 @@ pub(crate) fn along(g: &mut Gen, pts: &[P], spec: &Spec, ends: (bool, bool)) {
             let (c0, d, lf, h) = frame(s);
             let y = body * 0.52 + 0.04 * (r(546) - 0.5);
             if h >= body - 1e-3 {
-                stone(g.p.veg(0, T_RUBBLE), c0 + up(y), d, Vector3::y(), lf, v3(0.2 + 0.14 * r(547), 0.07 + 0.03 * r(548), 2.0 * half_at(y) + 0.1 + 0.08 * r(549)), r(550));
+                stone(g.p.veg(0, T_WALLING), c0 + up(y), d, Vector3::y(), lf, v3(0.2 + 0.14 * r(547), 0.07 + 0.03 * r(548), 2.0 * half_at(y) + 0.1 + 0.08 * r(549)), r(550));
             }
             s += 0.75 + 0.5 * r(551);
         }
     }
-    // the tumbled stones, in the field
+    // the tumbled stones: most in the field, a few fallen at the verge's side of the stub, a
+    // few left lying on it
     if let Some((g0, g1)) = gap {
         let (mid, _) = at((g0 + g1) * 0.5);
-        for k in 0..14 {
+        for k in 0..20 {
             let kk = k as f32;
             let r = |salt: u32| hr(mid[0] + kk * 0.37, mid[1] - kk * 0.53, salt);
             let s = g0 - 0.3 + (g1 - g0 + 0.6) * r(521);
             let (c0, _, lf, h) = frame(s.clamp(0.0, len));
-            let out = if k < 11 { (0.45 + 1.5 * r(522).powf(1.5)) * spec.spill } else { 0.0 };
+            let out = match k {
+                0..13 => (0.45 + 1.6 * r(522).powf(1.5)) * spec.spill,
+                13..16 => -(0.48 + 0.2 * r(522)) * spec.spill,
+                _ => 0.0,
+            };
             let (x, z) = (c0.x + lf.x * out, c0.z + lf.z * out);
-            let y = if k < 11 { ground_y(x, z) - l + 0.05 } else { c0.y + h + 0.06 };
+            let y = if k < 16 { ground_y(x, z) - l + 0.05 } else { c0.y + h + 0.06 };
             let sz = v3(0.22 + 0.22 * r(523), 0.1 + 0.09 * r(524), 0.16 + 0.14 * r(525));
             let rot = UnitQuaternion::from_euler_angles((r(526) - 0.5) * 0.7, r(527) * TAU, (r(528) - 0.5) * 0.7);
-            stone(g.p.tex(T_RUBBLE), v3(x, y, z), rot * Vector3::x(), rot * Vector3::y(), rot * Vector3::z(), sz, r(529));
+            stone(g.p.tex(T_WALLING), v3(x, y, z), rot * Vector3::x(), rot * Vector3::y(), rot * Vector3::z(), sz, r(529));
         }
     }
     // solid from end to end, as one box about the chord (a gap's stub with the rest: he goes

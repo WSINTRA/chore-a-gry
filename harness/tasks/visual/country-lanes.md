@@ -71,8 +71,11 @@ Done 2026-12-03 (CL1 to CL9), with what was found on the way:
 - [ ] CL19 The plants are flat cards lit from above: fine at a trot, stickers when stood beside
   (the bracken on the open moor most of all). They want the hedges' leaf material (wind, light
   through the leaf) and a third card.
-- [ ] CL20 The roadside wall keeps the fields' rubble texture, which is dark and small-stoned
-  for a wall seen this close; a gritstone course texture of its own would lift it.
+- [x] CL20 The roadside wall keeps the fields' rubble texture, which is dark and small-stoned
+  for a wall seen this close; a gritstone course texture of its own would lift it. Done
+  2026-12-05: `T_WALLING` (`tex/works.rs`), 2.8 by 1.4 m a repeat, courses of 11 to 22 cm,
+  stones 20 to 66 cm, paler buff and grey; the body, the cope, the throughs, the tumbled
+  stones and the gateways' stoops all use it (the moor's own walls keep `T_RUBBLE`).
 - [ ] CL21 A field wall or hedge that meets the road still stops at the verge and does not
   join the roadside wall: a short gap shows at some corners.
 - [ ] CL22 The grid is drawn level on the road; where the road has a crossfall the bars sit a
@@ -126,3 +129,53 @@ Done 2026-12-03 (CL1 to CL9), with what was found on the way:
    and should the cob refuse it (a horse does: that is what the gate beside it is for)?
 6. Would you like a true single-track class of road (CL11) for the moor, with the traffic
    giving way at passing places?
+
+## The author's answers (2026-12-05, as recommended)
+
+1. The walls stay behind the 1.5 m verge, as now.
+2. The moor road (Viaduct Road, the top of Raven Howe Road) stays open and unfenced, as the
+   research says.
+3. About one piece of wall in seven has a tumbled length, as now.
+4. The summer is strict August: heather and bracken, no white May cow parsley.
+5. Yes: the cattle grid sounds when anything crosses it (a car, a van, a trap: a rattle that
+   goes with the wheels' speed), and the cob refuses it. A horse ridden or driven at the grid
+   stops and will not cross; the gate beside the grid is the way through (no gate is opened
+   anywhere else in the game, so he walks the horse through the side gate).
+6. No single-track class for now: CL11 stays deferred.
+7. The grid shows on the page's map as a small mark.
+
+The second pass on the walls and the plants (asked for after the first): what reads worst up
+close and at driving distance (the cope and the stone's scale, the gaps and gateways, wall ends
+at the gateposts, the verge plants' density and variety, the hedges where the lanes leave the
+moor). Scenery only, but for the grid of answer 5.
+
+Done 2026-12-05 (the second pass; scenario `country-lanes-close` for the close cameras,
+`cattle-grid` for the grid):
+
+- The grid (answers 5 and 7, `core/src/cattle_grid.rs`, a feature of its own): every pair of
+  wheels on the bars is heard (`grid<n>` in `main.js`, by speed); his own trap's cob pulls up
+  short and will not go on (rule `grid`, the dev menu's switch); pulled up, Space held walks him
+  through the gate in a dip to black, and the trap stands beyond. The page's map draws the grid
+  as a small barred mark, named on the big map only. The moor ride's way passes 60 m from it
+  (`the_ride_to_the_camp_does_not_cross_the_grid`), so `moor-ride` is as it was.
+- The wall's stone (CL20 above). The gateways' stoops are squared pillars as deep as the wall's
+  head, set against it (no slot of light between), standing a hand over the cope with a
+  capstone and the gate's hooks. A tumbled length's stones now lie in the field (they lay in
+  the lane: the spill's side was the wrong way round), a few more of them, some at the stub's
+  verge side and on it.
+- Where a wall takes over from a hedge (or gives way to one) it runs on into the hedge's end:
+  no gap of a sampling step between them (Keld Lane at -2196,-79).
+- The verge: four more plants in the atlas (knapweed, grasses in seed, spear thistle,
+  meadowsweet; the strips are half as deep to make room), each land's mix wider, a plant every
+  0.9 m in place of 1 m, sizes from 0.65 to 1.35, standing from the back of the mown verge to
+  the wall's or the bank's foot; one in four with a low tuft of grass or heather at the foot,
+  nearer the road; bracken and gorse three cards near by; every card darker towards its foot.
+  (First 0.8 m and one in two: `moor-lane` cost 2 ms more of GPU time than main, so thinned.)
+- The hedges are August's too: the elder in berry, the dog rose in hip, the cow parsley at the
+  hedge's foot gone to seed (they were in June's flower, white and pink); the bramble flowers
+  and fruits in August and is as it was.
+
+Still not good enough: the plant cards are still lit from above (CL19's leaf material wants
+the strips and the plants apart in two textures first: the strips must not sway); the grid is
+still a bridle gate a trap could not truly pass (the dip hides it: a wider gate set back into
+the wall would be truer).

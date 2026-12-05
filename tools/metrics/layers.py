@@ -39,7 +39,10 @@ LAYERS = [
                       # garden.rs; it names nothing of the simulation (the time and the map only)
                       "matchday",
                       # placed 2026-12-05 (horsemanship H6, H11): features over the simulation
-                      "cob", "trotting"}),
+                      "cob", "trotting",
+                      # placed 2026-12-05: the cattle grid's rattle and the cob's refusal, a feature
+                      "cattle_grid"}),
+
     ("4 story", {"story"}),
     ("5 shell registry", {"feature"}),
     ("6 posing", {"render", "beasts"}),

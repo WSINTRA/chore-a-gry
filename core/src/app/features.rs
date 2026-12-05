@@ -47,6 +47,9 @@ pub(crate) fn all() -> Features {
         Box::new(crate::firsts::Teach),
         // a scene's long walk skipped by holding Space (`onhome.rs`)
         Box::new(crate::onhome::OnHome::default()),
+        // the cattle grid's rattle and the cob that will not cross it (`cattle_grid.rs`): its
+        // state is the feature's own
+        Box::new(crate::cattle_grid::CattleGrid::default()),
         // (the dev menu's switches, `dev.rs`, come after all of these: `App::new` adds them)
     ]
 }

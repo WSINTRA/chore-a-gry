@@ -34,7 +34,7 @@ mod football;
 mod gasworks;
 mod gate;
 mod green;
-mod grid;
+pub mod grid;
 mod harbour;
 mod hide;
 mod horses;

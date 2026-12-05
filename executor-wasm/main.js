@@ -356,6 +356,20 @@ class Sfx {
       // he is being asked too much (core/src/trotting/gait.rs)
       case 'nicker': for (let k = 0; k < 5; k++) { this.tone(150 - k * 9, 120 - k * 8, 0.07, (0.09 - k * 0.012) * v, 'sawtooth', k * 0.075); this.burst(0.06, 420, 0.05 * v, 'lowpass', 1.2, k * 0.075) } break
       case 'snort': this.burst(0.28, 900, 0.32 * v, 'bandpass', 0.7); this.burst(0.18, 2200, 0.1 * v, 'highpass', 1, 0.04); break
+      // a pair of wheels over a cattle grid's bars (core/src/cattle_grid.rs): `grid<n>`, n the
+      // wheels' speed in m/s; fourteen bars 0.19 m apart, each a short steel knock over a low
+      // thrum, closer together and harder the faster it goes
+      default:
+        if (name.startsWith('grid')) {
+          const ms = Math.max(1, parseFloat(name.slice(4)) || 5), gap = 0.19 / ms
+          const hard = Math.min(1, 0.35 + ms / 16)
+          for (let k = 0; k < 14; k++) {
+            const d = k * gap * (0.94 + Math.random() * 0.12)
+            this.burst(0.022, 1150 + Math.random() * 500, 0.16 * v * hard, 'bandpass', 4, d)
+            this.tone(95 + ms * 3, 70, 0.04, 0.06 * v * hard, 'square', d)
+          }
+          this.burst(Math.min(0.9, 14 * gap), 320, 0.12 * v * hard, 'lowpass', 1)
+        }
     }
   }
   frame(engineOn, speed, siren, heli, surf, skid, level) {
@@ -658,6 +672,16 @@ function drawMap(x, z, heading, blips) {
   for (const l of places.lm) {
     const d = Math.hypot(l[0] - x, l[1] - z)
     if (d > span * 1.5) continue
+    // a cattle grid (core/src/cattle_grid.rs): a small mark, bars on a dark ground, named only on the big map
+    if (l[2] === 'grid') {
+      const h = 2.6 / S
+      g.fillStyle = '#222'; g.fillRect(l[0] - h, l[1] - h, 2 * h, 2 * h)
+      g.strokeStyle = '#c9ccd0'; g.lineWidth = 0.8 / S; g.beginPath()
+      for (const o of [-0.5, 0, 0.5]) { g.moveTo(l[0] - h, l[1] + o * h * 1.6); g.lineTo(l[0] + h, l[1] + o * h * 1.6) }
+      g.stroke()
+      if (mapView.big) label(l[0], l[1], l[3], 12)
+      continue
+    }
     g.fillStyle = LM_COLORS[l[2]] || '#e6d9b8'; g.strokeStyle = '#111'; g.lineWidth = 1.2 / S
     g.beginPath(); g.arc(l[0], l[1], 3.4 / S, 0, 7); g.fill(); g.stroke()
     if (mapView.big) label(l[0], l[1], l[3], 15)
@@ -919,6 +943,8 @@ const PANELS = {
   onhome: (j) => drawHold('onhome', j),
   // the cob's condition card: three words for a few seconds at the tether (core/src/cob.rs)
   cob: (j) => drawCobCard(j),
+  // the cattle grid: the cob will not cross it, the gate beside it is the way (core/src/cattle_grid.rs)
+  grid: (j) => drawGridSay(j),
   // the dev menu's list of scenes (`story list`; dev.js)
   dev: (j) => dev.panel(j),
 }
@@ -944,6 +970,20 @@ function drawHold(id, j) {
     el.style.display = j.say ? 'block' : 'none'
   }
   if (st.hold !== j.hold) { st.hold = j.hold; el.lastElementChild.firstElementChild.style.width = `${Math.round(j.hold * 100)}%` }
+}
+
+// The cattle grid (core/src/cattle_grid.rs): what the page says while the cob refuses it, and the
+// bar that fills while Space is held to walk him through the gate.
+const gridSay = { say: '', hold: -1 }
+function drawGridSay(j) {
+  const el = document.getElementById('gridsay')
+  if (!el) return
+  if (gridSay.say !== j.say) {
+    gridSay.say = j.say
+    el.firstElementChild.innerHTML = gp.words(j.say || '')
+    el.style.display = j.say ? 'block' : 'none'
+  }
+  if (gridSay.hold !== j.hold) { gridSay.hold = j.hold; el.lastElementChild.firstElementChild.style.width = `${Math.round(j.hold * 100)}%` }
 }
 
 // ---------------------------------------------------------------- the fight, Mallone, the constable
