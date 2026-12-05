@@ -253,7 +253,11 @@ off until he has. Blocked tasks name the question.
   of 40 seeds and a flat-out bot in under 20%; 0 car-trap collisions in 40 runs; the record
   counts matches (`record.rs` hears an `Event`, no Gazette page without the author). Must not
   change: NPC trap traffic outside a match. Size 10. After H11; blocked on 1 and 10.
-- [ ] **H13 The stake.** A third man holds both stakes (cash moves on the drop of the cap and at
+- [x] **H13 The stake.** Done 2026-12-05 (`core/src/trotting/stake.rs`): £10/20/30/40/60 a side
+  by his standing (`jobs::TIERS`), never more than he has (under £10: for the name of it); taken
+  when the cap drops, twice back to the winner, both back if called off; no odds screen. Tests:
+  1000 matches balance to the penny (the held stakes always paid out); in the whole match the
+  stake moves as the end says in 80 matches with traffic (`trotting::match_tests`). A third man holds both stakes (cash moves on the drop of the cap and at
   the line); sums by tier (question 2). Files `trotting/stake.rs`. Done when: cash in and out
   always balance in a test of 1000 matches; a match abandoned (police, a crash) gives both stakes
   back. Size 2. Blocked on 2.
