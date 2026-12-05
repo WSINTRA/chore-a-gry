@@ -107,6 +107,37 @@ pub(super) fn ray_sphere(o: V3, d: V3, c: V3, r: f32) -> Option<f32> {
 const DOWN_FADE: f32 = 1.5;
 const WAKE: f32 = 1.4;
 
+/// Knocked down in a street, he comes to on its pavement if it is within this many metres of
+/// where he fell; further from any, where he fell.
+pub(super) const COME_TO: f32 = 30.0;
+
+/// The message when he goes down or is nicked (first-ten.md FT7): what happened, and where he
+/// will be and what went. `story`: a scene has him back where its stage began; `(x, z)`: where
+/// it happened; `cash`: what was taken of his money; `lost`: what else went (`Systems::lost`).
+/// "FLOGGED · You came to on Tide Street · −£12, the job" / "NICKED · Let go with a caution ·
+/// −£12, the job and £30 of stock"; "Nothing taken" when nothing was.
+pub(crate) fn down_says(nicked: bool, story: bool, x: f32, z: f32, cash: i64, lost: &[String]) -> (&'static str, String) {
+    let place = if nicked {
+        "Let go with a caution".to_string()
+    } else if story {
+        "You came to where you set off from".to_string()
+    } else if crate::compare::on(crate::compare::Rule::Cometo) {
+        match crate::world::street_at(x, z) {
+            Some(s) => format!("You came to on {s}"),
+            None => "You came to where you fell".to_string(),
+        }
+    } else {
+        "You came to a street away".to_string()
+    };
+    let mut went: Vec<String> = vec![];
+    if cash > 0 {
+        went.push(format!("\u{2212}\u{a3}{cash}"));
+    }
+    went.extend(lost.iter().cloned());
+    let went = if went.is_empty() { "Nothing taken".to_string() } else { went.join(", ") };
+    (if nicked { "NICKED" } else { "FLOGGED" }, format!("{place} \u{b7} {went}"))
+}
+
 impl Sim {
     pub(crate) fn hurt_player(&mut self, dmg: f32) {
         // STORY HOOK: nothing hurts him in a cut scene or a conversation (`Asked::shield`)
@@ -135,6 +166,8 @@ impl Sim {
         }
         self.player.dead = true;
         self.busted = busted;
+        // what else goes with it, asked before it goes (the job he was on: `Systems::lost`)
+        let lost: Vec<String> = self.systems.lost.iter().filter_map(|f| f(self, busted)).collect();
         // (whoever keeps count of his arrests is told, and whoever had work for him)
         self.tell(Event::Out { nicked: busted });
         self.respawn_t = 4.5;
@@ -156,11 +189,9 @@ impl Sim {
         // he has by the time he is back on his feet)
         let loss = self.player.cash.max(0) / 10;
         self.player.cash -= loss;
-        if busted {
-            self.fx.push(Fx::Big("NICKED".into(), format!("The muskra's took \u{a3}{} off you", loss)));
-        } else {
-            self.fx.push(Fx::Big("FLOGGED".into(), format!("Patched up at the General: \u{a3}{}", loss)));
-        }
+        // the message says where he will be and what went (first-ten.md FT7)
+        let (head, sub) = down_says(busted, self.asked.retry.is_some(), self.player.x, self.player.z, loss, &lost);
+        self.fx.push(Fx::Big(head.into(), sub));
         self.fx.push(Fx::Sound { name: "fail", vol: 1.0 });
     }
 
@@ -176,14 +207,24 @@ impl Sim {
         p.rag = None;
         p.hp = 100.0;
         p.armor = 0.0;
-        // on the pavement of a street a little way from where it ended (south of it when the
-        // police took him, north when he was knocked down)
         // STORY HOOK: in a scene, back where the stage he was on began (its retry point)
         if let Some((x, z, h)) = retry {
             p.x = x;
             p.z = z;
             p.heading = h;
+        } else if !self.busted && crate::compare::on(crate::compare::Rule::Cometo) {
+            // knocked down, he comes to where he fell: on the pavement beside it if it was in a
+            // street (first-ten.md FT7, the rule `cometo`)
+            let n = crate::roads::net();
+            if let Some(sp) = n.spot_near([p.x, p.z], COME_TO) {
+                let q = n.pave(sp);
+                p.x = q[0];
+                p.z = q[1];
+            }
         } else {
+            // on the pavement of a street a little way from where it ended (south of it when the
+            // police took him, let go with a caution; north when he was knocked down and the
+            // rule `cometo` is off)
             let n = crate::roads::net();
             let want = [p.x, p.z + if self.busted { 90.0 } else { -90.0 }];
             if let Some(sp) = n.spot_near(want, 2000.0) {

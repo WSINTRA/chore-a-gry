@@ -379,6 +379,13 @@ pub(crate) fn sought(s: &Sim) -> Option<u32> {
     on(s).and_then(|j| j.car)
 }
 
+/// What going down or being nicked takes off him of the work (`Systems::lost`): the job he is
+/// on, and the stock he put money into for it. Not a story stage: that is set up again.
+pub(crate) fn lost(s: &Sim, _nicked: bool) -> Option<String> {
+    let j = on(s).filter(|j| j.kind != JobKind::Story)?;
+    Some(if j.stake > 0 { format!("the job and \u{a3}{} of stock", j.stake) } else { "the job".to_string() })
+}
+
 impl Jobs {
     /// True while the player's own cob has been made off with (the Gry job): it is not on its
     /// tether by the wagon.
@@ -1382,6 +1389,24 @@ mod tests {
         with(&mut s, |j, s| j.job_fail(s, "Nicked"));
         assert_eq!(of(&s).last, "failed:boot");
         assert_eq!(s.him().cash, 100 - stake);
+    }
+
+    /// FT7 (first-ten.md): nicked on a job with stock bought, the message names the cash taken,
+    /// the job and the stock; a story stage is not a job lost.
+    #[test]
+    fn nicked_on_a_job_the_message_names_the_job_and_the_stock() {
+        let mut s = Sim::new(28);
+        s.rig().him.cash = 100;
+        seat(&mut s, CarKind::Sedan);
+        assert!(with(&mut s, |j, s| j.job_start(s, JobKind::Boot, 1, None)));
+        let stake = on(&s).unwrap().stake;
+        assert!(stake > 0);
+        s.end_run(true);
+        let says = s.shown().iter().rev().find_map(|f| if let Fx::Big(a, b) = f { Some(format!("{a} {b}")) } else { None }).unwrap();
+        let fine = (100 - stake) / 10;
+        assert_eq!(says, format!("NICKED Let go with a caution \u{b7} \u{2212}\u{a3}{fine}, the job and \u{a3}{stake} of stock"));
+        assert_eq!(of(&s).last, "failed:boot");
+        assert_eq!(lost(&s, true), None, "the job is gone once he is out");
     }
 
     #[test]

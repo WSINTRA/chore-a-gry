@@ -52,7 +52,15 @@ pub(crate) struct Systems {
     /// The vehicle he has been set to get into, if any (the one a job wants him in): F takes
     /// it over another as near.
     pub(crate) sought: fn(&Sim) -> Option<u32>,
+    /// What else he loses when he goes down or is nicked (`Lost`), for the message that says
+    /// so (`Sim::end_run`): each, in this order.
+    pub(crate) lost: &'static [Lost],
 }
+
+/// What a feature takes off him when he is out of the game (`Sim::end_run`), in a few words
+/// for the message ("the job and \u{a3}30 of stock"): asked before he is told he is out, so
+/// before it is taken (`Event::Out`). `nicked`: the police took him.
+pub(crate) type Lost = fn(&Sim, bool) -> Option<String>;
 
 /// Somebody with a say in his keys as he is about to be stepped: the keys as they are, or
 /// some taken from him (a list open in front of him has the number keys), or pressed for him
