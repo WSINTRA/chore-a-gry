@@ -159,7 +159,7 @@ if (command === 'probe') {
     await page.goto(`${base}/${query}`)
     return { ctx, page, errs, wasm }
   }
-  const title = (page) => page.waitForFunction(() => /CLICK TO PLAY|FAILED|NO WEBGPU/.test(document.getElementById('go').textContent), null, { timeout: 240000 })
+  const title = (page) => page.waitForFunction(() => /CLICK TO PLAY|CONTINUE|FAILED|NO WEBGPU/.test(document.getElementById('go').textContent), null, { timeout: 240000 })
   const shot = (page, name) => page.screenshot({ path: path.join(dir, name + '.png') })
   const text = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); return e ? e.innerText : null }, sel)
 

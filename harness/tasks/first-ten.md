@@ -136,7 +136,7 @@ the features' `KEPT` keys (`app::systems`), not the stage within a scene nor whe
 
 Sizes are agent-hours. Each waits on the question named; the order is value for effort.
 
-- [ ] **FT1 Controls when they are first needed** (question 1). One line a control, shown once
+- [x] **FT1 Controls when they are first needed** (question 1). One line a control, shown once
   (kept in the save as a feature's `KEPT` key, `ft=`), at the moment it is needed, in the HUD's
   toast or the foot-of-screen hint, never in a cut or a line: Shift runs, after 20 s of walking
   a long objective (01's walk home); the mouse turns him, if the beacon is behind him 3 s after
@@ -149,13 +149,13 @@ Sizes are agent-hours. Each waits on the question named; the order is value for 
   Done when: each hint shows once at its moment in the playthrough of 01-02 and never again
   after a reload. Must not change: the story's own hints, the trap's toast, any cut or line,
   `story-01-out` and `story-02-the-green`. Size 4.
-- [ ] **FT2 Hints off** (question 2). A "Hints: on" button on the menu beside Graphics
+- [x] **FT2 Hints off** (question 2). A "Hints: on" button on the menu beside Graphics
   (`index.html`, `main.js` or `beta.js`), kept in localStorage (not the save: it is the
   browser's), told to the core as a page call (`js.rs`, its channel named in `app/tests/told.rs`).
   Off: FT1's hints and the first-steps strip are not shown. Scenario `first-ten` with
   `?hints=0`. Done when: off, no FT1 hint in a 01-02 playthrough; on, all. Must not change:
   objectives, prompts, "SPACE SKIPS", "1-4 TO ANSWER". Size 1.5.
-- [ ] **FT3 Resume at the stage, not the scene** (question 3). Save the stage index with the
+- [x] **FT3 Resume at the stage, not the scene** (question 3). Save the stage index with the
   scene (`sn=` beside `sc=` in `story/director.rs` `save`/`load`), and on load start the scene
   at that stage from its retry point (`start_at` with a stage; the stage's own `start` effects
   run again, those before it are not: their flags and items are already in the save). A stage
@@ -168,14 +168,14 @@ Sizes are agent-hours. Each waits on the question named; the order is value for 
   01's walk home puts him at the bus station with "Walk home to Whinney Garth", not at the gate.
   Must not change: old saves load as before; `story-01-out`, `story-02-the-green` and the
   told goldens (re-bless only the save line, with the reason). Size 4.
-- [ ] **FT4 The title screen knows there is a save** (question 3). With a save: the button says
+- [x] **FT4 The title screen knows there is a save** (question 3). With a save: the button says
   "CONTINUE" with one line under it from the save (`beta.js` `summary` already has "£n, n jobs
   done, n story scenes done"; add the scene's title), and a small "New game" link that does what
   "Reset saved progress" does (with its confirm). Without: as now. Files: `index.html`,
   `main.js` (the button's text at `moduleGame.then`), `beta.js`. Done when: `title.mjs` shots
   show both states. Must not change: a click anywhere on the title plays; the beta row; the
   feedback form (another agent's work: touch the fewest lines). Size 1.5.
-- [ ] **FT5 The walk home is not four minutes of nothing** (question 5). (a) The route to a
+- [x] **FT5 The walk home is not four minutes of nothing** (question 5). (a) The route to a
   story objective on the minimap (`main.js` `drawMap`, the road graph it already has from
   `prepNet`; the same line G5 wants for jobs). (b) After 30 s on a `go` stage over 800 m on
   foot, "Hold Space: on home" (a hold bar as `ride_on.rs` draws it) puts him at the stage's mark
@@ -184,13 +184,13 @@ Sizes are agent-hours. Each waits on the question named; the order is value for 
   Scenario `story-01-out` plus the playthrough of 01: time from 1:20 to the corner. Done when:
   a player who holds Space reaches the search within 45 s of the bus; one who walks has a line
   on the map to follow. Must not change: the scene's text, marks, lines and order. Size 3.
-- [ ] **FT6 Control comes back facing the goal.** At the end of a cut, when the next stage is a
+- [x] **FT6 Control comes back facing the goal.** At the end of a cut, when the next stage is a
   `go`, point the follow camera along the way to its mark (`look_along`), so W walks toward it.
   Files: `core/src/story/director/camera.rs` (`hand_back`). Evidence: the first-visit run at
   0:40, the stop 30 yd off to the left and W walking away. Done when: at the hand-back in 01
   (twice) and 02 the beacon is on screen in the first frame. Must not change: the camera in
   free play; P68's fix (the camera after an act). Size 1.
-- [ ] **FT7 A fail state that says what happened** (question 4). The big message says where he
+- [x] **FT7 A fail state that says what happened** (question 4). The big message says where he
   is and what went: "FLOGGED · You came to on Tide Street. −£12, the job" / "NICKED · Let go
   with a caution. −£12, the job and the stake". Where he wakes per the author's answer (a police
   station is a new map place: its own task in `map.md` if wanted). Files:
@@ -199,17 +199,36 @@ Sizes are agent-hours. Each waits on the question named; the order is value for 
   new step in `first-ten`: put him down in free play (the harness's command for it, or a new
   one), `expect big ~ came to`. Must not change: a
   tenth of the cash, the job lost, the story's retry point. Size 2.
-- [ ] **FT8 "F: ON"** (question 6): the conversation hint's word, `core/src/story/director.rs`
+- [x] **FT8 "F: ON"** (question 6): the conversation hint's word, `core/src/story/director.rs`
   (`hint`); the pad's button by `gp.words`. Re-bless `story_page.told` (the hint field). Size 0.3.
 - [ ] **FT9 The trap brought home is left by Maureen, or she comes over.** In 02, after "Find
   the cob" the trap stops at the kerb by the wagon and "Tell Maureen" is 161 m by road (60 m
   across the green): either her mark for `back` is by the tether, or the kerb mark is nearer
   her. Staging only (a mark in `02-the-green.txt`: the author's file, so ask). Size 0.5.
-- [ ] **FT10 A first-visit run in the harness.** `harness/firstvisit.mjs`: the page without
+  *Waiting on the author (2026-12-05):* not covered by the answers above. Which: move 02's
+  `back` mark for Maureen to the tether, or the trap's kerb mark nearer her?
+- [x] **FT10 A first-visit run in the harness.** `harness/firstvisit.mjs`: the page without
   `?auto` in a fresh browser, the title while loading and ready, the click (the pointer lock
   faked in headless Chromium), a minute with no input, Space, W, the save, a reload and what
   starts. Writes shots and a log to `out/firstvisit/`, fails on an uncaught page error or on no
   save after the click. Size 1.5. (This audit used a throwaway version of it.)
+
+## Re-timed after FT1-FT8, FT10 (2026-12-05)
+
+`playthrough.mjs --continuous --scene 01 --until 02` (batch `ft-after`; its walker walks every
+way and never holds Space, so the walk is timed as walked; the cuts and talks play out):
+
+| | before | after, walked | after, "on home" held |
+| --- | --- | --- | --- |
+| control (01 `tostop`) | 0:40 | 0:40 | 0:40 |
+| the walk home begins | 1:20 | 1:20 | 1:20 |
+| the walk (1.26 km) | 4 min 26 s | 4 min 27 s | about 33 s (unit test: the search begins 33 s into the walk) |
+| the stop and search | 5:47 | 5:47 | about 1:53 |
+| 02 begins | 6:41 | 6:38 | about 2:32 |
+| the first open goal (03 "A day's graft") | 11:20 | 11:24 | about 7:30 |
+
+Told on the walk: the map at 1:21, the run at 1:49 (the mouse too, at 1:23, before its last
+fix: it is now told only for a near place). FT6: at 01's first hand-back the bus stop is ahead.
 
 ## Not here
 
