@@ -461,6 +461,8 @@ else drawMenu()
 // A new game (nothing saved) opens on a cut scene; the first time the player has him after it
 // (the HUD up and not in a scene's letterbox), one line of the keys (or the pad's) is shown at the foot of the
 // screen until he moves, or for 15 s. Not under the harness (?auto), where it would be in shots.
+// (F is not in it: the trap teaches it when it is wanted, and the rest are told the first time
+// they are needed: core/src/firsts.rs)
 let firstDone = false
 function firstSteps() {
   if (firstDone || params.get('auto')) return
@@ -472,8 +474,8 @@ function firstSteps() {
     clearInterval(look)
     const tip = document.createElement('div')
     tip.id = 'firsttip'
-    tip.innerHTML = '<span class="k-only"><kbd>W A S D</kbd> walk &nbsp; <kbd>Mouse</kbd> look &nbsp; <kbd>F</kbd> get on, get in &nbsp; <kbd>Esc</kbd> pause and the controls</span>' +
-      '<span class="p-only"><kbd>Left stick</kbd> walk &nbsp; <kbd>Right stick</kbd> look &nbsp; <kbd>X</kbd> get on, get in &nbsp; <kbd>Menu</kbd> pause and the controls</span>'
+    tip.innerHTML = '<span class="k-only"><kbd>W A S D</kbd> walk &nbsp; <kbd>Mouse</kbd> look &nbsp; <kbd>Esc</kbd> pause and the controls</span>' +
+      '<span class="p-only"><kbd>Left stick</kbd> walk &nbsp; <kbd>Right stick</kbd> look &nbsp; <kbd>Menu</kbd> pause and the controls</span>'
     document.body.append(tip)
     const t0 = performance.now()
     const done = () => { tip.classList.add('out'); setTimeout(() => tip.remove(), 800); removeEventListener('keydown', moved, true); clearTimeout(timer) }

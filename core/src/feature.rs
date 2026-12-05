@@ -29,6 +29,11 @@ pub(crate) trait StoryView {
     fn swap_hud(&self, text: &str) -> String;
     /// The story's own snapshot fields (harness/docs/story.md).
     fn snapshot(&self) -> String;
+    /// Somebody in the story is saying a line, or a cut scene is playing (`firsts.rs` tells
+    /// nothing over one).
+    fn speaking(&self) -> bool {
+        false
+    }
     /// How a dip to black stands (`story/director/dip.rs`): none under way, or whether the
     /// picture has gone black yet (it has from the frame the dip's work is done).
     fn dip_black(&self) -> Option<bool> {

@@ -379,6 +379,12 @@ pub(crate) fn sought(s: &Sim) -> Option<u32> {
     on(s).and_then(|j| j.car)
 }
 
+/// Where the job he is on wants him next, if anywhere: the nearest place of its stage still to
+/// get to, and how far off it is, metres (a story stage's place too).
+pub(crate) fn heading_to(s: &Sim) -> Option<(f32, f32, f32)> {
+    job_nearest(s, on(s)?).map(|(_, x, z, d)| (x, z, d))
+}
+
 /// What going down or being nicked takes off him of the work (`Systems::lost`): the job he is
 /// on, and the stock he put money into for it. Not a story stage: that is set up again.
 pub(crate) fn lost(s: &Sim, _nicked: bool) -> Option<String> {

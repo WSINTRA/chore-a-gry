@@ -709,6 +709,12 @@ function drawMap(x, z, heading, blips) {
   g.beginPath(); g.moveTo(0, -8); g.lineTo(5.5, 6); g.lineTo(0, 3); g.lineTo(-5.5, 6); g.closePath(); g.fill(); g.stroke()
 }
 
+// The words of the toast and the big message as shown, and the last toast told (harness/docs/firsts.md)
+let toastLast = ''
+const shownText = () => ({
+  toast_text: el.toast.style.opacity === '1' ? el.toast.innerText.replace(/\s+/g, ' ').trim() : '', toast_last: toastLast,
+  big_text: el.big.style.display === 'flex' ? [...el.big.children].map((e) => e.textContent).join(' \u00b7 ') : '',
+})
 // ---------------------------------------------------------------- harness hooks (see harness/README.md)
 // Scripted input and commands that bypass pointer lock, so the game can be driven headlessly.
 const test = { keys: 0, pressed: 0, mdx: 0, mdy: 0, wheel: 0, cmds: [] }
@@ -737,7 +743,7 @@ window.hwTest = {
   perfLog() { return perf.log.map((h) => ({ ms: Math.round(h.ms * 10) / 10, at: Math.round(h.at), why: h.why })) },
   // its counts while it is up (null when down): for the debug info (beta.js)
   perfStats() { return perf.stats() },
-  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), ...media.state(), ...busker.state(), ...garden.state(), ...clocks.state(), ...gp.state(), ...quality.state(), ...dev.state(), ...mobile.state(), ...feedback.state(), hud_overlap: hudOverlap() } : null },
+  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), ...media.state(), ...busker.state(), ...garden.state(), ...clocks.state(), ...gp.state(), ...quality.state(), ...dev.state(), ...mobile.state(), ...feedback.state(), hud_overlap: hudOverlap(), ...shownText() } : null },
   // the HUD's layout: `fill` shows every panel at once with long text, `off` lets the game draw it again
   layout(what) {
     lay.fill = ['play', 'talk', 'cut'].includes(what) ? what : false
@@ -849,7 +855,7 @@ window.hw = {
   toast: (s) => {
     const now = performance.now(), html = gp.words(s), lines = el.toast.innerHTML.split('<br>')
     const fresh = now - toastAt < 500 && el.toast.style.opacity === '1'
-    toastAt = now
+    toastAt = now; toastLast = s
     if (!(fresh && lines.includes(html))) el.toast.innerHTML = (fresh && lines.length < 2 ? el.toast.innerHTML + '<br>' : '') + html
     el.toast.style.opacity = 1
     clearTimeout(toastTimer); toastTimer = setTimeout(() => (el.toast.style.opacity = 0), 2600)
@@ -1824,6 +1830,25 @@ addEventListener('keydown', (e) => {
 }, true)
 if (params.get('perf') === '1') perf.show(true)
 // the dev menu (dev.js): its commands go through the harness's queue
+// The "Hints" switch (first-ten.md FT2): the first-time hints of the controls on or off
+// (core/src/firsts.rs), kept in the browser; `?hints=0` turns them off for the visit only.
+const HINTS_KEY = 'chore-a-gry-hints'
+const hints = (() => {
+  let on = true
+  try { on = localStorage.getItem(HINTS_KEY) !== 'off' } catch (e) { /* private mode: on */ }
+  if (params.get('hints') === '0') on = false
+  const b = $('hints'), draw = () => { if (b) b.textContent = 'Hints: ' + (on ? 'on' : 'off') }
+  const tell = () => test.cmds.push(`firsts hints ${on ? 'on' : 'off'}`)
+  if (b) b.addEventListener('click', (e) => {
+    e.stopPropagation()
+    on = !on
+    try { localStorage.setItem(HINTS_KEY, on ? 'on' : 'off') } catch (e) { /* for this visit only */ }
+    draw(); tell()
+  })
+  draw()
+  if (!on) tell()
+  return { on: () => on }
+})()
 dev.attach({ cmd: (c) => test.cmds.push(c), perf: (on) => perf.show(on), perfOn: () => !!perf.on, started: () => input.started, byPad: () => gp.byPad(), toast: (t) => window.hw.toast(t) })
 
 // ---------------------------------------------------------------- scripted input for automated checks

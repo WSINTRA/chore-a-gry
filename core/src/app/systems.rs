@@ -119,6 +119,7 @@ const KEPT: &[Kept] = &[
     crate::fight::KEPT_GAP,
     crate::record::KEPT,
     crate::clocks::KEPT,
+    crate::firsts::KEPT,
 ];
 
 /// What else he loses when he goes down or is nicked, said in the message (`sim::Lost`,

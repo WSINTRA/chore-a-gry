@@ -291,7 +291,7 @@ const menuOpen = () => { const m = $('menu'); return !!m && m.style.display !== 
 // Export save. Not Feedback, a form to type in,
 // nor Import save and the reset, which ask by confirm())
 // (and last, the full-screen button in the corner, mobile.js: up from PLAY)
-const menuItems = () => ['go', 'newgame', 'moresum', 'padlook', 'padinvert', 'padrumble', 'padsetupbtn', 'quality', 'bcopy', 'bcredits', 'bexport', 'fsmenu'].map((id) => (id === 'moresum' ? $('more') && $('more').querySelector('summary') : $(id))).filter(shown)
+const menuItems = () => ['go', 'newgame', 'moresum', 'padlook', 'padinvert', 'padrumble', 'padsetupbtn', 'quality', 'hints', 'bcopy', 'bcredits', 'bexport', 'fsmenu'].map((id) => (id === 'moresum' ? $('more') && $('more').querySelector('summary') : $(id))).filter(shown)
   .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
 
 function menu(hit, down, ls) {
@@ -411,6 +411,10 @@ const WORDS = [
   [/\bSPACE\b/g, '<kbd class="kw" data-pad="A">SPACE</kbd>'],
   // a conversation's next line (story/director.rs `ui`'s hint)
   [/\bF: NEXT\b/g, '<kbd class="kw" data-pad="X">F</kbd>: NEXT'],
+  // a control told the first time it is needed (core/src/firsts.rs)
+  [/\bM SHOWS\b/g, '<kbd class="kw" data-pad="↑">M</kbd> SHOWS'],
+  [/\bSHIFT RUNS\b/g, '<kbd class="kw" data-pad="L3">SHIFT</kbd> RUNS'],
+  [/\bTHE MOUSE LOOKS\b/g, 'THE <kbd class="kw" data-pad="RS">MOUSE</kbd> LOOKS'],
 ]
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))
 

@@ -39,6 +39,8 @@ pub(crate) fn all() -> Features {
         Box::new(crate::site::Site::default()),
         // a journey made before, not driven again (`ride_on.rs`): its state is the feature's own
         Box::new(crate::ride_on::RideOn::default()),
+        // a control told the first time it is needed (`firsts.rs`): its state kept with the world
+        Box::new(crate::firsts::Teach),
         // (the dev menu's switches, `dev.rs`, come after all of these: `App::new` adds them)
     ]
 }

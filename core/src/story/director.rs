@@ -408,6 +408,17 @@ impl Director {
         self.run.is_some()
     }
 
+    /// A cut scene plays, or somebody is saying a line or a choice is up (in a conversation,
+    /// narration, or on a ride): `StoryView::speaking`.
+    pub(crate) fn holds_the_floor(&self) -> bool {
+        match self.run.as_ref().map(|r| &r.phase) {
+            Some(Phase::Cut(_)) => true,
+            Some(Phase::Talk(t)) => t.line.is_some() || t.choosing.is_some(),
+            Some(Phase::Ride { talk: Some(t), .. }) => t.line.is_some(),
+            _ => false,
+        }
+    }
+
     /// PLAY-AS HOOK: the cast member the player is in the scene under way (Ladjo outside one).
     pub(crate) fn me(&self) -> &str {
         self.run.as_ref().map_or("ladjo", |r| r.me.as_str())

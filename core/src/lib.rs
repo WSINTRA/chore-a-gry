@@ -26,6 +26,8 @@ pub mod face;
 mod farmyard;
 mod feature;
 pub mod fight;
+// the first time a control is needed, it is told (first-ten.md FT1)
+mod firsts;
 pub mod fx;
 pub mod gang;
 /// A pub's beer garden and the match on its outdoor screen.
