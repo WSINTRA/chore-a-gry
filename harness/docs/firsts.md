@@ -3,8 +3,8 @@
 `core/src/firsts.rs`: a control is told the first time it is needed (first-ten.md FT1), once a
 game, in the HUD's toast and never over a cut scene, a line or a dip: the map (M) when a place to
 get to is first more than 300 m off, the run (Shift) after 20 s of walking to one, the mouse when
-the marker has been behind the camera for 3 s. What has been told is saved (`ft=`), so a reload
-tells nothing again. The page's "Hints" switch on the menu (`?hints=0` for a run) turns them off
+the marker of a place within 300 m has been behind the camera for 3 s. What has been told is
+saved (`ft=`), so a reload tells nothing again. The page's "Hints" switch on the menu (`?hints=0` for a run) turns them off
 (FT2). Part of the harness's reference: `harness/README.md`. Scenario: `first-ten`.
 
 ## Commands

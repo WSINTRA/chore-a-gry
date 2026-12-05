@@ -4,8 +4,8 @@
 //!
 //! - the map (M), the first time a place to get to is more than `FAR` metres off;
 //! - the run (Shift), after `WALKED` seconds of walking to one that far off (01's walk home);
-//! - the mouse, if the marker of where he is to go has been behind the camera for `BEHIND`
-//!   seconds while he is on foot.
+//! - the mouse, if the marker of a place within `FAR` metres has been behind the camera for
+//!   `BEHIND` seconds while he is on foot.
 //!
 //! F at a parked car is not told here: its own prompt says it as he passes every car, and the
 //! author left the cars takeable on the walk home (question 7) without asking for more.
@@ -91,7 +91,9 @@ impl Firsts {
             self.walked += dt;
         }
         let off = crate::math::wrap_angle((x - sim.him().x).atan2(z - sim.him().z) - sim.looks().yaw).abs();
-        self.behind = if d > 8.0 && off > BEHIND_ANGLE { self.behind + dt } else { 0.0 };
+        // (a near place only: on a long way the streets may lead off from it a while, and the
+        // map and its line are the help there)
+        self.behind = if d > 8.0 && !far && off > BEHIND_ANGLE { self.behind + dt } else { 0.0 };
         let due = [(MAP, self.far >= MAP_AFTER), (RUN, self.walked >= WALKED), (LOOK, self.behind >= BEHIND)];
         due.into_iter().find(|(bit, now)| *now && self.told & bit == 0).map(|(bit, _)| bit)
     }

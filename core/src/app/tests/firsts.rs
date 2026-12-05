@@ -107,3 +107,17 @@ fn holding_space_on_the_long_walk_takes_him_on_home() {
     assert_eq!(field(&a.snapshot_json(), "on_homes"), "1");
     println!("the search began {at:.1} s into the walk");
 }
+
+/// The mouse is told for a near place behind him, not on a long way (where the streets may lead
+/// off from the marker a while): on 01's walk home, stood facing away for 5 s, nothing.
+#[test]
+fn the_mouse_is_told_for_a_near_place_behind_him_only() {
+    let mut a = at_the_walk();
+    a.command("firsts reset");
+    let yaw = a.sim.looks().yaw;
+    a.sim.look_along(yaw + std::f32::consts::PI);
+    for _ in 0..(5.0 / FIXED_DT) as usize {
+        a.frame(FIXED_DT);
+    }
+    assert!(!field(&a.snapshot_json(), "firsts").contains("look"), "{}", field(&a.snapshot_json(), "firsts"));
+}
