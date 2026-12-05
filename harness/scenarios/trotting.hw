@@ -1,0 +1,62 @@
+# Trotting matches (harness/docs/trot.md; harness/tasks/horsemanship.md H11-H14). The trot that can break: on Viaduct Road with the match's trot and no match, Shift held flat out (the trot lengthens to 30 km/h, the tell, a break into a canter, pulled back with Space), then feathered on the tell
+time 13
+tp -1310 -548 1.57
+wait 3
+spawn trap 2
+mount
+until on_trap == true 4
+trot practice on
+cartp -1322.6 -596.9 -3.142
+expect trot_on == true
+hud off
+# lengthen-hold: Shift held flat out until he breaks
+key w down
+wait 2
+key shift down
+wait 4
+expect car_kmh > 26
+orbit 90 5.4 1.2 1.0
+speed 0.2
+burst lengthen-hold-long 4 0.3
+speed 1
+until trot_tell == true 14
+orbit 60 6 1.6 1.1
+shot lengthen-hold-tell
+until trot_broken == true 3
+expect trot_breaks == 1
+wait 0.8
+orbit 90 5.4 1.2 1.0
+shot lengthen-hold-broken
+key shift up
+# pulled back to a trot with Space: he counts again
+key space down
+until trot_broken == false 6
+key space up
+wait 2
+expect gait == 2
+# lengthen-feather: Shift let go on the tell and taken again
+cartp -1322.6 -646.9 -3.142
+wait 1
+key shift down
+until trot_tell == true 16
+key shift up
+wait 1.2
+key shift down
+until trot_tell == true 8
+key shift up
+wait 1.2
+key shift down
+until trot_tell == true 8
+key shift up
+orbit 90 5.4 1.2 1.0
+shot lengthen-feather
+wait 1.2
+key shift down
+until trot_tell == true 8
+key shift up
+expect trot_breaks == 1
+expect car_kmh > 24
+key w up
+release
+trot practice off
+state end
