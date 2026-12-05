@@ -35,6 +35,7 @@ mark van      docks  centre  -9.0  21.0
 mark out      bridge front     0   -2
 
 vehicle getaway van at van face bearing 270 colour 1
+prop seat bench at sleeper face bearing 180
 cast lad-one at sleeper face bearing 180 pose sit gesture fold face neutral
 cast lad-two at lad2 face bearing 0 gesture tab face neutral
 
