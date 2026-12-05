@@ -1,0 +1,5 @@
+# staged walks that are blocked or have no way (every_staged_walk_has_a_clear_way); only ever shrinks
+story/scenes/01-out.txt:171 ladjo to busdoor: unroutable
+story/scenes/09-the-exchange.txt:121 sophi to pass: blocked
+story/scenes/09-the-horsebox.txt:192 sophi to boxeast: blocked
+story/scenes/11-the-viaduct.txt:154 ladjo to walkaway: blocked

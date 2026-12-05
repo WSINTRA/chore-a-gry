@@ -1,0 +1,430 @@
+# The camp at Raven Gill is solid where it is drawn (harness/tasks/visual/solid-walks-camp-ride.md, T5 and T6): he walks at each of its things from two clear sides, two seconds at it, and stops short of it (the core test sim::camp_tests walks at every solid thing there from four sides). The varder's roof close (no stand-in box through it). The walks are made by `cargo test -p chore_core --release --lib camp_solid_steps -- --ignored --nocapture`
+hud off
+time 13
+tp -2552 -1566 -1.571
+wait 4
+# the varder's roof close, from the side and from above
+photo -2569.5 3.2 -1576.5 -2575.9 2.6 -1578.6
+wait 2
+shot roof-side
+photo -2572.5 6.5 -1583.5 -2575.9 2.6 -1578.6
+wait 1.5
+shot roof-above
+photo -2582 2.2 -1573 -2577.2 2.4 -1566.7
+wait 1.5
+shot roof-second-wagon
+photo off
+# hearth's ring: a box 0.26 x 1.84 about -2562.87, -1570.27
+# hearth's ring, from the east
+orbit off
+tp -2560.89 -1570.27 -1.571
+look -1.571 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect x > -2562.74
+shot hearth-s-ring-east
+# log seat: a box 1.80 x 0.36 about -2561.32, -1568.87
+# log seat, from the north
+orbit off
+tp -2561.32 -1570.90 0.000
+look 0.000 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect z < -1569.05
+shot log-seat-north
+# log seat, from the south
+orbit off
+tp -2561.32 -1566.84 3.142
+look 3.142 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect z > -1568.69
+shot log-seat-south
+# log seat: a box 0.36 x 1.80 about -2566.32, -1568.47
+# log seat, from the west
+orbit off
+tp -2568.35 -1568.47 1.571
+look 1.571 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect x < -2566.50
+shot log-seat-west
+# log seat, from the east
+orbit off
+tp -2564.29 -1568.47 -1.571
+look -1.571 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect x > -2566.14
+shot log-seat-east
+# log seat: a box 1.80 x 0.36 about -2564.52, -1572.97
+# log seat, from the north
+orbit off
+tp -2564.52 -1575.00 0.000
+look 0.000 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect z < -1573.15
+shot log-seat-north-2
+# log seat, from the west
+orbit off
+tp -2567.27 -1572.97 1.571
+look 1.571 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect x < -2565.42
+shot log-seat-west-2
+# wagon: a box 4.70 x 2.30 about -2575.67, -1578.13
+# wagon, from the east
+orbit off
+tp -2573.47 -1580.17 -0.824
+look -0.824 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect x > -2574.83
+shot wagon-east
+# wagon, from the west
+orbit off
+tp -2577.88 -1576.09 2.318
+look 2.318 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect x < -2576.52
+shot wagon-west
+# wagon: a box 4.70 x 2.30 about -2576.79, -1566.69
+# wagon, from the north
+orbit off
+tp -2577.10 -1569.67 0.106
+look 0.106 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect z < -1567.83
+shot wagon-north
+# wagon, from the south
+orbit off
+tp -2576.47 -1563.71 -3.035
+look -3.035 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect z > -1565.55
+shot wagon-south
+# caravan: a box 5.05 x 2.20 about -2558.91, -1582.90
+# caravan, from the south
+orbit off
+tp -2560.31 -1580.30 2.648
+look 2.648 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect z > -1581.93
+shot caravan-south
+# caravan, from the north
+orbit off
+tp -2557.51 -1585.50 -0.494
+look -0.494 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect z < -1583.87
+shot caravan-north
+# caravan's drawbar: a box 1.30 x 0.80 about -2561.71, -1584.41
+# caravan's drawbar, from the south
+orbit off
+tp -2562.77 -1582.42 2.648
+look 2.648 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect z > -1584.05
+shot caravan-s-drawbar-south
+# caravan's drawbar, from the north
+orbit off
+tp -2560.64 -1586.39 -0.494
+look -0.494 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect z < -1584.76
+shot caravan-s-drawbar-north
+# harness rail: a box 3.77 x 0.20 about -2570.09, -1581.48
+# harness rail, from the north
+orbit off
+tp -2569.63 -1583.38 -0.242
+look -0.242 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect z < -1581.58
+shot harness-rail-north
+# harness rail, from the south
+orbit off
+tp -2570.56 -1579.59 2.899
+look 2.899 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect z > -1581.39
+shot harness-rail-south
+# wood pile: a box 1.00 x 1.00 about -2571.58, -1568.71
+# wood pile, from the north
+orbit off
+tp -2571.29 -1571.04 -0.123
+look -0.123 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect z < -1569.21
+shot wood-pile-north
+# wood pile, from the south
+orbit off
+tp -2571.87 -1566.38 3.019
+look 3.019 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect z > -1568.21
+shot wood-pile-south
+# milk crates: a box 0.44 x 0.44 about -2565.21, -1575.05
+# milk crates, from the west
+orbit off
+tp -2567.28 -1575.05 1.571
+look 1.571 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect x < -2565.43
+shot milk-crates-west
+# milk crates, from the east
+orbit off
+tp -2563.14 -1575.05 -1.571
+look -1.571 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect x > -2564.99
+shot milk-crates-east
+# milk crate: a box 0.44 x 0.44 about -2562.38, -1565.12
+# milk crate, from the west
+orbit off
+tp -2564.45 -1565.12 1.571
+look 1.571 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect x < -2562.60
+shot milk-crate-west
+# milk crate, from the east
+orbit off
+tp -2560.31 -1565.12 -1.571
+look -1.571 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect x > -2562.16
+shot milk-crate-east
+# chair: a box 0.55 x 0.50 about -2567.87, -1570.58
+# chair, from the west
+orbit off
+tp -2569.75 -1571.58 1.077
+look 1.077 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect x < -2568.12
+shot chair-west
+# chair, from the north
+orbit off
+tp -2566.88 -1572.43 -0.494
+look -0.494 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect z < -1570.80
+shot chair-north
+# water carrier: a box 0.52 x 0.48 about -2558.27, -1579.72
+# water carrier, from the west
+orbit off
+tp -2560.38 -1579.72 1.571
+look 1.571 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect x < -2558.53
+shot water-carrier-west
+# water carrier, from the east
+orbit off
+tp -2556.16 -1579.72 -1.571
+look -1.571 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect x > -2558.01
+shot water-carrier-east
+# gas bottle: a box 0.34 x 0.34 about -2562.00, -1582.07
+# gas bottle, from the west
+orbit off
+tp -2564.02 -1582.07 1.571
+look 1.571 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect x < -2562.17
+shot gas-bottle-west
+# gas bottle, from the south
+orbit off
+tp -2562.00 -1580.05 3.142
+look 3.142 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect z > -1581.90
+shot gas-bottle-south
+# cob on a tether: a box 1.80 x 1.80 about -2546.65, -1579.14
+# cob on a tether, from the west
+orbit off
+tp -2549.40 -1579.14 1.571
+look 1.571 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect x < -2547.55
+shot cob-on-a-tether-west
+# cob on a tether, from the east
+orbit off
+tp -2543.90 -1579.14 -1.571
+look -1.571 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect x > -2545.75
+shot cob-on-a-tether-east
+# cob on a tether: a box 1.80 x 1.80 about -2581.84, -1562.31
+# cob on a tether, from the west
+orbit off
+tp -2584.59 -1562.31 1.571
+look 1.571 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect x < -2582.74
+shot cob-on-a-tether-west-2
+# cob on a tether, from the east
+orbit off
+tp -2579.09 -1562.31 -1.571
+look -1.571 0.28
+wait 0.4
+key w down
+wait 2
+key w up
+orbit 60 3.2 1.8 0.9
+wait 0.3
+expect x > -2580.94
+shot cob-on-a-tether-east-2
+expect humans_in_walls == 0

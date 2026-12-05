@@ -1,0 +1,702 @@
+# solid things no tile keeps
+# one line a thing, made by the test (SOLID_BLESS=1); only ever shrinks
+areas built by -1,9: turned box at -239.2,482.5
+areas built by -10,4: turned box at -1042.7,150.0
+areas built by -11,5: turned box at -1060.0,159.2
+areas built by -11,6: turned box at -1060.0,237.5
+areas built by -11,6: turned box at -1060.0,239.6
+areas built by -2,7: turned box at -348.0,401.9
+areas built by -9,4: turned box at -962.7,150.0
+areas built by -9,6: turned box at -962.7,260.0
+areas built by 0,7: turned box at -241.6,384.7
+areas built by 0,8: turned box at -230.0,481.3
+areas built by 1,8: turned box at -160.0,412.5
+areas built by 1,8: turned box at -160.0,414.6
+areas built by 1,8: turned box at -160.0,416.8
+areas built by 1,8: turned box at -160.0,418.9
+areas built by 1,8: turned box at -160.0,421.3
+areas built by 1,8: turned box at -160.0,424.0
+areas built by 1,8: turned box at -160.0,426.7
+areas built by 1,8: turned box at -160.0,429.3
+areas built by 1,8: turned box at -160.0,432.0
+areas built by 1,8: turned box at -160.0,434.7
+areas built by 1,8: turned box at -160.0,447.2
+areas built by 1,8: turned box at -160.0,464.8
+areas built by 1,8: turned box at -160.0,466.9
+areas built by 1,8: turned box at -160.0,469.3
+areas built by 1,8: turned box at -160.0,472.0
+areas built by 1,8: turned box at -160.0,474.7
+areas built by 1,9: turned box at -160.0,477.3
+areas built by 1,9: turned box at -160.0,488.0
+areas built by 1,9: turned box at -160.0,490.7
+areas built by 1,9: turned box at -160.0,493.1
+areas built by 1,9: turned box at -160.0,499.5
+areas built by 2,8: turned box at -81.8,412.0
+areas built by 2,9: turned box at -60.0,477.3
+areas built by 2,9: turned box at -81.8,500.0
+country built by -1,-13: turned box at -239.5,-1203.8
+country built by -1,-13: turned box at -267.1,-1199.7
+country built by -1,-13: turned box at -269.0,-1199.2
+country built by -1,-9: turned box at -238.5,-900.3
+country built by -1,15: turned box at -306.3,958.8
+country built by -1,16: turned box at -320.4,1087.7
+country built by -1,5: turned box at -317.6,241.8
+country built by -1,5: turned box at -320.2,234.5
+country built by -10,-14: turned box at -958.5,-1337.5
+country built by -10,-15: turned box at -970.1,-1360.0
+country built by -10,-16: turned box at -1003.6,-1440.0
+country built by -10,-16: turned box at -1004.4,-1438.4
+country built by -10,-7: turned box at -1021.6,-800.5
+country built by -10,11: turned box at -1002.6,640.0
+country built by -10,11: turned box at -1021.4,722.5
+country built by -10,11: turned box at -1034.1,639.5
+country built by -10,12: turned box at -1041.4,777.3
+country built by -10,12: turned box at -959.0,750.5
+country built by -10,7: turned box at -1040.2,349.5
+country built by -10,7: turned box at -984.4,400.8
+country built by -10,7: turned box at -986.0,319.4
+country built by -11,-16: turned box at -1039.3,-1449.1
+country built by -11,-16: turned box at -1115.5,-1439.2
+country built by -11,-16: turned box at -1117.3,-1439.2
+country built by -11,-16: turned box at -1120.1,-1448.7
+country built by -11,-6: turned box at -1120.4,-658.3
+country built by -11,-7: turned box at -1037.5,-794.4
+country built by -11,-7: turned box at -1039.4,-793.6
+country built by -11,-7: turned box at -1119.1,-801.2
+country built by -11,-7: turned box at -1120.1,-780.1
+country built by -11,11: turned box at -1090.4,638.9
+country built by -11,11: turned box at -1121.0,664.6
+country built by -12,-5: turned box at -1185.3,-641.0
+country built by -12,-5: turned box at -1200.4,-575.0
+country built by -12,7: turned box at -1117.4,320.1
+country built by -12,7: turned box at -1119.8,321.3
+country built by -13,-8: turned box at -1203.9,-799.4
+country built by -13,5: turned box at -1248.7,241.4
+country built by -13,5: turned box at -1280.3,222.9
+country built by -13,7: turned box at -1199.3,346.3
+country built by -13,7: turned box at -1223.8,318.4
+country built by -13,7: turned box at -1281.1,368.4
+country built by -14,-1: turned box at -1336.7,-238.1
+country built by -14,-3: turned box at -1279.8,-442.2
+country built by -14,-3: turned box at -1300.3,-482.1
+country built by -14,-8: turned box at -1361.0,-871.4
+country built by -14,0: turned box at -1334.4,-159.5
+country built by -14,1: turned box at -1360.3,-87.7
+country built by -14,2: turned box at -1341.3,1.5
+country built by -14,3: turned box at -1288.0,-0.1
+country built by -14,3: turned box at -1299.3,80.1
+country built by -14,3: turned box at -1360.4,6.2
+country built by -14,6: turned box at -1353.0,321.5
+country built by -15,-2: turned box at -1358.2,-358.1
+country built by -15,-3: turned box at -1412.3,-480.2
+country built by -15,-3: turned box at -1430.4,-398.5
+country built by -15,-4: turned box at -1426.3,-562.2
+country built by -15,-8: turned box at -1440.8,-856.4
+country built by -15,-9: turned box at -1407.6,-879.0
+country built by -16,-10: turned box at -1438.0,-1006.1
+country built by -16,-10: turned box at -1520.7,-1027.6
+country built by -16,-2: turned box at -1488.2,-319.7
+country built by -16,-3: turned box at -1440.0,-430.9
+country built by -16,-3: turned box at -1522.3,-413.0
+country built by -17,-10: turned box at -1601.0,-966.0
+country built by -17,-3: turned box at -1536.4,-398.9
+country built by -17,-3: turned box at -1538.2,-399.0
+country built by -18,-10: turned box at -1649.2,-959.9
+country built by -18,-9: turned box at -1643.6,-960.2
+country built by -18,0: turned box at -1598.6,-233.9
+country built by -18,0: turned box at -1633.5,-240.7
+country built by -18,13: turned box at -1680.4,879.5
+country built by -18,1: turned box at -1599.9,-100.4
+country built by -18,1: turned box at -1610.6,-79.1
+country built by -19,-10: turned box at -1756.2,-1041.3
+country built by -19,-10: turned box at -1761.4,-996.9
+country built by -19,-11: turned box at -1760.3,-1060.0
+country built by -19,-3: turned box at -1679.1,-441.4
+country built by -19,-4: turned box at -1762.3,-534.3
+country built by -19,-9: turned box at -1722.0,-878.4
+country built by -19,0: turned box at -1761.0,-220.4
+country built by -19,1: turned box at -1749.1,-160.7
+country built by -2,-13: turned box at -326.1,-1282.4
+country built by -2,-13: turned box at -402.2,-1209.5
+country built by -2,-9: turned box at -335.3,-878.5
+country built by -2,6: turned box at -379.3,320.3
+country built by -2,7: turned box at -319.8,351.5
+country built by -2,9: turned box at -336.6,561.7
+country built by -20,-10: turned box at -1774.9,-958.4
+country built by -20,0: turned box at -1840.4,-217.6
+country built by -20,1: turned box at -1758.4,-124.5
+country built by -20,1: turned box at -1840.9,-115.2
+country built by -20,1: turned box at -1842.9,-115.0
+country built by -21,4: turned box at -1884.9,161.3
+country built by -21,4: turned box at -1897.2,160.7
+country built by -21,4: turned box at -1909.5,161.0
+country built by -21,4: turned box at -1917.9,160.1
+country built by -22,3: turned box at -1990.7,-1.2
+country built by -22,3: turned box at -2000.1,69.1
+country built by -22,4: turned box at -1919.0,154.1
+country built by -22,4: turned box at -1919.6,143.3
+country built by -22,4: turned box at -1983.2,160.7
+country built by -22,5: turned box at -1918.7,174.4
+country built by -22,5: turned box at -1918.7,211.3
+country built by -22,5: turned box at -1919.0,214.3
+country built by -22,5: turned box at -1919.6,168.1
+country built by -22,5: turned box at -1919.6,180.1
+country built by -22,5: turned box at -1919.6,191.5
+country built by -23,-1: turned box at -2079.0,-320.9
+country built by -24,-2: turned box at -2153.0,-319.8
+country built by -25,-4: turned box at -2196.8,-479.6
+country built by -25,-7: turned box at -2159.4,-745.4
+country built by -25,-7: turned box at -2220.0,-717.8
+country built by -26,-3: turned box at -2322.1,-425.1
+country built by -26,-7: turned box at -2238.8,-770.8
+country built by -26,-7: turned box at -2306.7,-801.4
+country built by -26,-8: turned box at -2307.8,-881.5
+country built by -26,-9: turned box at -2238.8,-884.5
+country built by -26,-9: turned box at -2320.6,-898.2
+country built by -27,-7: turned box at -2318.4,-788.9
+country built by -27,10: turned box at -2400.0,620.8
+country built by -27,11: turned box at -2319.8,692.3
+country built by -27,4: turned box at -2317.5,85.5
+country built by -27,4: turned box at -2319.5,85.8
+country built by -27,4: turned box at -2401.8,95.7
+country built by -28,-15: turned box at -2426.4,-1441.1
+country built by -28,-16: turned box at -2478.1,-1440.0
+country built by -28,-16: turned box at -2481.8,-1440.3
+country built by -28,-3: turned box at -2398.9,-436.6
+country built by -28,-3: turned box at -2399.8,-438.1
+country built by -28,-3: turned box at -2481.3,-406.8
+country built by -28,11: turned box at -2399.5,646.5
+country built by -28,12: turned box at -2398.0,759.7
+country built by -28,4: turned box at -2407.6,160.9
+country built by -28,5: turned box at -2398.8,218.6
+country built by -28,5: turned box at -2401.5,242.0
+country built by -28,6: turned box at -2400.0,274.6
+country built by -28,6: turned box at -2482.2,241.4
+country built by -29,-14: turned box at -2560.4,-1328.5
+country built by -29,-15: turned box at -2520.5,-1357.8
+country built by -29,-15: turned box at -2553.9,-1441.3
+country built by -29,-3: turned box at -2561.6,-444.3
+country built by -29,-7: turned box at -2531.3,-800.5
+country built by -29,10: turned box at -2519.0,640.3
+country built by -29,12: turned box at -2479.6,775.0
+country built by -29,4: turned box at -2478.5,111.4
+country built by -29,4: turned box at -2540.3,161.8
+country built by -29,4: turned box at -2542.0,162.2
+country built by -29,6: turned box at -2512.1,239.2
+country built by -3,-13: turned box at -409.3,-1198.1
+country built by -3,-13: turned box at -428.9,-1280.2
+country built by -3,-14: turned box at -399.6,-1304.6
+country built by -3,6: turned box at -398.6,307.6
+country built by -3,7: turned box at -425.5,400.5
+country built by -3,8: turned box at -438.5,481.3
+country built by -30,6: turned box at -2634.0,239.2
+country built by -30,8: turned box at -2642.1,423.4
+country built by -30,9: turned box at -2620.9,560.2
+country built by -30,9: turned box at -2628.2,478.7
+country built by -4,7: turned box at -478.7,323.3
+country built by -4,7: turned box at -541.9,319.5
+country built by -5,-13: turned box at -559.5,-1220.7
+country built by -5,-7: turned box at -559.2,-788.5
+country built by -5,-9: turned box at -618.7,-879.8
+country built by -5,11: turned box at -559.1,657.7
+country built by -5,12: turned box at -559.9,773.6
+country built by -5,12: turned box at -640.9,761.6
+country built by -6,-7: turned box at -638.2,-760.4
+country built by -6,-7: turned box at -639.4,-762.0
+country built by -6,-9: turned box at -696.8,-877.9
+country built by -6,-9: turned box at -698.4,-879.2
+country built by -6,10: turned box at -649.8,640.5
+country built by -6,11: turned box at -639.6,662.8
+country built by -6,6: turned box at -714.8,320.5
+country built by -6,7: turned box at -721.3,321.9
+country built by -6,9: turned box at -721.0,560.7
+country built by -7,-13: turned box at -800.4,-1215.9
+country built by -7,-9: turned box at -790.0,-880.0
+country built by -7,-9: turned box at -801.6,-880.2
+country built by -7,11: turned box at -769.9,720.4
+country built by -7,11: turned box at -802.2,662.4
+country built by -7,12: turned box at -719.4,767.5
+country built by -7,7: turned box at -750.2,318.3
+country built by -7,9: turned box at -758.3,561.4
+country built by -8,-5: turned box at -874.2,-640.9
+country built by -8,-9: turned box at -823.6,-878.8
+country built by -8,10: turned box at -798.3,590.6
+country built by -8,10: turned box at -880.1,594.2
+country built by -8,10: turned box at -881.5,593.1
+country built by -8,7: turned box at -856.2,318.8
+country built by -8,7: turned box at -873.9,401.4
+country built by -8,9: turned box at -855.2,479.0
+country built by -9,-10: turned box at -878.9,-1005.0
+country built by -9,-10: turned box at -896.9,-1041.7
+country built by -9,7: turned box at -960.1,344.4
+country built by 0,-12: turned box at -158.6,-1200.2
+country built by 0,-12: turned box at -232.4,-1202.4
+country built by 0,-12: turned box at -233.0,-1200.8
+country built by 0,-9: turned box at -234.7,-877.7
+country built by 0,-9: turned box at -234.7,-879.9
+country built by 0,-9: turned box at -240.1,-933.2
+country built by 0,10: turned box at -194.7,558.8
+country built by 0,11: turned box at -236.7,721.6
+country built by 0,15: turned box at -200.4,958.0
+country built by 0,5: turned box at -158.3,219.3
+country built by 0,5: turned box at -224.8,241.0
+country built by 0,5: turned box at -241.3,226.8
+country built by 0,6: turned box at -218.7,239.4
+country built by 0,7: turned box at -203.1,319.4
+country built by 0,7: turned box at -228.1,401.2
+country built by 0,8: turned box at -217.9,480.3
+country built by 0,9: turned box at -242.0,529.3
+country built by 1,-12: turned box at -111.5,-1201.8
+country built by 1,-13: turned box at -105.3,-1281.0
+country built by 1,-9: turned box at -77.8,-893.3
+country built by 1,10: turned box at -160.4,568.9
+country built by 1,11: turned box at -123.0,722.6
+country built by 1,15: turned box at -162.0,979.5
+country built by 2,-12: turned box at 0.0,-1174.6
+country built by 2,-5: turned box at -55.2,-559.9
+country built by 2,10: turned box at -11.3,640.5
+country built by 2,10: turned box at -80.8,623.0
+country built by 2,10: turned box at 1.2,622.3
+country built by 2,11: turned box at -19.5,720.3
+country built by 2,11: turned box at -74.6,639.8
+country built by 2,11: turned box at -81.5,655.3
+country built by 2,11: turned box at 0.8,668.7
+country built by 2,15: turned box at 1.3,1001.8
+country built by 2,19: turned box at -81.8,1327.4
+country built by 2,7: turned box at -81.5,374.6
+country built by 3,-11: turned box at 30.7,-1120.8
+country built by 3,-11: turned box at 81.1,-1102.4
+country built by 3,-11: turned box at 81.7,-1104.1
+country built by 3,-13: turned box at 10.5,-1198.1
+country built by 3,-13: turned box at 9.5,-1199.5
+country built by 3,-9: turned box at -2.4,-902.0
+country built by 3,10: turned box at 80.3,579.2
+country built by 3,15: turned box at 80.9,976.4
+country built by 3,19: turned box at -0.5,1337.3
+country built by 3,19: turned box at 7.1,1361.4
+country built by 4,-11: turned box at 104.6,-1121.3
+country built by 4,-11: turned box at 160.4,-1088.8
+country built by 4,-11: turned box at 161.2,-1087.2
+country built by 4,-25: turned box at 79.3,-2220.9
+country built by 4,16: turned box at 160.2,1104.0
+country built by 4,16: turned box at 98.6,1039.3
+country built by 4,17: turned box at 88.7,1201.6
+country built by 4,19: turned box at 103.7,1361.0
+country built by 4,19: turned box at 138.2,1360.1
+country built by 4,19: turned box at 96.9,1278.7
+country built by 5,0: turned box at 175.2,-240.2
+front built by 5,-1: box at 243.0,-253.9
+front built by 5,-4: box at 245.2,-524.3
+front built by 5,-4: box at 246.0,-513.2
+front built by 5,-4: box at 246.0,-526.8
+front built by 5,-4: box at 251.0,-515.8
+front built by 5,-4: box at 251.0,-524.2
+front built by 5,-4: box at 254.5,-515.5
+front built by 5,-4: box at 254.5,-515.7
+front built by 5,-4: box at 254.5,-524.3
+front built by 5,-4: box at 254.5,-524.5
+front built by 5,-4: box at 261.0,-515.8
+front built by 5,-4: box at 261.0,-524.2
+front built by 5,-4: box at 264.5,-515.7
+front built by 5,-4: box at 264.5,-524.3
+front built by 5,-4: box at 267.4,-524.0
+front built by 5,-4: box at 271.0,-515.8
+front built by 5,-4: box at 271.0,-524.2
+front built by 5,-4: box at 271.5,-515.5
+front built by 5,-4: box at 271.5,-524.5
+front built by 5,-4: box at 274.5,-515.7
+front built by 5,-4: box at 274.5,-524.3
+front built by 5,-4: box at 280.0,-512.5
+front built by 5,-4: box at 280.0,-527.5
+front built by 5,-4: box at 282.0,-509.9
+front built by 5,-4: box at 282.0,-530.2
+front built by 5,-4: box at 289.5,-509.5
+front built by 5,-4: box at 289.5,-530.5
+front built by 5,-4: box at 292.0,-509.7
+front built by 5,-4: box at 292.0,-530.3
+front built by 5,-4: box at 294.0,-520.0
+front built by 5,-4: box at 304.5,-509.9
+front built by 5,-4: box at 304.5,-530.2
+front built by 5,-4: box at 307.5,-517.0
+front built by 5,-4: box at 307.5,-523.0
+front built by 5,-4: box at 308.5,-509.5
+front built by 5,-4: box at 308.5,-530.5
+front built by 5,-4: box at 311.5,-520.0
+front built by 5,-4: box at 318.0,-520.0
+front built by 5,-5: box at 243.0,-574.0
+front built by 5,0: box at 243.0,-173.9
+front built by 5,2: box at 243.0,-13.9
+front built by 5,5: box at 243.0,226.1
+furniture built by -1,-11: turned box at -282.7,-1034.6
+furniture built by -1,-11: turned box at -325.7,-1065.3
+furniture built by -1,-11: turned box at -335.2,-1046.1
+furniture built by -1,-1: turned box at -228.0,-291.4
+furniture built by -1,-1: turned box at -239.4,-304.0
+furniture built by -1,-1: turned box at -294.5,-226.0
+furniture built by -1,-3: turned box at -278.2,-491.8
+furniture built by -1,-3: turned box at -290.8,-480.4
+furniture built by -1,-4: box at -327.1,-539.4
+furniture built by -1,-4: box at -330.6,-560.3
+furniture built by -1,-4: turned box at -297.8,-563.0
+furniture built by -1,-4: turned box at -299.7,-562.6
+furniture built by -1,-4: turned box at -301.7,-562.3
+furniture built by -1,-4: turned box at -303.7,-561.9
+furniture built by -1,-4: turned box at -305.6,-561.5
+furniture built by -1,-4: turned box at -327.1,-535.0
+furniture built by -1,-4: turned box at -327.2,-533.0
+furniture built by -1,-4: turned box at -327.3,-531.0
+furniture built by -1,-4: turned box at -327.4,-529.0
+furniture built by -1,-4: turned box at -334.0,-560.5
+furniture built by -1,-4: turned box at -335.5,-546.6
+furniture built by -1,-4: turned box at -336.0,-560.7
+furniture built by -1,-4: turned box at -337.5,-546.9
+furniture built by -1,-4: turned box at -338.0,-560.9
+furniture built by -1,-4: turned box at -339.5,-547.1
+furniture built by -1,-4: turned box at -340.0,-561.1
+furniture built by -1,-4: turned box at -341.5,-547.3
+furniture built by -1,-4: turned box at -341.9,-561.3
+furniture built by -1,-4: turned box at -343.4,-547.5
+furniture built by -1,-6: turned box at -257.3,-720.3
+furniture built by -1,-6: turned box at -270.6,-730.9
+furniture built by -1,-7: turned box at -239.7,-763.8
+furniture built by -1,2: box at -255.5,-80.5
+furniture built by -1,2: box at -297.6,1.7
+furniture built by -10,-16: box at -953.3,-1446.5
+furniture built by -10,-1: box at -971.5,-322.1
+furniture built by -10,-1: turned box at -970.0,-320.5
+furniture built by -10,-1: turned box at -975.8,-325.3
+furniture built by -10,-1: turned box at -977.3,-326.6
+furniture built by -10,-1: turned box at -978.9,-327.8
+furniture built by -10,-1: turned box at -980.5,-329.1
+furniture built by -10,-3: turned box at -1002.2,-487.7
+furniture built by -10,-3: turned box at -1012.6,-399.3
+furniture built by -10,-5: turned box at -1053.1,-634.7
+furniture built by -10,-7: box at -1040.1,-735.4
+furniture built by -10,0: box at -956.3,-188.2
+furniture built by -10,0: box at -959.5,-234.6
+furniture built by -10,0: box at -996.9,-244.8
+furniture built by -11,-4: box at -1037.1,-574.2
+furniture built by -11,-6: box at -1034.6,-704.9
+furniture built by -11,-6: box at -1039.0,-651.7
+furniture built by -11,3: turned box at -1103.7,80.3
+furniture built by -11,3: turned box at -1122.8,84.9
+furniture built by -11,6: box at -1078.7,235.8
+furniture built by -12,-4: box at -1143.4,-562.0
+furniture built by -12,-4: turned box at -1127.4,-476.4
+furniture built by -12,-4: turned box at -1132.3,-562.0
+furniture built by -12,-4: turned box at -1134.3,-562.0
+furniture built by -12,-4: turned box at -1136.3,-561.9
+furniture built by -12,-4: turned box at -1138.3,-561.9
+furniture built by -12,-4: turned box at -1145.5,-561.6
+furniture built by -12,-4: turned box at -1147.5,-561.6
+furniture built by -12,-4: turned box at -1149.5,-561.5
+furniture built by -12,-4: turned box at -1151.5,-561.5
+furniture built by -12,-4: turned box at -1178.8,-562.2
+furniture built by -14,-10: turned box at -1343.7,-1040.5
+furniture built by -14,-10: turned box at -1345.4,-1041.6
+furniture built by -14,-4: box at -1312.4,-565.9
+furniture built by -14,5: box at -1327.7,245.2
+furniture built by -14,6: box at -1273.8,278.0
+furniture built by -2,-1: turned box at -392.1,-233.4
+furniture built by -2,-4: box at -390.3,-576.6
+furniture built by -2,-5: turned box at -400.7,-646.4
+furniture built by -2,-8: turned box at -370.9,-799.3
+furniture built by -2,2: box at -316.7,-26.2
+furniture built by -2,8: box at -402.7,470.7
+furniture built by -2,8: turned box at -401.1,454.9
+furniture built by -2,8: turned box at -404.4,469.4
+furniture built by -2,8: turned box at -406.1,468.3
+furniture built by -2,8: turned box at -407.8,467.2
+furniture built by -2,8: turned box at -409.4,466.1
+furniture built by -27,-5: turned box at -2404.1,-627.7
+furniture built by -3,-11: turned box at -393.9,-1083.8
+furniture built by -3,-11: turned box at -395.8,-1084.4
+furniture built by -3,-11: turned box at -397.7,-1085.1
+furniture built by -3,-11: turned box at -399.0,-1071.9
+furniture built by -3,-11: turned box at -399.6,-1085.7
+furniture built by -3,-1: turned box at -480.4,-270.0
+furniture built by -3,-1: turned box at -481.2,-257.0
+furniture built by -3,-1: turned box at -482.4,-270.2
+furniture built by -3,-1: turned box at -483.2,-257.3
+furniture built by -3,-6: turned box at -388.5,-721.7
+furniture built by -3,-6: turned box at -394.6,-706.9
+furniture built by -3,-6: turned box at -421.4,-748.8
+furniture built by -3,-6: turned box at -436.5,-735.2
+furniture built by -3,0: box at -394.8,-202.4
+furniture built by -3,0: turned box at -394.8,-210.5
+furniture built by -3,0: turned box at -394.9,-206.5
+furniture built by -3,0: turned box at -394.9,-208.5
+furniture built by -3,0: turned box at -395.0,-204.5
+furniture built by -3,0: turned box at -395.3,-196.3
+furniture built by -3,0: turned box at -395.4,-194.3
+furniture built by -3,0: turned box at -395.5,-192.3
+furniture built by -3,0: turned box at -491.4,-182.1
+furniture built by -3,10: box at -439.7,648.3
+furniture built by -3,1: turned box at -395.3,-141.4
+furniture built by -3,1: turned box at -411.0,-168.8
+furniture built by -3,1: turned box at -428.9,-160.1
+furniture built by -3,2: turned box at -388.3,-50.6
+furniture built by -3,2: turned box at -393.6,-29.5
+furniture built by -4,-11: turned box at -478.5,-1107.5
+furniture built by -4,-3: turned box at -562.7,-431.1
+furniture built by -4,-5: box at -473.9,-582.6
+furniture built by -4,-5: turned box at -467.6,-574.1
+furniture built by -4,-5: turned box at -497.7,-556.6
+furniture built by -4,0: box at -565.6,-179.7
+furniture built by -4,1: turned box at -466.4,-119.9
+furniture built by -4,1: turned box at -476.1,-137.8
+furniture built by -4,2: turned box at -498.7,-80.2
+furniture built by -4,2: turned box at -516.6,-93.2
+furniture built by -4,3: box at -475.5,5.5
+furniture built by -4,4: box at -538.0,173.8
+furniture built by -4,4: turned box at -521.2,166.6
+furniture built by -4,4: turned box at -546.9,167.6
+furniture built by -4,6: box at -467.8,291.5
+furniture built by -4,6: turned box at -506.8,238.9
+furniture built by -4,9: turned box at -560.6,518.9
+furniture built by -4,9: turned box at -575.5,490.9
+furniture built by -5,-3: box at -633.8,-392.9
+furniture built by -5,-4: box at -639.8,-571.8
+furniture built by -5,-4: box at -645.9,-541.7
+furniture built by -5,-4: box at -654.1,-562.3
+furniture built by -5,-4: turned box at -615.6,-564.8
+furniture built by -5,-4: turned box at -617.6,-564.7
+furniture built by -5,-4: turned box at -619.6,-564.5
+furniture built by -5,-4: turned box at -621.6,-564.3
+furniture built by -5,-4: turned box at -623.6,-564.2
+furniture built by -5,-4: turned box at -642.3,-575.4
+furniture built by -5,-4: turned box at -643.4,-577.1
+furniture built by -5,-4: turned box at -644.5,-578.8
+furniture built by -5,-4: turned box at -644.8,-530.4
+furniture built by -5,-4: turned box at -644.9,-532.4
+furniture built by -5,-4: turned box at -645.1,-534.4
+furniture built by -5,-4: turned box at -645.3,-536.4
+furniture built by -5,-4: turned box at -645.4,-538.4
+furniture built by -5,-4: turned box at -645.6,-580.4
+furniture built by -5,-4: turned box at -653.2,-568.4
+furniture built by -5,-4: turned box at -654.3,-570.1
+furniture built by -5,-4: turned box at -655.4,-571.8
+furniture built by -5,-4: turned box at -656.4,-573.5
+furniture built by -5,-4: turned box at -656.7,-548.1
+furniture built by -5,-4: turned box at -657.5,-562.0
+furniture built by -5,-4: turned box at -658.7,-548.0
+furniture built by -5,-4: turned box at -659.5,-561.9
+furniture built by -5,-4: turned box at -660.7,-547.9
+furniture built by -5,-4: turned box at -661.5,-561.7
+furniture built by -5,-4: turned box at -662.7,-547.7
+furniture built by -5,-4: turned box at -663.5,-561.6
+furniture built by -5,-4: turned box at -664.7,-547.6
+furniture built by -5,-4: turned box at -665.5,-561.5
+furniture built by -5,-5: box at -561.1,-556.3
+furniture built by -5,-5: turned box at -551.1,-557.4
+furniture built by -5,-5: turned box at -551.3,-571.3
+furniture built by -5,-5: turned box at -553.1,-557.2
+furniture built by -5,-5: turned box at -553.3,-571.2
+furniture built by -5,-5: turned box at -555.1,-557.1
+furniture built by -5,-5: turned box at -555.3,-571.0
+furniture built by -5,-5: turned box at -557.3,-570.8
+furniture built by -5,-5: turned box at -564.2,-556.2
+furniture built by -5,-5: turned box at -566.2,-556.1
+furniture built by -5,-5: turned box at -568.2,-555.9
+furniture built by -5,1: box at -634.3,-162.6
+furniture built by -5,5: box at -564.5,156.8
+furniture built by -5,5: box at -616.4,242.8
+furniture built by -5,8: box at -556.1,409.0
+furniture built by -6,-2: turned box at -717.8,-401.5
+furniture built by -6,-2: turned box at -722.7,-354.8
+furniture built by -6,-2: turned box at -726.5,-365.9
+furniture built by -6,-3: turned box at -721.6,-412.6
+furniture built by -6,-4: turned box at -700.4,-561.4
+furniture built by -6,0: turned box at -723.7,-220.3
+furniture built by -6,0: turned box at -724.6,-199.7
+furniture built by -6,1: turned box at -666.9,-170.1
+furniture built by -6,4: turned box at -713.7,69.8
+furniture built by -6,4: turned box at -722.4,87.6
+furniture built by -6,5: turned box at -666.0,251.1
+furniture built by -6,8: turned box at -634.0,458.0
+furniture built by -6,9: box at -635.0,498.9
+furniture built by -7,-15: turned box at -780.2,-1452.3
+furniture built by -7,-16: box at -727.4,-1522.9
+furniture built by -7,-2: turned box at -709.1,-328.2
+furniture built by -7,-2: turned box at -715.7,-312.5
+furniture built by -7,-2: turned box at -731.4,-319.1
+furniture built by -7,0: box at -714.0,-238.6
+furniture built by -7,3: box at -738.1,82.4
+furniture built by -7,4: turned box at -743.3,165.8
+furniture built by -7,5: box at -719.9,190.1
+furniture built by -7,9: turned box at -766.0,468.4
+furniture built by -8,-15: box at -809.6,-1441.0
+furniture built by -8,-15: box at -814.1,-1357.2
+furniture built by -8,-3: turned box at -835.6,-483.2
+furniture built by -8,-3: turned box at -851.3,-489.9
+furniture built by -8,-4: box at -841.0,-577.6
+furniture built by -8,-4: box at -888.1,-546.5
+furniture built by -8,-4: box at -894.2,-566.9
+furniture built by -8,-4: turned box at -862.6,-565.7
+furniture built by -8,-4: turned box at -888.3,-542.1
+furniture built by -8,-4: turned box at -888.4,-540.1
+furniture built by -8,-4: turned box at -888.6,-538.1
+furniture built by -8,-4: turned box at -888.7,-536.1
+furniture built by -8,-4: turned box at -897.4,-552.7
+furniture built by -8,-4: turned box at -897.6,-566.6
+furniture built by -8,-4: turned box at -899.4,-552.7
+furniture built by -8,-4: turned box at -899.6,-566.6
+furniture built by -8,-4: turned box at -901.4,-552.7
+furniture built by -8,-4: turned box at -901.6,-566.6
+furniture built by -8,-4: turned box at -903.4,-552.6
+furniture built by -8,-4: turned box at -903.6,-566.5
+furniture built by -8,-4: turned box at -905.4,-552.6
+furniture built by -8,-4: turned box at -905.6,-566.5
+furniture built by -8,-5: box at -840.0,-652.6
+furniture built by -8,10: box at -836.6,555.5
+furniture built by -8,1: turned box at -839.7,-163.4
+furniture built by -8,2: box at -798.4,-23.7
+furniture built by -8,2: turned box at -883.7,-5.2
+furniture built by -8,4: turned box at -798.2,126.0
+furniture built by -8,5: box at -860.1,155.6
+furniture built by -8,8: box at -799.7,445.5
+furniture built by -8,9: box at -799.5,500.5
+furniture built by -8,9: box at -870.9,568.1
+furniture built by -9,-15: box at -907.9,-1440.4
+furniture built by -9,-2: box at -882.2,-404.6
+furniture built by -9,-2: turned box at -877.8,-393.2
+furniture built by -9,-2: turned box at -900.4,-403.3
+furniture built by -9,-3: box at -879.3,-451.7
+furniture built by -9,-3: turned box at -874.9,-440.1
+furniture built by -9,-4: box at -875.1,-509.5
+furniture built by -9,-4: box at -876.3,-494.1
+furniture built by -9,-4: turned box at -871.7,-487.0
+furniture built by -9,-4: turned box at -877.3,-471.4
+furniture built by -9,-6: turned box at -908.8,-730.1
+furniture built by -9,-6: turned box at -930.7,-726.1
+furniture built by -9,0: box at -873.8,-235.9
+furniture built by -9,1: box at -872.2,-142.8
+furniture built by -9,4: turned box at -938.6,78.8
+furniture built by -9,5: box at -900.9,242.0
+furniture built by 0,-1: turned box at -229.1,-321.2
+furniture built by 0,-2: turned box at -180.7,-401.8
+furniture built by 0,-3: turned box at -155.4,-412.2
+furniture built by 0,-8: turned box at -232.8,-794.2
+furniture built by 0,-8: turned box at -246.0,-804.9
+furniture built by 0,1: turned box at -215.0,-79.1
+furniture built by 0,1: turned box at -234.9,-74.7
+furniture built by 0,2: turned box at -199.1,2.0
+furniture built by 0,3: box at -241.3,30.7
+furniture built by 0,5: box at -247.0,182.4
+furniture built by 0,5: turned box at -157.6,208.8
+furniture built by 0,5: turned box at -159.5,209.1
+furniture built by 1,-3: turned box at -132.2,-482.3
+furniture built by 1,-6: turned box at -114.9,-720.0
+furniture built by 1,-6: turned box at -135.5,-735.2
+furniture built by 1,-6: turned box at -151.9,-734.7
+furniture built by 1,-7: turned box at -161.8,-770.6
+furniture built by 1,17: box at -76.3,1126.9
+furniture built by 1,3: box at -104.5,-3.2
+furniture built by 1,4: turned box at -65.8,82.0
+furniture built by 1,4: turned box at -72.9,102.5
+furniture built by 1,4: turned box at -88.8,75.8
+furniture built by 2,-2: turned box at -23.3,-311.3
+furniture built by 2,-2: turned box at -39.9,-315.1
+furniture built by 2,16: box at -81.8,1072.2
+furniture built by 2,1: box at -86.5,-139.8
+furniture built by 2,1: turned box at -70.8,-78.9
+furniture built by 2,1: turned box at -86.1,-129.7
+furniture built by 2,1: turned box at -86.2,-131.7
+furniture built by 2,1: turned box at -86.2,-133.7
+furniture built by 2,1: turned box at -86.3,-142.9
+furniture built by 2,1: turned box at -86.4,-144.9
+furniture built by 2,1: turned box at -86.4,-146.9
+furniture built by 2,1: turned box at -87.6,-105.2
+furniture built by 2,2: turned box at -87.2,-67.2
+furniture built by 2,2: turned box at -95.1,-47.6
+furniture built by 2,3: turned box at -64.2,-7.7
+furniture built by 2,3: turned box at -87.1,-13.7
+furniture built by 2,3: turned box at -92.3,9.9
+furniture built by 2,8: box at 1.6,401.9
+furniture built by 3,-1: turned box at -0.5,-255.6
+furniture built by 3,-1: turned box at -1.9,-268.7
+furniture built by 3,-1: turned box at -2.5,-255.8
+furniture built by 3,-1: turned box at -3.9,-269.0
+furniture built by 3,-1: turned box at -4.5,-256.1
+furniture built by 3,-1: turned box at -6.5,-256.3
+furniture built by 3,-6: box at 86.4,-691.7
+furniture built by 3,-7: box at 80.2,-786.7
+furniture built by 3,-7: turned box at -0.1,-797.1
+furniture built by 3,-7: turned box at 15.2,-715.0
+furniture built by 3,-7: turned box at 32.2,-714.1
+furniture built by 3,-8: turned box at -6.6,-823.2
+furniture built by 3,-8: turned box at -7.5,-806.2
+furniture built by 3,10: box at 11.1,559.6
+furniture built by 3,10: box at 50.6,553.1
+furniture built by 3,11: box at 40.7,615.4
+furniture built by 3,1: box at 2.5,-79.5
+furniture built by 3,6: box at 25.3,237.1
+furniture built by 3,6: box at 88.4,282.3
+furniture built by 3,7: box at 84.2,330.6
+furniture built by 4,-5: turned box at 78.3,-636.4
+furniture built by 4,1: turned box at 73.2,-117.1
+furniture built by 4,2: box at 78.5,-54.8
+furniture built by 4,6: box at 76.8,249.5
+furniture built by 5,-2: box at 158.1,-328.3
+furniture built by 5,-2: turned box at 158.4,-318.2
+furniture built by 5,-2: turned box at 158.4,-320.2
+furniture built by 5,-2: turned box at 158.4,-322.2
+furniture built by 5,-2: turned box at 158.4,-331.4
+furniture built by 5,-2: turned box at 158.4,-333.4
+furniture built by 5,-2: turned box at 158.4,-335.4
+furniture built by 5,-2: turned box at 171.3,-317.2
+furniture built by 5,-2: turned box at 171.3,-319.2
+furniture built by 5,-4: box at 156.5,-525.8
+furniture built by 5,0: box at 158.3,-232.3
+furniture built by 5,0: turned box at 158.6,-222.2
+furniture built by 5,0: turned box at 158.6,-224.2
+furniture built by 5,0: turned box at 158.6,-226.2
+furniture built by 5,0: turned box at 158.6,-235.4
+furniture built by 5,0: turned box at 158.6,-237.4
+furniture built by 5,0: turned box at 158.6,-239.4
+furniture built by 5,0: turned box at 171.5,-240.4
+furniture built by 5,1: box at 158.1,-136.3
+furniture built by 5,1: turned box at 158.3,-126.2
+furniture built by 5,1: turned box at 158.3,-128.2
+furniture built by 5,1: turned box at 158.3,-130.2
+furniture built by 5,1: turned box at 158.4,-139.4
+furniture built by 5,1: turned box at 158.4,-141.4
+furniture built by 5,1: turned box at 158.4,-143.4
+furniture built by 5,2: box at 157.6,-40.4
+furniture built by 5,2: turned box at 157.8,-30.3
+furniture built by 5,2: turned box at 157.8,-32.3
+furniture built by 5,2: turned box at 157.8,-34.3
+furniture built by 5,2: turned box at 157.9,-43.5
+furniture built by 5,2: turned box at 157.9,-45.5
+furniture built by 5,2: turned box at 157.9,-47.5
+furniture built by 5,3: box at 156.8,55.6
+furniture built by 5,3: turned box at 156.9,63.7
+furniture built by 5,3: turned box at 156.9,65.7
+furniture built by 5,3: turned box at 157.0,61.7
+furniture built by 5,3: turned box at 157.1,48.5
+furniture built by 5,3: turned box at 157.1,50.5
+furniture built by 5,3: turned box at 157.1,52.5
+furniture built by 5,4: box at 156.1,151.5
+furniture built by 5,4: turned box at 156.3,143.4
+furniture built by 5,4: turned box at 156.3,145.4
+furniture built by 5,4: turned box at 156.3,147.4
+furniture built by 5,4: turned box at 156.3,149.4
+furniture built by 5,4: turned box at 156.3,157.6
+furniture built by 5,4: turned box at 156.3,159.6
+furniture built by 5,4: turned box at 156.3,161.6
+furniture built by 5,4: turned box at 169.2,160.6
+furniture built by 5,4: turned box at 169.2,162.6
+site chippy built by 2,-4: turned box at -64.0,-1039.0
+site docks built by 5,-10: box at 152.0,-977.0
+site docks built by 5,-10: box at 154.0,-978.2
+site docks built by 5,-10: box at 155.0,-1037.0
+site docks built by 5,-10: box at 156.0,-977.0
+site docks built by 5,-10: box at 240.9,-977.0
+site docks built by 5,-10: box at 244.0,-978.2
+site docks built by 5,-10: box at 244.9,-977.0
+site docks built by 5,-10: box at 248.9,-977.0
+site docks built by 5,-10: box at 252.9,-977.0
+site docks built by 5,-10: box at 254.0,-978.2
+site docks built by 5,-10: box at 256.9,-977.0
+site docks built by 5,-10: box at 260.4,-977.0
+site postoffice built by -4,-5: turned box at 12.7,-37.6

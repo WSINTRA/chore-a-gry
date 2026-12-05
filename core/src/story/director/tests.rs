@@ -1873,3 +1873,32 @@ fn an_effect_changes_the_storys_state_by_one_set_of_rules() {
     assert_eq!(sim.shown().iter().filter(|f| matches!(f, Fx::Toast(t) if t.starts_with(NEW_WORD))).count(), 1, "a word learnt is told him, once");
     assert_eq!(d.labels.len(), 1, "a word met is shown over the thing");
 }
+
+/// Every staged walk (a cut's `move`) on the town as built (`walks.rs`): from where that cast
+/// member stands as the cut begins, or where their last `move` sent them, to its mark, either the
+/// straight line is clear for a walker or something solid lies across it (`blocked`: the walker
+/// of a cut steps straight at the mark and treads on the spot against it), or there is no way at
+/// all (`unroutable`). Held to `walks.txt` beside this file, a line a walk, which only shrinks;
+/// re-bless with `WALKS_BLESS=1`.
+#[test]
+fn every_staged_walk_has_a_clear_way() {
+    let walks = walks::staged_walks(&[]);
+    for w in &walks {
+        println!("{w}");
+    }
+    let key = |w: &walks::Walk| {
+        let s = w.to_string();
+        s.split(" (").next().unwrap().to_string()
+    };
+    let found: BTreeSet<String> = walks.iter().map(key).collect();
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/story/director/walks.txt");
+    if std::env::var("WALKS_BLESS").is_ok() {
+        let head = "# staged walks that are blocked or have no way (every_staged_walk_has_a_clear_way); only ever shrinks\n";
+        std::fs::write(&path, head.to_string() + &found.iter().map(|l| format!("{l}\n")).collect::<String>()).unwrap();
+        return;
+    }
+    let known: BTreeSet<String> = std::fs::read_to_string(&path).unwrap_or_default().lines().filter(|l| !l.is_empty() && !l.starts_with('#')).map(str::to_string).collect();
+    let new: Vec<&String> = found.difference(&known).collect();
+    let gone: Vec<&String> = known.difference(&found).collect();
+    assert!(new.is_empty() && gone.is_empty(), "staged walks against walks.txt:\nnew:\n  {}\nno longer found (take them off):\n  {}", new.iter().map(|s| s.as_str()).collect::<Vec<_>>().join("\n  "), gone.iter().map(|s| s.as_str()).collect::<Vec<_>>().join("\n  "));
+}

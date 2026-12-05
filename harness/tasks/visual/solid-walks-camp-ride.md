@@ -157,12 +157,24 @@ Each is one commit. Heavy work goes through `harness/remote.sh` on the Studio. S
 - Shows it: the test's own list; scenario `moor-camp`.
 - Fixed when: the test exists and its failure lists the `hide` colliders (wagons, logs, rail, wood pile, crates, drawbar) and any other kinds. Land it with the list recorded as known.
 - Goldens: none. Must not change: any tile.
+- [x] Done: `map/src/town/solid_tests.rs`, `no_solid_thing_is_dropped_at_a_tiles_edge` (a file of
+  its own beside the tile goldens' helpers rather than `graph/tests.rs`), over `town_tiles()`;
+  the list `map/src/town/solid_edge.txt`, 711 lines when it landed: 359 `furniture` (the
+  Front's: tiles 5,*), 251 `country`, 42 `front`, 34 `areas`, 12 `site docks`, 11 `site hide`
+  (the camp: both wagons, the three log seats, a crate, the rail, the wood pile, the caravan's
+  body and drawbar, the cob at local (-21, 15.5)), 1 `site chippy`, 1 `site postoffice`.
 
 **T2. Staged-walk validation (test only).**
 - Files: `core/src/story/director/tests.rs` (new test `every_staged_walk_has_a_clear_way`), a small helper the `story_pipeline` test also calls, `docs/STORY_PIPELINE.md`.
 - Shows it: `story-09-the-exchange`.
 - Fixed when: it reports `09-the-exchange.txt:121` (sophi to pass, pallet in the way) and whatever else it finds, each with file and line. The count is the baseline.
 - Goldens: none.
+- [x] Done: `core/src/story/director/walks.rs` (`staged_walks`, which the story pipeline prints
+  as warnings) and the test, held to `core/src/story/director/walks.txt`. Baseline 4: `01-out:171`
+  ladjo to busdoor unroutable; `09-the-exchange:121` sophi to pass blocked (the pallet);
+  `09-the-horsebox:192` sophi to boxeast blocked (the home cob's tether box on The Green);
+  `11-the-viaduct:154` ladjo to walkaway blocked (a parapet). Cuts' `move`s only (not `put` or
+  `follow`).
 
 **T3. The walker.**
 - Files: new `core/src/story/director/walk.rs`; `cut.rs` (`move_actors` calls it); `core/src/sim/way.rs` (`clear_way` takes `&World`); `docs/story/cuts.md`.
@@ -186,17 +198,46 @@ Each is one commit. Heavy work goes through `harness/remote.sh` on the Studio. S
 - Fixed when: T1 lists zero; T2 still passes for 07, 09-the-horsebox, 12-home and 12-the-papers.
 - Goldens: the tile goldens for the camp's west neighbour, if it is a golden tile (`map/src/town/places/tests.rs`): its reach now holds colliders. Say so in the commit.
 - Must not change: what is drawn; the trap's way in to `campedge`.
+- [x] Done: `hide` has `reach: 40.0` (the camp reaches 27 m from its point), so tiles
+  (-30,-17), (-29,-18) and (-30,-18) build it too and keep their share; T1 lists no `site hide`
+  line (700 left). The cob on a tether west of the edge: its box is now the west tile's, and
+  `Sim::tether_box` (`core/src/sim/verbs.rs`) looks for it in the tile its middle is in, not
+  the tile that built the horse (it was put back there each frame, where nothing asks). Not a
+  golden tile either side: no golden moved. No `graph.rs` change.
 
 **T6. Camp props that never had a footprint, and the scenario.**
 - Files: `map/src/town/camp.rs` (hearth as a low box of about 0.7 m, chair, water carrier, gas bottle; washing marked walk-through); new `harness/scenarios/camp-solid.hw`; a core test that walks Ladjo at every camp collider from four sides.
 - Fixed when: in `camp-solid` and the test he is never inside any camp prop's footprint (`humans_in_walls == 0`, position checks); the `kindle` action at the fire still plays in `story-07`.
 - Goldens: the camp tile's `site hide` line.
 - Note: P69 (placeholder chair and crates, open) will replace some of these; whoever does P69 keeps the footprints.
+- [x] Done: the hearth a low wall round its ring of stones, four boxes 0.5 m high on a square
+  2.36 m across, hollow (a 0.7 m box over the fire hid it, and Abraham behind it, from 07's
+  `firecam` shot: `the_story_cameras_have_their_peoples_heads_in_the_picture`; the kettle
+  iron's upright, a rod, is not solid), the chair, the water carrier and the gas bottle boxes of their own, the
+  stacked milk crates' box as high as the two; the washing and its poles walked through. Tests
+  `sim::camp_tests::everything_at_the_camp_is_solid` (each named thing and both tethered cobs,
+  with the animals about) and `he_walks_at_everything_at_the_camp_from_four_sides_and_never_into_it`
+  (every solid thing within 30 m, four sides, two seconds each); scenario `camp-solid` (each
+  thing from two clear sides, straight at the middle of a side of its box so that he does not
+  slide off round it, its steps made by the ignored test `camp_solid_steps`). Story-07 has
+  no `kindle` (its fire is the prop `campfire`; `act kindle` is 02's, at The Green's camp, which
+  is untouched).
 
 **T7. Footprint audit test with its list.**
 - Files: `map/src/town/graph/tests.rs` or a new `map/src/town/solid_tests.rs`; a walk-through scope in `map/src/town.rs` (recorded in tests only, like `layers::mark`); the list file beside the tile goldens.
 - Fixed when: the test passes against the recorded list, and the camp has zero entries.
 - Goldens: none.
+- [x] Done: `map/src/town/solid_tests.rs`, `whatever_stands_drawn_is_solid`, over
+  `town_tiles()`: each tile's drawn points (solid, gloss, near and textured geometry, not the
+  ground's or the roads' layers) on a 0.25 m grid, a square standing where something drawn rises
+  from within 0.3 m of the ground to over 0.45 m; joined squares 0.25 m and more across both
+  ways must have a box in them or within 0.2 m (a door on a wall passes). The walk-through scope
+  is `layers::through` (washing on its line and its poles, `Gen::washing`). The list
+  `map/src/town/solid_drawn.txt`, 4524 lines when it landed: 4029 `plots` (most 1.9 m high:
+  the council semis' back-garden fences, built `solid: false`, and their garden sheds, which
+  have no box), 127 `country`, 75 `structures`, 68 `front`, 56 `site power`, 48 `site farm`,
+  22 `site enginehouse`, 15 `site busstation`, 12 `site market`, 11 `site pub`, 11 `areas`,
+  8 `furniture` and a few each of the other sites; none at the camp (`site hide`: asserted).
 
 **T8. Burn the list down, one place per commit.**
 - Order: warehouse structure (stanchions, jambs, pallet truck: after the warehouse dressing plan, see section 4), then building site, docks yard, farms, market, the greens.

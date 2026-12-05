@@ -16,6 +16,11 @@ use crate::roads::{self, poly_contains, poly_dist, Net, P};
 /// nearly square on, another family's turned in beside it): where (in the camp's frame) and
 /// which way their shafts point (radians from the frame's +x).
 const WAGONS: [(f32, f32, f32); 2] = [(-23.5, -1.5, 0.33), (-19.0, 9.5, -0.6)];
+/// Half the side of the square the fire's ring of stones stands in (the stones are 1.05 m out
+/// and 0.26 m long), and how high its boxes stand: over a step (`moves::STEP`), under a camera
+/// low over the fire.
+const HEARTH_R: f32 = 1.18;
+const HEARTH_H: f32 = 0.5;
 /// The caravan across the north side, its door to the fire, its drawbar away from the lane.
 const CARAVAN: (f32, f32, f32) = (-10.5, -13.5, PI);
 
@@ -28,14 +33,17 @@ fn frame(x: f32, z: f32, face: P) -> (F, impl Fn(f32) -> (f32, f32)) {
     })
 }
 
-/// The stand-ins for the distant map (`far::place_far`): the wagons and the caravan as boxes.
+/// The stand-ins for the distant map (`far::place_far`): the wagons and the caravan as boxes,
+/// drawn only where the camp's tile is not (`soft`): they do not sit inside the real ones (a box
+/// cannot sit inside a bow top), and drawn always they stood through the real wagons' roofs, a
+/// flat dark green slab along each bow under the chimney.
 pub(super) fn far(out: &mut FarCell, x: f32, z: f32, face: P) {
     let (cf, dir) = frame(x, z, face);
     let mut put = |lx: f32, lz: f32, a: f32, hex: u32, size: V3, up: f32| {
         let (wx, wz) = cf.p(lx, lz);
         let d = dir(a);
         let m = F::free(wx, wz, d.0, d.1).mat(0.0, ground_y(wx, wz) + up, 0.0);
-        super::far::col(&mut out.hard, hex).cuboid_m(&m, size, (1.0, 1.0, 1.0));
+        super::far::col(&mut out.soft, hex).cuboid_m(&m, size, (1.0, 1.0, 1.0));
     };
     for &(lx, lz, a) in &WAGONS {
         put(lx, lz, a, 0x2c3a2a, v3(3.0, 1.4, 1.8), 2.2);
@@ -43,6 +51,38 @@ pub(super) fn far(out: &mut FarCell, x: f32, z: f32, face: P) {
     }
     let (lx, lz, a) = CARAVAN;
     put(lx, lz, a, 0xd8d4c6, v3(4.7, 1.9, 2.1), 1.4);
+}
+
+/// Tests: the camp's things that are solid, by name, and a point inside each on the map (the
+/// cobs on tethers are in the tile's `horses`).
+#[cfg(any(test, feature = "testkit"))]
+pub fn solid_things(x: f32, z: f32, face: P) -> Vec<(&'static str, f32, f32)> {
+    let (cf, dir) = frame(x, z, face);
+    let at = |x: f32, z: f32| cf.p(x, z);
+    let mut v = vec![];
+    let (fx, fz) = at(-9.0, 0.0);
+    v.push(("hearth's ring", fx + HEARTH_R - 0.13, fz));
+    for (dx, dz) in [(2.6f32, 1.4f32), (-2.4, 1.8), (-0.6, -2.7)] {
+        v.push(("log seat", fx + dx, fz + dz));
+    }
+    for &(lx, lz, _) in &WAGONS {
+        let (wx, wz) = at(lx, lz);
+        v.push(("wagon", wx, wz));
+    }
+    let (lx, lz, a) = CARAVAN;
+    let (cx, cz) = at(lx, lz);
+    v.push(("caravan", cx, cz));
+    let d = dir(a);
+    v.push(("caravan's drawbar", cx + 3.25 * d.0, cz + 3.25 * d.1));
+    let (a, b) = (at(-21.5, -6.5), at(-18.0, -7.4));
+    v.push(("harness rail", (a.0 + b.0) * 0.5, (a.1 + b.1) * 0.5));
+    let (wx, wz) = at(-15.0, 5.0);
+    v.push(("wood pile", wx, wz));
+    for (name, lx, lz) in [("milk crates", -12.4, -3.6), ("milk crate", -5.2, 3.8), ("chair", -12.6, 1.6), ("water carrier", -8.5, -11.0), ("gas bottle", -12.9, -11.3)] {
+        let (px, pz) = at(lx, lz);
+        v.push((name, px, pz));
+    }
+    v
 }
 
 /// The atching-place: see the module's comment.
@@ -97,8 +137,18 @@ pub(super) fn camp(g: &mut Gen, n: &Net, k: usize) {
 
 /// The fire spot: a round bed of grey ash with charcoal in the middle in a ring of stones, the
 /// fire laid on it, the kettle iron with the black kettle hung over the flames, logs to sit on.
+/// The ring of stones is a low wall he walks round, four boxes along its four sides (the iron's
+/// upright, a rod, is not): hollow, so that a camera low over it still sees the fire in the
+/// middle (`clear_view` stops at any box, and a box over the fire hid it from 07's `firecam`).
 fn hearth(g: &mut Gen, fx: f32, fz: f32) {
     let gy = ground_y(fx, fz);
+    let (o, i, h) = (HEARTH_R, HEARTH_R - 0.26, gy + HEARTH_H);
+    for s in [-1.0f32, 1.0] {
+        let (a, b) = (fx + s * i, fx + s * o);
+        g.c.colliders.push(Collider { min_x: a.min(b), max_x: a.max(b), min_z: fz - i, max_z: fz + i, h, los: false });
+        let (a, b) = (fz + s * i, fz + s * o);
+        g.c.colliders.push(Collider { min_x: fx - o, max_x: fx + o, min_z: a.min(b), max_z: a.max(b), h, los: false });
+    }
     g.p.col(0x4a4640).prism(&tr(fx, gy, fz), 1.0, 0.96, 0.05, 14, true);
     g.p.col(0x1a1714).prism(&tr(fx, gy + 0.04, fz), 0.62, 0.5, 0.04, 12, true);
     for i in 0..9 {
@@ -320,6 +370,9 @@ fn crate_box(g: &mut Gen, x: f32, z: f32, yaw: f32, hex: u32, stack: u32) {
     g.p.col(hex).cuboid_m(&m, v3(0.36, 0.3, 0.36), (1.0, 1.0, 1.0));
     if stack == 0 {
         g.c.colliders.push(Collider { min_x: x - 0.22, max_x: x + 0.22, min_z: z - 0.22, max_z: z + 0.22, h: y + 0.15, los: false });
+    } else if let Some(c) = g.c.colliders.iter_mut().rev().find(|c| ((c.min_x + c.max_x) * 0.5 - x).abs() < 1e-3 && ((c.min_z + c.max_z) * 0.5 - z).abs() < 1e-3) {
+        // (the one under it stands as high as the two)
+        c.h = y + 0.15;
     }
 }
 
@@ -338,6 +391,7 @@ fn chair(g: &mut Gen, x: f32, z: f32, d: (f32, f32)) {
         for s in [-0.22f32, 0.22] {
             g.p.col(w).cuboid_m(&f.mat(0.0, 0.62, s), v3(0.42, 0.04, 0.05), (1.0, 1.0, 1.0));
         }
+        g.coll(&f, -0.3, -0.25, 0.25, 0.25, 0.9, false);
     });
 }
 
@@ -347,6 +401,7 @@ fn water_roll(g: &mut Gen, x: f32, z: f32) {
     let m = tr(x - 0.24, y + 0.23, z) * UnitQuaternion::from_axis_angle(&Vector3::z_axis(), -std::f32::consts::FRAC_PI_2).to_homogeneous();
     g.p.col(0x2a62a8).prism(&m, 0.23, 0.23, 0.48, 12, true);
     g.p.col(0xd8d4c8).prism(&tr(x, y + 0.46, z), 0.05, 0.05, 0.03, 6, true);
+    g.c.colliders.push(Collider { min_x: x - 0.26, max_x: x + 0.26, min_z: z - 0.24, max_z: z + 0.24, h: y + 0.47, los: false });
 }
 
 /// A red bottled-gas cylinder.
@@ -355,6 +410,7 @@ fn gas_bottle(g: &mut Gen, x: f32, z: f32) {
     g.p.col(0xb01c18).prism(&tr(x, y, z), 0.15, 0.15, 0.58, 10, true);
     g.p.col(0xb01c18).prism(&tr(x, y + 0.58, z), 0.15, 0.06, 0.08, 10, true);
     g.p.col(0x8a8a86).prism(&tr(x, y + 0.66, z), 0.03, 0.03, 0.06, 6, true);
+    g.c.colliders.push(Collider { min_x: x - 0.17, max_x: x + 0.17, min_z: z - 0.17, max_z: z + 0.17, h: y + 0.72, los: false });
 }
 
 /// The top of the fenced grazing nearest a point (within 200 m): the highest ground across it

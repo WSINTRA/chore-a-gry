@@ -65,6 +65,17 @@ pub(super) fn reach(g: &Gen, l: Layer) {
     let _ = (g, l);
 }
 
+/// From here `g` draws what is walked through though it stands up from the ground (washing on
+/// its line and the line's poles), until `through(g, false)`: the footprint audit
+/// (`solid_tests.rs`) leaves it out. Outside the tests it does nothing.
+#[inline(always)]
+pub(super) fn through(g: &Gen, on: bool) {
+    #[cfg(test)]
+    rec::through(g, on);
+    #[cfg(not(test))]
+    let _ = (g, on);
+}
+
 /// The solid things as they are before `keep_own` sorts out which are the tile's.
 #[inline(always)]
 pub(super) fn raw(reach: bool, c: &crate::world::Cell) {
@@ -168,6 +179,9 @@ pub(crate) mod rec {
         pub(crate) marks: Vec<Mark>,
         /// The solid things before `keep_own`: the tile's builder's, the scratch one's.
         pub(crate) raw: [Option<(Vec<Collider>, Vec<Obb>)>; 2],
+        /// Where the tile's own builder began and stopped drawing what is walked through
+        /// (`through`): each stretch's lengths at its start and at its end.
+        pub(crate) through: Vec<(Lens, Option<Lens>)>,
     }
 
     thread_local! {
@@ -197,6 +211,23 @@ pub(crate) mod rec {
                     return;
                 }
                 rec.marks.push(Mark { reach, layer: l, lens: lens(&g.c, &g.p) });
+            }
+        });
+    }
+
+    pub(super) fn through(g: &super::Gen, on: bool) {
+        REC.with(|r| {
+            if let Some(rec) = r.borrow_mut().as_mut() {
+                // (the scratch builder of the neighbours' reach comes after the tile's own solid
+                // things are recorded, and draws nothing that is kept)
+                if rec.raw[0].is_some() {
+                    return;
+                }
+                if on {
+                    rec.through.push((lens(&g.c, &g.p), None));
+                } else if let Some(last) = rec.through.last_mut().filter(|t| t.1.is_none()) {
+                    last.1 = Some(lens(&g.c, &g.p));
+                }
             }
         });
     }

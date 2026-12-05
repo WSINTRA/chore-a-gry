@@ -522,6 +522,11 @@ cut look
         for i in &report.issues {
             println!("{}", i);
         }
+        // the staged walks on the town as built that are blocked or have no way (warnings:
+        // `director::tests::every_staged_walk_has_a_clear_way` holds them to its list)
+        for w in director::walks::staged_walks(&[]) {
+            println!("warning: {w}");
+        }
         let out = root.join("harness/out/story");
         fs::create_dir_all(&out).unwrap();
         fs::write(out.join("check.txt"), report.issues.iter().map(|i| format!("{}\n", i)).collect::<String>()).unwrap();

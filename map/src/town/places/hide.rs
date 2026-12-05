@@ -1,5 +1,8 @@
 //! The atching-place the families keep in the hills (`town/camp.rs`): on its `pitch` area, the
-//! fire, the wagons, the caravan, the cobs on the nearest `paddock`.
+//! fire, the wagons, the caravan, the cobs on the nearest `paddock`. The camp reaches 27 m from
+//! its point, and Raven Gill's is 4 m inside its tile's west edge: the tiles round it build it
+//! too to keep their share of what is solid (`reach`; without it the wagons, the log seats, the
+//! rail, the wood pile and the tethered cob west of the edge were nobody's, and walked through).
 use super::*;
 use crate::roads::layout::Place;
 use crate::roads::{self, dist, lerp, sub, unit, Net};
@@ -7,6 +10,7 @@ use crate::town::far::col;
 
 pub(in crate::town) const KIND: PlaceKind = PlaceKind {
     name: "hide",
+    reach: 40.0,
     build: Some(build),
     far: Some(far),
     ..PlaceKind::PLAIN

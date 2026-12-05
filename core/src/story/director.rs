@@ -1417,3 +1417,6 @@ fn face_heading(run: &Run, sim: &dyn Known, f: &Face, at: (f32, f32), place: f32
 
 #[cfg(test)]
 mod tests;
+// every staged walk looked at on the town as built (tests, and the story pipeline)
+#[cfg(test)]
+pub(crate) mod walks;
