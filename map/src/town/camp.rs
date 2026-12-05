@@ -31,14 +31,17 @@ fn frame(x: f32, z: f32, face: P) -> (F, impl Fn(f32) -> (f32, f32)) {
     })
 }
 
-/// The stand-ins for the distant map (`far::place_far`): the wagons and the caravan as boxes.
+/// The stand-ins for the distant map (`far::place_far`): the wagons and the caravan as boxes,
+/// drawn only where the camp's tile is not (`soft`): they do not sit inside the real ones (a box
+/// cannot sit inside a bow top), and drawn always they stood through the real wagons' roofs, a
+/// flat dark green slab along each bow under the chimney.
 pub(super) fn far(out: &mut FarCell, x: f32, z: f32, face: P) {
     let (cf, dir) = frame(x, z, face);
     let mut put = |lx: f32, lz: f32, a: f32, hex: u32, size: V3, up: f32| {
         let (wx, wz) = cf.p(lx, lz);
         let d = dir(a);
         let m = F::free(wx, wz, d.0, d.1).mat(0.0, ground_y(wx, wz) + up, 0.0);
-        super::far::col(&mut out.hard, hex).cuboid_m(&m, size, (1.0, 1.0, 1.0));
+        super::far::col(&mut out.soft, hex).cuboid_m(&m, size, (1.0, 1.0, 1.0));
     };
     for &(lx, lz, a) in &WAGONS {
         put(lx, lz, a, 0x2c3a2a, v3(3.0, 1.4, 1.8), 2.2);
