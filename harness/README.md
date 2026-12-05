@@ -13,6 +13,7 @@ It exists so that changes can be judged by looking at the game, not by reading t
     node hw.mjs do "tp -40 -30 0; orbit 0 2 1.6 1.5; shot face" --name face
     node hw.mjs serve 4173           # play by hand at http://127.0.0.1:4173
     node title.mjs --name after      # the title screen through tools/serve (compressed), loading and ready, at 1280x720, 1920x1080, 390x844 -> out/title/<name>/
+    node firstvisit.mjs              # a first visit without ?auto in real time: title, click, a minute idle, Space, W, the save, a reload -> out/firstvisit/<name>/
 
 `run`/`do` start their own web server on a free port, so nothing else needs to be running. Exit code
 is 1 if an `expect`/`until` fails, a step fails, or the page logs an error.
@@ -334,7 +335,7 @@ step. A new subsystem adds a file there and a line here, rather than editing the
 | [eggs.md](docs/eggs.md) | `eggs` (the mushroom and the clock trees, the bag of dust and the Genie, the man by the yard) | the `eggs_*` fields |
 | [pad.md](docs/pad.md) | none: the runners' step `pad` drives a stand-in controller (the layout, dead zones, prompts, rumble, checking a real pad) | the page's `pad_*`, `menu_open`, `more_open` |
 | [mobile.md](docs/mobile.md) | none: phones and tablets (landscape only, the render scale, a phone's preset, safe areas) and full screen; `#@ device <name>` emulates one in a scenario, `node phones.mjs` shoots them all | the page's `mobile_*`, `rotate_*`, `fs_*`, `render_*` |
-| [firsts.md](docs/firsts.md) | `firsts reset` (the first-time hints of the controls: none told yet) | `firsts`, `first_hint`, `firsts_new`, `hints`; the page's `toast_text`, `toast_last`, `big_text` |
+| [firsts.md](docs/firsts.md) | `firsts reset` (the first-time hints of the controls: none told yet) | `firsts`, `first_hint`, `firsts_new`, `hints`, `on_home`, `on_home_hold`, `on_homes`; the page's `toast_text`, `toast_last`, `big_text`, `map_route` |
 | [patrol.md](docs/patrol.md) | none: `node patrol.mjs` sweeps the map for visual bugs (every place, junction, bridge, district edge; shots, sheets, manifest, findings report, repro scenarios) | none |
 | [playthrough.md](docs/playthrough.md) | none: `node playthrough.mjs` plays every story scene through at real speed (walked, driven, ridden; one by one or `--continuous`), films it as MP4, logs the game, checks the log for bugs and writes a report with videos, timelines and findings | none |
 
