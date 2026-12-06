@@ -1,0 +1,65 @@
+# The cob's model (assets/horse.py) from fixed cameras, to compare one build of it with another: the
+# piebald grazing side on at 4 m and its head close to; a bay and a skewbald side on; a piebald in
+# the shafts stood (side on, head close to, front three-quarters), at a walk and at a trot
+time 11
+hud off
+# every coat in a row at the Fair Field, facing north: the piebald at z 412.8, the bay 416, the skewbald 419.2
+tp -244 432 0
+wait 2
+cobs
+wait 3
+expect horses >= 13
+photo -246 1.2 412.6 -250 0.85 412.6
+wait 0.5
+shot side-piebald
+photo -248.5 0.75 414.6 -250 0.35 413.8
+wait 0.3
+shot head-grazing
+photo -246 1.2 416.0 -250 0.85 416.0
+wait 0.3
+shot side-bay
+photo -246 1.2 419.2 -250 0.85 419.2
+wait 0.3
+shot side-skewbald
+photo off
+# a piebald in the shafts, stood with its head up, facing west
+tp -120 9.5 3.1416
+spawn trap 0
+tp -118 9.5 3.1416
+hud off
+wait 1.5
+photo -121.3 1.2 9.0 -121.3 1.0 4.5
+wait 0.5
+shot trap-side
+photo -124.0 1.85 6.3 -122.5 1.55 4.9
+wait 0.3
+shot trap-head
+photo -124.6 1.6 7.4 -121.4 1.0 4.8
+wait 0.3
+shot trap-front34
+photo off
+# a walk and a trot in the shafts on Viaduct Road, nobody about
+tp -1310 -548 1.57
+wait 3
+spawn trap 0
+mount
+until on_trap == true 4
+deserted
+cartp -1322.6 -596.9 -3.142
+hud off
+# walk: reins held in
+key w down
+key space down
+wait 3
+orbit 80 5.5 1.3 1.0
+wait 0.5
+expect gait == 1
+shot walk-side
+key space up
+wait 3.5
+orbit 80 5.5 1.3 1.0
+expect gait == 2
+shot trot-side
+orbit 40 6 1.6 1.1
+shot trot-front34
+key w up

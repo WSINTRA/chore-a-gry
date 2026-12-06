@@ -23,7 +23,7 @@ coat = k.mat_patches("coat", (0.035, 0.03, 0.028), (0.86, 0.83, 0.76), scale=1.3
 white = k.mat("white", (0.86, 0.83, 0.76), rough=0.55, wear=0.12, surf="fur", flow_z=FLOW)
 black = k.mat("black", (0.03, 0.026, 0.024), rough=0.5, surf="fur", flow_z=FLOW)
 hoof = k.mat("hoof", (0.16, 0.14, 0.12), rough=0.4, wear=0.2, surf="horn")
-muzzle = k.mat("muzzle", (0.42, 0.30, 0.28), rough=0.6, wear=0.15, surf="skin")
+muzzle = k.mat("muzzle", (0.30, 0.23, 0.22), rough=0.6, wear=0.15, surf="skin")
 eye = k.mat("eye", (0.02, 0.015, 0.012), rough=0.06, surf="gloss")
 mane_m = k.mat_patches("mane", (0.04, 0.035, 0.03), (0.84, 0.80, 0.72), scale=2.2, threshold=0.52, seed=1.2, rough=0.85, surf="hair", strand=110.0, bump=1.6)
 rope = k.mat("rope", (0.55, 0.45, 0.28), rough=0.9, surf="fibre")
@@ -33,118 +33,538 @@ ear_a = k.mat("ear_a", (0.03, 0.026, 0.024), rough=0.6, wear=0.05, surf="fur")
 ear_b = k.mat("ear_b", (0.86, 0.83, 0.76), rough=0.6, wear=0.05, surf="fur")
 dock_m = k.mat("dock", (0.03, 0.026, 0.024), rough=0.85, wear=0.05, surf="hair", strand=110.0, bump=1.4)
 
-# ---- body: a deep barrel, heavy quarters and shoulders, with the tops of the legs blended in
-k.set_part("body")
-def loft(name, sections, mat, n=14, subdiv=2):
-    """Smooth body from cross-sections (x, centre z, half width, half height, top narrowing).
-    Rounder and cleaner than the skin modifier for a barrel."""
-    verts, faces = [], []
-    for (x, zc, w, h, narrow) in sections:
-        for i in range(n):
-            a = i / n * 2 * PI
-            c, s_ = math.cos(a), math.sin(a)
-            y = math.copysign(abs(c) ** 0.85, c) * w
-            z = math.copysign(abs(s_) ** 0.9, s_) * h
-            if z > 0:
-                y *= 1.0 - (1.0 - narrow) * (z / h) ** 1.5     # narrower over the spine
-            verts.append((x, y, zc + z))
-    m = len(sections)
-    for j in range(m - 1):
-        for i in range(n):
-            a, b = j * n + i, j * n + (i + 1) % n
-            faces.append((a, b, b + n, a + n))
-    faces.append(tuple(range(n))[::-1])
-    faces.append(tuple(range((m - 1) * n, m * n)))
-    ob = k.mesh(name, verts, faces, mat, smooth=True)
-    md = ob.modifiers.new("sub", "SUBSURF")
-    md.levels = subdiv
-    md.render_levels = subdiv
+# ---- the shape: muscle masses and bones as distance fields (assets/sdf.py), one smooth whole
+# cut into the parts the game turns, each part closing under its neighbours
+import bpy
+import sdf
+importlib.reload(sdf)
+import numpy as np
+from sdf import Ellipsoid as E, Cone as C, chain, frame
+
+B = sdf.Body()
+QUICK = bool(ARGS.get("quick", 0)) if "ARGS" in globals() else False
+
+# -- body: ribs, a broad flat back, short loins, a round double-muscled croup, deep shoulders
+body = B.part("body")
+body.add(E((0.03, 0, 1.10), (0.58, 0.315, 0.365)), 0.0)                 # the ribs
+body.add(E((0.48, 0, 1.09), (0.35, 0.255, 0.35)), 0.12)                 # the forehand, deep in the girth
+body.add(E((-0.05, 0, 0.94), (0.46, 0.30, 0.215)), 0.10)                # the belly, let down a little
+body.add(chain([(0.50, 0, 1.335, 0.12), (0.30, 0, 1.29, 0.15), (0.0, 0, 1.27, 0.165), (-0.28, 0, 1.295, 0.17), (-0.52, 0, 1.30, 0.175)], sq=1.35), 0.14)   # the topline
+for sy in (-1, 1):
+    body.add(E((-0.57, sy * 0.12, 1.18), (0.30, 0.19, 0.32)), 0.12)                        # the quarters
+    body.add(E((-0.60, sy * 0.165, 0.98), (0.22, 0.13, 0.22)), 0.10)                       # the thigh
+    body.add(E((-0.38, sy * 0.215, 1.34), (0.08, 0.06, 0.06)), 0.07)                       # point of the hip
+    body.add(E((-0.81, sy * 0.085, 1.12), (0.06, 0.07, 0.08)), 0.08)                       # point of the buttock
+    body.add(E((0.615, sy * 0.15, 1.24), (0.29, 0.085, 0.14), frame((0.36, 0, -0.38))), 0.08)   # the shoulder
+    body.add(E((0.765, sy * 0.145, 1.04), (0.075, 0.075, 0.08)), 0.07)                     # point of the shoulder
+    body.add(E((0.52, sy * 0.165, 0.97), (0.16, 0.10, 0.14)), 0.08)                        # triceps, behind the shoulder
+    body.add(E((0.73, sy * 0.075, 0.90), (0.12, 0.095, 0.14)), 0.07)                       # the breast
+    body.add(E((0.64, sy * 0.13, 0.87), (0.08, 0.07, 0.10)), 0.06)                         # the pectoral, onto the forearm
+    body.add(E((-0.75, sy * 0.15, 0.92), (0.09, 0.10, 0.15)), 0.08)                        # the back of the thigh
+# (the groove down the middle of the breast and over the croup)
+body.cut(E((0.84, 0, 0.92), (0.06, 0.012, 0.12)), 0.04)
+body.cut(E((-0.66, 0, 1.48), (0.20, 0.010, 0.04)), 0.05)
+
+# -- neck: a crested, thick neck from a root that turns about the joint like a ball
+NECK = (0.70, 0, 1.30)
+neck = B.part("neck", "body", k=0.09)
+neck.add(E((0.70, 0, 1.31), (0.25, 0.19, 0.25)), 0.0)                   # the root, round the joint
+neck.add(chain([(0.78, 0, 1.38, 0.215), (0.93, 0, 1.57, 0.175), (1.06, 0, 1.72, 0.14), (1.16, 0, 1.80, 0.12)], sq=0.74), 0.08)
+neck.add(chain([(0.56, 0, 1.49, 0.075), (0.75, 0, 1.635, 0.09), (0.94, 0, 1.775, 0.08), (1.10, 0, 1.865, 0.06)], sq=0.95), 0.10)   # the crest
+neck.add(chain([(0.84, 0, 1.12, 0.10), (1.00, 0, 1.40, 0.085), (1.11, 0, 1.60, 0.07)], sq=0.85), 0.09)   # the underside, to the throat
+
+# -- head: a broad flat forehead, deep round jowls, a face tapering to a soft square muzzle
+POLL = (1.18, 0, 1.84)
+EYE = (1.30, 0.104, 1.772)
+head = B.part("head", "neck", k=0.045)
+head.add(E((1.215, 0, 1.835), (0.10, 0.104, 0.092)), 0.0)                # the cranium
+head.add(C((1.27, 0, 1.80), (1.575, 0, 1.60), 0.085, 0.068, sq=1.05), 0.05)  # the face
+head.add(E((1.612, 0, 1.565), (0.068, 0.066, 0.075)), 0.05)               # the muzzle
+head.add(E((1.595, 0, 1.497), (0.052, 0.048, 0.034)), 0.03)               # the lower lip
+for sy in (-1, 1):
+    head.add(E((1.20, sy * 0.058, 1.705), (0.105, 0.062, 0.10)), 0.05)    # the jowl
+    head.add(C((1.23, sy * 0.036, 1.635), (1.54, sy * 0.03, 1.50), 0.04, 0.03), 0.07)     # the jaw
+    head.add(E((1.40, sy * 0.042, 1.625), (0.15, 0.045, 0.06), frame((0.84, 0, -0.54))), 0.06)   # the cheek, face to jaw
+    head.add(E((1.285, sy * 0.086, 1.80), (0.045, 0.03, 0.026)), 0.025)   # the brow over the eye
+    head.add(C((1.31, sy * 0.088, 1.735), (1.44, sy * 0.077, 1.645), 0.016, 0.012), 0.03)   # the cheek ridge
+    head.add(E((1.64, sy * 0.05, 1.605), (0.032, 0.022, 0.034), frame((0.8, 0, -0.6))), 0.03)  # the nostril's wing
+    head.cut(E((EYE[0], sy * (EYE[1] + 0.006), EYE[2]), (0.028, 0.02, 0.022)), 0.012)          # the eye's socket
+    _na = np.array((0.35, 0.0, 1.0)) / np.linalg.norm((0.35, 0.0, 1.0))
+    _nn = np.array((0.7, sy * 0.7, 0.0))
+    _nn = _nn - _na * (_nn @ _na)
+    _nn /= np.linalg.norm(_nn)
+    head.cut(E((1.668, sy * 0.054, 1.585), (0.027, 0.014, 0.012), np.stack([_na, _nn, np.cross(_na, _nn)])), 0.008)  # the nostril
+head.cut(C((1.54, 0, 1.522), (1.69, 0, 1.528), 0.004, 0.004, sq=12.0), 0.008)   # the line of the lips
+head.cut(E((1.215, 0, 1.585), (0.07, 0.03, 0.04)), 0.04)                   # between the jaws
+
+# -- legs: an upper piece and a lower piece each, turned at the elbow/stifle and the knee/hock
+FORE, HIND = 0.18, 0.20
+
+
+def fore(tag, y):
+    sy = 1 if y > 0 else -1
+    u = B.part(tag + "_u", "body", k=0.09)
+    u.add(C((0.54, y * 0.92, 1.04), (0.55, y, 0.86), 0.095, 0.088, sq=0.82), 0.0)     # into the body
+    u.add(C((0.55, y, 0.86), (0.567, y, 0.55), 0.082, 0.045, sq=0.8), 0.05)           # the forearm
+    u.add(E((0.59, y + sy * 0.006, 0.76), (0.05, 0.05, 0.13)), 0.05)                 # its muscle, in front
+    u.add(E((0.47, y, 0.85), (0.055, 0.045, 0.065)), 0.05)                           # the elbow
+    l = B.part(tag + "_l", tag + "_u", k=0.02)
+    l.add(E((0.567, y, 0.495), (0.05, 0.052, 0.07)), 0.0)                             # the knee
+    l.add(E((0.522, y, 0.50), (0.028, 0.03, 0.04)), 0.03)
+    l.add(C((0.576, y, 0.44), (0.579, y, 0.21), 0.036, 0.034, sq=0.95), 0.03)          # the cannon
+    l.add(C((0.536, y, 0.44), (0.538, y, 0.205), 0.022, 0.026, sq=0.8), 0.03)         # its tendons
+    l.add(E((0.565, y, 0.152), (0.058, 0.046, 0.052)), 0.03)                          # the fetlock
+    l.add(E((0.515, y, 0.125), (0.025, 0.024, 0.026)), 0.03)                          # the ergot
+    l.add(C((0.57, y, 0.14), (0.60, y, 0.075), 0.038, 0.045, sq=0.9), 0.03)            # the pastern
+    l.add(C((0.601, y, 0.03), (0.588, y, 0.08), 0.079, 0.05, sq=0.93), 0.02)           # the hoof
+    l.clip(sdf.Plane((0, 0, 0.0), (0, 0, -1)), 0.004)
+
+
+def hind(tag, y):
+    sy = 1 if y > 0 else -1
+    u = B.part(tag + "_u", "body", k=0.09)
+    u.add(C((-0.60, y * 0.88, 1.05), (-0.645, y, 0.85), 0.12, 0.10, sq=0.78), 0.0)     # into the body
+    u.add(C((-0.66, y, 0.84), (-0.765, y, 0.60), 0.095, 0.05, sq=0.72), 0.05)          # the gaskin
+    u.add(E((-0.725, y, 0.77), (0.07, 0.06, 0.12), frame((-0.25, 0, -1.0))), 0.05)   # the second thigh
+    u.add(E((-0.565, y * 1.03, 0.85), (0.055, 0.06, 0.06)), 0.05)                      # the stifle
+    u.add(C((-0.78, y, 0.73), (-0.835, y, 0.61), 0.022, 0.024), 0.04)                 # the hamstring
+    l = B.part(tag + "_l", tag + "_u", k=0.02)
+    l.add(E((-0.765, y, 0.525), (0.06, 0.054, 0.072)), 0.0)                           # the hock
+    l.add(C((-0.845, y, 0.60), (-0.80, y, 0.50), 0.032, 0.03), 0.03)                  # the point of the hock
+    l.add(C((-0.756, y, 0.46), (-0.722, y, 0.21), 0.038, 0.035, sq=0.95), 0.03)        # the cannon
+    l.add(C((-0.80, y, 0.45), (-0.765, y, 0.205), 0.024, 0.026, sq=0.8), 0.03)        # its tendons
+    l.add(E((-0.715, y, 0.152), (0.058, 0.046, 0.052)), 0.03)                          # the fetlock
+    l.add(E((-0.763, y, 0.125), (0.025, 0.024, 0.026)), 0.03)                          # the ergot
+    l.add(C((-0.715, y, 0.14), (-0.683, y, 0.075), 0.038, 0.044, sq=0.9), 0.03)         # the pastern
+    l.add(C((-0.671, y, 0.03), (-0.685, y, 0.08), 0.076, 0.047, sq=0.9), 0.02)          # the hoof
+    l.clip(sdf.Plane((0, 0, 0.0), (0, 0, -1)), 0.004)
+
+
+fore("fl", FORE)
+fore("fr", -FORE)
+hind("hl", HIND)
+hind("hr", -HIND)
+
+# -- tail: the dock, set on below the croup
+DOCK = (-0.86, 0, 1.28)
+tail = B.part("tail", "body", k=0.05)
+tail.add(chain([(-0.79, 0, 1.36, 0.06), (-0.86, 0, 1.29, 0.062), (-0.92, 0, 1.17, 0.05), (-0.95, 0, 1.06, 0.038)]), 0.02)
+
+# ---- the parts' surfaces, as meshes (each a grid step, and how many triangles it keeps)
+STEP = {"body": 0.012, "neck": 0.010, "head": 0.006, "tail": 0.008}
+TRIS = {"body": 7000, "neck": 4000, "head": 5200, "tail": 500}
+for t in ("fl", "fr"):
+    STEP[t + "_u"], TRIS[t + "_u"], STEP[t + "_l"], TRIS[t + "_l"] = 0.008, 1300, 0.005, 2000
+for t in ("hl", "hr"):
+    STEP[t + "_u"], TRIS[t + "_u"], STEP[t + "_l"], TRIS[t + "_l"] = 0.008, 1500, 0.005, 2000
+if QUICK:
+    STEP = {p: s * 1.5 for p, s in STEP.items()}
+
+import bmesh as _bm
+
+
+def solid(name, mats, regions=()):
+    """The part's surface as an object of the part, decimated, in `mats[0]` but where one of
+    `regions` [(index into mats, g(positions) < 0 inside)] says (the last that does), cut along
+    each region's edge."""
+    V, Q = B.mesh(name, STEP[name])
+    me = bpy.data.meshes.new("tmp_" + name)
+    me.from_pydata(V.tolist(), [], Q.tolist())
+    me.validate()
+    ob = bpy.data.objects.new("tmp_" + name, me)
+    scene.collection.objects.link(ob)
+    want = TRIS[name] / max(1, 2 * len(Q))
+    if want < 1.0:
+        md = ob.modifiers.new("dec", "DECIMATE")
+        md.ratio = want
+    dg = bpy.context.evaluated_depsgraph_get()
+    em = bpy.data.meshes.new_from_object(ob.evaluated_get(dg), depsgraph=dg)
+    bpy.data.objects.remove(ob)
+    bpy.data.meshes.remove(me)
+    bm = _bm.new()
+    bm.from_mesh(em)
+    bpy.data.meshes.remove(em)
+    _bm.ops.triangulate(bm, faces=list(bm.faces))
+    # (every vertex the decimation kept put back on the surface: the joins' two sides meet again)
+    co = np.array([tuple(v.co) for v in bm.verts])
+    co = sdf.project(lambda P: B.field(name, P), co, STEP[name], iters=3)
+    for v, c in zip(bm.verts, co):
+        v.co = c
+    # (the faces that close the part under its neighbours are shaded on their own: their turn
+    # down from the surface must not bend the normals at the edge of what shows)
+    bm.faces.ensure_lookup_table()
+    under = B.hidden(name, np.array([tuple(f.calc_center_median()) for f in bm.faces])) > 0.5
+    for f, u in zip(bm.faces, under):
+        f.tag = bool(u)
+    edge = [e for e in bm.edges if len(e.link_faces) == 2 and e.link_faces[0].tag != e.link_faces[1].tag]
+    _bm.ops.split_edges(bm, edges=edge)
+    for _, g in regions:
+        sdf.split_iso(bm, g)
+    _bm.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    bm.faces.ensure_lookup_table()
+    if regions:
+        cen = np.array([tuple(f.calc_center_median()) for f in bm.faces])
+        idx = np.zeros(len(cen), int)
+        for i, g in regions:
+            idx[g(cen) < 0] = i
+        for f, i in zip(bm.faces, idx):
+            f.material_index = int(i)
+    k.set_part(name, PIVOT[name])
+    ob = k._add(name, bm, mats[0])
+    for m in mats[1:]:
+        ob.data.materials.append(m)
     return ob
 
 
-loft("barrel", [
-    (-0.88, 1.20, 0.07, 0.10, 0.9), (-0.82, 1.21, 0.19, 0.24, 0.85), (-0.68, 1.20, 0.30, 0.35, 0.8), (-0.48, 1.18, 0.32, 0.38, 0.82),
-    (-0.22, 1.14, 0.32, 0.39, 0.86), (0.08, 1.11, 0.34, 0.41, 0.88), (0.36, 1.13, 0.33, 0.41, 0.8), (0.54, 1.17, 0.31, 0.40, 0.66),
-    (0.68, 1.21, 0.26, 0.35, 0.7), (0.79, 1.22, 0.18, 0.27, 0.8), (0.86, 1.22, 0.08, 0.13, 0.9),
-], coat)
-# gaskins and forearms bedded into the barrel so the legs grow out of it
-for sy in (-1, 1):
-    # broad, shallow masses that only just break the surface of the barrel: the quarters run from
-    # the croup down to the stifle, the shoulders from the withers down to the elbow
-    k.skin("quarter", [(-0.44, sy * 0.13, 1.30, 0.20, 0.21), (-0.58, sy * 0.165, 1.10, 0.215, 0.23), (-0.65, sy * 0.195, 0.90, 0.175, 0.20)], [(0, 1), (1, 2)], coat, subdiv=2)
-    k.skin("shoulder", [(0.50, sy * 0.12, 1.30, 0.16, 0.19), (0.58, sy * 0.155, 1.10, 0.17, 0.20), (0.56, sy * 0.175, 0.91, 0.155, 0.175)], [(0, 1), (1, 2)], coat, subdiv=2)
+PIVOT = {"body": (0, 0, 0), "neck": NECK, "head": POLL, "tail": DOCK,
+         "fl_u": (0.56, FORE, 0.90), "fr_u": (0.56, -FORE, 0.90), "fl_l": (0.56, FORE, 0.5), "fr_l": (0.56, -FORE, 0.5),
+         "hl_u": (-0.64, HIND, 0.88), "hr_u": (-0.64, -HIND, 0.88), "hl_l": (-0.76, HIND, 0.55), "hr_l": (-0.76, -HIND, 0.55)}
 
-# ---- neck: short and thick, with a heavy mane falling to the near side
-NECK = (0.70, 0, 1.30)
+# the line of the crest, poll to withers, on the top of the neck
+CREST = sdf.onto(B.whole, [(x, 0.0, 2.3) for x in np.linspace(1.12, 0.50, 26)], 0.0)
+
+
+def _polyline_dist(P, L):
+    best = np.full(len(P), 9.0)
+    for a, b in zip(L[:-1], L[1:]):
+        d = b - a
+        t = np.clip(((P - a) @ d) / (d @ d), 0.0, 1.0)
+        best = np.minimum(best, np.linalg.norm(P - (a + t[:, None] * d), axis=1))
+    return best
+
+
+solid("body", (coat,))
+solid("neck", (coat, mane_m), [(1, lambda P: _polyline_dist(P, CREST) - 0.045)])
+
+# down the front of the face, poll to nose (x, z): where the markings lie (`marks_mask`)
+_ax0, _ax1 = np.array((1.21, 0, 1.83)), np.array((1.62, 0, 1.57))
+_ad = (_ax1 - _ax0) / np.linalg.norm(_ax1 - _ax0)
+_up = np.array((-_ad[2], 0, _ad[0]))
+FACE_PTS = sdf.onto(B.whole, [_ax0 + np.array((-0.02, 0, 0.3))] + [_ax0 + _ad * t + _up * 0.3 for t in (0.09, 0.22, 0.37, 0.50)], 0.0)
+FACE = FACE_PTS[:, [0, 2]]
+
+
+def _along_face(x, y, z):
+    """Distance from the line down the front of the face, and how far down it (metres)."""
+    best_d = np.full(x.shape, 9.0)
+    best_s = np.zeros(x.shape)
+    s0 = 0.0
+    for a, b in zip(FACE[:-1], FACE[1:]):
+        d = b - a
+        ln = float(np.hypot(*d))
+        t = np.clip(((x - a[0]) * d[0] + (z - a[1]) * d[1]) / (ln * ln), 0.0, 1.0)
+        dist = np.sqrt((x - a[0] - t * d[0]) ** 2 + (z - a[1] - t * d[1]) ** 2 + y * y)
+        closer = dist < best_d
+        best_d = np.where(closer, dist, best_d)
+        best_s = np.where(closer, s0 + t * ln, best_s)
+        s0 += ln
+    return best_d, best_s
+
+
+def _blaze(P):
+    d, s = _along_face(P[:, 0], P[:, 1], P[:, 2])
+    return np.maximum.reduce([d - (0.032 + 0.03 * np.clip((s - 0.1) / 0.5, 0.0, 1.0)), 0.10 - s, s - 0.62])
+
+
+def _muzzle(P):
+    x, y, z = P[:, 0], P[:, 1], P[:, 2]
+    e = np.sqrt(((x - 1.66) / 0.07) ** 2 + (y / 0.085) ** 2 + ((z - 1.54) / 0.085) ** 2) - 1.0
+    return np.maximum(e * 0.07, 1.615 - x + 0.3 * (z - 1.55))
+
+
+def _nostril(P):
+    x, y, z = P[:, 0], P[:, 1], P[:, 2]
+    return np.sqrt(((x - 1.668) / 0.016) ** 2 + ((np.abs(y) - 0.054) / 0.016) ** 2 + ((z - 1.585) / 0.026) ** 2) - 1.0
+
+
+def _sock(P):
+    x, y, z = P[:, 0], P[:, 1], P[:, 2]
+    f = x > 0
+    cx = np.where(f, 0.56, -0.76)
+    cy = np.where(y > 0, 1.0, -1.0) * np.where(f, FORE, HIND)
+    a = np.arctan2(y - cy, x - cx)
+    line = np.where(f, 0.47, 0.57) + 0.028 * np.sin(3 * a + 1.3 + 2.1 * f) + 0.012 * np.sin(7 * a + 0.4)
+    return z - line
+
+
+def _hoof(P):
+    x, z = P[:, 0], P[:, 2]
+    xh = np.where(x > 0, 0.595, -0.676)
+    return z - np.clip(0.064 + 0.32 * (x - xh), 0.035, 0.095)
+
+
+solid("head", (coat, white, muzzle, black), [(1, _blaze), (2, _muzzle), (3, _nostril)])
+for t in ("fl", "fr", "hl", "hr"):
+    solid(t + "_u", (coat, sock), [(1, _sock)])
+    solid(t + "_l", (sock, hoof, coat), [(2, lambda P: -_sock(P)), (1, _hoof)])
+solid("tail", (dock_m,))
+
+# ---- eyes, set in their sockets
+k.set_part("head", POLL)
+for sy in (-1, 1):
+    k.lathe("eye", [(0.0, -0.016), (0.019, -0.011), (0.025, 0.0), (0.019, 0.011), (0.0, 0.016)], (EYE[0], sy * (EYE[1] + 0.004), EYE[2]), eye, rot=(PI / 2, 0, 0.35 * sy), segs=12)
+
+
+# ---- ears: cupped, open to the front and a little out, the tips turned in
+def ear(part, sy, mat):
+    base = np.array((1.175, sy * 0.068, 1.905))
+    ax = np.array((0.10, sy * 0.30, 1.0))
+    ax /= np.linalg.norm(ax)
+    fwd = np.array((1.0, sy * 0.45, 0.0))
+    fwd -= ax * (fwd @ ax)
+    fwd /= np.linalg.norm(fwd)
+    side = np.cross(ax, fwd)
+    L, n, A = 0.125, 11, math.radians(118)
+    verts, rings = [], []
+    for i in range(n):
+        v = i / (n - 1)
+        w = 0.041 * (1.0 - v ** 2.2) * (1.0 + 0.25 * math.sin(PI * v))
+        dp = 0.028 * (1.0 - v ** 1.8) * (1.0 + 0.2 * math.sin(PI * v))
+        th = 0.0035 + 0.004 * (1.0 - v)
+        c = base + ax * L * v + np.array((0.0, -sy * 0.018, 0.0)) * v * v + fwd * 0.012 * v * v
+        ring = []
+        al = np.linspace(-A, A, 9)
+        for a in al:
+            ring.append(c - fwd * dp * math.cos(a) + side * w * math.sin(a))
+        for a in al[::-1]:
+            ring.append(c - fwd * max(dp - th, 0.0005) * math.cos(a) * 0.9 + side * max(w - th, 0.0005) * math.sin(a) + fwd * th * 0.3)
+        rings.append(ring)
+    m = len(rings[0])
+    for r in rings:
+        verts += [tuple(p) for p in r]
+    tip = len(verts)
+    verts.append(tuple(base + ax * (L + 0.012) + np.array((0.0, -sy * 0.02, 0.0)) + fwd * 0.014))
+    faces = []
+    for i in range(n - 1):
+        for j in range(m):
+            a, b = i * m + j, i * m + (j + 1) % m
+            faces.append((a, b, b + m, a + m))
+    last = (n - 1) * m
+    for j in range(m):
+        faces.append((last + j, last + (j + 1) % m, tip))
+    faces.append(tuple(range(m))[::-1])
+    # (the pivot as it has always been written down: the ear's root, moved with the old head)
+    k.set_part(part, Vector((1.10, sy * 0.07, 1.85)) + Vector((0.08, 0, 0.09)))
+    ob = k.mesh("ear", verts, faces, mat, smooth=True)
+    k.sharp(ob, 70)
+
+
+ear("ear_l", 1, ear_a)
+ear("ear_r", -1, ear_b)
+
+
+# ---- hair: locks of tapering, flattened strands that fall under their own weight and lie on what
+# is under them (`fn`, a distance field, kept `off` from it)
+def lock(name, pts, w0, mat, fn, segs=5, flat=0.38, tip=0.004):
+    pts = np.asarray(pts)
+    n = len(pts)
+    nrm = sdf.normal(fn, pts)
+    verts, faces = [], []
+    for i, p in enumerate(pts):
+        t = i / (n - 1)
+        tg = pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)]
+        tg /= max(np.linalg.norm(tg), 1e-9)
+        nn = nrm[i] - tg * (nrm[i] @ tg)
+        if np.linalg.norm(nn) < 1e-6:
+            nn = np.array((0.0, 0.0, 1.0))
+        nn /= np.linalg.norm(nn)
+        sd = np.cross(tg, nn)
+        w = tip + (w0 - tip) * (1.0 - t) ** 0.8 * (0.75 + 0.25 * math.sin(PI * min(1.0, t * 3.0)))
+        for j in range(segs):
+            a = j / segs * 2 * PI
+            verts.append(tuple(p + sd * w * math.cos(a) + nn * w * flat * math.sin(a)))
+    for i in range(n - 1):
+        for j in range(segs):
+            a, b = i * segs + j, i * segs + (j + 1) % segs
+            faces.append((a, b, b + segs, a + segs))
+    faces.append(tuple(range(segs))[::-1])
+    faces.append(tuple(range((n - 1) * segs, n * segs)))
+    return k.mesh(name, verts, faces, mat, smooth=True)
+
+
+def fall(fn, start, first, length, n=10, off=0.012, pull=0.15, spread=None, floor=0.012):
+    """A strand's way: off along `first`, then down, lying on fn's surface `off` out."""
+    seg = length / (n - 1)
+    p = np.array(start, dtype=float)
+    out = [p.copy()]
+    d = np.array(first, dtype=float)
+    d /= np.linalg.norm(d)
+    for i in range(1, n):
+        t = i / (n - 1)
+        g = np.array((0.0, 0.0, -1.0))
+        nr = sdf.normal(fn, p)[0]
+        want = g - nr * pull
+        if spread is not None:
+            want = want + np.asarray(spread) * t
+        keep = max(0.0, 0.75 - t)
+        d = d * keep + want * (1.0 - keep)
+        d /= np.linalg.norm(d)
+        q = p + d * seg
+        v = fn(q[None])[0]
+        if v < off:
+            q = sdf.onto(fn, q, off, iters=4)[0]
+        q[2] = max(q[2], floor)
+        out.append(q)
+        p = q
+    return np.array(out)
+
+
+rng = np.random.default_rng(7)
+whole = B.whole
+
+# the mane: heavy, mostly to the near side, from the poll to the withers
 k.set_part("neck", NECK)
-k.skin("neck", [(0.62, 0, 1.24, 0.24, 0.32), (0.84, 0, 1.48, 0.18, 0.26), (1.05, 0, 1.70, 0.135, 0.19), (1.18, 0, 1.84, 0.115, 0.15)], [(0, 1), (1, 2), (2, 3)], coat, subdiv=2)
-for i in range(12):
-    t = i / 11
-    top = Vector((0.64 + 0.53 * t, 0.0, 1.57 + 0.41 * t))
-    ln = 0.36 + 0.14 * math.sin(t * PI)
-    k.skin("mane_lock", [(top.x, 0.03, top.z, 0.04, 0.035), (top.x - 0.03, 0.17, top.z - ln * 0.45, 0.045, 0.024), (top.x - 0.05, 0.19 + 0.02 * (i % 2), top.z - ln, 0.022, 0.012)], [(0, 1), (1, 2)], mane_m, subdiv=1)
+for i, c in enumerate(CREST[1:-1]):
+    t = i / (len(CREST) - 3)
+    for layer in range(4):
+        side = 1.0 if rng.random() > 0.22 else -1.0
+        y0 = side * (0.004 + 0.009 * layer) + rng.normal(0, 0.006)
+        start = c + np.array((rng.normal(0, 0.008), y0, -0.006))
+        ln = (0.20 + 0.22 * math.sin(PI * (0.15 + 0.8 * t))) * (0.7 + 0.5 * rng.random()) * (1.0 - 0.12 * layer)
+        path = fall(whole, start, (rng.normal(-0.1, 0.05), side * 1.0, 0.05), ln, n=10, off=0.005 + 0.006 * layer, pull=0.6)
+        lock("mane_lock", path, 0.036 + 0.02 * rng.random(), mane_m, whole, segs=4, flat=0.28)
 
-# ---- head: short, broad between the eyes, with a deep jaw
-HEAD_SHIFT = Vector((0.08, 0, 0.09))   # the head pieces below were laid out for a shorter neck
-POLL = (1.18, 0, 1.84)
+# the forelock, from between the ears down over the forehead
 k.set_part("head", POLL)
-k.origin = HEAD_SHIFT
-k.skin("head", [(1.08, 0, 1.75, 0.11, 0.125), (1.22, 0, 1.71, 0.115, 0.135), (1.36, 0, 1.62, 0.088, 0.105), (1.48, 0, 1.53, 0.07, 0.08), (1.54, 0, 1.49, 0.062, 0.06)], [(0, 1), (1, 2), (2, 3), (3, 4)], coat, subdiv=2)
-k.skin("jaw", [(1.16, 0, 1.63, 0.08, 0.095), (1.27, 0, 1.585, 0.068, 0.082)], [(0, 1)], coat, subdiv=2)
-k.skin("muzzle", [(1.47, 0, 1.52, 0.07, 0.072), (1.56, 0, 1.465, 0.062, 0.056)], [(0, 1)], muzzle, subdiv=2)
-# a broad white blaze down the face
-k.skin("blaze", [(1.17, 0, 1.842, 0.04, 0.012), (1.33, 0, 1.742, 0.045, 0.012), (1.47, 0, 1.612, 0.035, 0.012)], [(0, 1), (1, 2)], white, subdiv=1)
-for sy in (-1, 1):
-    k.lathe("eye", [(0.0, -0.024), (0.022, -0.015), (0.028, 0.0), (0.022, 0.015), (0.0, 0.024)], (1.24, sy * 0.105, 1.755), eye, segs=10)
-    k.lathe("nostril", [(0.0, 0.0), (0.02, 0.002), (0.0, 0.012)], (1.532, sy * 0.034, 1.482), black, rot=(0, PI / 2 + 0.5, sy * 0.5), segs=8)
-for i in range(5):
-    # forelock
-    k.skin("forelock", [(1.11, (i - 2) * 0.028, 1.87, 0.03, 0.02), (1.2, (i - 2) * 0.042, 1.83, 0.03, 0.014), (1.28, (i - 2) * 0.05, 1.74, 0.015, 0.008)], [(0, 1), (1, 2)], mane_m, subdiv=1)
-for sy, part in ((1, "ear_l"), (-1, "ear_r")):
-    base = (1.10, sy * 0.07, 1.85)
-    k.set_part(part, Vector(base) + HEAD_SHIFT)
-    k.skin("ear", [(base[0], base[1], base[2], 0.036, 0.03), (base[0] + 0.01, base[1] + sy * 0.012, base[2] + 0.08, 0.032, 0.02), (base[0] + 0.02, base[1] + sy * 0.015, base[2] + 0.15, 0.008, 0.006)], [(0, 1), (1, 2)], ear_a if sy > 0 else ear_b, subdiv=2)
+for i in range(9):
+    y0 = (i - 4) * 0.011 + rng.normal(0, 0.004)
+    start = np.array((1.17 + rng.normal(0, 0.008), y0, 1.935))
+    path = fall(whole, start, (1.0, y0 * 2.0, 0.25), 0.17 + 0.07 * rng.random(), n=8, off=0.008, pull=0.4)
+    lock("forelock", path, 0.018 + 0.006 * rng.random(), mane_m, whole, segs=4)
 
-k.origin = Vector((0, 0, 0))
-
-# ---- legs: an upper and a lower piece each; feather over the hooves like a proper cob
-def leg(tag, x, y, top_z, knee, knee_x, fore):
-    sy = 1 if y > 0 else -1
-    k.set_part(tag + "_u", (x, y, top_z))
-    if fore:
-        k.skin("forearm", [(x, y, top_z + 0.03, 0.125, 0.14), (x + 0.0, y, (top_z + knee) / 2, 0.088, 0.102), (knee_x, y, knee + 0.02, 0.066, 0.072)], [(0, 1), (1, 2)], coat, subdiv=2)
-    else:
-        k.skin("gaskin", [(x, y, top_z + 0.03, 0.145, 0.165), (x - 0.05, y, (top_z + knee) / 2 + 0.03, 0.105, 0.12), (knee_x, y, knee + 0.02, 0.068, 0.08)], [(0, 1), (1, 2)], coat, subdiv=2)
-    k.set_part(tag + "_l", (knee_x, y, knee))
-    fx = knee_x + (0.0 if fore else 0.05)
-    k.skin("cannon", [(knee_x, y, knee + 0.04, 0.066, 0.074), (knee_x, y, knee - 0.06, 0.058, 0.064), (fx, y, 0.3, 0.052, 0.058), (fx + 0.02, y, 0.18, 0.06, 0.066)], [(0, 1), (1, 2), (2, 3)], sock, subdiv=2)
-    # feather: long white hair flaring over the hoof
-    k.lathe("feather", [(0.05, 0.27), (0.075, 0.2), (0.115, 0.1), (0.135, 0.035), (0.11, 0.02), (0.06, 0.03)], (fx + 0.02, y, 0.0), sock, segs=14)
-    for i in range(10):
-        a = i / 10 * 2 * PI
-        k.skin("feather_lock", [(fx + 0.02 + 0.07 * math.cos(a), y + 0.07 * math.sin(a), 0.17, 0.03, 0.02), (fx + 0.02 + 0.13 * math.cos(a), y + 0.13 * math.sin(a), 0.03, 0.016, 0.01)], [(0, 1)], sock, subdiv=1)
-    k.lathe("hoof", [(0.0, 0.0), (0.078, 0.0), (0.07, 0.07), (0.055, 0.09), (0.0, 0.09)], (fx + 0.035, y, 0.0), hoof, segs=12)
-
-leg("fl", 0.56, 0.18, 0.90, 0.5, 0.56, True)
-leg("fr", 0.56, -0.18, 0.90, 0.5, 0.56, True)
-leg("hl", -0.64, 0.20, 0.88, 0.55, -0.76, False)
-leg("hr", -0.64, -0.20, 0.88, 0.55, -0.76, False)
-
-# ---- tail: full, to the hocks and beyond
-DOCK = (-0.86, 0, 1.28)
+# the tail: a full fall of hair from the dock to near the ground
 k.set_part("tail", DOCK)
-k.skin("dock", [(-0.84, 0, 1.28, 0.065, 0.065), (-0.95, 0, 1.17, 0.055, 0.055)], [(0, 1)], dock_m, subdiv=1)
-for i in range(11):
-    a = (i - 5) * 0.17
-    k.skin("tail_lock", [(-0.93, 0.03 * math.sin(a * 3), 1.19, 0.05, 0.045), (-1.03 - 0.03 * abs(a), 0.12 * math.sin(a * 2.2), 0.8, 0.07, 0.045), (-1.0 - 0.02 * abs(a), 0.17 * math.sin(a * 2.2), 0.4 + 0.05 * (i % 3), 0.05, 0.028), (-0.97, 0.19 * math.sin(a * 2.2), 0.2 + 0.04 * (i % 2), 0.015, 0.01)], [(0, 1), (1, 2), (2, 3)], mane_m, subdiv=1)
+dock_pts = np.array([(-0.82, 0, 1.33), (-0.86, 0, 1.28), (-0.895, 0, 1.22), (-0.92, 0, 1.16), (-0.94, 0, 1.10), (-0.95, 0, 1.06)])
+for i in range(56):
+    t = rng.random() ** 0.8
+    a = rng.uniform(-1.9, 1.9)
+    c = dock_pts[min(int(t * (len(dock_pts) - 1)), len(dock_pts) - 1)]
+    start = c + np.array((-0.03 * math.cos(a), 0.045 * math.sin(a), 0.0))
+    ln = c[2] - 0.10 - 0.2 * rng.random() ** 2
+    sp = np.array((-0.05, 0.16 * math.sin(a) + rng.normal(0, 0.04), 0.0))
+    path = fall(whole, start, (-0.6, 0.3 * math.sin(a), -0.6), ln, n=14, off=0.02, pull=0.05, spread=sp)
+    lock("tail_lock", path, 0.032 + 0.014 * rng.random(), mane_m, whole, segs=4, flat=0.5)
 
-# ---- head collar
+# feather: long hair from the back of the cannon and round the fetlock, falling over the hoof
+for tag in ("fl", "fr", "hl", "hr"):
+    lp = B.parts[tag + "_l"]
+    pv = np.array(PIVOT[tag + "_l"])
+    k.set_part(tag + "_l", tuple(pv))
+    xh = 0.595 if tag[0] == "f" else -0.676
+    for i in range(22):
+        a = rng.uniform(-PI * 0.55, PI * 0.55)          # 0 is straight behind
+        z0 = rng.uniform(0.17, 0.36 if tag[0] == "f" else 0.33)
+        cx = xh - 0.035
+        start = np.array((cx - 0.06 * math.cos(a), pv[1] + 0.05 * math.sin(a), z0))
+        start = sdf.onto(lp, start, -0.004)[0]
+        out = np.array((-math.cos(a) * 0.7, math.sin(a) * 0.8, 0.0))
+        path = fall(lp, start, (-0.5, 0.0, -1.0), z0 + 0.03, n=8, off=0.01, pull=0.0, spread=out * 0.3)
+        lock("feather", path, 0.026 + 0.014 * rng.random(), sock, lp, segs=4, flat=0.32)
+    for i in range(14):
+        a = rng.uniform(-PI * 0.75, PI * 0.75)          # round the fetlock, over the hoof
+        a = a + PI if abs(a) < 0.5 else a
+        start = np.array((xh - 0.03 + 0.05 * math.cos(a), pv[1] + 0.05 * math.sin(a), rng.uniform(0.13, 0.19)))
+        start = sdf.onto(lp, start, -0.003)[0]
+        out = np.array((math.cos(a) * 0.6, math.sin(a) * 0.7, 0.0))
+        path = fall(lp, start, (0.2 * math.cos(a), 0.2 * math.sin(a), -1.0), start[2] + 0.01, n=6, off=0.007, pull=0.05, spread=out * 0.3)
+        lock("feather", path, 0.024 + 0.01 * rng.random(), sock, lp, segs=4, flat=0.32)
+
+
+# ---- head collar: rope lying on the head
+def ring_on(centre, u, v, off, n=16):
+    c = np.asarray(centre, dtype=float)
+    pts = [c + 0.13 * (math.cos(a) * np.asarray(u) + math.sin(a) * np.asarray(v)) for a in np.linspace(0, 2 * PI, n, endpoint=False)]
+    pts = sdf.onto(whole, pts, off)
+    return [tuple(p) for p in pts] + [tuple(pts[0])]
+
+
 k.set_part("head", POLL)
-k.origin = HEAD_SHIFT
-k.tube("noseband", [(1.41, 0.088 * math.cos(a), 1.575 + 0.105 * math.sin(a)) for a in [i / 14 * 2 * PI for i in range(15)]], 0.012, rope, segs=5)
-k.tube("headpiece", [(1.14 + 0.05 * abs(math.sin(a)), 0.122 * math.cos(a), 1.72 + 0.15 * math.sin(a)) for a in [i / 14 * 2 * PI for i in range(15)]], 0.011, rope, segs=5)
+nose_v = np.array((-_ad[2], 0.0, _ad[0]))
+NOSE = ring_on((1.49, 0, 1.652), (0, 1, 0), nose_v, 0.009)
+k.tube("noseband", NOSE, 0.011, rope, segs=5)
+hv = np.array((-0.42, 0.0, 1.0))
+hv /= np.linalg.norm(hv)
+HEADP = ring_on((1.15, 0, 1.77), (0, 1, 0), hv, 0.01)
+k.tube("headpiece", HEADP, 0.011, rope, segs=5)
 for sy in (-1, 1):
-    k.tube("cheek", [(1.17, sy * 0.115, 1.69), (1.41, sy * 0.088, 1.59)], 0.011, rope, segs=5)
+    a = max(HEADP[:-1], key=lambda p: sy * p[1] - 0.6 * abs(p[2] - 1.70))
+    b = max(NOSE[:-1], key=lambda p: sy * p[1] - 0.3 * abs(p[2] - 1.64))
+    mid = [tuple(np.asarray(a) * (1 - f) + np.asarray(b) * f) for f in (0.25, 0.5, 0.75)]
+    mid = [tuple(p) for p in sdf.onto(whole, mid, 0.01)]
+    k.tube("cheek", [a] + mid + [b], 0.011, rope, segs=5)
+
+
+# ---- a quick look, without the bake (`quick=1`): the parts as built, at rest and posed
+def pose(turns):
+    """Puts each part where the game's turns {part: [(axis, radians)]} put it (the game's z is
+    Blender's -y; its y Blender's z)."""
+    from mathutils import Matrix
+    parent = {"head": "neck", "ear_l": "head", "ear_r": "head"}
+    for t in ("fl", "fr", "hl", "hr"):
+        parent[t + "_l"] = t + "_u"
+    mats = {}
+
+    def m_of(p):
+        if p in mats:
+            return mats[p]
+        pv = Vector(k.pivots.get(p, Vector((0, 0, 0))))
+        r = Matrix.Identity(4)
+        for ax, ang in turns.get(p, []):
+            r = r @ (Matrix.Rotation(-ang, 4, "Y") if ax == "z" else Matrix.Rotation(ang, 4, "Z"))
+        local = Matrix.Translation(pv) @ r @ Matrix.Translation(-pv)
+        par = parent.get(p, "body" if p != "body" else None)
+        mats[p] = (m_of(par) if par else Matrix.Identity(4)) @ local
+        return mats[p]
+    bpy.context.view_layer.update()
+    for ob, p in k.objs:
+        rest = REST.setdefault(ob.name, ob.matrix_world.copy())
+        ob.matrix_world = m_of(p) @ rest
+
+
+REST = {}
+
+
+POSES = {
+    "rest": {},
+    "graze": {"neck": [("z", -1.72)], "head": [("z", 0.82)]},
+    "stride": {"fl_u": [("z", 0.45)], "fl_l": [("z", -1.35)], "fr_u": [("z", -0.4)], "hl_u": [("z", 0.5)], "hl_l": [("z", -1.1)], "hr_u": [("z", -0.45)], "tail": [("z", -0.3)],
+               "neck": [("z", 0.12), ("y", 0.25)], "head": [("z", -0.2)]},
+}
+
+
+def quick_look():
+    views = [("side", (0.3, -4.6, 1.3), (0.2, 0, 1.0), 40), ("front", (3.6, 1.9, 1.7), (0.5, 0, 1.2), 40),
+             ("head", (2.3, -1.1, 1.95), (1.4, 0, 1.70), 55), ("legs", (0.9, -2.0, 0.55), (0.0, 0, 0.45), 40),
+             ("back", (-3.4, 2.4, 1.6), (0.0, 0, 1.0), 40), ("mane", (0.9, 2.3, 1.7), (0.85, 0, 1.55), 45),
+             ("headside", (1.4, -1.5, 1.75), (1.4, 0, 1.72), 60)]
+    want = [w for w in str(ARGS.get("poses", "rest,graze,stride")).split(",") if w]
+    only = [w for w in str(ARGS.get("views", "")).split(",") if w]
+    views = [v for v in views if not only or v[0] in only]
+    shots = []
+    for i, name in enumerate(want):
+        pose(POSES[name])
+        vs = [(name + "_" + v[0],) + tuple(v[1:]) for v in views]
+        if i == 0:
+            shots += k.previews("horseq", None, vs, res=(900, 640), samples=24)
+            continue
+        cam = scene.camera
+        for lab, pos, tgt, lens in vs:
+            cam.location = pos
+            d = Vector(tgt) - Vector(pos)
+            cam.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+            cam.data.lens = lens
+            scene.render.filepath = os.path.join(hwm.OUT, "horseq_%s.png" % lab)
+            bpy.ops.render.render(write_still=True)
+            shots.append(scene.render.filepath)
+    dg = bpy.context.evaluated_depsgraph_get()
+    per = {}
+    for ob, p in k.objs:
+        ev = ob.evaluated_get(dg)
+        me = ev.to_mesh()
+        me.calc_loop_triangles()
+        per[p] = per.get(p, 0) + len(me.loop_triangles)
+        ev.to_mesh_clear()
+    return {"shots": shots, "tris": sum(per.values()), "parts": per, "face": FACE.tolist()}
 
 
 # ---- coats: the same mesh and unwrap, baked again with other colours (horse_<coat>.png)
@@ -401,24 +821,7 @@ def coat_tricolour():
 # - 1 everywhere else, and on what is never white (eyes, nostrils, muzzle, hooves, hair, collar).
 import numpy as np
 
-# down the front of the face, poll to nose (x, z; the head pieces as moved by HEAD_SHIFT)
-FACE = np.array([(1.16, 1.965), (1.25, 1.932), (1.41, 1.832), (1.55, 1.702), (1.63, 1.60)])
-
-def _along_face(x, y, z):
-    """Distance from the line down the front of the face, and how far down it (metres)."""
-    best_d = np.full(x.shape, 9.0)
-    best_s = np.zeros(x.shape)
-    s0 = 0.0
-    for a, b in zip(FACE[:-1], FACE[1:]):
-        d = b - a
-        ln = float(np.hypot(*d))
-        t = np.clip(((x - a[0]) * d[0] + (z - a[1]) * d[1]) / (ln * ln), 0.0, 1.0)
-        dist = np.sqrt((x - a[0] - t * d[0]) ** 2 + (z - a[1] - t * d[1]) ** 2 + y * y)
-        closer = dist < best_d
-        best_d = np.where(closer, dist, best_d)
-        best_s = np.where(closer, s0 + t * ln, best_s)
-        s0 += ln
-    return best_d, best_s
+# (the line down the front of the face, FACE, and `_along_face` are with the head, above)
 
 def marks_mask(P, on):
     x, y, z = P[..., 0], P[..., 1], P[..., 2]
@@ -440,7 +843,7 @@ def marks_mask(P, on):
     return np.where(on_face, np.clip(face, 0.0, 1.0), m)
 
 
-result = k.finish("horse", tex=2048, ao_strength=0.6, variants={
+result = quick_look() if QUICK else k.finish("horse", tex=2048, ao_strength=0.6, variants={
     "bay": coat_bay, "skewbald": coat_skewbald, "grey": coat_grey,
     # (2026-11-26: more cobs, after the first three so nothing renumbers)
     "chestnut": coat_chestnut, "chestnut_flaxen": lambda: coat_chestnut(True), "black": coat_black,
