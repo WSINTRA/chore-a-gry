@@ -7,6 +7,9 @@ spawn trap 2
 mount
 until on_trap == true 4
 cash 200
+# (the town's draws pinned for each match: a panda car going about its business on Keld Lane
+# can come on it by chance, which calls it off; the panda is the second match's, asked for)
+seed 37
 trot bot feather
 trot match keld-lane farmer steady
 cartp lane -2010 -544 -0.27
@@ -17,7 +20,7 @@ until match == lined 8
 expect match_stake == 10
 orbit 30 9 2.2 1.2
 shot match-keld-lane-cap
-until match == on 5
+until match == on 12
 expect cash == 190
 expect trot_on == true
 orbit 150 9 2.4 1.2
@@ -38,8 +41,9 @@ trot match raven-gill romani front
 cartp lane -1371 -1042 -1.9
 wait 1
 cash 200
+seed 37
 until match == lined 8
-until match == on 5
+until match == on 12
 until match_m > 120 40
 orbit 160 10 2.6 1.2
 shot match-raven-gill

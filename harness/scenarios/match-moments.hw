@@ -1,0 +1,81 @@
+# A trotting match's moments in real matches (harness/docs/trot.md "Gestures of the match"; core/src/trotting/moments.rs), his trap driven by the bot, nobody else on the lanes. Keld Lane, feathered, against a farmer with a soft cob: taken on, the man with the cap and the other man's second shake on it, the stake is handed in, the cap goes up and drops; the two go round to the mark; there his arm goes up and the other man nods, and down off his trap by the man with the cap, the stakes are counted into his hand. Then the same course held flat out: the other man's arm up at the line, his own nod, and the stakes counted into the second's hand.
+# Done when: each moment is in match_acts in its turn and its still shows it (the hands met in the shake, the notes between them, the cap high, the arm up on the box, the count into the open hand).
+time 13
+tp -2030 -600 0
+wait 3
+spawn trap 2
+mount
+until on_trap == true 4
+cash 200
+# (nobody else on the lanes: a panda car on the match would call it off)
+deserted
+trot bot feather
+trot match keld-lane farmer steady
+trot rival 0.5
+cartp lane -2010 -544 -0.27
+until match == lined 8
+expect match_acts ~ shakeon,shakeon
+trot cam men 0 3.5 1.7
+wait 0.9
+shot 01-shakeon
+until match_acts ~ staketake,stakein 4
+wait 1.6
+shot 02-stakein
+until match_acts ~ startcap 5
+wait 1.0
+shot 03-startcap-up
+until match == on 4
+shot 04-startcap-down
+expect match_stake == 10
+trot cam off
+until match_m > 700 200
+trot cam men 160 4 1.6
+wait 1
+shot 05-men-at-the-mark
+trot cam off
+until match == over 220
+expect match_wins == 1
+trot cam him 160 5 1.6
+wait 0.6
+shot 06-line-his-winarm
+trot cam rival 200 5 1.6
+wait 0.3
+shot 07-line-rival-losenod
+trot cam off
+wait 2
+trot bot off
+trot collect
+until match_acts ~ paytake 4
+trot cam him 0 2.8 1.5
+wait 2.6
+shot 08-paid-him
+wait 2.5
+expect matches == 1
+trot cam off
+# held flat out: he loses at the mark (back up on his own trap, stood by him)
+deserted
+mount
+until on_trap == true 4
+trot bot flat
+trot match keld-lane farmer steady
+cartp lane -2010 -544 -0.27
+until match == lined 8
+until match == on 12
+until match == over 220
+expect match_wins == 1
+trot cam rival 160 5 1.6
+wait 0.6
+shot 09-line-rival-winarm
+trot cam him 200 5 1.6
+wait 0.3
+shot 10-line-his-losenod
+until match_acts ~ stakepay,paytake 15
+trot cam men 160 4 1.6
+wait 2.6
+shot 11-paid-second
+expect matches == 2
+trot cam off
+trot bot off
+release
+deserted off
+state end

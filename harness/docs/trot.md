@@ -19,8 +19,9 @@ Free play only, after scene 06 (`core/src/trotting.rs`, `core/src/trotting/`;
   comes within 230 m of it; on the Fair Field or The Green (stood within 40 m) a man says which
   course and that he will wait at its start. Pulled up beside him (within 10 m of the start, under
   1 m/s) the HUD says the match and the stake; stood there 2 s he has taken it on (driving 40 m
-  off leaves it: "another day, then"). The man with the cap holds it up on the nearside verge
-  and drops it 3 s later: the stakes go to him and they are off. The first trap past the mark at
+  off leaves it: "another day, then"). On the nearside verge the man with the cap and the other
+  man's second shake on it, the second hands in his man's stake, and the cap goes up 6 s in and
+  drops 2.2 s later (`trotting/moments.rs`): the stakes go to him and they are off. The first trap past the mark at
   a trot wins; a break that gains more than 8 m over the top of the trot before he is pulled
   back puts a man out. Called off (a panda car, the police after him, a crash, him down off the
   trap, more than 25 m off the course, 7 minutes gone), both stakes are handed back. A match
@@ -68,6 +69,8 @@ scenario `race-anim`): nothing of it runs until asked.
 | `trot bot feather\|flat\|off` | his trap driven in a match for him: along the course's line, feathered (let go on the tell, pushed again once he has eased) or held flat out (pulled back on a break), braking for anything slower in front and anyone on foot |
 | `trot rival <lasts>` | the other man's cob's bottom (1 the middle of the scale) |
 | `trot panda` | a panda car comes up behind him and on the match |
+| `trot cam men\|rival\|him <deg> <dist> <height>` | the camera held on the man with the cap and the second (between them), the other man's box or his own: 0 square on from the left, degrees round to the right, metres off, height; `trot cam off` |
+| `trot collect` | him on foot 2 m behind the man with the cap (from the second), to be paid what he won (`trotting/moments.rs`) |
 | `trotshow pair [right]` | a trap `right` m (3.2; under 0 his left) beside his, its driver a townsman, kept level with him and going as he goes: his keys, his pace, and in the match's trot (`trot practice on`) his held pace and his break. `trotshow pair act <gesture>`: its driver makes a gesture on the box; `trotshow pair off` |
 | `trotshow men <g> <g> [ahead]` | two townsmen stood facing each other `APART` apart across his way, `ahead` m (4) in front of him, the first on his left, each playing his gesture from its start together; `trotshow men again` from the start again; `trotshow men cam <deg> <dist> <height>` a camera on them (0 square on from his side, 90 over the second man's shoulder at the first), `cam off`; `trotshow men off` |
 
@@ -82,8 +85,9 @@ let it go). `match` (`offered`, `lined`, `on`, `over` or ""), `match_course`, `m
 the course), `match_len`, `match_secs` (since the cap dropped), `match_last` (how the last
 ended: `won`, `lost`, `out`, `beat`, or why it was called off: `police`, `crash`, `down`,
 `course`, `long`), `matches` and `match_wins` (decided, won), `match_free` (matches may be
-offered), `panda` (`behind`, `out`, `booked` or "").
-let it go). The show (`core/src/trotshow.rs`, scenario `race-anim`): `drive` (his trap's driver: `walk`, `trot`, `push`, `pull`, `break`; `""` off a
+offered), `panda` (`behind`, `out`, `booked` or ""), `match_acts` (the gestures being made
+now: the man with the cap's, the second's, his own and the other man's, comma-separated, `-`
+none). The show (`core/src/trotshow.rs`, scenario `race-anim`): `drive` (his trap's driver: `walk`, `trot`, `push`, `pull`, `break`; `""` off a
 trap), `drive_pair` (the same for the trap beside him), `pair_gap` (metres it is ahead of his),
 `men_t` (seconds into the two men's gestures).
 
@@ -95,11 +99,11 @@ his trap says (`sim::Car`: its pace, `push` (Shift), `hb` (Space, the reins held
 and loose, the hands low; at a working trot leaning forward, the hands out and the reins short;
 asking for more (Shift: a match's lengthened trot, or a canter) further forward, the hands taking
 and giving in turn with the stride, a rock with it, his head up and his mouth calling the cob on
-(a word every second and a half; no sound); pulling back (Space, or S, while still faster than a walk; somebody else's
-trap broken and not pushed) sat back, the hands drawn in to him; the moment the cob breaks, a
-jolt, thrown back and forward again over a second. Each is eased into over about a quarter of a
-second. Off (`?drive=0`, `rule drive 0`), he sits as before at any pace. A match's rival shows
-his pull if his trap's `hb` is set (or it is broken and not pushed).
+(a word every second and a half; no sound); pulling back (Space, or S, while still faster than a
+walk; a match's rival holds his reins in, `hb`, as he pulls back from a break) sat back, the hands
+drawn in to him; the moment the cob breaks, a jolt, thrown back and forward again over a second,
+and leaning on until he is pulled back. Each is eased into over about a quarter of a second. Off
+(`?drive=0`, `rule drive 0`), he sits as before at any pace.
 
 ## Gestures of the match
 
@@ -121,6 +125,18 @@ kept while it plays). The two-man ones are made for two men stood facing each ot
 | `losenod` | 38 | 2.4 | the loser's nod, and his right hand up open at the shoulder a moment. Stood or up on the box |
 | `staketake` | 39 | 3.6 | the third man's hand out palm up under the notes, closed on them at `PASS`, a look, into his pocket |
 | `paytake` | 40 | 4.6 | the winner's hand out palm up for the count, the notes in it from the first, closed and pocketed |
+
+In a match (`trotting/moments.rs`): taken on, the man with the cap and the other man's second
+(stood on the verge 9 m past the start, facing each other) `shakeon`; 2.6 s in the second
+`stakein`, the man with the cap `staketake`; 6 s in `startcap`, the cap down at 8.2 s and they are
+off. While the traps are out of their sight (him 150 m from the start, 250 m from the mark) the
+two go round to the mark, and wait on its verge 6 m short of it. Decided at the line: the winner
+`winarm` up on his box, the loser `losenod` (his own by his perf, the other man's by
+`Sim::box_acts`). Played for money, the stakes are paid where the two men are (at the mark,
+unless it was decided before they went round): the other man's, `stakepay` into
+the second's `paytake` 3 s on, once he is within 60 m (or 6 s on); his own when he is down off his trap
+and comes within 2.5 m of the man with the cap, turned to face him `APART` off. The men wait
+2.5 minutes for him to come for it, while he is within 150 m.
 
 The notes and the cap are drawn in the hands while a gesture wants them (`render/held.rs`: built
 on a figure the first time one does).
