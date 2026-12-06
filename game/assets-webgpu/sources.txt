@@ -65,9 +65,9 @@ cart_r.png game/assets/cart_r.png=6c1d6f0f8c7dd3c0
 hare.hwm.z game/assets/hare.hwm=14ee7ba3087260e7
 hare_n.png game/assets/hare_n.png=2093c3bacc3a3194
 hare_r.png game/assets/hare_r.png=4ba7790254da13bd
-horse.hwm.z game/assets/horse.hwm=b9e8df546ba54bdb
-horse_n.png game/assets/horse_n.png=26a86dc574928fdc
-horse_r.png game/assets/horse_r.png=4a28e07bb7300b34 game/assets/horse_mk.png=f00dab5dbed3beb8
+horse.hwm.z game/assets/horse.hwm=5964722cee35f62e
+horse_n.png game/assets/horse_n.png=6439a5a495af815b
+horse_r.png game/assets/horse_r.png=bda393f72a7d2895 game/assets/horse_mk.png=2e076fe3841379da
 hound.hwm.z game/assets/hound.hwm=a2bdf2efbe5e4d21
 hound_n.png game/assets/hound_n.png=479ebb51a0ebc27e
 hound_r.png game/assets/hound_r.png=2e67130e766b4f3f
@@ -203,36 +203,36 @@ ktx2/hare_n.astc.ktx2 game/assets-webgpu/hare_n.png=082d3fcbab0aff6a
 ktx2/hare_n.bc.ktx2 game/assets-webgpu/hare_n.png=082d3fcbab0aff6a
 ktx2/hare_r.astc.ktx2 game/assets-webgpu/hare_r.png=9ffb25d474a6ecc6 game/assets-webgpu/hare_n.png=082d3fcbab0aff6a
 ktx2/hare_r.bc.ktx2 game/assets-webgpu/hare_r.png=9ffb25d474a6ecc6 game/assets-webgpu/hare_n.png=082d3fcbab0aff6a
-ktx2/horse.astc.ktx2 game/assets/horse.png=bb8ce62b497f6af8
-ktx2/horse.bc.ktx2 game/assets/horse.png=bb8ce62b497f6af8
-ktx2/horse_bay.astc.ktx2 game/assets/horse_bay.png=67c10e57a46cf851
-ktx2/horse_bay.bc.ktx2 game/assets/horse_bay.png=67c10e57a46cf851
-ktx2/horse_black.astc.ktx2 game/assets/horse_black.png=531f2118f753271e
-ktx2/horse_black.bc.ktx2 game/assets/horse_black.png=531f2118f753271e
-ktx2/horse_blueroan.astc.ktx2 game/assets/horse_blueroan.png=6449140611da9fe5
-ktx2/horse_blueroan.bc.ktx2 game/assets/horse_blueroan.png=6449140611da9fe5
-ktx2/horse_chestnut.astc.ktx2 game/assets/horse_chestnut.png=fb56df1b53c7c5ea
-ktx2/horse_chestnut.bc.ktx2 game/assets/horse_chestnut.png=fb56df1b53c7c5ea
-ktx2/horse_chestnut_flaxen.astc.ktx2 game/assets/horse_chestnut_flaxen.png=32e350fc2d989069
-ktx2/horse_chestnut_flaxen.bc.ktx2 game/assets/horse_chestnut_flaxen.png=32e350fc2d989069
-ktx2/horse_dapple.astc.ktx2 game/assets/horse_dapple.png=a9ceb668a902483c
-ktx2/horse_dapple.bc.ktx2 game/assets/horse_dapple.png=a9ceb668a902483c
-ktx2/horse_dun.astc.ktx2 game/assets/horse_dun.png=d46e085185c2a17c
-ktx2/horse_dun.bc.ktx2 game/assets/horse_dun.png=d46e085185c2a17c
-ktx2/horse_grey.astc.ktx2 game/assets/horse_grey.png=f39b00cecc41829e
-ktx2/horse_grey.bc.ktx2 game/assets/horse_grey.png=f39b00cecc41829e
-ktx2/horse_n.astc.ktx2 game/assets-webgpu/horse_n.png=4ff1d5b2c226c1b9
-ktx2/horse_n.bc.ktx2 game/assets-webgpu/horse_n.png=4ff1d5b2c226c1b9
-ktx2/horse_palomino.astc.ktx2 game/assets/horse_palomino.png=114d1f8038f6e672
-ktx2/horse_palomino.bc.ktx2 game/assets/horse_palomino.png=114d1f8038f6e672
-ktx2/horse_r.astc.ktx2 game/assets-webgpu/horse_r.png=d7e4fe1e10b2affb game/assets-webgpu/horse_n.png=4ff1d5b2c226c1b9
-ktx2/horse_r.bc.ktx2 game/assets-webgpu/horse_r.png=d7e4fe1e10b2affb game/assets-webgpu/horse_n.png=4ff1d5b2c226c1b9
-ktx2/horse_skewbald.astc.ktx2 game/assets/horse_skewbald.png=429d260c2930dbb9
-ktx2/horse_skewbald.bc.ktx2 game/assets/horse_skewbald.png=429d260c2930dbb9
-ktx2/horse_spotted.astc.ktx2 game/assets/horse_spotted.png=bc58e818cb1b725b
-ktx2/horse_spotted.bc.ktx2 game/assets/horse_spotted.png=bc58e818cb1b725b
-ktx2/horse_tricolour.astc.ktx2 game/assets/horse_tricolour.png=30a6ab1d6a2d7d0b
-ktx2/horse_tricolour.bc.ktx2 game/assets/horse_tricolour.png=30a6ab1d6a2d7d0b
+ktx2/horse.astc.ktx2 game/assets/horse.png=d3894450a4766f45
+ktx2/horse.bc.ktx2 game/assets/horse.png=d3894450a4766f45
+ktx2/horse_bay.astc.ktx2 game/assets/horse_bay.png=e722357c7ae70898
+ktx2/horse_bay.bc.ktx2 game/assets/horse_bay.png=e722357c7ae70898
+ktx2/horse_black.astc.ktx2 game/assets/horse_black.png=e843ab49eb0c39c3
+ktx2/horse_black.bc.ktx2 game/assets/horse_black.png=e843ab49eb0c39c3
+ktx2/horse_blueroan.astc.ktx2 game/assets/horse_blueroan.png=52c7fecc6a5ddd11
+ktx2/horse_blueroan.bc.ktx2 game/assets/horse_blueroan.png=52c7fecc6a5ddd11
+ktx2/horse_chestnut.astc.ktx2 game/assets/horse_chestnut.png=7d51abb2b6f48356
+ktx2/horse_chestnut.bc.ktx2 game/assets/horse_chestnut.png=7d51abb2b6f48356
+ktx2/horse_chestnut_flaxen.astc.ktx2 game/assets/horse_chestnut_flaxen.png=a71975b75f35bc44
+ktx2/horse_chestnut_flaxen.bc.ktx2 game/assets/horse_chestnut_flaxen.png=a71975b75f35bc44
+ktx2/horse_dapple.astc.ktx2 game/assets/horse_dapple.png=a945672d7438b6c4
+ktx2/horse_dapple.bc.ktx2 game/assets/horse_dapple.png=a945672d7438b6c4
+ktx2/horse_dun.astc.ktx2 game/assets/horse_dun.png=010376b5691cfdd3
+ktx2/horse_dun.bc.ktx2 game/assets/horse_dun.png=010376b5691cfdd3
+ktx2/horse_grey.astc.ktx2 game/assets/horse_grey.png=70476a8f0e093759
+ktx2/horse_grey.bc.ktx2 game/assets/horse_grey.png=70476a8f0e093759
+ktx2/horse_n.astc.ktx2 game/assets-webgpu/horse_n.png=be038415c7167a6d
+ktx2/horse_n.bc.ktx2 game/assets-webgpu/horse_n.png=be038415c7167a6d
+ktx2/horse_palomino.astc.ktx2 game/assets/horse_palomino.png=17158e548634c22c
+ktx2/horse_palomino.bc.ktx2 game/assets/horse_palomino.png=17158e548634c22c
+ktx2/horse_r.astc.ktx2 game/assets-webgpu/horse_r.png=97effdd727350171 game/assets-webgpu/horse_n.png=be038415c7167a6d
+ktx2/horse_r.bc.ktx2 game/assets-webgpu/horse_r.png=97effdd727350171 game/assets-webgpu/horse_n.png=be038415c7167a6d
+ktx2/horse_skewbald.astc.ktx2 game/assets/horse_skewbald.png=d663c18f35fdcde3
+ktx2/horse_skewbald.bc.ktx2 game/assets/horse_skewbald.png=d663c18f35fdcde3
+ktx2/horse_spotted.astc.ktx2 game/assets/horse_spotted.png=e0ecd06fce1734ef
+ktx2/horse_spotted.bc.ktx2 game/assets/horse_spotted.png=e0ecd06fce1734ef
+ktx2/horse_tricolour.astc.ktx2 game/assets/horse_tricolour.png=a5a0297436eb9d2f
+ktx2/horse_tricolour.bc.ktx2 game/assets/horse_tricolour.png=a5a0297436eb9d2f
 ktx2/hound.astc.ktx2 game/assets/hound.png=797d87c3aee70814
 ktx2/hound.bc.ktx2 game/assets/hound.png=797d87c3aee70814
 ktx2/hound_blacktan.astc.ktx2 game/assets/hound_blacktan.png=f34ade1e477a1696
