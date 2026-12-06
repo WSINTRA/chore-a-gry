@@ -143,8 +143,27 @@ async function runScenario(browser, base, name, steps, size, query = '', device 
     if (!ok) report.failed = true
   }
 
+  // `if <field> <op> <value>` ... [`else` ...] `end`: the steps between run only if the snapshot
+  // says so then (each entry: this block skipped, and whether it is only because an outer one is)
+  const blocks = []
   for (const st of steps) {
     const a = st.args
+    const skipping = blocks.some((b) => b.skip)
+    if (st.op === 'if') {
+      if (skipping) { blocks.push({ skip: true, outer: true }); continue }
+      const s = await freshSnap()
+      const ok = compare(s[a[0]], a[1], a.slice(2).join(' '))
+      console.log(`  if ${a.join(' ')}: ${ok ? 'yes' : 'no'}  (actual ${JSON.stringify(s[a[0]])})`)
+      blocks.push({ skip: !ok, outer: false })
+      continue
+    }
+    if (st.op === 'else' || st.op === 'end') {
+      const b = blocks.pop()
+      if (!b) { report.console.push(`STEP FAILED "${st.raw}": no if open`); report.failed = true; break }
+      if (st.op === 'else') blocks.push({ skip: b.outer || !b.skip, outer: b.outer })
+      continue
+    }
+    if (skipping) continue
     try {
       if (await inputStep(g, st)) continue
       switch (st.op) {
@@ -200,7 +219,10 @@ async function runScenario(browser, base, name, steps, size, query = '', device 
         case 'expect': { const s = await freshSnap(); check(st, compare(s[a[0]], a[1], a.slice(2).join(' ')), s); break }
         case 'until': {
           // the timeout is in seconds of the game clock (default 15)
-          const { ok, s } = await g.until((s) => compare(s[a[0]], a[1], a[2]), Number(a[3] ?? 15))
+          // (`... or <field> <op> <value>`: either ends the wait; only the first passes the check)
+          const or = a[4] === 'or' ? a.slice(5, 8) : null
+          const { ok, s } = await g.until((s) => compare(s[a[0]], a[1], a[2]) || (or && compare(s[or[0]], or[1], or[2])), Number(a[3] ?? 15))
+          if (or && !compare(s[a[0]], a[1], a[2]) && compare(s[or[0]], or[1], or[2])) { console.log(`  ${st.raw}: ended by ${or.join(' ')}  (actual ${JSON.stringify(s[or[0]])})`); break }
           check(st, ok, s)
           break
         }

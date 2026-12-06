@@ -47,13 +47,10 @@ impl Effort {
 
 /// What a trap's driver is doing, from the trap alone. The reins held in (Space) or pulling up
 /// (S) are a pull while he still goes faster than a walk: held in at a walk is how a walk is
-/// driven. (Somebody else's trap broken and not pushed is being pulled back: a match's rival
-/// pulls by easing off, not with the brake.)
+/// driven. (A match's rival holds his reins in, `hb`, to pull back from a break, as he does.)
 pub(crate) fn effort(c: &Car) -> Effort {
     let v = c.fwd();
     if (c.hb || c.throttle < 0.0) && v > TRAP_WALK + 0.6 {
-        Effort::Pull
-    } else if c.trot_broke && !c.push && c.driver != Driver::Player {
         Effort::Pull
     } else if c.trot_broke && !c.push {
         Effort::Break
@@ -200,8 +197,8 @@ mod tests {
         assert_eq!(effort(&Car { push: true, ..trap(7.0) }), Effort::Push);
         assert_eq!(effort(&Car { hb: true, ..trap(4.0) }), Effort::Pull);
         assert_eq!(effort(&Car { trot_broke: true, push: true, ..trap(9.7) }), Effort::Push);
-        assert_eq!(effort(&Car { trot_broke: true, ..trap(9.7) }), Effort::Pull);
-        assert_eq!(effort(&Car { trot_broke: true, driver: Driver::Player, ..trap(9.7) }), Effort::Break);
+        assert_eq!(effort(&Car { trot_broke: true, ..trap(9.7) }), Effort::Break);
+        assert_eq!(effort(&Car { trot_broke: true, hb: true, ..trap(9.7) }), Effort::Pull);
     }
 
     /// He leans forward at a trot, further pushing, back pulling; the break jolts him back first.

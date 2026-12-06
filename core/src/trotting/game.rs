@@ -7,6 +7,7 @@
 //! back (`stake.rs`).
 use super::course::{self, Course};
 use super::gait::{Stride, TOP};
+use super::moments::{Moments, APPROACH};
 use super::panda::{self, Panda};
 use super::rival::{self, Kind, Rival, Style};
 use super::stake::{self, Stake};
@@ -17,10 +18,12 @@ use crate::sim::{Driver, Event, Fx, HKind, Held, Human, Known, Mine, Sim, TRAP_T
 
 /// Metres gained in a break that put a man out.
 pub(crate) const OUT: f32 = 8.0;
-/// Seconds the cap is held up before it drops.
-const CAP_UP: f32 = 3.0;
 /// Seconds stood beside the man that take the match on.
 const TAKE: f32 = 2.0;
+/// Seconds he may stand there, the match not taken on for a panda car sat by the start (held up
+/// behind the traps lined across the lane, as a rule), before the men let it go for the day: else
+/// the panda waits for the traps and the traps for the panda.
+const HELD_UP: f32 = 30.0;
 /// A match runs no longer than this, seconds.
 const LONGEST: f32 = 420.0;
 /// How far off the course's line he may go, metres.
@@ -112,12 +115,14 @@ pub(crate) struct Game {
     pub(crate) end: Option<End>,
     /// The other driver was waved on by the police.
     waved: bool,
+    /// What the men do: the shake, the stake, the cap, the arm and the nod, the pay.
+    pub(crate) moments: Moments,
 }
 
 impl Game {
     /// A match on a course with a man of this kind and style (by the seed), his stake to come.
     pub(crate) fn new(course: usize, kind: Kind, style: Style, seed: u32, sent: bool) -> Game {
-        Game { course, kind, style, seed, rival: None, cap: None, stake: Stake::default(), stage: Stage::Waiting, t: 0.0, clock: 0.0, s: 0.0, lat: 0.0, gained: 0.0, stood: 0.0, said: false, sent, end: None, waved: false }
+        Game { course, kind, style, seed, rival: None, cap: None, stake: Stake::default(), stage: Stage::Waiting, t: 0.0, clock: 0.0, s: 0.0, lat: 0.0, gained: 0.0, stood: 0.0, said: false, sent, end: None, waved: false, moments: Moments::default() }
     }
 
     /// A match drawn from the seed: the course given, the man and his style the seed's.
@@ -141,21 +146,33 @@ impl Game {
         self.rival = Some(Rival { car, bottom: rival::bottom_of(self.seed), stride: Stride::default(), hands, s: 0.0, gained: 0.0 });
     }
 
-    /// The man with the cap, on the nearside verge a little ahead of the start, facing across.
+    /// The man with the cap and the other man's second, at the lane's edge a little ahead of the
+    /// start, facing each other, waiting with the other man (`moments.rs`).
     fn bring_cap(&mut self, s: &mut Sim) {
-        let (p, h) = self.course().at(9.0, -3.6);
+        let (p, _) = self.course().at(9.0, -2.5);
         let cap = s.bring_person(HKind::Ped, p[0], p[1]);
         if let Some(m) = s.mine(cap) {
             m.actor = true;
-            m.heading = h + std::f32::consts::FRAC_PI_2;
-            m.gesture = CAP;
-            m.y = crate::footing::at(p[0], p[1], crate::footing::Asker::Walker, crate::footing::Hint::NONE).y;
         }
         self.cap = Some(cap);
+        let c = self.course();
+        self.moments.bring(s, c, self.cap, self.seed);
+    }
+
+    /// The man with the cap, while he is about.
+    pub(crate) fn cap(&self) -> Option<Mine<Human>> {
+        self.cap
+    }
+
+    /// The man with the cap and the other man's second.
+    pub(crate) fn men(&self) -> [Option<Mine<Human>>; 2] {
+        self.moments.men(self.cap)
     }
 
     /// The man and his trap, and the man with the cap, go.
     pub(crate) fn send_off(&mut self, s: &mut Sim) {
+        let rc = self.rival.as_ref().map(|r| r.car);
+        self.moments.send_off(s, rc);
         if let Some(r) = self.rival.take() {
             s.send_off(r.car);
         }
@@ -164,9 +181,6 @@ impl Game {
         }
     }
 }
-
-/// The man with the cap's gesture while he holds it up (`gesture::GESTURES`, "cap").
-const CAP: u8 = 15;
 
 /// His trap, if he is up on it and driving it: where, its heading and its pace.
 fn his_trap(s: &dyn Known) -> Option<(f32, f32, f32, f32)> {
@@ -193,12 +207,14 @@ pub(crate) fn step(t: &mut Trotting, s: &mut Sim, dt: f32) {
         Stage::On => on(&mut g, t, s, dt),
         Stage::Over => over(&mut g, t, s),
     }
+    let rc = g.rival.as_ref().map(|r| r.car);
+    g.moments.step(s, g.cap, rc, dt);
     t.game = if gone(&g) { None } else { Some(g) };
 }
 
 /// Whether a match is done with: over, and its people gone (`over` sends them off).
 fn gone(g: &Game) -> bool {
-    g.stage == Stage::Over && g.rival.is_none() && g.cap.is_none()
+    g.stage == Stage::Over && g.rival.is_none() && g.cap.is_none() && g.moments.gone()
 }
 
 /// A match offered, where one may be: he is up on his own trap, in free play (`Trotting::free`),
@@ -259,14 +275,19 @@ fn waiting(g: &mut Game, t: &mut Trotting, s: &mut Sim, dt: f32) {
         return;
     }
     if d > 300.0 {
-        // (gone off: the man stood there goes too, and a lane's offer with him)
-        if let Some(r) = g.rival.take() {
-            s.send_off(r.car);
-        }
+        // (gone off: the man stood there goes too, the men with him, and a lane's offer with him)
+        g.send_off(s);
         if !g.sent {
             lapse(g, t, s, None);
         }
         return;
+    }
+    if g.cap.is_none() {
+        g.bring_cap(s);
+    }
+    // (he comes up to them: they shake on it, and the stake goes in while he pulls up)
+    if me.is_some() && d < APPROACH {
+        g.moments.approach();
     }
     if let Some((_, _, _, v)) = me.filter(|_| d < 10.0) {
         if v.abs() < 1.0 {
@@ -278,10 +299,12 @@ fn waiting(g: &mut Game, t: &mut Trotting, s: &mut Sim, dt: f32) {
             }
             if g.stood >= TAKE && !panda::near(s, start[0], start[1]) {
                 g.stake = Stake::new(stake::for_tier(crate::jobs::tier(s), s.him().cash));
-                g.bring_cap(s);
                 g.stage = Stage::Lined;
                 g.t = 0.0;
-                s.show(Fx::Toast("THE CAP'S UP. WHEN IT DROPS, GO".into()));
+                s.show(Fx::Toast("TAKEN ON: THE STAKES TO THE MAN WITH THE CAP".into()));
+            } else if g.stood >= TAKE + HELD_UP {
+                t.last = "watched";
+                lapse(g, t, s, Some("NOT WITH A PANDA CAR SAT THERE WATCHING. ANOTHER DAY"));
             }
             return;
         }
@@ -311,14 +334,15 @@ fn lined(g: &mut Game, t: &mut Trotting, s: &mut Sim) {
     if let Some(r) = g.rival.as_ref() {
         rival::pull_up(s, r.car);
     }
-    if g.t < CAP_UP {
+    let (up, dropped) = g.moments.lined(g.t);
+    if up {
+        s.show(Fx::Toast("THE CAP'S UP. WHEN IT DROPS, GO".into()));
+    }
+    if !dropped {
         return;
     }
     // the cap drops: the stakes to the man who held it up, and away
     s.pay(g.stake.put_up());
-    if let Some(m) = g.cap.and_then(|c| s.mine(c)) {
-        m.gesture = 0;
-    }
     g.stage = Stage::On;
     g.t = 0.0;
     t.stride = Stride::default();
@@ -358,6 +382,7 @@ fn on(g: &mut Game, t: &mut Trotting, s: &mut Sim, dt: f32) {
         return finish(g, t, s, End::Off("down"));
     };
     (g.s, g.lat) = c.along([x, z], g.s);
+    g.moments.on(s, c, g.cap, [x, z]);
     g.gained = if t.stride.broken { g.gained + (v - TOP).max(0.0) * dt } else { 0.0 };
     let broken = s.his_car().is_some_and(|k| k.broken());
     let end = if t.panda.is_some() {
@@ -402,6 +427,7 @@ fn finish(g: &mut Game, t: &mut Trotting, s: &mut Sim, e: End) {
     let who = g.kind.says();
     let say = match e.decided() {
         Some(won) => {
+            g.moments.line(won, each > 0);
             s.pay(g.stake.settle(won));
             t.matches += 1;
             t.wins += won as u32;
@@ -452,11 +478,15 @@ fn over(g: &mut Game, _t: &mut Trotting, s: &mut Sim) {
             rival::pull_up(s, r.car);
         }
     }
+    g.moments.over(s, g.cap, g.t);
     let (px, pz) = (s.him().x, s.him().z);
     let far = |p: Option<(f32, f32)>| p.map_or(true, |(x, z)| (x - px).hypot(z - pz) > 150.0);
     let rp = g.rival.as_ref().and_then(|r| s.car(r.car.id())).map(|k| (k.x, k.z));
     let cp = g.cap.and_then(|c| s.person(c.id())).map(|h| (h.x, h.z));
-    if g.t > 40.0 || far(rp) && far(cp) {
+    // (the stakes his and waiting for him at the mark: the men wait a while longer, while he is
+    // about; nobody goes in the middle of something)
+    let wait = if g.moments.waiting_for_him() { 150.0 } else { 40.0 };
+    if !g.moments.busy() && (g.t > wait || far(rp) && far(cp)) {
         g.send_off(s);
     }
 }

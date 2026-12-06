@@ -232,7 +232,9 @@ pub(crate) fn drive(s: &mut Sim, r: &Rival, c: &Course, pace: f32, push: bool, p
     if let Some(t) = s.mine(r.car) {
         t.steer = (err * 2.2).clamp(-1.0, 1.0);
         t.throttle = if pace < 0.3 { -1.0 } else { 1.0 };
-        t.hb = false;
+        // (the reins held in to pull him back to a trot, as his own are with Space: the trap's
+        // paces walk him down, and the driver is seen to haul, `render/drive.rs`)
+        t.hb = pull;
         t.push = push && !pull;
         t.pace = if pace < f32::MAX / 2.0 { pace.max(0.0) } else { 0.0 };
     }

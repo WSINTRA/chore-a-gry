@@ -225,3 +225,124 @@ fn the_record_counts_matches_and_bookings() {
     let back = crate::record::RunRecord::load(&r.save());
     assert_eq!((back.matches, back.match_wins, back.booked), (2, 1, 1));
 }
+
+/// A panda car sat by the start (the traffic held up behind the traps lined across the lane)
+/// holds the take; 30 s of it and the men let the match go for the day, so neither waits on the
+/// other for ever: the other man goes, nothing is staked, nothing on his name.
+#[test]
+fn a_panda_car_sat_by_the_start_lets_the_match_go() {
+    let mut s = Sim::new(3);
+    let k = course::find("keld-lane").unwrap();
+    let co = &course::all()[k];
+    let (p, h) = co.at(0.0, 0.0);
+    (s.rig().him.x, s.rig().him.z) = (p[0], p[1]);
+    s.make_town_at(p[0], p[1]);
+    s.rig().vehicles.clear();
+    s.spawn_t = 1.0e9;
+    s.dispatch_t = 1.0e9;
+    let id = s.spawn_car(CarKind::Trap, p[0], p[1], h, 0);
+    s.rig().vehicles.iter_mut().find(|c| c.id == id).unwrap().driver = Driver::Player;
+    s.rig().him.car = Some(id);
+    s.rig().him.cash = 500;
+    let (q, _) = co.at(-15.0, 0.0);
+    let pid = s.spawn_car(CarKind::Police, q[0], q[1], h, 0);
+    s.rig().vehicles.iter_mut().find(|c| c.id == pid).unwrap().hb = true;
+    let mut g = Game::new(k, rival::Kind::Farmer, Style::Steady, 3, true);
+    g.bring_rival(&mut s);
+    mine(&mut s).game = Some(g);
+    let dt = 1.0 / 30.0;
+    for _ in 0..(20.0 / dt) as usize {
+        s.step(&Input::default(), dt);
+    }
+    assert_eq!(of(&s).game.as_ref().map(|g| g.stage), Some(Stage::Waiting), "held up, not taken on");
+    for _ in 0..(15.0 / dt) as usize {
+        s.step(&Input::default(), dt);
+    }
+    assert_eq!(of(&s).last, "watched");
+    assert!(of(&s).game.as_ref().map_or(true, |g| g.stage == Stage::Over && g.rival.is_none()), "the other man goes");
+    assert!(s.him().cash >= 500, "nothing staked (new ground found may pay)");
+    assert_eq!(crate::record::of(&s).booked, 0);
+}
+
+/// (measurement, not a check: `cargo test --release -p chore_core panda_call_offs -- --ignored
+/// --nocapture`) Over many seeds, a Keld Lane match taken on from the start the way a player
+/// does (pulled up beside the man, stood), the town's traffic and its panda cars about: how
+/// often a panda car calls it off, and when (before the off: held up or called off while lined;
+/// after it, by seconds into the match). He comes up from 25 m off and pulls up at the start 7 s
+/// later; with `AT_START=1` he is stood at the start from the first (as `trot-match`'s `cartp`).
+#[test]
+#[ignore]
+fn panda_call_offs_measured() {
+    let k = course::find("keld-lane").unwrap();
+    let co = &course::all()[k];
+    let (mut called, mut lined_off, mut first20, mut decided, mut held, mut n) = (0, 0, 0, 0, 0, 0);
+    let mut when = Vec::new();
+    for seed in 0..60u32 {
+        let mut s = Sim::new(seed);
+        // (he comes up from 25 m off, stood there 7 s, then pulls up at the start)
+        let (p, h) = co.at(0.0, 0.0);
+        let (q, _) = if std::env::var("AT_START").is_ok() { (p, h) } else { co.at(25.0, 0.0) };
+        (s.rig().him.x, s.rig().him.z) = (q[0], q[1]);
+        s.make_town_at(p[0], p[1]);
+        s.rig().vehicles.clear();
+        s.dispatch_t = 1.0e9;
+        let id = s.spawn_car(CarKind::Trap, q[0], q[1], h, 0);
+        s.rig().vehicles.iter_mut().find(|c| c.id == id).unwrap().driver = Driver::Player;
+        s.rig().him.car = Some(id);
+        s.rig().him.cash = 500;
+        let mut g = Game::new(k, rival::Kind::Farmer, Style::Steady, seed, true);
+        g.bring_rival(&mut s);
+        let t = mine(&mut s);
+        t.bot = Bot::Feather;
+        t.game = Some(g);
+        let dt = 1.0 / 30.0;
+        let (mut time, mut lined_at, mut on_at) = (0.0f32, None, None);
+        let mut was_lined = false;
+        loop {
+            s.step(&Input::default(), dt);
+            time += dt;
+            if (time - 7.0).abs() < dt * 0.5 {
+                let c = s.rig().vehicles.iter_mut().find(|c| c.id == id).unwrap();
+                (c.x, c.z, c.vx, c.vz) = (p[0], p[1], 0.0, 0.0);
+                (s.rig().him.x, s.rig().him.z) = (p[0], p[1]);
+            }
+            let Some(g) = of(&s).game.as_ref() else { break };
+            if g.stage == Stage::Lined && lined_at.is_none() {
+                lined_at = Some(time);
+                was_lined = true;
+            }
+            if g.stage == Stage::On && on_at.is_none() {
+                on_at = Some(time);
+            }
+            if g.stage == Stage::Over || time > 700.0 {
+                break;
+            }
+        }
+        n += 1;
+        let last = of(&s).last;
+        // (taken on later than the 2 s stood: a panda near the start held it up)
+        if lined_at.is_some_and(|l| l > 9.6) {
+            held += 1;
+        }
+        let secs = of(&s).game.as_ref().map_or(0.0, |g| g.clock);
+        match (last, on_at) {
+            ("police", None) if was_lined => lined_off += 1,
+            ("police", Some(_)) => {
+                called += 1;
+                when.push(secs as i32);
+                if secs < 20.0 {
+                    first20 += 1;
+                }
+            }
+            ("won" | "lost" | "out" | "beat", _) => decided += 1,
+            _ => {}
+        }
+        println!("seed {seed}: {last} lined {lined_at:?} on {on_at:?} secs {secs:.0}");
+        if lined_at.is_none() {
+            for c in s.rig().vehicles.iter().filter(|c| c.kind.is_cop() && (c.x - p[0]).hypot(c.z - p[1]) < 160.0) {
+                println!("  cop {} d {:.0} v {:.1} ai {} driver {:?} wreck {} stuck {:.1} officers {}", c.id, (c.x - p[0]).hypot(c.z - p[1]), c.vx.hypot(c.vz), c.ai.is_some(), c.driver, c.wreck, c.stuck, c.officers);
+            }
+        }
+    }
+    println!("KELD over {n} seeds: police before the off {lined_off}, police after the off {called} (of them in the first 20 s: {first20}; at {when:?} s), decided {decided}, take held up by a panda near the start {held}");
+}
