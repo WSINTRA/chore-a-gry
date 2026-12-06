@@ -456,10 +456,13 @@ impl App {
             _ => HKind::Ped,
         };
         let (h, x, z) = (s.him().heading, s.him().x, s.him().z);
-        // side by side, so that several can be put down and looked at together
-        let across = ((s.people().len() % 7) as f32 - 3.0) * 0.85;
-        let i = s.spawn_human(kind, x + h.sin() * 3.0 + h.cos() * across, z + h.cos() * 3.0 - h.sin() * across);
-        s.rig().people[i].look = kind.wear(g(0, 0.0) as u32);
+        // side by side, so that several can be put down and looked at together; `ped ahead
+        // <metres>`: one passer-by straight in front of him that far (in the way of what he drives)
+        let ahead = word == "ahead";
+        let across = if ahead { 0.0 } else { ((s.people().len() % 7) as f32 - 3.0) * 0.85 };
+        let d = if ahead { g(0, 4.0) } else { 3.0 };
+        let i = s.spawn_human(kind, x + h.sin() * d + h.cos() * across, z + h.cos() * d - h.sin() * across);
+        s.rig().people[i].look = kind.wear(if ahead { 0 } else { g(0, 0.0) as u32 });
         self.last_ped = Some(s.rig().people[i].id);
         // `ped cast <name>`: one of the story's people with a model of their own
         if word == "cast" {

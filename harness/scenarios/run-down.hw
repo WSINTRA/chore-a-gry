@@ -1,0 +1,695 @@
+# Running people down (core/src/sim/people.rs `humans_vs_cars`, sim/hazards.rs `hurt_human`, sim/police.rs `reported`): on Coast Road by day, the roads cleared (`deserted`: the police still come), Ladjo drives each thing he can drive into a passer-by put straight in his way (`ped ahead`), just past his nose, once at a pace that knocks them down (a trap at the trot) and once at one that kills (on it; not the dumper: flat out it only knocks down), and drives on. Each time it is rung in and the police come for him, sized by the harm: knocked down, heat 1 and they know where he is for 30 s (`heat_told`); killed, heat 2 (armed response) and 60 s; their cars after him (`chasers`). And he gains nothing by it: `cash` stays 0 and nobody leaves cash on the ground (`cash_drops`). The 12 s and 25 s states are what came of it. Between, the heat is let go with the dev switch while he is 700 m off, so that the last vehicle is cleared away.
+hud off
+time 11
+deserted
+# --- sedan: knocked down
+dev noheat 1
+until dead == false 40
+wait 3
+tp 90 300 0
+deserted
+wait 2
+tp 95 -400 0
+deserted
+dev noheat 0
+wait 1
+expect in_car == false
+cash 0
+hp 100
+expect heat == 0
+spawn sedan
+mount
+until in_car == true 4
+cartp lane 95 -400 0
+wait 0.5
+key w down
+speed 0.25
+until car_kmh > 22 15
+ped ahead 3.10
+wait 0.5
+speed 1
+wait 2.5
+release
+state sedan-knock
+expect heat >= 1
+expect heat_told > 25
+expect heat_told < 30
+expect chasers > 0
+expect cash == 0
+expect cash_drops == 0
+wait 9
+state sedan-knock-12s
+wait 13
+state sedan-knock-25s
+expect cash_drops == 0
+# --- sedan: killed
+dev noheat 1
+until dead == false 40
+wait 3
+tp 90 300 0
+deserted
+wait 2
+tp 95 -400 0
+deserted
+dev noheat 0
+wait 1
+expect in_car == false
+cash 0
+hp 100
+expect heat == 0
+spawn sedan
+mount
+until in_car == true 4
+cartp lane 95 -400 0
+wait 0.5
+key w down
+speed 0.25
+until car_kmh > 45 15
+ped ahead 3.10
+wait 0.5
+speed 1
+wait 2.5
+release
+state sedan-kill
+expect heat >= 2
+expect heat_told > 55
+expect chasers > 0
+expect cash == 0
+expect cash_drops == 0
+wait 9
+state sedan-kill-12s
+expect heat >= 2
+expect heat_told > 40
+wait 13
+state sedan-kill-25s
+expect cash_drops == 0
+# --- police: knocked down
+dev noheat 1
+until dead == false 40
+wait 3
+tp 90 300 0
+deserted
+wait 2
+tp 95 -400 0
+deserted
+dev noheat 0
+wait 1
+expect in_car == false
+cash 0
+hp 100
+expect heat == 0
+spawn police
+mount
+until in_car == true 4
+cartp lane 95 -400 0
+wait 0.5
+key w down
+speed 0.25
+until car_kmh > 22 15
+ped ahead 3.00
+wait 0.5
+speed 1
+wait 2.5
+release
+state police-knock
+expect heat >= 1
+expect heat_told > 25
+expect heat_told < 30
+expect chasers > 0
+expect cash == 0
+expect cash_drops == 0
+wait 9
+state police-knock-12s
+wait 13
+state police-knock-25s
+expect cash_drops == 0
+# --- police: killed
+dev noheat 1
+until dead == false 40
+wait 3
+tp 90 300 0
+deserted
+wait 2
+tp 95 -400 0
+deserted
+dev noheat 0
+wait 1
+expect in_car == false
+cash 0
+hp 100
+expect heat == 0
+spawn police
+mount
+until in_car == true 4
+cartp lane 95 -400 0
+wait 0.5
+key w down
+speed 0.25
+until car_kmh > 45 15
+ped ahead 3.00
+wait 0.5
+speed 1
+wait 2.5
+release
+state police-kill
+expect heat >= 2
+expect heat_told > 55
+expect chasers > 0
+expect cash == 0
+expect cash_drops == 0
+wait 9
+state police-kill-12s
+expect heat >= 2
+expect heat_told > 40
+wait 13
+state police-kill-25s
+expect cash_drops == 0
+# --- pickup: knocked down
+dev noheat 1
+until dead == false 40
+wait 3
+tp 90 300 0
+deserted
+wait 2
+tp 95 -400 0
+deserted
+dev noheat 0
+wait 1
+expect in_car == false
+cash 0
+hp 100
+expect heat == 0
+spawn pickup
+mount
+until in_car == true 4
+cartp lane 95 -400 0
+wait 0.5
+key w down
+speed 0.25
+until car_kmh > 22 15
+ped ahead 3.05
+wait 0.5
+speed 1
+wait 2.5
+release
+state pickup-knock
+expect heat >= 1
+expect heat_told > 25
+expect heat_told < 30
+expect chasers > 0
+expect cash == 0
+expect cash_drops == 0
+wait 9
+state pickup-knock-12s
+wait 13
+state pickup-knock-25s
+expect cash_drops == 0
+# --- pickup: killed
+dev noheat 1
+until dead == false 40
+wait 3
+tp 90 300 0
+deserted
+wait 2
+tp 95 -400 0
+deserted
+dev noheat 0
+wait 1
+expect in_car == false
+cash 0
+hp 100
+expect heat == 0
+spawn pickup
+mount
+until in_car == true 4
+cartp lane 95 -400 0
+wait 0.5
+key w down
+speed 0.25
+until car_kmh > 45 15
+ped ahead 3.05
+wait 0.5
+speed 1
+wait 2.5
+release
+state pickup-kill
+expect heat >= 2
+expect heat_told > 55
+expect chasers > 0
+expect cash == 0
+expect cash_drops == 0
+wait 9
+state pickup-kill-12s
+expect heat >= 2
+expect heat_told > 40
+wait 13
+state pickup-kill-25s
+expect cash_drops == 0
+# --- trap: knocked down
+dev noheat 1
+until dead == false 40
+wait 3
+tp 90 300 0
+deserted
+wait 2
+tp 95 -400 0
+deserted
+dev noheat 0
+wait 1
+expect in_car == false
+cash 0
+hp 100
+expect heat == 0
+spawn trap
+mount
+until in_car == true 4
+cartp lane 95 -400 0
+wait 0.5
+key w down
+speed 0.25
+until car_kmh > 18.5 15
+ped ahead 3.15
+wait 0.5
+speed 1
+wait 2.5
+release
+state trap-knock
+expect heat >= 1
+expect heat_told > 25
+expect heat_told < 30
+expect chasers > 0
+expect cash == 0
+expect cash_drops == 0
+wait 9
+state trap-knock-12s
+wait 13
+state trap-knock-25s
+expect cash_drops == 0
+# --- trap: killed
+dev noheat 1
+until dead == false 40
+wait 3
+tp 90 300 0
+deserted
+wait 2
+tp 95 -400 0
+deserted
+dev noheat 0
+wait 1
+expect in_car == false
+cash 0
+hp 100
+expect heat == 0
+spawn trap
+mount
+until in_car == true 4
+cartp lane 95 -400 0
+wait 0.5
+key w down
+key shift down
+speed 0.25
+until car_kmh > 32 15
+ped ahead 3.15
+wait 0.5
+speed 1
+wait 2.5
+release
+state trap-kill
+expect heat >= 2
+expect heat_told > 55
+expect chasers > 0
+expect cash == 0
+expect cash_drops == 0
+wait 9
+state trap-kill-12s
+expect heat >= 2
+expect heat_told > 40
+wait 13
+state trap-kill-25s
+expect cash_drops == 0
+# --- moto: knocked down
+dev noheat 1
+until dead == false 40
+wait 3
+tp 90 300 0
+deserted
+wait 2
+tp 95 -400 0
+deserted
+dev noheat 0
+wait 1
+expect in_car == false
+cash 0
+hp 100
+expect heat == 0
+spawn moto
+mount
+until in_car == true 4
+cartp lane 95 -400 0
+wait 0.5
+key w down
+speed 0.25
+until car_kmh > 22 15
+ped ahead 1.90
+wait 0.5
+speed 1
+wait 2.5
+release
+state moto-knock
+expect heat >= 1
+expect heat_told > 25
+expect heat_told < 30
+expect chasers > 0
+expect cash == 0
+expect cash_drops == 0
+wait 9
+state moto-knock-12s
+wait 13
+state moto-knock-25s
+expect cash_drops == 0
+# --- moto: killed
+dev noheat 1
+until dead == false 40
+wait 3
+tp 90 300 0
+deserted
+wait 2
+tp 95 -400 0
+deserted
+dev noheat 0
+wait 1
+expect in_car == false
+cash 0
+hp 100
+expect heat == 0
+spawn moto
+mount
+until in_car == true 4
+cartp lane 95 -400 0
+wait 0.5
+key w down
+speed 0.25
+until car_kmh > 45 15
+ped ahead 1.90
+wait 0.5
+speed 1
+wait 2.5
+release
+state moto-kill
+expect heat >= 2
+expect heat_told > 55
+expect chasers > 0
+expect cash == 0
+expect cash_drops == 0
+wait 9
+state moto-kill-12s
+expect heat >= 2
+expect heat_told > 40
+wait 13
+state moto-kill-25s
+expect cash_drops == 0
+# --- tractor: knocked down
+dev noheat 1
+until dead == false 40
+wait 3
+tp 90 300 0
+deserted
+wait 2
+tp 95 -400 0
+deserted
+dev noheat 0
+wait 1
+expect in_car == false
+cash 0
+hp 100
+expect heat == 0
+spawn tractor
+mount
+until in_car == true 4
+cartp lane 95 -400 0
+wait 0.5
+key w down
+speed 0.25
+until car_kmh > 22 15
+ped ahead 2.55
+wait 0.5
+speed 1
+wait 2.5
+release
+state tractor-knock
+expect heat >= 1
+expect heat_told > 25
+expect heat_told < 30
+expect chasers > 0
+expect cash == 0
+expect cash_drops == 0
+wait 9
+state tractor-knock-12s
+wait 13
+state tractor-knock-25s
+expect cash_drops == 0
+# --- tractor: killed
+dev noheat 1
+until dead == false 40
+wait 3
+tp 90 300 0
+deserted
+wait 2
+tp 95 -400 0
+deserted
+dev noheat 0
+wait 1
+expect in_car == false
+cash 0
+hp 100
+expect heat == 0
+spawn tractor
+mount
+until in_car == true 4
+cartp lane 95 -400 0
+wait 0.5
+key w down
+speed 0.25
+until car_kmh > 33 15
+ped ahead 2.55
+wait 0.5
+speed 1
+wait 2.5
+release
+state tractor-kill
+expect heat >= 2
+expect heat_told > 55
+expect chasers > 0
+expect cash == 0
+expect cash_drops == 0
+wait 9
+state tractor-kill-12s
+expect heat >= 2
+expect heat_told > 40
+wait 13
+state tractor-kill-25s
+expect cash_drops == 0
+# --- quad: knocked down
+dev noheat 1
+until dead == false 40
+wait 3
+tp 90 300 0
+deserted
+wait 2
+tp 95 -400 0
+deserted
+dev noheat 0
+wait 1
+expect in_car == false
+cash 0
+hp 100
+expect heat == 0
+spawn quad
+mount
+until in_car == true 4
+cartp lane 95 -400 0
+wait 0.5
+key w down
+speed 0.25
+until car_kmh > 22 15
+ped ahead 1.90
+wait 0.5
+speed 1
+wait 2.5
+release
+state quad-knock
+expect heat >= 1
+expect heat_told > 25
+expect heat_told < 30
+expect chasers > 0
+expect cash == 0
+expect cash_drops == 0
+wait 9
+state quad-knock-12s
+wait 13
+state quad-knock-25s
+expect cash_drops == 0
+# --- quad: killed
+dev noheat 1
+until dead == false 40
+wait 3
+tp 90 300 0
+deserted
+wait 2
+tp 95 -400 0
+deserted
+dev noheat 0
+wait 1
+expect in_car == false
+cash 0
+hp 100
+expect heat == 0
+spawn quad
+mount
+until in_car == true 4
+cartp lane 95 -400 0
+wait 0.5
+key w down
+speed 0.25
+until car_kmh > 45 15
+ped ahead 1.90
+wait 0.5
+speed 1
+wait 2.5
+release
+state quad-kill
+expect heat >= 2
+expect heat_told > 55
+expect chasers > 0
+expect cash == 0
+expect cash_drops == 0
+wait 9
+state quad-kill-12s
+expect heat >= 2
+expect heat_told > 40
+wait 13
+state quad-kill-25s
+expect cash_drops == 0
+# --- horsebox: knocked down
+dev noheat 1
+until dead == false 40
+wait 3
+tp 90 300 0
+deserted
+wait 2
+tp 95 -400 0
+deserted
+dev noheat 0
+wait 1
+expect in_car == false
+cash 0
+hp 100
+expect heat == 0
+spawn horsebox
+mount
+until in_car == true 4
+cartp lane 95 -400 0
+wait 0.5
+key w down
+speed 0.25
+until car_kmh > 22 15
+ped ahead 4.85
+wait 0.5
+speed 1
+wait 2.5
+release
+state horsebox-knock
+expect heat >= 1
+expect heat_told > 25
+expect heat_told < 30
+expect chasers > 0
+expect cash == 0
+expect cash_drops == 0
+wait 9
+state horsebox-knock-12s
+wait 13
+state horsebox-knock-25s
+expect cash_drops == 0
+# --- horsebox: killed
+dev noheat 1
+until dead == false 40
+wait 3
+tp 90 300 0
+deserted
+wait 2
+tp 95 -400 0
+deserted
+dev noheat 0
+wait 1
+expect in_car == false
+cash 0
+hp 100
+expect heat == 0
+spawn horsebox
+mount
+until in_car == true 4
+cartp lane 95 -400 0
+wait 0.5
+key w down
+speed 0.25
+until car_kmh > 40 15
+ped ahead 4.85
+wait 0.5
+speed 1
+wait 2.5
+release
+state horsebox-kill
+expect heat >= 2
+expect heat_told > 55
+expect chasers > 0
+expect cash == 0
+expect cash_drops == 0
+wait 9
+state horsebox-kill-12s
+expect heat >= 2
+expect heat_told > 40
+wait 13
+state horsebox-kill-25s
+expect cash_drops == 0
+# --- dumper: knocked down
+dev noheat 1
+until dead == false 40
+wait 3
+tp 90 300 0
+deserted
+wait 2
+tp 95 -400 0
+deserted
+dev noheat 0
+wait 1
+expect in_car == false
+cash 0
+hp 100
+expect heat == 0
+spawn dumper
+mount
+until in_car == true 4
+cartp lane 95 -400 0
+wait 0.5
+key w down
+speed 0.25
+until car_kmh > 20 15
+ped ahead 2.70
+wait 0.5
+speed 1
+wait 2.5
+release
+state dumper-knock
+expect heat >= 1
+expect heat_told > 25
+expect heat_told < 30
+expect chasers > 0
+expect cash == 0
+expect cash_drops == 0
+wait 9
+state dumper-knock-12s
+wait 13
+state dumper-knock-25s
+expect cash_drops == 0
+dev noheat 0
+deserted off

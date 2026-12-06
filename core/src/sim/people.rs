@@ -1260,6 +1260,61 @@ mod tests {
         s
     }
 
+    /// Somebody stood just inside the nose of `car` (its front circle), struck by it once at
+    /// `speed` m/s along its heading (0: +z): the sim after.
+    fn run_down(x: f32, z: f32, kind: CarKind, driver: Driver, who: HKind, speed: f32, stood_down: bool) -> Sim {
+        let mut s = alone(x, z);
+        s.asked.stand_down = stood_down;
+        let car = s.spawn_car(kind, x, z, 0.0, 0);
+        let i = s.car_index(car).unwrap();
+        if driver == Driver::Player {
+            s.seat_player(i);
+        } else {
+            s.cars[i].driver = driver;
+        }
+        s.cars[i].vz = speed;
+        let (off, rad) = (s.cars[i].off, s.cars[i].rad);
+        s.spawn_human(who, x, z + off + rad * 0.5);
+        s.humans_vs_cars();
+        s
+    }
+
+    /// Running somebody down in anything he drives is a crime the police come to and know
+    /// where to find him for (`Sim::reported`), sized by the harm: knocked down, heat 1; killed,
+    /// heat 2 (armed response); an officer killed, heat 3. And it pays him nothing: no cash
+    /// dropped by the dead, nothing for an officer. Stood down for a scene's beats, nothing is
+    /// raised; a car nobody is driving is not his crime.
+    #[test]
+    fn running_somebody_down_brings_the_police_and_pays_him_nothing() {
+        let (x, z) = open_spot();
+        let kinds = [CarKind::Sedan, CarKind::Police, CarKind::Pickup, CarKind::Trap, CarKind::Moto, CarKind::Tractor, CarKind::Quad, CarKind::Dumper, CarKind::Horsebox];
+        for kind in kinds {
+            for (speed, killed, level, told) in [(7.0, false, 1, REPORTED_HURT), (12.0, true, 2, REPORTED_KILLED)] {
+                let s = run_down(x, z, kind, Driver::Player, HKind::Ped, speed, false);
+                let what = format!("{kind:?} at {speed} m/s");
+                assert_eq!(s.humans[0].dead, killed, "{what}: killed");
+                assert!(s.humans[0].hp < 40.0, "{what}: not struck");
+                assert_eq!(s.heat.level, level, "{what}: heat");
+                assert!(s.heat.told >= told, "{what}: the police know where he is for {} s", s.heat.told);
+                assert_eq!(s.player.cash, 0, "{what}: cash");
+                assert!(s.pickups.iter().all(|p| p.kind != PickKind::Cash), "{what}: cash dropped");
+            }
+        }
+        // an officer killed: heat 3 and nothing paid
+        let s = run_down(x, z, CarKind::Sedan, Driver::Player, HKind::Cop, 20.0, false);
+        assert!(s.humans[0].dead);
+        assert_eq!((s.heat.level, s.player.cash), (3, 0));
+        // stood down for a scene: nothing raised, nothing reported
+        let s = run_down(x, z, CarKind::Sedan, Driver::Player, HKind::Ped, 12.0, true);
+        assert!(s.humans[0].dead);
+        assert_eq!((s.heat.level, s.heat.told), (0, 0.0));
+        // somebody else's driving: not his crime, and nothing on the ground for him either
+        let s = run_down(x, z, CarKind::Sedan, Driver::Ai, HKind::Ped, 12.0, false);
+        assert!(s.humans[0].dead);
+        assert_eq!((s.heat.level, s.heat.told), (0, 0.0));
+        assert!(s.pickups.iter().all(|p| p.kind != PickKind::Cash));
+    }
+
     /// An open, nearly flat spot near the start: nothing solid within 14 m.
     fn open_spot() -> (f32, f32) {
         let s = alone(-72.7, 16.0);
