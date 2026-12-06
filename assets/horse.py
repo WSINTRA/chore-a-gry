@@ -22,7 +22,7 @@ FLOW = (0.70, 1.00)
 coat = k.mat_patches("coat", (0.035, 0.03, 0.028), (0.86, 0.83, 0.76), scale=1.35, threshold=0.5, seed=3.7, rough=0.5, surf="fur", flow_z=FLOW)
 white = k.mat("white", (0.86, 0.83, 0.76), rough=0.55, wear=0.12, surf="fur", flow_z=FLOW)
 black = k.mat("black", (0.03, 0.026, 0.024), rough=0.5, surf="fur", flow_z=FLOW)
-hoof = k.mat("hoof", (0.16, 0.14, 0.12), rough=0.4, wear=0.2, surf="horn")
+hoof = k.mat("hoof", (0.16, 0.14, 0.12), rough=0.62, wear=0.2, surf="horn")
 muzzle = k.mat("muzzle", (0.30, 0.23, 0.22), rough=0.6, wear=0.15, surf="skin")
 eye = k.mat("eye", (0.02, 0.015, 0.012), rough=0.06, surf="gloss")
 mane_m = k.mat_patches("mane", (0.04, 0.035, 0.03), (0.84, 0.80, 0.72), scale=2.2, threshold=0.52, seed=1.2, rough=0.85, surf="hair", strand=110.0, bump=1.6)
@@ -32,6 +32,34 @@ sock = k.mat("sock", (0.86, 0.83, 0.76), rough=0.8, wear=0.12, surf="hair", stra
 ear_a = k.mat("ear_a", (0.03, 0.026, 0.024), rough=0.6, wear=0.05, surf="fur")
 ear_b = k.mat("ear_b", (0.86, 0.83, 0.76), rough=0.6, wear=0.05, surf="fur")
 dock_m = k.mat("dock", (0.03, 0.026, 0.024), rough=0.85, wear=0.05, surf="hair", strand=110.0, bump=1.4)
+
+
+def _horn(m):
+    """Hoof horn: growth lines from the coronet to the ground, paler streaks between darker ones,
+    a dark band under the hair at the top and chalky, chipped wear round the bottom of the toe."""
+    nt = m.node_tree
+    bc = nt.nodes["Principled BSDF"].inputs["Base Color"]
+    p = k._pos(nt)
+    s = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(p, s.inputs[0])
+    z = s.outputs[2]
+    if bc.links:
+        col = bc.links[0].from_socket
+    else:
+        rgb = nt.nodes.new("ShaderNodeRGB")
+        rgb.outputs[0].default_value = tuple(bc.default_value)
+        col = rgb.outputs[0]
+    lines = k._noise(nt, p, 55.0, detail=3.0, stretch=(1.0, 1.0, 0.03))
+    col = k._mix(nt, col, (0.30, 0.25, 0.19), k._range(nt, lines, 0.50, 0.64, 0.0, 0.6))
+    col = k._mix(nt, col, (0.05, 0.04, 0.035), k._range(nt, lines, 0.40, 0.30, 0.0, 0.7))
+    col = k._mix(nt, col, (0.045, 0.04, 0.035), k._range(nt, z, 0.07, 0.09, 0.0, 0.8))
+    chip = k._noise(nt, p, 90.0, detail=2.0)
+    worn = k._mul(nt, k._range(nt, z, 0.028, 0.004, 0.0, 1.0), k._range(nt, chip, 0.35, 0.6, 0.4, 1.0))
+    col = k._mix(nt, col, (0.46, 0.41, 0.34), worn)
+    nt.links.new(col, bc)
+
+
+_horn(hoof)
 
 # ---- the shape: muscle masses and bones as distance fields (assets/sdf.py), one smooth whole
 # cut into the parts the game turns, each part closing under its neighbours
@@ -308,18 +336,18 @@ for sy in (-1, 1):
 # ---- ears: cupped, open to the front and a little out, the tips turned in
 def ear(part, sy, mat):
     base = np.array((1.175, sy * 0.068, 1.905))
-    ax = np.array((0.10, sy * 0.30, 1.0))
+    ax = np.array((0.16, sy * 0.28, 1.0))
     ax /= np.linalg.norm(ax)
     fwd = np.array((1.0, sy * 0.45, 0.0))
     fwd -= ax * (fwd @ ax)
     fwd /= np.linalg.norm(fwd)
     side = np.cross(ax, fwd)
-    L, n, A = 0.125, 11, math.radians(118)
+    L, n, A = 0.14, 11, math.radians(118)
     verts, rings = [], []
     for i in range(n):
         v = i / (n - 1)
-        w = 0.041 * (1.0 - v ** 2.2) * (1.0 + 0.25 * math.sin(PI * v))
-        dp = 0.028 * (1.0 - v ** 1.8) * (1.0 + 0.2 * math.sin(PI * v))
+        w = 0.047 * (1.0 - v ** 2.8) * (1.0 + 0.22 * math.sin(PI * v))
+        dp = 0.031 * (1.0 - v ** 2.2) * (1.0 + 0.2 * math.sin(PI * v))
         th = 0.0035 + 0.004 * (1.0 - v)
         c = base + ax * L * v + np.array((0.0, -sy * 0.018, 0.0)) * v * v + fwd * 0.012 * v * v
         ring = []
@@ -414,23 +442,44 @@ whole = B.whole
 
 # the mane: heavy, mostly to the near side, from the poll to the withers
 k.set_part("neck", NECK)
+def wavy(path, amp, phase, turns=1.3):
+    """A strand's gentle wave, along the neck (x), growing from the root."""
+    t = np.linspace(0.0, 1.0, len(path))
+    out = path.copy()
+    out[:, 0] += amp * t * np.sin(2 * PI * turns * t + phase)
+    return out
+
+
+# the mane: falls to the off side in clumps of strands, each clump lifted off the crest and
+# parting from the next; a few hang on the near side
 for i, c in enumerate(CREST[1:-1]):
     t = i / (len(CREST) - 3)
-    for layer in range(4):
-        side = 1.0 if rng.random() > 0.22 else -1.0
-        y0 = side * (0.004 + 0.009 * layer) + rng.normal(0, 0.006)
-        start = c + np.array((rng.normal(0, 0.008), y0, -0.006))
-        ln = (0.20 + 0.22 * math.sin(PI * (0.15 + 0.8 * t))) * (0.7 + 0.5 * rng.random()) * (1.0 - 0.12 * layer)
-        path = fall(whole, start, (rng.normal(-0.1, 0.05), side * 1.0, 0.05), ln, n=10, off=0.005 + 0.006 * layer, pull=0.6)
-        lock("mane_lock", path, 0.036 + 0.02 * rng.random(), mane_m, whole, segs=4, flat=0.28)
+    side = 1.0 if rng.random() > 0.1 else -1.0
+    base_ln = (0.22 + 0.22 * math.sin(PI * (0.15 + 0.8 * t))) * (0.75 + 0.45 * rng.random())
+    lean = rng.normal(-0.15, 0.08)
+    phase = rng.uniform(0, 2 * PI)
+    for s in range(6):
+        y0 = side * (0.002 + 0.006 * s) + rng.normal(0, 0.004)
+        start = c + np.array((rng.normal(0, 0.007), y0, -0.004 - 0.002 * s))
+        ln = base_ln * (0.65 + 0.45 * rng.random())
+        first = (lean + rng.normal(0, 0.06), side * 1.0, 0.35 - 0.05 * s)
+        path = fall(whole, start, first, ln, n=10, off=0.006 + 0.004 * s, pull=0.55)
+        path = wavy(path, 0.008 + 0.006 * rng.random(), phase + rng.normal(0, 0.5))
+        lock("mane_lock", path, 0.013 + 0.008 * rng.random(), mane_m, whole, segs=4, flat=0.6, tip=0.002)
 
-# the forelock, from between the ears down over the forehead
+# the forelock, from between the ears down over the forehead, a little to one side
+FACE_DIR = np.array((0.84, 0.0, -0.55)) / np.linalg.norm((0.84, 0.0, -0.55))
 k.set_part("head", POLL)
-for i in range(9):
-    y0 = (i - 4) * 0.011 + rng.normal(0, 0.004)
-    start = np.array((1.17 + rng.normal(0, 0.008), y0, 1.935))
-    path = fall(whole, start, (1.0, y0 * 2.0, 0.25), 0.17 + 0.07 * rng.random(), n=8, off=0.008, pull=0.4)
-    lock("forelock", path, 0.018 + 0.006 * rng.random(), mane_m, whole, segs=4)
+for i in range(14):
+    y0 = rng.normal(0.0, 0.018)
+    start = np.array((1.165 + rng.normal(0, 0.01), y0, 1.935 + rng.normal(0, 0.005)))
+    # (laid down the face, which runs forward and down from the poll: falling straight down
+    # from the top of the poll would only pile the hair up there)
+    ln, n = 0.14 + 0.10 * rng.random(), 8
+    lat = np.array((0.0, 1.0, 0.0)) * (y0 * 1.2 + rng.normal(0.01, 0.012))
+    pts = [start + (FACE_DIR * (ln * i / (n - 1)) + lat * (i / (n - 1))) for i in range(n)]
+    path = sdf.onto(whole, np.array(pts), 0.006 + 0.004 * rng.random())
+    lock("forelock", path, 0.011 + 0.006 * rng.random(), mane_m, whole, segs=4, flat=0.6, tip=0.002)
 
 # the tail: a full fall of hair from the dock to near the ground
 k.set_part("tail", DOCK)
@@ -536,7 +585,8 @@ def quick_look():
     views = [("side", (0.3, -4.6, 1.3), (0.2, 0, 1.0), 40), ("front", (3.6, 1.9, 1.7), (0.5, 0, 1.2), 40),
              ("head", (2.3, -1.1, 1.95), (1.4, 0, 1.70), 55), ("legs", (0.9, -2.0, 0.55), (0.0, 0, 0.45), 40),
              ("back", (-3.4, 2.4, 1.6), (0.0, 0, 1.0), 40), ("mane", (0.9, 2.3, 1.7), (0.85, 0, 1.55), 45),
-             ("headside", (1.4, -1.5, 1.75), (1.4, 0, 1.72), 60)]
+             ("headside", (1.4, -1.5, 1.75), (1.4, 0, 1.72), 60),
+             ("forehead", (2.0, -0.35, 2.15), (1.3, 0, 1.82), 55), ("hoof", (1.0, -0.65, 0.16), (0.6, -0.18, 0.07), 45)]
     want = [w for w in str(ARGS.get("poses", "rest,graze,stride")).split(",") if w]
     only = [w for w in str(ARGS.get("views", "")).split(",") if w]
     views = [v for v in views if not only or v[0] in only]
