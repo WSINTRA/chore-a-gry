@@ -306,24 +306,24 @@ impl Sim {
         if by_player && !self.player.dead && !self.asked.stand_down {
             self.tell(Event::Harmed { id, police: kind != HKind::Ped, how, dead: dead_now });
         }
+        // (nobody hurt or killed leaves him anything: no cash on the ground, nothing paid for
+        // an officer)
         if by_player {
+            // run down: it is seen and rung in, and a death on the road brings armed response
+            let motor = how == Harm::Motor;
             if kind == HKind::Ped {
                 self.crime(8.0, 1);
+                if dead_now {
+                    self.crime(14.0, if motor { 2 } else { 1 });
+                }
             } else {
                 self.crime(18.0, 2);
-            }
-        }
-        if dead_now {
-            if kind == HKind::Ped {
-                let amount = 20 + (id % 100) as i64;
-                let pid = self.id();
-                self.pickups.push(Pickup { id: pid, kind: PickKind::Cash, x, z, ttl: 40.0, amount, tag: 0 });
-                if by_player {
-                    self.crime(14.0, 1);
+                if dead_now {
+                    self.crime(35.0, 3);
                 }
-            } else if by_player && !self.player.dead {
-                self.crime(35.0, 3);
-                self.player.cash += 200;
+            }
+            if motor {
+                self.reported(if dead_now { REPORTED_KILLED } else { REPORTED_HURT });
             }
         }
     }
@@ -749,8 +749,9 @@ impl Sim {
                         Some(if first { "A GUN. THE NUMBER KEYS DRAW IT, G PUTS IT AWAY".to_string() } else { "AMMO".to_string() })
                     }
                     PickKind::Cash => {
-                        // (cash dropped by somebody downed: "a few bar", bar a pound in
-                        // Angloromani, story/words.txt; "KUSHTI" is for honest pay, `jobs/run.rs`)
+                        // (cash on the ground: "a few bar", bar a pound in Angloromani,
+                        // story/words.txt; "KUSHTI" is for honest pay, `jobs/run.rs`. Nobody
+                        // hurt or killed drops any now, `hurt_human`: nothing else puts it down)
                         p.cash += pk.amount;
                         Some(format!("A FEW BAR  +\u{a3}{}", pk.amount))
                     }

@@ -111,6 +111,9 @@ pub const SNAPSHOT_KEYS: &[&str] = &[
     "ramp", "boxed", "ramp_frames", "ramp_sink", "ramp_float",
     // App::board_snapshot: how far into vehicles he went getting in and out the last time (`sim/doors.rs`)
     "board_in", "board_out", "board_by",
+    // App::police_snapshot: the police cars after him, how long they still know where he is, cash
+    // lying about to be picked up
+    "chasers", "heat_told", "cash_drops",
     // App::blend_snapshot: the snap measure of the posing (`render/blend.rs`, harness/docs/blend.md)
     // App::animq_snapshot: the movement-quality probe (`render/animq.rs`, harness/docs/animq.md)
     "aq",
@@ -181,6 +184,16 @@ impl App {
             r.1,
             r.2,
         )
+    }
+
+    /// The police's answer to him (harness/docs/game.md): their cars after him now, the seconds
+    /// they still know where he is without seeing him (a reported crime), and the cash lying
+    /// about to be picked up.
+    fn police_snapshot(&self) -> String {
+        let s = &self.sim;
+        let chasers = s.cars().iter().filter(|c| c.kind.is_cop() && !c.wreck && c.ai.as_ref().is_some_and(|a| a.chase)).count();
+        let drops = s.pickups.iter().filter(|p| p.kind == crate::sim::PickKind::Cash && p.tag == 0).count();
+        format!(",\"chasers\":{},\"heat_told\":{:.1},\"cash_drops\":{}", chasers, s.heat.told, drops)
     }
 
     /// Getting in and out (`sim/doors.rs`, harness/docs/game.md): how far his body went into the
@@ -299,7 +312,7 @@ impl App {
             crate::daytime::clock_text(self.hour),
             self.story.day_hint().unwrap_or(""),
             crate::daytime::lamps_on(self.hour),
-            self.ground_snapshot() + &self.horsebox_snapshot() + &self.board_snapshot() + &self.animq_snapshot(),
+            self.ground_snapshot() + &self.horsebox_snapshot() + &self.board_snapshot() + &self.police_snapshot() + &self.animq_snapshot(),
             self.blend_snapshot(),
             crate::animals::of(s).snapshot(s) + &crate::ride::snapshot(s),
             // the features' fields

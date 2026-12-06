@@ -3,6 +3,13 @@
 //! (AGILE.md 10.1).
 use super::*;
 
+/// Seconds the police know where he is after he has run somebody down and they got up again
+/// (`Sim::reported`): long enough for the cars sent from out of sight to find him (the first
+/// officer was on foot by him within 29 s at worst, `police_come_to_a_reported_crime_...`).
+pub(crate) const REPORTED_HURT: f32 = 30.0;
+/// The same when he killed them.
+pub(crate) const REPORTED_KILLED: f32 = 60.0;
+
 #[derive(Default)]
 pub struct Heat {
     pub(crate) points: f32,
@@ -93,6 +100,15 @@ impl Sim {
             self.fx.push(Fx::Sound { name: "heat", vol: 1.0 });
             let msg = ["", "HEAT x1 - MUSKRA'S CALLED", "HEAT x2 - ARMED RESPONSE", "HEAT x3 - EVERY PANDA IN TOWN", "HEAT x4 - CHOPPER UP", "HEAT x5 - RIOT VANS"][lvl as usize];
             self.fx.push(Fx::Toast(msg.to_string()));
+        }
+    }
+
+    /// A crime somebody saw and rang in: the police know where he is for `secs` without seeing
+    /// him (unseen after that, the heat cools as ever). Nothing when no heat was raised for it
+    /// (stood down, no police, he has gone down).
+    pub(crate) fn reported(&mut self, secs: f32) {
+        if self.heat.level > 0 && !self.asked.stand_down && !self.asked.no_police {
+            self.heat.told = self.heat.told.max(secs);
         }
     }
 
