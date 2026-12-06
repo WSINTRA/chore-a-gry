@@ -19,9 +19,13 @@ Free play only, after scene 06 (`core/src/trotting.rs`, `core/src/trotting/`;
   comes within 230 m of it; on the Fair Field or The Green (stood within 40 m) a man says which
   course and that he will wait at its start. Pulled up beside him (within 10 m of the start, under
   1 m/s) the HUD says the match and the stake; stood there 2 s he has taken it on (driving 40 m
-  off leaves it: "another day, then"). On the nearside verge the man with the cap and the other
-  man's second shake on it, the second hands in his man's stake, and the cap goes up 6 s in and
-  drops 2.2 s later (`trotting/moments.rs`): the stakes go to him and they are off. The first trap past the mark at
+  off leaves it: "another day, then"); not with a panda car within 160 m of the start, and if one
+  sits there 30 s (traffic held up behind the traps lined across a lane) the men let it go for the
+  day. The man with the cap and the other man's second wait at
+  the lane's edge by the start: as he comes within 40 m they shake on it and the second hands in
+  his man's stake; taken on, the man with the cap holds it up and drops it 3 s later
+  (`trotting/moments.rs`; later only if he drove straight up and the stake is still going in):
+  the stakes go to him and they are off. The first trap past the mark at
   a trot wins; a break that gains more than 8 m over the top of the trot before he is pulled
   back puts a man out. Called off (a panda car, the police after him, a crash, him down off the
   trap, more than 25 m off the course, 7 minutes gone), both stakes are handed back. A match
@@ -84,7 +88,7 @@ let it go). `match` (`offered`, `lined`, `on`, `over` or ""), `match_course`, `m
 (his kind), `match_style`, `match_stake` (a side), `match_m` and `match_rival_m` (metres along
 the course), `match_len`, `match_secs` (since the cap dropped), `match_last` (how the last
 ended: `won`, `lost`, `out`, `beat`, or why it was called off: `police`, `crash`, `down`,
-`course`, `long`), `matches` and `match_wins` (decided, won), `match_free` (matches may be
+`course`, `long`; `watched`: let go before the take, a panda car sat by the start), `matches` and `match_wins` (decided, won), `match_free` (matches may be
 offered), `panda` (`behind`, `out`, `booked` or ""), `match_acts` (the gestures being made
 now: the man with the cap's, the second's, his own and the other man's, comma-separated, `-`
 none). The show (`core/src/trotshow.rs`, scenario `race-anim`): `drive` (his trap's driver: `walk`, `trot`, `push`, `pull`, `break`; `""` off a
@@ -126,10 +130,12 @@ kept while it plays). The two-man ones are made for two men stood facing each ot
 | `staketake` | 39 | 3.6 | the third man's hand out palm up under the notes, closed on them at `PASS`, a look, into his pocket |
 | `paytake` | 40 | 4.6 | the winner's hand out palm up for the count, the notes in it from the first, closed and pocketed |
 
-In a match (`trotting/moments.rs`): taken on, the man with the cap and the other man's second
-(stood on the verge 9 m past the start, facing each other) `shakeon`; 2.6 s in the second
-`stakein`, the man with the cap `staketake`; 6 s in `startcap`, the cap down at 8.2 s and they are
-off. While the traps are out of their sight (him 150 m from the start, 250 m from the mark) the
+In a match (`trotting/moments.rs`): the man with the cap and the other man's second, brought
+with the other man and stood at the lane's edge 9 m past the start facing each other, `shakeon`
+as he comes within 40 m of the start; 2.6 s on the second `stakein`, the man with the cap
+`staketake`, while he pulls up and stands. Taken on, the man with the cap `startcap` 0.8 s in
+(or as soon as the stake is in), the cap down 2.2 s later, 3 s after the take as it always was,
+and they are off. While the traps are out of their sight (him 150 m from the start, 250 m from the mark) the
 two go round to the mark, and wait on its verge 6 m short of it. Decided at the line: the winner
 `winarm` up on his box, the loser `losenod` (his own by his perf, the other man's by
 `Sim::box_acts`). Played for money, the stakes are paid where the two men are (at the mark,

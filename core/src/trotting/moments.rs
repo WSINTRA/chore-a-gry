@@ -1,7 +1,10 @@
 //! A match's moments as the men make them (`gesture/matchday.rs`, harness/docs/trot.md): the man
-//! with the cap stands on the verge at the start with the other man's second, facing him
-//! `gesture::APART` off. Taken on, the two shake on it, the second hands in his man's stake (his
-//! own goes at the drop, as the HUD says), and the cap goes up and drops `STARTCAP_DROP` later.
+//! with the cap waits at the lane's edge by the start with the other man's second, facing him
+//! `gesture::APART` off. As he drives up to them (within `APPROACH`) the two shake on it and the
+//! second hands in his man's stake (his own goes at the drop, as the HUD says), while he pulls up
+//! and stands; taken on, the cap goes up and drops `STARTCAP_DROP` later, as soon as the stake is
+//! in: the match starts when it did before the men were seen to do any of it (`CAP_UP` after it
+//! is taken on) unless he drove straight up and stood.
 //! While the traps are out of their sight the two go round to the mark. At the line the winner's
 //! arm goes up on his box and the loser nods; there the man with the cap counts the stakes into
 //! the second's hand if his man won, or into his own if he gets down and comes for them.
@@ -11,10 +14,13 @@ use super::course::Course;
 use crate::gesture::{once, Perform, APART, GESTURES, LOSENOD, PAYTAKE, SHAKEON, STAKEIN, STAKEPAY, STAKETAKE, STARTCAP, STARTCAP_DROP, WINARM};
 use crate::sim::{BoxAct, Car, Cue, HKind, HimCue, Human, Known, Mine, Sim};
 
-/// Seconds into the lining up that the stake is handed in (as the shake ends) and the cap goes
-/// up; it drops at `CAP_UP`.
+/// How near the start he is, metres, when the men see him coming and shake on it.
+pub(crate) const APPROACH: f32 = 40.0;
+/// Seconds into the shake that the stake is handed in (as it ends); seconds into the lining up
+/// that the cap goes up at the soonest (the stake in by then); it drops at `CAP_UP`, as it
+/// always has.
 const STAKE_AT: f32 = 2.6;
-const CAP_AT: f32 = 6.0;
+const CAP_AT: f32 = 0.8;
 pub(crate) const CAP_UP: f32 = CAP_AT + STARTCAP_DROP;
 /// How far out on the verge the two men stand, metres left of the course's line, and how far
 /// before the mark they wait there.
@@ -33,7 +39,10 @@ pub(crate) struct Moments {
     /// His own and the other man's at the line, on the box (or stood: his).
     him: (u8, f32),
     rival: (u8, f32),
-    /// How far through the lining up (0 shaking, 1 the stake, 2 the cap up).
+    /// The men are there (brought by the match: not in a test that lines a match up itself),
+    /// and how far through the lining up they are (0 waiting, 1 shaking, 2 the stake, 3 the cap
+    /// up).
+    present: bool,
     beat: u8,
     /// Gone round to the mark; the stakes to be paid (his, if he won), and paid.
     at_mark: bool,
@@ -47,9 +56,8 @@ fn men(cap: Option<Mine<Human>>, m: &Moments) -> [Option<Mine<Human>>; 2] {
 }
 
 impl Moments {
-    /// The second brought beside the man with the cap at the start, and the two of them shaking
-    /// on it.
-    pub(crate) fn take_on(&mut self, s: &mut Sim, c: &Course, cap: Option<Mine<Human>>, seed: u32) {
+    /// The second brought beside the man with the cap at the start, the two waiting there.
+    pub(crate) fn bring(&mut self, s: &mut Sim, c: &Course, cap: Option<Mine<Human>>, seed: u32) {
         let (p, _) = c.at(9.0, VERGE);
         let second = s.bring_person(HKind::Ped, p[0], p[1]);
         if let Some(m) = s.mine(second) {
@@ -58,23 +66,32 @@ impl Moments {
         }
         self.second = Some(second);
         place(s, c, 9.0, men(cap, self));
-        self.men = [(SHAKEON, 0.0), (SHAKEON, 0.0)];
+        self.present = true;
         self.beat = 0;
     }
 
-    /// The lining up `t` seconds in: the stake handed in, the cap up. Whether the cap has just
-    /// gone up.
-    pub(crate) fn lined(&mut self, t: f32) -> bool {
-        if self.beat == 0 && t >= STAKE_AT {
+    /// He comes up to them: they shake on it (once).
+    pub(crate) fn approach(&mut self) {
+        if self.present && self.beat == 0 {
             self.beat = 1;
-            self.men = [(STAKETAKE, 0.0), (STAKEIN, 0.0)];
+            self.men = [(SHAKEON, 0.0), (SHAKEON, 0.0)];
         }
-        if self.beat == 1 && t >= CAP_AT {
-            self.beat = 2;
+    }
+
+    /// The lining up `t` seconds in: (the cap has just gone up, it has dropped: they are off).
+    /// The cap goes up at `CAP_AT`, or once the stake is in if it is not yet; with nobody there
+    /// to make it, it drops at `CAP_UP`.
+    pub(crate) fn lined(&mut self, t: f32) -> (bool, bool) {
+        if !self.present {
+            return (false, t >= CAP_UP);
+        }
+        self.approach();
+        if self.beat == 2 && self.men[0].0 == 0 && t >= CAP_AT {
+            self.beat = 3;
             self.men = [(STARTCAP, 0.0), (0, 0.0)];
-            return true;
+            return (true, false);
         }
-        false
+        (false, self.beat == 3 && self.men[0].0 == STARTCAP && self.men[0].1 >= STARTCAP_DROP)
     }
 
     /// The match on, him at `me`: out of his sight the men go round to the mark.
@@ -156,6 +173,11 @@ impl Moments {
         for g in self.men.iter_mut() {
             go(g);
         }
+        // (the shake done, the stake handed in)
+        if self.beat == 1 && (self.men[0].0 == 0 || self.men[0].1 >= STAKE_AT) {
+            self.beat = 2;
+            self.men = [(STAKETAKE, 0.0), (STAKEIN, 0.0)];
+        }
         let was = self.him.0;
         go(&mut self.him);
         go(&mut self.rival);
@@ -196,6 +218,8 @@ impl Moments {
             s.cued().cue(Cue::Him(HimCue::NoGesture));
         }
         self.men = [(0, 0.0); 2];
+        self.present = false;
+        self.beat = 0;
         self.him = (0, 0.0);
         self.rival = (0, 0.0);
     }
@@ -234,19 +258,35 @@ fn place(s: &mut Sim, c: &Course, along: f32, who: [Option<Mine<Human>>; 2]) {
 mod tests {
     use super::*;
 
-    /// Lined up: the shake, the stake handed in as it ends, the cap up, its drop the start; at
-    /// the line the winner's arm and the loser's nod, his or the other man's.
+    /// He drives up: the shake, the stake handed in as it ends; taken on, the cap up as soon as
+    /// the stake is in, its drop the start; with nobody brought, the drop at `CAP_UP`. At the
+    /// line the winner's arm and the loser's nod, his or the other man's.
     #[test]
     fn the_men_shake_hand_in_the_stake_and_drop_the_cap_in_turn() {
-        let mut m = Moments { men: [(SHAKEON, 0.0), (SHAKEON, 0.0)], ..Default::default() };
-        assert!(!m.lined(1.0));
+        let mut m = Moments { present: true, ..Default::default() };
+        m.approach();
         assert_eq!(m.says(), "shakeon,shakeon,-,-");
-        assert!(!m.lined(STAKE_AT));
+        let mut s = Sim::new(1);
+        let mut t = 0.0;
+        let mut step = |m: &mut Moments, secs: f32| {
+            for _ in 0..(secs * 30.0) as usize {
+                m.step(&mut s, None, None, 1.0 / 30.0);
+            }
+        };
+        step(&mut m, STAKE_AT + 0.1);
         assert_eq!(m.says(), "staketake,stakein,-,-");
-        assert!(STAKE_AT + once(STAKETAKE).unwrap() <= CAP_AT + 0.5, "the stake is in before the cap goes up");
-        assert!(m.lined(CAP_AT));
+        // taken on 2 s after he came up: the stake still going, the cap waits for it
+        assert_eq!(m.lined(CAP_AT), (false, false));
+        step(&mut m, 4.0);
+        assert_eq!(m.says(), "-,-,-,-");
+        t += CAP_AT + 1.0;
+        assert_eq!(m.lined(t), (true, false));
         assert_eq!(m.says(), "startcap,-,-,-");
-        assert!((CAP_UP - CAP_AT - STARTCAP_DROP).abs() < 1e-6);
+        step(&mut m, STARTCAP_DROP + 0.05);
+        assert_eq!(m.lined(t + 2.3), (false, true));
+        assert!((CAP_UP - 3.0).abs() < 1e-6, "the cap's 3 s, as before");
+        assert_eq!(Moments::default().lined(CAP_UP - 0.1), (false, false));
+        assert_eq!(Moments::default().lined(CAP_UP), (false, true));
         m.line(true, true);
         assert_eq!(m.says(), "startcap,-,winarm,losenod");
         assert!(m.waiting_for_him());

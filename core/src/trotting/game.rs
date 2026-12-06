@@ -7,7 +7,7 @@
 //! back (`stake.rs`).
 use super::course::{self, Course};
 use super::gait::{Stride, TOP};
-use super::moments::{Moments, CAP_UP};
+use super::moments::{Moments, APPROACH};
 use super::panda::{self, Panda};
 use super::rival::{self, Kind, Rival, Style};
 use super::stake::{self, Stake};
@@ -20,6 +20,10 @@ use crate::sim::{Driver, Event, Fx, HKind, Held, Human, Known, Mine, Sim, TRAP_T
 pub(crate) const OUT: f32 = 8.0;
 /// Seconds stood beside the man that take the match on.
 const TAKE: f32 = 2.0;
+/// Seconds he may stand there, the match not taken on for a panda car sat by the start (held up
+/// behind the traps lined across the lane, as a rule), before the men let it go for the day: else
+/// the panda waits for the traps and the traps for the panda.
+const HELD_UP: f32 = 30.0;
 /// A match runs no longer than this, seconds.
 const LONGEST: f32 = 420.0;
 /// How far off the course's line he may go, metres.
@@ -142,8 +146,8 @@ impl Game {
         self.rival = Some(Rival { car, bottom: rival::bottom_of(self.seed), stride: Stride::default(), hands, s: 0.0, gained: 0.0 });
     }
 
-    /// The man with the cap and the other man's second, on the nearside verge a little ahead of
-    /// the start, facing each other, shaking on it (`moments.rs`).
+    /// The man with the cap and the other man's second, at the lane's edge a little ahead of the
+    /// start, facing each other, waiting with the other man (`moments.rs`).
     fn bring_cap(&mut self, s: &mut Sim) {
         let (p, _) = self.course().at(9.0, -2.5);
         let cap = s.bring_person(HKind::Ped, p[0], p[1]);
@@ -152,7 +156,7 @@ impl Game {
         }
         self.cap = Some(cap);
         let c = self.course();
-        self.moments.take_on(s, c, self.cap, self.seed);
+        self.moments.bring(s, c, self.cap, self.seed);
     }
 
     /// The man with the cap, while he is about.
@@ -271,14 +275,19 @@ fn waiting(g: &mut Game, t: &mut Trotting, s: &mut Sim, dt: f32) {
         return;
     }
     if d > 300.0 {
-        // (gone off: the man stood there goes too, and a lane's offer with him)
-        if let Some(r) = g.rival.take() {
-            s.send_off(r.car);
-        }
+        // (gone off: the man stood there goes too, the men with him, and a lane's offer with him)
+        g.send_off(s);
         if !g.sent {
             lapse(g, t, s, None);
         }
         return;
+    }
+    if g.cap.is_none() {
+        g.bring_cap(s);
+    }
+    // (he comes up to them: they shake on it, and the stake goes in while he pulls up)
+    if me.is_some() && d < APPROACH {
+        g.moments.approach();
     }
     if let Some((_, _, _, v)) = me.filter(|_| d < 10.0) {
         if v.abs() < 1.0 {
@@ -290,10 +299,12 @@ fn waiting(g: &mut Game, t: &mut Trotting, s: &mut Sim, dt: f32) {
             }
             if g.stood >= TAKE && !panda::near(s, start[0], start[1]) {
                 g.stake = Stake::new(stake::for_tier(crate::jobs::tier(s), s.him().cash));
-                g.bring_cap(s);
                 g.stage = Stage::Lined;
                 g.t = 0.0;
-                s.show(Fx::Toast("SHAKEN ON IT: THE STAKES TO THE MAN WITH THE CAP".into()));
+                s.show(Fx::Toast("TAKEN ON: THE STAKES TO THE MAN WITH THE CAP".into()));
+            } else if g.stood >= TAKE + HELD_UP {
+                t.last = "watched";
+                lapse(g, t, s, Some("NOT WITH A PANDA CAR SAT THERE WATCHING. ANOTHER DAY"));
             }
             return;
         }
@@ -323,10 +334,11 @@ fn lined(g: &mut Game, t: &mut Trotting, s: &mut Sim) {
     if let Some(r) = g.rival.as_ref() {
         rival::pull_up(s, r.car);
     }
-    if g.moments.lined(g.t) {
+    let (up, dropped) = g.moments.lined(g.t);
+    if up {
         s.show(Fx::Toast("THE CAP'S UP. WHEN IT DROPS, GO".into()));
     }
-    if g.t < CAP_UP {
+    if !dropped {
         return;
     }
     // the cap drops: the stakes to the man who held it up, and away

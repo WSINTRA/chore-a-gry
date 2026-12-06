@@ -295,6 +295,8 @@ own `radio` and `map` steps) follow the wall clock. Playing by hand stays on rea
 | `state [label]` | record the snapshot in the report and print it |
 | `expect <field> <op> <value>` | assert on the snapshot. Ops: `== != > < >= <= ~` (`~` = contains). A field the snapshot does not carry fails, whatever the op (`app::SNAPSHOT_KEYS` lists them all; some, like the `job_*` fields, are only there at times) |
 | `until <field> <op> <value> [timeout s]` | wait until true, fail on timeout (default 15 s of the game clock); a field that never turns up fails |
+| `until <field> <op> <value> <timeout s> or <field> <op> <value>` | as `until`, but the second condition also ends the wait (logged, not checked): for a wait something in the game may cut short, followed by an `if` on what happened |
+| `if <field> <op> <value>` ... `else` ... `end` | the steps between run only if the snapshot says so at the `if` (the same ops as `expect`; `else` optional, blocks may nest): for a scenario that checks either of two honest outcomes, as `trot-match` does a panda car calling the match off |
 
 Any game command (below) is a step too. The game hands its list to the page at start-up
 (`App::commands`, `hwTest.commands()`), and `hw.mjs`, `cutscenes.mjs`, `mouth.mjs` and

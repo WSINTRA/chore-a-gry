@@ -1,5 +1,5 @@
-# Trotting matches (harness/docs/trot.md; harness/tasks/horsemanship.md H12-H14), his trap driven by the bot (feathered). match-keld-lane: a farmer waits at the top of Keld Lane, pulled up beside him the match is taken on, the cap drops and the stake (10 a side for a new face) goes with it, and the 963 m are trotted to the Keld Green turn. match-raven-gill and match-panda: a Romani man at the viaduct's end; a panda car comes on the match, which is called off (both stakes back), sits behind him till he pulls up and books him; the other man is waved on.
-# Done when: the Keld Lane match is decided in 115-165 s (120-170 s a km: 125 in the tests); the stake leaves with the cap; his trap is never hit (car_hp as it was); the panda car books him with no chase (heat stays 0: the points on his name are the unit test's) and the stakes come back (cash as before the match).
+# Trotting matches (harness/docs/trot.md; harness/tasks/horsemanship.md H12-H14), his trap driven by the bot (feathered). match-keld-lane: a farmer waits at the top of Keld Lane with the man with the cap and his second; driven up to them (they shake on it and the stake goes in as he comes), pulled up beside him the match is taken on, the cap drops and the stake (10 a side for a new face) goes with it, and the 963 m are trotted to the Keld Green turn. match-raven-gill and match-panda: a Romani man at the viaduct's end; a panda car comes on the match, which is called off (both stakes back), sits behind him till he pulls up and books him; the other man is waved on.
+# Done when: the Keld Lane match is decided in 115-165 s (120-170 s a km: 125 in the tests); the stake leaves with the cap; his trap is never hit (car_hp as it was); the panda car books him with no chase (heat stays 0: the points on his name are the unit test's) and the stakes come back (cash as before the match). The lanes' own traffic is left as it is: if a panda car going about its business comes on the Keld Lane match (about one match in five there), the scenario checks that call-off as a player meets it (off, both stakes back, booked with no chase) and, as he would, goes off a while, back to the start and takes the match on again (twice at most). If a panda car sits by a start (the lane's traffic held up behind the traps lined across it) the men let the match go after 30 s (match_last watched, nothing staked): he drives off a while and comes back, as a player would (three times at most).
 time 13
 tp -2030 -600 0
 wait 3
@@ -7,29 +7,195 @@ spawn trap 2
 mount
 until on_trap == true 4
 cash 200
-# (the town's draws pinned for each match: a panda car going about its business on Keld Lane
-# can come on it by chance, which calls it off; the panda is the second match's, asked for)
-seed 37
 trot bot feather
+cartp lane -2004 -566 -0.27
 trot match keld-lane farmer steady
+wait 6
 cartp lane -2010 -544 -0.27
 hud on
 expect match == offered
 expect match_stake == 0
-until match == lined 8
+until match != offered 40
+# (a panda car sat by the start, the lane's traffic held up behind the traps lined across it: the men let it go for the day; as a player would, he drives off a while and comes back)
+if match != lined
+expect match_last == watched
+expect match_stake == 0
+expect heat == 0
+cartp lane -2410 330 -0.34
+wait 30
+cartp lane -2004 -566 -0.27
+trot match keld-lane farmer steady
+wait 6
+cartp lane -2010 -544 -0.27
+cash 200
+until match != offered 40
+if match != lined
+expect match_last == watched
+expect match_stake == 0
+expect heat == 0
+cartp lane -2410 330 -0.34
+wait 30
+cartp lane -2004 -566 -0.27
+trot match keld-lane farmer steady
+wait 6
+cartp lane -2010 -544 -0.27
+cash 200
+until match != offered 40
+if match != lined
+expect match_last == watched
+expect match_stake == 0
+expect heat == 0
+cartp lane -2410 330 -0.34
+wait 30
+cartp lane -2004 -566 -0.27
+trot match keld-lane farmer steady
+wait 6
+cartp lane -2010 -544 -0.27
+cash 200
+until match != offered 40
+end
+end
+end
+expect match == lined
 expect match_stake == 10
 orbit 30 9 2.2 1.2
 shot match-keld-lane-cap
-until match == on 12
+until match == on 5
 expect cash == 190
 expect trot_on == true
 orbit 150 9 2.4 1.2
 wait 4
 shot match-keld-lane-off
-until match_m > 450 90
+until match_m > 450 90 or match != on
+if match == on
 orbit 70 7 1.8 1.1
 shot match-keld-lane-mid
-until match == over 150
+end
+until match != on 150
+# (a panda car of the lanes' traffic came on it: the call-off checked, then back to the start and the match taken on again)
+if match_last == police
+expect matches == 0
+expect heat == 0
+expect cash != 190
+until panda == booked 60
+expect heat == 0
+until panda != booked 20
+# (he goes off a while first, as a player would, till the panda car has gone on)
+cartp lane -2410 330 -0.34
+wait 30
+cartp lane -2004 -566 -0.27
+trot match keld-lane farmer steady
+wait 6
+cartp lane -2010 -544 -0.27
+cash 200
+until match != offered 40
+# (a panda car sat by the start, the lane's traffic held up behind the traps lined across it: the men let it go for the day; as a player would, he drives off a while and comes back)
+if match != lined
+expect match_last == watched
+expect match_stake == 0
+expect heat == 0
+cartp lane -2410 330 -0.34
+wait 30
+cartp lane -2004 -566 -0.27
+trot match keld-lane farmer steady
+wait 6
+cartp lane -2010 -544 -0.27
+cash 200
+until match != offered 40
+if match != lined
+expect match_last == watched
+expect match_stake == 0
+expect heat == 0
+cartp lane -2410 330 -0.34
+wait 30
+cartp lane -2004 -566 -0.27
+trot match keld-lane farmer steady
+wait 6
+cartp lane -2010 -544 -0.27
+cash 200
+until match != offered 40
+if match != lined
+expect match_last == watched
+expect match_stake == 0
+expect heat == 0
+cartp lane -2410 330 -0.34
+wait 30
+cartp lane -2004 -566 -0.27
+trot match keld-lane farmer steady
+wait 6
+cartp lane -2010 -544 -0.27
+cash 200
+until match != offered 40
+end
+end
+end
+expect match == lined
+until match == on 5
+expect cash == 190
+until match != on 150
+end
+# (a panda car of the lanes' traffic came on it: the call-off checked, then back to the start and the match taken on again)
+if match_last == police
+expect matches == 0
+expect heat == 0
+expect cash != 190
+until panda == booked 60
+expect heat == 0
+until panda != booked 20
+# (he goes off a while first, as a player would, till the panda car has gone on)
+cartp lane -2410 330 -0.34
+wait 30
+cartp lane -2004 -566 -0.27
+trot match keld-lane farmer steady
+wait 6
+cartp lane -2010 -544 -0.27
+cash 200
+until match != offered 40
+# (a panda car sat by the start, the lane's traffic held up behind the traps lined across it: the men let it go for the day; as a player would, he drives off a while and comes back)
+if match != lined
+expect match_last == watched
+expect match_stake == 0
+expect heat == 0
+cartp lane -2410 330 -0.34
+wait 30
+cartp lane -2004 -566 -0.27
+trot match keld-lane farmer steady
+wait 6
+cartp lane -2010 -544 -0.27
+cash 200
+until match != offered 40
+if match != lined
+expect match_last == watched
+expect match_stake == 0
+expect heat == 0
+cartp lane -2410 330 -0.34
+wait 30
+cartp lane -2004 -566 -0.27
+trot match keld-lane farmer steady
+wait 6
+cartp lane -2010 -544 -0.27
+cash 200
+until match != offered 40
+if match != lined
+expect match_last == watched
+expect match_stake == 0
+expect heat == 0
+cartp lane -2410 330 -0.34
+wait 30
+cartp lane -2004 -566 -0.27
+trot match keld-lane farmer steady
+wait 6
+cartp lane -2010 -544 -0.27
+cash 200
+until match != offered 40
+end
+end
+end
+expect match == lined
+until match == on 5
+expect cash == 190
+until match != on 150
+end
 expect matches == 1
 expect match_secs > 115
 expect match_secs < 165
@@ -37,18 +203,64 @@ expect car_hp > 79
 state keld
 orbit off
 # match-raven-gill, match-panda
+cartp lane -1349 -1035 -1.9
 trot match raven-gill romani front
+wait 6
 cartp lane -1371 -1042 -1.9
 wait 1
 cash 200
-seed 37
-until match == lined 8
-until match == on 12
-until match_m > 120 40
+until match != offered 40
+# (a panda car sat by the start, the lane's traffic held up behind the traps lined across it: the men let it go for the day; as a player would, he drives off a while and comes back)
+if match != lined
+expect match_last == watched
+expect match_stake == 0
+expect heat == 0
+cartp lane -2410 330 -0.34
+wait 30
+cartp lane -1349 -1035 -1.9
+trot match raven-gill romani front
+wait 6
+cartp lane -1371 -1042 -1.9
+cash 200
+until match != offered 40
+if match != lined
+expect match_last == watched
+expect match_stake == 0
+expect heat == 0
+cartp lane -2410 330 -0.34
+wait 30
+cartp lane -1349 -1035 -1.9
+trot match raven-gill romani front
+wait 6
+cartp lane -1371 -1042 -1.9
+cash 200
+until match != offered 40
+if match != lined
+expect match_last == watched
+expect match_stake == 0
+expect heat == 0
+cartp lane -2410 330 -0.34
+wait 30
+cartp lane -1349 -1035 -1.9
+trot match raven-gill romani front
+wait 6
+cartp lane -1371 -1042 -1.9
+cash 200
+until match != offered 40
+end
+end
+end
+expect match == lined
+until match == on 5
+# (the cob has trotted Keld Lane once or more by now)
+until match_m > 120 80 or match != on
 orbit 160 10 2.6 1.2
 shot match-raven-gill
+# (here the panda car is the harness's, unless one of the lanes' traffic came on the match first)
+if match == on
 trot panda
 wait 1
+end
 expect match_last == police
 expect match == over
 expect heat == 0
