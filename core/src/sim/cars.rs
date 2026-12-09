@@ -405,32 +405,35 @@ pub struct Car {
     // --- the site's dumper only (`sim/dumper.rs`) ---
     /// How far over its skip is: 0 down, 1 tipped right over.
     pub(crate) tip: f32,
-    // --- a banger (`derby.rs`), set by whoever owns it (`sim::Mine`) ---
-    /// Stripped for a demolition derby: its tank drained to a splash and its glass out. Knocks
-    /// take its health down to nothing and no further (it never catches fire, and nobody bails
-    /// out of it), a knock on its tail hurts it less than one on its nose (`BANGER_ENDS`), a
-    /// knocked-out one's engine will not pull, and each knock it takes is told
-    /// (`Event::Banged`). Nothing else is any different. Never set on anything else.
-    pub(crate) banger: bool,
+    // --- stripped to be knocked about, set by whoever owns it (`sim::Mine`) ---
+    /// Stripped down for knocking about, by the rules its owner hands it (`Stripped`): its tank
+    /// drained to a splash and its glass out. Knocks take its health down to nothing and no
+    /// further (it never catches fire, and nobody bails out of it), a knock hurts it by the end it
+    /// lands on (`Stripped::ends`), a knocked-out one's engine will not pull, and each knock it
+    /// takes is told (`Event::Knocked`). Nothing else is any different. None for any car the
+    /// simulation makes.
+    pub(crate) stripped: Option<&'static Stripped>,
 }
 
-/// What a knock on a banger (`Car::banger`) does to it by where it lands, of what it would do to
-/// any car: on its nose (the radiator and the engine), on its side, on its tail (the boot, which
-/// is why the drivers reverse into each other). A derby is short: a banger is knocked out by a
-/// couple of dozen good knocks, where a van in the street takes several times as many.
-pub(crate) const BANGER_ENDS: [f32; 3] = [3.2, 2.2, 1.0];
+/// The rules of a car stripped to be knocked about (`Car::stripped`), its owner's: what a knock
+/// does to it by where it lands, of what it would do to any car, on its nose, on its side, on its
+/// tail.
+#[derive(Debug)]
+pub(crate) struct Stripped {
+    pub(crate) ends: [f32; 3],
+}
 
-/// What a knock at this end of a car (`collide_cars`'s `s`: 1 its nose, 0 its middle, -1 its tail)
-/// does to it, of what it would do: itself for anything but a banger.
-fn banger_end(banger: bool, end: f32) -> f32 {
-    if !banger {
-        1.0
-    } else if end > 0.5 {
-        BANGER_ENDS[0]
-    } else if end < -0.5 {
-        BANGER_ENDS[2]
-    } else {
-        BANGER_ENDS[1]
+impl Stripped {
+    /// What a knock at this end of it (`collide_cars`'s `s`: 1 its nose, 0 its middle, -1 its
+    /// tail) does to it, of what it would do to any car.
+    fn at(&self, end: f32) -> f32 {
+        if end > 0.5 {
+            self.ends[0]
+        } else if end < -0.5 {
+            self.ends[2]
+        } else {
+            self.ends[1]
+        }
     }
 }
 
@@ -768,8 +771,8 @@ impl Sim {
                 c.pristine = false;
                 return;
             }
-            // (a banger has next to nothing in its tank: knocked out, never set alight)
-            if c.banger {
+            // (a stripped car has next to nothing in its tank: knocked out, never set alight)
+            if c.stripped.is_some() {
                 c.pristine = false;
                 c.hp = (c.hp - dmg).max(0.0);
                 if by_player {
@@ -1319,7 +1322,7 @@ impl Sim {
             let mut vl = -c.vx * ch + c.vz * sh;
             let on_sand = c.x > BEACH0 && footing::at(c.x, c.z, Asker::Walker, Hint::NONE).kind != footing::Kind::Pier;
             let max = sp.max * (1.0 + c.boost) * if c.hp < 35.0 { 0.6 } else { 1.0 } * if on_sand { 0.75 } else { 1.0 };
-            let th = if c.burn >= 0.0 || (c.banger && c.hp <= 0.0) { 0.0 } else { c.throttle };
+            let th = if c.burn >= 0.0 || (c.stripped.is_some() && c.hp <= 0.0) { 0.0 } else { c.throttle };
             let trap = c.kind == CarKind::Trap;
             let moto = c.kind == CarKind::Moto;
             // (grass, fields and the moor: a bike barely notices, a car bogs down; only what can
@@ -1541,17 +1544,17 @@ impl Sim {
     /// Two vehicles knocked into each other this hard (m/s into each other), each on an end of it
     /// (`collide_cars`'s `s` and `t`: 1 its nose, 0 its middle, -1 its tail), hurt by what the
     /// knock does to any car (and whether that is his doing: `hurt_car`) times what it does on
-    /// that end to a banger (`banger_end`); a banger's knock is told (`Event::Banged`: whoever
-    /// runs the derby keeps its dents).
+    /// that end to a stripped one (`Stripped::at`); a stripped one's knock is told
+    /// (`Event::Knocked`: whoever stripped it keeps its dents).
     fn knock_both(&mut self, hit: [(usize, f32, f32, bool); 2], imp: f32) {
-        let bang = hit.map(|(i, ..)| self.cars[i].banger);
-        for ((i, end, dmg, his), b) in hit.into_iter().zip(bang) {
-            self.hurt_car(i, dmg * banger_end(b, end), his);
+        let rules = hit.map(|(i, ..)| self.cars[i].stripped);
+        for ((i, end, dmg, his), r) in hit.into_iter().zip(rules) {
+            self.hurt_car(i, dmg * r.map_or(1.0, |r| r.at(end)), his);
         }
         let ids = hit.map(|(i, ..)| self.cars[i].id);
-        for (k, ((_, end, ..), b)) in hit.into_iter().zip(bang).enumerate() {
-            if b {
-                self.tell(Event::Banged { id: ids[k], by: ids[1 - k], end: end as i8, hard: imp });
+        for (k, ((_, end, ..), r)) in hit.into_iter().zip(rules).enumerate() {
+            if r.is_some() {
+                self.tell(Event::Knocked { id: ids[k], by: ids[1 - k], end: end as i8, hard: imp });
             }
         }
     }

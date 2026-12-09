@@ -248,7 +248,7 @@ impl Round {
             let roof = if him { ROOFS[0] } else { ROOFS[1 + (h >> 4) as usize % 3] };
             let seat = arena::grid(k, n);
             let Some(c) = s.mine(car) else { continue };
-            c.banger = true;
+            c.stripped = Some(&arena::BANGER);
             c.pristine = false;
             c.asleep = false;
             c.rest = None;

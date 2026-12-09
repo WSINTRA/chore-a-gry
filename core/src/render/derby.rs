@@ -8,7 +8,7 @@
 //!   the count, green waved for the start, black waved at a van that is out, the chequered at
 //!   the end;
 //! - each banger's marks, over its figure (`render/cars.rs` builds it with its glass out and its
-//!   doors in their own colour: `Car::banger`, `Car::panel`): its race number hand-sprayed in
+//!   doors in their own colour: `Car::stripped`, `Car::panel`): its race number hand-sprayed in
 //!   black on a white roundel on each side and in white on the black board stood up on its roof
 //!   (the number plate of a banger's rules, read from either side), its roof painted all over in
 //!   its grade's colour, a few rust patches;

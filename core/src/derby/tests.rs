@@ -110,7 +110,7 @@ fn ordinary_driving_and_crashes_are_as_they_were() {
         for id in [a, b, c] {
             let m = s.take_on::<Car>(id).unwrap();
             let v = s.mine(m).unwrap();
-            v.banger = banger;
+            v.stripped = banger.then_some(&super::arena::BANGER);
             v.hb = false;
         }
         seat(&mut s, a);
@@ -155,7 +155,7 @@ const PINNED_WANTED: u8 = 0;
 /// A banger's knocks by where they land: its nose hurts most, its tail least.
 #[test]
 fn a_bangers_tail_takes_less_than_its_nose() {
-    use crate::sim::BANGER_ENDS;
+    const BANGER_ENDS: [f32; 3] = super::arena::BANGER.ends;
     assert!(BANGER_ENDS[0] > BANGER_ENDS[1] && BANGER_ENDS[1] > BANGER_ENDS[2]);
 }
 
@@ -209,7 +209,7 @@ fn a_derby_plays_through_to_a_winner() {
     assert_eq!(r.phase, Phase::Lineup);
     assert_eq!(r.vans.len(), FIELD, "the seven are the field");
     assert_eq!(r.vans.iter().filter(|v| v.him).count(), 1, "him in one of them");
-    assert!(field.iter().all(|id| car(&s, *id).banger), "all of them bangers");
+    assert!(field.iter().all(|id| car(&s, *id).stripped.is_some()), "all of them bangers");
     let crowd = s.people().iter().filter(|h| h.actor).count();
     assert!(crowd >= super::arena::PEOPLE, "a crowd at the rope: {crowd}");
     let phases = play(&mut s, &mut r, LINEUP + COUNT + ROUND_MAX + FINISH + 10.0);

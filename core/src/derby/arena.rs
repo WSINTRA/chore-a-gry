@@ -4,7 +4,7 @@
 //! green, between the camp's wagon and the houses, where no tree grows (`town/graph/areas.rs`
 //! keeps the camp's ground clear of them).
 use crate::footing::{self, Asker, Hint};
-use crate::sim::Car;
+use crate::sim::{Car, Stripped};
 use std::f32::consts::{PI, TAU};
 
 /// The middle of the oval, and its half-lengths along x and z (the tyres' line).
@@ -20,6 +20,11 @@ const GRID: f32 = 0.66;
 /// How much of a van's speed into the tyres they give back (an old tyre wall soaks a knock up),
 /// and from what speed into them a banger is hurt (m/s), and how much for each m/s over.
 const TYRES: (f32, f32, f32) = (0.35, 7.0, 0.5);
+/// A banger's rules (`Car::stripped`): what a knock on it does by where it lands, of what it
+/// would do to any car: on its nose (the radiator and the engine), on its side, on its tail (the
+/// boot, which is why the drivers reverse into each other). A derby is short: a banger is knocked
+/// out by a couple of dozen good knocks, where a van in the street takes several times as many.
+pub(crate) const BANGER: Stripped = Stripped { ends: [3.2, 2.2, 1.0] };
 
 /// A point on the oval `grow` metres out of the tyres' line (in, for a negative one), at the
 /// angle `a` round it from the east end (+x), on the ground.
