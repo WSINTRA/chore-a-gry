@@ -305,6 +305,8 @@ impl App {
                     s.rig().vehicles[i].bolt = g(0, 3.0);
                 }
             }
+            // `goto pickup <health|armour|ammo> [dist]`: the kind is a word, not one of `a`
+            "goto" if word == "pickup" => goto_pickup(s, it.next().unwrap_or(""), &a),
             "goto" => goto(s, word, &a),
             "watch" => self.photo = self.watch(word, &a),
             // `sheep walk`: the sheep being watched (else the nearest) walks off a few metres
@@ -396,6 +398,21 @@ impl App {
                 let b = s.people().iter().filter(|h| h.look.folk() == Some(crate::look::FolkId::Busker)).min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz)));
                 match b {
                     Some(h) => Photo::Ped(h.id, g(0, 20.0).to_radians(), g(1, 3.0), g(2, 1.6)),
+                    None => Photo::Off,
+                }
+            }
+            // `watch pickup [deg dist height]`: a fixed camera on the town pickup nearest the
+            // player, `dist` m (1.6) from it, `deg` round from the side he is on (0), `height`
+            // m (1.2) up, looking at where it floats
+            "pickup" => {
+                let (px, pz) = (s.him().x, s.him().z);
+                let near = s.pickups.iter().filter(|k| k.tag == 0 && k.kind != sim::PickKind::Cash).min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz)));
+                match near {
+                    Some(k) => {
+                        let a = (px - k.x).atan2(pz - k.z) + g(0, 0.0).to_radians();
+                        let d = g(1, 1.6);
+                        Photo::Fixed([k.x + a.sin() * d, g(2, 1.2), k.z + a.cos() * d], [k.x, 1.0, k.z])
+                    }
                     None => Photo::Off,
                 }
             }
@@ -624,6 +641,28 @@ fn goto(s: &mut Sim, word: &str, a: &[f32]) {
             }
         }
         _ => goto_place(s, word),
+    }
+}
+
+/// `goto pickup <health|armour|ammo> [dist]`: stand `dist` m (3.5: outside the 2.4 m it is
+/// picked up from) from the nearest town pickup of that kind, on the side he was on, facing it.
+fn goto_pickup(s: &mut Sim, kind: &str, a: &[f32]) {
+    let want = match kind {
+        "health" => sim::PickKind::Health,
+        "armour" | "armor" => sim::PickKind::Armor,
+        "ammo" => sim::PickKind::Ammo,
+        _ => return js::error(&format!("goto pickup: no pickup kind \"{kind}\" (health, armour, ammo)")),
+    };
+    let (px, pz) = (s.him().x, s.him().z);
+    let near = s.pickups.iter().filter(|k| k.tag == 0 && k.kind == want).min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz)));
+    if let Some(k) = near {
+        let (kx, kz) = (k.x, k.z);
+        let d = (px - kx).hypot(pz - kz).max(0.01);
+        let r = arg(a, 0, 3.5);
+        let (x, z) = (kx + (px - kx) / d * r, kz + (pz - kz) / d * r);
+        let h = (kx - x).atan2(kz - z);
+        s.stand(x, z, h);
+        s.look_along(h);
     }
 }
 

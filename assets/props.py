@@ -14,6 +14,9 @@ import person_kit as pk
 importlib.reload(pk)
 from person_kit import PI, lerp, ss, bump, mixc, mulc, zband, paint
 import bpy, bmesh
+import numpy as np
+import sdf
+importlib.reload(sdf)
 from mathutils import Vector, Matrix, Euler, noise
 
 ARGS = globals().get("ARGS", {})
@@ -978,6 +981,141 @@ def tack():
     return (0.30, 0.40, 0.42), 256
 
 
+def sdf_mesh(name, f, lo, hi, step, mat, keep=1.0):
+    """The surface f = 0 of a signed distance `f` (points (n, 3) -> distances, < 0 inside) over the
+    box lo..hi, meshed by surface nets on a grid of `step` and each vertex put on the surface
+    (assets/sdf.py); `keep` < 1 decimates it to that share of its faces."""
+    ax = [np.arange(lo[i], hi[i] + step, step) for i in range(3)]
+    G = np.stack(np.meshgrid(*ax, indexing="ij"), -1)
+    V = f(G.reshape(-1, 3)).reshape(G.shape[:3])
+    verts, quads = sdf.surface_nets(V, np.array(lo, dtype=np.float64), step)
+    verts = sdf.project(f, verts, step)
+    ob = k.mesh(name, [tuple(v) for v in verts], [tuple(int(i) for i in q) for q in quads], mat, smooth=True)
+    if keep < 1.0:
+        md = ob.modifiers.new("dec", "DECIMATE")
+        md.ratio = keep
+    return ob
+
+
+def _taper(P, a, b, ra, rb):
+    """Distance (near enough) to a capsule from a to b whose radius goes from ra to rb."""
+    a, b = np.array(a, dtype=np.float64), np.array(b, dtype=np.float64)
+    ab = b - a
+    t = np.clip(((P - a) @ ab) / (ab @ ab), 0.0, 1.0)
+    return np.linalg.norm(P - (a + t[:, None] * ab), axis=1) - (ra + (rb - ra) * t)
+
+
+def _rbox(P, c, half, r):
+    q = np.abs(P - np.array(c)) - (np.array(half) - r)
+    return np.linalg.norm(np.maximum(q, 0.0), axis=1) + np.minimum(q.max(axis=1), 0.0) - r
+
+
+def pickups():
+    """The town's pickups (core/src/render.rs `sync_pickups`), each a part about its own middle,
+    its front to -y, drawn a little larger than life so it reads across a street:
+    `heart` (health): a plump, glossy red heart, 0.46 wide, 0.42 high;
+    `hoody` (armour): a black hooded sweatshirt hung on a wire hanger, the hood fallen down its
+    back and showing over the shoulders, grey drawstrings, a pouch pocket, ribbed cuffs and hem;
+    0.66 across the sleeves, 0.74 from the hem to the top of the hood (the hook 0.1 over that);
+    `tin`: an ammunition tin, olive drab pressed steel with no markings: 0.44 long, 0.19 deep,
+    0.27 high to the lid, a hinge along the back of the lid, a cam latch on one end and a
+    folding carry handle lying on the lid."""
+    sm = sdf.smin
+
+    def at(name, o):
+        """Builds the part `name` about its middle, stood at `o` for the previews."""
+        k.origin = Vector(o)
+        k.set_part(name, o)
+        return lambda c: tuple(c[i] + o[i] for i in range(3))
+    # -- the heart: two lobes running down to the point, a pillow in depth
+    o = at("heart", (-0.72, 0, 0.55))
+    red = paint("heartred", (0.62, 0.015, 0.03), [{"c": o((-0.08, -0.08, 0.10)), "r": (0.12, 0.06, 0.10), "col": (0.85, 0.10, 0.12), "a": 0.55, "soft": 0.8},
+                                                  {"c": o((0, 0, -0.18)), "r": (0.10, 0.2, 0.08), "col": (0.40, 0.0, 0.02), "a": 0.5, "soft": 0.8}],
+                mottle=0.03, rough=0.16, surf="gloss")
+
+    def heart(P):
+        Q = P * np.array([1.0, 1.0 / 0.58, 1.0])
+        lobes = [_taper(Q, (sx * 0.102, 0, 0.075), (0.0, 0, -0.185), 0.128, 0.022) for sx in (-1, 1)]
+        return sm(lobes[0], lobes[1], 0.06) * 0.58
+    sdf_mesh("heart", heart, (-0.27, -0.12, -0.25), (0.27, 0.12, 0.24), 0.011, red, keep=0.4)
+    # -- the hoody
+    at("hoody", (0, 0, 0.75))
+    cotton = [{"c": (0, 0, 0), "r": (9, 9, 9), "col": (0.06, 0.06, 0.065), "a": 0.25, "soft": 0.1, "noise": 40.0, "thresh": 0.55, "width": 0.1}]
+    black = paint("hoodycotton", (0.032, 0.032, 0.036), cotton, weave=0.25, period=0.003, mottle=0.06, mottle_scale=30.0, rough=0.9, surf="cloth", fold=1.2)
+    rib = paint("hoodyrib", (0.028, 0.028, 0.032), stripes=[{"axis": "x", "period": 0.006, "duty": 0.5, "col": (0.012, 0.012, 0.014), "a": 0.6}], mottle=0.1, rough=0.92, surf="cloth")
+    cord = paint("hoodycord", (0.50, 0.50, 0.50), weave=0.4, period=0.002, mottle=0.1, rough=0.8, surf="cloth")
+    tip = paint("cordtip", (0.62, 0.62, 0.62), mottle=0.05, rough=0.35, surf="plastic")
+    wire_m = paint("hangersteel", (0.62, 0.62, 0.64), mottle=0.05, rough=0.3, surf="metal")
+
+    def body(P):
+        torso = _rbox(P, (0, 0, -0.04), (0.205, 0.052, 0.27), 0.045)
+        # the shoulders falling from the neck to the sleeves' tops
+        sh = np.minimum(_taper(P, (-0.07, 0, 0.20), (-0.22, 0, 0.155), 0.05, 0.06), _taper(P, (0.07, 0, 0.20), (0.22, 0, 0.155), 0.05, 0.06))
+        # the sleeves hanging down the sides, a little away from the body
+        sl = np.minimum(_taper(P, (-0.225, 0.0, 0.15), (-0.29, 0.005, -0.25), 0.072, 0.052), _taper(P, (0.225, 0.0, 0.15), (0.29, 0.005, -0.25), 0.072, 0.052))
+        d = sm(torso, sh, 0.03)
+        d = sm(d, sl, 0.018)
+        # the hood, fallen down the back and over the top of it
+        Q = P.copy()
+        Q[:, 1] = 0.06 + (P[:, 1] - 0.06) / 0.55            # (flattened against the back)
+        hood = _taper(Q, (0, 0.06, 0.24), (0, 0.06, 0.12), 0.115, 0.07) * 0.55
+        hood = np.maximum(hood, -(P[:, 1] - 0.03))          # it lies on the back: nothing of it in front
+        d = sm(d, hood, 0.025)
+        # (a bulge for the pouch pocket)
+        pocket = _rbox(P, (0, -0.046, -0.15), (0.13, 0.016, 0.075), 0.012)
+        return sm(d, pocket, 0.006)
+    sdf_mesh("hoody", body, (-0.38, -0.12, -0.36), (0.38, 0.22, 0.38), 0.013, black, keep=0.28)
+    # the hood's opening round the neck: a roll of cloth crossing at the front
+    k.tube("hoodrim", [(0.105 * math.sin(a), 0.01 - 0.07 * math.cos(a), 0.255 - 0.06 * math.cos(a) ** 2) for a in [i / 14 * PI - PI / 2 for i in range(15)]], 0.022, black, segs=8)
+    k.tube("hoodrim_back", [(0.105 * math.sin(a), 0.035 + 0.02 * math.cos(a), 0.235 + 0.08 * math.cos(a)) for a in [i / 14 * PI - PI / 2 for i in range(15)]], 0.022, black, segs=8)
+    # the drawstrings out of the rim and down the front
+    for sx in (-1, 1):
+        k.tube("cord", [(sx * 0.035, -0.052, 0.225), (sx * 0.040, -0.060, 0.17), (sx * 0.046, -0.060, 0.09)], 0.0055, cord, segs=6)
+        k.cyl("cordtip", 0.0075, 0.03, (sx * 0.046, -0.060, 0.075), tip, segs=8)
+    # ribbed cuffs and hem
+    for sx in (-1, 1):
+        k.cyl("cuff", 0.055, 0.06, (sx * 0.292, 0.005, -0.262), rib, rot=(0, -sx * 0.16, 0), segs=12)
+    k.box("hem", (0.39, 0.098, 0.06), (0, 0, -0.318), rib, bevel=0.02)
+    # the wire hanger's hook out of the neck
+    hook = [(0, 0.02, 0.26), (0, 0.02, 0.33), (0, 0.02, 0.37)] + [(0.032 * math.sin(a) * -1, 0.02, 0.37 + 0.032 + 0.032 * -math.cos(a)) for a in [i / 8 * PI * 1.25 for i in range(1, 9)]]
+    k.tube("hook", hook, 0.0035, wire_m, segs=6)
+    # -- the ammunition tin
+    o = at("tin", (0.70, 0, 0.30))
+    olive = paint("tinolive", (0.105, 0.115, 0.058), [{"c": o((0, 0, -0.14)), "r": (0.3, 0.2, 0.05), "col": (0.09, 0.085, 0.05), "a": 0.5, "soft": 0.7},
+                                                     {"c": (0, 0, 0), "r": (9, 9, 9), "col": (0.13, 0.14, 0.075), "a": 0.25, "soft": 0.1, "noise": 25.0, "thresh": 0.55, "width": 0.1}],
+                  mottle=0.08, mottle_scale=40.0, wear=0.35, rough=0.62, surf="paint")
+    steel = paint("tinsteel", (0.30, 0.30, 0.29), mottle=0.1, rough=0.45, surf="metal")
+    seal = paint("tinseal", (0.03, 0.03, 0.03), mottle=0.05, rough=0.85, surf="rubber")
+    L, D, H = 0.44, 0.19, 0.27
+    z0 = -H / 2
+    # the can, its lid a lip deeper and wider, a dark seal between
+    k.box("can", (L, D, H - 0.045), (0, 0, z0 + (H - 0.045) / 2), olive, bevel=0.012)
+    k.box("seal", (L - 0.006, D - 0.006, 0.006), (0, 0, z0 + H - 0.045 + 0.002), seal)
+    k.box("lid", (L + 0.012, D + 0.012, 0.042), (0, 0, z0 + H - 0.021), olive, bevel=0.010)
+    # pressed panels in the long sides and the ends, and the lid's
+    for sy in (-1, 1):
+        k.box("rib", (L - 0.09, 0.006, H - 0.12), (0, sy * (D / 2 + 0.001), z0 + (H - 0.045) / 2), olive, bevel=0.003)
+    for sx in (-1, 1):
+        k.box("rib", (0.006, D - 0.07, H - 0.12), (sx * (L / 2 + 0.001), 0, z0 + (H - 0.045) / 2), olive, bevel=0.003)
+    k.box("lidpanel", (L - 0.07, D - 0.06, 0.006), (0, 0, z0 + H + 0.001), olive, bevel=0.003)
+    # the hinge along the back of the lid
+    k.cyl("hinge", 0.008, L - 0.04, (0, D / 2 + 0.010, z0 + H - 0.040), steel, rot=(0, PI / 2, 0), segs=8)
+    for x in (-0.15, 0.0, 0.15):
+        k.box("knuckle", (0.05, 0.010, 0.03), (x, D / 2 + 0.006, z0 + H - 0.034), olive, bevel=0.003)
+    # the cam latch on the +x end: a lever folded down against the end, pinned at the lid
+    k.box("latchplate", (0.006, 0.07, 0.05), (L / 2 + 0.009, 0, z0 + H - 0.03), steel, bevel=0.002)
+    k.cyl("latchpin", 0.008, 0.08, (L / 2 + 0.016, 0, z0 + H - 0.02), steel, rot=(PI / 2, 0, 0), segs=8)
+    k.box("latch", (0.012, 0.05, 0.13), (L / 2 + 0.018, 0, z0 + H - 0.085), olive, bevel=0.004, taper=(1.0, 1.25))
+    k.box("latchlip", (0.020, 0.04, 0.012), (L / 2 + 0.024, 0, z0 + H - 0.145), olive, bevel=0.003)
+    # the carry handle folded flat on the lid, on two brackets
+    for sx in (-1, 1):
+        k.box("bracket", (0.026, 0.022, 0.016), (sx * 0.09, 0.03, z0 + H + 0.008), steel, bevel=0.003)
+    k.tube("handle", [(-0.09, 0.03, z0 + H + 0.012), (-0.085, -0.005, z0 + H + 0.012), (-0.065, -0.035, z0 + H + 0.012), (0.065, -0.035, z0 + H + 0.012), (0.085, -0.005, z0 + H + 0.012), (0.09, 0.03, z0 + H + 0.012)], 0.0065, steel, segs=8)
+    k.cyl("grip", 0.012, 0.11, (0, -0.035, z0 + H + 0.013), olive, rot=(0, PI / 2, 0), segs=10)
+    k.origin = Vector((0, 0, 0))
+    return (1.0, 1.0, 1.2), 512
+
+
 PROPS = {"fridge": fridge,"washer": washer, "cooker": cooker, "bale": bale, "roundbale": roundbale, "roundbale_hay": roundbale_hay, "stall": stall, "board": board,
          "phonebox": phonebox, "postbox": postbox, "wheelie": wheelie, "trolley": trolley, "cone": cone, "bench": bench, "skip": skip, "beacon": beacon,
          # what the townsfolk carry (assets/people.py FOLK): after the rest, its own file at the end of the game's list
@@ -985,7 +1123,9 @@ PROPS = {"fridge": fridge,"washer": washer, "cooker": cooker, "bale": bale, "rou
          # a story's: the tether stake on The Green with its cut rope (core/src/act.rs)
          "tether": tether,
          # the cob's keeping: his bucket, brush, hoof pick and mallet (core/src/render/tack.rs)
-         "tack": tack}
+         "tack": tack,
+         # the town's pickups: the heart, the hoody and the ammunition tin (core/src/render.rs `sync_pickups`)
+         "pickups": pickups}
 GREY = (0.22, 0.22, 0.23)
 # see-through materials, by prop: the opacity written into the atlas's alpha (assets/MAPS.md,
 # "Glass"). Under a half: the WebGL client cuts the pane out, the WebGPU client draws it as glass.

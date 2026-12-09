@@ -1,0 +1,46 @@
+# The town's pickups in daylight (core/src/render.rs `sync_pickups`, assets/props.py `pickups`): each of the three, health, armour and ammo, from a normal play distance behind him, beside him for its size, and up close; then the heart after dark, under the lamps
+time 13
+hud off
+expect hp == 100
+goto pickup health 9
+wait 1.5
+shot health-play
+goto pickup health 2.8
+wait 1
+orbit 60 4.2 1.4 0.9
+shot health-beside
+orbit off
+watch pickup 0 2.2 1.4
+wait 0.5
+shot health-close
+photo off
+goto pickup armour 9
+wait 1.5
+shot armour-play
+goto pickup armour 2.8
+wait 1
+orbit 60 4.2 1.4 0.9
+shot armour-beside
+orbit off
+watch pickup 0 2.2 1.4
+wait 0.5
+shot armour-close
+photo off
+goto pickup ammo 9
+wait 1.5
+shot ammo-play
+goto pickup ammo 2.8
+wait 1
+orbit 60 4.2 1.4 0.9
+shot ammo-beside
+orbit off
+watch pickup 0 2.2 1.4
+wait 0.5
+shot ammo-close
+wait 0.6
+shot ammo-close-turned
+photo off
+time 23
+goto pickup health 6
+wait 1.5
+shot health-night

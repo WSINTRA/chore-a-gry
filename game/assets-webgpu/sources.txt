@@ -539,6 +539,12 @@ ktx2/prop_phonebox_n.astc.ktx2 game/assets-webgpu/prop_phonebox_n.png=861eb09e76
 ktx2/prop_phonebox_n.bc.ktx2 game/assets-webgpu/prop_phonebox_n.png=861eb09e767278c6
 ktx2/prop_phonebox_r.astc.ktx2 game/assets-webgpu/prop_phonebox_r.png=9e97916d30dbd210 game/assets-webgpu/prop_phonebox_n.png=861eb09e767278c6
 ktx2/prop_phonebox_r.bc.ktx2 game/assets-webgpu/prop_phonebox_r.png=9e97916d30dbd210 game/assets-webgpu/prop_phonebox_n.png=861eb09e767278c6
+ktx2/prop_pickups.astc.ktx2 game/assets/prop_pickups.png=a2d93f2068e0a24a
+ktx2/prop_pickups.bc.ktx2 game/assets/prop_pickups.png=a2d93f2068e0a24a
+ktx2/prop_pickups_n.astc.ktx2 game/assets-webgpu/prop_pickups_n.png=dac966cec50c75f6
+ktx2/prop_pickups_n.bc.ktx2 game/assets-webgpu/prop_pickups_n.png=dac966cec50c75f6
+ktx2/prop_pickups_r.astc.ktx2 game/assets-webgpu/prop_pickups_r.png=2256b34832eed09d game/assets-webgpu/prop_pickups_n.png=dac966cec50c75f6
+ktx2/prop_pickups_r.bc.ktx2 game/assets-webgpu/prop_pickups_r.png=2256b34832eed09d game/assets-webgpu/prop_pickups_n.png=dac966cec50c75f6
 ktx2/prop_pole.astc.ktx2 game/assets/prop_pole.png=83c9a3602f2ca796
 ktx2/prop_pole.bc.ktx2 game/assets/prop_pole.png=83c9a3602f2ca796
 ktx2/prop_pole_n.astc.ktx2 game/assets-webgpu/prop_pole_n.png=c14e9ae8262d2285
@@ -873,6 +879,9 @@ prop_lamp_r.png game/assets/prop_lamp_r.png=ef4144c2488884d4
 prop_phonebox.hwm.z game/assets/prop_phonebox.hwm=80edbcbbea81bf71
 prop_phonebox_n.png game/assets/prop_phonebox_n.png=0f26c69578050887
 prop_phonebox_r.png game/assets/prop_phonebox_r.png=8611335dcc0f8cdb
+prop_pickups.hwm.z game/assets/prop_pickups.hwm=3675edf8e0d4daa9
+prop_pickups_n.png game/assets/prop_pickups_n.png=371dd04a3525e38f
+prop_pickups_r.png game/assets/prop_pickups_r.png=0d71a935b24ee99d
 prop_pole.hwm.z game/assets/prop_pole.hwm=ded32ca731c35669
 prop_pole_n.png game/assets/prop_pole_n.png=c8ba6d93332e155f
 prop_pole_r.png game/assets/prop_pole_r.png=a0361dbedb3a9641
