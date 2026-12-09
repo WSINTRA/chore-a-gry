@@ -225,9 +225,13 @@ if (on) {
 // queued and sends nothing more; on takes effect from the next visit. Hidden while STATS is off
 // (outside a harness run that asks for it).
 function drawSwitch() {
+  const shown = STATS || (TEST && params.get('stats') === '1')
+  // the title screen's privacy line says what is sent only while it can be (index.html)
+  const quiet = document.getElementById('privacy-nostats')
+  const told = document.getElementById('privacy-stats')
+  if (quiet && told) { quiet.style.display = shown ? 'none' : ''; told.style.display = shown ? '' : 'none' }
   const b = document.getElementById('stats')
   if (!b) return
-  const shown = STATS || (TEST && params.get('stats') === '1')
   b.style.display = shown && STATS_URL ? '' : 'none'
   const draw = () => { b.textContent = 'Share anonymous stats: ' + (stored() === 'off' ? 'off' : why === 'gpc' || why === 'dnt' ? 'off (your browser asks)' : 'on') }
   draw()
@@ -245,6 +249,6 @@ else drawSwitch()
 // ---------------------------------------------------------------- the harness
 // For the snapshot (hwTest.snapshot), and `flush` for a run that does not want to wait 30 s
 export function state() {
-  return { telemetry_on: live(), telemetry_off: why, telemetry_sent: sent, telemetry_batches: batches, telemetry_failed: failures, telemetry_queued: queue.length, telemetry_kinds: [...kinds].join(','), telemetry_open: on && failures >= 3 }
+  return { telemetry_on: live(), telemetry_off: why, telemetry_sent: sent, telemetry_batches: batches, telemetry_failed: failures, telemetry_queued: queue.length, telemetry_kinds: [...kinds].join(','), telemetry_open: on && failures >= 3, telemetry_privacy: document.getElementById('privacy-stats')?.style.display === '' ? 'stats' : 'none' }
 }
 window.__cagStats = { flush: () => flush(), state }

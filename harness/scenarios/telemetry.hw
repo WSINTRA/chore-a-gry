@@ -2,6 +2,7 @@
 #@ query stats=1
 page stub telemetry
 expect telemetry_on == true
+expect telemetry_privacy == stats
 until telemetry_kinds ~ play 15
 expect telemetry_kinds ~ start
 expect telemetry_kinds ~ gpu
