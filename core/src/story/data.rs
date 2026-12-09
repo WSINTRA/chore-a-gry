@@ -1352,6 +1352,8 @@ pub mod embedded {
         ("story/scenes/ride-along.txt", include_str!("../../../story/scenes/ride-along.txt")),
         // the man by Hartwell's Yard (eggs/yardman.rs): one line said in passing
         ("story/scenes/eggs.txt", include_str!("../../../story/scenes/eggs.txt")),
+        // the pair behind the pub (eggs/arcade.rs): their lines said in passing
+        ("story/scenes/arcade.txt", include_str!("../../../story/scenes/arcade.txt")),
     ];
 }
 

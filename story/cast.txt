@@ -9,7 +9,8 @@
 #                    of eight heights (as `ped` in harness/README.md)
 #         cop:<n>    a police officer: 0 the hi-vis jacket, 1 the jumper
 #         person:<name>  a model of their own (assets/people.py): abraham sophi maureen lieutenant
-#                    mallone constable lad_one lad_two dealer brenda dazza kev shaun yardman. Everyone who is named and seen
+#                    mallone constable lad_one lad_two dealer brenda dazza kev shaun yardman
+#                    ben whyyou. Everyone who is named and seen
 #                    has one: a ped:<n> look is a townsperson's, and a stranger in the street
 #                    would wear it too.
 #         none       heard, not seen (the narrator)
@@ -68,3 +69,8 @@ trapwoman     "The woman on the trap"  ped:6    trapwoman   #e6c1a8
 # The man who stands by Hartwell's Yard (core/src/eggs/yardman.rs; the `barks` scene `eggs`): one
 # line, the author's, said in passing. The display name is a placeholder for the author to choose.
 yardman       "The man by the yard"    person:yardman    yardman     #b9c9a4
+# The pair who turn up behind a pub when Ladjo has won three fights there on the trot
+# (core/src/eggs/arcade.rs; the `barks` scene `arcade`): a fighting game of the arcades breaking in,
+# nobody's characters. Ben in a red judo gi, the showboat; Why You? in a white karate gi, deadly serious.
+ben           "Ben"                    person:ben        ben         #ff6a55
+whyyou        "Why You?"               person:whyyou     whyyou      #e6e6e6

@@ -1,0 +1,32 @@
+# Behind the pub, the third in a row (core/src/eggs/arcade.rs): a hidden egg. When Ladjo has won
+# three fair fights on the trot in pubs' yards, lightning comes down in the yard and two strangers
+# in fighting gis are stood there, out of a fighting game of the arcades: Ben, in red, the
+# showboat, loud and pleased with himself; and Why You?, in white, deadly serious, who says as
+# little as he can. They beat him (he cannot win) and are gone in another flash. An affectionate
+# parody of the genre, nobody's characters: their lines are their own. Said in passing
+# (subtitles, and the take once it is recorded): Ben's welcome and Why You?'s word as they stand
+# there; Ben when his bar has gone down a little and he stands back to fill it; each of their
+# moves called as they do it; and a word each over him on the floor.
+# A `barks` scene: never played; one dialogue per speaker, named after them; the game asks for a
+# line by its key (`arcade::LINES`).
+#
+# DRAFT: every line here is a first draft for the author to revise.
+
+scene arcade
+title "Behind the pub, the third in a row"
+act 1
+beat 3
+draft
+barks
+
+dialogue ben
+  say howay ben "Three on the bounce, eh? Howay then, bonny lad!" note "big, booming, delighted with himself; an arcade announcer's swagger in a Teesside-Tyneside voice" face amused
+  say is-that-it ben "Is that it? Is that all you've got?" note "arms up to the crowd that isn't there; not hurt at all" face amused
+  say ball ben "Howay ball!" note "shouted as he throws it, both hands, the whole chest in it" face angry
+  say next-week ben "Same time next week, aye?" note "stood over him, grinning, already bored" face amused
+
+dialogue whyyou
+  say three whyyou "You won three. Now you fight us." note "flat, quiet, deadly serious; not a joke to him" face neutral
+  say whirlygig whyyou "Whirlygig!" note "a short sharp call as he spins; still serious" face angry
+  say bank whyyou "Up the bank!" note "rising with it, the one time he raises his voice" face angry
+  say hyem whyyou "Gan hyem." note "two words, flat, turning away; the North East's 'go home'" face neutral
