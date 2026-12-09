@@ -312,6 +312,12 @@ impl Boxing {
         false
     }
 
+    /// A street fight nobody rings the police about, as if they had been rung already (the
+    /// arcade egg's set piece, `eggs/arcade.rs`, says so every frame it is on).
+    pub(crate) fn unreported(&mut self) {
+        self.called = true;
+    }
+
     /// The street fight over: nothing kept of it.
     fn street_over(&mut self) {
         self.street_t = 0.0;
@@ -1803,6 +1809,11 @@ impl Boxing {
                     }
                 }
                 if b.t > 5.0 {
+                    // (settled: whoever keeps count of his fights is told, a scene's aside)
+                    if !b.story {
+                        let yard = venues().iter().any(|v| !v.fair && v.name == b.place);
+                        self.tell(sim, Event::BoutSettled { won: b.stage == BoutStage::Won, yard });
+                    }
                     self.bout = Some(b);
                     self.end_bout(sim);
                     self.me.downs = 0;

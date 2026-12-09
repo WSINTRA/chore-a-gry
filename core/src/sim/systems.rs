@@ -176,6 +176,9 @@ pub(crate) enum Event {
     /// He has been booked by a constable for something that brings no chase ("furious
     /// driving": `Sim::booked`).
     Booked,
+    /// A fair fight that was not a scene's is over and settled (the result stood a while and the
+    /// ring has gone): whether he won it, and whether it was in a pub's yard (not the Fair Field).
+    BoutSettled { won: bool, yard: bool },
 }
 
 /// Somebody told of an `Event`.

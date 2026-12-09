@@ -13,12 +13,16 @@
 //! - the Genie's funnel: two ribbons of smoke wound round the one his figure has, turning against
 //!   each other and wobbling, wisps of smoke going up it, and him lifted off the ground and
 //!   leaning the way he goes (a pose of its own over the figure's, after it: nothing of the walk
-//!   is changed), and his arms, which hang and drift where a walker's would swing (`arms`).
+//!   is changed), and his arms, which hang and drift where a walker's would swing (`arms`);
+//! - the arcade's set piece (`eggs/arcade.rs`): the lightning, the ball of light, the two's
+//!   moves (`arcade.rs` here).
 use crate::footing::{self, Asker, Hint};
 use super::*;
 use crate::eggs::{Drawn, Show};
 use crate::tex::{T_DIAL, T_SOFTTREES, T_TREES};
 use std::f32::consts::TAU;
+
+mod arcade;
 
 /// Map cells whose trees are changed in a frame (each two or three nodes made or taken away).
 const NEAR_CELLS: usize = 3;
@@ -59,6 +63,8 @@ pub(crate) struct EggsGfx {
     tail: Option<[H; 2]>,
     /// How far the Genie's arms are his own (hanging) and not the figure's, 0..1, eased.
     arms: f32,
+    /// The arcade's things.
+    arcade: arcade::ArcadeGfx,
 }
 
 /// The eggs' posing (`render::POSING`): after the player's and the effects' (the funnel is hung
@@ -66,11 +72,12 @@ pub(crate) struct EggsGfx {
 pub(crate) const POSES: &[(Pass, Pose)] = &[(Pass::Player, |r, cx| {
     let show = r.eggs_show.clone();
     r.far.soft = show.soft;
-    let Render { eggs, cells, mats, player, time, .. } = r;
+    let Render { eggs, cells, mats, player, time, humans, .. } = r;
     eggs.trees(cx.scene, cells, cx.sim, show.soft);
     eggs.mushrooms(cx.scene, mats, cx.sim, &show);
     eggs.the_bag(cx.scene, mats, cx.sim, show.bag);
     eggs.funnel(cx.scene, mats, cx.sim, player, *time, show.genie, (cx.load.carrying, cx.dt));
+    eggs.arcade.pose(cx.scene, mats, humans, &show.arcade, *time);
 })];
 
 impl Render {
