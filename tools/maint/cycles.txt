@@ -3,4 +3,4 @@
 # between. knot.py stops the run if a module joins one or a cycle appears that has no line. Names
 # and lines only ever come out.
 gfx look meshgen models tex
-beasts eggs render site
+beasts render
