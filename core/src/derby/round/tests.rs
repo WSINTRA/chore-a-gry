@@ -276,7 +276,7 @@ fn at_the_time_cap_the_judges_pick_the_healthiest_still_in() {
 // ---------------------------------------------------------------------------------------------
 
 fn bang(s: &mut Sim, id: u32, by: u32, end: i8, hard: f32) {
-    crate::derby::hear(s, &Event::Banged { id, by, end, hard });
+    crate::derby::hear(s, &Event::Knocked { id, by, end, hard });
 }
 
 /// Where a knock lands decides which end is bent: the nose, the tail or the sides, each by
