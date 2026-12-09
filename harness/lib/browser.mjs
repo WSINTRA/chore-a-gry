@@ -49,8 +49,10 @@ export function onErrors(page, consoleError, pageError) {
 // `dir` with `names: true`. start() and stop() the screencast; done() once the files are written.
 export async function screencast(page, dir, { width, height, quality = 85, pad = 6, names = false } = {}) {
   const frames = [], writes = []
+  let stopped = false // a frame can still arrive after stop(): kept, it is written after the files are gone
   const cdp = await page.context().newCDPSession(page)
   cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
+    if (stopped) return
     cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {})
     const now = Date.now()
     const ts = metadata && metadata.timestamp && Math.abs(metadata.timestamp * 1000 - now) < 5000 ? metadata.timestamp * 1000 : now
@@ -62,7 +64,7 @@ export async function screencast(page, dir, { width, height, quality = 85, pad =
   return {
     frames,
     start: () => cdp.send('Page.startScreencast', { format: 'jpeg', quality, maxWidth: width, maxHeight: height, everyNthFrame: 1 }),
-    stop: () => cdp.send('Page.stopScreencast').catch(() => {}),
+    stop: () => { stopped = true; return cdp.send('Page.stopScreencast').catch(() => {}) },
     done: () => Promise.all(writes),
   }
 }
