@@ -179,6 +179,9 @@ pub(crate) enum Event {
     /// A fair fight that was not a scene's is over and settled (the result stood a while and the
     /// ring has gone): whether he won it, and whether it was in a pub's yard (not the Fair Field).
     BoutSettled { won: bool, yard: bool },
+    /// A banger (`Car::banger`, by id) has been knocked by another vehicle (by id), at this end
+    /// of it (1 its nose, 0 its side, -1 its tail), this hard (m/s into each other).
+    Banged { id: u32, by: u32, end: i8, hard: f32 },
 }
 
 /// Somebody told of an `Event`.
