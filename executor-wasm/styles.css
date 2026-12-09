@@ -322,3 +322,32 @@ body.padon #padsetupbtn { display:inline-block; }
 #perf { position:fixed; left:12px; top:50%; transform:translateY(-50%); z-index:7; pointer-events:none; display:none; background:rgba(8,10,20,.72); border-radius:6px; padding:6px 8px 8px; color:#e8e8e8; }
 #perf pre { margin:0 0 5px; font:11px/1.35 ui-monospace,Menlo,monospace; white-space:pre-wrap; width:300px; }
 #perfg { display:block; width:300px; height:64px; }
+/* the arcade egg (core/src/eggs/arcade.rs, main.js drawArcade): over everything but the story's
+   subtitles; the HUD put away while it is on */
+body.arcade #hud > :not(#vig) { visibility:hidden !important; }
+#arcade { position:fixed; inset:0; pointer-events:none; display:none; z-index:30; font-family:Impact,"Arial Black","Avenir Next Condensed",sans-serif; }
+#arcade .dim { position:absolute; inset:0; background:#000; opacity:0; }
+#arcade .flash { position:absolute; inset:0; background:#fff; opacity:0; }
+#arcade .flash.go { animation:arc-flash .9s ease-out; }
+@keyframes arc-flash { 0% { opacity:1; } 10% { opacity:.35; } 18% { opacity:.95; } 100% { opacity:0; } }
+#arcade .bars { position:absolute; left:3vw; right:3vw; top:3vh; display:flex; align-items:flex-start; gap:2vw; transform:translateY(-160%); opacity:0; }
+#arcade .bars.in { animation:arc-slam .45s cubic-bezier(.2,1.6,.4,1) forwards; }
+@keyframes arc-slam { 0% { transform:translateY(-160%) scale(1.4); opacity:0; } 60% { opacity:1; } 100% { transform:none; opacity:1; } }
+#arcade .side { flex:1; display:flex; flex-direction:column; }
+#arcade .side b { font-size:clamp(16px,2.4vw,30px); letter-spacing:2px; color:#ffe23a; text-shadow:3px 3px 0 #b3001b, -1px -1px 0 #000; font-style:italic; }
+#arcade .them { align-items:flex-end; }
+#arcade .hp { width:100%; height:clamp(16px,2.6vh,28px); background:#7a0010; border:3px solid #fff; box-shadow:0 0 0 3px #000, inset 0 0 0 2px #000; display:flex; }
+#arcade .hp.two { width:70%; height:clamp(10px,1.6vh,18px); margin-top:2px; }
+#arcade .hp i { display:block; height:100%; background:linear-gradient(#fff36a,#f4b400 60%,#d47e00); transition:width .25s steps(6); }
+#arcade .them .hp { justify-content:flex-end; }
+#arcade .them b.two { font-size:clamp(12px,1.6vw,20px); margin-top:4px; }
+#arcade .timer { font-size:clamp(28px,5vw,64px); color:#fff; text-shadow:4px 4px 0 #000; min-width:2.4ch; text-align:center; margin-top:-.2em; }
+#arcade .card { position:absolute; left:0; right:0; top:34vh; text-align:center; font-size:clamp(56px,12vw,170px); color:#ffe23a; font-style:italic; letter-spacing:.04em;
+  -webkit-text-stroke:3px #000; text-shadow:6px 6px 0 #c3001f, 10px 10px 0 #000; opacity:0; }
+#arcade .card.go { animation:arc-card .5s cubic-bezier(.2,1.8,.4,1) forwards; }
+@keyframes arc-card { 0% { transform:scale(3) rotate(-6deg); opacity:0; } 100% { transform:none; opacity:1; } }
+#arcade .cont { position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; background:rgba(0,0,0,.35); }
+#arcade .cont b { font-size:clamp(40px,7vw,96px); color:#fff; text-shadow:5px 5px 0 #0033c8, 8px 8px 0 #000; letter-spacing:.06em; animation:arc-blink 1s steps(2) infinite; }
+#arcade .cont span { font-size:clamp(90px,18vw,240px); color:#ffe23a; -webkit-text-stroke:4px #000; text-shadow:8px 8px 0 #000; }
+#arcade .cont span.go { animation:arc-card .35s ease-out; }
+@keyframes arc-blink { 50% { opacity:.35; } }
