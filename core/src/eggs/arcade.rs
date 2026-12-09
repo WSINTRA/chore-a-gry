@@ -52,12 +52,17 @@ const SMUG: f32 = 1.5;
 const PUNCHED: f32 = 0.07;
 const BLASTED: f32 = 0.22;
 const FLOOR: f32 = 0.12;
+/// The stage: how far along the lane from its middle anybody may go, how far off it he may go
+/// before he is eased back and how hard (m/s a second for each metre over), and how far off it
+/// the two are let go.
+const STAGE: (f32, f32, f32, f32) = (3.8, 0.6, 20.0, 0.35);
 /// The ball of light: how fast it goes, how long it lasts, how near it must pass to hit him.
 const BALL: (f32, f32, f32) = (9.0, 2.0, 0.75);
-/// The heads kept clear (theirs) and off the floor (his) while it goes on (`boxing` puts a man
-/// down at 1).
-const DAZE_THEM: f32 = 0.25;
-const DAZE_HIM: f32 = 0.3;
+/// The heads kept clear while it goes on, theirs and his (the end is the set piece's): each frame
+/// a man's daze is set this far under nothing. `boxing` puts a man down when his reaches 1, adding
+/// each blow's (well under 1) to it, and reads it nowhere else under a half; so no one blow, nor
+/// two in a frame, puts anybody down.
+const DAZE_HELD: f32 = -3.0;
 
 /// The two, in order: Ben, Why You?.
 pub(crate) const BEN: usize = 0;
@@ -235,8 +240,12 @@ pub(crate) struct Arcade {
     strikes: u32,
     bolt: Option<([f32; 3], f32)>,
     clock: f32,
-    /// The camera: which side of the line it stands, and where it is (eased).
+    /// The camera: the line of the fight from him to them as they squared up (a fighting game's
+    /// lane they fight along, fixed at the strike), which side of it the camera keeps to (the
+    /// one with room), the middle of the fight then, and where the camera is (eased).
+    axis: (f32, f32),
     side: f32,
+    home: (f32, f32),
     cam: Option<([f32; 3], [f32; 3])>,
     /// Lines asked for this time (bits).
     said: u32,
@@ -279,6 +288,27 @@ impl Arcade {
         self.phase = Phase::Idle;
         self.special = None;
         self.ball = None;
+        Self::let_go(sim);
+    }
+
+    /// The heads held clear, theirs and his, from the strike to the end of the fight (the end is
+    /// the set piece's): `DAZE_HELD`, and neither of them out of it or leaving.
+    fn hold_heads(&self, sim: &mut Sim) {
+        let b = crate::fight::mine(sim);
+        b.me.daze = DAZE_HELD;
+        for who in self.men.iter().flatten() {
+            if let Some(f) = b.fighter_mut(who.id()) {
+                f.daze = DAZE_HELD;
+                f.out = false;
+                f.leave = false;
+            }
+        }
+    }
+
+    /// His head as the fight's own again (it was held clear: `DAZE_HELD`).
+    fn let_go(sim: &mut Sim) {
+        let b = crate::fight::mine(sim);
+        b.me.daze = b.me.daze.max(0.0);
     }
 
     /// Every frame (`Eggs::after_story`).
@@ -312,6 +342,7 @@ impl Arcade {
         }
         if matches!(self.phase, Phase::Intro | Phase::Fight) {
             crate::fight::mine(sim).unreported();
+            self.hold_heads(sim);
         }
         match self.phase {
             Phase::Intro => self.intro(sim),
@@ -334,6 +365,7 @@ impl Arcade {
                 }
             }
             Phase::Down => {
+                Self::let_go(sim);
                 // (the fight's hold on them let go: they are the set piece's, stood over him)
                 for k in 0..2 {
                     if let Some(who) = self.men[k] {
@@ -393,10 +425,59 @@ impl Arcade {
         }
         let at = self.middle(sim);
         self.strike_at(sim, [at[0] + fx * 1.2, at[1], at[2] + fz * 1.2]);
-        // the camera's side: the one with nothing solid between it and them
+        // the camera's side: the one with more room to stand back in
+        self.axis = (fx, fz);
         let (mx, mz) = ((px + at[0]) * 0.5, (pz + at[2]) * 0.5);
-        let clear = |side: f32| (1..=4).filter(|i| !sim.world().inside_solid(mx + fz * side * SIDE.0 * *i as f32 / 4.0, mz - fx * side * SIDE.0 * *i as f32 / 4.0, 0.2)).count();
-        self.side = if clear(-1.0) > clear(1.0) { -1.0 } else { 1.0 };
+        // (the side with more open ground: a fan of points out to twice its distance, along the
+        // lane both ways too, nothing on them above the knee)
+        let room = |side: f32| {
+            let (nx, nz) = (fz * side, -fx * side);
+            let mut n = 0;
+            for i in 1..=6 {
+                for a in [-1.0f32, -0.5, 0.0, 0.5, 1.0] {
+                    let d = SIDE.0 * 2.0 * i as f32 / 6.0;
+                    if Self::open(sim, mx + nx * d + fx * a * d, mz + nz * d + fz * a * d) {
+                        n += 1;
+                    }
+                }
+            }
+            n
+        };
+        self.side = if room(-1.0) > room(1.0) { -1.0 } else { 1.0 };
+        self.home = (mx, mz);
+    }
+
+    /// A fighting game's stage: the fight kept to the lane they squared up along, so it stays
+    /// side on to the picture and they do not go circling off into a hedge. The two are the set
+    /// piece's own and are held on it (free along it, a little either side of it); he is eased
+    /// back to it (a knock's carry, `Sim::shove`) when he gets off it or too far along it.
+    fn on_the_stage(&self, sim: &mut Sim, dt: f32) {
+        let ((ux, uz), (sx, sz)) = (self.axis, self.home);
+        let place = |x: f32, z: f32| ((x - sx) * ux + (z - sz) * uz, (x - sx) * uz - (z - sz) * ux);
+        let over = |v: f32, most: f32| (v.abs() - most).clamp(0.0, 2.0) * v.signum();
+        let (along, off) = place(sim.him().x, sim.him().z);
+        let (a, o) = (over(along, STAGE.0), over(off, STAGE.1));
+        if a != 0.0 || o != 0.0 {
+            let k = -STAGE.2 * dt;
+            sim.shove(Whom::Him, (ux * a + uz * o) * k, (uz * a - ux * o) * k);
+        }
+        for who in self.men.iter().flatten() {
+            let Some(m) = sim.mine(*who) else { continue };
+            let (along, off) = place(m.x, m.z);
+            let (a, o) = (over(along, STAGE.0), over(off, STAGE.3));
+            if a != 0.0 || o != 0.0 {
+                let (x, z) = (m.x - ux * a - uz * o, m.z - uz * a + ux * o);
+                m.x = x;
+                m.z = z;
+                m.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
+            }
+        }
+    }
+
+    /// Open ground at a point: nothing solid on it, nor anything above the knee within a step.
+    fn open(sim: &Sim, x: f32, z: f32) -> bool {
+        let w = sim.world();
+        !w.blocked(x, z, 0.6) && w.max_height(x, z, 0.7) < footing::at(x, z, Asker::Walker, Hint::NONE).y + 0.6
     }
 
     /// Lightning down at a point: the flash and the crack of it.
@@ -448,6 +529,7 @@ impl Arcade {
     }
 
     fn fight(&mut self, sim: &mut Sim, dt: f32) {
+        self.on_the_stage(sim, dt);
         // his blows: barely anything off the bar of the man he is squared up to; theirs on him
         let (landed, taken, target) = (crate::fight::of(sim).landed, crate::fight::of(sim).taken, crate::fight::of(sim).target);
         let hit = landed.saturating_sub(self.seen.0);
@@ -461,19 +543,6 @@ impl Arcade {
         if got > 0 {
             sim.show(Fx::Sound { name: "arcadehit", vol: 0.8 });
             self.bars[0] = (self.bars[0] - PUNCHED * got as f32).max(FLOOR);
-        }
-        // the heads: theirs clear, his off the floor (the end is the set piece's)
-        {
-            let b = crate::fight::mine(sim);
-            b.me.daze = b.me.daze.min(DAZE_HIM);
-        }
-        for k in 0..2 {
-            let Some(who) = self.men[k] else { continue };
-            if let Some(f) = crate::fight::mine(sim).fighter_mut(who.id()) {
-                f.daze = f.daze.min(DAZE_THEM);
-                f.out = false;
-                f.leave = false;
-            }
         }
         // a bar gone down a little: its man stands back, smug, and it fills again
         for k in 0..2 {
@@ -650,13 +719,34 @@ impl Arcade {
         }
         let p = sim.him();
         let m = self.middle(sim);
-        let (ax, az) = (m[0] - p.x, m[2] - p.z);
-        let l = ax.hypot(az).max(0.5);
-        let (ux, uz) = (ax / l, az / l);
+        // A fighting game's stage: the line of the fight as it was squared up is the lane, and
+        // the camera keeps to its side of it (chosen with room at the strike), sliding along it
+        // with them; when they come its way it backs off, and when they go the other way it
+        // does not follow them over whatever is there (a hedge or a wall the town's solids may
+        // not know of). It goes up only where something is in its way.
+        let (ux, uz) = self.axis;
+        let (nx, nz) = (uz * self.side, -ux * self.side);
         let (cx, cz) = ((p.x + m[0]) * 0.5, (p.z + m[2]) * 0.5);
         let gy = footing::at(cx, cz, Asker::Walker, Hint::NONE).y;
+        let l = (m[0] - p.x).hypot(m[2] - p.z);
         let (off, up, look) = if p.down { (SIDE_DOWN.0, SIDE_DOWN.1, 0.6) } else { (SIDE.0 + 0.25 * (l - STAND.0).max(0.0), SIDE.1, 1.0) };
-        let pos = [cx + uz * self.side * off, gy + up, cz - ux * self.side * off];
+        let (sx, sz) = self.home;
+        let along = (cx - sx) * ux + (cz - sz) * uz;
+        let toward = (cx - sx) * nx + (cz - sz) * nz;
+        // (as far back as it should be, or as far as the open ground goes, and no nearer than
+        // a little way; failing that, up over what is there)
+        let want = off + toward.max(0.0);
+        let at = |b: f32| (sx + ux * along + nx * b, sz + uz * along + nz * b);
+        let near = (toward + 2.5).max(0.0);
+        let steps = 8;
+        let back = (0..=steps).map(|i| want - (want - near) * i as f32 / steps as f32).find(|b| {
+            let (x, z) = at(*b);
+            Self::open(sim, x, z)
+        });
+        let (px, pz) = at(back.unwrap_or(want));
+        let w = sim.world();
+        let lift = if back.is_some() { 0.0 } else { [1.6f32, 3.0].into_iter().find(|lift| w.max_height(px, pz, 0.9) < footing::at(px, pz, Asker::Walker, Hint::NONE).y + up + lift - 0.3).unwrap_or(3.0) };
+        let pos = [px, gy + up + lift, pz];
         let target = [cx, gy + look, cz];
         let k = 1.0 - (-dt * 5.0).exp();
         let (cp, ct) = self.cam.get_or_insert((pos, target));
@@ -670,7 +760,7 @@ impl Arcade {
     }
 
     /// What the renderer draws of it.
-    pub(crate) fn show(&self, sim: &Sim) -> Show {
+    pub(crate) fn show(&self) -> Show {
         let mut s = Show::default();
         if !self.on() && self.bolt.is_none_or(|b| self.clock - b.1 > 1.0) {
             return s;

@@ -122,8 +122,12 @@ fn the_third_in_a_row_plays_through_to_him_getting_up() {
     assert_eq!(a.phase, Phase::Idle, "two do nothing");
     settle(&mut s, true, true);
     let cash = s.him().cash;
+    // (his corner fights for him: his blows land on them)
+    fight::mine(&mut s).auto = true;
+    fight::mine(&mut s).edge = 2.5;
+    let landed = fight::of(&s).landed;
     let mut phases = vec![];
-    let (mut lowest_them, mut most_men, mut down_in_fight, mut down_at_count) = (1.0f32, 0, false, true);
+    let (mut lowest_them, mut most_men, mut down_in_fight, mut down_at_count, mut they_fell) = (1.0f32, 0, false, true, false);
     let mut looks = vec![];
     for k in 0..(60 * 60) {
         s.step(&Input::default(), 1.0 / 60.0);
@@ -141,16 +145,20 @@ fn the_third_in_a_row_plays_through_to_him_getting_up() {
         if a.phase == Phase::Fight {
             lowest_them = lowest_them.min(a.bars[1]).min(a.bars[2]);
             down_in_fight |= s.him().down && a.t < FIGHT - 1.6;
+            they_fell |= a.men.iter().flatten().filter_map(|m| s.person(m.id())).any(|h| h.rag.is_some());
         }
         if a.phase == Phase::Count {
             down_at_count &= s.him().down;
         }
     }
+    assert!(fight::of(&s).landed > landed + 2, "his blows landed: {}", fight::of(&s).landed - landed);
     assert_eq!(phases, [Phase::Flicker, Phase::Intro, Phase::Fight, Phase::Down, Phase::Count, Phase::Gone, Phase::Idle]);
     assert_eq!(looks, [Look::Cast(CastId::Ben), Look::Cast(CastId::WhyYou)], "the two, in their own looks");
     assert_eq!(most_men, 2);
     assert!(lowest_them > 0.8, "their bars barely moved: {lowest_them}");
     assert!(!down_in_fight, "the fight's own blows never put him down");
+    assert!(!they_fell, "nor either of them");
+    assert!(fight::of(&s).me.daze >= 0.0, "his head the fight's own again");
     assert!(down_at_count, "on the floor through the count");
     assert_eq!(a.bars[0], 0.0, "his bar empty");
     assert_eq!(a.men(&s), 0, "they have gone");

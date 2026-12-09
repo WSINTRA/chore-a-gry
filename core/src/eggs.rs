@@ -173,7 +173,7 @@ impl Feature for Eggs {
         let (story, sim) = cx.split();
         self.yard.tick(sim, story);
         self.arcade.tick(sim, story);
-        self.arcade_show = self.arcade.show(sim);
+        self.arcade_show = self.arcade.show();
         // the prompt for F, over the simulation's own
         if on_foot(cx.sim) {
             if self.mushroom.offered(cx.sim) {
