@@ -3,7 +3,7 @@
 // of time, so that a first load through Tailscale Funnel does not move 150 MB raw. See README.md.
 //
 //   node tools/serve/serve.mjs [--host 127.0.0.1] [--port 4173] [--root executor-wasm]
-//                              [--cache <dir>] [--quiet] [--precompress] [--feedback <url>]
+//                              [--cache <dir>] [--quiet] [--precompress] [--feedback <url>] [--beacon <url>]
 //
 // --precompress makes the compressed copies and exits; without it the server starts at once,
 // sends files as they are until their copies are ready, and remakes a copy when its file changes.
@@ -33,6 +33,10 @@ const QUIET = has('quiet')
 // go on to a feedback service running there (tools/feedback/README.md, "Trying it locally");
 // without it they get a 404 and the form says feedback isn't available
 const FEEDBACK = flag('feedback', '')
+// --beacon http://127.0.0.1:9100/v1/telemetry/choreagry (dev only): the page's anonymous stats
+// (/api/beacon, telemetry.js) go on to a sentinalysis daemon there, as the site's nginx location
+// does (sentinalysis DEPLOY.md 7.4); without it they get a 404 (and telemetry.js stops after 3)
+const BEACON = flag('beacon', '')
 const CACHE = path.resolve(flag('cache', process.env.XDG_CACHE_HOME ? path.join(process.env.XDG_CACHE_HOME, 'chore-a-gry-serve') : path.join(os.homedir(), 'Library', 'Caches', 'chore-a-gry-serve')))
 
 // What the page asks for, and nothing else: the page itself, the two builds, the models and
@@ -219,6 +223,18 @@ function log(req, res, t0, enc, bytes) {
   console.log(`${t} ${who} ${req.method} ${req.url} ${res.statusCode} ${enc || '-'} ${bytes} ${Date.now() - t0}ms`)
 }
 
+// as the site's /api/beacon location does: POST only, 8 KB, the address in X-Real-IP, the Origin
+// and User-Agent as they came
+function toBeacon(req, res, end) {
+  if (req.method !== 'POST') return end(405, 'method not allowed\n', { allow: 'POST' })
+  if (Number(req.headers['content-length'] || 0) > 8192) return end(413, 'too large\n')
+  const headers = { 'content-type': req.headers['content-type'] || 'text/plain', 'x-real-ip': String(req.socket.remoteAddress || '').replace(/^::ffff:/, '') }
+  for (const h of ['origin', 'user-agent', 'content-length']) if (req.headers[h]) headers[h] = req.headers[h]
+  const up = http.request(BEACON, { method: 'POST', headers }, (r) => { res.writeHead(r.statusCode, { 'cache-control': 'no-store' }); r.pipe(res) })
+  up.on('error', () => { if (!res.headersSent) end(502, 'no daemon at ' + BEACON + '\n') })
+  req.pipe(up)
+}
+
 // as nginx-feedback.conf does on the site: the body capped, the player's address in X-Real-IP
 function toFeedback(req, res, end) {
   if (Number(req.headers['content-length'] || 0) > 100 * 1024) return end(413, 'too large\n')
@@ -237,6 +253,7 @@ const server = http.createServer(async (req, res) => {
   res.on('finish', () => log(req, res, t0, enc, bytes))
   const end = (code, text, headers = {}) => { res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8', ...headers }); bytes = text ? Buffer.byteLength(text) : 0; res.end(req.method === 'HEAD' ? undefined : text) }
   if (FEEDBACK && /^\/api\/feedback(\/health)?$/.test(urlPath(req.url) || '')) return toFeedback(req, res, end)
+  if (BEACON && urlPath(req.url) === '/api/beacon') return toBeacon(req, res, end)
   if (req.method !== 'GET' && req.method !== 'HEAD') return end(405, 'method not allowed\n', { allow: 'GET, HEAD' })
   const p = urlPath(req.url)
   if (!p) return end(400, 'bad path\n')

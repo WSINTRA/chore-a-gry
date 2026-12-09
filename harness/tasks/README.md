@@ -34,6 +34,7 @@ does not meet in one file; tick a task and write what was done in the file it is
 | [mouth.md](mouth.md) | Lip sync: mouths when they speak (`mouth.mjs`, scenario `lips`) |
 | [roseberry.md](roseberry.md) | Roseberry Topping: the replica hill on the west fields (research in `docs/ROSEBERRY.md`, scenario `topping`) |
 | [native.md](native.md) | A stand-alone native build (macOS first) beside the web build: measure first, then the host trait, threads, a shared Rust shell, packaging (research in `docs/NATIVE.md`, tasks N1–N16) |
+| [telemetry.md](telemetry.md) | The anonymous stats (`docs/TELEMETRY_PLAN.md`): the page's sender, the integration test against sentinalysis, what is left before `STATS` goes on (scenarios `telemetry`, `telemetry-down`, `telemetry-live`) |
 | [beta.md](beta.md) | The first public beta: the checklist (B1–B16), browser support, the licence audit, the known issues for testers (`harness/browsers.mjs`) |
 | [building-site/](building-site/README.md) | The building site: a fictional volume builder's new estate on Whinney Ings, east of Garth Road (research, plan, tasks NB1–NB13 a file per lane, scenario `newbuild`; scenery and ambient life only, no theft, no suspicion, no story: the author, 2026-11-30) |
 | [eggs.md](eggs.md) | The eggs: the mushroom and the clock trees, the bag of dust and the Genie, the man by the yard (scenario `eggs`) |

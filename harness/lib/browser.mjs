@@ -38,9 +38,12 @@ export async function openGame(page, base, { query = '', timeout = 180000, polli
 }
 
 // the page's errors: a console error or a panic (not the audio's or the registry's usual noise),
-// and an uncaught exception
+// and an uncaught exception. (Not the browser's own network line for a beacon the stats server
+// refused, "Failed to load resource" on /api/beacon: the page cannot keep the browser from
+// writing it, and its telemetry.js logs nothing itself; scenario `telemetry-down`.)
+const beaconRefused = (m) => /^Failed to load resource/.test(m.text()) && /\/api\/beacon$/.test((m.location() || {}).url || '')
 export function onErrors(page, consoleError, pageError) {
-  page.on('console', (m) => { const t = m.text(); if ((m.type() === 'error' || /panicked|RuntimeError/.test(t)) && !/AudioContext|resources\.registry/.test(t)) consoleError(t) })
+  page.on('console', (m) => { const t = m.text(); if ((m.type() === 'error' || /panicked|RuntimeError/.test(t)) && !/AudioContext|resources\.registry/.test(t) && !beaconRefused(m)) consoleError(t) })
   page.on('pageerror', (e) => pageError(String(e)))
 }
 

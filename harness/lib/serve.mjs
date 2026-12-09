@@ -24,12 +24,18 @@ function musicList(web) {
 // the page, so `{ '/pkg-webgpu/': other }` serves another build). `music`: 'scan' lists the tracks
 // on this machine for the radio, 'none' tells it there are none (a run that wants no music),
 // 'file' serves only what is on disk (load.mjs: the page's start-up as a plain server sees it).
-// `onSend(file, data)` sees every file sent. Resolves { server, port, base }.
-export function serve({ port = 0, web = WEB, mounts = {}, music = 'scan', onSend } = {}) {
+// `onSend(file, data)` sees every file sent. `beacon`: a URL the page's anonymous stats
+// (/api/beacon) are passed on to as nginx does on the site (the address in X-Real-IP, the Origin
+// and User-Agent as they came, the body capped at 8 KB): the sentinalysis daemon's
+// `http://127.0.0.1:9100/v1/telemetry/choreagry` (harness/integration/telemetry.sh); without it
+// the page's beacons get a 404. `host`: the name in `base` (`localhost` for a daemon that allows
+// only http://localhost origins). Resolves { server, port, base }.
+export function serve({ port = 0, web = WEB, mounts = {}, music = 'scan', onSend, beacon = '', host = '127.0.0.1' } = {}) {
   const pageRoot = path.resolve(web)
   const roots = Object.entries(mounts).map(([prefix, dir]) => [prefix, path.resolve(dir)])
   const server = http.createServer((req, res) => {
     const p = decodeURIComponent(new URL(req.url, 'http://x').pathname)
+    if (beacon && p === '/api/beacon') return toBeacon(beacon, req, res)
     const mount = roots.find(([prefix]) => p.startsWith(prefix))
     const root = mount ? mount[1] : pageRoot
     const file = mount ? path.join(root, p.slice(mount[0].length)) : path.join(root, p === '/' ? 'index.html' : p)
@@ -57,8 +63,19 @@ export function serve({ port = 0, web = WEB, mounts = {}, music = 'scan', onSend
   })
   return new Promise((resolve) => server.listen(port, '127.0.0.1', () => {
     const p = server.address().port
-    resolve({ server, port: p, base: `http://127.0.0.1:${p}` })
+    resolve({ server, port: p, base: `http://${host}:${p}` })
   }))
+}
+
+// /api/beacon on to the daemon, as tools/deploy's nginx location does
+function toBeacon(target, req, res) {
+  if (req.method !== 'POST') { res.writeHead(405); return res.end() }
+  if (Number(req.headers['content-length'] || 0) > 8192) { res.writeHead(413); return res.end() }
+  const headers = { 'content-type': req.headers['content-type'] || 'text/plain', 'x-real-ip': String(req.socket.remoteAddress || '').replace(/^::ffff:/, '') }
+  for (const h of ['origin', 'user-agent', 'content-length']) if (req.headers[h]) headers[h] = req.headers[h]
+  const up = http.request(target, { method: 'POST', headers }, (r) => { res.writeHead(r.statusCode, { 'cache-control': 'no-store' }); r.pipe(res) })
+  up.on('error', () => { if (!res.headersSent) { res.writeHead(502); res.end() } })
+  req.pipe(up)
 }
 
 // exits with a message when there is no client build to serve

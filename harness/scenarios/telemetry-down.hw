@@ -1,0 +1,23 @@
+# The anonymous stats with /api/beacon down (every answer 503; harness/docs/telemetry.md): each send fails, and after three in a row the page stops sending for the visit, drops its queue, logs no error, and the game runs as normal.
+#@ query stats=1
+page stub telemetry down
+until telemetry_failed >= 1 15
+expect telemetry_sent == 0
+tp -71.6 16 0
+tap f
+until in_car == true 4
+wait 1.5
+page stats flush
+wait 1
+derby fire
+until derby_played >= 1 10
+wait 1.5
+derby off
+page stats flush
+wait 1
+until telemetry_open == true 10
+expect telemetry_failed == 3
+expect telemetry_queued == 0
+expect telemetry_on == false
+expect telemetry_sent == 0
+expect fps > 20
