@@ -484,9 +484,8 @@ impl Feature for Site {
         self.tick(sim, story, hour);
     }
     /// The watchman's dog, for the renderer.
-    fn pose(&mut self, render: &mut dyn std::any::Any) {
-        let Some(render) = render.downcast_mut::<crate::render::Render>() else { return };
-        render.site_dog = self.dog;
+    fn pose(&mut self, handed: &mut crate::feature::Handed) {
+        handed.put(self.dog);
     }
 }
 

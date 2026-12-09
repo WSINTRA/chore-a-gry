@@ -233,8 +233,7 @@ impl Feature for Derby {
         self.round.hud(cx.sim, page);
     }
 
-    fn pose(&mut self, render: &mut dyn std::any::Any) {
-        let Some(render) = render.downcast_mut::<crate::render::Render>() else { return };
-        render.derby_show = self.round.show();
+    fn pose(&mut self, handed: &mut crate::feature::Handed) {
+        handed.put(self.round.show());
     }
 }

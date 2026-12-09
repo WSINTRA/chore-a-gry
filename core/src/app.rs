@@ -609,8 +609,9 @@ impl App {
         self.sim.view = Some((self.sim.shot().pos, self.sim.shot().target, self.sim.shot().fov));
         self.render.story_unarmed = self.story.control;
         self.render.varder_show = self.story.varder_shown();
+        self.render.hand_back();
         for f in &mut self.features {
-            f.pose(&mut self.render);
+            f.pose(&mut self.render.handed);
         }
         self.render.hour = self.hour;
         self.sim.hour = self.hour;

@@ -70,6 +70,9 @@ pub(crate) struct EggsGfx {
 /// The eggs' posing (`render::POSING`): after the player's and the effects' (the funnel is hung
 /// on his figure as posed; its wisps are added to the frame's sprites).
 pub(crate) const POSES: &[(Pass, Pose)] = &[(Pass::Player, |r, cx| {
+    if let Some(show) = r.handed.take::<Show>() {
+        r.eggs_show = show;
+    }
     let show = r.eggs_show.clone();
     r.far.soft = show.soft;
     let Render { eggs, cells, mats, player, time, humans, .. } = r;

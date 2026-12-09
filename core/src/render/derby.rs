@@ -55,6 +55,9 @@ pub(crate) struct DerbyGfx {
 
 /// The derby's posing (`render::POSING`): after the cars, whose figures it marks and bends.
 pub(crate) const POSES: &[(Pass, Pose)] = &[(Pass::Street, |r, cx| {
+    if let Some(show) = r.handed.take::<Show>() {
+        r.derby_show = show;
+    }
     let show = std::mem::take(&mut r.derby_show);
     let Render { derby, cars, mats, time, .. } = r;
     derby.pose(cx.scene, mats, cars, cx.sim, &show, *time);
