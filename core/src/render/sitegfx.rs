@@ -10,6 +10,9 @@ pub(crate) struct SiteGfx {
 
 /// The site's posing (`render::POSING`).
 pub(crate) const POSES: &[(Pass, Pose)] = &[(Pass::Around, |r, cx| {
+    if let Some(dog) = r.handed.take::<Option<crate::site::DogView>>() {
+        r.site_dog = dog;
+    }
     let dog = r.site_dog;
     match (dog, r.site.dog.is_some()) {
         (Some(_), false) => {

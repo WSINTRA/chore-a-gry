@@ -188,9 +188,10 @@ impl Feature for Eggs {
         self.arcade.hud(page);
     }
 
-    fn pose(&mut self, render: &mut dyn std::any::Any) {
-        let Some(render) = render.downcast_mut::<crate::render::Render>() else { return };
-        render.eggs_show = self.show();
-        self.drawn = render.eggs_drawn();
+    fn pose(&mut self, handed: &mut crate::feature::Handed) {
+        handed.put(self.show());
+        if let Some(drawn) = handed.take::<Drawn>() {
+            self.drawn = drawn;
+        }
     }
 }

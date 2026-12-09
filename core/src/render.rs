@@ -343,20 +343,23 @@ pub struct Render {
     /// this frame (set by the app before `sync`).
     varder: vardergfx::VarderGfx,
     pub(crate) varder_show: crate::varder::Show,
-    /// The eggs' things (`render/eggs.rs`), and what the feature says of them this frame (set
-    /// by the app before `sync`, `Feature::pose`).
+    /// The eggs' things (`render/eggs.rs`), and what the feature says of them this frame (handed
+    /// over before `sync`, `Feature::pose`).
     eggs: eggs::EggsGfx,
     pub(crate) eggs_show: crate::eggs::Show,
     /// The building site's watchman's dog (`render/sitegfx.rs`), and where the feature says it
-    /// is this frame (set by the app before `sync`, `Feature::pose`).
+    /// is this frame (handed over before `sync`, `Feature::pose`).
     site: sitegfx::SiteGfx,
     pub(crate) site_dog: Option<crate::site::DogView>,
     /// The derby's arena and its bangers' numbers and dents (`render/derby.rs`), and what the
-    /// feature says of them this frame (set by the app before `sync`, `Feature::pose`).
+    /// feature says of them this frame (handed over before `sync`, `Feature::pose`).
     derby: derby::DerbyGfx,
     pub(crate) derby_show: crate::derby::Show,
     /// The bucket, brush, hoof pick, mallet and pin he keeps his cob with (`render/tack.rs`).
     tack: tack::Tack,
+    /// What the features hand the posing this frame (`Feature::pose`): each feature's posing
+    /// takes its own into its field above (`derby_show` ...).
+    pub(crate) handed: crate::feature::Handed,
     humans: HashMap<u32, HumanGfx>,
     player: HumanGfx,
     /// PLAY-AS HOOK: whom `player` is drawn as (`Player::look`), and the others built so far,
@@ -641,6 +644,7 @@ impl Render {
             derby: Default::default(),
             derby_show: Default::default(),
             tack: Default::default(),
+            handed: Default::default(),
             humans: HashMap::new(),
             cam: V3::zeros(),
             player,
@@ -799,6 +803,13 @@ impl Render {
 
     fn cam_near(&self, p: V3) -> bool {
         near_cam(self.cam, p)
+    }
+
+    /// What the renderer hands back to the features, before they pose (`Feature::pose`): how
+    /// much of the eggs' is drawn (`eggs_drawn`).
+    pub(crate) fn hand_back(&mut self) {
+        let drawn = self.eggs_drawn();
+        self.handed.put(drawn);
     }
 
     /// Poses the scene for this frame: the posing of every pass (`Pass::ALL`, in order), each

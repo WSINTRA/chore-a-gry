@@ -138,10 +138,31 @@ pub(crate) trait Feature {
     fn input(&mut self, _cx: &mut Cx, _inp: &mut crate::sim::Input) {}
 
     /// Every frame, before the scene is posed: what a feature whose state is its own hands the
-    /// renderer (and hears back from it). The renderer itself (`render::Render`), as `Any`: this
-    /// file does not know its type, so that nothing which uses a `Feature` depends on the
-    /// renderer, which reads every feature (as `StoryView::any` for the story).
-    fn pose(&mut self, _render: &mut dyn std::any::Any) {}
+    /// renderer (and hears back from it), through `Handed`, so that the feature does not depend
+    /// on the renderer, which reads every feature.
+    fn pose(&mut self, _handed: &mut Handed) {}
+}
+
+/// What the features hand the renderer each frame, and what it hands back (`Feature::pose`):
+/// one value of each type, the feature's own (`derby::Show`), put by one side and taken by the
+/// other. The renderer holds it (`Render::handed`) and its posing of the feature takes what the
+/// feature put (`render/derby.rs`), so neither names the other's insides: the feature names
+/// only its own types and this.
+#[derive(Default)]
+pub(crate) struct Handed {
+    of: std::collections::HashMap<std::any::TypeId, Box<dyn std::any::Any>>,
+}
+
+impl Handed {
+    /// Hands over `t`, in place of any `T` not yet taken.
+    pub(crate) fn put<T: 'static>(&mut self, t: T) {
+        self.of.insert(std::any::TypeId::of::<T>(), Box::new(t));
+    }
+
+    /// The `T` handed over, taken: none if none has been put since it was last taken.
+    pub(crate) fn take<T: 'static>(&mut self) -> Option<T> {
+        self.of.remove(&std::any::TypeId::of::<T>()).map(|b| *b.downcast().expect("a value is handed under its own type"))
+    }
 }
 
 /// The page's panels being written, by name (`fight`, `job` ...: `hw.panel`); several features may

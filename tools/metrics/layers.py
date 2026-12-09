@@ -43,7 +43,9 @@ LAYERS = [
                       # placed 2026-12-05: the cattle grid's rattle and the cob's refusal, a feature
                       "cattle_grid",
                       # placed 2026-12-05: the harness's show of a match's animations, a feature
-                      "trotshow"}),
+                      "trotshow",
+                      # placed 2026-12-09: the demolition derby on The Green, a feature
+                      "derby"}),
 
     ("4 story", {"story"}),
     ("5 shell registry", {"feature"}),
