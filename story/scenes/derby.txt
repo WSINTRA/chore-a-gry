@@ -1,0 +1,41 @@
+# Seven vans on The Green (core/src/derby.rs): a hidden egg. When Ladjo has driven seven vans
+# onto The Green, the estate turns out for a demolition derby: the vans made bangers, an oval of
+# tyres, a crowd at the rope, a flag marshal, and a man on a crackly PA who has done the
+# commentary at the stock-car oval for twenty years and does not see why a green should be any
+# different. A parody of the genre by way of the real thing (a late-nineties banger meeting), not
+# of anybody's game. Said in passing over the PA (subtitles, and the take once it is recorded,
+# played through a tinny horn: the page puts a crackle under it): the welcome and the rules as
+# they line up; Ladjo's van facing the wrong way; the start; a big hit (three of them, each said
+# once); a driver backing in, as they should; the first van out; Ladjo stood still too long;
+# Ladjo out; time called with more than one still going; who won; and the end.
+# The announcer is a local man and a gorjer, warm and daft and on everybody's side: he does not
+# know who Ladjo is and calls him by his number like everybody else. Nothing he says is about
+# who anybody is.
+# A `barks` scene: never played; one dialogue per speaker, named after them; the game asks for a
+# line by its key (`derby::round::LINES`).
+#
+# DRAFT: every line here is a first draft for the author to revise.
+
+scene derby
+title "Seven vans on The Green"
+act 1
+beat 3
+draft
+barks
+
+dialogue announcer
+  say welcome announcer "Ladies and gentlemen, boys and girls! Seven vans on The Green! Nobody's asked the council!" note "a PA man's big welcome, delighted, a bit of feedback in it; long vowels" face amused
+  say rules announcer "Last van moving wins. Sit still for eight seconds and you're out. Mind the tyres, they're borrowed." note "rattled off, he has said it a thousand times" face neutral
+  say wrong-way announcer "Number seven's facing the wrong way. Bless him." note "fond, not mocking; a first-timer" face amused
+  say go announcer "Flag's down! Gan on!" note "shouted, over the air horn" face angry
+  say big-1 announcer "Ohhh! That'll buff out." note "a wince he enjoys" face amused
+  say big-2 announcer "Somebody's mam's going to want to know where that went!" note "laughing" face amused
+  say big-3 announcer "Bits everywhere! Lovely stuff!" note "pure joy" face amused
+  say back-in announcer "That's it, back it in! Save your radiator!" note "approving, an old hand's advice" face neutral
+  say first-out announcer "That's one done. Steam everywhere." note "matter of fact" face neutral
+  say move-it announcer "Number seven, you've stopped! Get moving, son!" note "urgent, helpful" face angry
+  say him-out announcer "And number seven's out! Unlucky. Give him a clap." note "kind; leading the crowd" face neutral
+  say him-wins announcer "Number seven! Never seen him before in me life! What a drive!" note "over the moon, a bit hoarse by now" face amused
+  say they-win announcer "And that's your winner! Give them a big hand!" note "the end of a long day" face amused
+  say council announcer "Wrecks stay where they are. The council can have them." note "signing off, the PA clicks off after" face neutral
+  say time announcer "That's time! Nobody's stopping, so the judges'll have it on what's left of them." note "a bit put out; he likes a proper finish" face neutral
