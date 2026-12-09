@@ -52,6 +52,8 @@ pub(crate) fn all() -> Features {
         Box::new(crate::cattle_grid::CattleGrid::default()),
         // the harness's show of a match's animations without a match (`trotshow.rs`)
         Box::new(crate::trotshow::Show),
+        // seven vans on The Green: a demolition derby (`derby.rs`): its state is the feature's own
+        Box::new(crate::derby::Derby::default()),
         // (the dev menu's switches, `dev.rs`, come after all of these: `App::new` adds them)
     ]
 }

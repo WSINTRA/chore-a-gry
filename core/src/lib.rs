@@ -22,6 +22,7 @@ mod cob;
 mod compare;
 /// The time of day moving on by itself (`App::day`).
 pub mod daytime;
+mod derby;
 mod dev;
 pub mod driven;
 mod eggs;
