@@ -1,0 +1,42 @@
+{
+  "v": 1,
+  "sid": "q7Z2mX0bYk4uTn1a",
+  "seq": 0,
+  "ver": "beta1+a1b2c3d",
+  "t": 0,
+  "evs": [
+    {
+      "k": "start",
+      "t": 0,
+      "build": {
+        "beta": 1,
+        "hash": "a1b2c3d",
+        "dirty": false
+      },
+      "src": {
+        "s": "instagram",
+        "m": "social",
+        "c": "launch-dec",
+        "ct": "story1",
+        "ref": "l.instagram.com",
+        "app": "instagram"
+      },
+      "dev": {
+        "kind": "phone",
+        "os": "iOS",
+        "br": "Safari",
+        "brv": 26,
+        "scr": "m",
+        "dpr": 3,
+        "touch": true,
+        "lang": "en"
+      },
+      "q": {
+        "level": "low",
+        "from": "phone"
+      },
+      "ret": false,
+      "wd": false
+    }
+  ]
+}

@@ -132,10 +132,12 @@
         <!-- the graphics preset, for weaker machines (quality.js) -->
         <div id="gfxset"><button id="quality" type="button" title="Lower it if the game stutters or the fans roar">Graphics: high</button> <span id="qualitynote"></span>
           <!-- the first-time hints of the controls (core/src/firsts.rs; main.js `hints`) -->
-          <button id="hints" type="button" title="A line the first time a control is needed: the map, the run, the mouse">Hints: on</button></div>
+          <button id="hints" type="button" title="A line the first time a control is needed: the map, the run, the mouse">Hints: on</button>
+          <!-- the anonymous stats on or off, kept in this browser (telemetry.js; hidden while config.js STATS is off) -->
+          <button id="stats" type="button" title="Anonymous counts of how the game loads and runs, to our own server only" style="display:none">Share anonymous stats: on</button></div>
         <div id="book"><h3>WORDS YOU KNOW</h3><ol></ol></div>
         <p class="credits">Story, voices and music by the author &nbsp;·&nbsp; some models from Blend Swap (CC BY), textures from Poly Haven and ambientCG (CC0) &nbsp;·&nbsp; <a href="assets/CREDITS.txt" target="_blank" rel="noopener">Credits</a></p>
-        <p class="credits privacy">Privacy: nothing is collected (no cookies, no tracking; your save stays in this browser) and the server keeps no access logs. Feedback keeps only what you send.</p>
+        <p class="credits privacy">Privacy: no accounts, no cookies, no ads, and the server keeps no access logs. To see how many people play and whether the game runs well, the page sends anonymous counts to our own server and no one else: the build, how long it took to load, the kind of browser and graphics card, the frame rate, errors, and how far you get. Your IP address is never stored; a visit is counted by a one-way code that only matches the same day, and raw records go after 90 days. Turn it off with "Share anonymous stats" above, your browser's Global Privacy Control, or <code>?stats=0</code>. Your save stays in this browser. Feedback keeps only what you send.</p>
         <p class="source">Open source (MIT licence): the code is on <a href="https://github.com/WSINTRA/chore-a-gry" target="_blank" rel="noopener">GitHub</a> &mdash; pull requests welcome.</p>
         <!-- the beta's row: feedback (the form: feedback.js), debug info, credits, the save to a file and back, the version (beta.js) -->
         <div id="beta"></div>

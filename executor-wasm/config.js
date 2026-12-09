@@ -22,3 +22,15 @@ export const DEV = false
 // `MINUTES_PER_HOUR`, is the same default). 2 makes a waking day, 07:00 to 23:00, about 32
 // minutes; 4 makes it about an hour. The harness ignores it (its clock starts stopped).
 export const CLOCK_MINUTES = 2
+
+// The anonymous stats (telemetry.js; docs/TELEMETRY_PLAN.md): small events about the visit sent
+// to the site's own `STATS_URL`, where the sentinalysis daemon takes them (nginx proxies it; the
+// server's contract is sentinalysis version2/docs/telemetry-client.md). Off until the hub is
+// deployed: switch it on in the same release as the privacy line on the title screen
+// (index.html) and the beta.js header, which say what is sent. `?stats=0`, the menu's switch,
+// Global Privacy Control and Do Not Track turn it off for a player; the harness only sends when
+// a run asks (`?stats=1`).
+export const STATS = false
+export const STATS_URL = '/api/beacon'
+// Share of sessions whose minute ticks also carry the frame rate (0..1)
+export const STATS_PERF = 0.5

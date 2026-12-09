@@ -1,9 +1,11 @@
 // The public beta's part of the page (harness/tasks/beta.md): whether this browser can run the
 // game, and a page that says so plainly when it cannot (or when the game stops); the build's
 // version; "Feedback" (the form: feedback.js) and "Copy debug info"; saving the save to a file and
-// loading it back; the credits screen. Nothing here sends anything anywhere: debug info goes to
-// the clipboard, a save to a file the player keeps (the feedback form sends only what the player
-// sends, and only to the site's own service).
+// loading it back; the credits screen. Nothing here sends anything itself: debug info goes to the
+// clipboard, a save to a file the player keeps (the feedback form sends only what the player
+// sends, and only to the site's own service). The anonymous stats (telemetry.js, when config.js
+// STATS is on and the player has not opted out) hear the errors noted here through `errorTaps`:
+// a scrubbed first line of each, with no quoted text, to the site's own server and no one else.
 //
 // main.js imports it first, so its error log starts before anything else runs. Settings the
 // author fills in are in config.js.
@@ -21,6 +23,10 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 // WebGPU validation errors. A panic of the game's (Rust's "panicked at") brings up the page
 // that says the game has stopped, without the stack.
 const errors = []
+// listeners for the errors as they come (telemetry.js), each called with (kind, text): kind is
+// console, panic, error, rejection, gpu or lost; empty while the stats are off
+export const errorTaps = []
+const tap = (kind, text) => { for (const f of errorTaps) { try { f(kind, String(text)) } catch (e) { /* never in the way */ } } }
 const note = (s) => {
   const line = String(s).split('\n').filter((l) => l.trim() && !/^\s+at |^Stack:|^\s*$/.test(l)).slice(0, 3).join(' | ').slice(0, 320)
   errors.push(new Date().toISOString().slice(11, 19) + ' ' + line)
@@ -32,12 +38,14 @@ console.error = function (...a) {
   try {
     const text = a.map(show).join(' ')
     note(text)
-    if (/panicked at|RuntimeError: unreachable/.test(text)) stopped('panic', text)
+    const panic = /panicked at|RuntimeError: unreachable/.test(text)
+    tap(panic ? 'panic' : 'console', text)
+    if (panic) stopped('panic', text)
   } catch (e) { /* the log must never break the page */ }
   return consoleError.apply(this, a)
 }
-addEventListener('error', (e) => { if (e.message || e.error) note('error: ' + (e.message || show(e.error))) })
-addEventListener('unhandledrejection', (e) => note('unhandled: ' + show(e.reason)))
+addEventListener('error', (e) => { if (e.message || e.error) { note('error: ' + (e.message || show(e.error))); tap('error', e.message || show(e.error)) } })
+addEventListener('unhandledrejection', (e) => { note('unhandled: ' + show(e.reason)); tap('rejection', show(e.reason)) })
 
 // ---------------------------------------------------------------- the build's version
 // `hw.mjs build` writes pkg-webgpu/version.json ({ beta, hash, date, dirty, built }); a page served
@@ -124,8 +132,8 @@ if (gpu.has && window.GPU && window.GPUAdapter) {
     const d = await rd.apply(this, a)
     if (d && !checking) {
       gpu.device = { features: d.features ? [...d.features].length : 0 }
-      d.addEventListener && d.addEventListener('uncapturederror', (e) => note('WebGPU: ' + (e.error && e.error.message || e)))
-      if (d.lost) d.lost.then((info) => { gpu.lost = `${info.reason || 'unknown'}: ${info.message || ''}`; if (info.reason !== 'destroyed') stopped('lost', gpu.lost) })
+      d.addEventListener && d.addEventListener('uncapturederror', (e) => { note('WebGPU: ' + (e.error && e.error.message || e)); tap('gpu', e.error && e.error.message || e) })
+      if (d.lost) d.lost.then((info) => { gpu.lost = `${info.reason || 'unknown'}: ${info.message || ''}`; if (info.reason !== 'destroyed') { tap('lost', gpu.lost); stopped('lost', gpu.lost) } })
     }
     return d
   }

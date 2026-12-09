@@ -1,0 +1,20 @@
+{
+  "v": 1,
+  "sid": "q7Z2mX0bYk4uTn1a",
+  "seq": 0,
+  "ver": "beta1+a1b2c3d",
+  "t": 0,
+  "evs": [
+    {
+      "k": "gpu",
+      "t": 0,
+      "ok": "short",
+      "vendor": "intel",
+      "arch": "gen-9",
+      "fallback": false,
+      "short": [
+        "maxStorageTexturesPerShaderStage"
+      ]
+    }
+  ]
+}

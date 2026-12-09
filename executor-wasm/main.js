@@ -10,6 +10,9 @@ import { gp } from './gamepad.js'
 // the public beta's pieces (the browser check and its page, the version, feedback, debug info,
 // saves to a file, credits) and the controls the menu lists: their own files
 import * as beta from './beta.js'
+// the anonymous stats (off unless config.js STATS is on and the player has not opted out): right
+// after beta.js, so that its error taps hear the early errors
+import * as telemetry from './telemetry.js'
 import './controls.js'
 // the graphics preset (low, medium, high) and its button on the menu
 import * as quality from './quality.js'
@@ -803,7 +806,7 @@ window.hwTest = {
   perfLog() { return perf.log.map((h) => ({ ms: Math.round(h.ms * 10) / 10, at: Math.round(h.at), why: h.why })) },
   // its counts while it is up (null when down): for the debug info (beta.js)
   perfStats() { return perf.stats() },
-  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), ...media.state(), ...busker.state(), ...garden.state(), ...clocks.state(), ...gp.state(), ...quality.state(), ...dev.state(), ...mobile.state(), ...feedback.state(), hud_overlap: hudOverlap(), map_route: routeShown, ...shownText() } : null },
+  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), ...media.state(), ...busker.state(), ...garden.state(), ...clocks.state(), ...gp.state(), ...quality.state(), ...dev.state(), ...mobile.state(), ...feedback.state(), ...telemetry.state(), hud_overlap: hudOverlap(), map_route: routeShown, ...shownText() } : null },
   // the HUD's layout: `fill` shows every panel at once with long text, `off` lets the game draw it again
   layout(what) {
     lay.fill = ['play', 'talk', 'cut'].includes(what) ? what : false
@@ -2066,16 +2069,21 @@ const notAnError = (e) => String(e && e.message || e).includes('Using exceptions
 const NO_WEBGPU = 'THIS BROWSER HAS NO WEBGPU'
 // first whether this browser can run it at all (beta.js: WebGPU, an adapter, what the game
 // needs of it); if not, a page that says so in place of the big download
+// (the stats, if on, count the visit now and time each step: telemetry.js)
+telemetry.begin({ hasSave: () => beta.hasSave(SAVE_KEY), menuOpen: () => $('menu').style.display !== 'none' })
 const moduleGame = beta.preflight()
-  .then((no) => { if (no) { beta.unsupported(no); throw new Error(NO_WEBGPU) } return import('./pkg-webgpu/chore_client.js') })
+  .then((no) => { telemetry.mark('pre'); telemetry.gpuChecked(no); if (no) { beta.unsupported(no); throw new Error(NO_WEBGPU) } return import('./pkg-webgpu/chore_client.js') })
   .then(async ({ default: init, boot, main, set_quality }) => {
+      telemetry.mark('mod')
       await init()
+      telemetry.mark('wasm')
       // (before boot: the preset the game starts on)
       quality.attach(set_quality)
       $('go').classList.add('loading')
       window.hw.loading(0)
       try { boot() } catch (e) { if (!notAnError(e)) throw e }
       await whenLoaded
+      telemetry.mark('assets')
       $('go').classList.remove('loading')
       return main
     })
@@ -2084,7 +2092,7 @@ moduleGame.then(() => { $('go').textContent = !input.started && beta.hasSave(SAV
   const no = e && e.message === NO_WEBGPU
   $('go').textContent = no ? NO_WEBGPU : 'FAILED TO LOAD'
   if (no) console.warn(NO_WEBGPU, window.__hwUnsupported)
-  else { console.error(e); beta.unsupported({ why: 'load', detail: String(e && e.message || e) }) }
+  else { telemetry.loadFailed('load'); console.error(e); beta.unsupported({ why: 'load', detail: String(e && e.message || e) }) }
 })
 
 async function start() {
@@ -2097,6 +2105,7 @@ async function start() {
     if ($('saveline')) $('saveline').style.display = 'none'
     // (Enter or Space on PLAY are the game's keys too: they are not carried into it)
     input.keys = 0; input.pressed = 0
+    played()
     main()
     // a new game: one line of the keys once he is in play (beta.js)
     beta.freshGame()
@@ -2104,6 +2113,8 @@ async function start() {
   // (a phone or tablet has no pointer to lock: PLAY tapped plays as from the pad, mobile.js)
   if (!AUTO && !gp.byPad()) { if (mobile.handheld) gp.play(); else lockPointer() }
 }
+// the first PLAY for the stats: a new game or a saved one, and what he plays with
+function played() { telemetry.play(beta.hasSave(SAVE_KEY) ? 'continue' : 'new', gp.byPad() ? 'pad' : mobile.handheld ? 'touch' : 'mouse') }
 // The pointer lock refused (Chrome refuses it for about a second after Esc let it go, so a quick
 // CLICK TO RESUME; or the browser will not give it): the menu is put back up, not left hidden
 // over a game that does not run without the lock
@@ -2138,4 +2149,4 @@ if (params.get('blend') === '0') test.cmds.push('blend 0')
 for (const [rule] of dev.RULES) if (params.get(rule) === '0') test.cmds.push(`rule ${rule} 0`)
 // ?story=<scene id> starts that scene once the game is running (for writers)
 if (params.get('story') && params.get('story') !== '0') test.cmds.push('story start ' + params.get('story'))
-if (AUTO) moduleGame.then(() => { input.started = true; $('menu').style.display = 'none'; return moduleGame }).then((main) => main()).catch(() => { /* told above */ })
+if (AUTO) moduleGame.then(() => { input.started = true; $('menu').style.display = 'none'; return moduleGame }).then((main) => { played(); main() }).catch(() => { /* told above */ })

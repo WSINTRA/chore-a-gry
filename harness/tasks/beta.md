@@ -100,6 +100,15 @@ what a browser gives the game and what the game uses of it: `node harness/browse
   one-line privacy note on the page or in the testers' note ("nothing is collected; the server
   keeps ordinary access logs for N days"). If feedback is a form on another site, that site's
   terms apply to what testers send.
+  **Changed by the anonymous stats (telemetry.js, `docs/TELEMETRY_PLAN.md`), from the release that
+  turns config.js `STATS` on:** the page then sends anonymous counts to the site's own
+  `/api/beacon` (the build, the load's timings, the browser's and graphics card's kind, the frame
+  rate, scrubbed errors, scenes reached and secrets found), with a per-visit id held in memory
+  only. The sentinalysis daemon on the game server turns the address into a same-day hash and
+  drops it and the user agent before anything leaves the server; raw records are kept 90 days.
+  Off with the menu's "Share anonymous stats", Global Privacy Control, Do Not Track or
+  `?stats=0`; the title screen's privacy line says so. Everything else above still holds. The
+  privacy line, beta.js's header and this note must ship in the same release as `STATS` on.
 - [ ] **B15 Performance (done elsewhere: PF tasks).** The target: a steady frame rate on the
   Air with no frame over 50 ms (`performance/`). PF1-PF4 are in progress (far map, mesh
   allocator, one tile a frame); PF5 (overlay, `drive.mjs --air`) is done. Before the beta: a
@@ -284,7 +293,9 @@ added, the game must stay free (NC) and the changed model be shared under the sa
       and props floating.
     - Your progress saves in this browser as you go. "Export save" in the pause menu keeps a
       copy; clearing the browser's site data wipes it.
-    - Nothing is collected or sent: no tracking, no analytics. Debug info leaves only if you
+    - No accounts, no cookies, no ads. The page sends anonymous counts (how it loads and runs,
+      errors, how far you get) to our own server only; your IP address is never stored. Turn it
+      off with "Share anonymous stats" in the menu or `?stats=0`. Debug info leaves only if you
       paste it.
     - The Romani characters, the Romanes words and the history are still to be read by Romani
       readers; if anything reads wrong to you, please say.

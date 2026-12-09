@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "sid": "q7Z2mX0bYk4uTn1a",
+  "seq": 0,
+  "ver": "beta1+a1b2c3d",
+  "t": 0,
+  "evs": [
+    {
+      "k": "play",
+      "t": 0,
+      "how": "continue",
+      "input": "mouse"
+    }
+  ]
+}
