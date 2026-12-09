@@ -12,7 +12,7 @@
 //! of it is being counted, and the count is the session's (not saved: the vans themselves are
 //! not saved either).
 //!
-//! The round (`round.rs`): the town's own vans made bangers (`Car::banger`: glass out, a tank
+//! The round (`round.rs`): the town's own vans made bangers (`Car::stripped`: glass out, a tank
 //! with a splash in it, sprayed numbers, a roof in a grade's colour, mismatched doors), lined up
 //! round an oval of tyres marked out on the green (`arena.rs`) with a crowd behind a rope, a
 //! flag marshal and an announcer on a crackly PA (the `barks` scene `derby`, subtitled). A
@@ -25,11 +25,11 @@
 //!
 //! What is the feature's: the count and the round (`Derby`, held by the shell's list); what is
 //! kept with the world: the knocks a banger takes in the middle of a step (`Knocks`, heard as
-//! `Event::Banged`). It holds the vans of the field and the crowd it brings by `sim::Mine`, and
+//! `Event::Knocked`). It holds the vans of the field and the crowd it brings by `sim::Mine`, and
 //! asks the town for the rest by cues (`TownCue::Hold`: the police stood down while it runs, as
 //! a scene's; `PeopleGone`: passers-by off the arena at the start; `KeepClear`: the loose horses
 //! out of it). Normal driving is untouched: everything a banger does differently is behind
-//! `Car::banger`, which nothing but this sets.
+//! `Car::stripped`, which nothing but this sets, to its rules (`arena::BANGER`).
 use crate::feature::{Cx, Feature, Page, StoryView};
 use crate::sim::{Event, Input, Sim};
 
@@ -43,7 +43,7 @@ mod tests;
 pub(crate) use round::{Phase, Round};
 pub(crate) use tally::Tally;
 
-/// A banger's knock, as the step told it (`Event::Banged`): the banger, who hit it, the end it
+/// A banger's knock, as the step told it (`Event::Knocked`): the banger, who hit it, the end it
 /// was hit on (1 its nose, 0 its side, -1 its tail), and how hard (m/s).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Knock {
@@ -59,7 +59,7 @@ pub(crate) struct Knocks(pub(crate) Vec<Knock>);
 
 /// A banger has been knocked (`app::systems::HEARS`): kept for the round to see.
 pub(crate) fn hear(s: &mut Sim, ev: &Event) {
-    if let Event::Banged { id, by, end, hard } = *ev {
+    if let Event::Knocked { id, by, end, hard } = *ev {
         let k = s.parts.own::<Knocks>();
         // (a few dozen at most in a frame of seven vans; more is a pile-up nobody reads)
         if k.0.len() < 64 {

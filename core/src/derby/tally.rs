@@ -22,7 +22,7 @@ pub(crate) fn on_green(x: f32, z: f32) -> bool {
 /// carrier, not one of his own nor a job's, not one a scene holds), not burning, not a wreck and
 /// not already a banger (one that has been in a round is done).
 pub(crate) fn counts(c: &Car) -> bool {
-    c.kind == CarKind::Van && c.own == 0 && !c.job && !c.held && !c.banger && !c.wreck && c.burn < 0.0 && !c.dead
+    c.kind == CarKind::Van && c.own == 0 && !c.job && !c.held && c.stripped.is_none() && !c.wreck && c.burn < 0.0 && !c.dead
 }
 
 /// The vans counted, in the order he brought them (the session's: never saved).
