@@ -351,3 +351,37 @@ body.arcade #hud > :not(#vig) { visibility:hidden !important; }
 #arcade .cont span { font-size:clamp(90px,18vw,240px); color:#ffe23a; -webkit-text-stroke:4px #000; text-shadow:8px 8px 0 #000; }
 #arcade .cont span.go { animation:arc-card .35s ease-out; }
 @keyframes arc-blink { 50% { opacity:.35; } }
+/* the derby on The Green (core/src/derby.rs, main.js drawDerby): a scoreboard painted by hand on a
+   board, chalk and gloss paint, the count and the cards chalked big; under the story's subtitles */
+#derby { position:fixed; inset:0; pointer-events:none; display:none; z-index:28; font-family:"Arial Black","Avenir Next Condensed",Impact,sans-serif; }
+#derby .board { position:absolute; right:2.2vw; top:2.4vh; display:flex; gap:10px; align-items:center; padding:8px 12px 9px 9px; background:#1d1f1c; border:3px solid #d9d2bc; border-radius:3px;
+  box-shadow:3px 4px 0 rgba(0,0,0,.45); transform:rotate(-1.2deg); }
+#derby .board.out { filter:grayscale(1) brightness(.8); }
+#derby .num { width:54px; height:54px; border-radius:50%; background:#f2f0e8; color:#141414; display:flex; align-items:center; justify-content:center; font-size:30px; letter-spacing:-1px;
+  transform:rotate(3deg); box-shadow:inset 0 0 0 2px #c9c4b2; }
+#derby .rows { display:flex; flex-direction:column; gap:5px; }
+#derby .row { display:flex; align-items:center; gap:8px; color:#f2f0e8; font-size:14px; letter-spacing:2px; }
+#derby .row b { width:44px; font-weight:900; }
+#derby .bar { width:130px; height:12px; background:#3a3a36; border:2px solid #f2f0e8; }
+#derby .bar i { display:block; height:100%; background:#f2d21a; transition:width .3s; }
+#derby .bar i.mid { background:#ff7a1a; }
+#derby .bar i.low { background:#c81e1e; }
+#derby .left { font-size:18px; color:#f2d21a; min-width:52px; }
+#derby .flag { width:26px; height:17px; border:1px solid #000; display:none; transform-origin:left center; }
+#derby .flag.red { display:block; background:#c81e1e; }
+#derby .flag.green { display:block; background:#2f9a3a; animation:dby-wave .35s ease-in-out infinite alternate; }
+#derby .flag.black { display:block; background:#111; animation:dby-wave .35s ease-in-out infinite alternate; }
+#derby .flag.chequered { display:block; background:conic-gradient(#111 25%,#f4f4f0 0 50%,#111 0 75%,#f4f4f0 0) 0 0/9px 9px; animation:dby-wave .35s ease-in-out infinite alternate; }
+@keyframes dby-wave { from { transform:skewY(-12deg) scaleX(.85); } to { transform:skewY(10deg); } }
+#derby .count { position:absolute; left:0; right:0; top:26vh; text-align:center; font-size:clamp(90px,20vw,260px); color:#f2f0e8; opacity:0;
+  text-shadow:0 0 2px #fff, 5px 6px 0 rgba(0,0,0,.55); font-family:"Chalkduster","Marker Felt","Arial Black",sans-serif; }
+#derby .count.go { animation:dby-count 1s ease-out forwards; }
+@keyframes dby-count { 0% { transform:scale(1.6) rotate(-4deg); opacity:0; } 15% { opacity:1; } 80% { opacity:1; } 100% { transform:scale(.9); opacity:0; } }
+#derby .card { position:absolute; left:0; right:0; top:30vh; display:flex; flex-direction:column; align-items:center; opacity:0; }
+#derby .card b { font-size:clamp(44px,9vw,130px); color:#f2f0e8; background:#1d1f1c; padding:.05em .4em .1em; border:5px solid #d9d2bc; transform:rotate(-2deg);
+  font-family:"Chalkduster","Marker Felt","Arial Black",sans-serif; box-shadow:6px 8px 0 rgba(0,0,0,.45); }
+#derby .card.win b { color:#f2d21a; }
+#derby .card span { margin-top:14px; font-size:clamp(16px,2.4vw,30px); color:#1d1f1c; background:#f2f0e8; padding:4px 14px; letter-spacing:2px; transform:rotate(1deg); }
+#derby .card span:empty { display:none; }
+#derby .card.go { animation:dby-card .4s cubic-bezier(.2,1.5,.4,1) forwards; }
+@keyframes dby-card { 0% { transform:translateY(-30px) scale(1.3); opacity:0; } 100% { transform:none; opacity:1; } }
