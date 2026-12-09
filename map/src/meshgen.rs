@@ -554,6 +554,7 @@ shipped! {
     "prop_fridge",
     "prop_lamp",
     "prop_phonebox",
+    "prop_pickups",
     "prop_pole",
     "prop_postbox",
     "prop_prisongate",
@@ -724,8 +725,11 @@ pub enum PropModel {
     /// What he keeps his cob with (assets/props.py `tack`): parts `bucket`, `brush`, `pick` and
     /// `mallet`, each about its own origin; carried and put down by `render/tack.rs`.
     Tack,
+    /// The town's pickups (assets/props.py `pickups`): parts `heart` (health), `hoody` (armour)
+    /// and `tin` (ammunition), each about its own middle; floated by `render.rs` `sync_pickups`.
+    Pickups,
 }
-const PROP_KINDS: usize = PropModel::Tack as usize + 1;
+const PROP_KINDS: usize = PropModel::Pickups as usize + 1;
 /// The props' files, in the order of `PropModel`.
 const PROP_FILES: [&str; PROP_KINDS] = [
     "prop_fridge",
@@ -760,6 +764,7 @@ const PROP_FILES: [&str; PROP_KINDS] = [
     "prop_excavator",
     "prop_townhall",
     "prop_tack",
+    "prop_pickups",
 ];
 const M_PROP: [usize; PROP_KINDS] = model_ids(PROP_FILES);
 const PROP_TEX: [usize; PROP_KINDS] = crate::tex::ids(PROP_FILES);

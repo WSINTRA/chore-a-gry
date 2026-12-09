@@ -88,6 +88,7 @@ prop_folk
 prop_fridge
 prop_lamp
 prop_phonebox cut glass
+prop_pickups
 prop_pole
 prop_postbox
 prop_prisongate
@@ -265,6 +266,8 @@ prop_lamp_n
 prop_lamp_r
 prop_phonebox_n
 prop_phonebox_r
+prop_pickups_n
+prop_pickups_r
 prop_pole_n
 prop_pole_r
 prop_postbox_n

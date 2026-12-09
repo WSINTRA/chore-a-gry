@@ -370,7 +370,9 @@ pub struct Render {
     prop_surf: HashMap<(PropKind, u32), Surfs>,
     load_surf: HashMap<PropKind, Surfs>,
     pickups: HashMap<u32, H>,
-    pick_surf: [Mesh; 4],
+    /// The pickups' looks: the heart, the hoody, the ammunition tin (assets/props.py
+    /// `pickups`), the cash's glowing token and a work board's marker, the glowing diamond.
+    pick_surf: [Surfs; 5],
     rockets: HashMap<u32, H>,
     rocket_surf: Mesh,
     heli: H,
@@ -566,10 +568,11 @@ impl Render {
         let (heli, heli_rotor, heli_tail) = heli_nodes(scene, &mats);
 
         let pick_surf = [
-            glow_surface(0xff4d6d, |g| diamond(g, 0.6)),
-            glow_surface(0x29b6f6, |g| diamond(g, 0.6)),
-            glow_surface(0xffd23f, |g| diamond(g, 0.6)),
-            glow_surface(0x4dff88, |g| g.cuboid(v3(0.0, 0.0, 0.0), v3(0.5, 0.2, 0.3))),
+            model_part_surfs(PropModel::Pickups, "heart"),
+            model_part_surfs(PropModel::Pickups, "hoody"),
+            model_part_surfs(PropModel::Pickups, "tin"),
+            vec![(glow_surface(0x4dff88, |g| g.cuboid(v3(0.0, 0.0, 0.0), v3(0.5, 0.2, 0.3))), mats.glow.clone())],
+            vec![(glow_surface(0xffd23f, |g| diamond(g, 0.6)), mats.glow.clone())],
         ];
         let rocket_surf = glow_surface(0xffc83d, |g| g.cuboid(v3(0.0, 0.0, 0.0), v3(0.16, 0.16, 0.9)));
 
@@ -949,24 +952,41 @@ impl Render {
                 scene.node(beacon).set_rotation(rot_y(self.time * 0.6)).set_scale(v3(pulse, 1.0 + 0.5 * (pulse - 1.0), pulse));
                 continue;
             }
+            // which look: a board's marker (tag 2) is the glowing diamond whatever its kind
+            let i = match (pk.tag, pk.kind) {
+                (2, _) => 4,
+                (_, PickKind::Health) => 0,
+                (_, PickKind::Armor) => 1,
+                (_, PickKind::Ammo) => 2,
+                (_, PickKind::Cash) => 3,
+            };
             if !self.pickups.contains_key(&pk.id) {
-                let i = match pk.kind {
-                    PickKind::Health => 0,
-                    PickKind::Armor => 1,
-                    PickKind::Ammo => 2,
-                    PickKind::Cash => 3,
-                };
-                let h = mesh_node(scene, vec![(self.pick_surf[i].clone(), self.mats.glow.clone())], false);
-                if pk.tag == 2 {
-                    scene.node(h).set_scale(v3(0.45, 0.45, 0.45));
+                // (the heart, hoody and tin are things in the light and cast a shadow; the
+                // glowing tokens do not)
+                let h = mesh_node(scene, self.pick_surf[i].clone(), i < 3);
+                // (larger than life, to be seen across a street: the heart 0.65 m across, the
+                // hoody 0.76 across its sleeves, the tin 0.64 long)
+                let k = [1.4, 1.15, 1.45, 1.0, 0.45][i];
+                if k != 1.0 {
+                    scene.node(h).set_scale(v3(k, k, k));
                 }
                 self.pickups.insert(pk.id, h);
             }
-            let bob = (self.time * 2.5 + pk.id as f32).sin() * 0.15;
+            let (t, ph) = (self.time, pk.id as f32);
+            // how high its middle floats, how far it bobs, and how it turns: the heart and the
+            // tin bob and spin; the hoody hangs at the height it would on a rail, barely moving,
+            // turning a little to and fro (spun, it would show its thin edge half the time);
             // a board's marker floats over its little roof
-            let y = footing::at(pk.x, pk.z, Asker::Feet, Hint::NONE).y + if pk.tag == 2 { 2.75 } else if pk.kind == PickKind::Cash { 0.5 } else { 1.1 } + bob;
-            set(scene, self.pickups[&pk.id], v3(pk.x, y, pk.z), rot_y(self.time * 2.0 + pk.id as f32));
-            // (the pickups' glowing tokens and the boards' markers are the game's, not the scene's)
+            let (high, bob, yaw) = match i {
+                0 => (1.15, 0.12, t * 2.0 + ph),
+                1 => (1.25, 0.03, ph * 1.7 + 0.5 * (t * 0.8 + ph).sin()),
+                2 => (0.95, 0.08, t * 1.4 + ph),
+                3 => (0.5, 0.15, t * 2.0 + ph),
+                _ => (2.75, 0.15, t * 2.0 + ph),
+            };
+            let y = footing::at(pk.x, pk.z, Asker::Feet, Hint::NONE).y + high + bob * (t * 2.5 + ph).sin();
+            set(scene, self.pickups[&pk.id], v3(pk.x, y, pk.z), rot_y(yaw));
+            // (the pickups and the boards' markers are the game's, not the scene's)
             scene.node(self.pickups[&pk.id]).set_visibility(!staged);
         }
         let gone: Vec<u32> = self.pickups.keys().filter(|k| !seen.contains(k)).copied().collect();
