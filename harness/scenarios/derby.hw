@@ -1,0 +1,58 @@
+# The derby egg (core/src/derby.rs, harness/docs/derby.md): six vans already stood on The Green (derby vans 6), a seventh by the green's edge; he gets in and drives it on and the derby starts (no counter on the page before it); the line-up, the PA, the count of three and the green flag; the round with his van driving itself as the drivers do (derby auto on), knocks, bits off, smoke; the last van moving wins, him or one of them (either is honest: both are checked), the card, and normal play again with the wrecks left.
+time 14
+derby vans 6
+expect derby_vans == 6
+expect derby == idle
+derby van 8
+wait 1
+shot by-the-van
+tap f
+wait 1.5
+expect in_car == true
+hold w 2.5
+until derby == lineup 8
+expect derby_vans == 0
+expect derby_left == 7
+expect derby_played == 1
+wait 1.5
+shot lineup
+until derby == count 10
+wait 0.3
+shot count
+until derby == run 6
+derby auto on
+wait 0.4
+shot green-flag
+wait 12
+shot run-12
+until derby_bits > 0 60
+wait 0.2
+shot bits-off
+until derby_left < 7 60
+shot first-out
+state first-out
+until derby == finish 140
+wait 0.6
+shot card
+state finish
+# his win (still in: the last one moving, or the judges' call with time up), or another's (him
+# knocked out, or beaten on the judges' call), or nobody left moving: all honest, each checked
+if derby_won == him
+expect derby_out != wrecked
+expect derby_out != stalled
+expect derby_left >= 1
+else
+if derby_won == other
+expect derby_left >= 1
+else
+expect derby_won == none
+expect derby_left == 0
+end
+end
+until derby == idle 15
+expect heat == 0
+derby auto off
+release
+wait 2
+shot after
+expect derby_played == 1

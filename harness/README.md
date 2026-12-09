@@ -335,6 +335,7 @@ step. A new subsystem adds a file there and a line here, rather than editing the
 | [moto.md](docs/moto.md) | `moto` (the scramblers: a rec, a left bike, ride, aim, knock off, throw) | `moto_*` (the bike he is on, bikes about), `car_soft`, `scram_*` (the lads), `dumps_gone` |
 | [dev.md](docs/dev.md) | `dev` (invulnerable, no police, save now); the dev menu (`?dev=1`, F9) and `story jump`, `story tp`, `story list` | `dev_god dev_noheat`, the page's `dev_*` |
 | [eggs.md](docs/eggs.md) | `eggs` (the mushroom and the clock trees, the bag of dust and the Genie, the man by the yard; the arcade pair behind the pub) | the `eggs_*` fields |
+| [derby.md](docs/derby.md) | `derby` (the van count, a van to drive on, the round now or off, his van driving itself) | the `derby_*` fields |
 | [pad.md](docs/pad.md) | none: the runners' step `pad` drives a stand-in controller (the layout, dead zones, prompts, rumble, checking a real pad) | the page's `pad_*`, `menu_open`, `more_open` |
 | [mobile.md](docs/mobile.md) | none: phones and tablets (landscape only, the render scale, a phone's preset, safe areas) and full screen; `#@ device <name>` emulates one in a scenario, `node phones.mjs` shoots them all | the page's `mobile_*`, `rotate_*`, `fs_*`, `render_*` |
 | [firsts.md](docs/firsts.md) | `firsts reset` (the first-time hints of the controls: none told yet) | `firsts`, `first_hint`, `firsts_new`, `hints`, `on_home`, `on_home_hold`, `on_homes`; the page's `toast_text`, `toast_last`, `big_text`, `map_route` |
