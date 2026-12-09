@@ -379,3 +379,6 @@ impl DerbyGfx {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

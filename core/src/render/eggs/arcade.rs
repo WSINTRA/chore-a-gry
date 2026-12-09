@@ -232,3 +232,6 @@ fn pose_move(scene: &mut Scene, g: &HumanGfx, act: Act, t: f32) {
     }
     pose_helpers(scene, g);
 }
+
+#[cfg(test)]
+mod tests;

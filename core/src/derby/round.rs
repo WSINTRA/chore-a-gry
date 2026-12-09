@@ -795,3 +795,6 @@ impl Round {
             .raw("in", if him_in { "true" } else { "false" });
     }
 }
+
+#[cfg(test)]
+mod tests;
