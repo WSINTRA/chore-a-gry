@@ -659,6 +659,215 @@ on frame rate.
     author to decide.
   - Left unticked: the recommendation is written; the decision is the author's.
 
+## Epic 11: Split `chore_core` into crates (report dimension 10) — *after the `Sim` route's narrowing*
+
+(10.6's "epic 11", the system list and named world changes, was done as M11, M33 and M34 in
+`docs/MAINTENANCE_REVIEW.md`, so the number is free.)
+
+**Why.** Dimension 10 (build, assets, parallel work) reads **1.9** at `4051ea51`: `chore_core` is
+50,940 code lines in one compilation unit, past the score's floor of 50,000, so its sub-score is
+0; the other half is the 19 `include_bytes!` into `game/assets` (3.7). It was 42,932 on
+2026-12-03: 8,000 lines in six days of feature merges, at which rate any crate line drawn now is
+crossed again within days unless new features land in crates of their own. Every core edit
+re-checks the whole crate, and the release client (`codegen-units = 1`) re-codegens all of it.
+
+**What the graph says** (`modgraph.py`'s own parser at main `bb3b321b`, tests left out as the
+report leaves them; each top-level module put in a proposed crate and the edges between crates
+counted; code lines as `complexity.py` counts them):
+
+- `sim` is in no cycle (M34). It uses, of `chore_core`, only `ragdoll`, `gesture` (which uses
+  `face` and `varder`), `compare`, `matchday`, and one type of `boxing` (`Style`, in two cues of
+  `sim/cue.rs`). 37 of the other modules use it.
+- Every `impl Sim` is in `sim/` (225 methods in 33 files) and every `impl Render` in `render/`, so
+  no feature has inherent methods on another crate's type to move first.
+- The one cycle in `chore_core` is the posing one, `beasts derby eggs render site` (`knot.py`'s
+  failure at `4051ea51`): `derby`, `eggs` and `site` reach `render` only by
+  `downcast_mut::<render::Render>()` in `Feature::pose`; `render` names their `Show`s, holds their
+  posing state as fields (`eggs_show`, `derby`, `derby_show`, `site_dog`) and lists their `POSES`;
+  `render::far` has an "EGGS HOOK" (`eggs::soften`, `FAR_CHUNKS`); `trotshow` names
+  `render::drive::effort`. `beasts`↔`render` is mutual too, and stays: they go together.
+- 18 test files or test modules reach up across the lines below (`Sim::new`'s test use of
+  `app::systems::ALL`, feature tests that make a `story::Director`, `render/animq.rs`'s of `App`
+  ...): a test cannot name a crate above its own, so each moves up first.
+
+**The crates**, lowest first (each may use those above it in the table, and `chore_map`):
+
+| crate | modules | code lines | its edges today (core modules) | cut first | a change in it recompiles |
+|---|---|---|---|---|---|
+| `chore_sim` | `sim ragdoll gesture face varder matchday compare feature js json daytime weather act` | 13,177 | out: `boxing` (`Style`) only; in: 38 modules | `boxing::Style` down (11.5a); 6 test files up (11.5b); `pub` for 80 path items, about 131 of `Sim`'s functions and its 31 `pub(crate)` fields (11.6a) | everything, 50,940 (as now) |
+| `chore_play` | `boxing jobs fight animals gang prejudice record driven stealth strays ride fx signals clocks busker cob` | 13,440 | out: `compare face feature gesture js json ragdoll sim`; in: `app eggs firsts render ride_on scramblers site story trotting`, and `sim` (`boxing::Style`, cut in 11.5a) | 7 tests up (`story::Director`, `story::data`, `app::App`, `plant`); `pub` for 102 path items | 37,423 |
+| `chore_story` | `story` | 7,672 | out: `act animals boxing compare driven face feature fight gesture jobs js json record sim varder`; in: `app radio` | the features' tests that make a `Director` up (`derby`, `eggs` arcade and yardman); `pub` for `Scenes`, `NEW_WORD` and what `app` calls of the director | 13,401 |
+| `chore_pose` | `render beasts` | 8,618 (about 7,800 after 11.4) | out: 25 modules, `derby eggs site` among them (cut in 11.4); in: `app derby eggs site trotshow` | 11.3, 11.4; 2 tests up (`render/animq.rs`: `App`; `beasts`: `trotting::gait`); `pub` for 5 items and the posing kit `derby` and `eggs` call | 16,311 |
+| `chore_farmyard` | `farmyard` | 340 | out: `feature js sim`; in: `app` | nothing | 6,069 |
+| `chore_derby` | `derby` and its posing | 933 (about 1,240 with it) | out: `feature gesture js render sim`; in: `app`, `render` (cut in 11.4a) | 11.4a; its test of a `Director` up | about 7,000 |
+| `chore_eggs` | `eggs` and its posing | 1,031 (about 1,530 with it) | out: `boxing feature fight gesture js ragdoll render sim`; in: `app`, `render` (cut in 11.4b) | 11.4b; two tests of a `Director` up | about 7,300 |
+| `chore_core` (left) | `app`, and `trotting scramblers site ride_on cattle_grid trotshow puppets plant onhome firsts carrying garden dev moveset radio` | 5,729 | the top: the client's crate, re-exporting the others at their paths | | 5,729 |
+
+The stack has no cycle once 11.3 to 11.5 are done (checked over the graph with those edges
+cut). The derby and the eggs sit *over* the posing crate, with their posing files moved beside
+them: then a feature is one crate, its logic and its look, and `render` names none of them. The
+other way round (the features under `render`, handing it their `Show`) would keep the cycle cut
+but recompile the posing crate for every change to a feature.
+
+**Effect on dimension 10.** The score takes the largest core crate. With `chore_sim` out,
+`chore_core` is 37,763 and the largest is `chore_map` at 39,722: the crate sub-score goes 0 →
+2.6 and dimension 10 **1.9 → 3.1** (overall about +0.04, the dimension weighing 3%). Every
+later crate leaves dimension 10 at 3.1 while `chore_map` is the largest; what they do for the
+score is keep `chore_core` under it as features land (at the week's rate `chore_core` alone
+would pass 39,722 again within a day or two of merges). Beyond 3.1 needs `chore_map` split
+(`town` is 22,730 of its lines, `tex` 6,586, `roads` 5,982) and the baked assets out of
+`include_bytes!`: not this epic.
+
+**Effect on build time** (to be measured, 11.2; the yardstick is M19, where moving the map out
+from under the simulation, one crate of 62,000 code lines becoming 32,000 over the map's 30,000,
+took a test build after a line in `sim.rs` from 28 s to 13 s and a release client build after it
+from 110 s to 68 s, and one after a line in `town.rs`, now below, from 28 s to 31 s). Expect a rebuild to scale with the lines in the right-hand column,
+plus a few seconds for each crate built one after the other. Of the 164 commits to `core/src`
+since 2026-11-28 (M26 to M34 among them, so heavy on the simulation), 105 touch `chore_sim`'s
+modules and would rebuild everything as now; 27 reach no lower than `chore_play`, 9
+`chore_story`, 9 `chore_pose`, 1 the eggs and 13 only what stays in `chore_core`. Averaged over
+them, about 20% fewer lines recompiled per commit; for feature work (a story scene, a pose, an
+egg) 65 to 85% fewer. With `chore_sim` alone, the 59 commits (36%) that do not touch it
+recompile 37,763 lines in place of 50,940.
+
+**Ranked by value against effort:**
+
+1. *The in-tree cuts* (11.3 to 11.5). Small, behaviour-free, and needed by every crate; they also
+   end the posing cycle `knot.py` stopped on. Can run now, beside the `Sim` route: they touch
+   `render/` and the features, not `Sim`'s interface (11.5a excepted: one type into `sim/cue.rs`).
+2. *`chore_sim`* (11.6). The most value (dimension 10 to 3.1, the compiler holding the line
+   round the simulation that `direct.py` holds by script, and the floor every other crate stands
+   on) and the most effort: publishing `Sim`'s interface. Gated on the route below.
+3. *`chore_farmyard`* (11.7). Almost no effort (no cut; 1 item named from above) and small
+   value on its own, but it proves the recipe for a feature in a crate of its own.
+4. *`chore_story`* (11.9). A quarter of core commits touch the story; after the split they
+   rebuild 13,401 lines, and the story compiles beside the posing crate.
+5. *`chore_pose`* (11.10). A quarter touch `render/`; they rebuild 16,311 lines.
+6. *`chore_derby`, `chore_eggs`* (11.11). Little effort once 11.4 and 11.10 are done; each
+   becomes a feature nobody else's branch can touch.
+7. *`chore_play`* (11.8). Medium-high effort (102 items, 7 tests) and the least gain of its own
+   (37,423 lines rebuilt), but `chore_story`, `chore_pose` and the eggs stand on it, so it comes
+   before them in the order.
+
+The order is forced by the dependencies: 11.1 to 11.5, then the gate, then 11.6, 11.7, 11.8,
+then 11.9 and 11.10 (either first; both stand on 11.8), then 11.11.
+
+**The gate: the `Sim` route stays first.** The route's narrowing follow-ups
+(`docs/MAINTENANCE_REVIEW.md`, M34, "What a later person should do next", 1 to 4: ids at the
+edge; `driven`'s seat-keeping into `sim/`; the seventeen functions nobody outside calls made
+`pub(in crate::sim)`; `stand` beside `stand_him`), and the 31 `pub(crate)` fields of `Sim` behind
+questions (the dice, `parts`, `asked`, `time` the bulk), come before 11.6: a crate line turns
+every `pub(crate)` it crosses into `pub`, so drawing it first would publish the wide interface
+the route is narrowing. Where the two meet:
+- 11.6a's list *is* the route's interface: what the compiler names there is what the route has
+  left. Each narrowing slice shrinks 11.6a.
+- `rig()` stays reachable from `chore_core` (the harness commands are game code), so a crate
+  line does not close it; `direct.py`'s checks and the review word stay.
+- `cohesion.py`'s `SIM_OWN` and `direct.py` find `sim/` by path (`core/src/sim/`): 11.1 first,
+  or the move would read as a fall in outside writes with nothing changed.
+- Dimension 2's "`Sim` methods 225 in 33 files" (sub-score 1.2) is the route's to move; the split
+  does not change it.
+- 11.5a moves a type into `sim/cue.rs`: after any route slice open on that file.
+
+**Working agreement for this epic**, as for epic 10: a move is a commit of its own, checked line
+by line (the files' lines unchanged but for paths, the `use` lines and the `pub` the line
+needs); a visibility change is a commit of its own, made from the compiler's list; the told,
+tile and texture goldens are unchanged throughout (no task here changes behaviour); each crate's
+lib re-exports what it stands on at the old paths (`pub use chore_sim::sim;` and so on), as
+`chore_core` re-exports the map's modules, so that the moved code's `crate::sim::...` still
+resolves and the client's `chore_core::...` paths do not change; pointers in `CLAUDE.md`, the
+READMEs and `docs/` follow in the same commit (`docs.py` finds what is missed). The new crates
+are members of the root workspace beside `core` and `map`.
+
+- [ ] **11.1 Measure first: the tools know the workspace's crates.** `common.py`'s `CORE_SRC` and
+  `CRATES` come from the workspace (`cargo metadata --no-deps`, or the root `Cargo.toml`'s
+  members), and every script that names `core/src/...` (`cohesion.py`'s `SIM_OWN` and `Sim`'s
+  files, `direct.py`, `contracts.py`, `score.py`, `history.py`, `tools/metrics/growth.py`) finds
+  the file by module instead; `layers.py`'s `MAP_CRATE` becomes a crate for each module, and it
+  prints the edges across every crate line, as it does the map's (0). It stops (M29) if a
+  member's `src/` is read by no script. Done when `run_all.sh` gives the same numbers on the tree
+  it starts from, and a trial crate made by script on a scratch branch (not committed) is counted,
+  its lines in its own crate and none lost.
+- [ ] **11.2 Baseline times** (M31, on an idle Studio). `studio_times.sh` also adds a line to
+  `render.rs`, `story/director.rs` and `derby.rs`, beside `sim.rs` and `town.rs`. Done when the
+  table is here with its first column; a column is added after 11.6, 11.8 and 11.11.
+- [ ] **11.3 `Render` is handed its posing list, and keeps a feature's posing state by type.** As
+  `Sim` is handed its systems (M34 (a)): `render::POSING` is assembled beside `app::systems` and
+  handed to `Render::new`, its order and its test unchanged; `Render` gets a typed store for the
+  features' posing state (as `sim::Parts` keeps theirs with the world), so that a feature's
+  things are no field of `Render`. Done when `render.rs` names no feature's `POSES`; told
+  unchanged.
+- [ ] **11.4 The features' posing beside the features.** One commit each, the posing files moved
+  as they are (`git mv`), their state from `Render`'s fields into the store of 11.3:
+  - [ ] **11.4a The derby.** `render/derby.rs` (306 lines) to `derby/`; `derby`, `derby_show` out
+    of `Render`. Done when `render` names nothing of `derby` (7 items today: `BitKind`, `Flag`,
+    `HALF`, `MID`, `ROPE`, `Show`, `at`) and `derby` → `render` is the only edge between them.
+    *First see whether the fix for `4051ea51`'s `knot.py` failure, being made now, did this.*
+  - [ ] **11.4b The eggs.** `render/eggs.rs` and `render/eggs/arcade.rs` (499) to `eggs/`;
+    `eggs`, `eggs_show` out of `Render`; the far map's EGGS HOOK becomes a hook the far map
+    offers (a softening asked for by whoever wants it), not a call to `eggs`. Done when `render`
+    names nothing of `eggs` (`Act`, `Drawn`, `Show`, `key`, `soften`, `FAR_CHUNKS`).
+  - [ ] **11.4c The building site's dog.** `render/sitegfx.rs` to `site/`, `site_dog` into the
+    store. Done when the component cycle is `beasts render` alone (its line in `cycles.txt` only
+    loses names).
+  - [ ] **11.4d `trotshow`'s effort.** `render::drive::effort` (a function of a `Car`: how hard a
+    trap's horse works) goes beside the trap's gaits in `sim/`, re-exported from `render::drive`.
+    Done when `trotshow` names nothing of `render`.
+- [ ] **11.5 The simulation's layer names nothing above it.**
+  - [ ] **11.5a `boxing::Style` beside the cues** that name it (`sim/cue.rs`'s `Bout` and
+    `Hostile`), re-exported from `boxing`. Done when `sim` uses, of `chore_core`, only
+    `ragdoll gesture compare matchday`.
+  - [ ] **11.5b Its tests that reach up move up**, one commit a file, lines as they were:
+    `Sim::new`'s test-only use of `app::systems::ALL` (`sim.rs`; the tests are handed the list,
+    or the test goes to `app`'s), `sim/pops.rs`'s two tests of the horses (`animals`),
+    `sim/parking/tests.rs` (`render::car_frame`, `model_set`), `sim/horsebox/tests.rs` (`beasts`,
+    `ride_on`), `sim/traffic_tests.rs` (`signals`), `varder.rs`'s test (`story::data`). Done when
+    no test in `chore_sim`'s modules names a module outside them; `knot.py` checks it from 11.1's
+    crate list (a test edge up a crate line is a build failure later, so it stops now).
+- [ ] **11.6 `chore_sim`** (after the gate above).
+  - [ ] **11.6a What the line needs, made `pub`**, from the compiler's list as in 5.5a and 10.5e:
+    on a scratch branch the modules are moved and the compiler names every item, method and field
+    the rest of the core uses; on the real tree exactly those become `pub`, nothing else.
+    Today's size of it: 80 path items not `pub` (`feature::Cx`, `Feature`, `Page`, `StoryView`,
+    `compare`'s and `gesture`'s), about 131 of `Sim`'s functions and its 31 `pub(crate)` fields
+    (M34's count at its end), less what the route has narrowed by then. Done when the tests pass
+    and the told golden is unchanged; the count goes in the score row.
+  - [ ] **11.6b The move.** The thirteen modules to a crate `chore_sim` in `sim/` beside `map/`
+    (`sim/src/sim.rs`, `sim/src/gesture.rs` ...; `wasm-bindgen` goes with `js`, `embed-models`
+    is passed through); `chore_core` re-exports them at the same paths. Done when
+    `cargo test --workspace --release` passes on the Studio, `knot.py`, `direct.py` and `layers.py`
+    pass, and `run_all.sh` reads `chore_sim` about 13,200 and `chore_core` about 37,800 (plus what
+    landed meanwhile), dimension 10 3.1.
+- [ ] **11.7 `chore_farmyard`, the pilot feature crate.** `farmyard` (340 lines; used only by
+  `app::features`) to a crate of its own (`features/farmyard/`, unless 11.6b's review chooses
+  otherwise). `CLAUDE.md`'s "Working in parallel" gets the recipe: a new feature is a crate over
+  `chore_sim` (and `chore_play` or `chore_pose` when it needs them), one dependency line in
+  `chore_core`'s `Cargo.toml` and its line in each list it joins. Done when it builds and its
+  tests pass in its own crate, and `Farmyard` is the one item `chore_core` names.
+- [ ] **11.8 `chore_play`.** First its tests that reach up (one commit a file): `clocks`' and
+  `strays/tests.rs`'s `story::Director`, `cob/tests.rs`'s `app::App`, `driven`'s test of
+  `story::places`, `jobs/labour.rs`'s test of `plant::tip_lever`, `prejudice`'s and
+  `record/tests.rs`'s `story::data`. Then 11.8a the compiler's `pub` list (102 path items today:
+  `animals::of`, `mine`, `with`, `clocks::Dial`, `Support` ...) and 11.8b the move, as 11.6. Done
+  when the tests pass, the goldens are unchanged and `chore_core` is about 24,300.
+- [ ] **11.9 `chore_story`.** First the tests that make a `Director` outside the story
+  (`derby/tests.rs`, `eggs/arcade/tests.rs`, `eggs/yardman.rs`'s, which also names
+  `story::data`) move to the story's or `app`'s tests. Then the `pub` list and the move. Done when
+  a line in `story/director.rs` rebuilds `chore_story` and `chore_core` only.
+- [ ] **11.10 `chore_pose`.** First `render/animq.rs`'s test (`App`, `SEED`) and `beasts`' test
+  (`trotting::gait`) move up. Then the `pub` list (5 items named from above today, `FAR_SINK`,
+  `LAYOUT`, `on`, `set` among them, and the posing kit the derby's and eggs' files call) and the
+  move. Done when a line in `render.rs` rebuilds `chore_pose`, the derby, the eggs and
+  `chore_core` only.
+- [ ] **11.11 `chore_derby` and `chore_eggs`**, one commit each, each with its posing, over
+  `chore_pose` (and `chore_play` for the eggs' `fight::of` and `mine`). Done when a line in
+  `derby.rs` rebuilds `chore_derby` and `chore_core` only. *End of epic: the full set, the
+  times of 11.2 again, and a score row.*
+
+Left in `chore_core` after 11.11: `app` (1,363) and fifteen small features (4,366). The graph
+names the next by the same recipe if wanted: `trotting` with `ride_on` and `trotshow` (about
+2,200, over `chore_play` and `chore_pose`), and `scramblers` with `site` (about 1,100).
+
 ## Later
 
 - Move the height queries (`world::ground_y`, `roads::ground`) into a leaf `ground` module (the
@@ -666,8 +875,10 @@ on frame rate.
 - Turn gameplay tuning numbers into named consts or `Tune` structs (sim, fight, fx, jobs, crowd),
   aiming for fewer than 10 literals per named const.
 - Split the rest of the core into crates once its cycle is broken (the map went first:
-  `chore_map`, M19; `sim`, `feature` and `story` need the redesign M12 left), and move the
-  baked assets out of `game/assets`.
+  `chore_map`, M19; the rest is planned as epic 11, now that M34 took the simulation out of the
+  cycle), and move the baked assets out of `game/assets`. Split `chore_map` too (`town` is
+  22,730 of its 39,722 code lines): after epic 11 it is the largest crate, which dimension 10
+  follows.
 
 ---
 
@@ -921,3 +1132,44 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-27 | (this) | MAINTENANCE_REVIEW M19 (the map crate `chore_map` under `chore_core`: plan, terrain, roads, world, town, docks, tex, meshgen, models, gfx and their leaves; 0 edges up across it; pub fields 162 -> 364; largest crate 62k -> 32k code lines) | 6.7 | 21/47 | 755 | 14% | 0 |
 | 2026-11-28 | (this) | MAINTENANCE_REVIEW 2026-11-28 re-measure after the parallel day (PF1-PF19, clock, varder, actions, blend, mounts, ride-along, scramblers, dev menu, pad, beta, pier, newbuild); tools fixed: `score.py` determinism anchor (M19 re-reads 6.73), `contracts.py` follows the page's modules, `history.py`/`layers.py` know the new files | 6.7 | 24/53 | 883 | 14% | 0 |
 | 2026-11-28 | (this) | MAINTENANCE_REVIEW M21 (told goldens without a hash or a catch-all channel), M24 (`State::apply`; tests for `act`, the varder's gesture and posing), M27 (`performance/`, `building-site/` task folders), M29 (tools stop when stale; hub files per merge in place of per feature: +0.2 by the change of measure, 6.6 by the old one), M30 (`POSING`, `PROMPTS` a line an entry; `mod` lines sorted). Measured with the eggs and the farm vehicles merged into main | 6.8 | 28/56 | 905 | 14% | 0 |
+| 2026-12-02 | 8b8d7d82 | M26(a) `knot.py`, a check that the knot does not grow: the first measure after the row above, on the M26 branch (the knot had grown to 30 with the dev menu, plant and site) | 6.8 | 30/59 | 936 | 14% | 2 |
+| 2026-12-02 | 7f3592d2 | merged M26(a), M25 (`Sim::mount`), M28 (near-limit functions), M26(b) (the story by cues; from here `sim/cue.rs` counts as `Sim`'s own, see the notes) | 6.9 | 26/59 | 781 | 14% | 2 |
+| 2026-12-02 | f65fcc6d | M33 features out of `Sim` | 6.9 | 26/59 | 730 | 13% | 2 |
+| 2026-12-03 | ea1aaf22 | merged M34 (a), (b): `Sim` handed its systems; the knot 26 -> 13 | 7.2 | 13/59 | 717 | 13% | 2 |
+| 2026-12-03 | 17dde4f1 | merged M34 (c1) to (e): `Sim::show`, `sim::Known`, the run record and prejudice out of `Sim` | 7.3 | 10/62 | 584 | 13% | 2 |
+| 2026-12-03 | f0a2d4dd | merged M34 (f) to (g3): cues handed on; the strays, the warehouse and Mallone's lot out of `Sim` | 7.4 | 7/62 | 524 | 13% | 2 |
+| 2026-12-03 | 8c60926a | merged M34 (h0) to (h3): the crowd at places, the fights, the horses, sheep and coursing out of `Sim` | 7.6 | 5/62 | 427 | 13% | 2 |
+| 2026-12-03 | 064f804e | merged M34 (i): the jobs out of `Sim`; `sim` is in no cycle (the largest is now the map's, see the notes) | 7.7 | 5/62 | 384 | 13% | 2 |
+| 2026-12-03 | fbaf98be | merged M34 (j), first part: people and vehicles read by question, `sim::Rig`, `sim::Mine`, the first verbs | 7.7 | 5/62 | 295 | 13% | 2 |
+| 2026-12-03 | f8eb3e34 | merged M34 (j), second part: the features' own people and vehicles by `Mine`, the tow | 7.7 | 5/62 | 246 | 13% | 2 |
+| 2026-12-03 | c1b150e0 | merged M34 to its end: humans, cars, him, the world and the camera private to `sim/`; the god-object route (M26 to M34) done | 7.7 | 5/62 | 166 | 13% | 2 |
+| 2026-12-05 | 867a05a1 | merged horsemanship H6-H8, H10, H11 (feature merges of 12-04 and 12-05 before it held 7.7; `chore_core` 45,096 code lines, dimension 10 2.5) | 7.7 | 5/64 | 169 | 13% | 2 |
+| 2026-12-05 | 5ab52abe | merged the first ten minutes (FT1-FT10): 4 mismatches, scenarios now assert `big_text`, `pad_setup`, `pad_setup_step`, `toast_last`, which no key list has | 7.5 | 5/66 | 182 | 12% | 4 |
+| 2026-12-05 | 29fdb1d0 | merged trotting matches H12-H14 | 7.6 | 5/66 | 189 | 12% | 4 |
+| 2026-12-06 | 0c7999c8 | merged match gestures: the last `REPORT.md` committed (`chore_core` 48,765 code lines, dimension 10 2.0) | 7.6 | 5/68 | 192 | 12% | 4 |
+| 2026-12-09 | 05dbe0f8 | re-measured at main before the easter eggs (7.627 unrounded) | 7.6 | 5/68 | 192 | 12% | 4 |
+| 2026-12-09 | 591726b8 | re-measured at the arcade egg's merge (7.624) | 7.6 | 5/68 | 192 | 12% | 4 |
+| 2026-12-09 | 4051ea51 | re-measured at the derby's merge (7.612): `knot.py` stops on a new cycle `beasts derby eggs render site`, `layers.py` on `derby` with no layer (both being fixed); `chore_core` 50,940 code lines, past the floor: dimension 10 1.9; `Sim` 225 methods in 33 files. Main `bb3b321b` measures the same. Epic 11 planned | 7.6 | 5/69 | 192 | 12% | 4 |
+
+Rows from 2026-12-02 on are read from the overall line of each `tools/maint/REPORT.md` committed
+on main's first-parent line where a column moved (`git log -p -- tools/maint/REPORT.md`; the
+M26 branch's first measure is the one row off it), and the last three re-measured on 2026-12-09
+with `run_all.sh` at the commit named. The commit column names the measured commit, not
+"(this)". Per dimension at `4051ea51`: deps 8.1, cohesion 4.9, API 8.9, change coupling 8.1,
+client contract 9.3, complexity 5.9, tests 7.5, duplication 8.8, docs 9.2, build/parallel 1.9.
+
+Where a column counts differently from the rows above it:
+
+- *Largest cycle.* The same measure (the largest cycle of top-level modules, over their number),
+  but up to 2026-12-03 it was the knot the simulation was in (28 of 56 on 2026-11-28); from M34
+  (i) `sim` is in no cycle, and the 5 is the map's `gfx look meshgen models tex` (and from
+  `4051ea51` also the posing cycle, the same size). M34 (b3) also took 4 modules out of the knot by
+  counting (`bus` is `sim/bus.rs`; two test files of `sim/` counted as tests), not by a cut. The
+  number of modules grew 56 -> 69 as features came in files of their own.
+- *Sim outside writes.* The same script, but from M26(b) (`9b9c12f6`) `sim/cue.rs` counts as
+  `Sim`'s own (part of 935 -> 781), and since M34 most of `Sim`'s fields are private to `sim/`, so
+  outside `sim/` little can write them: of today's 192, 140 are in `sim/`'s other files (the
+  script counts `sim/` as outside but for seven files). The script's other count, every file but
+  `sim.rs` outside, reads 1,084 on 2026-11-28 (`93a57e1b`), 1,118 at the start of M26, 393 at
+  the end of M34 and 420 now; 905 and 192 are not the same kind of number.
+- *Pub fields* and *contract mismatches* count as before.
