@@ -1448,7 +1448,7 @@ def kev():
         B.arm(s, sl, off=0.018, wr_amt=1.8, cuff_z=0.815)
         lg = paint("leg%d" % s, black, [{"c": (s * (HIP_X + 0.12), 0.0, 0.50), "r": (0.12, 0.020, 0.32), "col": jade, "a": 1.0, "soft": 0.1},
                                         zband(0.07, 0.10, mulc(black, 0.5), a=0.85)], **kw)
-        B.leg(s, lg, lw=1.16)
+        B.leg(s, lg, lw=lw)
     sovereign(B, -1, 2, gold, face=0.0105)
     trainers(B, WHITE, flash=pink, toe=(0.5, 0.5, 0.5))
     return finish("kev")
@@ -1602,6 +1602,116 @@ def genie():
         B.arm(s, arm, puff=lambda a, z: 0.020 * g(z - (SH_Z - 0.02), 0.045) + 0.024 * g(z - (SH_Z - 0.14), 0.055) + 0.012 * g(z - (ELBOW_Z - 0.075), 0.05))
     B.skin = H.skin
     return finish("genie")
+
+
+def gi(H, B, col, belt, heavy, sleeve_z=0.95, tape=None, lw=1.1):
+    """A fighting gi over a bare chest (the arcade egg's pair, `core/src/eggs/arcade.rs`): a wrap
+    jacket to mid-thigh, its fronts crossing in a V from the belt to the neck with a thick lapel
+    band down each edge; three-quarter sleeves; a belt twice round the waist, knotted in front with
+    its two ends hanging; wide trousers to the ankle; bare feet. `heavy`: a judo jacket's thick
+    rice-grain weave, else a karate gi's light cotton. `tape`: a colour of tape wound round each
+    hand's knuckles and wrist (bare hands without)."""
+    k = pk.k
+    cloth = dict(weave=0.55 if heavy else 0.25, period=0.006 if heavy else 0.0035, wear=0.10, rough=0.85, mottle=0.06, mottle_scale=50.0)
+    band = mulc(col, 0.82)
+    seam = mulc(col, 0.55)
+    v = lambda z: 0.0 if z < 1.08 else 0.40 * ((z - 1.08) / 0.38) ** 0.9
+    lapels = []
+    for s in (1, -1):
+        # the lapel band down each front edge, from the neck to the belt
+        lapels.append({"c": (s * 0.065, -0.2, 1.27), "r": (0.020 if heavy else 0.014, 0.2, 0.25), "rot": (0, s * 0.42, 0), "col": band, "a": 0.95, "soft": 0.15})
+    jacket = paint("gi", col, lapels + [
+        {"c": (-0.03, -0.2, 1.02), "r": (0.0035, 0.2, 0.09), "rot": (0, -0.35, 0), "col": seam, "a": 0.7, "soft": 0.4},     # where the fronts cross below the belt
+        zband(0.80, 0.83, band, a=0.9, soft=0.15),                                                                        # the hem's stitched band
+        zband(0.845, 0.85, seam, a=0.5, soft=0.3),
+        {"c": (0, 0.2, 1.42), "r": (0.16, 0.05, 0.04), "col": band, "a": 0.8, "soft": 0.3},                               # the collar round the back of the neck
+    ], **cloth)
+    B.neck()
+    B.pelvis(paint("seat", col, **cloth))
+    # the bare chest in the V, and the body all round under the jacket (looked into past the
+    # collar or up under the hem, there is somebody in it)
+    B.under(H.skin, z0=0.96, off=0.0)
+    off = 0.020 if heavy else 0.014
+    B.garment("gi", jacket, 0.80, off=off, a0=v, flare=0.016, hang=0.86,
+              wr=lambda a, z: (0.006 if heavy else 0.004) * math.sin(z * 38 + 2.2 * math.sin(a * 3)) * bump(z, 1.12, 0.12) + 0.008 * bump(z, 0.86, 0.06))
+    # the floor of the gap round the neck, behind the V
+    B.neck_fill(jacket, 1.458, off, yoke=0.03, gap=0.42)
+    # the belt, twice round over the jacket, and its knot and two ends in front
+    bm = paint("belt", belt, [zband(0.958, 0.962, mulc(belt, 0.6), a=0.6, soft=0.3), zband(0.985, 0.989, mulc(belt, 0.6), a=0.6, soft=0.3)],
+               stripes=[dict(axis="z", period=0.006, duty=0.4, col=mulc(belt, 0.7), a=0.35)], weave=0.4, period=0.004, wear=0.3 if not heavy else 0.12, rough=0.8)
+    B.garment("belt", bm, 0.952, z1=0.995, off=(0.020 if heavy else 0.014) + 0.012, closed=True, yoke=0.0, ns=24, zs=[0.952, 0.973, 0.995], hang=0.86)
+    k.set_part("body")
+    knot = [("e", (0.0, -0.172, 0.974), (0.034, 0.016, 0.026))]
+    for s, (dx, lz) in ((1, (0.05, 0.80)), (-1, (0.022, 0.83))):
+        knot.append(("c", (s * 0.012, -0.178, 0.962), (s * dx, -0.184, lz), 0.012, 0.010))
+    pk.hair_blob("belt_knot", bm, knot, tris=500)
+    for s in (1, -1):
+        sl = paint("sleeve%d" % s, col, [zband(sleeve_z, sleeve_z + 0.03, band, a=0.9, soft=0.15)], **cloth)
+        # the forearm bare below the sleeve's end (and the hand: the skin of this arm, so that the
+        # tape can be wound on it)
+        skin_l = [zband(0.0, sleeve_z - 0.004, H.tone, a=1.0, soft=0.05)]
+        if tape:
+            skin_l += [zband(0.69, 0.74, tape, a=0.95, soft=0.06), zband(0.775, 0.805, tape, a=0.95, soft=0.06)]
+        fore = paint("fore%d" % s, col, [zband(sleeve_z, sleeve_z + 0.03, band, a=0.9, soft=0.15)] + skin_l, **cloth)
+        if tape:
+            B.skin = paint("skin_hand%d" % s, H.tone, [zband(0.69, 0.74, tape, a=0.95, soft=0.06), zband(0.775, 0.805, tape, a=0.95, soft=0.06)], rough=0.55, mottle=0.08, mottle_scale=170.0)
+        B.arm(s, sl, fore_mat=fore, off=0.014 if heavy else 0.010, wr_amt=1.3)
+        B.skin = H.skin
+        lg = paint("leg%d" % s, col, [zband(0.078, 0.11, band, a=0.8, soft=0.2)], **cloth)
+        B.leg(s, lg, lw=lw)
+    # bare feet: the foot's shape in skin, the toes drawn on it, a little dirt from the yard
+    for s in (1, -1):
+        cx = s * HIP_X
+        toes = [{"c": (cx + s * 0.012 * (i - 1.5), -0.185, 0.03), "r": (0.0025, 0.02, 0.03), "col": mulc(H.tone, 0.6), "a": 0.8, "soft": 0.5} for i in range(4)]
+        ft = paint("foot_" + ("l" if s > 0 else "r"), H.tone, toes + [{"c": (cx, -0.06, 0.0), "r": (0.08, 0.17, 0.012), "col": mulc(H.tone, 0.55), "a": 0.6, "soft": 0.8}],
+                   rough=0.6, mottle=0.1, mottle_scale=120.0)
+        B.shoe(s, ft, paint("sole_" + ("l" if s > 0 else "r"), mulc(H.tone, 0.7), rough=0.8), top=0.10, sole=0.010, bulk=0.92)
+
+
+def ben():
+    """Ben (the arcade egg, `core/src/eggs/arcade.rs`): the showboat of the two who turn up
+    behind the pub. A big, heavy man in his thirties, pleased with himself: a red judo gi, its
+    heavy jacket a thick rice-grain weave, a black belt; dark brown hair slicked straight back,
+    a thick dark moustache, a day's stubble, a broad flattened nose. Bare feet. Nothing on his
+    head (no band of any kind), nothing in his hands."""
+    H = pk.Head("ben", RUDDY, H_DARK, crop="short", crop_a=0.9, stubble=0.35, iris=(0.10, 0.06, 0.03), blush=0.4, brow=(0.04, 0.025, 0.015), brow_w=1.2, eye_shadow=0.3,
+                wrinkles=0.4)
+    B = pk.Body(H.skin, sh=1.14, waist=1.10, hip=1.06, depth=1.12, belly=0.03, chest=0.012, limb=1.14, neck=1.22, hand=1.06)
+
+    def extras():
+        pk.style("crop", hair_mat(H_DARK, 0.35), top=0.028, side=0.010, count=110, seed=41)
+        # the moustache: thick, over the whole lip and down a little at the corners (the mouth left clear)
+        parts = [("e", (0, -0.094, 1.592), (0.026, 0.010, 0.008))]
+        for s in (1, -1):
+            parts += [("e", (s * 0.022, -0.090, 1.588), (0.016, 0.010, 0.008)), ("c", (s * 0.032, -0.086, 1.585), (s * 0.036, -0.080, 1.570), 0.006, 0.004)]
+        pk.hair_blob("tash", hair_mat(H_DARK, 0.3), parts, tris=500)
+    H.build(extras)
+    gi(H, B, (0.40, 0.022, 0.020), (0.012, 0.011, 0.011), heavy=True, sleeve_z=0.96, lw=1.0)
+    return finish("ben")
+
+
+def whyyou():
+    """Why You? (the arcade egg, `core/src/eggs/arcade.rs`): the deadly serious one of the two.
+    Lean and hard, in his forties: a white karate gi of light cotton, a black belt worn grey at
+    its edges; his head shaved, a short black beard flecked with grey, a hawk's nose, a heavy
+    level brow over deep-set eyes; white tape round his knuckles and wrists. Bare feet. Nothing
+    on his head (no band of any kind), nothing in his hands."""
+    H = pk.Head("whyyou", BROWN, H_BLACK, crop=None, stubble=0.0, iris=(0.05, 0.03, 0.015), blush=0.08, brow=(0.015, 0.012, 0.010), brow_w=1.35, eye_shadow=0.6,
+                wrinkles=0.7, lip=mixc(BROWN, (0.20, 0.07, 0.06), 0.4))
+
+    def extras():
+        # the beard: short and close, along the jaw and over the chin, with a moustache joined to it
+        grey = hair_mat(mixc(H_BLACK, H_GREY, 0.04), 0.3)
+        parts = [("e", (0, -0.078, 1.554), (0.030, 0.014, 0.020)), ("e", (0, -0.090, 1.562), (0.024, 0.008, 0.015)), ("e", (0, -0.097, 1.597), (0.012, 0.005, 0.005))]
+        for s in (1, -1):
+            parts += [("e", (s * 0.030, -0.066, 1.560), (0.024, 0.014, 0.018)), ("e", (s * 0.048, -0.046, 1.572), (0.016, 0.020, 0.022)), ("e", (s * 0.060, -0.024, 1.590), (0.009, 0.018, 0.026)),
+                      ("e", (s * 0.064, -0.010, 1.612), (0.006, 0.012, 0.020)),
+                      ("c", (s * 0.004, -0.098, 1.597), (s * 0.030, -0.086, 1.584), 0.0055, 0.004)]
+        pk.hair_blob("beard", grey, parts, tris=600)
+    B = pk.Body(H.skin, sh=1.0, waist=0.90, hip=0.93, depth=0.94, limb=1.0, neck=1.0)
+    H.build(extras)
+    gi(H, B, (0.70, 0.69, 0.66), (0.014, 0.013, 0.013), heavy=False, sleeve_z=0.93, tape=(0.72, 0.71, 0.68), lw=1.08)
+    return finish("whyyou")
 
 
 # ---- more townsfolk (the "folk": `meshgen::FOLK`, after the cast so that nothing renumbers) -----
@@ -1922,7 +2032,9 @@ PEOPLE = {"trackie": trackie, "shell": shell, "stripes": stripes, "redwhite": re
           # the Genie (the bag of white dust: core/src/eggs/genie.rs), last
           "genie": genie,
           # the man by Hartwell's Yard (core/src/eggs/yardman.rs)
-          "yardman": yardman}
+          "yardman": yardman,
+          # the pair behind the pub (the arcade egg: core/src/eggs/arcade.rs)
+          "ben": ben, "whyyou": whyyou}
 
 if ARGS.get("list"):
     result = {"names": list(PEOPLE)}

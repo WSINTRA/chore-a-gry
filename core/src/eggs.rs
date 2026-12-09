@@ -5,7 +5,10 @@
 //!   tree for a while;
 //! - `genie.rs`: a bag of white dust near the Market Place; taken (F), he is the Genie until he
 //!   is flogged or nicked;
-//! - `yardman.rs`: a man stood by Hartwell's Yard with one thing to say.
+//! - `yardman.rs`: a man stood by Hartwell's Yard with one thing to say;
+//! - `arcade.rs`: three pub fights won on the trot, and a fighting game of the arcades breaks in
+//!   behind the third pub (it hears the fights settled, `Event::BoutSettled`, and keeps the run
+//!   with the world; the set piece itself is held here).
 //!
 //! Their state is their own, held here in the feature (`Eggs`) and not in `Sim`: the shell
 //! hands the feature the frame's input before the simulation has it (`Feature::input`: F taken
@@ -19,6 +22,7 @@
 use crate::feature::{Cx, Feature, StoryView};
 use crate::sim::{Input, Known, Sim};
 
+pub(crate) mod arcade;
 pub(crate) mod genie;
 pub(crate) mod mushroom;
 pub(crate) mod yardman;
@@ -34,6 +38,8 @@ pub struct Show {
     pub bag: Option<(f32, f32)>,
     /// He is the Genie: the funnel under him turns.
     pub genie: bool,
+    /// The arcade's set piece: the lightning, the ball of light, the two's moves.
+    pub arcade: arcade::Show,
 }
 
 /// What the renderer says back (`render/eggs.rs`): how many map cells' trees are drawn as clock
@@ -56,12 +62,15 @@ pub(crate) struct Eggs {
     mushroom: mushroom::Mushroom,
     genie: genie::Genie,
     yard: yardman::YardMan,
+    arcade: arcade::Arcade,
+    /// What the arcade's set piece hands the renderer this frame.
+    arcade_show: arcade::Show,
     drawn: Drawn,
 }
 
 impl Eggs {
     fn show(&self) -> Show {
-        Show { soft: self.mushroom.soft(), picked: self.mushroom.picked.clone(), bag: self.genie.bag().filter(|_| self.genie.bag_there()), genie: self.genie.on }
+        Show { soft: self.mushroom.soft(), picked: self.mushroom.picked.clone(), bag: self.genie.bag().filter(|_| self.genie.bag_there()), genie: self.genie.on, arcade: self.arcade_show.clone() }
     }
 }
 
@@ -78,7 +87,9 @@ impl Feature for Eggs {
     /// `eggs soft <hours>`: the clock trees for that long (0 ends them). `eggs bag [dist]`:
     /// stand by the bag of dust. `eggs genie on|off`. `eggs yard [dist]`: stand `dist` metres
     /// (6) in front of the man at Hartwell's Yard. `eggs flog`, `eggs nick`: he goes down, or is
-    /// arrested, as in play.
+    /// arrested, as in play. `eggs arcade streak <n>`: the run of pub fights won set to `n` (the
+    /// third brings them); `eggs arcade fire`: they come now, where he stands; `eggs arcade off`:
+    /// it is over now.
     fn command(&mut self, cx: &mut Cx, _line: &str, args: &[&str]) {
         let n = |i: usize, d: f32| args.get(i).and_then(|a| a.parse().ok()).unwrap_or(d);
         match args.first().copied() {
@@ -105,12 +116,18 @@ impl Feature for Eggs {
             // (he goes down as he does in play, `Sim::end_run`: flogged, or nicked)
             Some("flog") => cx.sim.end_run(false),
             Some("nick") => cx.sim.end_run(true),
-            _ => crate::js::error("eggs: mushroom [dist] | soft <hours> | bag [dist] | genie on|off | flog | nick | yard [dist]"),
+            Some("arcade") => match args.get(1).copied() {
+                Some("streak") => arcade::mine(cx.sim).wins = n(2, 0.0).clamp(0.0, (arcade::WINS - 1) as f32) as u8,
+                Some("fire") => self.arcade.begin(cx.sim),
+                Some("off") => self.arcade.end(cx.sim),
+                _ => crate::js::error("eggs arcade: streak <n> | fire | off"),
+            },
+            _ => crate::js::error("eggs: mushroom [dist] | soft <hours> | bag [dist] | genie on|off | flog | nick | yard [dist] | arcade streak <n>|fire|off"),
         }
     }
 
     fn snapshot_keys(&self) -> &'static [&'static str] {
-        &["eggs_soft", "eggs_trees", "eggs_far", "eggs_mush_d", "eggs_picked", "eggs_genie", "eggs_bag", "eggs_bag_d", "eggs_yard_d", "eggs_yard_said"]
+        &["eggs_soft", "eggs_trees", "eggs_far", "eggs_mush_d", "eggs_picked", "eggs_genie", "eggs_bag", "eggs_bag_d", "eggs_yard_d", "eggs_yard_said", "eggs_arcade", "eggs_streak", "eggs_arcade_men", "eggs_arcade_me", "eggs_arcade_them"]
     }
 
     fn snapshot(&self, sim: &Sim, _story: &dyn StoryView) -> String {
@@ -118,7 +135,7 @@ impl Feature for Eggs {
         let bag_d = self.genie.bag().map_or(-1.0, |(x, z)| (x - px).hypot(z - pz));
         let yard_d = yardman::spot().map_or(-1.0, |(x, z, _)| (x - px).hypot(z - pz));
         format!(
-            ",\"eggs_soft\":{:.2},\"eggs_trees\":{},\"eggs_far\":{},\"eggs_mush_d\":{:.1},\"eggs_picked\":{},\"eggs_genie\":{},\"eggs_bag\":{},\"eggs_bag_d\":{bag_d:.1},\"eggs_yard_d\":{yard_d:.1},\"eggs_yard_said\":{}",
+            ",\"eggs_soft\":{:.2},\"eggs_trees\":{},\"eggs_far\":{},\"eggs_mush_d\":{:.1},\"eggs_picked\":{},\"eggs_genie\":{},\"eggs_bag\":{},\"eggs_bag_d\":{bag_d:.1},\"eggs_yard_d\":{yard_d:.1},\"eggs_yard_said\":{},\"eggs_arcade\":\"{}\",\"eggs_streak\":{},\"eggs_arcade_men\":{},\"eggs_arcade_me\":{:.2},\"eggs_arcade_them\":{:.2}",
             self.mushroom.left,
             self.drawn.cells,
             self.drawn.chunks,
@@ -126,7 +143,12 @@ impl Feature for Eggs {
             self.mushroom.picked.len(),
             self.genie.on,
             self.genie.bag_there(),
-            self.yard.said
+            self.yard.said,
+            self.arcade.phase.key(),
+            arcade::streak(sim),
+            self.arcade.men(sim),
+            self.arcade.bars[0],
+            self.arcade.bars[1].min(self.arcade.bars[2])
         )
     }
 
@@ -150,6 +172,8 @@ impl Feature for Eggs {
         self.genie.tick(cx.sim);
         let (story, sim) = cx.split();
         self.yard.tick(sim, story);
+        self.arcade.tick(sim, story);
+        self.arcade_show = self.arcade.show();
         // the prompt for F, over the simulation's own
         if on_foot(cx.sim) {
             if self.mushroom.offered(cx.sim) {
@@ -158,6 +182,10 @@ impl Feature for Eggs {
                 cx.sim.prompt = genie::PROMPT;
             }
         }
+    }
+
+    fn hud(&mut self, _cx: &mut Cx, page: &mut crate::feature::Page) {
+        self.arcade.hud(page);
     }
 
     fn pose(&mut self, render: &mut dyn std::any::Any) {

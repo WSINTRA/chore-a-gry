@@ -1,0 +1,32 @@
+VOICE: whyyou (parts: Why You?)
+Made by the story pipeline. Do not edit.
+4 takes, 0 recorded.
+
+take     arcade.three
+scene    arcade "Behind the pub, the third in a row"
+speaker  Why You? (whyyou)
+line     You won three. Now you fight us.
+note     flat, quiet, deadly serious; not a joke to him
+file     voice/takes/arcade.three.wav  (not recorded yet)
+
+take     arcade.whirlygig
+scene    arcade "Behind the pub, the third in a row"
+speaker  Why You? (whyyou)
+line     Whirlygig!
+note     a short sharp call as he spins; still serious
+file     voice/takes/arcade.whirlygig.wav  (not recorded yet)
+
+take     arcade.bank
+scene    arcade "Behind the pub, the third in a row"
+speaker  Why You? (whyyou)
+line     Up the bank!
+note     rising with it, the one time he raises his voice
+file     voice/takes/arcade.bank.wav  (not recorded yet)
+
+take     arcade.hyem
+scene    arcade "Behind the pub, the third in a row"
+speaker  Why You? (whyyou)
+line     Gan hyem.
+note     two words, flat, turning away; the North East's 'go home'
+file     voice/takes/arcade.hyem.wav  (not recorded yet)
+

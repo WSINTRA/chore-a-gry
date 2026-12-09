@@ -91,6 +91,8 @@ const HEARS: &[Hear] = &[
     // he was on is lost)
     crate::jobs::hear,
     crate::animals::hear,
+    // the run of pub fights won (the arcade egg)
+    crate::eggs::arcade::hear,
 ];
 
 /// Who has a say in his keys before he is stepped (`sim::Keys`): each, in this order, is

@@ -356,6 +356,13 @@ class Sfx {
       // he is being asked too much (core/src/trotting/gait.rs)
       case 'nicker': for (let k = 0; k < 5; k++) { this.tone(150 - k * 9, 120 - k * 8, 0.07, (0.09 - k * 0.012) * v, 'sawtooth', k * 0.075); this.burst(0.06, 420, 0.05 * v, 'lowpass', 1.2, k * 0.075) } break
       case 'snort': this.burst(0.28, 900, 0.32 * v, 'bandpass', 0.7); this.burst(0.18, 2200, 0.1 * v, 'highpass', 1, 0.04); break
+      // the arcade egg (core/src/eggs/arcade.rs): lightning's crack and the long roll after it; the
+      // ball of light thrown; a blow of theirs, the arcade's slap; the knockout's sting; the count's beep
+      case 'thunder': this.burst(0.06, 8000, 0.9 * v, 'highpass'); this.burst(0.5, 2600, 0.7 * v, 'bandpass', 0.6); this.burst(3.2, 320, 0.8 * v, 'lowpass', 0.8, 0.12); this.tone(70, 28, 2.6, 0.5 * v, 'sine', 0.1); break
+      case 'blast': this.tone(240, 1400, 0.22, 0.25 * v, 'sawtooth'); this.burst(0.45, 3000, 0.35 * v, 'bandpass', 0.8); this.tone(900, 120, 0.4, 0.12 * v, 'square', 0.15); break
+      case 'arcadehit': this.burst(0.05, 4200, 0.6 * v, 'bandpass', 0.9); this.tone(180, 60, 0.14, 0.45 * v, 'square'); this.burst(0.12, 900, 0.3 * v, 'lowpass', 1.2, 0.01); break
+      case 'ko': this.tone(660, 330, 0.18, 0.3 * v, 'square'); this.tone(440, 220, 0.3, 0.3 * v, 'square', 0.2); this.tone(220, 55, 0.7, 0.35 * v, 'square', 0.45); break
+      case 'coin': this.tone(988, 988, 0.08, 0.18 * v, 'square'); this.tone(1319, 1319, 0.16, 0.16 * v, 'square', 0.08); break
       // a pair of wheels over a cattle grid's bars (core/src/cattle_grid.rs): `grid<n>`, n the
       // wheels' speed in m/s; fourteen bars 0.19 m apart, each a short steel knock over a low
       // thrum, closer together and harder the faster it goes
@@ -947,6 +954,51 @@ const PANELS = {
   grid: (j) => drawGridSay(j),
   // the dev menu's list of scenes (`story list`; dev.js)
   dev: (j) => dev.panel(j),
+  // the arcade egg: the bars, the cards, the count, the flash (core/src/eggs/arcade.rs)
+  arcade: (j) => drawArcade(j),
+}
+
+// The arcade egg (core/src/eggs/arcade.rs): a fighting game of the arcades over the picture while
+// it lasts. The yard's light flickers (the picture dimmed and lit at random), each lightning strike
+// is a white flash; two big bars slam in at the top with the names and a round timer between them
+// (his on the left; Ben's over Why You?'s on the right); the calls ROUND 1, FIGHT!, K.O., PERFECT!
+// slam in over the middle; CONTINUE? and its count. The rest of the HUD is put away meanwhile.
+const arc = { el: null, strike: 0, card: '', bars: false, count: -2 }
+function drawArcade(j) {
+  if (!arc.el) {
+    if (!j.on) return
+    const el = document.createElement('div')
+    el.id = 'arcade'
+    el.innerHTML = '<div class="dim"></div><div class="flash"></div>' +
+      '<div class="bars"><div class="side me"><b>LADJO</b><div class="hp"><i></i></div></div><div class="timer"></div>' +
+      '<div class="side them"><b>BEN</b><div class="hp"><i></i></div><b class="two">WHY YOU?</b><div class="hp two"><i></i></div></div></div>' +
+      '<div class="card"></div><div class="cont"><b>CONTINUE?</b><span></span></div>'
+    document.body.appendChild(el)
+    arc.el = el
+  }
+  const el = arc.el, q = (s) => el.querySelector(s)
+  document.body.classList.toggle('arcade', !!j.on)
+  el.style.display = j.on ? 'block' : 'none'
+  if (!j.on) { arc.strike = 0; arc.card = ''; arc.bars = false; arc.count = -2; q('.bars').classList.remove('in'); return }
+  q('.dim').style.opacity = j.ph === 'flicker' ? (Math.random() < 0.45 ? 0.75 : 0.15) : 0
+  if (j.strike !== arc.strike) {
+    arc.strike = j.strike
+    const f = q('.flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go')
+  }
+  if (j.bars !== arc.bars) { arc.bars = j.bars; q('.bars').classList.toggle('in', j.bars) }
+  q('.me .hp i').style.width = `${Math.round(j.me * 100)}%`
+  q('.them .hp:not(.two) i').style.width = `${Math.round(j.ben * 100)}%`
+  q('.them .hp.two i').style.width = `${Math.round(j.why * 100)}%`
+  q('.timer').textContent = j.timer >= 0 ? j.timer : ''
+  if (j.card !== arc.card) {
+    arc.card = j.card
+    const c = q('.card'); c.textContent = j.card; c.classList.remove('go'); void c.offsetWidth; if (j.card) c.classList.add('go')
+  }
+  if (j.count !== arc.count) {
+    arc.count = j.count
+    const c = q('.cont'); c.style.display = j.count >= 0 ? 'flex' : 'none'
+    const n = c.querySelector('span'); n.textContent = j.count; n.classList.remove('go'); void n.offsetWidth; n.classList.add('go')
+  }
 }
 
 // The cob's condition card (core/src/cob.rs, `cob/card.rs`): up while the game sends its words.

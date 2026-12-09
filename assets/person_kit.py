@@ -549,6 +549,15 @@ HEADS = {
     # Shaun, sixteen: a longer face, a straight nose, a level brow
     "shaun": dict(fw=0.98, cw=0.99, jaw=1.0, chin=1.05, chin_w=0.96, cheek=0.4, brow=0.9, nose=1.0, nose_w=0.98, nose_len=0.002, neck=0.96, crease=0.4, cheekbone=1.04,
                   temple=0.5, socket=0.9, malar=1.0),
+    # the pair behind the pub (the arcade egg, core/src/eggs/arcade.rs): Ben, the showboat, a
+    # wide, pleased-with-itself face, full cheeks, a short broad nose that has been flattened, a
+    # thick neck
+    "ben": dict(fw=1.08, cw=1.04, jaw=1.14, chin=1.02, chin_w=1.12, cheek=1.0, jowl=0.2, brow=1.05, nose=0.98, nose_w=1.22, nose_bridge=0.8, nose_tip=0.001, lips=1.08,
+                ear=1.06, neck=1.22, crease=0.9, cheekbone=0.95, temple=0.5, socket=0.85, malar=1.25, jawline=0.8),
+    # Why You?, the serious one: a long, hard, hollow-cheeked face, a hawk's nose, a heavy level
+    # brow over deep sockets, a narrow mouth
+    "whyyou": dict(fw=0.97, cw=0.97, jaw=1.06, chin=1.10, chin_w=0.98, cheek=0.2, brow=1.2, nose=1.10, nose_w=0.98, nose_len=0.003, nose_bridge=1.2, nose_hump=0.8,
+                   lips=0.78, neck=1.04, crease=1.1, cheekbone=1.16, temple=0.8, socket=1.12, malar=0.9, jawline=1.2),
 }
 
 

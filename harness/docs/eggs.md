@@ -1,4 +1,4 @@
-# The eggs: the mushroom, the bag of dust, the man by the yard
+# The eggs: the mushroom, the bag of dust, the man by the yard, the arcade pair
 
 Three secrets in the soft clocks' vein, none on the map (`core/src/eggs.rs` and a file each in
 `core/src/eggs/`; drawn by `core/src/render/eggs.rs`). Their state is the feature's own, not the
@@ -25,12 +25,34 @@ simulation's, and none of it is saved (only "found once", in `fd=`). Scenario `e
   Yard. Walked up to (3.4 m, on foot) he says his line (`story/scenes/eggs.txt`, a `barks`
   scene), once a visit. As every line said in passing, it is said only while no story scene is
   under way.
+- **The arcade pair** (`eggs/arcade.rs`, drawn by `render/eggs/arcade.rs` and the page's panel
+  `arcade`; `person_ben`, `person_whyyou`): win three fair fights on the trot in pubs' yards (the
+  `Behind <pub>` venues) and, once the third is settled (the result has stood its 5 s and the
+  ring has gone: `Event::BoutSettled`), the yard's light flickers (1.8 s), lightning comes down by
+  him with a white flash and thunder, and Ben (red judo gi) and Why You? (white karate gi) are
+  stood there. A fair fight lost in a yard ends the run; the Fair Field's, a scene's
+  (`Bout::story`) and street fights neither count nor end it. The run is kept with the world and
+  not saved. Nothing on the HUD says any of it. Then a fighting game of the arcades: the picture
+  side on (`Sim::frame`) to a stage: the lane they squared up along, on its side with more open
+  ground (the two are held to it, free along it; he is eased back to it), the camera sliding
+  along with them and backing off when they come its way; the bars slam in with the names, ROUND 1, FIGHT! (5 s); the fight
+  (15 s): the two are the fight's own hostile fighters, his blows on them land and show, but take
+  only 2.5% off a bar, and a bar under 90% has its man stand back, smug, while it fills again;
+  everybody's daze is held under nothing (`DAZE_HELD`), so the fight's own blows put nobody
+  down (the harness's `box_daze` and `box_foe_daze` read -3 meanwhile) (nobody rings the police either: `Boxing::unreported`); Ben throws a ball of light at 3 s
+  and 10.5 s (it hits if it passes within 0.75 m of him), Why You? spins a kick at 7 s and at the
+  end comes up off the ground under his chin and puts him on the floor (`Sim::floor`); K.O. and
+  PERFECT! (3.6 s), CONTINUE? and a count from nine (10 s); a second strike and they are gone,
+  and he gets up a moment later. Nothing is taken from him. Their lines are barks
+  (`story/scenes/arcade.txt`). A scene, his death or a car ends it at once.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `eggs mushroom [dist]` | stand `dist` m (1) south of the nearest mushroom not yet picked, facing it. `eggs soft <hours>`: the clock trees for that many hours of the game's clock (3; 0 ends them now). `eggs bag [dist]`: stand `dist` m (1) from the bag of dust. `eggs genie on\|off`: the Genie, or Ladjo again. `eggs flog`, `eggs nick`: he goes down (FLOGGED) or is arrested (NICKED) now, as in play (`Sim::end_run`). `eggs yard [dist]`: stand `dist` m (6) in front of the man by Hartwell's Yard, facing him |
+| `eggs arcade streak <n>` | the run of pub fights won on the trot set to `n` (0..2): win one more in a pub's yard (`box venue behind <pub>`, `box bout`) and the pair come once it is settled |
+| `eggs arcade fire` / `eggs arcade off` | the pair come now, where he stands (the flicker first) / it is over now, the two gone |
 
 ## Snapshot fields
 
@@ -40,4 +62,7 @@ the far map whose woods are), `eggs_mush_d` (metres to the nearest mushroom in t
 him, -1 if none or while the trees are soft), `eggs_picked` (mushrooms picked this game),
 `eggs_genie` (he is the Genie), `eggs_bag` (the bag lies where it is left), `eggs_bag_d` (metres
 to it), `eggs_yard_d` (metres to where the man by the yard stands), `eggs_yard_said` (times he has
-said his line).
+said his line), `eggs_arcade` (where the arcade pair's set piece is: `idle`, `flicker`, `intro`,
+`fight`, `down`, `count`, `gone`), `eggs_streak` (pub fights won on the trot, 0..2),
+`eggs_arcade_men` (how many of the two are stood about), `eggs_arcade_me` (his bar, 0..1),
+`eggs_arcade_them` (the lower of theirs). Scenario `arcade`.

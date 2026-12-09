@@ -1,0 +1,60 @@
+# The arcade egg (core/src/eggs/arcade.rs, harness/docs/eggs.md): two pub fights already won on the trot (eggs arcade streak 2), the third won for real behind The Ship Launch and settled; the yard's light flickers, the lightning, the two stood there (Ben, Why You?); the bars slam in, ROUND 1, FIGHT!; the fight (his blows land, their bars barely move; the ball of light, the spinning kick, the fist up off the ground); he is on the floor, K.O., PERFECT!, CONTINUE? and the count; the second strike, they are gone, and he gets up with nothing taken from him.
+time 15
+box venue behind the ship launch
+wait 2.5
+eggs arcade streak 2
+expect eggs_streak == 2
+expect eggs_arcade == idle
+box auto on
+box edge 2.5
+box bout
+until bout == round 10
+until bout_result == won 90
+# the result stands a while and the ring breaks up: then it begins
+until eggs_arcade == flicker 12
+expect eggs_streak == 0
+expect eggs_arcade_men == 0
+shot flicker
+until eggs_arcade == intro 4
+wait 0.1
+shot strike
+expect eggs_arcade_men == 2
+wait 1.2
+shot stood-there
+until eggs_arcade == fight 6
+wait 0.2
+shot fight-card
+state fight
+# his corner fights for him: his blows land and their bars barely move
+wait 3.7
+shot ball-thrown
+expect eggs_arcade_them >= 0.8
+wait 4.0
+shot spin-kick
+expect eggs_arcade_them >= 0.8
+expect ragdoll == false
+wait 6.0
+shot up-the-bank
+until eggs_arcade == down 4
+box auto off
+box edge 1
+wait 0.5
+shot ko
+expect ragdoll == true
+expect eggs_arcade_me == 0
+wait 1.6
+shot perfect
+until eggs_arcade == count 4
+wait 1.5
+shot continue
+until eggs_arcade == gone 12
+wait 0.1
+shot gone
+until eggs_arcade == idle 4
+expect eggs_arcade_men == 0
+expect heat == 0
+until ragdoll == false 6
+wait 2
+shot up-again
+expect eggs_arcade == idle
+expect eggs_streak == 0
