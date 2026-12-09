@@ -11,6 +11,7 @@
 //   node hw.mjs serve [port]               serve the game for playing by hand
 //
 // Options for run/do: --size 1280x720  --name <out folder>  --headed  --browser firefox|webkit
+// --film (a video of the run, on the wall clock: out/webgpu/<scenario>/run.mp4, made with ffmpeg)
 // --query <params> (more of the page's address: `--query react=0` runs with a rule off; a
 // scenario says its own with `#@ query`, and a run's is added to it)
 // --device <Playwright device name> (a phone or tablet emulated: its screen, pixel ratio, touch and
@@ -24,7 +25,7 @@ import path from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { HARNESS, ROOT, WEB as PAGE, needBuild, serve } from './lib/serve.mjs'
-import { launch, onErrors, openGame, waitReady } from './lib/browser.mjs'
+import { launch, onErrors, openGame, screencast, waitReady } from './lib/browser.mjs'
 import { compare, findScenario, inputStep, parseSteps } from './lib/steps.mjs'
 import { game } from './lib/snap.mjs'
 import { options } from './lib/args.mjs'
@@ -117,6 +118,15 @@ async function runScenario(browser, base, name, steps, size, query = '', device 
     context = await browser.newContext(opts)
   }
   const page = context ? await context.newPage() : await browser.newPage({ viewport: size })
+  // --film: the voice takes the game plays, with the wall time, for run.mp4's sound track
+  if (film) await page.addInitScript(() => {
+    window.__voices = []
+    let h
+    Object.defineProperty(window, 'hw', { configurable: true, get() { return h }, set(v) {
+      if (v && typeof v.voice === 'function') { const f = v.voice; v.voice = (t) => { window.__voices.push([Date.now(), String(t)]); return f(t) } }
+      h = v
+    } })
+  })
   const report = { scenario: name, client: 'webgpu', browser: browserName, started: new Date().toISOString(), size: context ? page.viewportSize() : size, device: device || undefined, shots: [], states: [], checks: [], console: [], failed: false }
   onErrors(page, (t) => report.console.push(t.slice(0, 400)), (e) => report.console.push('PAGEERROR ' + e.slice(0, 600)))
 
@@ -128,6 +138,9 @@ async function runScenario(browser, base, name, steps, size, query = '', device 
   // a snapshot taken a moment after this call (the game sends one every frame under ?auto=test)
   const freshSnap = async () => { await wait(0.3); return snap() }
   await wait(0.6)
+  // --film: every painted frame from here to the end, for run.mp4
+  const reel = film ? await screencast(page, fs.mkdtempSync(path.join(dir, 'reel-')), size) : null
+  if (reel) await reel.start()
   let n = 0
   const shot = async (label, clip) => {
     const file = `${String(++n).padStart(2, '0')}-${label}.png`
@@ -256,6 +269,12 @@ async function runScenario(browser, base, name, steps, size, query = '', device 
   // frame rate over the run
   const fps = report.shots.map((s) => s.state && s.state.fps).filter((f) => typeof f === 'number')
   if (fps.length) report.fps = { mean: Math.round(fps.reduce((a, b) => a + b, 0) / fps.length), min: Math.min(...fps) }
+  if (reel) {
+    await reel.stop()
+    await reel.done()
+    const voices = await page.evaluate(() => window.__voices || []).catch(() => [])
+    try { report.film = filmOf(dir, reel.frames, voices) } catch (e) { report.console.push('film failed: ' + String(e).slice(0, 300)) }
+  }
   fs.writeFileSync(path.join(dir, 'report.json'), JSON.stringify(report, null, 2))
   await page.close()
   if (context) await context.close()
@@ -264,8 +283,37 @@ async function runScenario(browser, base, name, steps, size, query = '', device 
   return report
 }
 
+// A run's frames as run.mp4: each frame held until the next was painted (the wall clock), then
+// the frames are deleted.
+function filmOf(dir, frames, voices = []) {
+  if (frames.length < 2) throw new Error('no frames')
+  const list = frames.map((f, i) => `file '${f.file}'\nduration ${(Math.max(1, (frames[i + 1] || f).wall - f.wall) / 1000).toFixed(4)}`)
+  list.push(`file '${frames[frames.length - 1].file}'`)
+  const txt = path.join(path.dirname(frames[0].file), 'list.txt')
+  fs.writeFileSync(txt, list.join('\n'))
+  const out = path.join(dir, 'run.mp4')
+  // the takes the game played (voice/manifest.json names their files), each at its moment
+  let man = {}
+  try { man = JSON.parse(fs.readFileSync(path.join(ROOT, 'voice', 'manifest.json'), 'utf8')).takes || {} } catch (e) {}
+  const takes = voices.map(([wall, t]) => ({ at: Math.max(0, wall - frames[0].wall), file: man[t] && path.join(ROOT, 'voice', 'takes', man[t]) })).filter((v) => v.file && fs.existsSync(v.file))
+  const args = ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', txt]
+  for (const v of takes) args.push('-i', v.file)
+  args.push('-vf', 'fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2')
+  if (takes.length) {
+    const f = takes.map((v, i) => `[${i + 1}:a]adelay=${Math.round(v.at)}:all=1[a${i}]`).join(';') + ';' + takes.map((_, i) => `[a${i}]`).join('') + `amix=inputs=${takes.length}:normalize=0,apad[a]`
+    args.push('-filter_complex', f, '-map', '0:v', '-map', '[a]', '-c:a', 'aac', '-b:a', '160k', '-shortest')
+  }
+  args.push('-c:v', 'libx264', '-crf', '22', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out)
+  const r = spawnSync('ffmpeg', args, { encoding: 'utf8' })
+  fs.rmSync(path.dirname(frames[0].file), { recursive: true, force: true })
+  if (r.status !== 0) throw new Error((r.stderr || 'ffmpeg failed').slice(-300))
+  return 'run.mp4'
+}
+
 // ------------------------------------------------------------------ CLI
 const { argv, flag, has } = options()
+// --film: a video of each run (run.mp4 beside its shots)
+const film = has('film')
 // --quality low|high: the WebGPU client's quality setting (the page's ?quality=)
 const quality = flag('quality', process.env.HW_QUALITY || '')
 // --uncapped: let the browser draw as fast as it can, to measure what a frame costs
