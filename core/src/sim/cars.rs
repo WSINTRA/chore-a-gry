@@ -1514,23 +1514,13 @@ impl Sim {
                     }
                 }
                 let (mx, mz) = ((ca.x + cb.x) * 0.5, (ca.z + cb.z) * 0.5);
-                let (bang_a, bang_b) = ((ca.banger, ca.id), (cb.banger, cb.id));
                 if imp > 4.0 {
                     let dmg = (imp - 4.0) * 1.3;
                     // ramming favours the player a little so chases last
                     let (fa, fb) = (if pa { 0.6 } else { 1.0 }, if pb { 0.6 } else { 1.0 });
                     // the wreck is his (and its bounty: `explode_car`) when he drove into it, not
                     // when it drove into him (a police car ramming him, a roadblock)
-                    // (a banger by the end it was hit on: `banger_end`, itself for any other)
-                    let (ea, eb) = (banger_end(bang_a.0, s), banger_end(bang_b.0, t));
-                    self.hurt_car(a, dmg * wa * 2.0 * fa * ea, pb && b_in >= a_in);
-                    self.hurt_car(b, dmg * (1.0 - wa) * 2.0 * fb * eb, pa && a_in >= b_in);
-                    // (a banger's knocks are told: whoever runs the derby keeps its dents)
-                    for (bang, end, by) in [(bang_a, s, bang_b.1), (bang_b, t, bang_a.1)] {
-                        if bang.0 {
-                            self.tell(Event::Banged { id: bang.1, by, end: end as i8, hard: imp });
-                        }
-                    }
+                    self.knock_both([(a, s, dmg * wa * 2.0 * fa, pb && b_in >= a_in), (b, t, dmg * (1.0 - wa) * 2.0 * fb, pa && a_in >= b_in)], imp);
                     self.fx.push(Fx::Spark { p: v3(mx, ground_y(mx, mz) + 0.8, mz) });
                     if pa || pb {
                         self.fx.push(Fx::Sound { name: "crash", vol: (imp / 22.0).min(1.0) });
@@ -1544,6 +1534,24 @@ impl Sim {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /// Two vehicles knocked into each other this hard (m/s into each other), each on an end of it
+    /// (`collide_cars`'s `s` and `t`: 1 its nose, 0 its middle, -1 its tail), hurt by what the
+    /// knock does to any car (and whether that is his doing: `hurt_car`) times what it does on
+    /// that end to a banger (`banger_end`); a banger's knock is told (`Event::Banged`: whoever
+    /// runs the derby keeps its dents).
+    fn knock_both(&mut self, hit: [(usize, f32, f32, bool); 2], imp: f32) {
+        let bang = hit.map(|(i, ..)| self.cars[i].banger);
+        for ((i, end, dmg, his), b) in hit.into_iter().zip(bang) {
+            self.hurt_car(i, dmg * banger_end(b, end), his);
+        }
+        let ids = hit.map(|(i, ..)| self.cars[i].id);
+        for (k, ((_, end, ..), b)) in hit.into_iter().zip(bang).enumerate() {
+            if b {
+                self.tell(Event::Banged { id: ids[k], by: ids[1 - k], end: end as i8, hard: imp });
             }
         }
     }
