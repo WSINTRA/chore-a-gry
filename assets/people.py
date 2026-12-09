@@ -1628,10 +1628,14 @@ def gi(H, B, col, belt, heavy, sleeve_z=0.95, tape=None, lw=1.1):
     ], **cloth)
     B.neck()
     B.pelvis(paint("seat", col, **cloth))
-    # the bare chest in the V (the skin carries on under the jacket only as far as it shows)
-    B.under(H.skin, z0=0.96, keep=lambda a, z: z > 0.98 and abs(wrap(a)) < 0.75, off=0.0)
-    B.garment("gi", jacket, 0.80, off=0.020 if heavy else 0.014, a0=v, flare=0.016, hang=0.86,
+    # the bare chest in the V, and the body all round under the jacket (looked into past the
+    # collar or up under the hem, there is somebody in it)
+    B.under(H.skin, z0=0.96, off=0.0)
+    off = 0.020 if heavy else 0.014
+    B.garment("gi", jacket, 0.80, off=off, a0=v, flare=0.016, hang=0.86,
               wr=lambda a, z: (0.006 if heavy else 0.004) * math.sin(z * 38 + 2.2 * math.sin(a * 3)) * bump(z, 1.12, 0.12) + 0.008 * bump(z, 0.86, 0.06))
+    # the floor of the gap round the neck, behind the V
+    B.neck_fill(jacket, 1.458, off, yoke=0.03, gap=0.42)
     # the belt, twice round over the jacket, and its knot and two ends in front
     bm = paint("belt", belt, [zband(0.958, 0.962, mulc(belt, 0.6), a=0.6, soft=0.3), zband(0.985, 0.989, mulc(belt, 0.6), a=0.6, soft=0.3)],
                stripes=[dict(axis="z", period=0.006, duty=0.4, col=mulc(belt, 0.7), a=0.35)], weave=0.4, period=0.004, wear=0.3 if not heavy else 0.12, rough=0.8)

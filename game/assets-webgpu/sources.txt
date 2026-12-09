@@ -259,12 +259,12 @@ ktx2/person_armed_n.astc.ktx2 game/assets-webgpu/person_armed_n.png=27ab8b30cd4c
 ktx2/person_armed_n.bc.ktx2 game/assets-webgpu/person_armed_n.png=27ab8b30cd4c6b43
 ktx2/person_armed_r.astc.ktx2 game/assets-webgpu/person_armed_r.png=1b85395a5d9131d7 game/assets-webgpu/person_armed_n.png=27ab8b30cd4c6b43
 ktx2/person_armed_r.bc.ktx2 game/assets-webgpu/person_armed_r.png=1b85395a5d9131d7 game/assets-webgpu/person_armed_n.png=27ab8b30cd4c6b43
-ktx2/person_ben.astc.ktx2 game/assets/person_ben.png=f294e6c37195317f
-ktx2/person_ben.bc.ktx2 game/assets/person_ben.png=f294e6c37195317f
-ktx2/person_ben_n.astc.ktx2 game/assets-webgpu/person_ben_n.png=ad165521a1d82013
-ktx2/person_ben_n.bc.ktx2 game/assets-webgpu/person_ben_n.png=ad165521a1d82013
-ktx2/person_ben_r.astc.ktx2 game/assets-webgpu/person_ben_r.png=102aab13b9c4f667 game/assets-webgpu/person_ben_n.png=ad165521a1d82013
-ktx2/person_ben_r.bc.ktx2 game/assets-webgpu/person_ben_r.png=102aab13b9c4f667 game/assets-webgpu/person_ben_n.png=ad165521a1d82013
+ktx2/person_ben.astc.ktx2 game/assets/person_ben.png=ae4e718f22d2a06c
+ktx2/person_ben.bc.ktx2 game/assets/person_ben.png=ae4e718f22d2a06c
+ktx2/person_ben_n.astc.ktx2 game/assets-webgpu/person_ben_n.png=cc193a5e42a22cd8
+ktx2/person_ben_n.bc.ktx2 game/assets-webgpu/person_ben_n.png=cc193a5e42a22cd8
+ktx2/person_ben_r.astc.ktx2 game/assets-webgpu/person_ben_r.png=fffee93422b4c74a game/assets-webgpu/person_ben_n.png=cc193a5e42a22cd8
+ktx2/person_ben_r.bc.ktx2 game/assets-webgpu/person_ben_r.png=fffee93422b4c74a game/assets-webgpu/person_ben_n.png=cc193a5e42a22cd8
 ktx2/person_bobby_hivis.astc.ktx2 game/assets/person_bobby_hivis.png=d1d4ffc2706f8e03
 ktx2/person_bobby_hivis.bc.ktx2 game/assets/person_bobby_hivis.png=d1d4ffc2706f8e03
 ktx2/person_bobby_hivis_n.astc.ktx2 game/assets-webgpu/person_bobby_hivis_n.png=f92b6079da73a24b
@@ -445,12 +445,12 @@ ktx2/person_trackie_n.astc.ktx2 game/assets-webgpu/person_trackie_n.png=10e97b35
 ktx2/person_trackie_n.bc.ktx2 game/assets-webgpu/person_trackie_n.png=10e97b356ebf964a
 ktx2/person_trackie_r.astc.ktx2 game/assets-webgpu/person_trackie_r.png=5083de9edc7b9599 game/assets-webgpu/person_trackie_n.png=10e97b356ebf964a
 ktx2/person_trackie_r.bc.ktx2 game/assets-webgpu/person_trackie_r.png=5083de9edc7b9599 game/assets-webgpu/person_trackie_n.png=10e97b356ebf964a
-ktx2/person_whyyou.astc.ktx2 game/assets/person_whyyou.png=1097e1dd3170b60a
-ktx2/person_whyyou.bc.ktx2 game/assets/person_whyyou.png=1097e1dd3170b60a
-ktx2/person_whyyou_n.astc.ktx2 game/assets-webgpu/person_whyyou_n.png=05fd2954540ab1f3
-ktx2/person_whyyou_n.bc.ktx2 game/assets-webgpu/person_whyyou_n.png=05fd2954540ab1f3
-ktx2/person_whyyou_r.astc.ktx2 game/assets-webgpu/person_whyyou_r.png=5d396837372c9bf0 game/assets-webgpu/person_whyyou_n.png=05fd2954540ab1f3
-ktx2/person_whyyou_r.bc.ktx2 game/assets-webgpu/person_whyyou_r.png=5d396837372c9bf0 game/assets-webgpu/person_whyyou_n.png=05fd2954540ab1f3
+ktx2/person_whyyou.astc.ktx2 game/assets/person_whyyou.png=4b4580ee8d163cbe
+ktx2/person_whyyou.bc.ktx2 game/assets/person_whyyou.png=4b4580ee8d163cbe
+ktx2/person_whyyou_n.astc.ktx2 game/assets-webgpu/person_whyyou_n.png=72b1c14004623cd5
+ktx2/person_whyyou_n.bc.ktx2 game/assets-webgpu/person_whyyou_n.png=72b1c14004623cd5
+ktx2/person_whyyou_r.astc.ktx2 game/assets-webgpu/person_whyyou_r.png=e27080cb63ab6a6c game/assets-webgpu/person_whyyou_n.png=72b1c14004623cd5
+ktx2/person_whyyou_r.bc.ktx2 game/assets-webgpu/person_whyyou_r.png=e27080cb63ab6a6c game/assets-webgpu/person_whyyou_n.png=72b1c14004623cd5
 ktx2/person_workman.astc.ktx2 game/assets/person_workman.png=c1d9d9089557e788
 ktx2/person_workman.bc.ktx2 game/assets/person_workman.png=c1d9d9089557e788
 ktx2/person_workman_n.astc.ktx2 game/assets-webgpu/person_workman_n.png=a326fd724f99cf54
@@ -731,9 +731,9 @@ person_abraham_r.png game/assets/person_abraham_r.png=cc4564e47e432275
 person_armed.hwm.z game/assets/person_armed.hwm=26a050bf84363f57
 person_armed_n.png game/assets/person_armed_n.png=214aa2dd67a366a4
 person_armed_r.png game/assets/person_armed_r.png=609c17da65f73097
-person_ben.hwm.z game/assets/person_ben.hwm=8dcbe99f970b3e0e
-person_ben_n.png game/assets/person_ben_n.png=3b43c3b9baa0a9b1
-person_ben_r.png game/assets/person_ben_r.png=b67fbd5104796c5b
+person_ben.hwm.z game/assets/person_ben.hwm=e5dbd37ffba3c690
+person_ben_n.png game/assets/person_ben_n.png=d5565b0a5f195220
+person_ben_r.png game/assets/person_ben_r.png=0e3d4206b10c9632
 person_bobby_hivis.hwm.z game/assets/person_bobby_hivis.hwm=16c2f10c44692f05
 person_bobby_hivis_n.png game/assets/person_bobby_hivis_n.png=0e428c4a88933cff
 person_bobby_hivis_r.png game/assets/person_bobby_hivis_r.png=09a6c3a7dc71042f
@@ -824,9 +824,9 @@ person_stripes_r.png game/assets/person_stripes_r.png=8eaac864ce10faa4
 person_trackie.hwm.z game/assets/person_trackie.hwm=d4d7e3b1a5ce67d2
 person_trackie_n.png game/assets/person_trackie_n.png=0e354babc1f6d343
 person_trackie_r.png game/assets/person_trackie_r.png=f89321a20d3492c5
-person_whyyou.hwm.z game/assets/person_whyyou.hwm=b2a17dd58e9f3dad
-person_whyyou_n.png game/assets/person_whyyou_n.png=9ac8ac3171eff56d
-person_whyyou_r.png game/assets/person_whyyou_r.png=e5c46772e153b9a1
+person_whyyou.hwm.z game/assets/person_whyyou.hwm=afda2aa037028e69
+person_whyyou_n.png game/assets/person_whyyou_n.png=c1601fa0bf49c978
+person_whyyou_r.png game/assets/person_whyyou_r.png=a16e323fdfdba9cf
 person_workman.hwm.z game/assets/person_workman.hwm=41c67154a3d90ace
 person_workman_n.png game/assets/person_workman_n.png=69f7f2fd0597a1ce
 person_workman_r.png game/assets/person_workman_r.png=2de0c4114855ec90
