@@ -32,6 +32,8 @@ use cars::*;
 pub(crate) use cars::{car_frame, model_set};
 /// The soft clocks' hands and ants (`clocks.rs`).
 mod clocks;
+/// The derby's arena, and its bangers' numbers and dents (`derby.rs`).
+mod derby;
 /// The automatic sliding doors (the supermarkets'), opened as people come up to them.
 mod doors;
 /// A trap's driver by his pace and effort (the rule `drive`).
@@ -234,6 +236,8 @@ const POSING: &[(&str, &[(Pass, Pose)])] = &[
     ("sitegfx", sitegfx::POSES),
     // Player: after the player's, in whose hands it goes
     ("tack", tack::POSES),
+    // Street: after the cars, whose figures it marks and bends
+    ("derby", derby::POSES),
 ];
 
 /// The renderer's own posing.
@@ -347,6 +351,10 @@ pub struct Render {
     /// is this frame (set by the app before `sync`, `Feature::pose`).
     site: sitegfx::SiteGfx,
     pub(crate) site_dog: Option<crate::site::DogView>,
+    /// The derby's arena and its bangers' numbers and dents (`render/derby.rs`), and what the
+    /// feature says of them this frame (set by the app before `sync`, `Feature::pose`).
+    derby: derby::DerbyGfx,
+    pub(crate) derby_show: crate::derby::Show,
     /// The bucket, brush, hoof pick, mallet and pin he keeps his cob with (`render/tack.rs`).
     tack: tack::Tack,
     humans: HashMap<u32, HumanGfx>,
@@ -630,6 +638,8 @@ impl Render {
             eggs_show: Default::default(),
             site: Default::default(),
             site_dog: None,
+            derby: Default::default(),
+            derby_show: Default::default(),
             tack: Default::default(),
             humans: HashMap::new(),
             cam: V3::zeros(),
@@ -1029,7 +1039,7 @@ mod tests {
     #[test]
     fn posing_runs_in_the_order_registered() {
         let names: Vec<&str> = POSING.iter().map(|p| p.0).collect();
-        assert_eq!(names, ["render", "doors", "stealthgfx", "strays", "far", "fightgfx", "telly", "clocks", "signals", "motos", "vardergfx", "eggs", "sitegfx", "tack"]);
+        assert_eq!(names, ["render", "doors", "stealthgfx", "strays", "far", "fightgfx", "telly", "clocks", "signals", "motos", "vardergfx", "eggs", "sitegfx", "tack", "derby"]);
         // and each pass a list poses in is one `sync` runs
         assert!(POSING.iter().flat_map(|p| p.1).all(|(pass, _)| Pass::ALL.contains(pass)));
     }

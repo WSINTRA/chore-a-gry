@@ -1,0 +1,95 @@
+VOICE SCRIPT: derby "Seven vans on The Green" (act 1, beat 3)  [DRAFT: lines not final]
+Made by the story pipeline from story/scenes/derby.txt. Do not edit: edit the scene and run the pipeline.
+Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
+15 takes, 0 recorded.
+
+take     derby.welcome
+speaker  The PA (announcer)
+line     Ladies and gentlemen, boys and girls! Seven vans on The Green! Nobody's asked the council!
+note     a PA man's big welcome, delighted, a bit of feedback in it; long vowels
+file     voice/takes/derby.welcome.wav  (not recorded yet)
+
+take     derby.rules
+speaker  The PA (announcer)
+line     Last van moving wins. Sit still for eight seconds and you're out. Mind the tyres, they're borrowed.
+note     rattled off, he has said it a thousand times
+file     voice/takes/derby.rules.wav  (not recorded yet)
+
+take     derby.wrong-way
+speaker  The PA (announcer)
+line     Number seven's facing the wrong way. Bless him.
+note     fond, not mocking; a first-timer
+file     voice/takes/derby.wrong-way.wav  (not recorded yet)
+
+take     derby.go
+speaker  The PA (announcer)
+line     Flag's down! Gan on!
+note     shouted, over the air horn
+file     voice/takes/derby.go.wav  (not recorded yet)
+
+take     derby.big-1
+speaker  The PA (announcer)
+line     Ohhh! That'll buff out.
+note     a wince he enjoys
+file     voice/takes/derby.big-1.wav  (not recorded yet)
+
+take     derby.big-2
+speaker  The PA (announcer)
+line     Somebody's mam's going to want to know where that went!
+note     laughing
+file     voice/takes/derby.big-2.wav  (not recorded yet)
+
+take     derby.big-3
+speaker  The PA (announcer)
+line     Bits everywhere! Lovely stuff!
+note     pure joy
+file     voice/takes/derby.big-3.wav  (not recorded yet)
+
+take     derby.back-in
+speaker  The PA (announcer)
+line     That's it, back it in! Save your radiator!
+note     approving, an old hand's advice
+file     voice/takes/derby.back-in.wav  (not recorded yet)
+
+take     derby.first-out
+speaker  The PA (announcer)
+line     That's one done. Steam everywhere.
+note     matter of fact
+file     voice/takes/derby.first-out.wav  (not recorded yet)
+
+take     derby.move-it
+speaker  The PA (announcer)
+line     Number seven, you've stopped! Get moving, son!
+note     urgent, helpful
+file     voice/takes/derby.move-it.wav  (not recorded yet)
+
+take     derby.him-out
+speaker  The PA (announcer)
+line     And number seven's out! Unlucky. Give him a clap.
+note     kind; leading the crowd
+file     voice/takes/derby.him-out.wav  (not recorded yet)
+
+take     derby.him-wins
+speaker  The PA (announcer)
+line     Number seven! Never seen him before in me life! What a drive!
+note     over the moon, a bit hoarse by now
+file     voice/takes/derby.him-wins.wav  (not recorded yet)
+
+take     derby.they-win
+speaker  The PA (announcer)
+line     And that's your winner! Give them a big hand!
+note     the end of a long day
+file     voice/takes/derby.they-win.wav  (not recorded yet)
+
+take     derby.council
+speaker  The PA (announcer)
+line     Wrecks stay where they are. The council can have them.
+note     signing off, the PA clicks off after
+file     voice/takes/derby.council.wav  (not recorded yet)
+
+take     derby.time
+speaker  The PA (announcer)
+line     That's time! Nobody's stopping, so the judges'll have it on what's left of them.
+note     a bit put out; he likes a proper finish
+file     voice/takes/derby.time.wav  (not recorded yet)
+

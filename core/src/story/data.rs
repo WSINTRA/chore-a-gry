@@ -1354,6 +1354,8 @@ pub mod embedded {
         ("story/scenes/eggs.txt", include_str!("../../../story/scenes/eggs.txt")),
         // the pair behind the pub (eggs/arcade.rs): their lines said in passing
         ("story/scenes/arcade.txt", include_str!("../../../story/scenes/arcade.txt")),
+        // the PA at the derby on The Green (derby.rs): its lines said in passing
+        ("story/scenes/derby.txt", include_str!("../../../story/scenes/derby.txt")),
     ];
 }
 

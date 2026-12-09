@@ -191,6 +191,8 @@ pub(super) struct CarGfx {
     /// an NPC at the wheel, drawn only when the car is near the camera
     pub(super) driver: Option<HumanGfx>,
     pub(super) wreck: bool,
+    /// built as a banger (`Car::banger`: its glass out, in its derby paint)
+    pub(super) banger: bool,
     /// built as it was left at the kerb (`Car::rest`): a wreck sits differently once moved
     pub(super) rested: bool,
     /// built in full, with wheels and doors that move; a car a long way off is three meshes
@@ -308,7 +310,8 @@ impl Render {
             if let Some(p) = paint_mesh {
                 surfs.push((p.clone(), paint));
             }
-            if let (Some(g), false) = (glass, c.wreck) {
+            // (a banger, `Car::banger`, has had its glass taken out as a wreck's is gone)
+            if let (Some(g), false) = (glass, c.wreck || c.banger) {
                 surfs.push((g.clone(), Mat::Glass(t)));
             }
             surfs
@@ -375,13 +378,13 @@ impl Render {
             scene.node(h).set_visibility(c.id % 3 == 0);
             h
         });
-        let lamps = s.lamps.as_ref().filter(|_| !c.wreck).map(|m| {
+        let lamps = s.lamps.as_ref().filter(|_| !c.wreck && !c.banger).map(|m| {
             let h = mesh_node(scene, vec![(m.clone(), Mat::CarLamp)], false);
             scene.node(h).set_visibility(false);
             scene.link(h, root);
             h
         });
-        CarGfx { root, frame, wheels, doors, leaf, lights, lamps, rack, extras, radii, load: vec![], driver: None, wreck: c.wreck, rested: c.rest.is_some(), detail, wheel_r: s.wheel_r, door_open: s.door_open, roof: s.roof, steer: 0.0, posed: (f32::MAX, 0.0), door: [0.0; 2], placed: false }
+        CarGfx { root, frame, wheels, doors, leaf, lights, lamps, rack, extras, radii, load: vec![], driver: None, wreck: c.wreck, banger: c.banger, rested: c.rest.is_some(), detail, wheel_r: s.wheel_r, door_open: s.door_open, roof: s.roof, steer: 0.0, posed: (f32::MAX, 0.0), door: [0.0; 2], placed: false }
     }
 
     /// What a job has put on a vehicle: lots of scrap roped on the roof (the van's rack comes out
@@ -663,10 +666,11 @@ impl Render {
     }
 
     /// Builds the car's figure again when it is not the one the car needs now: wrecked, come
-    /// near or gone far (`detail`), a wreck moved from where it was left; or builds its first.
+    /// near or gone far (`detail`), a wreck moved from where it was left, made a banger; or builds
+    /// its first.
     fn rebuild_car(&mut self, scene: &mut Scene, c: &Car, detail: bool) {
         let rebuild = match self.cars.get(&c.id) {
-            Some(g) => g.wreck != c.wreck || g.detail != detail || (c.wreck && g.rested != c.rest.is_some()),
+            Some(g) => g.wreck != c.wreck || g.detail != detail || (c.wreck && g.rested != c.rest.is_some()) || g.banger != c.banger,
             None => true,
         };
         if rebuild {

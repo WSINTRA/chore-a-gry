@@ -93,6 +93,8 @@ const HEARS: &[Hear] = &[
     crate::animals::hear,
     // the run of pub fights won (the arcade egg)
     crate::eggs::arcade::hear,
+    // the bangers' knocks (the derby on The Green)
+    crate::derby::hear,
 ];
 
 /// Who has a say in his keys before he is stepped (`sim::Keys`): each, in this order, is

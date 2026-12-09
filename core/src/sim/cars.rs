@@ -405,6 +405,33 @@ pub struct Car {
     // --- the site's dumper only (`sim/dumper.rs`) ---
     /// How far over its skip is: 0 down, 1 tipped right over.
     pub(crate) tip: f32,
+    // --- a banger (`derby.rs`), set by whoever owns it (`sim::Mine`) ---
+    /// Stripped for a demolition derby: its tank drained to a splash and its glass out. Knocks
+    /// take its health down to nothing and no further (it never catches fire, and nobody bails
+    /// out of it), a knock on its tail hurts it less than one on its nose (`BANGER_ENDS`), a
+    /// knocked-out one's engine will not pull, and each knock it takes is told
+    /// (`Event::Banged`). Nothing else is any different. Never set on anything else.
+    pub(crate) banger: bool,
+}
+
+/// What a knock on a banger (`Car::banger`) does to it by where it lands, of what it would do to
+/// any car: on its nose (the radiator and the engine), on its side, on its tail (the boot, which
+/// is why the drivers reverse into each other). A derby is short: a banger is knocked out by a
+/// couple of dozen good knocks, where a van in the street takes several times as many.
+pub(crate) const BANGER_ENDS: [f32; 3] = [3.2, 2.2, 1.0];
+
+/// What a knock at this end of a car (`collide_cars`'s `s`: 1 its nose, 0 its middle, -1 its tail)
+/// does to it, of what it would do: itself for anything but a banger.
+fn banger_end(banger: bool, end: f32) -> f32 {
+    if !banger {
+        1.0
+    } else if end > 0.5 {
+        BANGER_ENDS[0]
+    } else if end < -0.5 {
+        BANGER_ENDS[2]
+    } else {
+        BANGER_ENDS[1]
+    }
 }
 
 impl Car {
@@ -739,6 +766,15 @@ impl Sim {
             // (a trailer has nothing in it to burn: knocked about, never set alight)
             if c.kind == CarKind::Trailer {
                 c.pristine = false;
+                return;
+            }
+            // (a banger has next to nothing in its tank: knocked out, never set alight)
+            if c.banger {
+                c.pristine = false;
+                c.hp = (c.hp - dmg).max(0.0);
+                if by_player {
+                    c.p_hit = true;
+                }
                 return;
             }
             c.hp -= dmg;
@@ -1283,7 +1319,7 @@ impl Sim {
             let mut vl = -c.vx * ch + c.vz * sh;
             let on_sand = c.x > BEACH0 && footing::at(c.x, c.z, Asker::Walker, Hint::NONE).kind != footing::Kind::Pier;
             let max = sp.max * (1.0 + c.boost) * if c.hp < 35.0 { 0.6 } else { 1.0 } * if on_sand { 0.75 } else { 1.0 };
-            let th = if c.burn >= 0.0 { 0.0 } else { c.throttle };
+            let th = if c.burn >= 0.0 || (c.banger && c.hp <= 0.0) { 0.0 } else { c.throttle };
             let trap = c.kind == CarKind::Trap;
             let moto = c.kind == CarKind::Moto;
             // (grass, fields and the moor: a bike barely notices, a car bogs down; only what can
@@ -1478,14 +1514,23 @@ impl Sim {
                     }
                 }
                 let (mx, mz) = ((ca.x + cb.x) * 0.5, (ca.z + cb.z) * 0.5);
+                let (bang_a, bang_b) = ((ca.banger, ca.id), (cb.banger, cb.id));
                 if imp > 4.0 {
                     let dmg = (imp - 4.0) * 1.3;
                     // ramming favours the player a little so chases last
                     let (fa, fb) = (if pa { 0.6 } else { 1.0 }, if pb { 0.6 } else { 1.0 });
                     // the wreck is his (and its bounty: `explode_car`) when he drove into it, not
                     // when it drove into him (a police car ramming him, a roadblock)
-                    self.hurt_car(a, dmg * wa * 2.0 * fa, pb && b_in >= a_in);
-                    self.hurt_car(b, dmg * (1.0 - wa) * 2.0 * fb, pa && a_in >= b_in);
+                    // (a banger by the end it was hit on: `banger_end`, itself for any other)
+                    let (ea, eb) = (banger_end(bang_a.0, s), banger_end(bang_b.0, t));
+                    self.hurt_car(a, dmg * wa * 2.0 * fa * ea, pb && b_in >= a_in);
+                    self.hurt_car(b, dmg * (1.0 - wa) * 2.0 * fb * eb, pa && a_in >= b_in);
+                    // (a banger's knocks are told: whoever runs the derby keeps its dents)
+                    for (bang, end, by) in [(bang_a, s, bang_b.1), (bang_b, t, bang_a.1)] {
+                        if bang.0 {
+                            self.tell(Event::Banged { id: bang.1, by, end: end as i8, hard: imp });
+                        }
+                    }
                     self.fx.push(Fx::Spark { p: v3(mx, ground_y(mx, mz) + 0.8, mz) });
                     if pa || pb {
                         self.fx.push(Fx::Sound { name: "crash", vol: (imp / 22.0).min(1.0) });

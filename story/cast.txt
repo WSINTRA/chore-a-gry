@@ -66,6 +66,10 @@ shaun         "Shaun"                  person:shaun      shaun       #ff9fce
 # (story/scenes/ride-along.txt).
 trapman       "The man on the trap"    ped:4    trapman     #d8c39a
 trapwoman     "The woman on the trap"  ped:6    trapwoman   #e6c1a8
+# The man on the PA at the derby on The Green (core/src/derby.rs; the `barks` scene `derby`): the
+# stock-car oval's announcer for twenty years, a local man, warm and daft and on everybody's side.
+# Heard over a crackly PA, not seen.
+announcer     "The PA"                 none     announcer   #ffd27a
 # The man who stands by Hartwell's Yard (core/src/eggs/yardman.rs; the `barks` scene `eggs`): one
 # line, the author's, said in passing. The display name is a placeholder for the author to choose.
 yardman       "The man by the yard"    person:yardman    yardman     #b9c9a4

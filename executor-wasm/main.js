@@ -363,6 +363,13 @@ class Sfx {
       case 'arcadehit': this.burst(0.05, 4200, 0.6 * v, 'bandpass', 0.9); this.tone(180, 60, 0.14, 0.45 * v, 'square'); this.burst(0.12, 900, 0.3 * v, 'lowpass', 1.2, 0.01); break
       case 'ko': this.tone(660, 330, 0.18, 0.3 * v, 'square'); this.tone(440, 220, 0.3, 0.3 * v, 'square', 0.2); this.tone(220, 55, 0.7, 0.35 * v, 'square', 0.45); break
       case 'coin': this.tone(988, 988, 0.08, 0.18 * v, 'square'); this.tone(1319, 1319, 0.16, 0.16 * v, 'square', 0.08); break
+      // the derby on The Green (core/src/derby.rs): the PA's crackle and hum under a line (a click,
+      // a hiss through a tinny horn, the mains hum); the count's pips; the start's air horn; the
+      // crowd behind the rope going up
+      case 'pa': this.burst(0.03, 3000, 0.5 * v, 'highpass'); this.burst(1.6, 2400, 0.09 * v, 'bandpass', 3); this.tone(100, 100, 1.4, 0.05 * v, 'square'); for (let k = 0; k < 6; k++) this.burst(0.02, 5000, (0.12 + Math.random() * 0.1) * v, 'highpass', 1, Math.random() * 1.6); break
+      case 'beep': this.tone(880, 880, 0.2, 0.22 * v, 'square'); break
+      case 'airhorn': this.tone(392, 380, 1.1, 0.2 * v, 'sawtooth'); this.tone(494, 480, 1.1, 0.16 * v, 'sawtooth'); this.burst(1.1, 1200, 0.08 * v, 'bandpass', 2); break
+      case 'cheer': for (let k = 0; k < 7; k++) this.burst(1.2 + Math.random() * 0.8, 700 + Math.random() * 1100, (0.06 + Math.random() * 0.05) * v, 'bandpass', 1.6, Math.random() * 0.35); this.burst(1.8, 400, 0.08 * v, 'lowpass', 0.8, 0.1); break
       // a pair of wheels over a cattle grid's bars (core/src/cattle_grid.rs): `grid<n>`, n the
       // wheels' speed in m/s; fourteen bars 0.19 m apart, each a short steel knock over a low
       // thrum, closer together and harder the faster it goes
@@ -956,6 +963,46 @@ const PANELS = {
   dev: (j) => dev.panel(j),
   // the arcade egg: the bars, the cards, the count, the flash (core/src/eggs/arcade.rs)
   arcade: (j) => drawArcade(j),
+  // the derby on The Green: the count, the cards, the board (core/src/derby.rs)
+  derby: (j) => drawDerby(j),
+}
+
+// The derby on The Green (core/src/derby/round.rs): a hand-painted board in the corner while a
+// round is on (his number on a white roundel, a bar for what is left of his van, the vans left
+// and the marshal's flag), the count of three and GO! chalked big in the middle, and the card at
+// the end (WINNER!, KNOCKED OUT, who won). Nothing of it before the round: the count of vans he
+// has brought is never shown. The rest of the HUD stays as it is.
+const dby = { el: null, card: '', count: -2 }
+function drawDerby(j) {
+  if (!dby.el) {
+    if (!j.on) return
+    const el = document.createElement('div')
+    el.id = 'derby'
+    el.innerHTML = '<div class="board"><div class="num"></div><div class="rows"><div class="row"><b>VAN</b><div class="bar"><i></i></div></div>' +
+      '<div class="row"><b>LEFT</b><span class="left"></span><span class="flag"></span></div></div></div>' +
+      '<div class="count"></div><div class="card"><b></b><span></span></div>'
+    document.body.appendChild(el)
+    dby.el = el
+  }
+  const el = dby.el, q = (s) => el.querySelector(s)
+  el.style.display = j.on ? 'block' : 'none'
+  if (!j.on) { dby.card = ''; dby.count = -2; return }
+  q('.num').textContent = j.num
+  const hp = Math.max(0, Math.min(1, j.hp))
+  const bar = q('.bar i'); bar.style.width = `${Math.round(hp * 100)}%`; bar.className = hp < 0.25 ? 'low' : hp < 0.5 ? 'mid' : ''
+  q('.board').classList.toggle('out', !j.in)
+  q('.left').textContent = `${j.left} / ${j.field}`
+  q('.flag').className = `flag ${j.flag}`
+  if (j.count !== dby.count) {
+    dby.count = j.count
+    const c = q('.count'); c.textContent = j.count > 0 ? j.count : ''; c.classList.remove('go'); void c.offsetWidth; if (j.count > 0) c.classList.add('go')
+  }
+  if (j.card !== dby.card) {
+    dby.card = j.card
+    const c = q('.card'); c.querySelector('b').textContent = j.card; c.querySelector('span').textContent = j.sub
+    c.classList.remove('go'); void c.offsetWidth; if (j.card) c.classList.add('go')
+    c.classList.toggle('win', j.card === 'WINNER!')
+  }
 }
 
 // The arcade egg (core/src/eggs/arcade.rs): a fighting game of the arcades over the picture while
