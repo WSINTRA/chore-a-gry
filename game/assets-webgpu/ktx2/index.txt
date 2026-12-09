@@ -40,6 +40,7 @@ hound_collie
 hound_grey
 person_abraham
 person_armed
+person_ben
 person_bobby_hivis
 person_bobby_jumper
 person_brenda
@@ -70,6 +71,7 @@ person_shell
 person_sophi
 person_stripes
 person_trackie
+person_whyyou
 person_workman
 person_yardman
 player
@@ -171,6 +173,8 @@ person_abraham_n
 person_abraham_r
 person_armed_n
 person_armed_r
+person_ben_n
+person_ben_r
 person_bobby_hivis_n
 person_bobby_hivis_r
 person_bobby_jumper_n
@@ -231,6 +235,8 @@ person_stripes_n
 person_stripes_r
 person_trackie_n
 person_trackie_r
+person_whyyou_n
+person_whyyou_r
 person_workman_n
 person_workman_r
 person_yardman_n

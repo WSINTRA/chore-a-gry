@@ -169,10 +169,13 @@ pub enum CastId {
     Genie,
     // the man by Hartwell's Yard (`core/src/eggs/yardman.rs`)
     Yardman,
+    // the pair behind the pub (`core/src/eggs/arcade.rs`)
+    Ben,
+    WhyYou,
 }
 
 impl CastId {
-    pub const ALL: [CastId; 15] = [
+    pub const ALL: [CastId; 17] = [
         CastId::Abraham,
         CastId::Sophi,
         CastId::Maureen,
@@ -188,9 +191,11 @@ impl CastId {
         CastId::Shaun,
         CastId::Genie,
         CastId::Yardman,
+        CastId::Ben,
+        CastId::WhyYou,
     ];
     /// Their models' files, in the order of `ALL` (`person_<name>`).
-    const FILES: [&'static str; 15] = [
+    const FILES: [&'static str; 17] = [
         "person_abraham",
         "person_sophi",
         "person_maureen",
@@ -206,8 +211,10 @@ impl CastId {
         "person_shaun",
         "person_genie",
         "person_yardman",
+        "person_ben",
+        "person_whyyou",
     ];
-    const PERSON: [usize; 15] = by_files(Self::FILES);
+    const PERSON: [usize; 17] = by_files(Self::FILES);
 
     /// Their name in `story/cast.txt` (`person:<name>`) and in the harness (`ped cast <name>`).
     pub fn name(self) -> &'static str {
@@ -285,7 +292,7 @@ const fn woman(file: &'static str) -> Person {
 /// Every person model, one row each. The order is the one they have always been loaded in; a
 /// look finds its row by file (`TOWN`, `BOBBIES`, `ARMED`, `CastId`, `FolkId`), so a new model
 /// is a new row and the look that wears it.
-pub const PEOPLE: [Person; 34] = [
+pub const PEOPLE: [Person; 36] = [
     man("person_trackie"),
     man("person_shell"),
     man("person_stripes"),
@@ -327,6 +334,10 @@ pub const PEOPLE: [Person; 34] = [
     Person { size: 1.06, hunch: Some(0.1), ..man("person_genie") },
     // the man by Hartwell's Yard: an old man
     Person { pace: 0.8, ..man("person_yardman") },
+    // the pair behind the pub (`CastId::Ben`, `WhyYou`): Ben a big man, drawn a little over
+    // life size; Why You? stands up straight
+    Person { size: 1.05, ..man("person_ben") },
+    Person { hunch: Some(0.0), ..man("person_whyyou") },
 ];
 
 /// The person models' files, in the order of `PEOPLE`.
