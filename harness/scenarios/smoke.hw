@@ -2,6 +2,8 @@
 # the whole loaded map is there on the first snapshot: nothing is still arriving (9 x 9 cells)
 expect cells == 81
 expect hp == 100
+# stats off (config.js STATS, no ?stats=1): the title screen says nothing is collected
+expect telemetry_privacy == none
 expect fps > 20
 shot start
 hold w 2

@@ -257,6 +257,26 @@ each other's half-built output. Always run scenarios through `remote.sh run` aft
 (a local `node hw.mjs run` would use whichever client was fetched back last). Commands appear as
 windows in the `chore-a-gry` tmux session on that machine.
 
+## Integration tests (`integration/`)
+
+Tests that run the game against real services, on the Studio, after a build. Each prints a
+PASS/FAIL summary and exits non-zero on a failure, and tears down what it started even when it
+fails.
+
+- **`integration/telemetry.sh`**: the anonymous stats end to end through a real sentinalysis
+  daemon and hub (built from the read-only checkout `~/formasimplex/sentinalysis-gh/version2`)
+  into a throwaway Postgres database, checked through the hub's insights API and Postgres, plus a
+  wrong Origin and an opted-out run ([docs/telemetry.md](docs/telemetry.md)):
+
+      CAG_SLOT=telemetry harness/remote.sh build --no-test
+      CAG_SLOT=telemetry harness/remote.sh sh 'sh harness/integration/telemetry.sh'
+
+  Its configs, the hub's and daemon's logs and the insights it read are left in
+  `out/integration/telemetry/` (on the Studio's slot); `IT_KEEP=1` keeps the database too.
+
+The page's own unit tests (no build needed): `node --test harness/telemetry/` (the stats' event
+builders against the server's contract fixtures, `telemetry/fixtures/v1/`).
+
 ## Scenario steps
 
 One step per line (or separated by `;` with `do`). `#` starts a comment; the first line of a
@@ -286,7 +306,7 @@ own `radio` and `map` steps) follow the wall clock. Playing by hand stays on rea
 | `reload` | reload the page in the same browser context: saved progress (localStorage) survives, everything else restarts |
 | `hud on\|off` | show or hide the HUD overlay in screenshots |
 | `radio tone [s]\|next\|on\|off\|key KeyR\|KeyN\|duck 1\|0` | the car radio (`executor-wasm/main.js`): `tone` puts three test tones of `s` seconds in place of the author's tracks (the build machine has no `assets/music`), `key` presses the real key, `duck` is what a line of dialogue does. Snapshot fields `radio_ready radio_tracks radio_on radio_heard` (0 none, 1 in a motor, 2 from a pub door) `radio_track radio_idx radio_pos radio_vol radio_hud radio_duck radio_quiet` (the story has the floor or its score is on: the radio is silent and shows no caption, `radio_heard` is 0) `radio_caption` (the caption is up) `radio_playing`, and the story's score: `score_cue` (the file the game last asked for, `""` once stopped) `score_on score_playing`; scenarios `radio`, `radio-story` |
-| `page key <code>`, `page click <css selector>`, `page ready`, `page type <text>`, `page stub feedback` | the page itself, as a person would use it: a real key (`page key F9`, the dev menu), a click on an element (`page click [data-jump="02-the-green"]`), waiting for the game to be up again after the page reloaded itself (a dev save loaded), text typed where the focus is (waits in real time, so it works while the game is held: the feedback form), and a stand-in for the feedback service (`tools/feedback`: health and POST answered, the posts kept in the report's `feedback`). A scenario's line `#@ query <params>` opens the page with them (`#@ query dev=1`) |
+| `page key <code>`, `page click <css selector>`, `page ready`, `page type <text>`, `page stub feedback`; `page stub telemetry [down]`, `page stats flush`, `page leave` (the anonymous stats: [docs/telemetry.md](docs/telemetry.md)) | the page itself, as a person would use it: a real key (`page key F9`, the dev menu), a click on an element (`page click [data-jump="02-the-green"]`), waiting for the game to be up again after the page reloaded itself (a dev save loaded), text typed where the focus is (waits in real time, so it works while the game is held: the feedback form), and a stand-in for the feedback service (`tools/feedback`: health and POST answered, the posts kept in the report's `feedback`). A scenario's line `#@ query <params>` opens the page with them (`#@ query dev=1`) |
 | `layout play\|talk\|cut\|off` | the HUD's layout (`executor-wasm/main.js` `layoutHud`): every panel that can be up at once in that kind of moment shown together with long text (`play`: a narration over play with the prompt, a toast, the result banner, the objective, the speedometer and the radio; `talk`: a line and its choices over the HUD; `cut`: a letterboxed line under a title with SPACE SKIPS); `off` gives the HUD back to the game. The page's snapshot field `hud_overlap` names the pairs of HUD boxes that sit on each other (`none`); scenario `hud-layout` |
 | `size <w> <h>` | resize the window (the page's viewport) to `w` by `h` pixels |
 | `map big\|small\|<px per m>` | the page's map: `big` is the whole-town map in the middle of the screen (the `M` key), `small` the round one, a number its scale (1.15 is the game's) |
@@ -339,6 +359,7 @@ step. A new subsystem adds a file there and a line here, rather than editing the
 | [pad.md](docs/pad.md) | none: the runners' step `pad` drives a stand-in controller (the layout, dead zones, prompts, rumble, checking a real pad) | the page's `pad_*`, `menu_open`, `more_open` |
 | [mobile.md](docs/mobile.md) | none: phones and tablets (landscape only, the render scale, a phone's preset, safe areas) and full screen; `#@ device <name>` emulates one in a scenario, `node phones.mjs` shoots them all | the page's `mobile_*`, `rotate_*`, `fs_*`, `render_*` |
 | [firsts.md](docs/firsts.md) | `firsts reset` (the first-time hints of the controls: none told yet) | `firsts`, `first_hint`, `firsts_new`, `hints`, `on_home`, `on_home_hold`, `on_homes`; the page's `toast_text`, `toast_last`, `big_text`, `map_route` |
+| [telemetry.md](docs/telemetry.md) | none: the page's anonymous stats (`?stats=1` under the harness; the steps `page stub telemetry`, `page stats flush`, `page leave`; the integration test against a real sentinalysis daemon and hub) | the page's `telemetry_*` |
 | [patrol.md](docs/patrol.md) | none: `node patrol.mjs` sweeps the map for visual bugs (every place, junction, bridge, district edge; shots, sheets, manifest, findings report, repro scenarios) | none |
 | [playthrough.md](docs/playthrough.md) | none: `node playthrough.mjs` plays every story scene through at real speed (walked, driven, ridden; one by one or `--continuous`), films it as MP4, logs the game, checks the log for bugs and writes a report with videos, timelines and findings | none |
 

@@ -1,0 +1,20 @@
+{
+  "v": 1,
+  "sid": "q7Z2mX0bYk4uTn1a",
+  "seq": 0,
+  "ver": "beta1+a1b2c3d",
+  "t": 0,
+  "evs": [
+    {
+      "k": "load",
+      "t": 0,
+      "ok": true,
+      "ms": {
+        "pre": 1830,
+        "mod": 2900,
+        "wasm": 4020,
+        "assets": 14100
+      }
+    }
+  ]
+}

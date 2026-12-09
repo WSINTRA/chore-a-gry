@@ -130,6 +130,16 @@ async function runScenario(browser, base, name, steps, size, query = '', device 
   const report = { scenario: name, client: 'webgpu', browser: browserName, started: new Date().toISOString(), size: context ? page.viewportSize() : size, device: device || undefined, shots: [], states: [], checks: [], console: [], failed: false }
   onErrors(page, (t) => report.console.push(t.slice(0, 400)), (e) => report.console.push('PAGEERROR ' + e.slice(0, 600)))
 
+  // `page stub telemetry [down]` anywhere in the run: the stand-in is there before the page opens
+  const statsStub = steps.find((st) => st.op === 'page' && st.args[0] === 'stub' && st.args[1] === 'telemetry')
+  if (statsStub) {
+    report.telemetry = []
+    const down = statsStub.args[2] === 'down'
+    await page.route(/\/api\/beacon$/, (route) => {
+      try { report.telemetry.push(JSON.parse(route.request().postData() || '')) } catch (e) { report.telemetry.push({ unreadable: true }) }
+      return route.fulfill({ status: down ? 503 : 204, body: '' })
+    })
+  }
   report.loadSeconds = await openGame(page, base, { query: [quality ? 'quality=' + quality : '', query].filter(Boolean).join('&'), timeout: 120000 })
 
   const g = game(page)
@@ -156,6 +166,8 @@ async function runScenario(browser, base, name, steps, size, query = '', device 
     if (!ok) report.failed = true
   }
 
+  // (true once `page leave` has left the game's page)
+  let left = false
   // `if <field> <op> <value>` ... [`else` ...] `end`: the steps between run only if the snapshot
   // says so then (each entry: this block skipped, and whether it is only because an outer one is)
   const blocks = []
@@ -200,6 +212,14 @@ async function runScenario(browser, base, name, steps, size, query = '', device 
           else if (a[0] === 'ready') { await page.waitForLoadState('load'); await waitReady(page, 120000); await wait(0.6) }
           // (real time, not the game's: the game may be held, as it is while the feedback form is open)
           else if (a[0] === 'type') { await page.keyboard.type(st.raw.replace(/^page\s+type\s+/, ''), { delay: 15 }); await page.waitForTimeout(250) }
+          // the anonymous stats: a stand-in for the site's /api/beacon (`page stub telemetry`: 204,
+          // `down`: 503 every time), the bodies kept in the report; a batch now (`page stats
+          // flush`, not waiting 30 s); the page left for a blank one, as a player closing the tab
+          // (`page leave`: its last beacon goes; no step that asks the game can follow)
+          // (put in before the page was opened: its first beacons go while it loads)
+          else if (a[0] === 'stub' && a[1] === 'telemetry') { /* done above */ }
+          else if (a[0] === 'stats' && a[1] === 'flush') { await page.evaluate(() => window.__cagStats && window.__cagStats.flush()); await page.waitForTimeout(300) }
+          else if (a[0] === 'leave') { report.left = await snap(); await page.goto('about:blank'); await page.waitForTimeout(1500); left = true }
           else if (a[0] === 'stub' && a[1] === 'feedback') {
             report.feedback = []
             await page.route(/\/api\/feedback(\/health)?$/, (route) => {
@@ -213,7 +233,7 @@ async function runScenario(browser, base, name, steps, size, query = '', device 
               return json(201, { ok: true })
             })
           }
-          else throw new Error(`page ${a[0]}: key <code>, click <selector>, ready, type <text> or stub feedback`)
+          else throw new Error(`page ${a[0]}: key <code>, click <selector>, ready, type <text>, stub feedback, stub telemetry [down], stats flush or leave`)
           break
         }
         case 'radio': await call('radio', a[0], a[1]); await page.waitForTimeout(150); break
@@ -249,7 +269,7 @@ async function runScenario(browser, base, name, steps, size, query = '', device 
       break
     }
   }
-  report.final = await snap()
+  report.final = left ? report.left : await snap()
   if (report.console.length) report.failed = true
 
   // contact sheet: every shot on one page, so a reviewer can take in a run with a single image
@@ -330,7 +350,16 @@ const device = flag('device', '')
 // --query <params>: more of the page's address (added to a scenario's own `#@ query`)
 const query = flag('query', '')
 const [command, ...rest] = argv
-const server = (port) => serve({ port, web: WEB, mounts: { '/__out/': OUT } })
+// HW_BEACON (a URL): the page's /api/beacon passed on there, as nginx does on the site (the
+// sentinalysis daemon: harness/integration/telemetry.sh); HW_HOST (localhost) and HW_PORT: where
+// the page is opened, for a daemon that checks its origin; HW_HUMAN=1: the browser does not say it
+// is automated (navigator.webdriver false, a desktop Chrome user agent), so that the daemon's
+// bot filter takes its stats for a person's. All three for that test only.
+const human = process.env.HW_HUMAN === '1'
+const server = (port) => serve({ port: port ?? Number(process.env.HW_PORT || 0), web: WEB, mounts: { '/__out/': OUT }, beacon: process.env.HW_BEACON || '', host: process.env.HW_HOST || '127.0.0.1' })
+// a desktop Chrome's user agent (headless Chromium says "HeadlessChrome"), given to the whole
+// browser: a page's own override is not on the beacon the browser sends after the page has gone
+const HUMAN_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36'
 
 if (command === 'build') {
   process.exit((await build(!has('no-test'), has('iterate') || process.env.CAG_ITERATE === '1')) ? 0 : 1)
@@ -353,7 +382,7 @@ if (command === 'build') {
   if (!jobs.length) { console.error('nothing to run'); process.exit(2) }
   needBuild(WEB)
   const { server: srv, base } = await server()
-  const browser = await launch({ headed, uncapped, browser: browserName })
+  const browser = await launch({ headed, uncapped, browser: browserName, ...(human ? { args: ['--disable-blink-features=AutomationControlled', `--user-agent=${HUMAN_UA}`] } : {}) })
   let failed = false
   for (const j of jobs) {
     console.log(`== ${j.name}`)

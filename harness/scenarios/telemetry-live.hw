@@ -1,0 +1,40 @@
+# The anonymous stats end to end (executor-wasm/telemetry.js; harness/docs/telemetry.md): run by harness/integration/telemetry.sh against a real sentinalysis daemon and hub, which then checks what the hub stored. The game loads, plays a little, the arcade egg and the derby fire, and the page is left so that its last beacon goes. With `--query stats=0` (the opt-out run) it sends nothing.
+#@ query stats=1
+if telemetry_off == query
+expect telemetry_on == false
+else
+expect telemetry_on == true
+until telemetry_kinds ~ play 15
+expect telemetry_kinds ~ start
+expect telemetry_kinds ~ gpu
+expect telemetry_kinds ~ load
+end
+hold w 2
+tp -71.6 16 0
+tap f
+until in_car == true 4
+hold w 3
+release
+wait 1.5
+tap f
+until in_car == false 4
+eggs arcade fire
+until eggs_arcade != idle 6
+wait 2
+eggs arcade off
+until eggs_arcade == idle 6
+derby fire
+until derby_played >= 1 10
+wait 3
+derby off
+wait 2
+page stats flush
+wait 1
+if telemetry_on == true
+expect telemetry_kinds ~ ms
+expect telemetry_failed == 0
+end
+if telemetry_off == query
+expect telemetry_batches == 0
+end
+page leave

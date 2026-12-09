@@ -1,0 +1,18 @@
+# The anonymous stats against a stand-in for /api/beacon (page stub telemetry; harness/docs/telemetry.md): the funnel's events go (start, gpu, load, play), a milestone (the derby) goes on a flush, nothing fails and nothing logs an error.
+#@ query stats=1
+page stub telemetry
+expect telemetry_on == true
+expect telemetry_privacy == stats
+until telemetry_kinds ~ play 15
+expect telemetry_kinds ~ start
+expect telemetry_kinds ~ gpu
+expect telemetry_kinds ~ load
+derby fire
+until derby_played >= 1 10
+wait 2
+derby off
+page stats flush
+wait 1
+expect telemetry_kinds ~ ms
+expect telemetry_failed == 0
+expect telemetry_open == false
