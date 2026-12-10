@@ -54,6 +54,9 @@ pub(crate) fn all() -> Features {
         Box::new(crate::trotshow::Show),
         // seven vans on The Green: a demolition derby (`derby.rs`): its state is the feature's own
         Box::new(crate::derby::Derby::default()),
+        // old lads on mobility scooters on the pavements (`scooters.rs`; the simulation's own
+        // part is `sim/scooter.rs`): its count kept with the world
+        Box::new(crate::scooters::Scooters),
         // (the dev menu's switches, `dev.rs`, come after all of these: `App::new` adds them)
     ]
 }

@@ -209,12 +209,42 @@ class Sfx {
     o.start(); o2.start(); lfo.start(); n.start()
     return { o, o2, lp, lfo, lg, ng, out, rpm: 0 }
   }
-  // called every frame: which machine he is on (0 none, 1 the tractor, 2 the quad), its pace as a
-  // share of flat out, and the throttle 0..1
+  // The mobility scooter's electric motor (core/src/sim/scooter.rs): no engine, a thin whine from
+  // the motor and its gearbox, a sine and a triangle a fifth over it climbing with the speed, a
+  // little louder on the throttle, and the controller's faint hiss.
+  whineVoice() {
+    const c = this.ctx
+    const o = c.createOscillator(); o.type = 'sine'
+    const o2 = c.createOscillator(); o2.type = 'triangle'
+    const g2 = c.createGain(); g2.gain.value = 0.35
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 0.8
+    const n = c.createBufferSource(); n.buffer = this.noise; n.loop = true
+    const nf = c.createBiquadFilter(); nf.type = 'highpass'; nf.frequency.value = 3500
+    const ng = c.createGain(); ng.gain.value = 0
+    const out = c.createGain(); out.gain.value = 0
+    o.connect(bp); o2.connect(g2); g2.connect(bp); bp.connect(out)
+    n.connect(nf); nf.connect(ng); ng.connect(out)
+    out.connect(this.master)
+    o.start(); o2.start(); n.start()
+    return { o, o2, bp, ng, out }
+  }
+  // called every frame: which machine he is on (0 none, 1 the tractor, 2 the quad, 3 the mobility
+  // scooter), its pace as a share of flat out, and the throttle 0..1
   farmEngine(which, pace, throttle) {
     if (!this.ctx) return
     const c = this.ctx, t = c.currentTime
     const dt = Math.min(0.1, Math.max(0, t - (this.farmLast || t))); this.farmLast = t
+    if (which > 2.5) {
+      if (!this.wv) this.wv = this.whineVoice()
+      const w = this.wv, f = 260 + pace * 900
+      w.o.frequency.setTargetAtTime(f, t, 0.06); w.o2.frequency.setTargetAtTime(f * 1.5, t, 0.06)
+      w.bp.frequency.setTargetAtTime(f * 1.2, t, 0.08)
+      w.ng.gain.setTargetAtTime(throttle * 0.02, t, 0.05)
+      w.out.gain.setTargetAtTime(pace > 0.02 || throttle > 0.02 ? 0.025 + pace * 0.04 + throttle * 0.02 : 0, t, 0.08)
+      which = 0
+    } else if (this.wv) {
+      this.wv.out.gain.setTargetAtTime(0, t, 0.08)
+    }
     if (!this.fv) { if (which <= 0) return; this.fv = this.farmVoice() }
     const m = this.fv
     if (which <= 0) { m.rpm = 0; m.out.gain.setTargetAtTime(0, t, 0.08); return }

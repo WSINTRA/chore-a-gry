@@ -66,6 +66,7 @@ pub fn soft_car(kind: CarKind) -> f32 {
         CarKind::Pickup => super::pickup::SOFT,
         CarKind::Dumper => super::dumper::SOFT,
         CarKind::Horsebox => super::horsebox::SOFT,
+        CarKind::Scooter => super::scooter::SOFT,
         _ => 0.55,
     }
 }

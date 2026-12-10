@@ -592,6 +592,11 @@ impl Sim {
                 best = Some(i);
             }
         }
+        // SCOOTER HOOK: an old lad on his mobility scooter, nearer than any vehicle: tipped off
+        // it, and it is the one taken, as a car is from its driver (`sim/scooter.rs`)
+        if let Some(i) = self.tip_off_near(px, pz, bd) {
+            best = Some(i);
+        }
         let Some(i) = best else { return };
         // a trap somebody is driving is not his to take: he asks to get up beside them
         let ride = self.cars[i].gives_rides();
@@ -1094,7 +1099,9 @@ impl Sim {
                 dx = -oz * h.turn;
                 dz = ox * h.turn;
             }
-            Self::move_human(&self.world, h, dx * 6.6, dz * 6.6, dt);
+            // (an old lad on his scooter gets away no faster than it goes: `sim/scooter.rs`)
+            let run = if scooter::rides(h.look) { scooter::FLEE } else { 6.6 };
+            Self::move_human(&self.world, h, dx * run, dz * run, dt);
             if h.panic <= 0.0 {
                 h.node = None;
                 Self::next_target(&mut self.rngs.key(h.id, self.time, 0x91e7), h);

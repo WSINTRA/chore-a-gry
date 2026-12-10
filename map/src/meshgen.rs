@@ -492,6 +492,7 @@ shipped! {
     "car_pickup": S.car().rough(0.6),
     "car_police": S.car().rough(0.6),
     "car_quad": S.car().rough(0.7),
+    "car_scooter": S.car().rough(0.5),
     "car_sedan": S.car().rough(0.6),
     "car_sports": S.car().rough(0.6),
     "car_swat": S.car().rough(0.6),
@@ -617,6 +618,8 @@ const M_DUMPER: usize = model_id("car_dumper");
 const T_DUMPER: usize = crate::tex::id("car_dumper");
 const M_HORSEBOX: usize = model_id("car_horsebox");
 const T_HORSEBOX: usize = crate::tex::id("car_horsebox");
+const M_SCOOTER: usize = model_id("car_scooter");
+const T_SCOOTER: usize = crate::tex::id("car_scooter");
 const M_FOLK_PROP: usize = model_id("prop_folk");
 
 /// The vehicles, in the order of `sim::CarKind` (the trap is `cart_models`).
@@ -637,8 +640,10 @@ pub(crate) const CAR_TRAILER: usize = 14;
 pub(crate) const CAR_DUMPER: usize = 15;
 /// `CarKind::Horsebox as usize`: the horsebox (assets/horsebox.py) comes after the dumper.
 pub(crate) const CAR_HORSEBOX: usize = 16;
+/// `CarKind::Scooter as usize`: the mobility scooter (assets/scooter.py) comes after the horsebox.
+pub(crate) const CAR_SCOOTER: usize = 17;
 /// Slots of the vehicles' delivery notes, indexed by `CarKind as usize` (the trap's is empty).
-const CAR_SLOTS: usize = CAR_HORSEBOX + 1;
+const CAR_SLOTS: usize = CAR_SCOOTER + 1;
 /// The vehicles' models, in the order of `sim::CarKind`.
 const CAR_FILES: [&str; CAR_COUNT] = ["car_sedan", "car_sports", "car_van", "car_police", "car_swat", "car_hatch", "car_mini", "car_jeep"];
 const M_CARS: [usize; CAR_COUNT] = model_ids(CAR_FILES);
@@ -656,6 +661,7 @@ fn car_file(i: usize) -> Option<usize> {
         CAR_TRAILER => Some(M_TRAILER),
         CAR_DUMPER => Some(M_DUMPER),
         CAR_HORSEBOX => Some(M_HORSEBOX),
+        CAR_SCOOTER => Some(M_SCOOTER),
         _ => None,
     }
 }
@@ -833,6 +839,7 @@ pub fn car_tex(i: usize) -> usize {
         CAR_TRAILER => crate::tex::T_TRAILER,
         CAR_DUMPER => T_DUMPER,
         CAR_HORSEBOX => T_HORSEBOX,
+        CAR_SCOOTER => T_SCOOTER,
         _ => CAR_TEX[i],
     }
 }
@@ -956,6 +963,7 @@ static CAR_JSON: [&str; CAR_SLOTS] = [
     include_str!("../../game/assets/car_trailer.json"),
     include_str!("../../game/assets/car_dumper.json"),
     include_str!("../../game/assets/car_horsebox.json"),
+    include_str!("../../game/assets/car_scooter.json"),
 ];
 
 /// The delivery notes of vehicle `i` (`CarKind as usize`), if its `.json` is to hand and sound.
@@ -1748,8 +1756,11 @@ mod tests {
             assert_eq!(MODEL_FILES[person_file(i)], p.file);
             assert_eq!(shipped_png(person_tex(i)), Some(format!("{}.png", p.file).as_str()));
         }
+        // (but for the old lad on his mobility scooter: he is the passer-by, sat on it, and the
+        // same passer-by off it, `look::FolkId::Scooter`)
         for m in crate::look::CastId::ALL.map(|c| c.person()).into_iter().chain(crate::look::FolkId::ALL.map(|f| f.person())) {
-            assert!(!crate::look::TOWN.contains(&m), "{} wears a townsperson's model", crate::look::PEOPLE[m].file);
+            let rider = m == crate::look::FolkId::Scooter.person();
+            assert!(rider || !crate::look::TOWN.contains(&m), "{} wears a townsperson's model", crate::look::PEOPLE[m].file);
             assert!(person_models(m).iter().any(|p| !p.geo.w.is_empty()), "{} is skinned", crate::look::PEOPLE[m].file);
         }
         assert_eq!(MODEL_FILES[M_PROP[PropModel::Beacon as usize]], "prop_beacon");

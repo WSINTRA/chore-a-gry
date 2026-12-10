@@ -1,0 +1,130 @@
+{
+ "parts": [
+  "body",
+  "body_paint",
+  "handlebar",
+  "wheel_fl",
+  "wheel_fr",
+  "wheel_rl",
+  "wheel_rr"
+ ],
+ "pivots": {
+  "body": [
+   0.0,
+   0.0,
+   -0.0
+  ],
+  "body_paint": [
+   0.0,
+   0.0,
+   -0.0
+  ],
+  "handlebar": [
+   0.2,
+   0.86,
+   -0.0
+  ],
+  "wheel_fl": [
+   0.42,
+   0.125,
+   -0.235
+  ],
+  "wheel_fr": [
+   0.42,
+   0.125,
+   0.235
+  ],
+  "wheel_rl": [
+   -0.42,
+   0.145,
+   -0.245
+  ],
+  "wheel_rr": [
+   -0.42,
+   0.145,
+   0.245
+  ]
+ },
+ "tris": {
+  "body": 3288,
+  "body_paint": 544,
+  "handlebar": 1468,
+  "wheel_fl": 804,
+  "wheel_fr": 804,
+  "wheel_rl": 804,
+  "wheel_rr": 804
+ },
+ "total_tris": 8516,
+ "atlas": 1024,
+ "marks": {
+  "driver_seat": [
+   [
+    -0.36,
+    0.81,
+    -0.0
+   ]
+  ],
+  "bars": [
+   [
+    0.16,
+    0.855,
+    -0.205
+   ],
+   [
+    0.16,
+    0.855,
+    0.205
+   ]
+  ],
+  "pegs": [
+   [
+    0.1,
+    0.18,
+    -0.11
+   ],
+   [
+    0.1,
+    0.18,
+    0.11
+   ]
+  ],
+  "headlamps": [
+   [
+    0.291,
+    0.879,
+    -0.0
+   ]
+  ],
+  "taillamps": [
+   [
+    -0.79,
+    0.33,
+    -0.17
+   ],
+   [
+    -0.79,
+    0.33,
+    0.17
+   ]
+  ]
+ },
+ "kind": "scooter",
+ "wheel_radius": 0.125,
+ "wheel_radius_rear": 0.145,
+ "tyre_width": 0.095,
+ "half_track": 0.245,
+ "axle_front": 0.42,
+ "axle_rear": -0.42,
+ "steer_axis": [
+  0.2957,
+  -0.9553,
+  -0.0
+ ],
+ "height": 1.36,
+ "tinted": true,
+ "size": {
+  "length": 1.54,
+  "width": 0.585,
+  "seat": 0.7200000286102295
+ }
+}

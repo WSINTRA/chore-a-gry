@@ -81,7 +81,7 @@ pub(super) fn pose_parts(scene: &mut Scene, g: &CarGfx, s: &CarSurf, c: &Car) {
 
 /// What the rider of a farm vehicle is posed by: its seat, where the hands and feet go (the
 /// `.json`'s `bars` and `pegs`) and the steering they turn about (the `steer` or `handlebar` part).
-fn astride(kind: CarKind) -> Option<Astride> {
+pub(super) fn astride(kind: CarKind) -> Option<Astride> {
     let i = kind as usize;
     let info = meshgen::car_info(i)?;
     let fork_at = meshgen::car_models(i).iter().find(|m| m.name == "steer" || m.name == "handlebar")?.pivot;
@@ -95,6 +95,8 @@ impl Render {
     pub(super) fn farm_rider(&self, kind: CarKind, frame: (V3, UnitQuaternion<f32>), steer: f32) -> Gait {
         match (kind, astride(kind)) {
             (CarKind::Tractor | CarKind::Dumper, Some(a)) => tractor_gait(&a, frame, steer, self.time),
+            // (SCOOTERS: sat up on the mobility scooter, `render/scooters.rs`)
+            (CarKind::Scooter, Some(a)) => super::scooters::scooter_gait(&a, frame, steer, self.time),
             (_, Some(a)) => quad_gait(&a, frame, steer, self.time),
             _ => seated_gait(seat_local(kind), Some(steer), frame, self.time),
         }

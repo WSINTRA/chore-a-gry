@@ -23,6 +23,7 @@ const KINDS: &[(&str, CarKind)] = &[
     ("tractor+trailer", CarKind::Tractor),
     ("quad", CarKind::Quad),
     ("dumper", CarKind::Dumper),
+    ("scooter", CarKind::Scooter),
     ("moto", CarKind::Moto),
 ];
 

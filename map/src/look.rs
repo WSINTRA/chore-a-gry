@@ -141,9 +141,13 @@ impl Look {
         self.row().hunch.unwrap_or_else(|| (self.to_u32().wrapping_mul(2654435761) >> 16) as f32 % 13.0 / 10.0)
     }
 
-    /// How fast they walk, as a share of the usual (`Person::pace`).
+    /// How fast they walk, as a share of the usual (`Person::pace`): an old lad on his mobility
+    /// scooter goes at its pace, not his own (`SCOOTER_PACE`).
     pub fn pace(self) -> f32 {
-        self.row().pace
+        match self {
+            Look::Folk(FolkId::Scooter, _) => SCOOTER_PACE,
+            _ => self.row().pace,
+        }
     }
 }
 
@@ -231,8 +235,9 @@ impl CastId {
     }
 }
 
-/// The townsfolk: the five that walk the town (`sim::folk_look`) and the busker, who only plays
-/// in the market place.
+/// The townsfolk: the five that walk the town (`sim::folk_look`), the busker, who only plays
+/// in the market place, and an old lad on a mobility scooter (`sim::scooter::rider_look`),
+/// last so that nothing renumbers.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum FolkId {
     Pensioner,
@@ -241,19 +246,29 @@ pub enum FolkId {
     Headscarf,
     Goth,
     Busker,
+    /// Riding his mobility scooter along the pavement, in the old lad's model (`person_oldlad`,
+    /// one of the passers-by's: off the scooter he is that passer-by, `Look::town(4, ..)`).
+    Scooter,
 }
 
+/// How fast an old lad rides his scooter along the pavement, as a share of a walker's usual
+/// pace (`Look::pace`): about 4 mph, a pavement scooter's limit.
+pub const SCOOTER_PACE: f32 = 1.05;
+
 impl FolkId {
-    pub const ALL: [FolkId; 6] = [FolkId::Pensioner, FolkId::Mum, FolkId::Postie, FolkId::Headscarf, FolkId::Goth, FolkId::Busker];
-    const FILES: [&'static str; 6] = ["person_pensioner", "person_mum", "person_postie", "person_headscarf", "person_goth", "person_busker"];
-    const PERSON: [usize; 6] = by_files(Self::FILES);
+    pub const ALL: [FolkId; 7] = [FolkId::Pensioner, FolkId::Mum, FolkId::Postie, FolkId::Headscarf, FolkId::Goth, FolkId::Busker, FolkId::Scooter];
+    /// Their names in the harness, in the order of `ALL`.
+    const NAMES: [&'static str; 7] = ["pensioner", "mum", "postie", "headscarf", "goth", "busker", "scooter"];
+    /// Their models' files (`person_<name>`, but the scooter's rider is the old lad).
+    const FILES: [&'static str; 7] = ["person_pensioner", "person_mum", "person_postie", "person_headscarf", "person_goth", "person_busker", "person_oldlad"];
+    const PERSON: [usize; 7] = by_files(Self::FILES);
 
     /// Their name in the harness (`ped folk <name>`, `folkwalk <name>`).
     pub fn name(self) -> &'static str {
-        &Self::FILES[self as usize]["person_".len()..]
+        Self::NAMES[self as usize]
     }
 
-    /// By name, or by number (`0..6` in the order of `ALL`, wrapping).
+    /// By name, or by number (`0..7` in the order of `ALL`, wrapping).
     pub fn by_name(what: &str) -> Option<FolkId> {
         Self::ALL.into_iter().find(|f| f.name() == what).or_else(|| what.parse::<usize>().ok().map(|k| Self::ALL[k % Self::ALL.len()]))
     }
@@ -409,7 +424,9 @@ mod tests {
                 assert_eq!(Look::from_u32(n), Look::Folk(f, h));
             }
             assert_eq!(FolkId::by_name(f.name()), Some(f));
-            assert_eq!(PEOPLE[f.person()].file, format!("person_{}", f.name()));
+            // (the scooter's rider is the old lad: off it he is that passer-by)
+            let file = if f == FolkId::Scooter { "person_oldlad".to_string() } else { format!("person_{}", f.name()) };
+            assert_eq!(PEOPLE[f.person()].file, file);
         }
         assert_eq!(Look::town(7, 7), Look::Town(77));
         assert_eq!(Look::Town(1234).wearing(WORKMAN), Look::Town(1237));

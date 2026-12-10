@@ -35,6 +35,7 @@ const STEPS: &[&[(Phase, Step)]] = &[
     crate::trotting::STEPS,
     // (after the match's: his trap's held pace is handed on to the trap beside him)
     crate::trotshow::STEPS,
+    crate::sim::scooter::STEPS,
 ];
 
 /// The features' prompts for the use key (`Sim::prompt`), each file's own list: the first that
@@ -47,6 +48,8 @@ const PROMPTS: &[&[Prompt]] = &[
     crate::prejudice::PROMPTS,
     // the warehouse's doors and things
     crate::stealth::PROMPTS,
+    // an old lad on his mobility scooter, to be tipped off it
+    crate::sim::scooter::PROMPTS,
 ];
 
 /// Who may take the use key when he presses it on foot, out of any vehicle (`sim::Use`),
@@ -95,6 +98,8 @@ const HEARS: &[Hear] = &[
     crate::eggs::arcade::hear,
     // the bangers' knocks (the derby on The Green)
     crate::derby::hear,
+    // the old lads come off their scooters
+    crate::scooters::hear,
 ];
 
 /// Who has a say in his keys before he is stepped (`sim::Keys`): each, in this order, is

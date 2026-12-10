@@ -32,6 +32,9 @@ pub mod horsebox;
 pub mod pickup;
 /// FARM: how the farm's quad goes (`CarKind::Quad`).
 pub mod quad;
+/// SCOOTERS: how the mobility scooter goes, and the old lads who ride them on the pavements
+/// (`CarKind::Scooter`).
+pub mod scooter;
 /// FARM: how the farm's tractor goes (`CarKind::Tractor`).
 pub mod tractor;
 /// FARM: the farm's trailer and how it follows what tows it (`CarKind::Trailer`).
@@ -740,6 +743,7 @@ impl Sim {
                         CarKind::Tractor => "Get down off the tractor",
                         CarKind::Quad => "Get off the quad",
                         CarKind::Dumper => "Get down off the dumper",
+                        CarKind::Scooter => "Get off the scooter",
                         _ => "Exit vehicle",
                     };
                 }
@@ -761,6 +765,7 @@ impl Sim {
                         CarKind::Tractor => "Get up on the tractor",
                         CarKind::Quad => "Get on the quad",
                         CarKind::Dumper => "Get up on the dumper",
+                        CarKind::Scooter => "Get on the scooter",
                         _ => "Enter vehicle",
                     };
                 }

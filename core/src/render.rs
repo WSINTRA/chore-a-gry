@@ -59,6 +59,8 @@ mod motos;
 mod moves;
 mod people;
 pub(crate) use people::*;
+/// SCOOTERS: the old lads' mobility scooters under them on the pavements.
+mod scooters;
 /// The traffic signals' and the level crossings' lamps, and the crossings' booms.
 mod signals;
 /// The building site's watchman's dog.
@@ -238,6 +240,8 @@ const POSING: &[(&str, &[(Pass, Pose)])] = &[
     ("tack", tack::POSES),
     // Street: after the cars, whose figures it marks and bends
     ("derby", derby::POSES),
+    // Street: after the people, under whom it goes
+    ("scooters", scooters::POSES),
 ];
 
 /// The renderer's own posing.
@@ -325,6 +329,8 @@ pub struct Render {
     pub(crate) extra: fightgfx::Extra,
     /// what the townsfolk carry (`render/folk.rs`)
     folk: folk::FolkGfx,
+    /// the old lads' scooters under them (`render/scooters.rs`)
+    scooters: scooters::ScooterGfx,
     /// the match on the pubs' outdoor screens (`render/telly.rs`)
     telly: telly::TellyGfx,
     /// the soft clocks' hands and ants (`render/clocks.rs`)
@@ -631,6 +637,7 @@ impl Render {
             drift: Default::default(),
             extra: Default::default(),
             folk: Default::default(),
+            scooters: Default::default(),
             telly: Default::default(),
             clocks: Default::default(),
             signals: Default::default(),
@@ -1070,7 +1077,7 @@ mod tests {
     #[test]
     fn posing_runs_in_the_order_registered() {
         let names: Vec<&str> = POSING.iter().map(|p| p.0).collect();
-        assert_eq!(names, ["render", "doors", "stealthgfx", "strays", "far", "fightgfx", "telly", "clocks", "signals", "motos", "vardergfx", "eggs", "sitegfx", "tack", "derby"]);
+        assert_eq!(names, ["render", "doors", "stealthgfx", "strays", "far", "fightgfx", "telly", "clocks", "signals", "motos", "vardergfx", "eggs", "sitegfx", "tack", "derby", "scooters"]);
         // and each pass a list poses in is one `sync` runs
         assert!(POSING.iter().flat_map(|p| p.1).all(|(pass, _)| Pass::ALL.contains(pass)));
     }

@@ -182,6 +182,9 @@ pub(crate) enum Event {
     /// A stripped car (`Car::stripped`, by id) has been knocked by another vehicle (by id), at
     /// this end of it (1 its nose, 0 its side, -1 its tail), this hard (m/s into each other).
     Knocked { id: u32, by: u32, end: i8, hard: f32 },
+    /// An old lad has come off his mobility scooter (`sim/scooter.rs`), and it is left where he
+    /// was: tipped off it by him (`by_player`), or knocked down by anything.
+    ScooterOff { by_player: bool },
 }
 
 /// Somebody told of an `Event`.

@@ -368,14 +368,16 @@ fn kit_of(kind: CarKind) -> FarmKit {
 }
 
 /// What the page's engine sounds are told of the machine he is on (`hw.farmEngine`): which (0
-/// none, 1 the tractor's diesel, 2 the quad's single), how fast it goes as a share of flat out,
-/// and the throttle.
+/// none, 1 the tractor's diesel, 2 the quad's single, 3 the mobility scooter's whine), how fast it
+/// goes as a share of flat out, and the throttle.
 fn engine(c: Option<&Car>) -> (u8, f32, f32) {
     match c.map(|c| (c.kind, c)) {
         Some((CarKind::Tractor, c)) => (1, (c.fwd().abs() / tractor::MAX).min(1.2), c.throttle.abs()),
         Some((CarKind::Quad, c)) => (2, (c.fwd().abs() / quad::MAX).min(1.2), c.throttle.max(0.0)),
         // (the building site's dumper has the same sort of diesel: `plant.rs`)
         Some((CarKind::Dumper, c)) => (1, (c.fwd().abs() / dumper::MAX).min(1.2), c.throttle.abs()),
+        // (the mobility scooter's electric motor: a whine, not an engine: `sim/scooter.rs`)
+        Some((CarKind::Scooter, c)) => (3, (c.fwd().abs() / crate::sim::scooter::MAX).min(1.2), c.throttle.abs()),
         _ => (0, 0.0, 0.0),
     }
 }

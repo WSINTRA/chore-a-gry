@@ -12,6 +12,7 @@ car_moto
 car_pickup
 car_police
 car_quad
+car_scooter
 car_sedan
 car_sports
 car_swat
@@ -150,6 +151,8 @@ car_police_n
 car_police_r
 car_quad_n
 car_quad_r
+car_scooter_n
+car_scooter_r
 car_sedan_n
 car_sedan_r
 car_sports_n

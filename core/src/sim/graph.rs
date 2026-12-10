@@ -480,6 +480,8 @@ impl Sim {
             let i = self.spawn_human(HKind::Ped, x, z);
             // (who walks here: the townsfolk of this part of the town)
             self.humans[i].look = super::folk_look(self.humans[i].look, x, z);
+            // (SCOOTERS: now and then an old lad on his mobility scooter: `sim/scooter.rs`)
+            self.humans[i].look = super::scooter::rider_look(self.humans[i].look, x, z);
             let toward_b = self.rngs.peds.chance(0.5) as i32;
             self.humans[i].node = Some((e as i32, side, toward_b, s as i32));
             self.humans[i].beach = false;

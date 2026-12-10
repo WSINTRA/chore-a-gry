@@ -54,6 +54,8 @@ pub mod record;
 pub mod render;
 pub mod ride;
 mod ride_on;
+/// The mobility scooters: old lads riding them on the pavements, one tipped off and taken.
+mod scooters;
 /// The scramblers: motocross bikes left about, and the lads riding them on the estates' recs.
 pub mod scramblers;
 pub mod signals;

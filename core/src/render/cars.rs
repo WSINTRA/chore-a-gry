@@ -760,7 +760,7 @@ fn doors_in_use(sim: &Sim, board: &Option<BoardView>, rider: &Option<crate::jobs
 
 /// The wheels roll with the ground covered; the front pair steer (`show`: the showroom's door
 /// and steering, for a car nobody is in).
-fn roll_wheels(scene: &mut Scene, g: &mut CarGfx, c: &Car, show: Option<(f32, f32)>, dt: f32) {
+pub(super) fn roll_wheels(scene: &mut Scene, g: &mut CarGfx, c: &Car, show: Option<(f32, f32)>, dt: f32) {
     let lock = show.map_or(c.steer, |s| s.1).clamp(-1.0, 1.0) * 0.52;
     g.steer += (lock - g.steer) * (dt * 9.0).min(1.0);
     if (g.steer - g.posed.1).abs() > 2e-3 || (c.odo - g.posed.0).abs() > 1e-4 {
