@@ -207,6 +207,28 @@ then `tools/maps`.
   and its half width); `sim/horsebox.rs` has the same numbers (its test checks the ramp against
   the ground). `marks`: `driver_seat` (right-hand drive), `headlamps`, `taillamps`, `exhaust`.
 
+## The mobility scooter (`assets/scooter.py`)
+
+**`car_scooter`**, a British Class 3 pavement scooter of no real make (no badge, maker's name,
+decal or livery), a vehicle (`CarKind::Scooter`, after the horsebox, so nothing renumbers;
+`core/src/sim/scooter.rs`, `harness/docs/scooters.md`). Four small wheels (front radius 0.125,
+back 0.145; axles at x 0.42 and -0.42, half track 0.235 and 0.245) with spoked hubs; a rounded
+front shroud and a rear shroud over the transaxle, `_paint` tinted (`Car::color`), on a low deck
+with a ribbed rubber mat, bumpers, anti-tip wheels; a padded swivel captain's seat with a
+headrest and flip-up armrests on a chrome post; the tiller with its loop handle, grips and thumb
+levers, a dash with a gauge and key, a headlamp, a mirror on a stalk and a wire basket; tail
+lamps, indicators and reflectors, a tartan bag and a walking stick in its cup at the back.
+Burgundy in the previews. 1.54 m long, 0.59 wide, 1.36 high (the mirror). 8516
+triangles (body 3288, body_paint 544, handlebar 1468, each wheel 804), a 1024 atlas. Bake with
+`harness/remote.sh blender run assets/scooter.py` (`quick=1` for unbaked previews), then
+`tools/maps`.
+
+- Parts: `body`, `body_paint`, the four wheels (the front pair steer), and `handlebar` (the
+  tiller, its dash, lamp, mirror and basket), turned about the tiller's column through (0.20,
+  0.86, 0) along `steer_axis`.
+- `marks`: `driver_seat`, `bars` (the grips), `pegs` (the feet on the deck), `headlamps`,
+  `taillamps`.
+
 ## File format
 
 `HWM2`, exactly as written by `hwm.Kit.finish()` and read by `map/src/meshgen.rs` `parse_hwm`: u32 mesh

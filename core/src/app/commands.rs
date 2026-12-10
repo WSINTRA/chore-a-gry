@@ -549,6 +549,7 @@ fn spawn(s: &mut Sim, word: &str, line: &str, a: &[f32]) {
         "pickup" => Pickup,
         "dumper" => Dumper,
         "horsebox" => Horsebox,
+        "scooter" => Scooter,
         _ => return js::error(&format!("unknown vehicle: \"{line}\"")),
     };
     let (h, x, z) = (s.him().heading, s.him().x, s.him().z);
@@ -556,6 +557,8 @@ fn spawn(s: &mut Sim, word: &str, line: &str, a: &[f32]) {
     // stands square across
     let (col, yaw) = if kind == Trap {
         (arg(a, 0, 0.0) as u32, h + std::f32::consts::FRAC_PI_2)
+    } else if kind == Scooter {
+        (sim::scooter::COLORS[arg(a, 0, 0.0) as usize % sim::scooter::COLORS.len()], h + 1.2)
     } else if kind == Moto {
         (crate::scramblers::MOTO_COLORS[arg(a, 0, 0.0) as usize % crate::scramblers::MOTO_COLORS.len()], h + 1.2)
     } else {

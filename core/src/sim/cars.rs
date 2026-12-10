@@ -54,6 +54,11 @@ pub enum CarKind {
     /// harness's). Its ramp lets down at the back (`Car::tip`) for horses to walk up into its two
     /// stalls. Last, so nothing before it renumbers.
     Horsebox,
+    /// A pavement mobility scooter (assets/scooter.py, `sim/scooter.rs`): never in the traffic or
+    /// at a kerb; ridden along the pavements by old folk (`Look::Folk(FolkId::Scooter, ..)`, drawn
+    /// on one: `scooters.rs`), and left where one was tipped off it. `Car::color` is its shrouds.
+    /// Last, so nothing before it renumbers.
+    Scooter,
 }
 
 /// The trap's axle sits this far behind the middle of the whole turnout (horse and cart).
@@ -166,6 +171,7 @@ impl CarKind {
             CarKind::Trailer => super::trailer::SPEC,
             CarKind::Dumper => super::dumper::SPEC,
             CarKind::Horsebox => super::horsebox::SPEC,
+            CarKind::Scooter => super::scooter::SPEC,
         }
     }
     pub fn is_cop(self) -> bool {
@@ -180,6 +186,7 @@ impl CarKind {
             CarKind::Quad => quad::STEER_RATE,
             CarKind::Dumper => dumper::STEER_RATE,
             CarKind::Horsebox => horsebox::STEER_RATE,
+            CarKind::Scooter => scooter::STEER_RATE,
             _ => 5.0,
         }
     }
@@ -189,14 +196,15 @@ impl CarKind {
         if self == CarKind::Moto { moto::BLAST } else { (9.0, 140.0, 250.0) }
     }
     /// Sat on in the open and climbed up onto from either side, with no door: the trap, the
-    /// tractor, the quad and the dumper.
+    /// tractor, the quad, the dumper and the mobility scooter.
     pub fn climbed(self) -> bool {
-        matches!(self, CarKind::Trap | CarKind::Tractor | CarKind::Quad | CarKind::Dumper)
+        matches!(self, CarKind::Trap | CarKind::Tractor | CarKind::Quad | CarKind::Dumper | CarKind::Scooter)
     }
     /// Has an ordinary car's engine note and a radio in its dash (the trap has a horse, the bike,
-    /// the tractor, the quad and the dumper engines of their own and no radio, the trailer nothing).
+    /// the tractor, the quad and the dumper engines of their own and no radio, the trailer nothing,
+    /// the mobility scooter an electric whine).
     pub fn motor_car(self) -> bool {
-        !matches!(self, CarKind::Trap | CarKind::Moto | CarKind::Tractor | CarKind::Quad | CarKind::Trailer | CarKind::Dumper)
+        !matches!(self, CarKind::Trap | CarKind::Moto | CarKind::Tractor | CarKind::Quad | CarKind::Trailer | CarKind::Dumper | CarKind::Scooter)
     }
 }
 
@@ -584,6 +592,7 @@ pub fn door_local(kind: CarKind, side: f32) -> (f32, f32) {
         CarKind::Tractor => (side * super::tractor::STEP.0, super::tractor::STEP.1),
         CarKind::Quad => (side * super::quad::STEP.0, super::quad::STEP.1),
         CarKind::Dumper => (side * super::dumper::STEP.0, super::dumper::STEP.1),
+        CarKind::Scooter => (side * super::scooter::STEP.0, super::scooter::STEP.1),
         _ => (side * (sp.w / 2.0 + 0.45), seat_local(kind).1 - 0.42),
     }
 }
@@ -1333,7 +1342,8 @@ impl Sim {
             let max = if c.soft && !moto { max * super::moto::soft_car(c.kind) } else { max };
             // (FARM HOOK: the tractor and the quad go their own ways: `sim/tractor.rs`, `sim/quad.rs`)
             // (and the site's dumper: `sim/dumper.rs`; and the horsebox: `sim/horsebox.rs`)
-            let farm = matches!(c.kind, CarKind::Tractor | CarKind::Quad | CarKind::Dumper | CarKind::Horsebox);
+            // (and the mobility scooter: `sim/scooter.rs`)
+            let farm = matches!(c.kind, CarKind::Tractor | CarKind::Quad | CarKind::Dumper | CarKind::Horsebox | CarKind::Scooter);
             if moto {
                 (vf, vl) = super::moto::ride(c, th, vf, vl, on_sand, dt);
             } else if c.kind == CarKind::Tractor {
@@ -1344,6 +1354,8 @@ impl Sim {
                 (vf, vl) = super::dumper::drive(c, th, vf, vl, on_sand, dt);
             } else if c.kind == CarKind::Horsebox {
                 (vf, vl) = super::horsebox::drive(c, th, vf, vl, on_sand, dt);
+            } else if c.kind == CarKind::Scooter {
+                (vf, vl) = super::scooter::drive(c, th, vf, vl, on_sand, dt);
             } else if trap {
                 (vf, vl) = trap_paces(c, th, vf, vl, on_sand, kit, &feel, held, dt);
             } else if th > 0.0 {

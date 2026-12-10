@@ -1739,6 +1739,8 @@ impl Render {
                             gait.perf.look = Some([sim.posing().him.x, sim.posing().him.y + 1.62, sim.posing().him.z]);
                         }
                     }
+                    // (SCOOTERS: an old lad sat on his mobility scooter: `render/scooters.rs`)
+                    super::scooters::seat_rider(&mut gait, h);
                     // the townsfolk's things in their hands, the busker's guitar and nod, a drinker's pint
                     super::folk::hold_folk(scene, g, &mut gait, h, (sim.posing().him.x, sim.posing().him.z), dt);
                     self.folk.hold_pint(scene, &self.mats, g, &mut gait, h, dt);
@@ -1949,7 +1951,7 @@ impl Render {
             let mut gait = match kind {
                 CarKind::Moto => self.player_on_moto(frame, steer, pitch).unwrap_or_else(|| seated_gait(seat_local(kind), Some(steer), frame, self.time)),
                 // (FARM HOOK: up on the tractor, astride the quad: `render/farmgfx.rs`)
-                CarKind::Tractor | CarKind::Quad | CarKind::Dumper => self.farm_rider(kind, frame, steer),
+                CarKind::Tractor | CarKind::Quad | CarKind::Dumper | CarKind::Scooter => self.farm_rider(kind, frame, steer),
                 _ => seated_gait(seat_local(kind), Some(steer), frame, self.time),
             };
             let heading = sim.posing().vehicles.iter().find(|c| Some(c.id) == p.car).map_or(p.heading, |c| c.h);

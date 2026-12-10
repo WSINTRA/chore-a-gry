@@ -127,6 +127,9 @@ pub(crate) const PRAM: Gear = Gear { a: (0.0, 0.71), b: (0.0, 1.12), r: 0.29 };
 pub(crate) const TROLLEY: Gear = Gear { a: (-0.23, -0.36), b: (-0.23, -0.70), r: 0.21 };
 /// A carrier bag of shopping in each hand: 0.42 m out each side of her middle.
 pub(crate) const BAGS: Gear = Gear { a: (-0.13, 0.02), b: (0.13, 0.02), r: 0.29 };
+/// The mobility scooter an old lad rides: its middle where he is, 1.54 m long and 0.6 across
+/// (assets/scooter.py; drawn about him by `render/folk.rs`).
+pub(crate) const SCOOTER: Gear = Gear { a: (0.0, -0.46), b: (0.0, 0.46), r: 0.31 };
 
 /// What somebody of this look carries that takes room (none for most).
 pub(crate) fn gear(look: Look) -> Option<Gear> {
@@ -134,6 +137,7 @@ pub(crate) fn gear(look: Look) -> Option<Gear> {
         Some(FolkId::Mum) => Some(PRAM),
         Some(FolkId::Pensioner) => Some(TROLLEY),
         Some(FolkId::Headscarf) => Some(BAGS),
+        Some(FolkId::Scooter) => Some(SCOOTER),
         _ => None,
     }
 }

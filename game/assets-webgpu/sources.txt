@@ -41,6 +41,9 @@ car_police_r.png game/assets/car_police_r.png=0366638813dfcb23
 car_quad.hwm.z game/assets/car_quad.hwm=ed5568eb5e1ff8f2
 car_quad_n.png game/assets/car_quad_n.png=c8db6dd1e01e87e5
 car_quad_r.png game/assets/car_quad_r.png=7ffe15fe3ebaf0ec
+car_scooter.hwm.z game/assets/car_scooter.hwm=de5560c3aa1a44f2
+car_scooter_n.png game/assets/car_scooter_n.png=1ce25945484ef0b9
+car_scooter_r.png game/assets/car_scooter_r.png=dd1bccbb72f65c12
 car_sedan.hwm.z game/assets/car_sedan.hwm=7dc35f0a09f641cc
 car_sedan_n.png game/assets/car_sedan_n.png=477d3bcd73d3c0b8
 car_sedan_r.png game/assets/car_sedan_r.png=5007eb08506665b1
@@ -155,6 +158,12 @@ ktx2/car_quad_n.astc.ktx2 game/assets-webgpu/car_quad_n.png=ee57acff9276d1d9
 ktx2/car_quad_n.bc.ktx2 game/assets-webgpu/car_quad_n.png=ee57acff9276d1d9
 ktx2/car_quad_r.astc.ktx2 game/assets-webgpu/car_quad_r.png=86f7d13263c6e804 game/assets-webgpu/car_quad_n.png=ee57acff9276d1d9
 ktx2/car_quad_r.bc.ktx2 game/assets-webgpu/car_quad_r.png=86f7d13263c6e804 game/assets-webgpu/car_quad_n.png=ee57acff9276d1d9
+ktx2/car_scooter.astc.ktx2 game/assets/car_scooter.png=de99c3527b6b391a
+ktx2/car_scooter.bc.ktx2 game/assets/car_scooter.png=de99c3527b6b391a
+ktx2/car_scooter_n.astc.ktx2 game/assets-webgpu/car_scooter_n.png=bcb435a1af0ec193
+ktx2/car_scooter_n.bc.ktx2 game/assets-webgpu/car_scooter_n.png=bcb435a1af0ec193
+ktx2/car_scooter_r.astc.ktx2 game/assets-webgpu/car_scooter_r.png=031d537040692817 game/assets-webgpu/car_scooter_n.png=bcb435a1af0ec193
+ktx2/car_scooter_r.bc.ktx2 game/assets-webgpu/car_scooter_r.png=031d537040692817 game/assets-webgpu/car_scooter_n.png=bcb435a1af0ec193
 ktx2/car_sedan.astc.ktx2 game/assets/car_sedan.png=9e4b5e66552b1fcb
 ktx2/car_sedan.bc.ktx2 game/assets/car_sedan.png=9e4b5e66552b1fcb
 ktx2/car_sedan_n.astc.ktx2 game/assets-webgpu/car_sedan_n.png=85720c4658fbe7db
