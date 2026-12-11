@@ -20,8 +20,12 @@
 //! wrecked (its health gone: a banger never burns) or when it has stood still for `STALL`
 //! seconds, and he is out if he gets out. The drivers go for each other and him, and back into
 //! whoever they can to save their radiators. A card at the end, win or knocked out, and it is
-//! normal play again; the wrecks are left where they stopped, as scenery, until the town tidies
-//! them away as it does any knocked car he has left behind.
+//! normal play again: he is out of his van, and every van of the field is a burnt-out shell where
+//! it stopped (`Sim::burn_out`: blackened, no glass, nobody can drive it, no banger's rules, and
+//! nothing the police mind), a reminder of the derby with its numbers and dents charred. They
+//! stand until the next round starts, which clears them off the green first; the town lets go
+//! of them only if it lets go of The Green itself (he has gone far enough for its tiles to be
+//! unloaded), and they are not saved, as the vans are not.
 //!
 //! What is the feature's: the count and the round (`Derby`, held by the shell's list); what is
 //! kept with the world: the knocks a banger takes in the middle of a step (`Knocks`, heard as
@@ -31,7 +35,7 @@
 //! out of it). Normal driving is untouched: everything a banger does differently is behind
 //! `Car::stripped`, which nothing but this sets, to its rules (`arena::BANGER`).
 use crate::feature::{Cx, Feature, Page, StoryView};
-use crate::sim::{Event, Input, Sim};
+use crate::sim::{Event, Input, Known, Sim};
 
 pub(crate) mod arena;
 pub(crate) mod round;
@@ -85,6 +89,8 @@ pub struct Banger {
     pub dents: [f32; 3],
     /// Out of the round.
     pub out: bool,
+    /// The round is over and it is a burnt-out shell (`Round::end`): its marks charred.
+    pub burnt: bool,
 }
 
 /// A bit knocked off a banger, lying where it fell (`render/derby.rs`): where, which way it
@@ -129,7 +135,8 @@ pub enum Flag {
 pub struct Show {
     /// The arena is marked out on the green (from the start until he has gone off a way after).
     pub arena: bool,
-    /// The bangers, still about.
+    /// The bangers, still about (after the round, their burnt-out shells, until the next one,
+    /// with or without the arena).
     pub vans: Vec<Banger>,
     /// What has come off them.
     pub bits: Vec<Bit>,
@@ -159,7 +166,8 @@ impl Feature for Derby {
     /// counted (any counted before forgotten); `derby van [dist]`: a van stood `dist` metres (8) off
     /// the green's edge, him by its door, to drive on; `derby fire`: the round now, with the
     /// vans counted and as many more as it needs, him in the seventh; `derby off`: it is over now
-    /// (the wrecks left); `derby auto on|off`: his van drives itself as the drivers do (the
+    /// (the wrecks left); `derby wreck`: him stood by the driver's door of a wreck of the last
+    /// round (to try to get in); `derby auto on|off`: his van drives itself as the drivers do (the
     /// harness and the play-through test).
     fn command(&mut self, cx: &mut Cx, _line: &str, args: &[&str]) {
         let n = |i: usize, d: f32| args.get(i).and_then(|a| a.parse().ok()).unwrap_or(d);
@@ -187,19 +195,25 @@ impl Feature for Derby {
                 self.round.begin(cx.sim, &field);
             }
             Some("off") => self.round.end(cx.sim, false),
+            Some("wreck") => {
+                let at = self.round.vans.iter().filter_map(|v| cx.sim.car(v.car.id())).find(|c| c.wreck).map(|c| (c.local(1.9, 0.3), c.h));
+                if let Some(((x, z), h)) = at {
+                    cx.sim.stand(x, z, h);
+                }
+            }
             Some("auto") => self.round.auto = args.get(1).copied() != Some("off"),
-            _ => crate::js::error("derby: vans <n> | van [dist] | fire | off | auto on|off"),
+            _ => crate::js::error("derby: vans <n> | van [dist] | fire | off | wreck | auto on|off"),
         }
     }
 
     fn snapshot_keys(&self) -> &'static [&'static str] {
-        &["derby", "derby_vans", "derby_left", "derby_hp", "derby_out", "derby_won", "derby_played", "derby_bits"]
+        &["derby", "derby_vans", "derby_left", "derby_hp", "derby_out", "derby_won", "derby_played", "derby_bits", "derby_wrecks", "derby_bangers"]
     }
 
     fn snapshot(&self, sim: &Sim, _story: &dyn StoryView) -> String {
         let r = &self.round;
         format!(
-            ",\"derby\":\"{}\",\"derby_vans\":{},\"derby_left\":{},\"derby_hp\":{:.2},\"derby_out\":\"{}\",\"derby_won\":\"{}\",\"derby_played\":{},\"derby_bits\":{}",
+            ",\"derby\":\"{}\",\"derby_vans\":{},\"derby_left\":{},\"derby_hp\":{:.2},\"derby_out\":\"{}\",\"derby_won\":\"{}\",\"derby_played\":{},\"derby_bits\":{},\"derby_wrecks\":{},\"derby_bangers\":{}",
             r.phase.key(),
             self.tally.vans.len(),
             r.left(),
@@ -207,7 +221,9 @@ impl Feature for Derby {
             r.his_out(),
             r.result,
             r.played,
-            r.bits.len()
+            r.bits.len(),
+            r.wrecks(sim),
+            sim.cars().iter().filter(|c| c.stripped.is_some()).count()
         )
     }
 

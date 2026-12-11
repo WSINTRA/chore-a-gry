@@ -1,4 +1,4 @@
-# The derby egg (core/src/derby.rs, harness/docs/derby.md): six vans already stood on The Green (derby vans 6), a seventh by the green's edge; he gets in and drives it on and the derby starts (no counter on the page before it); the line-up, the PA, the count of three and the green flag; the round with his van driving itself as the drivers do (derby auto on), knocks, bits off, smoke; the last van moving wins, him or one of them (either is honest: both are checked), the card, and normal play again with the wrecks left.
+# The derby egg (core/src/derby.rs, harness/docs/derby.md): six vans already stood on The Green (derby vans 6), a seventh by the green's edge; he gets in and drives it on and the derby starts (no counter on the page before it); the line-up, the PA, the count of three and the green flag; the round with his van driving itself as the drivers do (derby auto on), knocks, bits off, smoke; the last van moving wins, him or one of them (either is honest: both are checked), the card, and normal play again: him on foot, all seven vans burnt-out shells on the green (no banger's rules, no way in), standing while he walks off; then a second round started the same way clears them, runs as the first did, and leaves seven new wrecks.
 time 14
 derby vans 6
 expect derby_vans == 6
@@ -56,3 +56,63 @@ release
 wait 2
 shot after
 expect derby_played == 1
+# after the round: him on foot, every van of the field a burnt-out shell where it stopped, no
+# banger's rules left anywhere, the police not minding
+expect in_car == false
+expect derby_wrecks == 7
+expect derby_bangers == 0
+expect heat == 0
+photo -25 9 -52 -29 0.5 -24
+wait 0.5
+shot wrecks
+photo -13 2.2 -41 -26 0.7 -28
+wait 0.3
+shot wrecks-close
+photo off
+# no driving off in one: F by a wreck's door gets him nothing
+derby wreck
+wait 0.5
+tap f
+wait 2
+expect in_car == false
+shot no-way-in
+# he walks off past where the tyres come down: the wrecks stay
+tp 200 -25 0
+wait 3
+expect derby_wrecks == 7
+tp -29 -56 0
+wait 2
+expect derby_wrecks == 7
+# a second round, started as the first: the old wrecks cleared off the green for it
+derby vans 6
+expect derby_vans == 6
+derby van 8
+wait 1
+tap f
+wait 1.5
+expect in_car == true
+hold w 2.5
+until derby == lineup 8
+expect derby_wrecks == 0
+expect derby_bangers == 7
+expect derby_played == 2
+expect derby_left == 7
+wait 1.5
+shot lineup-again
+until derby == run 12
+derby auto on
+wait 6
+shot run-again
+until derby_left < 7 60
+until derby == finish 140
+until derby == idle 15
+expect heat == 0
+derby auto off
+release
+expect in_car == false
+expect derby_wrecks == 7
+expect derby_bangers == 0
+photo -25 9 -52 -29 0.5 -24
+wait 0.5
+shot wrecks-again
+photo off

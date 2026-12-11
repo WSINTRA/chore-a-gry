@@ -186,8 +186,8 @@ fn play(s: &mut Sim, r: &mut Round, secs: f32) -> Vec<Phase> {
 /// The whole of it, from the seventh van rolling on: the line-up, the count, the round driven
 /// to its end (his van driving itself as the drivers do), the finish and back to play. Whoever
 /// wins (it is not fixed), the round ends by its rules: one van left moving, or none, or the
-/// judges' call; every van that is out is out by a rule; nothing burns, the police are not
-/// called, and the drivers get out after.
+/// judges' call; every van that is out is out by a rule; nothing burns while it runs, the
+/// police are not called, and the drivers get out after, him too, leaving the wrecks.
 #[test]
 fn a_derby_plays_through_to_a_winner() {
     let mut s = sim();
@@ -232,6 +232,8 @@ fn a_derby_plays_through_to_a_winner() {
     assert_eq!(s.wanted(), 0, "nobody rang the police");
     assert!(field.iter().filter_map(|id| s.car(*id)).all(|c| c.driver != Driver::Ai), "the drivers out of their vans");
     assert_eq!(r.played, 1);
-    // play goes on: he can drive off in whatever is left of his
+    // play goes on, on foot: every van of the field a burnt-out shell where it stopped, his too
     assert!(!r.on());
+    assert_eq!(s.him().car, None, "he is out of his van");
+    assert!(field.iter().filter_map(|id| s.car(*id)).all(|c| c.wreck && c.stripped.is_none()), "seven wrecks, no bangers");
 }

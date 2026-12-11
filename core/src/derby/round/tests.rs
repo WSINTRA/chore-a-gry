@@ -456,7 +456,7 @@ fn a_driver_backs_into_its_man_rather_than_going_in_nose_first() {
 /// The panel, the snapshot and the renderer's state through each part: the line-up (red flag,
 /// seven in, his number and health), the count (three, two, one), the round (green, GO! for a
 /// moment), the finish (chequered, the card held), and idle (the page told once it is off, then
-/// nothing; the tyres and the vans drawn until he has gone off a way).
+/// nothing; the tyres drawn until he has gone off a way, the wrecks after that too).
 #[test]
 fn the_page_and_the_snapshot_are_told_each_part() {
     let mut s = sim();
@@ -480,7 +480,7 @@ fn the_page_and_the_snapshot_are_told_each_part() {
     assert!(show.vans.iter().filter(|b| b.num != HIS_NUMBER).all(|b| ROOFS[1..].contains(&b.roof)));
     assert_eq!(show.marshal, arena::marshal());
     let snap = dby.snapshot(&s, &d);
-    for want in ["\"derby\":\"lineup\"", "\"derby_left\":7", "\"derby_hp\":1.00", "\"derby_out\":\"\"", "\"derby_won\":\"\"", "\"derby_played\":1", "\"derby_bits\":0"] {
+    for want in ["\"derby\":\"lineup\"", "\"derby_left\":7", "\"derby_hp\":1.00", "\"derby_out\":\"\"", "\"derby_won\":\"\"", "\"derby_played\":1", "\"derby_bits\":0", "\"derby_wrecks\":0", "\"derby_bangers\":7"] {
         assert!(snap.contains(want), "{want} in {snap}");
     }
     let r = &mut dby.round;
@@ -531,9 +531,141 @@ fn the_page_and_the_snapshot_are_told_each_part() {
     assert!(show.arena && show.vans.len() == FIELD && show.flag.0 == Flag::None, "the tyres and the wrecks stay");
     let snap = dby.snapshot(&s, &d);
     assert!(snap.contains("\"derby\":\"idle\"") && snap.contains("\"derby_left\":0") && snap.contains("\"derby_won\":\"him\""), "{snap}");
-    // he goes off a way: taken down
+    assert!(snap.contains("\"derby_wrecks\":7") && snap.contains("\"derby_bangers\":0"), "{snap}");
+    // he goes off a way: taken down, but for the wrecks
     let r = &mut dby.round;
     s.stand(MID.0 + TAKEN_DOWN + 10.0, MID.1, 0.0);
     step(&mut s, r, &d);
-    assert_eq!(r.show(), Show::default(), "taken down");
+    let show = r.show();
+    assert!(!show.arena && show.bits.is_empty() && show.flag.0 == Flag::None, "taken down");
+    assert!(show.vans.len() == FIELD && show.vans.iter().all(|b| b.burnt), "the wrecks stay");
+}
+
+// ---------------------------------------------------------------------------------------------
+// After the round: the wrecks
+// ---------------------------------------------------------------------------------------------
+
+/// A round he wins (the six drivers' health gone at once), played to its end.
+fn won(s: &mut Sim, r: &mut Round, d: &Director) {
+    until(s, r, d, Phase::Run, LINEUP + COUNT + 1.0);
+    let ids: Vec<u32> = r.vans.iter().filter(|v| !v.him).map(|v| v.car.id()).collect();
+    step_with(s, r, d, |s| {
+        for id in &ids {
+            car_mut(s, *id).hp = 0.0;
+        }
+    });
+    until(s, r, d, Phase::Idle, FINISH + 1.0);
+}
+
+/// Every van of the field as the round leaves it: a cold burnt-out shell (no fire, no glass:
+/// `Car::wreck`), with none of a banger's rules, nobody in it, standing where it stopped.
+fn all_wrecks(s: &Sim, ids: &[u32]) {
+    for id in ids {
+        let c = s.car(*id).unwrap_or_else(|| panic!("van {id} still stands"));
+        assert!(c.wreck && c.hp <= 0.0 && c.burn < 0.0, "van {id} burnt out");
+        assert!(c.wreck_t >= crate::sim::WRECK_SMOULDER, "van {id} cold: no flames, no smoke");
+        assert!(c.stripped.is_none(), "van {id} has no banger's rules left");
+        assert!(c.driver == Driver::None && c.ai.is_none(), "nobody in van {id}");
+        assert!(on_the_green(c.x, c.z), "van {id} on The Green");
+        assert!(!tally::counts(c), "a wreck never counts towards another round");
+    }
+}
+
+fn on_the_green(x: f32, z: f32) -> bool {
+    tally::on_green(x, z)
+}
+
+/// The end of a round, won or stopped: he is out of his van, and all seven are burnt-out shells
+/// where they stopped, with no banger's rules; he cannot get into one; nobody rings the police;
+/// they stand when he has gone far enough off for the tyres to come down and for the town to
+/// have tidied away any knocked car he left (but not so far as to let go of The Green), and when
+/// one is shoved and left long enough for a fresh wreck to have cooled away. The renderer gets
+/// them, burnt, with their numbers and dents, with or without the arena.
+#[test]
+fn after_the_round_the_bangers_are_burnt_out_shells_that_stay() {
+    for stopped in [false, true] {
+        let mut s = sim();
+        let d = Director::new("");
+        let mut r = begun(&mut s);
+        let ids: Vec<u32> = r.vans.iter().map(|v| v.car.id()).collect();
+        if stopped {
+            until(&mut s, &mut r, &d, Phase::Run, LINEUP + COUNT + 1.0);
+            r.end(&mut s, false);
+        } else {
+            won(&mut s, &mut r, &d);
+            assert_eq!(r.result, "him");
+        }
+        assert_eq!(r.phase, Phase::Idle);
+        assert_eq!(s.him().car, None, "he is out of his van (stopped: {stopped})");
+        all_wrecks(&s, &ids);
+        assert_eq!(r.wrecks(&s), FIELD);
+        assert!(s.cars().iter().all(|c| c.stripped.is_none()), "no banger left in the town");
+        let show = r.show();
+        assert!(show.arena && show.vans.len() == FIELD && show.vans.iter().all(|b| b.burnt));
+        // he cannot drive off in one: F by its door gets him nothing
+        let (x, z, h) = s.car(ids[0]).map(|c| (c.local(1.9, 0.3), c.h)).map(|((x, z), h)| (x, z, h)).unwrap();
+        s.stand(x, z, h);
+        s.step(&Input { use_pressed: true, ..Input::default() }, DT);
+        for _ in 0..(3.0 / DT) as usize {
+            step(&mut s, &mut r, &d);
+        }
+        assert_eq!(s.him().car, None, "nobody gets into a wreck");
+        assert_eq!(s.wanted(), 0, "the police are not called");
+        // shoved and left: it is not cleared away as a fresh wreck would be
+        car_mut(&mut s, ids[1]).vx = 2.0;
+        for _ in 0..((crate::sim::WRECK_GONE - crate::sim::WRECK_SMOULDER + 5.0) / DT) as usize {
+            step(&mut s, &mut r, &d);
+        }
+        assert!(s.car(ids[1]).is_some_and(|c| c.wreck), "a shoved wreck still stands");
+        // he goes off past where the tyres come down and past where the town tidies away a
+        // knocked car: the wrecks stand while The Green is loaded
+        s.stand(MID.0 + 310.0, MID.1, 0.0);
+        for _ in 0..(2.0 / DT) as usize {
+            step(&mut s, &mut r, &d);
+        }
+        assert!(s.world().cells.contains_key(&crate::grid::cell_of(MID.0, MID.1)), "The Green still loaded 310 m off");
+        all_wrecks(&s, &ids);
+        let show = r.show();
+        assert!(!show.arena && show.bits.is_empty(), "the tyres taken down");
+        assert!(show.vans.len() == FIELD && show.vans.iter().all(|b| b.burnt), "the wrecks drawn still");
+    }
+}
+
+/// A new round clears the last one's wrecks off the green, all of them gone from the town at
+/// once (not left behind, not marked to go some time), and runs as any round does: seven
+/// bangers, none of them a wreck, the line-up, the count, the run, the finish, and seven new
+/// wrecks after it.
+#[test]
+fn a_new_round_clears_the_wrecks_and_runs_as_ever() {
+    let mut s = sim();
+    let d = Director::new("");
+    let mut r = begun(&mut s);
+    let old: Vec<u32> = r.vans.iter().map(|v| v.car.id()).collect();
+    won(&mut s, &mut r, &d);
+    all_wrecks(&s, &old);
+    // the next seven
+    s.stand(MID.0, MID.1 - 30.0, 0.0);
+    let mut field: Vec<u32> = (0..FIELD - 1).map(|k| tally::stand_van(&mut s, k)).collect();
+    field.push(tally::sit_him_in_a_van(&mut s, &field));
+    r.begin(&mut s, &field);
+    assert!(old.iter().all(|id| s.car(*id).is_none()), "the old wrecks are gone");
+    assert!(s.cars().iter().all(|c| !c.wreck), "nothing burnt out on the green");
+    assert_eq!(r.wrecks(&s), 0);
+    assert_eq!(r.vans.len(), FIELD);
+    assert!(field.iter().all(|id| s.car(*id).is_some_and(|c| c.stripped.is_some() && !c.wreck)), "seven bangers");
+    assert_eq!(r.played, 2);
+    let mut phases = vec![r.phase];
+    r.auto = true;
+    for _ in 0..((LINEUP + COUNT + ROUND_MAX + FINISH + 5.0) / DT) as usize {
+        step(&mut s, &mut r, &d);
+        if phases.last() != Some(&r.phase) {
+            phases.push(r.phase);
+        }
+        if r.phase == Phase::Idle {
+            break;
+        }
+    }
+    assert_eq!(phases, [Phase::Lineup, Phase::Count, Phase::Run, Phase::Finish, Phase::Idle]);
+    all_wrecks(&s, &field);
+    assert_eq!(s.cars().iter().filter(|c| c.wreck).count(), FIELD, "this round's seven, the last's gone");
 }

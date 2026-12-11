@@ -39,13 +39,15 @@ const ROUNDEL: u32 = 0xf2f0e8;
 const NUMBER: u32 = 0x141414;
 const BOARD: u32 = 0x161616;
 const RUST: u32 = 0x6e3a1c;
+/// What a burnt-out shell's marks are charred towards.
+const SOOT: u32 = 0x1c1916;
 
 #[derive(Default)]
 pub(crate) struct DerbyGfx {
     arena: Option<H>,
-    /// Each banger's marks: the car's frame they hang on (made again with the figure), and
-    /// the node.
-    marks: HashMap<u32, (H, H)>,
+    /// Each banger's marks: the car's frame they hang on (made again with the figure, as it is
+    /// when it is burnt out), the node, and whether they are charred.
+    marks: HashMap<u32, (H, H, bool)>,
     bits: Vec<H>,
     /// The flag's stick and cloth, and which flag the cloth is.
     flag: Option<(H, H, Flag)>,
@@ -132,40 +134,51 @@ fn number(g: &mut Geo, n: u8, c: V3, right: V3, up: V3, out: V3, h: f32, seed: u
 }
 
 /// A banger's marks, in its model's frame.
-fn marks(d: Dims, num: u8, roof: u32, seed: u32) -> Parts {
+fn marks(d: Dims, num: u8, roof: u32, seed: u32, burnt: bool) -> Parts {
     let mut p = Parts::default();
+    // (on a burnt-out shell the paint is charred nearly to the soot, the numbers just made out)
+    let ch = |c: u32| if burnt { charred(c) } else { c };
     let (x, y, z) = (V3::x(), V3::y(), V3::z());
     let len = d.front - d.back;
     // the roof painted in its grade's colour, all over (a skin just proud of it)
-    slab(p.col(roof), v3(d.back + len * 0.47, d.roof + 0.006, 0.0), x, y, z, v3(len * 0.78, 0.012, d.half * 1.78));
+    slab(p.col(ch(roof)), v3(d.back + len * 0.47, d.roof + 0.006, 0.0), x, y, z, v3(len * 0.78, 0.012, d.half * 1.78));
     // the number board on the roof, stood up along the van, read from either side
     let bx = d.back + len * 0.55;
     let by = d.roof + 0.32;
-    slab(p.col(BOARD), v3(bx, by, 0.0), x, y, z, v3(0.7, 0.46, 0.03));
+    slab(p.col(ch(BOARD)), v3(bx, by, 0.0), x, y, z, v3(0.7, 0.46, 0.03));
     for s in [-0.4f32, 0.4] {
-        slab(p.col(POST), v3(bx + s * 0.6, d.roof + 0.05, 0.0), x, y, z, v3(0.04, 0.14, 0.04));
+        slab(p.col(ch(POST)), v3(bx + s * 0.6, d.roof + 0.05, 0.0), x, y, z, v3(0.04, 0.14, 0.04));
     }
     for side in [1.0f32, -1.0] {
-        number(p.col(ROUNDEL), num, v3(bx, by, side * 0.017), x * side, y, z * side, 0.34, seed);
+        number(p.col(ch(ROUNDEL)), num, v3(bx, by, side * 0.017), x * side, y, z * side, 0.34, seed);
     }
     // a roundel on each side of the load bay, with the number on it in black
     let (rx, ry) = (d.back + len * 0.36, d.roof * 0.55);
     for side in [1.0f32, -1.0] {
         let at = v3(rx, ry, side * (d.half + 0.004));
         let face = Matrix4::new_translation(&at) * rot_x(side * PI * 0.5).to_homogeneous();
-        p.col(ROUNDEL).prism(&face, 0.42, 0.42, 0.006, 16, true);
+        p.col(ch(ROUNDEL)).prism(&face, 0.42, 0.42, 0.006, 16, true);
         // (read from outside: along +x on the driver's side, along -x on the other)
-        number(p.col(NUMBER), num, at + z * side * 0.006, x * side, y, z * side, 0.5, seed + 7);
+        number(p.col(ch(NUMBER)), num, at + z * side * 0.006, x * side, y, z * side, 0.5, seed + 7);
         // rust about the arches and the sills
         for k in 0..3 {
             let h = crate::math::hash(seed as i32, k + if side > 0.0 { 0 } else { 10 }, 991);
             let u = (h % 1000) as f32 / 1000.0;
             let w = 0.2 + (h >> 10) as f32 % 100.0 / 300.0;
             let (ux, uy) = (d.back + 0.4 + u * (len - 0.8), 0.32 + ((h >> 4) % 100) as f32 / 500.0);
-            slab(p.col(RUST), v3(ux, uy, side * (d.half + 0.003)), x, y, z * side, v3(w, w * 0.55, 0.004));
+            slab(p.col(ch(RUST)), v3(ux, uy, side * (d.half + 0.003)), x, y, z * side, v3(w, w * 0.55, 0.004));
         }
     }
     p
+}
+
+/// A colour charred: most of the way to soot.
+fn charred(c: u32) -> u32 {
+    let mix = |sh: u32| {
+        let (a, b) = (((c >> sh) & 0xff) as f32, ((SOOT >> sh) & 0xff) as f32);
+        ((a + (b - a) * 0.72).round() as u32) << sh
+    };
+    mix(16) | mix(8) | mix(0)
 }
 
 /// The arena, in the world.
@@ -276,7 +289,7 @@ impl DerbyGfx {
         // the bangers' marks and dents
         let d = *self.dims.get_or_insert_with(van_dims);
         let want: HashSet<u32> = show.vans.iter().map(|v| v.id).collect();
-        self.marks.retain(|id, (_, h)| {
+        self.marks.retain(|id, (_, h, _)| {
             let keep = want.contains(id);
             if !keep {
                 scene.remove(*h);
@@ -288,14 +301,14 @@ impl DerbyGfx {
             if c.kind != CarKind::Van {
                 continue;
             }
-            let fresh = self.marks.get(&v.id).is_none_or(|(frame, _)| *frame != g.frame);
+            let fresh = self.marks.get(&v.id).is_none_or(|(frame, _, burnt)| *frame != g.frame || *burnt != v.burnt);
             if fresh {
-                if let Some((_, old)) = self.marks.remove(&v.id) {
+                if let Some((_, old, _)) = self.marks.remove(&v.id) {
                     scene.remove(old);
                 }
-                let h = parts_node(scene, mats, marks(d, v.num, v.roof, v.id), true);
+                let h = parts_node(scene, mats, marks(d, v.num, v.roof, v.id, v.burnt), true);
                 scene.link(h, g.frame);
-                self.marks.insert(v.id, (g.frame, h));
+                self.marks.insert(v.id, (g.frame, h, v.burnt));
             }
             let [front, rear, side] = v.dents;
             if front + rear + side < 0.02 {

@@ -52,7 +52,7 @@ fn show(vans: Vec<Banger>, bits: Vec<Bit>, flag: Flag) -> Show {
 }
 
 fn banger(id: u32, num: u8, dents: [f32; 3]) -> Banger {
-    Banger { id, num, roof: 0xf2d21a, dents, out: false }
+    Banger { id, num, roof: 0xf2d21a, dents, out: false, burnt: false }
 }
 
 /// The arena stands on The Green: every piece of it (the tyres, the bales, the rope and its
@@ -97,7 +97,7 @@ fn a_bangers_marks_follow_its_number() {
     let d = van_dims();
     let per = slab_verts();
     for n in [7u8, 13, 4, 88, 99, 3, 66] {
-        let p = marks(d, n, 0xf2d21a, 5);
+        let p = marks(d, n, 0xf2d21a, 5, false);
         let black = of(&p.solid, NUMBER);
         assert_eq!(black.len(), 2 * strokes(n) * per, "No. {n}: a stroke a stroke, each side");
         // (the white on the board: above the roof)
@@ -107,7 +107,7 @@ fn a_bangers_marks_follow_its_number() {
         assert!(!of(&p.solid, 0xf2d21a).is_empty());
     }
     // "17": the 1 is two strokes, the 7 three
-    let p = marks(d, 17, 0xf2d21a, 5);
+    let p = marks(d, 17, 0xf2d21a, 5, false);
     let black = of(&p.solid, NUMBER);
     for side in [1.0f32, -1.0] {
         let these: Vec<V3> = black.iter().copied().filter(|q| q.z * side > 0.0).collect();
@@ -116,6 +116,22 @@ fn a_bangers_marks_follow_its_number() {
         let (one, seven) = (mean(&these[..2 * per]), mean(&these[2 * per..]));
         assert!((seven - one) * side > 0.1, "side {side}: the 1 at {one:.2}, the 7 at {seven:.2}");
     }
+}
+
+/// A burnt-out shell keeps its marks where they were, every one, but charred: nothing of the
+/// white roundels, the roof's paint or the rust is left as it was (the black was black already),
+/// and nothing on it is lighter than a dark grey.
+#[test]
+fn a_wrecks_marks_are_charred() {
+    let d = van_dims();
+    let (fresh, burnt) = (marks(d, 13, 0xf2d21a, 5, false), marks(d, 13, 0xf2d21a, 5, true));
+    assert_eq!(fresh.solid.v.len(), burnt.solid.v.len(), "the same marks");
+    for c in [ROUNDEL, RUST, 0xf2d21a] {
+        assert!(of(&burnt.solid, c).is_empty(), "{c:06x} charred");
+    }
+    let light = |c: u32| ((c >> 16) & 0xff).max((c >> 8) & 0xff).max(c & 0xff);
+    assert!(light(charred(ROUNDEL)) < 0x60 && light(charred(0xf2d21a)) < 0x60);
+    assert!(light(charred(ROUNDEL)) > light(charred(NUMBER)), "the numbers just made out");
 }
 
 /// One van on The Green and the renderer's own figure of it, built by a frame of `sync`; its id.
@@ -142,7 +158,7 @@ fn the_marks_hang_on_the_vans_in_the_field() {
     let car = a_van(&mut s, &mut scene, &mut r, CarKind::Sedan, -26.0);
     let sh = show(vec![banger(van, 13, [0.0; 3]), banger(car, 22, [0.0; 3])], vec![], Flag::Red);
     pose(&mut r, &mut scene, &s, &sh, 0.0);
-    let (frame, h) = r.derby.marks[&van];
+    let (frame, h, _) = r.derby.marks[&van];
     assert_eq!(frame, r.cars[&van].frame);
     assert_eq!(scene.get(h).and_then(|n| n.parent), Some(frame), "on the van's frame");
     assert!(!scene.get(h).unwrap().surfs.is_empty());
