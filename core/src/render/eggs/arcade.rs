@@ -24,6 +24,8 @@ const ORB_R: f32 = 0.24;
 /// How far each arm is turned in, thrown, for the heels of the hands to meet (radians: about
 /// half the shoulders' width over the arm's length).
 const THROW_IN: f32 = 0.3;
+/// How high the rising fist takes him off the ground at its top, metres: a jump, not a float.
+const RISE_UP: f32 = 0.4;
 
 #[derive(Default)]
 pub(crate) struct ArcadeGfx {
@@ -175,7 +177,7 @@ impl ArcadeGfx {
 }
 
 /// One of their moves over his figure as posed.
-fn pose_move(scene: &mut Scene, g: &HumanGfx, act: Act, t: f32) {
+fn pose_move(scene: &mut Scene, g: &HumanGfx, act: Act, _t: f32) {
     let put = |scene: &mut Scene, h: H, q: UnitQuaternion<f32>| {
         let n = scene.node(h);
         n.rot = q;
@@ -221,18 +223,23 @@ fn pose_move(scene: &mut Scene, g: &HumanGfx, act: Act, t: f32) {
             }
         }
         Act::Rise(k) => {
-            // up off the ground, his right fist over his head, the left knee up
+            // an uppercut that takes him up off the ground and lets him down again (`k` rises and
+            // falls with the move): a hop of no more than `RISE_UP`, the body turned into the
+            // punch and leant back a little off it, his right fist up over his head, the left
+            // knee driven up and the standing leg bent under him
             {
                 let n = scene.node(g.root);
-                n.pos.y += 1.3 * k;
-                n.rot *= rot_y(0.6 * k * (t * 0.0 + 1.0));
+                n.pos.y += RISE_UP * k;
+                n.rot *= rot_y(0.6 * k) * rot_x(-0.12 * k);
             }
             put(scene, g.arm[1], rot_z(-0.15) * rot_x(-2.9 * k.max(0.4)));
-            put(scene, g.fore[1], rot_x(-0.25));
+            put(scene, g.fore[1], rot_x(-0.25 * (1.0 - k) - 0.1));
             put(scene, g.arm[0], rot_x(-0.4));
             put(scene, g.fore[0], rot_x(-1.9));
             put(scene, g.leg[0], rot_x(-1.3 * k));
             put(scene, g.shin[0], rot_x(1.7 * k));
+            put(scene, g.leg[1], rot_x(-0.25 * k));
+            put(scene, g.shin[1], rot_x(0.55 * k));
         }
     }
     pose_helpers(scene, g);

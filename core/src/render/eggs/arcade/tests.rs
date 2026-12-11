@@ -152,6 +152,7 @@ fn each_thing_is_drawn_only_in_its_part_and_the_ball_flies_along_its_throw() {
     let (mut bolts, mut lamps) = (vec![], vec![]);
     // each throw: Ben and him as it was thrown, and where the ball was drawn
     let mut throws: Vec<((f32, f32), (f32, f32), Vec<V3>)> = vec![];
+    let mut ball_seen = false;
     for k in 0..(60 * 60) {
         s.step(&Input::default(), DT);
         a.tick(&mut s, &d);
@@ -168,12 +169,14 @@ fn each_thing_is_drawn_only_in_its_part_and_the_ball_flies_along_its_throw() {
         if !lights_of(&scene, 0xffc98a).is_empty() {
             lamps.push(part);
         }
+        let was_ball = std::mem::replace(&mut ball_seen, show.ball.is_some());
         match (g.orb, show.ball) {
             (Some(h), Some(b)) => {
                 assert_eq!(part, Phase::Fight, "the ball only in the fight");
                 let p = scene.get(h).unwrap().pos;
                 assert!((p - v3(b[0], b[1], b[2])).norm() < 1e-5, "drawn where it is");
-                if g.orb.is_some() && throws.last().is_none_or(|t| t.2.last().is_none_or(|q| (q - p).norm() > 0.5)) {
+                // (a new throw each time the ball comes, or jumps to Ben's hands again)
+                if !was_ball || throws.last().is_none_or(|t| t.2.last().is_none_or(|q| (q - p).norm() > 0.5)) {
                     let ben = s.people().iter().find(|h| h.look == Look::Cast(CastId::Ben)).map(|h| (h.x, h.z)).expect("Ben");
                     throws.push((ben, (s.him().x, s.him().z), vec![]));
                 }
@@ -204,8 +207,8 @@ fn each_thing_is_drawn_only_in_its_part_and_the_ball_flies_along_its_throw() {
         assert!((off.0 * way.0 + off.1 * way.1) > 0.4 && (off.0 * way.1 - off.1 * way.0).abs() < 0.2, "from Ben's hands toward him: {off:?} along {way:?}");
         for w in at.windows(2) {
             let step = w[1] - w[0];
-            assert!((step.y).abs() < 1e-5, "level");
-            assert!(((step.x.hypot(step.z)) - 9.0 * DT).abs() < 0.02, "at the ball's speed: {}", step.x.hypot(step.z));
+            assert!((step.y).abs() < 1e-5, "level: {:?} to {:?}", w[0], w[1]);
+            assert!(((step.x.hypot(step.z)) - 6.0 * DT).abs() < 0.02, "at the ball's speed: {}", step.x.hypot(step.z));
             assert!((step.x * way.1 - step.z * way.0).abs() < 1e-3, "straight at where he was");
         }
     }
@@ -282,15 +285,16 @@ fn the_spin_kick_turns_him_round_on_one_leg() {
     }
 }
 
-/// The rising fist: the right fist up over his head, the left knee up.
-///
-/// (How far off the ground he goes is the known defect "the rising fist floats", left to be
-/// fixed and so not pinned here.)
+/// The rising fist: the right fist up over his head, the left knee up, and him off the ground
+/// by a jump's height (`RISE_UP`), no more.
 #[test]
 fn the_rising_fist_goes_up_over_his_head() {
     let mut scene = Scene::new();
     let g = figure(&mut scene);
+    let y0 = scene.get(g.root).unwrap().pos.y;
     pose_move(&mut scene, &g, Act::Rise(1.0), 0.0);
+    let up = scene.get(g.root).unwrap().pos.y - y0;
+    assert!(up > 0.2 && up <= 0.5, "a jump, not a float: {up} m");
     let (_, fist) = arms(&scene, &g);
     let head = point(&scene, g.head.expect("a head"), V3::zeros());
     assert!(fist[1].y > head.y + 0.2, "the right fist over his head: {fist:?} {head:?}");

@@ -203,6 +203,8 @@ pub struct Boxing {
     /// A street fight: how long it has gone on, and whether somebody has rung the police.
     pub(crate) street_t: f32,
     pub(crate) called: bool,
+    /// A street fight nobody comes to stand round and watch (`unwatched`).
+    unwatched: bool,
     quiet: f32,
     action: f32,
     melted: bool,
@@ -318,10 +320,19 @@ impl Boxing {
         self.called = true;
     }
 
+    /// A street fight nobody comes to stand round and watch, and those who have go back to what
+    /// they were doing (the arcade egg's set piece, whose stage is kept clear, says so from the
+    /// strike on). Until the street fight is over.
+    pub(crate) fn unwatched(&mut self, sim: &mut Sim) {
+        self.unwatched = true;
+        self.watchers_release(sim);
+    }
+
     /// The street fight over: nothing kept of it.
     fn street_over(&mut self) {
         self.street_t = 0.0;
         self.called = false;
+        self.unwatched = false;
         self.melted = false;
         self.me.downs = 0;
         self.fallen = 0;
@@ -495,6 +506,7 @@ impl Default for Boxing {
             last: String::new(),
             street_t: 0.0,
             called: false,
+            unwatched: false,
             quiet: 0.0,
             action: 9.0,
             melted: false,
@@ -1463,7 +1475,9 @@ impl Boxing {
         if foes > 0 && self.action < 5.0 {
             if self.street_t == 0.0 {
                 sim.scare(px, pz, 5.5);
-                self.watchers_gather(sim, px, pz, 7.5, 6, 0);
+                if !self.unwatched {
+                    self.watchers_gather(sim, px, pz, 7.5, 6, 0);
+                }
             }
             if self.street_on(dt) {
                 if sim.heat.level == 0 {
