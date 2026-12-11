@@ -32,7 +32,39 @@ box foe near 9
 wait 0.4
 speed 0.1
 hold shift+fire 0.3
+# a brawler takes in about a quarter of the hooks thrown at him before they land, and guards
+# or ducks a third of those (core/src/boxing/mind.rs `watch`, `answer`; `box foe near` holds
+# his punches, not his eyes): a hook read is the game, so it is checked for what it was
+# (blocked or ducked, nothing else) and another thrown, three in all at the most
+until box_last == hook:clean 20 or box_move != hook
+if box_last != hook:clean
+state hook-front-read
+if box_last != hook:blocked
+expect box_last == hook:slipped
+end
+speed 1
+wait 1.5
+box foe daze 0
+box foe near 9
+wait 0.4
+speed 0.1
+hold shift+fire 0.3
+until box_last == hook:clean 20 or box_move != hook
+if box_last != hook:clean
+state hook-front-read
+if box_last != hook:blocked
+expect box_last == hook:slipped
+end
+speed 1
+wait 1.5
+box foe daze 0
+box foe near 9
+wait 0.4
+speed 0.1
+hold shift+fire 0.3
 until box_last == hook:clean 20
+end
+end
 burst hook-front 16 0.0
 speed 1
 wait 1.5
@@ -95,7 +127,35 @@ box foe near 9
 wait 0.4
 speed 0.1
 hold shift+fire 0.3
+until box_last == hook:clean 20 or box_move != hook
+if box_last != hook:clean
+state hook-side-read
+if box_last != hook:blocked
+expect box_last == hook:slipped
+end
+speed 1
+wait 1.5
+box foe daze 0
+box foe near 9
+wait 0.4
+speed 0.1
+hold shift+fire 0.3
+until box_last == hook:clean 20 or box_move != hook
+if box_last != hook:clean
+state hook-side-read
+if box_last != hook:blocked
+expect box_last == hook:slipped
+end
+speed 1
+wait 1.5
+box foe daze 0
+box foe near 9
+wait 0.4
+speed 0.1
+hold shift+fire 0.3
 until box_last == hook:clean 20
+end
+end
 burst hook-side 16 0.0
 speed 1
 wait 1.5
