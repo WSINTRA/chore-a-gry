@@ -86,6 +86,15 @@ pub fn lamps_on(hour: f32) -> bool {
     crate::sun::sun_at(hour)[1] < 0.052
 }
 
+/// How dark it is at an hour: 0 by day, 1 at night, rising smoothly through dusk (the sun from 9
+/// degrees up to 5 down) and falling through dawn. The client's lit windows, lamps and exposure
+/// follow it (`sky::dark_at`), and so does the pickups' glow (`render/pickglow.rs`).
+pub fn dark(hour: f32) -> f32 {
+    let el = crate::sun::sun_at(hour)[1].clamp(-1.0, 1.0).asin().to_degrees();
+    let t = ((el + 5.0) / 14.0).clamp(0.0, 1.0);
+    1.0 - t * t * (3.0 - 2.0 * t)
+}
+
 /// The hour in a save (`hr=`), if it has one.
 pub fn saved_hour(saved: &str) -> Option<f32> {
     saved.split(';').find_map(|kv| kv.strip_prefix("hr=")).and_then(|v| v.parse::<f32>().ok()).filter(|h| (0.0..24.0).contains(h))

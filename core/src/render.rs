@@ -59,6 +59,8 @@ mod motos;
 mod moves;
 mod people;
 pub(crate) use people::*;
+/// The pickups' glow after dark.
+mod pickglow;
 /// SCOOTERS: the old lads' mobility scooters under them on the pavements.
 mod scooters;
 /// The traffic signals' and the level crossings' lamps, and the crossings' booms.
@@ -242,6 +244,8 @@ const POSING: &[(&str, &[(Pass, Pose)])] = &[
     ("derby", derby::POSES),
     // Street: after the people, under whom it goes
     ("scooters", scooters::POSES),
+    // Player: after the pickups, whose places it follows
+    ("pickglow", pickglow::POSES),
 ];
 
 /// The renderer's own posing.
@@ -335,6 +339,8 @@ pub struct Render {
     telly: telly::TellyGfx,
     /// the soft clocks' hands and ants (`render/clocks.rs`)
     clocks: clocks::ClocksGfx,
+    /// the pickups' glow after dark (`render/pickglow.rs`)
+    pickglow: pickglow::PickGlow,
     /// the lit lamps of the signals and level crossings, the crossings' booms (`render/signals.rs`)
     signals: signals::SignalsGfx,
     /// MOVES: what the moves' posing carries from frame to frame.
@@ -640,6 +646,7 @@ impl Render {
             scooters: Default::default(),
             telly: Default::default(),
             clocks: Default::default(),
+            pickglow: Default::default(),
             signals: Default::default(),
             moves_gfx: Default::default(),
             stealth: Default::default(),
@@ -1077,7 +1084,7 @@ mod tests {
     #[test]
     fn posing_runs_in_the_order_registered() {
         let names: Vec<&str> = POSING.iter().map(|p| p.0).collect();
-        assert_eq!(names, ["render", "doors", "stealthgfx", "strays", "far", "fightgfx", "telly", "clocks", "signals", "motos", "vardergfx", "eggs", "sitegfx", "tack", "derby", "scooters"]);
+        assert_eq!(names, ["render", "doors", "stealthgfx", "strays", "far", "fightgfx", "telly", "clocks", "signals", "motos", "vardergfx", "eggs", "sitegfx", "tack", "derby", "scooters", "pickglow"]);
         // and each pass a list poses in is one `sync` runs
         assert!(POSING.iter().flat_map(|p| p.1).all(|(pass, _)| Pass::ALL.contains(pass)));
     }

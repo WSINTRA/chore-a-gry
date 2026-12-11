@@ -1,7 +1,10 @@
-# The town's pickups in daylight (core/src/render.rs `sync_pickups`, assets/props.py `pickups`): each of the three, health, armour and ammo, from a normal play distance behind him, beside him for its size, and up close; then the heart after dark, under the lamps
+# The town's pickups in daylight (core/src/render.rs `sync_pickups`, assets/props.py `pickups`): each of the three, health, armour and ammo, from a normal play distance behind him, beside him for its size, and up close; then after dark (their glow, core/src/render/pickglow.rs) each from a play distance and from 30 m, the tin close, and at dusk, and the tin from 30 m back at noon
 time 13
 hud off
 expect hp == 100
+# no glow by day
+expect pickup_glow < 0.02
+expect pickups_lit == 0
 goto pickup health 9
 wait 1.5
 shot health-play
@@ -44,3 +47,50 @@ time 23
 goto pickup health 6
 wait 1.5
 shot health-night
+# the glow at full after dark
+expect pickup_glow > 0.95
+expect pickups_lit >= 1
+watch pickup 0 25 2.5
+wait 0.5
+shot health-night-far
+photo off
+goto pickup armour 9
+wait 1.5
+shot armour-night
+watch pickup 0 25 2.5
+wait 0.5
+shot armour-night-far
+photo off
+goto pickup ammo 9
+wait 1.5
+shot ammo-night
+watch pickup 0 2.2 1.4
+wait 0.5
+shot ammo-night-close
+watch pickup 90 25 2.5
+wait 0.5
+shot ammo-night-far
+photo off
+time 20.6
+goto pickup health 9
+wait 1.5
+shot health-dusk
+# coming up at dusk
+expect pickup_glow > 0.2
+expect pickup_glow < 0.95
+expect pickups_lit >= 1
+goto pickup armour 9
+wait 1.5
+shot armour-dusk
+goto pickup ammo 9
+wait 1.5
+shot ammo-dusk
+watch pickup 90 25 2.5
+wait 0.5
+shot ammo-dusk-far
+time 13
+wait 0.5
+shot ammo-day-far
+# and gone again at noon
+expect pickups_lit == 0
+photo off

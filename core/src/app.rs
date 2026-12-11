@@ -123,6 +123,8 @@ pub const SNAPSHOT_KEYS: &[&str] = &[
     "trap_dist", "horses", "horses_loose", "horse_dist", "horses_near", "trap_pops", "course", "course_runs",
     "course_gap", "hare_out", "dog_kmh", "riding", "ride_ai", "ride_m", "ride_hold", "ride_last", "ride_bark",
     "rides", "sheep", "sheep_dist", "sheep_walking", "sheep_alert", "sheep_off",
+    // Render::pickglow_snapshot: the pickups' glow after dark, how dark it is for it, how many glow
+    "pickup_glow", "pickups_lit",
 ];
 
 impl App {
@@ -312,7 +314,7 @@ impl App {
             crate::daytime::clock_text(self.hour),
             self.story.day_hint().unwrap_or(""),
             crate::daytime::lamps_on(self.hour),
-            self.ground_snapshot() + &self.horsebox_snapshot() + &self.board_snapshot() + &self.police_snapshot() + &self.animq_snapshot(),
+            self.ground_snapshot() + &self.horsebox_snapshot() + &self.board_snapshot() + &self.police_snapshot() + &self.animq_snapshot() + &self.render.pickglow_snapshot(),
             self.blend_snapshot(),
             crate::animals::of(s).snapshot(s) + &crate::ride::snapshot(s),
             // the features' fields

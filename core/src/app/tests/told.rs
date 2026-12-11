@@ -37,6 +37,7 @@ const SHELL: &[(&str, &[&str])] = &[
             "sheep_walking", "sheep_alert", "sheep_off",
         ],
     ),
+    ("shell_pickups", &["pickup_glow", "pickups_lit"]),
     ("shell_ride", &["riding", "ride_ai", "ride_m", "ride_hold", "ride_last", "ride_bark", "rides"]),
 ];
 
