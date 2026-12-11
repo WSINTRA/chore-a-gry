@@ -57,6 +57,9 @@ pub(crate) fn all() -> Features {
         // old lads on mobility scooters on the pavements (`scooters.rs`; the simulation's own
         // part is `sim/scooter.rs`): its count kept with the world
         Box::new(crate::scooters::Scooters),
+        // the scooter races' routes, opened by the Pavement Proficiency (`races.rs`; the routes
+        // themselves are the map's, `courses.rs`): its state is the feature's own
+        Box::new(crate::races::Races::default()),
         // (the dev menu's switches, `dev.rs`, come after all of these: `App::new` adds them)
     ]
 }

@@ -49,6 +49,8 @@ mod plant;
 mod puppets;
 pub mod prejudice;
 mod radio;
+/// The scooter races' routes opened, one shown, and the harness's bot that rides it.
+mod races;
 pub mod ragdoll;
 pub mod record;
 pub mod render;
@@ -74,6 +76,6 @@ pub mod weather;
 
 /// The map crate's modules, at the paths they had before the split (`crate::town::...` here,
 /// `chore_core::tex::...` in the client).
-pub use chore_map::{coats, docks, footing, gfx, grid, look, math, meshgen, models, roads, sun, tex, town, world};
+pub use chore_map::{coats, courses, docks, footing, gfx, grid, look, math, meshgen, models, roads, sun, tex, town, world};
 
 pub use nalgebra;
