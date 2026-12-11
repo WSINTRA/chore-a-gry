@@ -23,6 +23,8 @@ import * as dev from './dev.js'
 import { CLOCK_MINUTES } from './config.js'
 // phones and tablets (landscape only, the render scale), and full screen on every platform
 import * as mobile from './mobile.js'
+// the Pavement Proficiency's clipboard and card (core/src/proficiency.rs)
+import * as prof from './prof.js'
 
 const $ = (id) => document.getElementById(id)
 const params = new URLSearchParams(location.search)
@@ -998,6 +1000,8 @@ const PANELS = {
   arcade: (j) => drawArcade(j),
   // the derby on The Green: the count, the cards, the board (core/src/derby.rs)
   derby: (j) => drawDerby(j),
+  // the Pavement Proficiency: the clock, the penalties, the whistle, the card (core/src/proficiency.rs)
+  prof: (j) => prof.draw(j),
 }
 
 // The derby on The Green (core/src/derby/round.rs): a hand-painted board in the corner while a
@@ -2179,4 +2183,7 @@ if (params.get('blend') === '0') test.cmds.push('blend 0')
 for (const [rule] of dev.RULES) if (params.get(rule) === '0') test.cmds.push(`rule ${rule} 0`)
 // ?story=<scene id> starts that scene once the game is running (for writers)
 if (params.get('story') && params.get('story') !== '0') test.cmds.push('story start ' + params.get('story'))
+// ?prof=1 lays the Pavement Proficiency's cone course on the paved square on The Front, with a
+// scooter lent at its start, and stands him by it (core/src/proficiency.rs)
+if (params.get('prof') === '1') test.cmds.push('prof camp')
 if (AUTO) moduleGame.then(() => { input.started = true; $('menu').style.display = 'none'; return moduleGame }).then((main) => { played(); main() }).catch(() => { /* told above */ })
