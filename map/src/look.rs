@@ -142,10 +142,10 @@ impl Look {
     }
 
     /// How fast they walk, as a share of the usual (`Person::pace`): an old lad on his mobility
-    /// scooter goes at its pace, not his own (`SCOOTER_PACE`).
+    /// scooter goes at its pace, his own of 4 to 8 mph (`scooter_mph`), not his walk's.
     pub fn pace(self) -> f32 {
         match self {
-            Look::Folk(FolkId::Scooter, _) => SCOOTER_PACE,
+            Look::Folk(FolkId::Scooter, h) => scooter_mph(h) * 0.44704 / WALK,
             _ => self.row().pace,
         }
     }
@@ -251,9 +251,24 @@ pub enum FolkId {
     Scooter,
 }
 
-/// How fast an old lad rides his scooter along the pavement, as a share of a walker's usual
-/// pace (`Look::pace`): about 4 mph, a pavement scooter's limit.
-pub const SCOOTER_PACE: f32 = 1.05;
+/// How fast old lads ride their scooters along the pavement, mph: the slowest and the fastest.
+pub const SCOOTER_MPH: (f32, f32) = (4.0, 8.0);
+
+/// A walker's usual pace, m/s (the middle of the passers-by's 1.5 to 1.98).
+const WALK: f32 = 1.74;
+
+/// An old lad on his scooter at height `h` (0 to 7) and pace `pace` (0, the slowest, to 31, the
+/// fastest; above that it wraps): his look's number, with the pace kept above the height.
+pub fn scooter_rider(h: u8, pace: u8) -> u8 {
+    (h % 8) | (pace % 32) << 3
+}
+
+/// How fast the old lad of look number `h` (`Look::Folk(FolkId::Scooter, h)`) rides his scooter
+/// along the pavement, mph: his own pace of the 32 between `SCOOTER_MPH`'s (`scooter_rider`).
+pub fn scooter_mph(h: u8) -> f32 {
+    let (lo, hi) = SCOOTER_MPH;
+    lo + (hi - lo) * (h >> 3) as f32 / 31.0
+}
 
 impl FolkId {
     pub const ALL: [FolkId; 7] = [FolkId::Pensioner, FolkId::Mum, FolkId::Postie, FolkId::Headscarf, FolkId::Goth, FolkId::Busker, FolkId::Scooter];

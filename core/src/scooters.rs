@@ -5,6 +5,7 @@
 //! farm's engines' voice (`farmyard.rs` `engine`, `hw.farmEngine` 3).
 use crate::feature::{Cx, Feature, StoryView};
 use crate::footing::{self, Asker, Hint};
+use crate::look;
 use crate::sim::{scooter, CarKind, Driver, Event, FolkId, HKind, Known, Look, Sim};
 
 /// How many old lads have come off their scooters, and how many of those he tipped off.
@@ -30,7 +31,7 @@ pub(crate) struct Scooters;
 const ABOUT: f32 = 120.0;
 
 /// The snapshot fields the scooters add.
-pub(crate) const SNAPSHOT_KEYS: &[&str] = &["scoot_on", "scoot_mph", "scoot_riders", "scoot_rider_d", "scoot_rider_mph", "scoot_parked", "scoot_off", "scoot_taken"];
+pub(crate) const SNAPSHOT_KEYS: &[&str] = &["scoot_on", "scoot_mph", "scoot_turn_r", "scoot_riders", "scoot_rider_d", "scoot_rider_mph", "scoot_rider_pace", "scoot_parked", "scoot_off", "scoot_taken"];
 
 impl Scooters {
     /// The harness's `scooter ...` (harness/docs/scooters.md).
@@ -55,19 +56,25 @@ impl Scooters {
                 let (x, z) = at(g(0, 3.0), g(1, 0.0));
                 scooter::park(sim, x, z, ph + g(2, 90.0).to_radians(), scooter::COLORS[sim.cars().len() % scooter::COLORS.len()]);
             }
-            // `scooter rider [ahead] [right] [turn, degrees]`: an old lad on his scooter put down
-            // by him, facing that way from his, and then on his own way along the pavement
+            // `scooter rider [ahead] [right] [turn, degrees] [mph]`: an old lad on his scooter put
+            // down by him, facing that way from his, and then on his own way along the pavement,
+            // at his pace (4 to 8 mph; else one of his own, from who he is, as a town rider's)
             Some("rider") => {
                 let (x, z) = at(g(0, 6.0), g(1, 0.0));
                 let i = sim.spawn_human(HKind::Ped, x, z);
                 let w = &mut sim.rig().people[i];
-                w.look = Look::Folk(FolkId::Scooter, 3);
+                let (lo, hi) = look::SCOOTER_MPH;
+                let pace = match a.get(3) {
+                    Some(mph) => ((mph - lo) / (hi - lo) * 31.0).round().clamp(0.0, 31.0) as u8,
+                    None => (crate::math::hash(w.id as i32, 11, 4113) >> 27) as u8,
+                };
+                w.look = Look::Folk(FolkId::Scooter, look::scooter_rider(3, pace));
                 w.heading = ph + g(2, 0.0).to_radians();
                 w.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
                 w.node = None;
                 (w.tx, w.tz) = (x + w.heading.sin() * 20.0, z + w.heading.cos() * 20.0);
             }
-            _ => crate::js::error("scooter: ride | park [ahead] [right] [turn] | rider [ahead] [right] [turn]"),
+            _ => crate::js::error("scooter: ride | park [ahead] [right] [turn] | rider [ahead] [right] [turn] [mph]"),
         }
     }
 
@@ -81,12 +88,15 @@ impl Scooters {
         let parked = sim.cars().iter().filter(|c| c.kind == CarKind::Scooter && c.driver == Driver::None && !c.wreck && near(c.x, c.z) < ABOUT).count();
         let t = sim.parts().get::<Tally>();
         format!(
-            ",\"scoot_on\":{},\"scoot_mph\":{:.1},\"scoot_riders\":{},\"scoot_rider_d\":{:.1},\"scoot_rider_mph\":{:.1},\"scoot_parked\":{},\"scoot_off\":{},\"scoot_taken\":{}",
+            ",\"scoot_on\":{},\"scoot_mph\":{:.1},\"scoot_turn_r\":{:.1},\"scoot_riders\":{},\"scoot_rider_d\":{:.1},\"scoot_rider_mph\":{:.1},\"scoot_rider_pace\":{:.1},\"scoot_parked\":{},\"scoot_off\":{},\"scoot_taken\":{}",
             mine.is_some(),
             mine.map_or(0.0, |c| c.speed() * 2.23694),
+            // (the circle it is turning: its speed over its turn, 0 going straight)
+            mine.filter(|c| c.yaw_rate.abs() > 0.05).map_or(0.0, |c| c.speed() / c.yaw_rate.abs()),
             riders.len(),
             nearest.map_or(-1.0, |h| near(h.x, h.z)),
             nearest.map_or(0.0, |h| h.speed * 2.23694),
+            nearest.map_or(0.0, |h| scooter::pace(h.look) * 2.23694),
             parked,
             t.map_or(0, |t| t.off),
             t.map_or(0, |t| t.taken),
@@ -118,7 +128,7 @@ mod tests {
     use crate::sim::Input;
 
     /// A rider within reach is tipped off his scooter by F and it is the one he gets on, with
-    /// the heat a car taken from its driver brings; the old lad is down and then on his feet,
+    /// three stars of heat; the old lad is down and then on his feet,
     /// no longer on one; the snapshot counts it. A rider run down comes off his and leaves it
     /// where he fell.
     #[test]
@@ -137,7 +147,7 @@ mod tests {
         assert_eq!(sim.cars()[ci].driver, Driver::None);
         let (look, down) = who(&sim).unwrap();
         assert!(!scooter::rides(look) && down, "{look:?} down {down}");
-        assert!(sim.wanted() >= 1, "no heat for it");
+        assert_eq!(sim.wanted(), 3, "the heat for it");
         let fs = f.fields(&sim);
         assert!(fs.contains("\"scoot_taken\":1") && fs.contains("\"scoot_off\":1") && fs.contains("\"scoot_riders\":0") && fs.contains("\"scoot_parked\":1"), "{fs}");
         // nobody else is near to be tipped off
