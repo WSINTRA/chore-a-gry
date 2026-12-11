@@ -21,6 +21,9 @@ const BOLT_UP: f32 = 46.0;
 /// The ball: its colour and size.
 const ORB: u32 = 0x9fe6ff;
 const ORB_R: f32 = 0.24;
+/// How far each arm is turned in, thrown, for the heels of the hands to meet (radians: about
+/// half the shoulders' width over the arm's length).
+const THROW_IN: f32 = 0.3;
 
 #[derive(Default)]
 pub(crate) struct ArcadeGfx {
@@ -190,10 +193,12 @@ fn pose_move(scene: &mut Scene, g: &HumanGfx, act: Act, t: f32) {
                 let n = scene.node(g.root);
                 n.rot *= rot_y(-0.5 * w);
             } else {
-                // thrown: both arms straight out at him, the heels of the hands together
+                // thrown: both arms straight out at him, the heels of the hands together (each
+                // arm, raised, turned in about the upright: a turn about the way it points does
+                // nothing)
                 for s in 0..2 {
                     let sx = if s == 0 { 1.0 } else { -1.0 };
-                    put(scene, g.arm[s], rot_z(sx * 0.12) * rot_x(-1.5));
+                    put(scene, g.arm[s], rot_y(-sx * THROW_IN) * rot_x(-1.5));
                     put(scene, g.fore[s], rot_x(-0.1));
                 }
                 let n = scene.node(g.root);

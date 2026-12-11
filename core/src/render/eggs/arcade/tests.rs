@@ -243,12 +243,7 @@ fn arms(scene: &Scene, g: &HumanGfx) -> ([V3; 2], [V3; 2]) {
 }
 
 /// Ben's throw: wound up, both hands drawn back together low by his side; thrown, both arms
-/// straight out in front at shoulder height.
-///
-/// FOUND (not fixed here): the doc of `pose_move` and of the egg say the ball is thrown with
-/// "the heels of the hands together", but thrown, the hands are as far apart as his shoulders
-/// (the arms' inward turn, `rot_z(±0.12)`, is about their own length once they are raised, so
-/// it does nothing). This pins what it does now: fix the pose, then this line.
+/// straight out in front at shoulder height, the heels of the hands together.
 #[test]
 fn the_throw_winds_up_low_and_goes_out_in_front() {
     let mut scene = Scene::new();
@@ -266,8 +261,7 @@ fn the_throw_winds_up_low_and_goes_out_in_front() {
         assert!(out.z > 0.8 * (ELBOW + HAND), "arm {s} straight out in front: {out:?}");
         assert!(out.y.abs() < 0.2, "at shoulder height: {out:?}");
     }
-    // FOUND: the heels of the hands not together (see above): shoulder width apart
-    assert!(apart(fist) > apart(sh) * 0.9, "the hands now {} apart, the shoulders {}", apart(fist), apart(sh));
+    assert!(apart(fist) < 0.12 && apart(fist) < apart(sh) * 0.4, "the hands together: {} apart, the shoulders {}", apart(fist), apart(sh));
 }
 
 /// The spin kick: the figure turned round by the move's angle, the left leg straight out to the
