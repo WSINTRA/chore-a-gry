@@ -102,10 +102,13 @@ const db = (g) => Math.pow(10, (Number(g) || 0) / 20).toFixed(4)
 // ------------------------------------------------------------------ the sound
 {
   const args = [], chains = []
+  // a piece of the author's music (assets/music), or else a file of the film's own beside its
+  // output (harness/out/<set>/: the promo's vocal and instrumental stems, not in the repository)
+  const music = (f) => fs.existsSync(path.join(ROOT, 'assets/music', f)) ? path.join(ROOT, 'assets/music', f) : need(path.join(OUT, f))
   const take = (t) => { for (const x of ['wav', 'opus', 'ogg', 'flac', 'm4a', 'mp3']) { const f = path.join(ROOT, 'voice/takes', `${t}.${x}`); if (fs.existsSync(f)) return f } return need(path.join(ROOT, 'voice/takes', `${t}.opus`)) }
   let n = 0
   const bus = (items, mk) => items.map((s) => { const i = n++; mk(s); return i })
-  const mus = bus(e.music, (m) => args.push('-ss', String(m.from), '-t', String(m.to - m.from), '-i', need(path.join(ROOT, 'assets/music', m.file))))
+  const mus = bus(e.music, (m) => args.push('-ss', String(m.from), '-t', String(m.to - m.from), '-i', music(m.file)))
   const vox = bus(e.voices, (v) => args.push('-i', take(v.take)))
   const fx = bus(e.sfx, (s) => args.push('-i', need(path.join(SFX, s.name + '.wav'))))
   const ms = (t) => Math.round(t * 1000)

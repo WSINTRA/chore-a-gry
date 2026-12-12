@@ -8,6 +8,10 @@
 # `carhp 60` after he gets on a scooter: its health (40) is under the 45 at which fx.rs steams a
 # damaged engine, so a scooter in good order puffs white steam the whole time (a bug of main's,
 # reported; it is not the scooter's look).
+#
+# Not The Front: on the promenade (race route `prom`, the player's own scooter, at dusk) its
+# wheels sit half sunk in the paving from the side and from behind (a bug of main's, reported);
+# Ladjo rides the High Street (route `highstreet`) instead, where they sit right.
 
 # an old lad alone on his scooter, riding away down the High Street's empty pavement at dusk
 shot dusk-rider
@@ -23,48 +27,40 @@ shot dusk-rider
   mark go
   wait 7
 
-# the old lad comes along at his 8 mph, Ladjo stands in his way, F: tipped off, in slow motion
-shot tip-off
+# Ladjo stands on the pavement and waits; an old lad comes along it towards him at his own
+# 4 mph and sails on past him on the kerb side, side on, taking his time about it (put 1.3 m to
+# the kerb side of Ladjo's line: on his line the rider goes straight through him)
+shot sail-past
   time 20.9
   tp -744.9 -560.0 1.572
   look 1.572
+  # (the game's opening hints are over before it rolls)
   wait 8
-  scooter rider 16 0 180 8
-  orbit 215 4.6 1.9 0.9
-  until scoot_rider_d < 11 10
+  scooter rider 16 1.3 180 4
+  orbit 270 7 1.4 0.8
+  wait 0.5
   roll
   mark coming
-  until scoot_rider_d < 2.4 12
-  until scoot_rider_mph < 1 4
-  # (from the road side, square on: on the shop side a pillar comes between)
-  orbit 268 6.5 2.4 0.6
-  speed 0.3
-  wait 0.25
-  mark tip
-  tap f
-  wait 1.2
-  speed 1
-  until scoot_on == true 8
-  carhp 60
-  orbit 95 6.5 2.4 0.6
-  mark on
-  wait 2
+  until scoot_rider_d < 2 12
+  mark passing
+  wait 6
 
-# Ladjo on the old lad's scooter along the prom at dusk (Prom to the Pier, the race route's bot)
-shot dusk-prom
+# Ladjo alone on a scooter along the High Street's pavement at dusk, past the shops (the High
+# Street Dash's route, ridden by its bot)
+shot dusk-ride
   time 20.9
   races unlock
-  race route drive prom
+  race route drive highstreet
   wait 1
   carhp 60
-  orbit 165 4.8 1.5 1.0
-  wait 6
+  orbit 168 4.6 1.4 1.0
+  wait 5
   roll
   mark behind
-  wait 6
-  orbit 30 5.5 1.3 1.0
+  wait 5
+  orbit 25 5.5 1.2 0.9
   mark front
-  wait 6
+  wait 5
 
 # the Pavement Proficiency on The Front (as ?prof=1 lays it), evening: the bot's clean run, the
 # slalom from behind, the whistle from ahead of him, the council's card
@@ -112,7 +108,8 @@ shot prof-wide
   mark eight-end
   wait 2
 
-# sloppy: straight down the slalom and a cone sent flying, low and close, in slow motion
+# sloppy: straight down the slalom, cones sent flying one after another, from ahead, low, a
+# little slowed
 shot prof-sloppy
   ui css #prof .clip { visibility: hidden !important }
   time 19.3
@@ -121,13 +118,31 @@ shot prof-sloppy
   tap f
   until scoot_on == true 6
   carhp 60
-  orbit 60 4 0.9 0.6
+  orbit 20 5.5 0.8 0.5
   wait 0.5
   prof bot sloppy
   until prof == run 10
-  speed 0.3
+  speed 0.6
   roll
   mark start
   until prof_cones >= 1 30
   mark cone
-  wait 2.5
+  until prof_cones >= 2 20
+  mark cone2
+  until prof_cones >= 3 20
+  mark cone3
+  wait 1.5
+
+# after the whistle: an old lad pottering past on his scooter at 4 mph, unbothered, side on, in
+# the same evening light (Ladjo stood out of the picture)
+shot potter
+  time 19.3
+  tp -744.9 -560.0 1.572
+  look 1.572
+  wait 8
+  photo -728 1.1 -557.7 -728 0.7 -561.5
+  scooter rider 10 0 0 4
+  wait 0.3
+  roll
+  mark go
+  wait 7

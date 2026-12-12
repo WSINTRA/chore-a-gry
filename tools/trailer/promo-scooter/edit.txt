@@ -7,25 +7,25 @@
 # slow at first, one figure, held shots; the take; the course; STOP! the one hard, loud moment, on
 # the music's return; its card in silence; black; the title; the end card. Four lines of text; no lyric is on screen.
 #
-# The music: Gigatronic Message (Tapes from the Trailer), measured (ffmpeg ebur128, onsets) and
-# with a vocal stem's loudness for where the words fall: silence to 2.0 s; a sparse intro 2.0 -
-# 10.32 (about -16 LUFS momentary); the body in at 10.324, 120.25 bpm (a beat 0.499 s, a bar
-# 1.996 s; bars at 10.324 + n x 1.996), its loudest phrase from 42.26 easing at 48.6; sung lines
-# "Artificial imitation, taking over your radio stations" 48.0 - 54.8 (then no voice to 57.9),
-# "Searching for real life" 58.7 - 62.4, "Robotic institutions, with plans to steal your minds"
-# 76.5 - about 81 (the next line at 81.5), "Gigatronic message for the future" 108.1 - 112.0;
-# the second half instrumental from about 2:31, with a breakdown 215.8 - 220.8 (down to -18) and
-# the band's return at 220.85, swelling to 222.3.
-# The cut (no word is cut into; two lines are faded as the next would begin):
-#   2.0 - 10.324     at 0        the intro, under the council's line and the old lad riding away
-#   46.252 - 56.232  at 8.324    the takeover line (at 10.07) under the take: tipped off, and away
-#   58.228 - 62.55   at 18.304   "Searching for real life" (18.78) under Ladjo alone on the prom
-#   76.192 - 81.4    at 22.626   "Robotic institutions..." (22.93) under the council's course
-#   218.1 - 222.75   at 27.834   the end of the breakdown (a cone, slowed), its return (220.85) on
-#                                STOP! (30.584), stopping dead after the swell (32.484)
-#   108.128 - 112.12 at 36.084   after a second of silence, the title on "Gigatronic message for the
-#                                future" (sung from the downbeat, 108.1 - 112.0)
-#   2.0 - 6.0        at 39.884   the intro again, quiet, under the end card
+# The music: Gigatronic Message (Tapes from the Trailer), measured (ffmpeg ebur128, onsets), and
+# its vocal and instrumental stems (Demucs htdemucs, not in the repository: harness/out/
+# promo-scooter/stems/, aligned with the .opus) for where the words fall: silence to 2.0 s; a
+# sparse intro 2.0 - 10.32; the body in at 10.324, 120.25 bpm (a beat 0.499 s, a bar 1.996 s;
+# bars at 10.324 + n x 1.996); "Artificial imitation, taking over your radio stations" sung
+# 46.5 - 55.4 (from its breath to its tail, silence either side), "Searching for real life"
+# 57.7 - 63.5 (with its quiet "yeah"s); the second half instrumental from about 2:31, a breakdown
+# 215.6 - 220.8 and the band's return at 220.85, swelling to 222.3. Every join is instrumental:
+# the bed under the verse is the instrumental stem, and each sung phrase is laid over it whole,
+# where it falls in the song, starting and ending in its own silence. The cut:
+#   4.0 - 10.324 (.opus, no voice)       at 0       the intro: the council's line, the old lad riding away
+#   46.252 - 64.216 (instrumental stem)  at 6.324   the verse's band, nine bars, under the old lad sailing past
+#                                                   and Ladjo's ride
+#   46.5 - 55.4 (vocal stem)             at 6.572   the takeover line, whole, over the old lad sailing past
+#   57.7 - 63.5 (vocal stem)             at 17.772  "Searching for real life", whole, over the ride
+#   215.6 - 222.75 (.opus, instrumental) at 24.288  the breakdown under the course; the return
+#                                                   (220.85) on STOP! (29.538); stopping dead (31.438)
+#   108.128 - 111.3 (instrumental stem)  at 38.438  after a second of silence, the band under the title
+#   2.0 - 6.0 (.opus)                    at 41.638  the intro again, quiet, under the end card
 
 # (one gain to -14 LUFS and a limiter under -2.2 dBTP, so the quiet stays quiet and STOP! is loud;
 # the AAC encode lifts the true peak a little; the grain is heavy at CRF 14)
@@ -41,53 +41,54 @@ card title title "The Pavement Proficiency" size 52
 card end end "Free in your browser" "" "choreagry.com"
 
 # ------------------------------------------------------------------ the picture
-# the intro (0 - 8.324): the council, then one old lad riding away down the empty High Street at dusk
-pic card:presents 0 2.5 fadein 0.6
-pic dusk-rider go+0.1 5.824 push 1.08
-# the take (8.324): he is stopped and tipped off, slowed; the old lad on the ground; Ladjo on his
-# scooter along the prom at dusk, lamps lit
-pic tip-off tip-1.0 3.992 by 0.45
-pic tip-off on+0.1 1.996 by 0.6 vbx 0.8
-pic dusk-prom front+1.5 3.992 push 1.04
-# alone, looking down the empty prom (18.304)
-pic dusk-prom behind+0.3 4.322 push 1.06
-# the council's course (22.626): the slalom from behind, the figure of eight from beyond it, a
-# cone sent flying (slowed)
-pic prof-clean start+0.4 3.0
-pic prof-wide start+17.5 2.208 zoom 1.45 cx 0.55 cy 0.75
-pic prof-sloppy cone-0.3 1.6
-# STOP! on the music's return (30.584)
+# the intro (0 - 6.324): the council, then one old lad riding away down the empty High Street at dusk
+pic card:presents 0 2.0 fadein 0.5
+pic dusk-rider go+0.1 4.324 push 1.06
+# the verse (6.324): Ladjo waits on the pavement; an old lad comes along it at his 4 mph and
+# sails on past him, in one long held shot
+pic sail-past coming+2.5 9.98 push 1.06
+# Ladjo alone on a scooter along the High Street at dusk (16.304)
+pic dusk-ride behind+0.5 4.2 push 1.04
+pic dusk-ride front+1 3.784 zoom 1.35 cx 0.36 cy 0.55
+# the course (24.288), under the breakdown: the slalom, the figure of eight, cones sent flying
+pic prof-clean start+0.4 1.2
+pic prof-wide start+17.5 1.0 zoom 1.45 cx 0.55 cy 0.75
+pic prof-sloppy cone-0.35 1.9
+# STOP! on the music's return (29.538)
 pic prof-clean whistle-1.15 3.05 by 0.4
-# the council's card, in silence (32.484)
-pic prof-clean done+0.6 2.6 by 0.4
+# silence: an old lad pottering past, unbothered (31.438)
+pic potter go+2.0 3.0
+# the council's card, and Wilf's time (34.438)
+pic prof-clean done+0.6 1.0 by 0.4
+pic prof-clean done+1.8 2.0 by 0.4 zoom 2.4 cx 0.5 cy 0.45 vzoom 2.0 vcy 0.33
 # black, silence, the title, the end card
 pic black 0 1.0
-pic card:title 0 3.8 fadein 0.4
-pic card:end 0 3.8 fadeout 0.8
+pic card:title 0 3.2 fadein 0.4
+pic card:end 0 3.2 fadeout 0.8
 
 # ------------------------------------------------------------------ the sound
-music "Tapes from the Trailer/06 Gigatronic Message.opus" 2.0 10.324 0 gain -8 fadein 0.3
-music "Tapes from the Trailer/06 Gigatronic Message.opus" 46.252 56.232 8.324 gain -9 fadein 0.02
-music "Tapes from the Trailer/06 Gigatronic Message.opus" 58.228 62.55 18.304 gain -11 fadeout 0.3
-music "Tapes from the Trailer/06 Gigatronic Message.opus" 76.192 81.4 22.626 gain -12 fadein 0.05 fadeout 0.3
-music "Tapes from the Trailer/06 Gigatronic Message.opus" 218.1 222.75 27.834 gain -1 fadein 0.1
-music "Tapes from the Trailer/06 Gigatronic Message.opus" 108.128 112.12 36.084 gain -9 fadeout 0.35
-music "Tapes from the Trailer/06 Gigatronic Message.opus" 2.0 6.0 39.884 gain -10 fadein 0.5 fadeout 2.0
+music "Tapes from the Trailer/06 Gigatronic Message.opus" 4.0 10.324 0 gain -8 fadein 0.4
+music "stems/no_vocals.wav" 46.252 64.216 6.324 gain -9 fadein 0.02
+music "stems/vocals.wav" 46.5 55.4 6.572 gain -9 fadein 0.05 fadeout 0.1
+music "stems/vocals.wav" 57.7 63.5 17.772 gain -10 fadein 0.05 fadeout 0.1
+music "Tapes from the Trailer/06 Gigatronic Message.opus" 215.6 222.75 24.288 gain -1 fadein 0.05
+music "stems/no_vocals.wav" 108.128 111.3 38.438 gain -10 fadeout 0.8
+music "Tapes from the Trailer/06 Gigatronic Message.opus" 2.0 6.0 41.638 gain -10 fadein 0.5 fadeout 2.0
 
-sfx town 2.5 gain -16 len 5.8
-sfx town 8.324 gain -16 len 10
-sfx thud 9.7 gain 2
-sfx whine 12.316 gain 0 len 2
-sfx whineflat 14.312 gain 0 len 3.99
-sfx surf 14.312 gain -12 len 8.3
-sfx whineflat 18.304 gain -2 len 4.32
-sfx whine 22.626 gain 0 len 3.0
-sfx surf 22.626 gain -14 len 9.9
-sfx whineflat 29.434 gain -2 len 1.15
-sfx clank 29.734 gain 6
-sfx beep 30.584 gain 11
-sfx town 32.484 gain -10 len 2.6
-sfx discover 32.8 gain -4
+sfx town 2.0 gain -16 len 4.3
+sfx town 6.324 gain -16 len 18
+sfx whineflat 7.8 gain -9 len 7.5
+sfx whine 16.304 gain -2 len 2
+sfx whineflat 18.304 gain -2 len 6
+sfx surf 24.288 gain -14 len 7
+sfx whine 24.288 gain -2 len 1.2
+sfx clank 26.84 gain 6
+sfx clank 28.16 gain 5
+sfx whineflat 26.488 gain -2 len 1.9
+sfx beep 29.538 gain 11
+sfx town 31.438 gain -8 len 6
+sfx whineflat 31.438 gain -6 len 3.0
+sfx discover 34.45 gain -6
 
 # ------------------------------------------------------------------ the line over the picture
-cap 30.7 1.7 "One whistle"
+cap 29.65 1.7 "One whistle"
