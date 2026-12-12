@@ -6,9 +6,13 @@
 //
 //   node tools/trailer/capture.mjs                 every shot
 //   node tools/trailer/capture.mjs hook-gallop ... only these
+//   node tools/trailer/capture.mjs --set promo-scooter --size 1080x1920 [shot ...]
+//                                                  another film's shots (tools/trailer/<set>/shots.txt),
+//                                                  filmed at that size (default 1280x720)
 //
-// Output (harness/out/trailer/clips/): <id>.mp4 (1280x720, 30 fps, near-lossless, no sound) and
-// <id>.jpg (a frame every half second, to pick in and out points by).
+// Output (harness/out/trailer/clips/; a set's in harness/out/<set>/clips-<W>x<H>/): <id>.mp4 (30
+// fps, near-lossless, no sound), <id>.jpg (a frame every half second, to pick in and out points
+// by) and <id>.json (with the clip times of the shot's `mark`s).
 // Run it on the build machine after a build: tools/trailer/make.sh capture
 import fs from 'node:fs'
 import path from 'node:path'
@@ -23,23 +27,30 @@ const { launch, openGame, screencast, onErrors } = await lib('browser.mjs')
 const { inputStep, stepLines, compare } = await lib('steps.mjs')
 const { game } = await lib('snap.mjs')
 
-const OUT = path.join(ROOT, 'harness/out/trailer/clips')
-const W = 1280, H = 720, FPS = 30
+const flag = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined }
+const SET = flag('--set')
+const [W, H] = (flag('--size') || '1280x720').split('x').map(Number)
+const OUT = SET ? path.join(ROOT, 'harness/out', SET, `clips-${W}x${H}`) : path.join(ROOT, 'harness/out/trailer/clips')
+const FPS = 30
 
 // shots.txt: `shot <id>` starts a shot; its steps follow (harness steps and game commands, as in
 // a scenario), `roll` starts the camera, the shot ends with its last step. `ui hud` keeps the
 // game's HUD in the picture (otherwise the HUD and the story's subtitles, titles and letterbox
-// are hidden). Comments with #.
+// are hidden); `ui css <rules>` adds style rules to the page for the shot (to keep only part of
+// the HUD: `ui hud` and `ui css #bl, #radio { visibility: hidden !important }`). `mark <name>`
+// notes the clip time it is reached at (in the shot's .json), to pick in points by. Comments with #.
 export function readShots(file = path.join(HERE, 'shots.txt')) {
   const shots = []
   let cur = null
   for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
-    const l = line.replace(/#.*/, '').trim()
+    // (a `ui css` line is CSS to the end: its #s are ids, not a comment)
+    const l = /^\s*ui css /.test(line) ? line.trim() : line.replace(/#.*/, '').trim()
     if (!l) continue
     const m = /^shot\s+(\S+)/.exec(l)
-    if (m) { shots.push((cur = { id: m[1], steps: [], hud: false })); continue }
+    if (m) { shots.push((cur = { id: m[1], steps: [], hud: false, css: '' })); continue }
     if (!cur) continue
     if (l === 'ui hud') { cur.hud = true; continue }
+    if (l.startsWith('ui css ')) { cur.css += ' ' + l.slice(7); continue }
     for (const s of stepLines(l)) { const [op, ...args] = s.split(/\s+/); cur.steps.push({ op, args, raw: s }) }
   }
   return shots
@@ -57,7 +68,7 @@ async function film(browser, base, shot) {
   const commands = await g.commands()
   await g.wait(0.5)
   // nothing of the page over the picture but what the shot asks for
-  await page.addStyleTag({ content: `#story > :not(#sfade), #menu, #dev, #perf, #shint { visibility: hidden !important }${shot.hud ? '' : ' #hud { visibility: hidden !important }'}` })
+  await page.addStyleTag({ content: `#story > :not(#sfade), #menu, #dev, #perf, #shint { visibility: hidden !important }${shot.hud ? '' : ' #hud { visibility: hidden !important }'}${shot.css}` })
   await page.evaluate(() => {
     window.__tr = []
     const f = () => { window.__tr.push([performance.timeOrigin + performance.now(), window.hwTest.clock()]); requestAnimationFrame(f) }
@@ -65,9 +76,11 @@ async function film(browser, base, shot) {
   })
   const cast = await screencast(page, work, { width: W, height: H, quality: 95 })
   let rolling = false, roll0 = null
+  const marks = {}
   for (const st of shot.steps) {
     try {
       if (st.op === 'roll') { await cast.start(); rolling = true; roll0 = await g.clock(); continue }
+      if (st.op === 'mark') { marks[st.args[0]] = rolling ? Math.round((await g.clock() - roll0) * 100) / 100 : 0; continue }
       if (st.op === 'until') {
         const [field, op, want, secs] = st.args
         const { ok, s } = await g.until((s) => compare(s[field], op, want), Number(secs ?? 15))
@@ -85,7 +98,7 @@ async function film(browser, base, shot) {
   await page.close()
   await cast.done()
   if (!rolling) notes.push('no roll: nothing filmed')
-  return { work, frames: cast.frames, log, roll0: roll0 ?? end, end, notes }
+  return { work, frames: cast.frames, log, roll0: roll0 ?? end, end, notes, marks }
 }
 
 function encode(shot, f) {
@@ -122,8 +135,8 @@ function encode(shot, f) {
   return { seconds: total, distinct }
 }
 
-const wanted = process.argv.slice(2).filter((a) => !a.startsWith('--'))
-const shots = readShots().filter((s) => !wanted.length || wanted.includes(s.id))
+const wanted = process.argv.slice(2).filter((a, i, all) => !a.startsWith('--') && !['--set', '--size'].includes(all[i - 1]))
+const shots = readShots(SET ? path.join(HERE, SET, 'shots.txt') : undefined).filter((s) => !wanted.length || wanted.includes(s.id))
 if (!shots.length) { console.error('no such shot: ' + wanted.join(' ')); process.exit(2) }
 needBuild()
 fs.mkdirSync(OUT, { recursive: true })
@@ -135,9 +148,9 @@ for (const shot of shots) {
   try {
     const f = await film(browser, base, shot)
     const r = encode(shot, f)
-    const info = { id: shot.id, seconds: Math.round(r.seconds * 100) / 100, fps: Math.round((r.distinct / Math.max(0.01, r.seconds)) * 10) / 10, notes: f.notes, realSeconds: Math.round((Date.now() - t0) / 1000) }
+    const info = { id: shot.id, seconds: Math.round(r.seconds * 100) / 100, fps: Math.round((r.distinct / Math.max(0.01, r.seconds)) * 10) / 10, marks: f.marks, notes: f.notes, realSeconds: Math.round((Date.now() - t0) / 1000) }
     fs.writeFileSync(path.join(OUT, `${shot.id}.json`), JSON.stringify(info, null, 1))
-    console.log(`${shot.id}: ${info.seconds} s, ${info.fps} distinct frames a second, ${info.realSeconds} s to film${f.notes.length ? '\n  ! ' + f.notes.join('\n  ! ') : ''}`)
+    console.log(`${shot.id}: ${info.seconds} s, ${info.fps} distinct frames a second, ${info.realSeconds} s to film${Object.keys(f.marks).length ? ', marks ' + JSON.stringify(f.marks) : ''}${f.notes.length ? '\n  ! ' + f.notes.join('\n  ! ') : ''}`)
     fs.rmSync(f.work, { recursive: true, force: true })
   } catch (e) { failed++; console.log(`${shot.id}: FAILED ${String(e.stack || e).slice(0, 600)}`) }
 }

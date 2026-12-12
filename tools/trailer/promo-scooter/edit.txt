@@ -1,0 +1,100 @@
+# The scooter promo's edit decision list (the format is tools/trailer/edit.txt's, with `band`,
+# `vband` and `grade`; read by edit.mjs, cut by assemble.mjs --set promo-scooter, once wide and once
+# upright from the same clips). In points are marks of the shots (shots.txt), so a shot filmed
+# again cuts alike.
+#
+# The shape: a big film's trailer, played straight over old lads on mobility scooters. Sparse and
+# slow at first, one figure, held shots; the take; the course; STOP! the one hard, loud moment, on
+# the music's return; its card in silence; black; the title; the end card. Four lines of text; no lyric is on screen.
+#
+# The music: Gigatronic Message (Tapes from the Trailer), measured (ffmpeg ebur128, onsets), and
+# its vocal and instrumental stems (Demucs htdemucs, not in the repository: harness/out/
+# promo-scooter/stems/, aligned with the .opus) for where the words fall: silence to 2.0 s; a
+# sparse intro 2.0 - 10.32; the body in at 10.324, 120.25 bpm (a beat 0.499 s, a bar 1.996 s;
+# bars at 10.324 + n x 1.996); "Artificial imitation, taking over your radio stations" sung
+# 46.5 - 55.4 (from its breath to its tail, silence either side), "Searching for real life"
+# 57.7 - 63.5 (with its quiet "yeah"s); the second half instrumental from about 2:31, a breakdown
+# 215.6 - 220.8 and the band's return at 220.85, swelling to 222.3. No voice before 46.5, and every join is instrumental
+# (every segment's interior and edges checked against the vocal stem, none above -45 dB but the
+# two whole phrases):
+# the bed under the verse is the instrumental stem, and each sung phrase is laid over it whole,
+# where it falls in the song, starting and ending in its own silence. The cut:
+#   4.0 - 9.95 (.opus)                   at 0       the intro: the council's line, the old lad riding away
+#   9.92 - 10.364 (instrumental stem)    at 5.92    the intro's last bar-end and the band's pickup (10.1),
+#                                                   without the sung syllable at 10.1 - 10.3 in the mix;
+#                                                   a 30-40 ms crossfade either side
+#   46.252 - 64.216 (instrumental stem)  at 6.324   the verse's band, nine bars, under the old lad sailing past
+#                                                   and Ladjo's ride
+#   46.5 - 55.7 (vocal stem)             at 6.572   the takeover line, whole, over the old lad sailing past
+#   57.7 - 64.0 (vocal stem)             at 17.772  "Searching for real life", whole, over the ride
+#   215.6 - 222.75 (.opus, instrumental) at 24.288  the breakdown under the course; the return
+#                                                   (220.85) on STOP! (29.538); stopping dead (31.438)
+#   108.128 - 111.3 (instrumental stem)  at 38.438  after a second of silence, the band under the title
+#   2.0 - 6.0 (.opus)                    at 41.638  the intro again, quiet, under the end card
+
+# (one gain to -14 LUFS and a limiter under -2.2 dBTP, so the quiet stays quiet and STOP! is loud;
+# the AAC encode lifts the true peak a little; the grain is heavy at CRF 14)
+peak -2.2
+crf 18
+band 1920x803
+vband 1080x720
+grade eq=contrast=1.06:saturation=0.86:gamma=0.97,colorbalance=rs=-0.03:bs=0.04:rh=0.03:bh=-0.03,noise=alls=6:allf=t,vignette=PI/5
+
+# ------------------------------------------------------------------ cards
+card presents title "Skelby Borough Council presents"
+card title title "The Pavement Proficiency" size 52
+card end end "Free in your browser" "" "choreagry.com"
+
+# ------------------------------------------------------------------ the picture
+# the intro (0 - 6.324): the council, then one old lad riding away down the empty High Street at dusk
+pic card:presents 0 2.0 fadein 0.5
+pic dusk-rider go+0.1 4.324 push 1.06
+# the verse (6.324): Ladjo waits on the pavement; an old lad comes along it at his 4 mph and
+# sails on past him, in one long held shot
+pic sail-past coming+2.5 9.98 push 1.06
+# Ladjo alone on a scooter along the High Street at dusk (16.304)
+pic dusk-ride behind+0.5 4.2 push 1.04
+pic dusk-ride front+1 3.784 zoom 1.35 cx 0.36 cy 0.55
+# the course (24.288), under the breakdown: the slalom, the figure of eight, cones sent flying
+pic prof-clean start+0.4 1.2
+pic prof-wide start+17.5 1.0 zoom 1.45 cx 0.55 cy 0.75
+pic prof-sloppy cone-0.35 1.9
+# STOP! on the music's return (29.538)
+pic prof-clean whistle-1.15 3.05 by 0.4
+# silence: an old lad pottering past, unbothered (31.438)
+pic potter go+2.0 3.0
+# the council's card, and Wilf's time (34.438)
+pic prof-clean done+0.6 1.0 by 0.4
+pic prof-clean done+1.8 2.0 by 0.4 zoom 2.4 cx 0.5 cy 0.45 vzoom 2.0 vcy 0.33
+# black, silence, the title, the end card
+pic black 0 1.0
+pic card:title 0 3.2 fadein 0.4
+pic card:end 0 3.2 fadeout 0.8
+
+# ------------------------------------------------------------------ the sound
+music "Tapes from the Trailer/06 Gigatronic Message.opus" 4.0 9.95 0 gain -8 fadein 0.4 fadeout 0.03
+music "stems/no_vocals.wav" 9.92 10.364 5.92 gain -8 fadein 0.03 fadeout 0.04
+music "stems/no_vocals.wav" 46.252 64.216 6.324 gain -9 fadein 0.04
+music "stems/vocals.wav" 46.5 55.7 6.572 gain -9 fadein 0.05 fadeout 0.1
+music "stems/vocals.wav" 57.7 64.0 17.772 gain -10 fadein 0.05 fadeout 0.1
+music "Tapes from the Trailer/06 Gigatronic Message.opus" 215.6 222.75 24.288 gain -1 fadein 0.05
+music "stems/no_vocals.wav" 108.128 111.3 38.438 gain -10 fadeout 0.8
+music "Tapes from the Trailer/06 Gigatronic Message.opus" 2.0 6.0 41.638 gain -10 fadein 0.5 fadeout 2.0
+
+sfx town 2.0 gain -16 len 4.3
+sfx town 6.324 gain -16 len 18
+sfx whineflat 7.8 gain -9 len 7.5
+sfx whine 16.304 gain -2 len 2
+sfx whineflat 18.304 gain -2 len 6
+sfx surf 24.288 gain -14 len 7
+sfx whine 24.288 gain -2 len 1.2
+sfx clank 26.84 gain 6
+sfx clank 28.16 gain 5
+sfx whineflat 26.488 gain -2 len 1.9
+sfx beep 29.538 gain 11
+sfx town 31.438 gain -8 len 6
+sfx whineflat 31.438 gain -6 len 3.0
+sfx discover 34.45 gain -6
+
+# ------------------------------------------------------------------ the line over the picture
+cap 29.65 1.7 "One whistle"
