@@ -1,0 +1,93 @@
+# The scooter promo's edit decision list (the format is tools/trailer/edit.txt's, with `band`,
+# `vband` and `grade`; read by edit.mjs, cut by assemble.mjs --set promo-scooter, once wide and once
+# upright from the same clips). In points are marks of the shots (shots.txt), so a shot filmed
+# again cuts alike.
+#
+# The shape: a big film's trailer, played straight over old lads on mobility scooters. Sparse and
+# slow at first, one figure, held shots; the take; the course; STOP! the one hard, loud moment, on
+# the music's return; its card in silence; black; the title; the end card. Four lines of text; no lyric is on screen.
+#
+# The music: Gigatronic Message (Tapes from the Trailer), measured (ffmpeg ebur128, onsets) and
+# with a vocal stem's loudness for where the words fall: silence to 2.0 s; a sparse intro 2.0 -
+# 10.32 (about -16 LUFS momentary); the body in at 10.324, 120.25 bpm (a beat 0.499 s, a bar
+# 1.996 s; bars at 10.324 + n x 1.996), its loudest phrase from 42.26 easing at 48.6; sung lines
+# "Artificial imitation, taking over your radio stations" 48.0 - 54.8 (then no voice to 57.9),
+# "Searching for real life" 58.7 - 62.4, "Robotic institutions, with plans to steal your minds"
+# 76.5 - about 81 (the next line at 81.5), "Gigatronic message for the future" 108.1 - 112.0;
+# the second half instrumental from about 2:31, with a breakdown 215.8 - 220.8 (down to -18) and
+# the band's return at 220.85, swelling to 222.3.
+# The cut (no word is cut into; two lines are faded as the next would begin):
+#   2.0 - 10.324     at 0        the intro, under the council's line and the old lad riding away
+#   46.252 - 56.232  at 8.324    the takeover line (at 10.07) under the take: tipped off, and away
+#   58.228 - 62.55   at 18.304   "Searching for real life" (18.78) under Ladjo alone on the prom
+#   76.192 - 81.4    at 22.626   "Robotic institutions..." (22.93) under the council's course
+#   218.1 - 222.75   at 27.834   the end of the breakdown (a cone, slowed), its return (220.85) on
+#                                STOP! (30.584), stopping dead after the swell (32.484)
+#   108.128 - 112.12 at 36.084   after a second of silence, the title on "Gigatronic message for the
+#                                future" (sung from the downbeat, 108.1 - 112.0)
+#   2.0 - 6.0        at 39.884   the intro again, quiet, under the end card
+
+# (one gain to -14 LUFS and a limiter under -2.2 dBTP, so the quiet stays quiet and STOP! is loud;
+# the AAC encode lifts the true peak a little; the grain is heavy at CRF 14)
+peak -2.2
+crf 18
+band 1920x803
+vband 1080x720
+grade eq=contrast=1.06:saturation=0.86:gamma=0.97,colorbalance=rs=-0.03:bs=0.04:rh=0.03:bh=-0.03,noise=alls=6:allf=t,vignette=PI/5
+
+# ------------------------------------------------------------------ cards
+card presents title "Skelby Borough Council presents"
+card title title "The Pavement Proficiency" size 52
+card end end "Free in your browser" "" "choreagry.com"
+
+# ------------------------------------------------------------------ the picture
+# the intro (0 - 8.324): the council, then one old lad riding away down the empty High Street at dusk
+pic card:presents 0 2.5 fadein 0.6
+pic dusk-rider go+0.1 5.824 push 1.08
+# the take (8.324): he is stopped and tipped off, slowed; the old lad on the ground; Ladjo on his
+# scooter along the prom at dusk, lamps lit
+pic tip-off tip-1.0 3.992 by 0.45
+pic tip-off on+0.1 1.996 by 0.6 vbx 0.8
+pic dusk-prom front+1.5 3.992 push 1.04
+# alone, looking down the empty prom (18.304)
+pic dusk-prom behind+0.3 4.322 push 1.06
+# the council's course (22.626): the slalom from behind, the figure of eight from beyond it, a
+# cone sent flying (slowed)
+pic prof-clean start+0.4 3.0
+pic prof-wide start+17.5 2.208 zoom 1.45 cx 0.55 cy 0.75
+pic prof-sloppy cone-0.3 1.6
+# STOP! on the music's return (30.584)
+pic prof-clean whistle-1.15 3.05 by 0.4
+# the council's card, in silence (32.484)
+pic prof-clean done+0.6 2.6 by 0.4
+# black, silence, the title, the end card
+pic black 0 1.0
+pic card:title 0 3.8 fadein 0.4
+pic card:end 0 3.8 fadeout 0.8
+
+# ------------------------------------------------------------------ the sound
+music "Tapes from the Trailer/06 Gigatronic Message.opus" 2.0 10.324 0 gain -8 fadein 0.3
+music "Tapes from the Trailer/06 Gigatronic Message.opus" 46.252 56.232 8.324 gain -9 fadein 0.02
+music "Tapes from the Trailer/06 Gigatronic Message.opus" 58.228 62.55 18.304 gain -11 fadeout 0.3
+music "Tapes from the Trailer/06 Gigatronic Message.opus" 76.192 81.4 22.626 gain -12 fadein 0.05 fadeout 0.3
+music "Tapes from the Trailer/06 Gigatronic Message.opus" 218.1 222.75 27.834 gain -1 fadein 0.1
+music "Tapes from the Trailer/06 Gigatronic Message.opus" 108.128 112.12 36.084 gain -9 fadeout 0.35
+music "Tapes from the Trailer/06 Gigatronic Message.opus" 2.0 6.0 39.884 gain -10 fadein 0.5 fadeout 2.0
+
+sfx town 2.5 gain -16 len 5.8
+sfx town 8.324 gain -16 len 10
+sfx thud 9.7 gain 2
+sfx whine 12.316 gain 0 len 2
+sfx whineflat 14.312 gain 0 len 3.99
+sfx surf 14.312 gain -12 len 8.3
+sfx whineflat 18.304 gain -2 len 4.32
+sfx whine 22.626 gain 0 len 3.0
+sfx surf 22.626 gain -14 len 9.9
+sfx whineflat 29.434 gain -2 len 1.15
+sfx clank 29.734 gain 6
+sfx beep 30.584 gain 11
+sfx town 32.484 gain -10 len 2.6
+sfx discover 32.8 gain -4
+
+# ------------------------------------------------------------------ the line over the picture
+cap 30.7 1.7 "One whistle"

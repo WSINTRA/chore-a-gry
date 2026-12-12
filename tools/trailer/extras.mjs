@@ -4,6 +4,11 @@
 //           an offline audio context, so nothing is recorded off the air) -> sfx/<name>.wav
 //   cards:  the title cards and captions of edit.txt as pictures -> cards/<name>.png
 // Output under harness/out/trailer/. Run it on the build machine: tools/trailer/make.sh extras
+//
+//   node tools/trailer/extras.mjs --set promo-scooter --size 1080x1920 [sounds|cards]
+//          another film's cards (tools/trailer/<set>/edit.txt) at that size, drawn by the set's
+//          own cards.mjs if it has one (`cardHtml(card, { W, H, band, font, esc })`)
+//          -> harness/out/<set>/cards-<W>x<H>/; the sounds are shared (harness/out/trailer/sfx)
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -13,6 +18,9 @@ const ROOT = path.resolve(HERE, '../..')
 const OUT = path.join(ROOT, 'harness/out/trailer')
 const { launch } = await import(path.join(ROOT, 'harness/lib/browser.mjs'))
 const { readEdit } = await import(path.join(HERE, 'edit.mjs'))
+const flag = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined }
+const SET = flag('--set')
+const [W, H] = (flag('--size') || '1280x720').split('x').map(Number)
 
 // ------------------------------------------------------------------ the game's sounds
 // Each is a few seconds of the Sfx class driven frame by frame (1/60 s) as the game drives it:
@@ -36,6 +44,18 @@ const SOUNDS = {
   fail: { secs: 1.4, at: { 0.02: (s) => s.play('fail', 1) } },
   // the Front: surf and a gull
   surf: { secs: 6, hush: 0, frame: (t, s) => { if (t < 0.02) s.gullT = 1.2; s.frame(false, 0, 0, 0, 1, 0, 0) } },
+  // the town's hum, nothing else
+  town: { secs: 8, hush: 0, frame: (t, s) => s.frame(false, 0, 0, 0, 0, 0, 0) },
+  // the mobility scooter's motor (farmEngine 3): pulling away to flat out as the scooter does
+  // (0 to 10 mph in 1.7 s, 18 in 4, 20 in 5), then held there; and flat out alone
+  whine: { secs: 8, frame: (t, s) => s.farmEngine(3, Math.min(1, t < 1.7 ? t / 3.4 : 0.5 + 0.5 * Math.min(1, (t - 1.7) / 3.3)), 1) },
+  whineflat: { secs: 8, frame: (t, s) => s.farmEngine(3, 1, 1) },
+  // the Proficiency's: the whistle's beep, a cone, the clock's click, the card (Distinction)
+  beep: { secs: 0.6, at: { 0.02: (s) => s.play('beep', 1.4) } },
+  clank: { secs: 0.8, at: { 0.02: (s) => s.play('clank', 1) } },
+  click: { secs: 0.3, at: { 0.02: (s) => s.play('click', 1) } },
+  discover: { secs: 1, at: { 0.02: (s) => s.play('discover', 0.9) } },
+  coin: { secs: 0.6, at: { 0.02: (s) => s.play('coin', 0.9) } },
 }
 
 async function sounds(browser) {
@@ -119,11 +139,14 @@ body{font-family:X;color:#f4efe6;display:flex;flex-direction:column;align-items:
 }
 
 async function cards(browser) {
-  const dir = path.join(OUT, 'cards')
+  const dir = SET ? path.join(ROOT, 'harness/out', SET, `cards-${W}x${H}`) : path.join(OUT, 'cards')
   fs.mkdirSync(dir, { recursive: true })
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
-  for (const c of readEdit().cards) {
-    await page.setContent(cardHtml(c), { waitUntil: 'load' })
+  const own = SET && fs.existsSync(path.join(HERE, SET, 'cards.mjs')) ? (await import(path.join(HERE, SET, 'cards.mjs'))).cardHtml : null
+  const page = await browser.newPage({ viewport: { width: W, height: H } })
+  const e = readEdit(SET ? path.join(HERE, SET, 'edit.txt') : undefined)
+  const band = (H > W ? e.vband : e.band) || [W, H]
+  for (const c of e.cards) {
+    await page.setContent(own ? own(c, { W, H, band, font, esc }) : cardHtml(c), { waitUntil: 'load' })
     await page.evaluate(() => document.fonts.ready)
     await page.screenshot({ path: path.join(dir, `${c.name}.png`), omitBackground: c.kind === 'caption' })
     console.log(`cards/${c.name}.png`)
@@ -131,7 +154,7 @@ async function cards(browser) {
   await page.close()
 }
 
-const what = process.argv.slice(2)
+const what = process.argv.slice(2).filter((a) => ['sounds', 'cards'].includes(a))
 const browser = await launch({ autoplay: true })
 if (!what.length || what.includes('sounds')) await sounds(browser)
 if (!what.length || what.includes('cards')) await cards(browser)

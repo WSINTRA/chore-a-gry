@@ -17,6 +17,9 @@ Steps one at a time: `make.sh build`, `make.sh capture [shot ...]`, `make.sh ext
 | `extras.mjs` | renders the game's own sound effects from `executor-wasm/main.js` (its `Sfx` class in an offline audio context) and the cards (Open Sans from the build machine's `/Library/Fonts`) |
 | `assemble.mjs` | cuts it with ffmpeg: H.264 high, CRF 14, 1280x720, 30 fps, AAC 192k, -14 LUFS, true peak under -1 dBTP |
 
+Other films use the same tools with a folder of their own (`--set <folder>`): the scooter promo,
+`promo-scooter/` (its README says what the tools gained for it).
+
 ## The shape
 
 A hook before any title (a slow-motion cob and trap, a policeman's question, "Home."); the world
