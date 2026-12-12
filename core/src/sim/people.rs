@@ -1100,7 +1100,7 @@ impl Sim {
                 dz = ox * h.turn;
             }
             // (an old lad on his scooter gets away no faster than it goes: `sim/scooter.rs`)
-            let run = if scooter::rides(h.look) { scooter::FLEE } else { 6.6 };
+            let run = if scooter::rides(h.look) { scooter::flee(h.look) } else { 6.6 };
             Self::move_human(&self.world, h, dx * run, dz * run, dt);
             if h.panic <= 0.0 {
                 h.node = None;
@@ -1113,7 +1113,8 @@ impl Sim {
                 Self::next_target(&mut self.rngs.key(h.id, self.time, 0x91e7), h);
                 Self::move_human(&self.world, h, 0.0, 0.0, dt);
             } else {
-                let sp = (1.5 + (h.id % 5) as f32 * 0.12) * h.look.pace();
+                // (an old lad on his scooter at its pace, his own: `scooter::pace`)
+                let sp = if scooter::rides(h.look) { scooter::pace(h.look) } else { (1.5 + (h.id % 5) as f32 * 0.12) * h.look.pace() };
                 let (ux, uz) = Self::steer_clear(&self.world, h, dx / d, dz / d, dt);
                 // CARRY HOOK: with a pram, slow for whoever is in its way, stop, steer round
                 let (ux, uz, k) = self.give_way(h, ux, uz, dt, true);

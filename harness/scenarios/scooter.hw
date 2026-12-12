@@ -1,16 +1,17 @@
-# Old lads ride mobility scooters along the pavements, and Ladjo can chore one (core/src/sim/scooter.rs, core/src/scooters.rs, core/src/render/scooters.rs, harness/docs/scooters.md). On the High Street's pavement an old lad comes along on his at about 4 mph; Ladjo stands in his way, F tips him off it (the heat of a car taken from its driver) and he rides it on along the pavement the way the old lad was going, at its 8 mph, and gets off; on open ground he rides it round in its tight circle. At dusk another rides by, lamps lit, and one stands parked.
+# Old lads ride mobility scooters along the pavements, and Ladjo can chore one (core/src/sim/scooter.rs, core/src/scooters.rs, core/src/render/scooters.rs, harness/docs/scooters.md). On the High Street's pavement an old lad comes along on his at his 8 mph, the fastest riders' pace; Ladjo stands in his way and he gives way, F tips him off it (three stars of heat) and he rides it on along the pavement the way the old lad was going, getting up to speed (not at once), and gets off; on open ground he takes it up to its 20 mph, turns it flat out in a wide circle, and slow in its tight one. At dusk another rides by at a pace of his own, lamps lit, and one stands parked.
 hud on
 time 11.5
 # --- on the High Street's pavement, looking east along it; an old lad on his scooter coming
 tp -744.9 -560.0 1.572
 look 1.572
 wait 1
-scooter rider 16 0 180
+scooter rider 16 0 180 8
 wait 1.5
 state rider-coming
 expect scoot_riders >= 1
-expect scoot_rider_mph > 2.5
-expect scoot_rider_mph < 5.5
+expect scoot_rider_pace > 7.9
+expect scoot_rider_mph > 6.5
+expect scoot_rider_mph < 8.5
 expect scoot_on == false
 shot rider-coming
 until scoot_rider_d < 6 10
@@ -18,8 +19,10 @@ orbit 200 4 1.7 0.9
 wait 0.3
 shot rider-near
 orbit off
-# --- he stands in the old lad's way: the scooter takes its room, and F tips him off it
+# --- he stands in the old lad's way: at 8 mph he still gives way, the scooter taking its room
+# and no more, and F tips him off it
 until scoot_rider_d < 2.4 12
+until scoot_rider_mph < 1 4
 expect gear_overlap < 0.05
 expect prompt ~ Tip him off
 tap f
@@ -28,7 +31,7 @@ state tipped-off
 expect scoot_taken == 1
 expect scoot_off == 1
 # (scoot_riders is not checked here: another old lad of the town's may be riding by)
-expect heat >= 1
+expect heat == 3
 # (from above, to find the old lad where he went over)
 orbit 110 6 6 0
 shot rider-tipped-off
@@ -46,13 +49,15 @@ orbit 150 3.6 1.8 0.9
 wait 0.4
 shot on-the-scooter
 orbit off
-# --- on along the pavement, flat out at 8 mph
+# --- on along the pavement: it gets up to speed, not at once
+# (the game runs on while the harness reads it, so the bounds are loose: the curve itself is the
+# unit test's, `it_gets_up_to_twenty_light_and_stops_at_once`)
 key w down
-wait 3
-state flat-out
+wait 1
 expect scoot_on == true
-expect scoot_mph > 7.3
-expect scoot_mph < 8.6
+expect scoot_mph > 4
+expect scoot_mph < 16
+state pulling-away
 orbit 120 4.5 1.9 0.9
 wait 0.3
 shot scooter-riding
@@ -70,24 +75,50 @@ orbit 140 3.5 1.6 0.6
 wait 0.3
 shot scooter-left
 orbit off
-# --- on open ground, round and round in its tight circle at its full 8 mph
-goto open 10
+# --- on open ground, the tiller hard over from a standstill: its tight circle at a crawl,
+# opening out as it gets up to its 20 mph, a wide circle flat out (no spinning on the spot)
+# (the Staithe's quay: open paving wide enough for its circle flat out; the car park by the
+# football ground is full of parked cars it runs into)
+tp 160 -1010 0
+wait 2
+goto open 20
 wait 1
 scooter ride
 wait 0.5
-key w down
 key a down
-wait 5
-state circling
-expect scoot_on == true
-expect scoot_mph > 7.3
-orbit 180 9 6 0.5
+key w down
 wait 0.3
-shot scooter-circling
+# (as above, the reads lag the game a little: at 8 mph the circle is 2.6 m, flat out 16)
+expect scoot_on == true
+expect scoot_mph < 8
+expect scoot_turn_r > 0
+expect scoot_turn_r < 3
+state circling-slow
+orbit 180 6 5 0.5
+shot scooter-circling-slow
 orbit off
-key a up
+wait 6.5
+expect scoot_mph > 19
+expect scoot_mph < 20.6
+expect scoot_turn_r > 13
+expect scoot_turn_r < 19
+expect car_hp > 39
+state circling-flat-out
+orbit 120 5 2 0.9
+wait 0.3
+shot scooter-flat-out
+orbit 160 12 6 0.5
+wait 0.3
+shot scooter-turning-flat-out
+orbit 180 30 22 0.5
+wait 0.3
+shot scooter-circling-flat-out
+orbit off
+# --- let go: the electric brake stops it at once, even from flat out
 key w up
-wait 1.5
+key a up
+wait 1.2
+expect scoot_mph < 0.5
 tap f
 until in_car == false 8
 # --- dusk, further along: another old lad rides by, and one stands parked by the kerb
@@ -96,11 +127,14 @@ tp -744.9 -560.0 1.572
 look 1.572
 wait 2
 scooter park 2.5 -0.8 90
-scooter rider 12 0 180
+scooter rider 20 0 180
 wait 2
 state dusk
 expect scoot_riders >= 1
+expect scoot_rider_pace >= 4
+expect scoot_rider_pace <= 8
 expect scoot_rider_mph > 2.5
+expect scoot_rider_mph < 8.5
 shot dusk-rider-coming
 orbit 60 4.5 1.7 0.8
 wait 0.3

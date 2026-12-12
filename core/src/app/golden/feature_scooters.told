@@ -4,5 +4,7 @@ scoot_on	0:false
 scoot_parked	0:0
 scoot_rider_d	0:-1.0
 scoot_rider_mph	0:0.0
+scoot_rider_pace	0:0.0
 scoot_riders	0:0
 scoot_taken	0:0
+scoot_turn_r	0:0.0
