@@ -14,14 +14,19 @@
 # bars at 10.324 + n x 1.996); "Artificial imitation, taking over your radio stations" sung
 # 46.5 - 55.4 (from its breath to its tail, silence either side), "Searching for real life"
 # 57.7 - 63.5 (with its quiet "yeah"s); the second half instrumental from about 2:31, a breakdown
-# 215.6 - 220.8 and the band's return at 220.85, swelling to 222.3. Every join is instrumental:
+# 215.6 - 220.8 and the band's return at 220.85, swelling to 222.3. No voice before 46.5, and every join is instrumental
+# (every segment's interior and edges checked against the vocal stem, none above -45 dB but the
+# two whole phrases):
 # the bed under the verse is the instrumental stem, and each sung phrase is laid over it whole,
 # where it falls in the song, starting and ending in its own silence. The cut:
-#   4.0 - 10.324 (.opus, no voice)       at 0       the intro: the council's line, the old lad riding away
+#   4.0 - 9.95 (.opus)                   at 0       the intro: the council's line, the old lad riding away
+#   9.92 - 10.364 (instrumental stem)    at 5.92    the intro's last bar-end and the band's pickup (10.1),
+#                                                   without the sung syllable at 10.1 - 10.3 in the mix;
+#                                                   a 30-40 ms crossfade either side
 #   46.252 - 64.216 (instrumental stem)  at 6.324   the verse's band, nine bars, under the old lad sailing past
 #                                                   and Ladjo's ride
-#   46.5 - 55.4 (vocal stem)             at 6.572   the takeover line, whole, over the old lad sailing past
-#   57.7 - 63.5 (vocal stem)             at 17.772  "Searching for real life", whole, over the ride
+#   46.5 - 55.7 (vocal stem)             at 6.572   the takeover line, whole, over the old lad sailing past
+#   57.7 - 64.0 (vocal stem)             at 17.772  "Searching for real life", whole, over the ride
 #   215.6 - 222.75 (.opus, instrumental) at 24.288  the breakdown under the course; the return
 #                                                   (220.85) on STOP! (29.538); stopping dead (31.438)
 #   108.128 - 111.3 (instrumental stem)  at 38.438  after a second of silence, the band under the title
@@ -67,10 +72,11 @@ pic card:title 0 3.2 fadein 0.4
 pic card:end 0 3.2 fadeout 0.8
 
 # ------------------------------------------------------------------ the sound
-music "Tapes from the Trailer/06 Gigatronic Message.opus" 4.0 10.324 0 gain -8 fadein 0.4
-music "stems/no_vocals.wav" 46.252 64.216 6.324 gain -9 fadein 0.02
-music "stems/vocals.wav" 46.5 55.4 6.572 gain -9 fadein 0.05 fadeout 0.1
-music "stems/vocals.wav" 57.7 63.5 17.772 gain -10 fadein 0.05 fadeout 0.1
+music "Tapes from the Trailer/06 Gigatronic Message.opus" 4.0 9.95 0 gain -8 fadein 0.4 fadeout 0.03
+music "stems/no_vocals.wav" 9.92 10.364 5.92 gain -8 fadein 0.03 fadeout 0.04
+music "stems/no_vocals.wav" 46.252 64.216 6.324 gain -9 fadein 0.04
+music "stems/vocals.wav" 46.5 55.7 6.572 gain -9 fadein 0.05 fadeout 0.1
+music "stems/vocals.wav" 57.7 64.0 17.772 gain -10 fadein 0.05 fadeout 0.1
 music "Tapes from the Trailer/06 Gigatronic Message.opus" 215.6 222.75 24.288 gain -1 fadein 0.05
 music "stems/no_vocals.wav" 108.128 111.3 38.438 gain -10 fadeout 0.8
 music "Tapes from the Trailer/06 Gigatronic Message.opus" 2.0 6.0 41.638 gain -10 fadein 0.5 fadeout 2.0
