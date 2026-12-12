@@ -5,6 +5,7 @@
 //! `chore_core` uses it and re-exports its modules at the same paths (but `plan` and `signfont`).
 //! No engine types: vectors are `nalgebra`.
 pub mod coats;
+pub mod courses;
 pub mod docks;
 pub mod footing;
 pub mod gfx;

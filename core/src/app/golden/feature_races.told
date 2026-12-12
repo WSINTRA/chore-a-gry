@@ -1,0 +1,15 @@
+race_bot	0:"off"
+race_cp	0:0
+race_cps	0:0
+race_dev	0:0.00
+race_expect	0:0
+race_lap	0:0
+race_laps	0:0
+race_len	0:0
+race_list	0:#be4a628d
+race_markers	0:0
+race_refused	0:0
+race_route	0:"none"
+race_t	0:0.0
+race_unlocked	0:false
+race_wait	0:0.0

@@ -60,6 +60,9 @@ pub(crate) fn all() -> Features {
         // the Pavement Proficiency: a cone course for the scooter, off unless asked for
         // (`proficiency.rs`): its state is the feature's own
         Box::new(crate::proficiency::Proficiency::default()),
+        // the scooter races' routes, opened by the Pavement Proficiency (`races.rs`; the routes
+        // themselves are the map's, `courses.rs`): its state is the feature's own
+        Box::new(crate::races::Races::default()),
         // (the dev menu's switches, `dev.rs`, come after all of these: `App::new` adds them)
     ]
 }

@@ -1,0 +1,62 @@
+# LONG RUN (about 40 minutes of game clock at the 8 mph scooter, 15 at 20 mph): the bot rides every scooter race route end to end (map/src/courses.rs, core/src/races.rs), so that the author can see them all: a shot at the start, along the way and at the finish of each, every checkpoint passed in order, on its line, not stuck.
+hud on
+time 11
+races unlock
+wait 0.5
+race route drive highstreet
+orbit 180 6 3 0.8
+shot highstreet-off
+wait 45
+shot highstreet-along
+until race_bot == done 600 or race_bot == stuck
+expect race_bot == done
+expect race_dev < 2.5
+shot highstreet-finish
+race route drive prom
+shot prom-off
+wait 90
+shot prom-along
+until race_bot == done 600 or race_bot == stuck
+expect race_bot == done
+expect race_dev < 2.5
+shot prom-finish
+race route drive estate
+shot estate-off
+wait 120
+shot estate-garth-road
+wait 180
+shot estate-whinney-avenue
+until race_bot == done 900 or race_bot == stuck
+expect race_bot == done
+expect race_dev < 2.5
+shot estate-finish
+race route drive green
+shot green-off
+wait 100
+shot green-along
+until race_bot == done 600 or race_bot == stuck
+expect race_bot == done
+expect race_dev < 2.5
+shot green-finish
+race route drive church
+shot church-off
+wait 90
+shot church-st-hildas
+wait 200
+shot church-lap-2
+until race_bot == done 900 or race_bot == stuck
+expect race_bot == done
+expect race_dev < 2.5
+shot church-finish
+race route drive grandtour
+shot grandtour-off
+wait 100
+shot grandtour-high-street
+wait 200
+shot grandtour-carr-lane
+until race_bot == done 900 or race_bot == stuck
+expect race_bot == done
+expect race_dev < 2.5
+shot grandtour-fair-field
+orbit off
+race route hide

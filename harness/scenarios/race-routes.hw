@@ -1,0 +1,65 @@
+# The scooter race routes (map/src/courses.rs, core/src/races.rs, harness/docs/races.md): shut at first, nothing of them in the town and a route asked for refused; opened by `races unlock` (the Pavement Proficiency passed, in play), a route's checkpoints marked by cone gates, and the bot riding two routes on a scooter end to end, every checkpoint in order, on its line, not stuck.
+hud on
+time 11
+wait 1
+# --- shut: nothing shown, asking is refused
+state shut
+expect race_unlocked == false
+expect race_route == none
+expect race_markers == 0
+race route show highstreet
+wait 0.3
+expect race_route == none
+expect race_refused >= 1
+# --- opened: The High Street Dash shown, its gates put down
+races unlock
+wait 0.3
+expect race_unlocked == true
+race route show highstreet
+race route look 0
+wait 1.5
+state shown
+expect race_route == highstreet
+expect race_markers >= 10
+shot highstreet-start-gate
+race route look 2
+wait 1
+shot highstreet-gate-2
+photo off
+# --- the bot rides Three Times Round The Green, by the wagon
+race route drive green
+wait 1
+expect scoot_on == true
+expect race_bot != off
+orbit 180 6 3 0.8
+shot green-off
+wait 40
+shot green-lap-1
+until race_lap >= 2 400
+shot green-lap-2
+until race_bot == done 400 or race_bot == stuck
+state green
+expect race_bot == done
+expect race_dev < 2.5
+orbit off
+aerial 40
+shot green-finish
+aerial off
+# --- and Prom to the Pier, along the promenade
+race route drive prom
+wait 1
+orbit 180 6 3 0.8
+shot prom-off
+wait 60
+shot prom-benches
+until race_bot == done 500 or race_bot == stuck
+state prom
+expect race_bot == done
+expect race_dev < 2.5
+shot prom-pier-gates
+orbit off
+# --- taken down
+race route hide
+wait 0.5
+expect race_markers == 0
+expect race_route == none
