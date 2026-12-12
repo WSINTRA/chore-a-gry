@@ -172,6 +172,17 @@ fn half_width(look: Look) -> f32 {
     gear(look).map_or(BODY_R, |g| (g.a.0.abs().max(g.b.0.abs()) + g.r).max(BODY_R))
 }
 
+/// The room somebody keeps between what they push or ride and whoever they give way to,
+/// stopping short of them and going by them, metres: none for a pram or a trolley, which go by
+/// as near as they can; `SCOOTER_CLEAR` for an old lad's scooter, whose tiller and his knees
+/// stand out past its room on the ground, and which went by Ladjo with 2 cm between them.
+fn clear(look: Look) -> f32 {
+    if look.folk() == Some(FolkId::Scooter) { SCOOTER_CLEAR } else { 0.0 }
+}
+
+/// The room an old lad on his scooter keeps from people he gives way to, metres (`clear`).
+const SCOOTER_CLEAR: f32 = 0.3;
+
 /// The busker's case, open on the pavement in front of him (`crowd::busk_case`, drawn by
 /// `render/folk.rs`): 1.2 m long across his front, its lid leant back towards him.
 pub fn case_at(spot: &crate::sim::crowd::Spot) -> Capsule {
@@ -232,9 +243,10 @@ impl Sim {
     }
 
     /// How much room there is ahead of what somebody pushes, going along (ux, uz), before
-    /// somebody in `who` (at most `LOOK`), and where across the way the nearest of them is.
+    /// somebody in `who` (at most `LOOK`), and where across the way the nearest of them is;
+    /// the room they keep (`clear`) taken off it, and kept beside them going by.
     fn room(h: &Human, who: &[(f32, f32)], ux: f32, uz: f32) -> (f32, f32) {
-        let (front, half) = (front(h.look), half_width(h.look) + PLAYER_R + 0.06);
+        let (front, half) = (front(h.look) + clear(h.look), half_width(h.look) + PLAYER_R + 0.06 + clear(h.look));
         let mut best = (LOOK, 0.0);
         for &(ox, oz) in who {
             let (dx, dz) = (ox - h.x, oz - h.z);
@@ -934,5 +946,55 @@ mod tests {
         let (pf, of) = (pm as f32 / pa as f32, om as f32 / oa as f32);
         assert!(pf > 0.8 && pf > of - 0.12, "the pram-pushers got stuck: {pm}/{pa} on the move, the others {om}/{oa}");
         assert!(pr < 0.01 && pr < or + 0.004, "the pram-pushers step off the kerb more than the others: {pr:.4} of the time against {or:.4}");
+    }
+
+    /// An old lad on his scooter coming straight along his line at Ladjo stood on foot in it, at
+    /// the riders' 4, 6 and 8 mph, on open ground and on the High Street's pavement (where
+    /// `scooter.hw` stages it), and a little to one side of it: he stops short of him or goes
+    /// round, his scooter never in him and never nearer him than half its room
+    /// (`SCOOTER_CLEAR`). Ladjo is held where he stands, so that the scooter shoving him aside
+    /// (`separate`) cannot hide it going through him.
+    #[test]
+    fn a_rider_stops_for_him_or_goes_round_and_never_through_him() {
+        let open = open_spot();
+        for (place, (x, z), heading) in [("open ground", open, 0.0f32), ("the High Street", (-744.9, -560.0), 1.572)] {
+            let (sh, ch) = heading.sin_cos();
+            for mph in [4.0f32, 6.0, 8.0] {
+                for off in [0.0f32, 0.3] {
+                    let mut s = alone(x, z, heading);
+                    // (along his heading, `off` to his right, coming at him from 16 m)
+                    let at = |ahead: f32, right: f32| (x + sh * ahead - ch * right, z + ch * ahead + sh * right);
+                    let (from, to) = (at(16.0, off), at(-12.0, off));
+                    let id = put(&mut s, FolkId::Scooter, from, to);
+                    let pace = ((mph - crate::look::SCOOTER_MPH.0) / (crate::look::SCOOTER_MPH.1 - crate::look::SCOOTER_MPH.0) * 31.0).round() as u8;
+                    s.humans[0].look = Look::Folk(FolkId::Scooter, crate::look::scooter_rider(3, pace));
+                    let (mut worst, mut slowest, mut by, mut fastest, mut nearest) = (0.0f32, f32::MAX, false, 0.0f32, f32::MAX);
+                    for _ in 0..(20.0 / DT) as usize {
+                        (s.player.x, s.player.z) = (x, z);
+                        if !by {
+                            (s.humans[0].tx, s.humans[0].tz) = to;
+                        }
+                        step(&mut s, &Input::default(), &[id]);
+                        (s.player.x, s.player.z) = (x, z);
+                        let h = who(&s, id);
+                        assert!(h.rag.is_none() && h.panic <= 0.0 && scooter::rides(h.look), "{place} {mph} mph off {off}: he came off it or was frightened");
+                        worst = worst.max(s.gear_overlap(x, z, 20.0));
+                        nearest = nearest.min(s.gear_gap());
+                        // (how far along his way he is short of Ladjo, less than 0)
+                        let along = (h.x - x) * -sh + (h.z - z) * -ch;
+                        if along < -1.5 {
+                            slowest = slowest.min(h.speed);
+                        }
+                        fastest = fastest.max(h.speed);
+                        by |= (h.x - to.0).hypot(h.z - to.1) < 2.0;
+                    }
+                    eprintln!("{place} {mph} mph off {off}: worst overlap {worst:.3}, nearest {nearest:.3}, slowest before him {slowest:.2} m/s, fastest {fastest:.2}, got by {by}");
+                    assert!(fastest > mph * 0.44704 * 0.95, "{place} {mph} mph off {off}: never got up to his pace ({fastest:.2} m/s)");
+                    assert!(worst < TOL, "{place} {mph} mph off {off}: his scooter went {worst:.3} m into Ladjo");
+                    assert!(nearest > SCOOTER_CLEAR * 0.5, "{place} {mph} mph off {off}: his scooter went by {nearest:.3} m off Ladjo");
+                    assert!(slowest < 0.45 || by, "{place} {mph} mph off {off}: neither stopped short of him nor went round");
+                }
+            }
+        }
     }
 }

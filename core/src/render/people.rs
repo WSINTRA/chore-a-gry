@@ -639,6 +639,9 @@ pub(super) struct Gait {
     /// How fast his heading is turning to face the way he goes, radians a second, left positive
     /// (`sim::moves::Moves::turn`): his head and shoulders go ahead of his hips into the turn.
     pub(super) turning: f32,
+    /// The chest leaned to his left, radians, over the hips (a scooter's rider into a turn:
+    /// `render/scooters.rs`).
+    pub(super) tilt: f32,
 }
 
 /// How a man on the floor is turned and how high his hips are (`floor_gait`).
@@ -677,7 +680,7 @@ impl Gait {
             t: 0.0, sit: [0.0; 2], seat: 0.0, rise: 0.0, duck: 0.0, hands: None, weapon: 0, drive: 0.0, shrink: 1.0,
             frame: None, sit_legs: (1.36, 1.28), perf: Default::default(), grip: [crate::gesture::H_RELAXED; 2],
             near: false, boxing: None, sneak: 0.0, floor: None, splay: 0.0, legs: None, fast: blend::Mask::NONE,
-            turning: 0.0
+            turning: 0.0, tilt: 0.0
         }
     }
 }
@@ -1112,7 +1115,7 @@ pub(super) fn pose_figure(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32
     let lean = 0.035 * walk + 0.20 * run + 0.03 * aim + p.duck + act.lean + chest * still + p.boxing.map_or(0.0, |b| b.lean) + sn_trunk * 0.42;
     let twist = (0.07 * walk + 0.08 * run) * ph.sin() * (1.0 - aim) + p.boxing.map_or(0.0, |b| b.twist) + LEAD_SHOULDERS * lead;
     // (BOXING HOOK: a slip or a hit tips the chest to one side)
-    let side = p.boxing.map_or(0.0, |b| b.side);
+    let side = p.boxing.map_or(0.0, |b| b.side) + p.tilt;
 
     // SKELETON V2 (`Trunk`): walking, the pelvis goes over the foot it stands on, drops on the
     // side of the leg swinging through and turns with the stride, and the back turns and tips the
@@ -1740,7 +1743,7 @@ impl Render {
                         }
                     }
                     // (SCOOTERS: an old lad sat on his mobility scooter: `render/scooters.rs`)
-                    super::scooters::seat_rider(&mut gait, h);
+                    self.scooters.seat_rider(&mut gait, h, dt);
                     // the townsfolk's things in their hands, the busker's guitar and nod, a drinker's pint
                     super::folk::hold_folk(scene, g, &mut gait, h, (sim.posing().him.x, sim.posing().him.z), dt);
                     self.folk.hold_pint(scene, &self.mats, g, &mut gait, h, dt);
@@ -1956,6 +1959,10 @@ impl Render {
             };
             let heading = sim.posing().vehicles.iter().find(|c| Some(c.id) == p.car).map_or(p.heading, |c| c.h);
             gait.look = (wrap_angle_euclid(sim.looks().yaw - heading).clamp(-1.2, 1.2), 0.0);
+            // (SCOOTERS: sat to what his scooter does: `render/scooters.rs`)
+            if kind == CarKind::Scooter {
+                self.scooters.ride_his(&mut gait, sim.his_car(), self.time, dt);
+            }
             gait.grip = [crate::gesture::H_REINS; 2];
             gait.perf = Perform { gesture: 0, pose: 0, ..sim.posing().him.perf };
             gait.near = self.cam_near(frame.0);

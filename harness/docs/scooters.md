@@ -34,7 +34,10 @@ old lad's model): out of 256 passers-by about 20 (8%) in the centre and on the F
 the terraces, in the closes and the villages, 13 (5%) on the estates, none by the docks or the
 works (`scooter::RIDERS`; decided by the look and where they set off, no draw from the game's
 random numbers). A rider is somebody on foot as a mum with a pram is: the pavement's way, giving
-way, his scooter's room on the ground (`carry::SCOOTER`, 1.54 by 0.6 m), each at his own pace,
+way, his scooter's room on the ground (`carry::SCOOTER`, 1.54 by 0.6 m), keeping 0.3 m more of
+room from whoever he gives way to, Ladjo on foot among them, stopping short of them and going
+round them (`carry::SCOOTER_CLEAR`: the pram's way, with no room kept, had his scooter by Ladjo
+with 2 cm between them, his tiller and knees through him), each at his own pace,
 one of 32 steps from 4 to 8 mph (`look::scooter_mph`, kept in his look above his height and
 chosen from it as the choice to ride is: the same rider always goes at the same pace);
 frightened, he gets away a little faster, never past 8 mph (`scooter::flee`).
@@ -45,6 +48,19 @@ pushes him off it (off the side away from Ladjo, or the other side if a wall or 
 but with three stars: the points of a civilian's car (10) and wanted level 3 at the least
 (`scooter::HEAT`; level 3 is 110 points, `Sim::crime`). Other carjacks are as they were. The old
 lad gets up and goes on foot.
+
+## The rider's body
+
+Whoever rides one, the old lads and Ladjo, sits to what it does (`render/scooters.rs`, `Life`):
+leans into a turn (the chest to the inside, as much as the turn puts across it: its speed times
+its turn, at most 0.14 rad), the head into the turn, braced back a little pulling away and thrown
+forward by the brake (from flat out about 0.15 rad, then upright again once it stands), jogged a
+centimetre by the flags (by the ground covered: no draw from the game's random numbers), and,
+cruising straight, a look about now and then; the hands go round with the tiller as far as it
+turns (an old lad's tiller as far over as his turn takes). Stood still nothing of it moves him.
+The constants at the top of `render/scooters.rs` (`LEAN`, `BRACE`, `PITCH`, `HEAD_INTO`,
+`GLANCE`, `BUMP` and their limits) tune it; the rule `scootlife` (`rule scootlife 0`, the page's
+`?scootlife=0`, the dev menu's switch) turns it all off, sat still on it as before.
 
 ## The scooter
 

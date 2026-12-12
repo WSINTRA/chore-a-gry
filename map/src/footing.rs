@@ -19,9 +19,9 @@
 //! | `LAID` | what a vehicle lays down to be walked on where it stands (a horsebox's floor, its ramp let down: `lay`) | feet |
 //! | `PIER` | the pier's deck, but for whoever is known to be under it on the sands | everyone |
 //! | `UNDER` | the land under a viaduct | whoever on foot is known to be under its deck |
-//! | `SEAFRONT` | the Front's promenade and sands as they are drawn | feet (kept) |
+//! | `SEAFRONT` | the Front's promenade and sands as they are drawn | feet (kept), wheels (kept) |
 //! | `ROADS` | what the road builders lay: ribbons, junction fans, kerbs, pavements, verges, culverts' decks | feet (kept), wheels (kept) |
-//! | `SITES` | a named place's paving and its raised surfaces (a concourse, a bowling green) | feet |
+//! | `SITES` | a named place's paving and its raised surfaces (a concourse, a bowling green) | feet, wheels (kept) |
 //! | `WORKS` | what a building site lays (`town/newbuild.rs`): the slab of a house going up; a scaffold's boarded lifts and the ladders up to them | feet (kept); the climber, a walker set down from a height |
 //! | `LAND` | the ground as graded (with a viaduct's or a beck bridge's deck, which nothing is under) | everyone |
 //!
@@ -55,7 +55,9 @@ pub enum Asker<'w> {
     /// the tiles of this world that is no higher than he can reach (`Hint::reach`).
     Climber(&'w World),
     /// A vehicle's wheel, driven or left where it stands: the road as it is drawn, kerbs and
-    /// all, or the deck of the bridge it is up on (`Hint::on`, `Hint::was`). How much of the
+    /// all, or the deck of the bridge it is up on (`Hint::on`, `Hint::was`); off the roads, the
+    /// promenade and a site's paving as feet are (it was on the land under them, 10 cm into
+    /// the promenade's flags). How much of the
     /// height is a kerb is `Footing::kerb`, and `Footing::road` and `Footing::normal` are the
     /// carriageway's level and slope without it: a vehicle stands on the road's plane under
     /// its middle, lifted by the kerbs under its tyres (`sim::parking::kerb_lift`).
@@ -330,8 +332,9 @@ const UNDER: Provider = Provider {
     },
 };
 
-/// The Front as it is drawn for feet (`town::gen_beach`): the promenade level at the paving's
-/// height, then the sands (the pier's deck over them is `PIER`'s).
+/// The Front as it is drawn (`town::gen_beach`): the promenade level at the paving's height,
+/// then the sands (the pier's deck over them is `PIER`'s). For feet it covers the roads' tops;
+/// for a wheel it is under a road's own bands (The Front's pavement run over its edge).
 const SEAFRONT: Provider = Provider {
     name: "seafront",
     lay: |a| {
@@ -356,10 +359,31 @@ const ROADS: Provider = Provider {
             (band, Some(y)) => Some(Lay::On(stood(y, band_kind(band)))),
             (_, None) => Some(Lay::On(stood(ground::height(a.x, a.z), Kind::Ground))),
         },
-        Asker::Wheel => town::wheel_top(a.x, a.z).map(|(y, kerb)| Lay::Over(Stood { kerb, ..stood(y, Kind::Road) })),
+        Asker::Wheel => town::wheel_top(a.x, a.z).map(|(y, kerb)| {
+            let s = Stood { kerb, ..stood(y, Kind::Road) };
+            match crate::roads::net().surface(a.x, a.z).0 {
+                // (off a road's own bands, a corner's paving run out over a site's: stood on
+                // where it is the higher)
+                Surface::Off => Lay::Over(s),
+                // on them the road is what is drawn, over the land only (`over_land`)
+                _ => Lay::On(over_land(s, ground::height(a.x, a.z))),
+            }
+        }),
         _ => None,
     },
 };
+
+/// What the roads lay for a wheel, over the land at `land`: the higher, a kerb on the land
+/// where only the kerb stands over it (as `resolve` stands what lies over a surface).
+fn over_land(s: Stood, land: f32) -> Stood {
+    if s.y > land {
+        s
+    } else if s.y + s.kerb > land {
+        Stood { y: land, kerb: s.y + s.kerb - land, kind: Kind::Ground, level: s.level }
+    } else {
+        stood(land, Kind::Ground)
+    }
+}
 
 fn band_kind(band: Surface) -> Kind {
     match band {
@@ -529,14 +553,16 @@ const TOPS: Provider = Provider {
     },
 };
 
-/// What a wheel stands on at ground level off the pier: `ROADS` over the land, kept.
+/// What a wheel stands on at ground level off the pier, kept: `ROADS` on a road's own bands;
+/// off them the Front (its promenade, its sands), a site's paving or the land, with a corner's
+/// paving run out over them stood on where it is the higher (a kerb on them).
 const WHEELS_KEPT: Provider = Provider {
     name: "wheels at ground level",
     lay: |a| {
         thread_local! {
             static KEPT: Kept = Kept::new();
         }
-        Some(Lay::On(KEPT.with(|k| k.answer(a, &[ROADS, LAND]))))
+        Some(Lay::On(KEPT.with(|k| k.answer(a, &[ROADS, SEAFRONT, SITES, LAND]))))
     },
 };
 
