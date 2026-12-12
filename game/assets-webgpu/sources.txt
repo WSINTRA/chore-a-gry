@@ -472,6 +472,8 @@ ktx2/person_yardman_n.astc.ktx2 game/assets-webgpu/person_yardman_n.png=5825112c
 ktx2/person_yardman_n.bc.ktx2 game/assets-webgpu/person_yardman_n.png=5825112c456888cf
 ktx2/person_yardman_r.astc.ktx2 game/assets-webgpu/person_yardman_r.png=d8998204c09d9c2a game/assets-webgpu/person_yardman_n.png=5825112c456888cf
 ktx2/person_yardman_r.bc.ktx2 game/assets-webgpu/person_yardman_r.png=d8998204c09d9c2a game/assets-webgpu/person_yardman_n.png=5825112c456888cf
+ktx2/photo_grandad.astc.ktx2 game/assets/photo_grandad.png=93c186f83d059789
+ktx2/photo_grandad.bc.ktx2 game/assets/photo_grandad.png=93c186f83d059789
 ktx2/player.astc.ktx2 game/assets/player.png=83d3939dc10c64ec
 ktx2/player.bc.ktx2 game/assets/player.png=83d3939dc10c64ec
 ktx2/prop_armco.astc.ktx2 game/assets/prop_armco.png=cde4fdb70b614e09

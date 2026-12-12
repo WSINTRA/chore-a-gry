@@ -75,6 +75,7 @@ person_trackie
 person_whyyou
 person_workman
 person_yardman
+photo_grandad
 player
 prop_armco
 prop_bale

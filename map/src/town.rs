@@ -65,6 +65,7 @@ mod gatehouse;
 pub(crate) mod hedge;
 pub mod graph;
 mod layers;
+mod photo_frame;
 mod places;
 mod plant;
 pub use plant::{dumper_spots, DumperSpot};

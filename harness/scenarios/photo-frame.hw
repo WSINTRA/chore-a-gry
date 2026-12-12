@@ -1,0 +1,48 @@
+# The framed photograph on the stacked milk crates by the fire at the camp, Raven Gill
+# (map/src/town/photo_frame.rs, placed by town/camp.rs): by day, close up and at play distance,
+# then at dusk with the fire lit (the epilogue's fire, 12-the-papers, held as ending-camp holds
+# it), the same cameras. It should read as an old print behind glass, the whole picture visible,
+# the glass never glaring it away.
+hud off
+time 13
+tp -2552 -1566 -1.571
+wait 4
+# close: a little above it, straight on
+photo -2565.07 0.78 -1574.52 -2565.21 0.70 -1575.05
+wait 2
+shot day-close
+photo -2565.12 0.74 -1574.71 -2565.21 0.70 -1575.05
+wait 1
+shot day-closer
+# play distance: stood 3 m off by the fire, a little to the side
+photo -2563.66 1.6 -1572.36 -2565.21 0.70 -1575.05
+wait 1
+shot day-3m
+# from the far side of the fire, the crates and the varder behind
+photo -2562.07 1.5 -1569.17 -2565.21 0.70 -1575.05
+wait 1
+shot day-wide
+photo off
+# dusk, the fire lit
+story reset
+story start 12-the-papers
+until story_scene == 12-the-papers 10
+until story_mode == cut 10
+story seek 23.5
+wait 0.3
+story seek 23.5
+time 21.2
+wait 2
+photo -2565.07 0.78 -1574.52 -2565.21 0.70 -1575.05
+wait 2
+shot dusk-close
+photo -2565.12 0.74 -1574.71 -2565.21 0.70 -1575.05
+wait 1
+shot dusk-closer
+photo -2563.66 1.6 -1572.36 -2565.21 0.70 -1575.05
+wait 1
+shot dusk-3m
+photo -2562.07 1.5 -1569.17 -2565.21 0.70 -1575.05
+wait 1
+shot dusk-wide
+photo off
