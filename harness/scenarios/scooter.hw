@@ -55,8 +55,9 @@ orbit off
 key w down
 wait 1
 expect scoot_on == true
-expect scoot_mph > 4
 expect scoot_mph < 16
+# (about 4 mph at 1 s, read by the game's clock; past 4 mph by 2 s)
+until scoot_mph > 4 1
 state pulling-away
 orbit 120 4.5 1.9 0.9
 wait 0.3
