@@ -22,9 +22,7 @@ use crate::footing::{self, Asker, Hint};
 use crate::gfx::{Light, LightKind, Scene, Sprite, SpriteKind};
 use crate::math::{hash_n, smooth};
 use crate::math::{V3, v3};
-use crate::sim::{Car, Fx};
-#[cfg(test)]
-use crate::sim::CarKind;
+use crate::sim::{Car, CarKind, Fx};
 use crate::world::ground_y;
 use std::collections::HashMap;
 
@@ -189,10 +187,11 @@ fn flicker(t: f32, s: f32) -> f32 {
 /// Below this much health a vehicle's engine steams and smokes: a car's 45, a bike's (lighter all
 /// through, `sim/moto.rs`) 20.
 fn smoke_hp(c: &Car) -> f32 {
-    if c.is_moto() {
-        20.0
-    } else {
-        45.0
+    // (under about 45% of a whole one's health: a scooter is whole at 40, a motorbike at 45)
+    match c.kind {
+        CarKind::Moto => 20.0,
+        CarKind::Scooter => 18.0,
+        _ => 45.0,
     }
 }
 
@@ -794,6 +793,23 @@ mod tests {
         assert!(!scene.lights.iter().any(|l| l.kind == LightKind::Fire));
         let thin = count(&scene, SpriteKind::Smoke);
         assert!(thin > 0 && thin < smoke / 4, "smouldering: {thin} puffs");
+    }
+
+    /// A mobility scooter in good order does not steam; one knocked about badly does.
+    #[test]
+    fn a_whole_scooter_does_not_steam() {
+        let mut fx = Effects::new();
+        let mut scene = Scene::new();
+        let mut c = Car { kind: CarKind::Scooter, hp: crate::sim::scooter::SPEC.hp, ..car(7) };
+        let puffs = |fx: &mut Effects, scene: &mut Scene, c: &Car| {
+            for _ in 0..(3 * 30) {
+                fx.update(scene, std::slice::from_ref(c), v3(10.0, 2.0, 30.0), 1.0 / 30.0);
+            }
+            scene.sprites.iter().filter(|s| s.kind == SpriteKind::Smoke).count()
+        };
+        assert_eq!(puffs(&mut fx, &mut scene, &c), 0, "whole, at {} hp", c.hp);
+        c.hp = 6.0;
+        assert!(puffs(&mut fx, &mut scene, &c) > 0, "knocked about, at {} hp", c.hp);
     }
 
     #[test]
