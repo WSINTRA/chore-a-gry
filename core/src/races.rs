@@ -36,6 +36,9 @@ const START_DEPTH: f32 = 1.6;
 const LOOK: (f32, f32) = (2.5, 0.7);
 /// Whoever is this near ahead of him, within `AHEAD_COS` of straight ahead, he waits for.
 const WAIT_FOR: f32 = 3.2;
+/// How far ahead the bot looks for a bend to slow for: a fixed reach and so many seconds at its
+/// speed, metres; and the spacing of the three points it measures a bend by
+const CORNER: (f32, f32, f32) = (3.0, 1.2, 3.0);
 const AHEAD_COS: f32 = 0.75;
 /// A vehicle this near on his way over a crossing, he waits for.
 const WAIT_TRAFFIC: f32 = 9.0;
@@ -305,8 +308,18 @@ impl Races {
             inp.strafe = steer;
             return;
         }
-        // (eased off for a sharp turn, as a rider would)
-        inp.fwd = if err.abs() > 0.9 { 0.35 } else if err.abs() > 0.45 { 0.7 } else { 1.0 };
+        // (eased off for a sharp turn, as a rider would; and off the power before a bend tighter
+        // than the scooter can take at this speed, `scooter::turn_r`)
+        let bend = tightest_ahead(&sh.track, &sh.cum, self.s, CORNER.0 + CORNER.1 * v);
+        inp.fwd = if scooter::turn_r(v) > bend {
+            0.0
+        } else if err.abs() > 0.9 {
+            0.35
+        } else if err.abs() > 0.45 {
+            0.7
+        } else {
+            1.0
+        };
         inp.strafe = -steer;
     }
 
@@ -359,6 +372,27 @@ fn laps(c: &Course) -> usize {
         courses::Shape::Sprint => 1,
         courses::Shape::Laps(n) => n.max(1) as usize,
     }
+}
+
+/// The radius of the tightest bend in the line from `from` to `from + span` metres along it:
+/// the circle through three points `CORNER.2` apart, at each step of that span.
+fn tightest_ahead(line: &[P], cum: &[f32], from: f32, span: f32) -> f32 {
+    let len = *cum.last().unwrap();
+    let gap = CORNER.2;
+    let mut r = f32::MAX;
+    let mut d = from;
+    while d < (from + span).min(len - 2.0 * gap) {
+        let (a, _) = crate::roads::along(line, cum, d);
+        let (b, _) = crate::roads::along(line, cum, d + gap);
+        let (c, _) = crate::roads::along(line, cum, d + 2.0 * gap);
+        let cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+        if cross.abs() > 1e-4 {
+            let (ab, bc, ca) = ((b[0] - a[0]).hypot(b[1] - a[1]), (c[0] - b[0]).hypot(c[1] - b[1]), (a[0] - c[0]).hypot(a[1] - c[1]));
+            r = r.min(ab * bc * ca / (2.0 * cross.abs()));
+        }
+        d += 1.0;
+    }
+    r
 }
 
 /// The route's expected time at the scooter's top speed, seconds.
