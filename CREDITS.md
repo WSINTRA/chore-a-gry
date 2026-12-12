@@ -28,5 +28,14 @@ The voice recordings (`voice/takes/`) are the author's own work too.
 (https://creativecommons.org/publicdomain/zero/1.0/): anyone may use them for anything, with no
 credit needed. This covers only the music and the voices: the code, the story and the art keep their own terms (above).
 
+The photograph in the frame by the fire at the camp, Raven Gill (`game/assets/photo_grandad.png`,
+and its compressed copies `game/assets-webgpu/ktx2/photo_grandad.*.ktx2`), is the author's family
+photograph: the author’s grandfather as a young Romani man. It is used in the game with the author's permission.
+It is **not** covered by the MIT licence or by the CC0 dedication above: it may not be reused
+without the author's permission.
+It is shown only as that framed photograph (`map/src/town/photo_frame.rs`), as it is: padded to
+the texture's size, not retouched, cropped or resampled (the compressed copies are
+block-compressed as every texture is).
+
 A new file from outside the project goes in one of the records above, with its author, page and
 exact licence, in the commit that adds it.

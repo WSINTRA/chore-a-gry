@@ -3,7 +3,8 @@
 //! lies in a fold of the moor (the `rise` lines round Raven Gill in `network.txt`): the level
 //! pitch, the hearth towards the back of it, two bow-top wagons drawn up behind the fire with a
 //! touring caravan beside them (the family's home; the varder is the old man's pride), cobs on
-//! tethers, harness over a rail, washing out, a wood pile, crates and a chair round the fire,
+//! tethers, harness over a rail, washing out, a wood pile, crates and a chair round the fire (a
+//! framed photograph on the stacked crates, `photo_frame.rs`),
 //! and the families' cobs loose up on the top of the grazing (its `paddock` area) against the sky.
 //!
 //! Everything is laid out in the camp's own frame: local +x along the place's face (towards the
@@ -112,6 +113,8 @@ pub(super) fn camp(g: &mut Gen, n: &Net, k: usize) {
     let (x, z) = at(-12.4, -3.6);
     crate_box(g, x, z, 0.3, 0x2a58a8, 0);
     crate_box(g, x, z, 0.3, 0xb02a28, 1);
+    // on them, looking to the fire: the old man's photograph in its frame (`photo_frame.rs`)
+    super::photo_frame::photo_frame(g, x, z, ground_y(x, z) + 0.6, unit2(fx - x, fz - z));
     let (x, z) = at(-5.2, 3.8);
     crate_box(g, x, z, -0.4, 0x2f7a3a, 0);
     let mug = ground_y(x, z) + 0.3;
@@ -361,6 +364,12 @@ fn wood_pile(g: &mut Gen, x: f32, z: f32, d: (f32, f32)) {
         g.p.col(0x3a3a3c).cuboid(v3(bx - 0.08, 0.47, bz), v3(0.14, 0.08, 0.03));
         g.coll(&f, -0.5, -0.5, 0.5, 0.5, 0.75, false);
     });
+}
+
+/// The unit vector along (`x`, `z`).
+fn unit2(x: f32, z: f32) -> (f32, f32) {
+    let l = x.hypot(z).max(1e-6);
+    (x / l, z / l)
 }
 
 /// A milk crate on the ground (`stack` 1: on top of another), turned `yaw`.

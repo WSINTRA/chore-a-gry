@@ -1389,6 +1389,9 @@ textures! {
     "pantile" T_PANTILE: photo!("pantile", 2.2, 2.2, || roof_tile(false)), S.tile(2.4, 2.4);
     "pave" T_PAVE: Gen(paving), S.rough(0.82).tile(2.4, 2.4).ground().flat();
     "pebble" T_PEBBLE: Gen(pebble_tile), S.rough(0.95).tile(2.5, 2.5);
+    // the author's family photograph, used with the author's permission, not under the MIT licence
+    // (CREDITS.md); only ever in its frame at the camp (town/photo_frame.rs)
+    "photo_grandad" T_PHOTO_GRANDAD: File, S.rough(0.4);
     "piebald" T_PIEBALD: Gen(piebald_tile), S;
     "pitch" T_PITCH: Gen(pitch_tile), S.tile(12.0, 12.0);
     "prison_stone" T_PRISON_STONE: photo!("prison_stone", 3.0, 3.0, stone_tile), S.tile(2.4, 1.2);
