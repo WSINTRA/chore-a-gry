@@ -50,6 +50,9 @@ race route drive prom
 wait 1
 orbit 180 6 3 0.8
 shot prom-off
+# (on the promenade's flags, 0.1 m up, not on the land under them with its wheels half sunk)
+expect car_y > 0.09
+expect car_y < 0.12
 wait 60
 shot prom-benches
 until race_bot == done 500 or race_bot == stuck

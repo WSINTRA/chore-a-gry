@@ -52,8 +52,23 @@ mod was {
         if let Some(deck) = pier(x, z, was_y) {
             return deck;
         }
-        let gy = ground_y(x, z);
+        let gy = drawn(x, z);
         town::wheel_top(x, z).map_or(gy, |top| top.0.max(gy))
+    }
+
+    /// What is drawn under what the roads lay at ground level, for a wheel: under a road's
+    /// own bands the land; elsewhere the Front (its promenade, its sands), a site's paving or
+    /// raised surface, the land.
+    pub fn drawn(x: f32, z: f32) -> f32 {
+        if town::wheel_top(x, z).is_some() && crate::roads::net().surface(x, z).0 != Surface::Off {
+            return ground_y(x, z);
+        }
+        let (a, b) = world::front_range();
+        if x >= 168.0 && z > a && z < b {
+            return if x >= 196.0 { ground_y(x, z) } else { PAVE_Y };
+        }
+        let rise = site_rise(x, z);
+        ground_y(x, z) + rise
     }
 
     /// The kerb under a wheel at ground level: what the roads draw over the carriageway's
@@ -62,7 +77,7 @@ mod was {
         if pier(x, z, was_y).is_some() {
             return 0.0;
         }
-        let gy = ground_y(x, z);
+        let gy = drawn(x, z);
         town::wheel_top(x, z).map_or(0.0, |(top, kerb)| (top + kerb - top.max(gy)).max(0.0))
     }
 
@@ -427,6 +442,44 @@ fn every_asker_stands_where_the_surfaces_put_him() {
 #[ignore]
 fn every_asker_stands_where_the_surfaces_put_him_densely() {
     hold(&sample(1.0, 4.0, 1));
+}
+
+/// A wheel on the Front's promenade stands on its flags, where feet are, not on the land 10 cm
+/// under them (the mobility scooter's race along it was drawn half sunk); where The Front's
+/// pavement is drawn over the promenade's edge it is on the pavement; on the
+/// sands it is on the sands. And on a named place's paving it is on the paving, as feet are.
+#[test]
+fn a_wheel_stands_on_the_promenade_and_a_sites_paving() {
+    // (the Prom to the Pier's open stretch, its slalom, out towards the railings)
+    for (x, z) in [(172.75, 125.0), (172.75, 45.0), (181.75, 30.0), (181.75, 12.0), (185.0, -200.0), (190.0, 60.0)] {
+        let (w, f) = (at(x, z, Asker::Wheel, Hint::NONE), at(x, z, Asker::Feet, Hint::NONE));
+        assert_eq!(f.kind, Kind::Promenade, "{x}, {z}");
+        assert!((w.y - PAVE_Y).abs() < 1e-4 && w.kerb == 0.0 && w.road() == w.y && w.kind == Kind::Promenade, "a wheel at {x}, {z}: {} ({:?}), the flags {}", w.y, w.kind, f.y);
+        // (within 1.5 m of The Front's pavement, its carriageway's level 6 cm under the flags tips it a degree)
+        assert!(w.normal().y > 0.999, "the flags tip a wheel at {x}, {z}: {:?}", w.normal());
+    }
+    // (the landward side further up, where The Front's pavement is drawn over the flags' edge:
+    // on the pavement, as a kerb over its carriageway's level)
+    let (x, z) = (172.75, -200.0);
+    let (w, top) = (at(x, z, Asker::Wheel, Hint::NONE), town::road_top(x, z).1.expect("The Front's pavement"));
+    assert!(top > PAVE_Y && (w.y - top).abs() < 1e-4 && w.kerb > 0.0, "a wheel at {x}, {z}: {} on {}, the pavement {top}", w.road(), w.y);
+    let (x, z) = (230.0, 60.0);
+    assert_eq!(at(x, z, Asker::Wheel, Hint::NONE).kind, Kind::Sand);
+    assert_eq!(at(x, z, Asker::Wheel, Hint::NONE).y, at(x, z, Asker::Feet, Hint::NONE).y);
+    // a paved site, off the roads
+    let n = crate::roads::net();
+    let mut paved = 0;
+    for p in n.layout.places.iter().filter(|p| p.half > 2.0 && !crate::roads::sites::site(&p.kind).unpaved) {
+        let (x, z) = (p.x, p.z);
+        let f = at(x, z, Asker::Feet, Hint::NONE);
+        if f.kind != Kind::Paving || town::road_top(x, z).1.is_some() || town::wheel_top(x, z).is_some() {
+            continue;
+        }
+        paved += 1;
+        let w = at(x, z, Asker::Wheel, Hint::NONE);
+        assert!((w.y - f.y).abs() < 1e-4 && w.kind == Kind::Paving, "a wheel on {}'s paving at {x}, {z}: {} against {}", p.kind, w.y, f.y);
+    }
+    assert!(paved > 5, "only {paved} paved sites to stand on");
 }
 
 /// The stacks end on the land, and name what they are: a new provider is added to the stacks

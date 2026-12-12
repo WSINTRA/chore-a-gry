@@ -151,24 +151,29 @@ pub(crate) enum Rule {
     /// rides one (those already out keep theirs, and a parked one or `spawn scooter` is still
     /// there to take).
     Scooters,
+    /// A scooter's rider sits to what it does: leans into a turn, braced back pulling away and
+    /// pitched forward by the brake, jogged by the pavement, his head into the turn or now and
+    /// then looking about, his hands going round with the tiller (`render/scooters.rs`, `Life`);
+    /// off, sat still on it whatever it does.
+    Scootlife,
 }
 
 /// Each by the name the command, the page and the snapshot use.
-const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear), ("ring", Rule::Ring), ("lunge", Rule::Lunge), ("glance", Rule::Glance), ("neck", Rule::Neck), ("bottle", Rule::Bottle), ("hurt", Rule::Hurt), ("winded", Rule::Winded), ("doors", Rule::Doors), ("haunch", Rule::Haunch), ("keep", Rule::Keep), ("kept", Rule::Kept), ("trot", Rule::Trot), ("facegoal", Rule::Facegoal), ("cometo", Rule::Cometo), ("onhome", Rule::Onhome), ("match", Rule::Match), ("grid", Rule::Grid), ("tend", Rule::Tend), ("tended", Rule::Tended), ("drive", Rule::Drive), ("scooters", Rule::Scooters)];
+const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear), ("ring", Rule::Ring), ("lunge", Rule::Lunge), ("glance", Rule::Glance), ("neck", Rule::Neck), ("bottle", Rule::Bottle), ("hurt", Rule::Hurt), ("winded", Rule::Winded), ("doors", Rule::Doors), ("haunch", Rule::Haunch), ("keep", Rule::Keep), ("kept", Rule::Kept), ("trot", Rule::Trot), ("facegoal", Rule::Facegoal), ("cometo", Rule::Cometo), ("onhome", Rule::Onhome), ("match", Rule::Match), ("grid", Rule::Grid), ("tend", Rule::Tend), ("tended", Rule::Tended), ("drive", Rule::Drive), ("scooters", Rule::Scooters), ("scootlife", Rule::Scootlife)];
 
 thread_local! {
     /// A bit for each that is off.
-    static OFF: Cell<u32> = const { Cell::new(0) };
+    static OFF: Cell<u64> = const { Cell::new(0) };
 }
 
 /// Whether a change is in force (it is, unless it has been turned off).
 pub(crate) fn on(r: Rule) -> bool {
-    OFF.with(|o| o.get()) & (1 << r as u32) == 0
+    OFF.with(|o| o.get()) & (1u64 << r as u32) == 0
 }
 
 /// Turns one on or off.
 pub(crate) fn set(r: Rule, on: bool) {
-    OFF.with(|o| o.set(if on { o.get() & !(1 << r as u32) } else { o.get() | 1 << r as u32 }));
+    OFF.with(|o| o.set(if on { o.get() & !(1u64 << r as u32) } else { o.get() | 1u64 << r as u32 }));
 }
 
 /// Turns the one called `name` on or off; false if there is none.

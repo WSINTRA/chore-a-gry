@@ -1,4 +1,4 @@
-# Old lads ride mobility scooters along the pavements, and Ladjo can chore one (core/src/sim/scooter.rs, core/src/scooters.rs, core/src/render/scooters.rs, harness/docs/scooters.md). On the High Street's pavement an old lad comes along on his at his 8 mph, the fastest riders' pace; Ladjo stands in his way and he gives way, F tips him off it (three stars of heat) and he rides it on along the pavement the way the old lad was going, getting up to speed (not at once), and gets off; on open ground he takes it up to its 20 mph, turns it flat out in a wide circle, and slow in its tight one. At dusk another rides by at a pace of his own, lamps lit, and one stands parked.
+# Old lads ride mobility scooters along the pavements, and Ladjo can chore one (core/src/sim/scooter.rs, core/src/scooters.rs, core/src/render/scooters.rs, harness/docs/scooters.md). On the High Street's pavement an old lad comes along on his at his 8 mph, the fastest riders' pace; Ladjo stands in his way and he gives way, F tips him off it (three stars of heat) and he rides it on along the pavement the way the old lad was going, getting up to speed (not at once), and gets off; on open ground he takes it up to its 20 mph, turns it flat out in a wide circle, and slow in its tight one. At dusk another rides by at a pace of his own, lamps lit, and one stands parked. Last, one at 4 mph on Ladjo's line stops short of him and goes round him with room to spare.
 hud on
 time 11.5
 # --- on the High Street's pavement, looking east along it; an old lad on his scooter coming
@@ -49,6 +49,14 @@ orbit 150 3.6 1.8 0.9
 wait 0.4
 shot on-the-scooter
 orbit off
+# --- (the old lad may have been tipped off as he began to go round Ladjo on the shop side, his
+# scooter keeping its room from him: then it faces the shop fronts, and is backed off and turned
+# along the pavement first; or he was still stood square behind Ladjo, and it is as it was)
+if heading < 4.45
+  hold s 1.2
+  hold w+a 0.9
+  wait 0.8
+end
 # --- on along the pavement: it gets up to speed, not at once
 # (the game runs on while the harness reads it, so the bounds are loose: the curve itself is the
 # unit test's, `it_gets_up_to_twenty_light_and_stops_at_once`)
@@ -145,3 +153,22 @@ until scoot_rider_d < 4 10
 orbit 80 6 1.9 0.9
 wait 0.3
 shot dusk-rider-near
+orbit off
+# --- one more on Ladjo's line at his own 4 mph: he stops short of him and goes round, keeping
+# his room (`carry::SCOOTER_CLEAR`), never by him with his tiller and knees through him
+# (further along the pavement, past the dusk rider)
+tp -714.9 -560.0 1.572
+look 1.572
+wait 1.5
+scooter rider 16 0 180 4
+orbit 270 7 1.4 0.8
+until scoot_rider_d < 2 12
+state rider-round
+expect gear_overlap < 0.05
+expect gear_gap > 0.12
+shot rider-stops-short
+until gear_gap < 0.12 10 or scoot_rider_d > 2.6
+state rider-by
+expect gear_gap > 0.12
+expect gear_overlap < 0.05
+shot rider-gone-round
