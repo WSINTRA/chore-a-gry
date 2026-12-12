@@ -22,6 +22,8 @@ LAYERS = [
     ("2 town builders", {"town", "docks"}),
     # added 2026-11-28 (M23): what stands on the map, over the builders and under the simulation
     ("2b footing", {"footing"}),
+    # placed 2026-12-11: the scooter race routes (map/src/courses.rs), laid on the footing
+    ("2c routes", {"courses"}),
     ("3 simulation", {"sim", "animals", "bus", "crowd", "driven", "fight", "boxing", "gang", "prejudice",
                       "stealth", "strays", "garden", "busker", "radio", "jobs", "ragdoll", "gesture", "fx", "record",
                       # added 2026-11-28 (modules since M19): features and their data
@@ -45,7 +47,10 @@ LAYERS = [
                       # placed 2026-12-05: the harness's show of a match's animations, a feature
                       "trotshow",
                       # placed 2026-12-09: the demolition derby on The Green, a feature
-                      "derby"}),
+                      "derby",
+                      # placed 2026-12-11: the mobility scooters, the Pavement Proficiency and the
+                      # scooter races, features over the simulation
+                      "scooters", "proficiency", "races"}),
 
     ("4 story", {"story"}),
     ("5 shell registry", {"feature"}),
