@@ -421,6 +421,10 @@ pub struct Car {
     /// takes is told (`Event::Knocked`). Nothing else is any different. None for any car the
     /// simulation makes.
     pub(crate) stripped: Option<&'static Stripped>,
+    /// A burnt-out shell its owner has left standing (`Sim::burn_out`): it never cools away as a
+    /// fresh wreck does, nor is it tidied away however far he goes, only when its owner sends it
+    /// off or the town is let go of where it stands.
+    pub(crate) kept: bool,
 }
 
 /// The rules of a car stripped to be knocked about (`Car::stripped`), its owner's: what a knock
@@ -504,6 +508,38 @@ pub const FUSE: f32 = 3.2;
 pub const WRECK_SMOULDER: f32 = 140.0;
 /// ... and when a wreck is taken away (`Sim::car_physics`).
 pub const WRECK_GONE: f32 = 170.0;
+
+impl Sim {
+    /// The caller's own vehicle is a burnt-out shell where it stands, long cold, as a wreck left
+    /// at the kerb is (`Car::wreck`: soot and rust, no glass, down on its rims, no fire or smoke,
+    /// and nobody can get in it): stopped, nobody in it (him put out of it if he is at its
+    /// wheel), out of any rules it was knocked about by (`Car::stripped`), and nothing that is
+    /// paid for or that the police hear of (it never went up: `explode_car`). It is left standing
+    /// (`Car::kept`) until the caller sends it off.
+    pub(crate) fn burn_out(&mut self, m: Mine<Car>) {
+        if self.player.car == Some(m.id()) {
+            self.haul_him_out();
+        }
+        let Some(c) = self.mine(m) else { return };
+        c.driver = Driver::None;
+        c.ai = None;
+        (c.throttle, c.steer, c.hb, c.push) = (0.0, 0.0, true, false);
+        (c.vx, c.vz, c.yaw_rate) = (0.0, 0.0, 0.0);
+        c.stripped = None;
+        c.wreck = true;
+        c.bricks = false;
+        c.hp = 0.0;
+        c.burn = -1.0;
+        c.wreck_t = WRECK_SMOULDER;
+        c.p_hit = false;
+        c.kept = true;
+        // left as it is, asleep until something moves it (as a kerb car), down on its rims
+        c.pristine = true;
+        c.asleep = true;
+        let (id, kind, x, z, h, lvl) = (c.id, c.kind, c.x, c.z, c.h, c.upper.into());
+        c.rest = Some(super::parking::kerb_lift(kind, x, z, h, lvl, |i, w| super::parking::wreck_sink(id, i, w.r)));
+    }
+}
 
 /// One of the story's people at a vehicle's wheel, taking him somewhere beside her
 /// (`Car::driven`: `driven.rs` puts it there, keeps it going and takes it off).
@@ -1401,8 +1437,8 @@ impl Sim {
                 if c.burn < 0.0 {
                     explode = true;
                 }
-            } else if c.wreck && !(c.kerb && c.wreck_t >= WRECK_SMOULDER) {
-                // (a cold wreck from the kerb stays as it is: it was not burnt here)
+            } else if c.wreck && !((c.kerb || c.kept) && c.wreck_t >= WRECK_SMOULDER) {
+                // (a cold wreck from the kerb, or one left standing, stays as it is)
                 c.wreck_t += dt;
                 if c.wreck_t > WRECK_GONE {
                     c.dead = true;

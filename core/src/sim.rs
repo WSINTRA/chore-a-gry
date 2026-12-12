@@ -502,6 +502,8 @@ impl Sim {
                 let loaded = self.world.cells.contains_key(&cell_of(c.x, c.z));
                 let chase = c.ai.as_ref().map_or(false, |a| a.chase) && lvl > 0;
                 let lim = match (c.driver, c.pristine) {
+                    // (a shell its owner left standing: `Sim::burn_out`)
+                    _ if c.kept => 1.0e9,
                     (Driver::Ai, _) if chase => 330.0,
                     (Driver::Ai, _) => 260.0,
                     (_, true) => 1.0e9,

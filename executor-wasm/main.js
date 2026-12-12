@@ -1019,7 +1019,8 @@ function drawDerby(j) {
   }
   const el = dby.el, q = (s) => el.querySelector(s)
   el.style.display = j.on ? 'block' : 'none'
-  if (!j.on) { dby.card = ''; dby.count = -2; return }
+  // (null: the next round's first card, even none, is put up, not the last round's left there)
+  if (!j.on) { dby.card = null; dby.count = -2; return }
   q('.num').textContent = j.num
   const hp = Math.max(0, Math.min(1, j.hp))
   const bar = q('.bar i'); bar.style.width = `${Math.round(hp * 100)}%`; bar.className = hp < 0.25 ? 'low' : hp < 0.5 ? 'mid' : ''

@@ -222,6 +222,8 @@ impl Round {
     /// in play, the seventh on The Green).
     pub(crate) fn begin(&mut self, s: &mut Sim, field: &[u32]) {
         self.end(s, false);
+        // the last round's wrecks are cleared off the green for this one
+        self.clear_wrecks(s);
         let his = s.him().car;
         let mut ids: Vec<u32> = field.iter().copied().filter(|id| Some(*id) != his).collect();
         if let Some(h) = his.filter(|h| field.contains(h)) {
@@ -297,8 +299,10 @@ impl Round {
     }
 
     /// Ends it now, whatever part it is in (`win`: it came to its end, not stopped): the drivers
-    /// out of their vans and away, the crowd and the marshal let go. The vans stand where they
-    /// stopped, bangers still, and the tyres stay up until he has gone off a way.
+    /// out of their vans and away, him out of his, the crowd and the marshal let go. The vans are
+    /// burnt-out shells where they stopped (`Sim::burn_out`: no banger's rules, nobody can drive
+    /// one), left standing as a reminder until the next round clears them (`clear_wrecks`); the
+    /// tyres stay up until he has gone off a way.
     pub(crate) fn end(&mut self, s: &mut Sim, win: bool) {
         if !self.on() {
             return;
@@ -320,6 +324,9 @@ impl Round {
                 m.heading = h + PI * 0.5;
             }
         }
+        for v in &self.vans {
+            s.burn_out(v.car);
+        }
         for who in self.crowd.drain(..).chain(self.marshal.take()) {
             if let Some(m) = s.mine(who) {
                 m.actor = false;
@@ -332,6 +339,21 @@ impl Round {
         self.phase = Phase::Idle;
         self.queue.clear();
         self.flag = (Flag::None, 0.0);
+    }
+
+    /// The last round's wrecks taken off the green (sent off now: the new line-up stands where
+    /// they stood), and forgotten.
+    pub(crate) fn clear_wrecks(&mut self, s: &mut Sim) {
+        let cars: Vec<Mine<Car>> = self.vans.drain(..).map(|v| v.car).collect();
+        s.send_off_now(&cars);
+    }
+
+    /// The last round's wrecks still standing.
+    pub(crate) fn wrecks(&self, s: &dyn Known) -> usize {
+        if self.on() {
+            return 0;
+        }
+        self.vans.iter().filter(|v| s.car(v.car.id()).is_some_and(|c| c.wreck)).count()
     }
 
     /// The vans put in their places and held there, brakes on (the line-up and the count).
@@ -375,11 +397,10 @@ impl Round {
         self.card.2 += dt;
         self.fall(dt);
         if !self.on() {
-            // (taken down once he has gone off a way; what is left of the vans stays theirs)
+            // (taken down once he has gone off a way; the wrecks stay until the next round)
             if self.arena && (s.him().x - MID.0).hypot(s.him().z - MID.1) > TAKEN_DOWN {
                 self.arena = false;
                 self.bits.clear();
-                self.vans.clear();
             }
             return;
         }
@@ -750,12 +771,14 @@ impl Round {
 
     /// What the renderer draws of it.
     pub(crate) fn show(&self) -> Show {
+        // (a wreck keeps its marks and its dents, burnt, as long as it stands)
+        let vans = self.vans.iter().map(|v| Banger { id: v.car.id(), num: v.num, roof: v.roof, dents: v.dents, out: v.out.is_some(), burnt: !self.on() }).collect();
         if !self.arena {
-            return Show::default();
+            return Show { vans, ..Show::default() };
         }
         Show {
             arena: true,
-            vans: self.vans.iter().map(|v| Banger { id: v.car.id(), num: v.num, roof: v.roof, dents: v.dents, out: v.out.is_some() }).collect(),
+            vans,
             bits: self.bits.clone(),
             flag: self.flag,
             marshal: arena::marshal(),
