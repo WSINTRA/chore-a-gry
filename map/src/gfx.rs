@@ -54,6 +54,11 @@ pub enum Mat {
     /// v running 0 at the foot to 1 at the top where it has faded out. A client that cannot
     /// blend does not draw it.
     Beam,
+    /// A soft glow after dark in a colour (0xRRGGBB): the pickups' halos and the pools of light
+    /// under them. Additive, unlit, drawn from both sides, with v running 1 where it is brightest
+    /// to 0 where it has faded out. A client brings it up through dusk (`daytime::dark`) and
+    /// makes one material per colour in use; the core hides the nodes by day.
+    Halo(u32),
     /// Open water, flat and facing up, uv the texture `tex::T_WATER` (its ripples) in world
     /// metres: a client gives each kind its own colour and finish, and one that can see through
     /// it shows the bed in the shallows.

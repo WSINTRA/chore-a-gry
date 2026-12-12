@@ -80,6 +80,9 @@ tune! {
     /// emission of street lamps by day and after dark
     lamp_day: 0.5,
     lamp_night: 10.0,
+    /// the pickups' glow after dark (`Mat::Halo`: their halos and the pools under them), at
+    /// night; it comes up through dusk and is nothing by day
+    halo: 1.0,
     /// how far shadows reach, and where the first (sharpest) cascade ends, metres, and in how
     /// many cascades (the quality presets set these, `quality.rs`)
     shadow_far: 240.0,
@@ -258,7 +261,7 @@ pub fn exposure(el: f32) -> f32 {
 
 /// How dark it is at an hour: 0 by day, 1 at night, in between through dusk and dawn.
 pub fn dark_at(hour: f32) -> f32 {
-    1.0 - smooth(sun_elevation(hour), -5.0, 9.0)
+    chore_core::daytime::dark(hour)
 }
 
 #[derive(Resource)]
@@ -366,6 +369,20 @@ pub fn apply(
     moon: &mut Query<&mut DirectionalLight, (With<Moon>, Without<Sun>)>,
     cam: &mut Query<(Entity, &mut Exposure, &mut Bloom, &mut AtmosphereEnvironmentMapLight), With<Camera3d>>,
 ) {
+    // the pickups' glow, every frame (a halo's material may be new since the hour last moved),
+    // written only when it has moved by over half a per cent, as the glows below
+    let k = tune.halo * dark_at(hour);
+    for (rgb, h) in &mats.halo {
+        let want = crate::mats::halo_colour(*rgb, k).to_linear();
+        let Some(m) = materials.get(h) else { continue };
+        let now = m.base_color.to_linear();
+        if (now.red - want.red).abs() + (now.green - want.green).abs() + (now.blue - want.blue).abs() <= 0.005 * (want.red + want.green + want.blue).max(0.01) {
+            continue;
+        }
+        if let Some(mut m) = materials.get_mut(h) {
+            m.base_color = Color::LinearRgba(want);
+        }
+    }
     // (indoors is followed in twentieths, so that walking about under the roof costs nothing)
     let indoor = (indoor * 20.0).round() / 20.0;
     if sky.applied.as_ref().is_some_and(|(t, h, i)| t == tune && *h == hour && *i == indoor) {

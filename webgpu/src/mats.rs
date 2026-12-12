@@ -231,6 +231,9 @@ pub struct Mats {
     pub car_lamp: Handle<StandardMaterial>,
     /// the soft column of light over a job marker
     pub beam: Handle<StandardMaterial>,
+    /// the pickups' glow after dark (`Mat::Halo`), by colour, made when first asked for: the
+    /// beam's falloff and blending in that colour (`sky::apply` brings it up through dusk)
+    pub halo: HashMap<u32, Handle<StandardMaterial>>,
     /// made when first asked for: a texture times a colour (car paint, bins), see-through
     /// window glass, and a texture burnt black
     tint: HashMap<(usize, u32), MatHandle>,
@@ -263,6 +266,12 @@ pub struct Mats {
     /// formats the GPU samples
     pub family: TexFamily,
     pub formats: CompressedImageFormats,
+}
+
+/// A halo's colour (`Mat::Halo`, 0xRRGGBB) at a strength: added to what is behind it, unlit.
+pub fn halo_colour(rgb: u32, k: f32) -> Color {
+    let c = Color::srgb_u8((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8).to_linear();
+    Color::linear_rgb(c.red * k, c.green * k, c.blue * k)
 }
 
 /// Is this paint colour one of the metallics (silver, gunmetal: little colour, not black or
@@ -337,6 +346,16 @@ impl Mats {
             Mat::Lamp => self.lamp.clone(),
             Mat::CarLamp => self.car_lamp.clone(),
             Mat::Beam => self.beam.clone(),
+            Mat::Halo(rgb) => {
+                let beam = &self.beam;
+                self.halo
+                    .entry(rgb)
+                    .or_insert_with(|| {
+                        let base = materials.get(beam).cloned().unwrap_or_default();
+                        materials.add(StandardMaterial { base_color: halo_colour(rgb, 0.0), ..base })
+                    })
+                    .clone()
+            }
             Mat::Tex(t) => {
                 if let Some(h) = self.ground.get(&t) {
                     return MatHandle::Ground(h.clone());

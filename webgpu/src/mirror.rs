@@ -41,7 +41,7 @@ fn shadow_free(mat: &gfx::Mat, range: Option<(f32, f32)>) -> bool {
         return true;
     }
     match mat {
-        gfx::Mat::Glow | gfx::Mat::Lamp | gfx::Mat::CarLamp | gfx::Mat::Beam => true,
+        gfx::Mat::Glow | gfx::Mat::Lamp | gfx::Mat::CarLamp | gfx::Mat::Beam | gfx::Mat::Halo(_) => true,
         gfx::Mat::Tex(t) => tex::traits(*t).flat,
         _ => false,
     }
