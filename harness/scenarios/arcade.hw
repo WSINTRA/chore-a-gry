@@ -26,14 +26,17 @@ wait 0.2
 shot fight-card
 state fight
 # his corner fights for him: his blows land and their bars barely move
-wait 3.7
+until eggs_arcade_ball == true 5
+wait 0.05
 shot ball-thrown
 expect eggs_arcade_them >= 0.8
-wait 4.0
+until eggs_arcade_move == whirlygig 6
+wait 0.75
 shot spin-kick
 expect eggs_arcade_them >= 0.8
 expect ragdoll == false
-wait 6.0
+until eggs_arcade_move == bank 8
+wait 0.5
 shot up-the-bank
 until eggs_arcade == down 4
 box auto off

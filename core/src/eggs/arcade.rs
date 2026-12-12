@@ -24,7 +24,7 @@ use crate::feature::{Page, StoryView};
 use crate::footing::{self, Asker, Hint};
 use crate::look::{CastId, Look};
 use crate::ragdoll::fall::FallKind;
-use crate::sim::{Cue, Event, Floored, Fx, HKind, Human, Known, Mine, Sim, Whom};
+use crate::sim::{Cue, Event, Floored, Fx, HKind, Human, Known, Mine, Sim, TownCue, Whom};
 
 /// Pub fights won on the trot that bring them.
 pub(crate) const WINS: u8 = 3;
@@ -41,7 +41,22 @@ pub(crate) const GONE: f32 = 3.0;
 const STAND: (f32, f32) = (3.0, 0.85);
 /// How far the camera stands off the line between him and them, how high, and when he is down.
 const SIDE: (f32, f32) = (7.0, 1.7);
-const SIDE_DOWN: (f32, f32) = (5.2, 1.2);
+const SIDE_DOWN: (f32, f32) = (5.2, 1.9);
+/// Where the stage may go (it is moved under the strike's flash, him with it): no further than
+/// this from where he stood, metres; the ground clear for this far either side of the lane,
+/// nothing over head height within `CROWN` of it (a tree's crown, an eave), and on the
+/// camera's side nothing above `SIGHT` between it and them.
+const STAGE_MOVE: f32 = 12.0;
+const STAGE_WIDE: f32 = 0.9;
+const CROWN: f32 = 3.5;
+const SIGHT: f32 = 1.1;
+/// The passers-by kept off it while it goes on: this far round the middle of the stage.
+const CLEAR_R: f32 = 15.0;
+/// How near (middle to middle) one of them may come to him, or to each other: never in one
+/// another. And how far off him the other stands while one does a move of his own (out of its
+/// way and of the picture's).
+const GAP: f32 = 0.7;
+const STAND_OFF: f32 = 2.2;
 /// What his blows take off a bar (barely anything), and the bar under which its man has had
 /// enough of being touched and stands back to fill it again, for this long.
 const NICK: f32 = 0.025;
@@ -56,8 +71,10 @@ const FLOOR: f32 = 0.12;
 /// before he is eased back and how hard (m/s a second for each metre over), and how far off it
 /// the two are let go.
 const STAGE: (f32, f32, f32, f32) = (3.8, 0.6, 20.0, 0.35);
-/// The ball of light: how fast it goes, how long it lasts, how near it must pass to hit him.
-const BALL: (f32, f32, f32) = (9.0, 2.0, 0.75);
+/// The ball of light: how fast it goes, how long it lasts, how near it must pass to hit him;
+/// and how far off him Ben stands back to throw it (so that it is seen to fly).
+const BALL: (f32, f32, f32) = (6.0, 2.0, 0.75);
+const THROW_FROM: f32 = 3.0;
 /// The heads kept clear while it goes on, theirs and his (the end is the set piece's): each frame
 /// a man's daze is set this far under nothing. `boxing` puts a man down when his reaches 1, adding
 /// each blow's (well under 1) to it, and reads it nowhere else under a half; so no one blow, nor
@@ -344,6 +361,9 @@ impl Arcade {
             crate::fight::mine(sim).unreported();
             self.hold_heads(sim);
         }
+        if matches!(self.phase, Phase::Intro | Phase::Fight | Phase::Down | Phase::Count) {
+            self.clear_round(sim, false);
+        }
         match self.phase {
             Phase::Intro => self.intro(sim),
             Phase::Fight => self.fight(sim, dt),
@@ -392,19 +412,33 @@ impl Arcade {
         }
     }
 
-    /// The lightning, the thunder, the flash: the two are stood there.
+    /// The lightning, the thunder, the flash: the two are stood there. Under the flash the
+    /// fight's stage is set: a clear lane near where he stood (`stage`), him on its end facing
+    /// along it, and the passers-by off it.
     fn strike(&mut self, sim: &mut Sim) {
-        let (px, pz) = self.at;
-        let h = self.face;
-        // in front of him, or to a side or behind where there is room (out of every wall)
-        let spot = [0.0f32, 1.57, -1.57, 3.14].into_iter().map(|turn| h + turn).find(|a| {
-            let (fx, fz) = (a.sin(), a.cos());
-            [-1.0f32, 1.0].iter().all(|s| {
-                let (x, z) = (px + fx * STAND.0 + fz * STAND.1 * s, pz + fz * STAND.0 - fx * STAND.1 * s);
-                !sim.world().inside_solid(x, z, -0.4)
-            })
-        });
-        let a = spot.unwrap_or(h);
+        let (px, pz, a, side) = match Self::stage(sim, self.at, self.face) {
+            Some(st) => st,
+            None => {
+                // (nowhere clear: where he stands, in front of him, or to a side or behind
+                // where there is room, out of every wall)
+                let (px, pz) = self.at;
+                let h = self.face;
+                let spot = [0.0f32, 1.57, -1.57, 3.14].into_iter().map(|turn| h + turn).find(|a| {
+                    let (fx, fz) = (a.sin(), a.cos());
+                    [-1.0f32, 1.0].iter().all(|s| {
+                        let (x, z) = (px + fx * STAND.0 + fz * STAND.1 * s, pz + fz * STAND.0 - fx * STAND.1 * s);
+                        !sim.world().inside_solid(x, z, -0.4)
+                    })
+                });
+                (px, pz, spot.unwrap_or(h), 0.0)
+            }
+        };
+        if (px - self.at.0).hypot(pz - self.at.1) > 0.05 {
+            sim.stand_him(px, pz, a);
+        } else {
+            sim.face_him(a);
+        }
+        (self.at, self.face) = ((px, pz), a);
         let (fx, fz) = (a.sin(), a.cos());
         for k in 0..2 {
             let s = if k == BEN { 1.0 } else { -1.0 };
@@ -443,8 +477,105 @@ impl Arcade {
             }
             n
         };
-        self.side = if room(-1.0) > room(1.0) { -1.0 } else { 1.0 };
+        self.side = if side != 0.0 { side } else if room(-1.0) > room(1.0) { -1.0 } else { 1.0 };
         self.home = (mx, mz);
+        // nobody comes to watch, and whoever is about is gone in the flash
+        crate::fight::with(sim, |b, s| b.unwatched(s));
+        self.clear_round(sim, true);
+    }
+
+    /// Where the stage goes: him at a point, facing along the lane (they stand at its other
+    /// end), and the camera's side of it. The nearest to where he stood (no further than
+    /// `STAGE_MOVE`) whose lane is clear (`stage_clear`), his own spot and the way he faces
+    /// first; none if nowhere is.
+    fn stage(sim: &mut Sim, at: (f32, f32), face: f32) -> Option<(f32, f32, f32, f32)> {
+        let gy = footing::at(at.0, at.1, Asker::Walker, Hint::NONE).y;
+        // (the pub's ring of stakes and rope, drawn where the bout was and no wall of the map's)
+        let ring = crate::fight::with(sim, |b, s| b.ring_at(s));
+        let sim = &*sim;
+        let rings = [0.0f32, 1.5, 3.0, 4.5, 6.0, 7.5, STAGE_MOVE];
+        for r in rings {
+            let n = if r == 0.0 { 1 } else { 12 };
+            for i in 0..n {
+                let b = face + i as f32 * std::f32::consts::TAU / n as f32;
+                let (x, z) = (at.0 + b.sin() * r, at.1 + b.cos() * r);
+                if sim.world().inside_solid(x, z, -0.4) {
+                    continue;
+                }
+                for j in 0..8 {
+                    let a = face + j as f32 * std::f32::consts::FRAC_PI_4;
+                    for side in [1.0f32, -1.0] {
+                        if Self::stage_clear(sim, (x, z), a, side, gy, ring) {
+                            return Some((x, z, a, side));
+                        }
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    /// A stage with him at `at` facing `a` and the camera on `side` would be clear: the lane all
+    /// along and `STAGE_WIDE` either side of it level with `gy`, nothing in the way on it, and
+    /// nothing over head height within `CROWN` (no tree's crown, no eave), nor across a pub's
+    /// `ring` of rope; on the camera's side nothing above `SIGHT` (nor that rope) between it and
+    /// them, and room for it to stand, under open sky.
+    fn stage_clear(sim: &Sim, at: (f32, f32), a: f32, side: f32, gy: f32, ring: Option<(f32, f32)>) -> bool {
+        let rope = crate::fight::RING + 0.6;
+        let on_rope = |x: f32, z: f32| ring.is_some_and(|(rx, rz)| ((x - rx).hypot(z - rz) - rope).abs() < 0.7);
+        let w = sim.world();
+        let ground = |x: f32, z: f32| footing::at(x, z, Asker::Walker, Hint::NONE).y;
+        let (ux, uz) = (a.sin(), a.cos());
+        let (nx, nz) = (uz * side, -ux * side);
+        let (cx, cz) = (at.0 + ux * STAND.0 * 0.5, at.1 + uz * STAND.0 * 0.5);
+        let steps = ((STAGE.0 + 0.6) / 0.6).ceil() as i32;
+        for i in -steps..=steps {
+            let along = i as f32 * 0.6;
+            for o in [-STAGE_WIDE, 0.0, STAGE_WIDE] {
+                let (x, z) = (cx + ux * along + uz * o, cz + uz * along - ux * o);
+                let g = ground(x, z);
+                if (g - gy).abs() > 0.8 || on_rope(x, z) || w.blocked(x, z, 0.45) || w.max_height(x, z, CROWN) > g + 2.3 {
+                    return false;
+                }
+            }
+        }
+        // (nor the lane inside the ring and out of it at once: across its rope)
+        if let Some((rx, rz)) = ring {
+            let inside = |x: f32, z: f32| (x - rx).hypot(z - rz) < rope;
+            let (a0, a1) = ((cx - ux * (STAGE.0 + 0.6), cz - uz * (STAGE.0 + 0.6)), (cx + ux * (STAGE.0 + 0.6), cz + uz * (STAGE.0 + 0.6)));
+            if inside(a0.0, a0.1) != inside(a1.0, a1.1) {
+                return false;
+            }
+        }
+        for i in 1..=7 {
+            let d = SIDE.0 * i as f32 / 7.0;
+            for along in [-2.0f32, 0.0, 2.0] {
+                let (x, z) = (cx + nx * d + ux * along, cz + nz * d + uz * along);
+                if on_rope(x, z) || w.max_height(x, z, 0.3) > ground(x, z) + SIGHT {
+                    return false;
+                }
+            }
+        }
+        let (x, z) = (cx + nx * SIDE.0, cz + nz * SIDE.0);
+        Self::open(sim, x, z) && w.max_height(x, z, CROWN) < ground(x, z) + 2.3
+    }
+
+    /// The passers-by off the stage: the town's people within `CLEAR_R` of its middle (not the
+    /// two, nobody's own, nobody in a fight), all of them (under the strike's flash) or those
+    /// out of sight.
+    fn clear_round(&self, sim: &mut Sim, all: bool) {
+        let (cx, cz) = self.home;
+        let ours: Vec<u32> = self.men.iter().flatten().map(|m| m.id()).collect();
+        let fight = crate::fight::of(sim);
+        let off: Vec<u32> = sim
+            .people()
+            .iter()
+            .filter(|h| h.kind == HKind::Ped && !h.actor && !ours.contains(&h.id) && fight.fighter(h.id).is_none() && (h.x - cx).hypot(h.z - cz) < CLEAR_R && (all || !sim.in_sight(h.x, h.z, 1.0)))
+            .map(|h| h.id)
+            .collect();
+        if !off.is_empty() {
+            sim.cued().cue(Cue::Town(TownCue::PeopleGone(&off)));
+        }
     }
 
     /// A fighting game's stage: the fight kept to the lane they squared up along, so it stays
@@ -470,6 +601,32 @@ impl Arcade {
                 m.x = x;
                 m.z = z;
                 m.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
+            }
+        }
+        // and nobody in anybody: each of the two kept `GAP` off him, and off each other (the
+        // one after the first stepped back), out along the line between them
+        let him = (sim.him().x, sim.him().z);
+        let first = self.men[0].and_then(|m| sim.person(m.id())).map(|h| (h.x, h.z));
+        for (k, who) in self.men.iter().enumerate() {
+            let Some(who) = who else { continue };
+            let others: Vec<(f32, f32)> = if k == 1 { [Some(him), first].into_iter().flatten().collect() } else { vec![him] };
+            let Some(m) = sim.person(who.id()) else { continue };
+            let (mut x, mut z) = (m.x, m.z);
+            for (ox, oz) in others {
+                let (dx, dz) = (x - ox, z - oz);
+                let d = dx.hypot(dz);
+                if d < GAP {
+                    // (right on top: out along the lane, away from the middle)
+                    let (wx, wz) = if d > 0.01 { (dx / d, dz / d) } else { let s = if (x - sx) * ux + (z - sz) * uz >= 0.0 { 1.0 } else { -1.0 }; (ux * s, uz * s) };
+                    (x, z) = (ox + wx * GAP, oz + wz * GAP);
+                }
+            }
+            if (x, z) != (m.x, m.z) && !sim.world().inside_solid(x, z, 0.0) {
+                if let Some(m) = sim.mine(*who) {
+                    m.x = x;
+                    m.z = z;
+                    m.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
+                }
             }
         }
     }
@@ -580,11 +737,15 @@ impl Arcade {
         if let Some((mv, t, done)) = self.special {
             let (k, _, len) = mv.of();
             let t = t + dt;
-            let done = self.special_step(sim, mv, k, t, done);
+            self.stand_off(sim, 1 - k, dt);
+            let done = self.special_step(sim, mv, k, t, done, dt);
             self.special = Some((mv, t, done));
             if t >= len {
                 self.special = None;
                 self.stand(sim, k, false, 0);
+                if self.smug[1 - k] <= 0.0 {
+                    self.stand(sim, 1 - k, false, 0);
+                }
                 if mv == Special::Rise {
                     // (whatever came of it, that is the end of the fight)
                     if !sim.him().down {
@@ -596,8 +757,30 @@ impl Arcade {
         }
     }
 
+    /// Man `k` stands off while the other does a move of his own: held, and stepped back along
+    /// the line from him to `STAND_OFF`, out of its way and of the picture's.
+    fn stand_off(&mut self, sim: &mut Sim, k: usize, dt: f32) {
+        self.stand(sim, k, true, 0);
+        let (px, pz) = (sim.him().x, sim.him().z);
+        let Some(who) = self.men[k] else { return };
+        let Some(m) = sim.person(who.id()) else { return };
+        let (dx, dz) = (m.x - px, m.z - pz);
+        let d = dx.hypot(dz).max(0.01);
+        if d < STAND_OFF {
+            let step = (STAND_OFF - d).min(3.0 * dt);
+            let (x, z) = (m.x + dx / d * step, m.z + dz / d * step);
+            if !sim.world().inside_solid(x, z, 0.0) {
+                if let Some(m) = sim.mine(who) {
+                    m.x = x;
+                    m.z = z;
+                    m.y = footing::at(x, z, Asker::Walker, Hint::NONE).y;
+                }
+            }
+        }
+    }
+
     /// One step of a move of theirs, `t` seconds in; says whether it has had its moment.
-    fn special_step(&mut self, sim: &mut Sim, mv: Special, k: usize, t: f32, done: bool) -> bool {
+    fn special_step(&mut self, sim: &mut Sim, mv: Special, k: usize, t: f32, done: bool, dt: f32) -> bool {
         let Some(who) = self.men[k] else { return true };
         let (px, pz) = (sim.him().x, sim.him().z);
         let Some(m) = sim.mine(who) else { return true };
@@ -610,7 +793,26 @@ impl Arcade {
         m.heading = (dx).atan2(dz);
         match mv {
             Special::Ball => {
-                if t >= 0.7 && !done {
+                // stood back off him while he winds it up, so that it is seen to fly: Ben steps
+                // back, and the charge of it holds him off (pushed back along the line, so that
+                // there is room even with Ben at the end of the stage)
+                if !done && d < THROW_FROM {
+                    sim.shove(Whom::Him, dx / d * 14.0 * dt, dz / d * 14.0 * dt);
+                    let step = (THROW_FROM - d).min(4.0 * dt);
+                    let (nx, nz) = (mx - dx / d * step, mz - dz / d * step);
+                    if !sim.world().inside_solid(nx, nz, 0.0) {
+                        if let Some(m) = sim.mine(who) {
+                            m.x = nx;
+                            m.z = nz;
+                            m.y = footing::at(nx, nz, Asker::Walker, Hint::NONE).y;
+                        }
+                    }
+                }
+                let (mx, mz) = sim.person(who.id()).map_or((mx, mz), |h| (h.x, h.z));
+                let (dx, dz) = (px - mx, pz - mz);
+                let d = dx.hypot(dz).max(0.01);
+                // (thrown once wound up and stood off him, or at the latest a moment later)
+                if !done && t >= 0.7 && (d >= THROW_FROM - 0.4 || t >= 0.95) {
                     let at = [mx + dx / d * 0.6, my + 1.2, mz + dz / d * 0.6];
                     self.ball = Some(Ball { at, v: (dx / d * BALL.0, dz / d * BALL.0), t: 0.0 });
                     sim.show(Fx::Sound { name: "blast", vol: 1.0 });
@@ -619,10 +821,14 @@ impl Arcade {
                 done
             }
             Special::Spin | Special::Rise => {
-                // in at him in a rush first (`want` off him, middle to middle), then the move
-                let want = if mv == Special::Spin { 1.2 } else { 0.8 };
-                if t < 0.3 && d > want {
-                    let step = ((d - want) * (t / 0.3).min(1.0) * 0.5).min(d - want);
+                // in at him in a rush (`want` off him, middle to middle: the kick's foot or the
+                // fist where he is), or a step back if he is in too close, until its moment;
+                // the fist goes on after him until it has landed
+                let want = if mv == Special::Spin { 1.0 } else { 0.8 };
+                let moment = if mv == Special::Spin { 0.65 } else { 0.45 };
+                if !done && (t < moment || mv == Special::Rise) && (d - want).abs() > 0.02 {
+                    let gap = d - want;
+                    let step = if gap > 0.0 { (gap * (t / 0.3).min(1.0) * 0.5).min(gap) } else { (gap * 0.5).max(-2.0 * dt) };
                     let (nx, nz) = (mx + dx / d * step, mz + dz / d * step);
                     if !sim.world().inside_solid(nx, nz, 0.0) {
                         if let Some(m) = sim.mine(who) {
@@ -632,9 +838,12 @@ impl Arcade {
                         }
                     }
                 }
-                let moment = if mv == Special::Spin { 0.65 } else { 0.45 };
                 if t >= moment && !done {
-                    let reach = if mv == Special::Spin { 1.9 } else { 1.5 };
+                    let reach = if mv == Special::Spin { 1.45 } else { 1.2 };
+                    if mv == Special::Rise && d >= reach && !sim.him().down {
+                        // (not there yet: after him)
+                        return false;
+                    }
                     if d < reach && !sim.him().down {
                         if mv == Special::Spin {
                             sim.shove(Whom::Him, dx / d * 5.5, dz / d * 5.5);
@@ -729,7 +938,9 @@ impl Arcade {
         let (cx, cz) = ((p.x + m[0]) * 0.5, (p.z + m[2]) * 0.5);
         let gy = footing::at(cx, cz, Asker::Walker, Hint::NONE).y;
         let l = (m[0] - p.x).hypot(m[2] - p.z);
-        let (off, up, look) = if p.down { (SIDE_DOWN.0, SIDE_DOWN.1, 0.6) } else { (SIDE.0 + 0.25 * (l - STAND.0).max(0.0), SIDE.1, 1.0) };
+        // (down, from higher and nearer, looking over him at their middles: he is low in the
+        // picture, under the cards that come up across its middle, over any rope or post)
+        let (off, up, look) = if p.down { (SIDE_DOWN.0, SIDE_DOWN.1, 1.2) } else { (SIDE.0 + 0.25 * (l - STAND.0).max(0.0), SIDE.1, 1.0) };
         let (sx, sz) = self.home;
         let along = (cx - sx) * ux + (cz - sz) * uz;
         let toward = (cx - sx) * nx + (cz - sz) * nz;
@@ -759,6 +970,16 @@ impl Arcade {
         sim.frame(shot);
     }
 
+    /// Ben's ball of light is on its way (for the harness).
+    pub(crate) fn ball_flying(&self) -> bool {
+        self.ball.is_some()
+    }
+
+    /// Which of their moves is under way (its line's key, for the harness), or "".
+    pub(crate) fn move_key(&self) -> &'static str {
+        self.special.map_or("", |s| s.0.of().1)
+    }
+
     /// What the renderer draws of it.
     pub(crate) fn show(&self) -> Show {
         let mut s = Show::default();
@@ -774,12 +995,15 @@ impl Arcade {
             let (x, z) = self.at;
             s.lamp = Some(([x, footing::at(x, z, Asker::Walker, Hint::NONE).y + 3.2, z], lit));
         }
-        if let Some((mv, t, _)) = self.special {
+        if let Some((mv, t, done)) = self.special {
             if let Some(who) = self.men[mv.of().0] {
                 let act = match mv {
-                    Special::Ball => Act::Throw((t / 0.7).min(1.0)),
+                    // (wound up until the ball has gone from his hands)
+                    Special::Ball => Act::Throw(if done { 1.0 } else { (t / 0.7).min(0.99) }),
                     Special::Spin => Act::Spin(((t - 0.3).max(0.0) / 0.8).min(1.0) * std::f32::consts::TAU * 1.5),
-                    Special::Rise => Act::Rise(if t < 0.3 { 0.0 } else { (((t - 0.3) / 0.35).min(1.0) * (1.0 - ((t - 1.0) / 0.5).clamp(0.0, 1.0))).max(0.0) }),
+                    // (up off the ground from the rush's end, the punch landing on the way up,
+                    // at the top at 0.6 s and down again by 1 s: a jump, not a hang)
+                    Special::Rise => Act::Rise(if t < 0.3 { 0.0 } else { (((t - 0.3) / 0.3).min(1.0) * (1.0 - ((t - 0.6) / 0.4).clamp(0.0, 1.0))).max(0.0) }),
                 };
                 s.men.push((who.id(), act));
             }

@@ -33,15 +33,25 @@ simulation's, and none of it is saved (only "found once", in `fd=`). Scenario `e
   stood there. A fair fight lost in a yard ends the run; the Fair Field's, a scene's
   (`Bout::story`) and street fights neither count nor end it. The run is kept with the world and
   not saved. Nothing on the HUD says any of it. Then a fighting game of the arcades: the picture
-  side on (`Sim::frame`) to a stage: the lane they squared up along, on its side with more open
-  ground (the two are held to it, free along it; he is eased back to it), the camera sliding
-  along with them and backing off when they come its way; the bars slam in with the names, ROUND 1, FIGHT! (5 s); the fight
+  side on (`Sim::frame`) to a stage, set under the first strike's flash: the nearest clear lane
+  within 9 m of where he stood (level, nothing in the way along it or 0.9 m either side, no
+  tree's crown or eave over it, nothing above 1.1 m between it and the camera's side), him put
+  on its end facing along it, and the town's passers-by within 15 m of it gone in the flash and,
+  while it goes on, as soon as they are out of sight (nobody comes to stand round and watch:
+  `Boxing::unwatched`); the two are held to the lane, free along it, and kept 0.7 m off him and
+  each other; he is eased back to it; the camera slides along with them and backs off when they
+  come its way, and once he is down looks down over him from higher, so that he lies low in the
+  picture under the cards; the bars slam in with the names, ROUND 1, FIGHT! (5 s); the fight
   (15 s): the two are the fight's own hostile fighters, his blows on them land and show, but take
   only 2.5% off a bar, and a bar under 90% has its man stand back, smug, while it fills again;
   everybody's daze is held under nothing (`DAZE_HELD`), so the fight's own blows put nobody
   down (the harness's `box_daze` and `box_foe_daze` read -3 meanwhile) (nobody rings the police either: `Boxing::unreported`); Ben throws a ball of light at 3 s
-  and 10.5 s (it hits if it passes within 0.75 m of him), Why You? spins a kick at 7 s and at the
-  end comes up off the ground under his chin and puts him on the floor (`Sim::floor`); K.O. and
+  and 10.5 s from both hands, stepping back off him while he winds it up and holding him off
+  with the charge of it, so that it flies at least a couple of metres (6 m/s; it hits if it passes
+  within 0.75 m of him), Why You? rushes in and spins a kick at 7 s (its foot where he is: 1 m
+  off him, middle to middle) and at the end goes in after him and comes up off the ground in an
+  uppercut under his chin (a jump of 0.4 m, and down again) and puts him on the floor
+  (`Sim::floor`); K.O. and
   PERFECT! (3.6 s), CONTINUE? and a count from nine (10 s); a second strike and they are gone,
   and he gets up a moment later. Nothing is taken from him. Their lines are barks
   (`story/scenes/arcade.txt`). A scene, his death or a car ends it at once.
@@ -65,4 +75,4 @@ to it), `eggs_yard_d` (metres to where the man by the yard stands), `eggs_yard_s
 said his line), `eggs_arcade` (where the arcade pair's set piece is: `idle`, `flicker`, `intro`,
 `fight`, `down`, `count`, `gone`), `eggs_streak` (pub fights won on the trot, 0..2),
 `eggs_arcade_men` (how many of the two are stood about), `eggs_arcade_me` (his bar, 0..1),
-`eggs_arcade_them` (the lower of theirs). Scenario `arcade`.
+`eggs_arcade_them` (the lower of theirs), `eggs_arcade_ball` (Ben's ball of light is in the air), `eggs_arcade_move` (which of their moves is under way: `ball`, `whirlygig`, `bank`, or empty). Scenario `arcade`.

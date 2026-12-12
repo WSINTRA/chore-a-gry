@@ -127,7 +127,7 @@ impl Feature for Eggs {
     }
 
     fn snapshot_keys(&self) -> &'static [&'static str] {
-        &["eggs_soft", "eggs_trees", "eggs_far", "eggs_mush_d", "eggs_picked", "eggs_genie", "eggs_bag", "eggs_bag_d", "eggs_yard_d", "eggs_yard_said", "eggs_arcade", "eggs_streak", "eggs_arcade_men", "eggs_arcade_me", "eggs_arcade_them"]
+        &["eggs_soft", "eggs_trees", "eggs_far", "eggs_mush_d", "eggs_picked", "eggs_genie", "eggs_bag", "eggs_bag_d", "eggs_yard_d", "eggs_yard_said", "eggs_arcade", "eggs_streak", "eggs_arcade_men", "eggs_arcade_me", "eggs_arcade_them", "eggs_arcade_ball", "eggs_arcade_move"]
     }
 
     fn snapshot(&self, sim: &Sim, _story: &dyn StoryView) -> String {
@@ -135,7 +135,7 @@ impl Feature for Eggs {
         let bag_d = self.genie.bag().map_or(-1.0, |(x, z)| (x - px).hypot(z - pz));
         let yard_d = yardman::spot().map_or(-1.0, |(x, z, _)| (x - px).hypot(z - pz));
         format!(
-            ",\"eggs_soft\":{:.2},\"eggs_trees\":{},\"eggs_far\":{},\"eggs_mush_d\":{:.1},\"eggs_picked\":{},\"eggs_genie\":{},\"eggs_bag\":{},\"eggs_bag_d\":{bag_d:.1},\"eggs_yard_d\":{yard_d:.1},\"eggs_yard_said\":{},\"eggs_arcade\":\"{}\",\"eggs_streak\":{},\"eggs_arcade_men\":{},\"eggs_arcade_me\":{:.2},\"eggs_arcade_them\":{:.2}",
+            ",\"eggs_soft\":{:.2},\"eggs_trees\":{},\"eggs_far\":{},\"eggs_mush_d\":{:.1},\"eggs_picked\":{},\"eggs_genie\":{},\"eggs_bag\":{},\"eggs_bag_d\":{bag_d:.1},\"eggs_yard_d\":{yard_d:.1},\"eggs_yard_said\":{},\"eggs_arcade\":\"{}\",\"eggs_streak\":{},\"eggs_arcade_men\":{},\"eggs_arcade_me\":{:.2},\"eggs_arcade_them\":{:.2},\"eggs_arcade_ball\":{},\"eggs_arcade_move\":\"{}\"",
             self.mushroom.left,
             self.drawn.cells,
             self.drawn.chunks,
@@ -148,7 +148,9 @@ impl Feature for Eggs {
             arcade::streak(sim),
             self.arcade.men(sim),
             self.arcade.bars[0],
-            self.arcade.bars[1].min(self.arcade.bars[2])
+            self.arcade.bars[1].min(self.arcade.bars[2]),
+            self.arcade.ball_flying(),
+            self.arcade.move_key()
         )
     }
 
