@@ -1,0 +1,66 @@
+# The Pavement Proficiency (core/src/proficiency.rs, harness/docs/proficiency.md): the cone course laid on open ground, a clean run by the bot (no cone down, stopped in the box), a sloppy one straight down the slalom (cones charged, no Distinction), F at the finish for another go, and with the course taken up the scooter is the scooter (near its top speed, stopped at once off the throttle).
+hud on
+time 11
+# (by the paved square on The Front: hard, open ground; `prof set` finds room for it there)
+tp 150 -135 0
+wait 1
+goto open 10
+prof set
+scooter ride
+wait 0.5
+state set
+expect prof == idle
+expect scoot_on == true
+expect prof_cones == 0
+shot course
+orbit 200 14 9 0
+wait 0.3
+shot course-from-above
+orbit off
+# --- a clean run by the bot (the derby's `auto` pattern): no cone down, stopped in the box
+prof bot clean
+until prof == run 10
+wait 4
+shot slalom
+until prof == stop 90
+shot whistle
+until prof_stop_err >= 0 6
+until prof == done 90
+wait 0.6
+state clean
+expect prof_cones == 0
+expect prof_stop_err < 0.5
+expect prof_time > 30
+expect prof_time < 70
+expect prof_grade != ""
+expect prof_best > 0
+shot card-clean
+# --- again (F at the finish), cutting the slalom: cones go down and are charged
+tap f
+wait 0.5
+expect prof == idle
+expect scoot_on == true
+prof bot sloppy
+until prof_cones >= 1 30
+wait 0.5
+shot cones-down
+until prof == done 120
+wait 0.6
+state sloppy
+expect prof_cones >= 2
+expect prof_grade != distinction
+shot card-sloppy
+# --- do no harm: with the course taken up the scooter is the scooter: up near its top speed,
+# and off the throttle its brake stops it at once
+prof bot off
+prof off
+wait 0.3
+expect prof == off
+key w down
+wait 4
+state flat-out
+expect scoot_on == true
+expect scoot_mph > 7
+key w up
+wait 1.2
+expect scoot_mph < 0.5

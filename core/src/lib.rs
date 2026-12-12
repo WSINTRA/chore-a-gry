@@ -48,6 +48,7 @@ mod onhome;
 mod plant;
 mod puppets;
 pub mod prejudice;
+mod proficiency;
 mod radio;
 pub mod ragdoll;
 pub mod record;
