@@ -237,6 +237,15 @@ impl Render {
     }
 }
 
+/// For the animation audit (`render/animqa`, test builds only): the scooter drawn under an old
+/// lad riding one, by his id. Read only.
+#[cfg(test)]
+impl ScooterGfx {
+    pub(super) fn under(&self, rider: u32) -> Option<&CarGfx> {
+        self.under.get(&rider).map(|u| &u.0)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -25,6 +25,10 @@ use std::f32::consts::PI;
 // nothing: a new one goes in its place in the alphabet, not at the end).
 /// The movement-quality probe: reads the figures as drawn (harness/docs/animq.md).
 pub(crate) mod animq;
+/// The animation audit's pose layer (`node harness/anim.mjs`, harness/docs/anim.md): test builds
+/// only, run by hand, never by `cargo test`'s default run.
+#[cfg(test)]
+mod animqa;
 /// Pose blending: easing, tweens, springs, masks, crossfades, inertialization, the snap measure.
 pub(crate) mod blend;
 mod cars;
