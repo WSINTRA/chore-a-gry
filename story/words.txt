@@ -77,3 +77,8 @@ inneon       "inneon"       "nine"                     "IN-ee-on"               
 bok          "bok"          "luck"                     "BOCK"                          feeling   "-"           lav
 kavvi        "kavvi"        "kettle"                   "KAV-ee"                        home      "-"           lav
 dai          "dai"          "mother"                   "DYE"                           people    "-"           lav
+# beng, muller: the author's words, confirmed 2026-12-12 for Abraham's tent tale ("He was a proper
+# beng that one, a right muller"). Beng is evil itself, the devil; a muller is near it but more a
+# deathly evil. Neither is in the Lav wordbook. Respellings are guesses for the author to correct.
+beng         "beng"         "devil; evil itself"       "BENG, the e as in bed"         spirit    "-"           author
+muller       "muller"       "a deathly evil one"       "MULL-er"                       spirit    "-"           author
