@@ -16,9 +16,21 @@ const STEEL: u32 = 0x8a8e94;
 const TAB: u32 = 0xe0b81c;
 const CORD: u32 = 0x141414;
 
+/// The panda's beacons' glare (`flare`): blue, each the side of its roof that is lit, grown with
+/// the distance from the camera to stay `FLARE_PX`-ish pixels across (a car's own roof lights
+/// are a pixel at 100 m in daylight), shown out past `FLARE_NEAR` metres, and flashing at
+/// `FLARE_HZ`.
+const BLUE: u32 = 0x2a6bff;
+const FLARE_GROW: f32 = 0.007;
+const FLARE_NEAR: f32 = 25.0;
+const FLARE_HZ: f32 = 3.0;
+
 #[derive(Default)]
 pub(crate) struct StingerGfx {
     node: Option<H>,
+    /// The two beacons' glare over the panda's roof, and the time they flash by.
+    flare: Option<[H; 2]>,
+    t: f32,
     /// How much of it the node shows (metres, a whole number of `STEP`s), and where it lies.
     shown: Option<(i32, [i32; 2])>,
 }
@@ -27,6 +39,8 @@ pub(crate) struct StingerGfx {
 pub(crate) const POSES: &[(Pass, Pose)] = &[(Pass::Street, |r, cx| {
     let laid = crate::stinger::of(cx.sim).laid.clone();
     r.stinger.sync(cx.scene, &r.mats, laid.as_ref());
+    let panda = laid.as_ref().and_then(|l| l.panda).and_then(|m| cx.sim.car(m.id())).filter(|c| c.blues && !c.wreck).map(|c| (c.x, c.z, c.h));
+    r.stinger.flare(cx.scene, cx.sim.shot().pos, panda);
 })];
 
 /// The strip `out` metres of it across, in its own frame: from its near end at the origin
@@ -85,6 +99,36 @@ fn strip(out: f32, verge: f32, folded: bool) -> Parts {
 }
 
 impl StingerGfx {
+    /// The glare of the panda's beacons (`BLUE`), flashing side to side, if it is there.
+    fn flare(&mut self, scene: &mut Scene, cam: V3, panda: Option<(f32, f32, f32)>) {
+        let Some((x, z, h)) = panda else {
+            if let Some(f) = self.flare.take() {
+                for n in f {
+                    scene.remove(n);
+                }
+            }
+            return;
+        };
+        let f = *self.flare.get_or_insert_with(|| {
+            [0, 1].map(|_| {
+                let mut g = Geo::default();
+                g.uv_fix = Some(pal_uv(BLUE));
+                g.cuboid(v3(0.0, 0.0, 0.0), v3(1.0, 0.6, 1.0));
+                mesh_node(scene, vec![(g.build(), Mat::Glow)], false)
+            })
+        });
+        self.t += 1.0 / 60.0;
+        let y = footing::at(x, z, Asker::Wheel, Hint::NONE).y + 1.62;
+        let d = (cam - v3(x, y, z)).norm();
+        let size = (d * FLARE_GROW).max(0.12);
+        let lit = (self.t * FLARE_HZ * 2.0) as i32 % 2;
+        let right = v3(h.cos(), 0.0, -h.sin());
+        for (k, n) in f.into_iter().enumerate() {
+            let side = if k == 0 { -0.45 } else { 0.45 };
+            scene.node(n).set_position(v3(x, y, z) + right * side).set_scale(v3(size, size, size)).set_visibility(d > FLARE_NEAR && k as i32 == lit);
+        }
+    }
+
     fn sync(&mut self, scene: &mut Scene, mats: &Mats, laid: Option<&Laid>) {
         let Some(l) = laid else {
             if let Some(h) = self.node.take() {

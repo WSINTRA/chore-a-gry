@@ -427,6 +427,10 @@ pub struct Car {
     /// fresh wreck does, nor is it tidied away however far he goes, only when its owner sends it
     /// off or the town is let go of where it stands.
     pub(crate) kept: bool,
+    /// Its roof lights going while it stands with nobody in it: a police car its owner has
+    /// parked at a scene to be seen by (the stinger's, `stinger.rs`). Set by its owner, through
+    /// `Mine`; never by the simulation.
+    pub(crate) blues: bool,
 }
 
 /// The rules of a car stripped to be knocked about (`Car::stripped`), its owner's: what a knock

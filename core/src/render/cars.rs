@@ -822,7 +822,7 @@ impl Lights<'_> {
     fn pose(self, scene: &mut Scene, g: &CarGfx, c: &Car, frame: (V3, UnitQuaternion<f32>), near: f32, beams: Option<(V3, V3)>) {
         let Lights { sim, flash, lamps_on } = self;
         if !g.lights.is_empty() {
-            let on = c.driver == Driver::Ai || (c.driver == Driver::Player && sim.heat.level > 0);
+            let on = c.driver == Driver::Ai || (c.driver == Driver::Player && sim.heat.level > 0) || c.blues;
             for (k, h) in g.lights.iter().enumerate() {
                 let lit = on && (flash == (k % 2 == 0));
                 if scene.get(*h).is_some_and(|n| n.visible != lit) {
@@ -830,7 +830,7 @@ impl Lights<'_> {
                 }
             }
         }
-        if !g.lights.is_empty() && (c.driver == Driver::Ai || (c.driver == Driver::Player && sim.heat.level > 0)) {
+        if !g.lights.is_empty() && (c.driver == Driver::Ai || (c.driver == Driver::Player && sim.heat.level > 0) || c.blues) {
             roof_light(scene, frame, g.roof, flash);
         }
         if let Some(h) = g.lamps {

@@ -1,4 +1,4 @@
-# The police armed by the heat, and the stinger (the rule `arms`: core/src/truncheons.rs, core/src/sim/police.rs, core/src/stinger.rs, core/src/sim/tyres.rs; harness/docs/police.md; docs/research/uk-police-arms.md). On The Green by day the heat is stepped from one star to five. At each of one to four two bobbies are put down in front of him: they have their truncheons out, the nearer squares up to him and swings it, and nobody aims a gun (`cops_aiming`). At five the armed response team is sent and comes (`armed_officers`, from the cars the heat sends), in its own kit with carbines and a pistol, and they aim. Then on the long straight of Coast Road at three stars he drives flat out north: an officer is put on the verge ahead with a stinger, throws it across in front of him, he goes over it (or, the traffic in the way, the officer pulls it in for them: both are told), and his tyres go down over the next seconds while he drives on, slower, on his rims.
+# The police armed by the heat, and the stinger (the rule `arms`: core/src/truncheons.rs, core/src/sim/police.rs, core/src/stinger.rs, core/src/sim/tyres.rs; harness/docs/police.md; docs/research/uk-police-arms.md). On The Green by day the heat is stepped from one star to five. At each of one to four two bobbies are put down in front of him: they have their truncheons out, the nearer squares up to him and swings it, and nobody aims a gun (`cops_aiming`). At five the armed response team is sent and comes (`armed_officers`, from the cars the heat sends), in its own kit with carbines and a pistol, and they aim. Then on the long straight of Coast Road at three stars he drives flat out north: an officer is put on the verge ahead with a stinger, his panda parked short of it with its blue lights going, throws it across in front of him, he goes over it (or, the traffic in the way, the officer pulls it in for them: both are told), and his tyres go down over the next seconds while he drives on, slower, on his rims.
 hud off
 time 11
 dev god 1
@@ -107,10 +107,13 @@ key w down
 until stinger_lays > 0 25
 shot stinger-officer-on-verge
 state stinger-laid
-# (from the driver's camera: the officer on the verge at about 110 m; the strip across just
-# under 3 s out, when it has to be seen to be swerved; and a second before it)
+# (from the driver's camera: the panda's blue lights on the verge at about 110 m and about 3 s
+# out (some 88 m at his pace); the strip across just under 3 s out, when it has to be seen to
+# be swerved; and a second before it)
 until stinger_dist < 110 25
 shot stinger-110m
+until stinger_dist < 88 8
+shot stinger-3s-out
 until stinger_out >= 1 25 or stinger_pulls_for > 0
 shot stinger-thrown
 state stinger-thrown

@@ -1,6 +1,7 @@
 //! The stinger (the rule `arms`, `compare.rs`; docs/research/uk-police-arms.md): in a chase at
 //! three stars or more, while he drives anything with tyres, an officer is put on the nearside
-//! verge of the road well ahead of him (`LAY_AHEAD`, in sight). As he comes on, the officer
+//! verge of the road well ahead of him (`LAY_AHEAD`, in sight), his panda parked on the verge short
+//! of it with its blue lights going, to be seen by (`panda_spot`). As he comes on, the officer
 //! throws the folded strip of hollow spikes out across the road from the verge (`THROW_T`),
 //! over most of the carriageway but not all of it (`GAP`: there is a way past for a driver who
 //! sees it in time), and once he is over it or gone by, pulls it back in by its cord (`PULL_T`).
@@ -17,7 +18,7 @@ use crate::compare::{self, Rule};
 use crate::feature::{Cx, Feature, StoryView};
 use crate::footing::{self, Asker, Hint};
 use crate::roads::{self, P};
-use crate::sim::{CarKind, Driver, HKind, Human, Known, Mine, Phase, Sim, Step};
+use crate::sim::{Car, CarKind, Driver, HKind, Human, Known, Mine, Phase, Sim, Step};
 use std::collections::HashMap;
 
 /// The least heat a stinger is laid at.
@@ -49,6 +50,10 @@ const CLEAR_LEAD: f32 = 0.7;
 const CLEAR_NEAR: f32 = 6.0;
 /// Left down with him nowhere near it this long, seconds, it is pulled in.
 const DOWN_IDLE: f32 = 12.0;
+/// How far short of it, along the road, its panda may be parked (the first that has room),
+/// metres, and how far off the kerb its near side is.
+const PANDA_BACK: [f32; 5] = [9.0, 12.0, 15.0, 6.0, 19.0];
+const PANDA_KERB: f32 = 0.4;
 /// He has left it behind, this far off and going away: the officer goes (he would be gone from
 /// the town past 130 m anyway).
 const LEAVE: f32 = 125.0;
@@ -98,6 +103,9 @@ pub(crate) struct Laid {
     pub(crate) y: [f32; 2],
     /// Laid by the harness (`stinger lay`): kept down and thrown again, him or not.
     held: bool,
+    /// The officer's panda, parked on the verge short of it with its blue lights going: what
+    /// is seen of it from far enough off to swerve (`PANDA_BACK`).
+    pub(crate) panda: Option<Mine<Car>>,
 }
 
 impl Laid {
@@ -240,7 +248,7 @@ impl Stinger {
             if !matches!(fa.kind, footing::Kind::Carriageway | footing::Kind::Road) || !matches!(fb.kind, footing::Kind::Carriageway | footing::Kind::Road) {
                 continue;
             }
-            let mut l = Laid { officer: None, from, across, along, len, out: 0.0, stage: Stage::Up, t: 0.0, y: [fa.road(), fb.road()], held };
+            let mut l = Laid { officer: None, from, across, along, len, out: 0.0, stage: Stage::Up, t: 0.0, y: [fa.road(), fb.road()], held, panda: None };
             // (not where a car is left at the kerb over it, or anything stands on it)
             if s.cars().iter().any(|c| {
                 let (a, x) = l.place(c.x, c.z);
@@ -248,6 +256,14 @@ impl Stinger {
             }) {
                 continue;
             }
+            // its panda on the verge short of it, off the road (`footing`): none to be had,
+            // not here
+            let Some((px, pz)) = Self::panda_spot(s, &l) else { continue };
+            let panda = s.bring_car(CarKind::Police, px, pz, along[0].atan2(along[1]), 0);
+            if let Some(c) = s.mine(panda) {
+                c.blues = true;
+            }
+            l.panda = Some(panda);
             let post = l.post();
             let man = s.bring_person(HKind::Cop, post[0], post[1]);
             if let Some(h) = s.mine(man) {
@@ -268,15 +284,46 @@ impl Stinger {
 
     /// The officer goes, with it.
     fn take_up(&mut self, s: &mut Sim) {
-        if let Some(man) = self.laid.take().and_then(|l| l.officer) {
+        let Some(l) = self.laid.take() else { return };
+        if let Some(man) = l.officer {
             if let Some(h) = s.mine(man) {
                 h.posted = false;
                 h.gesture = 0;
             }
             s.send_off(man);
         }
+        if let Some(panda) = l.panda {
+            s.send_off(panda);
+        }
         self.cool = COOL;
         self.wheels.clear();
+    }
+
+    /// Where its panda is parked: on the verge (or the pavement) just off the road's edge,
+    /// `PANDA_BACK` metres short of it, the whole of it off the carriageway (`footing`) and clear of any
+    /// other vehicle; the nearest of a few places back from it that is.
+    fn panda_spot(s: &Sim, l: &Laid) -> Option<(f32, f32)> {
+        let sp = CarKind::Police.spec();
+        // (for a wheel a kerbed pavement is the road's, stood up by its kerb)
+        let off = |p: P| {
+            let f = footing::at(p[0], p[1], Asker::Wheel, Hint::NONE);
+            match f.kind {
+                footing::Kind::Road => f.kerb > 0.0,
+                k => matches!(k, footing::Kind::Ground | footing::Kind::Verge | footing::Kind::Pavement | footing::Kind::Paving),
+            }
+        };
+        let out = roads::mul(l.across, -1.0);
+        PANDA_BACK.iter().find_map(|&back| {
+            // (where the road's surface ends that way: a country road's shoulder is wider than
+            // its lanes, a town's kerb is at the lanes)
+            let kerb = roads::sub(l.from, roads::mul(l.along, back));
+            let edge = (0..=20).map(|k| k as f32 * 0.25).find(|&e| off(roads::add(kerb, roads::mul(out, e))))?;
+            let c = roads::add(kerb, roads::mul(out, edge + sp.w * 0.5 + PANDA_KERB));
+            let corners = [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0), (0.0, 0.0)];
+            let clear = corners.iter().all(|&(a, b)| off(roads::add(c, roads::add(roads::mul(l.along, a * sp.len * 0.5), roads::mul(out, b * sp.w * 0.5)))));
+            let room = !s.cars().iter().any(|o| (o.x - c[0]).hypot(o.z - c[1]) < sp.len + 1.0);
+            (clear && room).then_some((c[0], c[1]))
+        })
     }
 
     /// Seconds until a vehicle reaches the strip's line (`f32::MAX`: it is not coming at it),
@@ -526,6 +573,51 @@ impl Feature for Stingers {
 mod tests {
     use super::*;
     use crate::sim::Input;
+
+    /// A stinger laid has its officer's panda parked short of it on the verge, every corner of
+    /// it off the carriageway, nobody in it, its blue lights going; and it goes when the
+    /// stinger is taken up.
+    #[test]
+    fn a_laid_stinger_has_its_lit_panda_on_the_verge() {
+        let mut s = Sim::new(3);
+        s.step(&Input::default(), 1.0 / 60.0);
+        let n = roads::net();
+        let him = s.him();
+        let hit = n.nearest_where(him.x, him.z, 300.0, |_, e| e.class.traffic() && !e.unadopted && !e.oneway && e.len - e.ta - e.tb > 60.0).expect("a road near him");
+        let ed = &n.edges[hit.edge as usize];
+        let sm = (ed.ta + ed.len - ed.tb) * 0.5;
+        let (p, dir) = ed.at(sm - 40.0);
+        let side = roads::add(p, roads::mul(roads::left(dir), ed.class.half() + 2.5));
+        s.rig().him.x = side[0];
+        s.rig().him.z = side[1];
+        s.rig().him.heading = dir[0].atan2(dir[1]);
+        s.step(&Input::default(), 1.0 / 60.0);
+        with(&mut s, |st, s| st.command(s, &["lay", "40"]));
+        let l = of(&s).laid.clone().expect("it is laid");
+        let id = l.panda.expect("with its panda").id();
+        let c = s.car(id).expect("the panda is about").clone();
+        assert_eq!(c.kind, CarKind::Police);
+        assert!(c.blues && c.driver == Driver::None, "parked, its lights going");
+        let (a, x) = l.place(c.x, c.z);
+        assert!(a < -3.0 && a > -25.0, "short of it, along the road ({a})");
+        assert!(x < -0.5, "off the kerb, not in the road ({x})");
+        let sp = c.kind.spec();
+        for (u, v) in [(-1.0f32, -1.0f32), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)] {
+            let (wx, wz) = c.local(v * sp.w * 0.5, u * sp.len * 0.5);
+            let f = footing::at(wx, wz, Asker::Wheel, Hint::NONE);
+            assert!(!matches!(f.kind, footing::Kind::Carriageway | footing::Kind::Median) && (f.kind != footing::Kind::Road || f.kerb > 0.0), "a corner on the carriageway: {:?}", f.kind);
+        }
+        // a minute on, him stood well back: still there, lit
+        for _ in 0..60 * 60 {
+            s.step(&Input::default(), 1.0 / 60.0);
+        }
+        assert!(s.car(id).is_some_and(|c| c.blues), "still there");
+        with(&mut s, |st, s| st.command(s, &["clear"]));
+        for _ in 0..120 {
+            s.step(&Input::default(), 1.0 / 60.0);
+        }
+        assert!(s.car(id).is_none(), "gone with it");
+    }
 
     /// A stinger laid by the harness on a road with its traffic, kept down and thrown again
     /// whenever the officer may: over three minutes the traffic comes along it, and no vehicle

@@ -29,7 +29,9 @@ crash, off a bike, pulled from a car) is as it was.
 Laid at three stars and up while he drives anything with tyres but a mobility scooter (a
 motorbike too; a horse and trap is not hurt by it), faster than 10 m/s, at 95 to 125 m ahead (within the 130 m an officer on foot is kept about him) on
 a straight bit of road his way, in his sight: an officer stood on the nearside verge with it
-folded at his feet. Thrown when he is 3 s off (30 to 90 m), in 0.6 s, from the kerb across all
+folded at his feet. His panda is parked on the verge (or the pavement) 6 to 19 m short of it,
+every corner off the carriageway, its blue lights going (`Car::blues`): what is seen of it from
+100 m off. It goes when the stinger is taken up. Thrown when he is 3 s off (30 to 90 m), in 0.6 s, from the kerb across all
 but 2.4 m of the carriageway (7.2 m at most); pulled back in 0.7 s once he is over it or gone
 by, after 12 s with him nowhere near, and at once for anybody else coming (the traffic, his own
 side's cars): nobody else goes over it. A
