@@ -22,6 +22,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { HARNESS, ROOT, WEB, needBuild, serve } from './lib/serve.mjs'
 import { options } from './lib/args.mjs'
+import { badOf, recommend } from './anim/recs.mjs'
 
 const { flag, has } = options()
 const only = (flag('only', '') || '').split(',').map((s) => s.trim()).filter(Boolean)
@@ -119,18 +120,7 @@ function compare(run, base) {
   return rows
 }
 
-// How bad a measure is today, for the findings (chosen, harness/docs/anim.md "Findings"): the
-// value at which each starts to show, so that value / that ranks unlike measures together.
-const BAD = {
-  pose_pop_cm: 4, root_pop_cm: 4, rot_pop_deg: 12, parts_pop_cm: 4, body_pop_cm: 4, jerk_peak: 3000,
-  foot_slide_cm_s: 8, foot_slide_peak_cm_s: 60, hoof_slide_cm_s: 8, sink_cm: 2, float_cm: 4,
-  knee_backward_deg: 5, bone_stretch_pct: 3, wrist_in_trunk_cm: 2, shins_cross_cm: 2,
-  hand_goal_max_cm: 4, grip_l_max_cm: 4, grip_r_max_cm: 4, seat_max_cm: 8, peg_l_max_cm: 8, peg_r_max_cm: 8,
-  wheel_sink_cm: 2, wheel_float_cm: 3, hoof_wheel_sink_cm: 3, feet_sink_cm: 3, feet_float_cm: 5,
-  drawn_off_max_cm: 25, facing_lag_max_deg: 40, screen_off_pct: 5,
-  fig_pop_ratio: 4, frame_pop_ratio: 4, timeouts: 0.5, frames_off_step: 0.5,
-}
-const badOf = (x) => BAD[x.name] ?? (/\.(pose|root)_pop_cm$/.test(x.name) ? 4 : /\.rot_pop_deg$/.test(x.name) ? 12 : null)
+// How bad a measure is today (`BAD`, where each starts to show) and the advice: anim/recs.mjs.
 
 function report(run, rows, nz) {
   const by = (k) => rows.filter((r) => r.kind === k).sort((a, b) => (b.sev ?? 0) - (a.sev ?? 0))
@@ -152,9 +142,10 @@ function report(run, rows, nz) {
     '', '## Changed (measures with no better way: timings, liveliness, lean ratio)', '', changed.length ? head + '\n' + changed.map(line).join('\n') : 'Nothing.',
     missing.length ? `\n## Missing\n\n${missing.map((r) => `- ${r.check} ${r.name}`).join('\n')}` : '',
     added.length ? `\n## New (not in the baseline)\n\n${added.length} measures, e.g. ${added.slice(0, 8).map((r) => `${r.check} ${r.name}`).join(', ')}` : '',
-    '', '## Worst today (value over where it starts to show: `BAD` in anim.mjs)', '',
+    '', '## Worst today (value over where it starts to show: `BAD` in anim/recs.mjs)', '',
     '| # | check | measure | value | starts to show | where |\n|---|---|---|---|---|---|',
     ...findings.slice(0, 40).map((x, i) => `| ${i + 1} | ${x.check} | ${x.name} | ${f(x.value)} ${x.unit} | ${badOf(x)} | ${x.at} |`),
+    '', recommend(run),
     nz ? `\n## Run-to-run noise\n\n${nz}` : '',
     fs.readdirSync(OUT).some((n) => n.startsWith('screen.') && n.endsWith('.png')) ? `\n## Contact sheets (screen layer)\n\n${fs.readdirSync(OUT).filter((n) => n.startsWith('screen.') && n.endsWith('.png')).map((n) => `![${n}](${n})`).join('\n')}` : '',
   ].join('\n')
