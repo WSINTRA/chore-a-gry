@@ -535,6 +535,37 @@ fn build_moto(scene: &mut Scene, s: &MotoSurf, c: &Car) -> MotoGfx {
     MotoGfx { root, fork, wheels: [front, back], stand, rider: None, lock: 0.0, stand_k: k, dab: [0.0; 2] }
 }
 
+/// For the animation audit (`render/animqa`, test builds only): a bike as drawn, read only: its
+/// root, the bars' lock as drawn, the points its rider is posed to in the vehicle's frame (grips
+/// turned with the bars, seat, pegs), each wheel's hub in the vehicle's frame and its radius,
+/// and the lad on it.
+#[cfg(test)]
+pub(super) struct MotoSeen<'a> {
+    pub(super) root: H,
+    pub(super) grips: [V3; 2],
+    pub(super) seat: V3,
+    pub(super) pegs: [V3; 2],
+    pub(super) wheels: [(H, f32); 2],
+    pub(super) rider: Option<&'a HumanGfx>,
+}
+
+#[cfg(test)]
+impl Motos {
+    pub(super) fn seen(&self, id: u32) -> Option<MotoSeen<'_>> {
+        let (s, g) = (self.surf.as_ref()?, self.bikes.get(&id)?);
+        let grips = [turned(s, g.lock, s.bars[0]), turned(s, g.lock, s.bars[1])];
+        let wheels = [(g.wheels[0], s.wheels[0].1.y.max(0.2)), (g.wheels[1], s.wheels[1].1.y.max(0.2))];
+        Some(MotoSeen { root: g.root, grips, seat: s.seat, pegs: s.pegs, wheels, rider: g.rider.as_ref().map(|r| &r.1) })
+    }
+
+    /// The bikes drawn, by id.
+    pub(super) fn ids(&self) -> Vec<u32> {
+        let mut v: Vec<u32> = self.bikes.keys().copied().collect();
+        v.sort_unstable();
+        v
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -323,6 +323,21 @@ Any game command (below) is a step too. The game hands its list to the page at s
 `playthrough.mjs` pass a step named by one to the game, so a new command works in all of them at
 once.
 
+## The animation audit (`anim.mjs`)
+
+A periodic audit of every animated action, not a per-merge check: never in `cargo test`'s
+default run, the scenario runs or the deploy. `node anim.mjs` plays each action headless in the
+core (the ignored test `animqa`, `core/src/render/animqa.rs`). It measures the figures as drawn:
+- pops;
+- jerk;
+- foot sliding and ground contact;
+- hands on grips and reins, hips on seats;
+- joint sanity;
+- lean against the turn;
+- timings and liveliness.
+
+It compares them with `anim/baseline.txt` and writes `out/anim/report.md`, worst first. `--screen` adds a few actions measured on the real client's picture, with contact sheets. `--only 'moto.*'` scopes a run; `--bless` re-baselines (two runs: the tolerances come from the run-to-run noise). On the Studio: `CAG_SLOT=animqa harness/remote.sh anim`. See [docs/anim.md](docs/anim.md).
+
 ## Game commands and snapshot fields
 
 Game commands are executed inside the game (`App::command`, `core/src/app/commands.rs`, which lists them
@@ -538,6 +553,8 @@ The harness:
   and `until`, the input and time steps), `snap.mjs` (the game on a page: snapshot, calls, waits on
   the game clock, `until`, letting a line finish), `args.mjs` (options; `--client webgpu` kept as
   a no-op)
+- `anim.mjs` with `anim/` (`screen.mjs`, the screen layer; `png.mjs`; `baseline.txt`) - the
+  animation audit (docs/anim.md); its pose layer is `core/src/render/animqa.rs`
 - `hw.mjs`, `cutscenes.mjs`, `mouth.mjs`, `patrol.mjs`, `load.mjs`, `gpu/gpuprobe.mjs`, `gpu/drive.mjs` - the
   runners, each on `lib/`; `playthrough.mjs` with its parts in `playthrough/` (`script.mjs` what is
   played, `play.mjs` playing it, `page.mjs` the logger and driver in the page, `route.mjs` routes
