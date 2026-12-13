@@ -86,6 +86,9 @@ mod mine;
 pub(crate) use mine::Mine;
 /// What a feature asks of the people, the vehicles and him that are not its own.
 mod verbs;
+/// Tyres let down by a stinger's spikes.
+mod tyres;
+pub use tyres::Tyres;
 /// Him as a trap driver's guest: sat beside, set down (`ride.rs` says when).
 mod guest;
 pub(crate) use guest::THROWN;
@@ -705,6 +708,7 @@ impl Sim {
 
     /// The heat's bookkeeping: busted, or lost.
     fn step_heat(&mut self, dt: f32) {
+        self.collar();
         if self.heat.level > 0 && !self.player.dead {
             if self.heat.busting {
                 self.heat.bust_t += dt;

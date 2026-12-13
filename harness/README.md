@@ -356,6 +356,7 @@ step. A new subsystem adds a file there and a line here, rather than editing the
 | [dev.md](docs/dev.md) | `dev` (invulnerable, no police, save now); the dev menu (`?dev=1`, F9) and `story jump`, `story tp`, `story list` | `dev_god dev_noheat`, the page's `dev_*` |
 | [eggs.md](docs/eggs.md) | `eggs` (the mushroom and the clock trees, the bag of dust and the Genie, the man by the yard; the arcade pair behind the pub) | the `eggs_*` fields |
 | [derby.md](docs/derby.md) | `derby` (the van count, a van to drive on, the round now or off, by a wreck, his van driving itself) | the `derby_*` fields |
+| [police.md](docs/police.md) | `stinger lay\|chase\|throw\|pull\|clear\|hole`; the rule `arms` | `cops_truncheon`, `cops_squared`, `cops_aiming`, `armed_officers`; `stinger*`, `tyres_flat`, `tyres_holed` |
 | [scooters.md](docs/scooters.md) | `scooter` (the mobility scooters: one under him, one parked, an old lad riding one); `spawn scooter` | `scoot_*` (the scooter he is on, the riders about, those come off theirs and taken) |
 | [proficiency.md](docs/proficiency.md) | `prof` (the Pavement Proficiency: a cone course for the scooter laid, ridden by a bot, taken up; `?prof=1` in play) | the `prof*` fields |
 | [races.md](docs/races.md) | `races unlock\|lock`, `race route list\|show\|drive\|look\|stop\|hide` (the scooter race routes: opened by the Pavement Proficiency, one shown by its cone gates, the bot that rides it) | `race_*` (open or not, the route shown, the checkpoints passed, the bot) |

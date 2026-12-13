@@ -2,6 +2,7 @@
 //! officers on foot and their shooting, and the helicopter. Moved out of `sim.rs` as it was
 //! (AGILE.md 10.1).
 use super::*;
+use crate::compare::{self, Rule};
 
 /// Seconds the police know where he is after he has run somebody down and they got up again
 /// (`Sim::reported`): long enough for the cars sent from out of sight to find him (the first
@@ -9,6 +10,19 @@ use super::*;
 pub(crate) const REPORTED_HURT: f32 = 30.0;
 /// The same when he killed them.
 pub(crate) const REPORTED_KILLED: f32 = 60.0;
+
+/// By the rule `arms` (`compare.rs`): an officer on foot has his truncheon out within this of
+/// him, metres.
+pub(crate) const DRAWN: f32 = 18.0;
+/// By the rule `arms`: he is nicked lying on the floor with an officer stood within this of him,
+/// metres (a man who put him down steps back to about 3 m: `fight.rs`, `fighter_update`).
+pub(crate) const COLLAR: f32 = 3.8;
+
+/// By the rule `arms`: whether an officer of this kind fires at this heat. Only armed response,
+/// and only at five stars.
+pub(crate) fn fires(kind: HKind, level: u8) -> bool {
+    kind == HKind::Swat && level >= 5
+}
 
 #[derive(Default)]
 pub struct Heat {
@@ -98,7 +112,12 @@ impl Sim {
             self.heat.level = lvl;
             self.heat.points = self.heat.points.max(T[lvl as usize]);
             self.fx.push(Fx::Sound { name: "heat", vol: 1.0 });
-            let msg = ["", "HEAT x1 - MUSKRA'S CALLED", "HEAT x2 - ARMED RESPONSE", "HEAT x3 - EVERY PANDA IN TOWN", "HEAT x4 - CHOPPER UP", "HEAT x5 - RIOT VANS"][lvl as usize];
+            // (the police armed by the heat, the rule `arms`: the guns come only at five)
+            let msg = if crate::compare::on(crate::compare::Rule::Arms) {
+                ["", "HEAT x1 - MUSKRA'S CALLED", "HEAT x2 - TRUNCHEONS OUT", "HEAT x3 - EVERY PANDA IN TOWN", "HEAT x4 - CHOPPER UP", "HEAT x5 - ARMED RESPONSE"][lvl as usize]
+            } else {
+                ["", "HEAT x1 - MUSKRA'S CALLED", "HEAT x2 - ARMED RESPONSE", "HEAT x3 - EVERY PANDA IN TOWN", "HEAT x4 - CHOPPER UP", "HEAT x5 - RIOT VANS"][lvl as usize]
+            };
             self.fx.push(Fx::Toast(msg.to_string()));
         }
     }
@@ -171,8 +190,11 @@ impl Sim {
         if h.see {
             self.heat.seen = true;
         }
-        let armed = lvl >= 2;
-        h.armed = true;
+        // who carries what (`arms`): a pistol from two stars for every officer as before, or by
+        // the rule `arms` a gun only for armed response at five, a truncheon for the rest,
+        // drawn as he closes in (`truncheons.rs` has him fight with it when he is up to him)
+        let (armed, drawn) = if compare::on(Rule::Arms) { (fires(h.kind, lvl), h.kind == HKind::Swat || d < DRAWN) } else { (lvl >= 2, true) };
+        h.armed = drawn;
         let stop = if armed { if h.see { 13.0 } else { 0.0 } } else { 1.3 };
         h.stuck_t += dt;
         if h.stuck_t > 0.8 {
@@ -210,8 +232,28 @@ impl Sim {
                 self.cop_shoot(v3(h.x, h.y + 1.45, h.z), d, 1.0, if h.kind == HKind::Swat { 9.0 } else { 7.0 });
             }
         }
-        // arrest when cornered at low heat
+        // arrest when cornered at low heat (and by the rule `arms`, a man down by an officer:
+        // `collar`)
         if lvl == 1 && d < 2.4 && self.player.vx.hypot(self.player.vz) < 2.5 && self.player.rag.is_none() {
+            self.heat.busting = true;
+        }
+    }
+
+    /// By the rule `arms`: a man on the floor with an officer stood over him is nicked, at any
+    /// heat (the truncheon's blow puts him there: `truncheons.rs`). Set each step before the
+    /// heat's bookkeeping (`step_heat`); the officers on foot who are fighting him are not
+    /// stepped by `cop_update`, so it is asked of them all here.
+    pub(super) fn collar(&mut self) {
+        let lvl = self.heat.level;
+        if lvl == 0 || self.player.dead || self.player.car.is_some() || !compare::on(Rule::Arms) {
+            return;
+        }
+        let p = &self.player;
+        let down = p.rag.is_some();
+        if !down {
+            return;
+        }
+        if self.humans.iter().any(|h| h.kind != HKind::Ped && !h.dead && h.rag.is_none() && !h.actor && (h.x - p.x).hypot(h.z - p.z) < COLLAR) {
             self.heat.busting = true;
         }
     }
@@ -280,7 +322,8 @@ impl Sim {
             self.heat.seen = true;
         }
         hl.fire_cd -= dt;
-        if hl.fire_cd <= 0.0 && hd < 48.0 {
+        // (the police chopper watches and does not shoot: the rule `arms`)
+        if hl.fire_cd <= 0.0 && hd < 48.0 && !compare::on(Rule::Arms) {
             hl.fire_cd = if lvl >= 5 { 1.1 } else { 1.7 };
             let from = v3(hl.x, hl.y - 1.0, hl.z);
             let dist = (from - v3(px, ground_y(px, pz) + 1.0, pz)).norm();
@@ -340,7 +383,13 @@ impl Sim {
         let n2 = self.pick_next(&ai, true);
         ai.ni = n2.0;
         ai.nj = n2.1;
-        let kind = if lvl >= 5 && self.rngs.police.chance(0.45) { CarKind::Swat } else { CarKind::Police };
+        // (at five the armed response team comes first, by the rule `arms`: an armed car sent
+        // whenever none is out after him; then as before)
+        let team_out = self.cars.iter().any(|c| c.kind == CarKind::Swat && !c.wreck && c.ai.as_ref().is_some_and(|a| a.chase)) || self.humans.iter().any(|h| h.kind == HKind::Swat && !h.dead);
+        let team = lvl >= 5 && compare::on(Rule::Arms) && !team_out;
+        // (the dice are thrown as before whatever the team, so the rest of the chase goes as it did)
+        let roll = lvl >= 5 && self.rngs.police.chance(0.45);
+        let kind = if team || roll { CarKind::Swat } else { CarKind::Police };
         let (p, hd) = graph::leave(ai.fi as u32, ai.ti as u32, 10.0);
         let id = self.spawn_car(kind, p[0], p[1], hd, 0);
         let c = self.car_mut(id).unwrap();

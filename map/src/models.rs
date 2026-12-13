@@ -55,6 +55,12 @@ pub const WEAPON_SHAPES: usize = 4;
 /// gesture `phone` (`gesture.rs`); only Ladjo has it (`render/people.rs`).
 pub const RECEIVER: usize = WEAPON_SHAPES;
 
+/// The police's own, after the receiver (`core/src/truncheons.rs`; docs/research/uk-police-arms.md):
+/// a beat officer's wooden truncheon, and armed response's carbine. Only the police models
+/// carry them (`Render::person`).
+pub const TRUNCHEON: usize = RECEIVER + 1;
+pub const CARBINE: usize = RECEIVER + 2;
+
 /// The receiver of a call-box telephone in the right hand, held to the ear: it lies along the
 /// forearm (y), the ear piece just past the fingers at the ear and the mouth piece back towards
 /// the elbow at the mouth, with a stub of its cord.
@@ -137,6 +143,42 @@ pub fn weapon_geo(w: usize) -> Geo {
         g.cuboid_m(&(tr(0.0, 0.014, -0.022) * rx(0.22)), v3(0.027, 0.038, 0.1), (1.0, 1.0, 1.0));
     };
     match w {
+        // the truncheon: a plain turned stick of dark wood, 38 cm, out past the fingers along
+        // the line the barrels take; a ringed grip in the fist and a leather strap looped from
+        // its butt round the wrist
+        TRUNCHEON => {
+            let (wood_dk, leather) = (pal_uv(0x3b2414), pal_uv(0x1c1410));
+            g.uv_fix = Some(wood_dk);
+            g.prism(&(tr(0.0, 0.05, 0.0) * rx(std::f32::consts::PI)), 0.016, 0.016, 0.12, 8, true);
+            g.prism(&(tr(0.0, -0.07, 0.0) * rx(std::f32::consts::PI)), 0.017, 0.019, 0.26, 8, true);
+            g.prism(&(tr(0.0, -0.33, 0.0) * rx(std::f32::consts::PI)), 0.019, 0.012, 0.012, 8, true);
+            for y in [0.0f32, 0.025] {
+                bx(&mut g, leather, (0.0, y, 0.0), (0.036, 0.006, 0.036));
+            }
+            // the strap: a thin loop hanging back from the butt over the wrist
+            bx(&mut g, leather, (0.0, 0.10, 0.022), (0.012, 0.09, 0.004));
+            bx(&mut g, leather, (0.0, 0.10, -0.022), (0.012, 0.09, 0.004));
+            bx(&mut g, leather, (0.0, 0.147, 0.0), (0.012, 0.006, 0.048));
+        }
+        // the carbine: a slim receiver, a short barrel under a fore-end, a curved magazine
+        // ahead of the grip, a drum sight and a sliding stock (no maker's look: a 90s police
+        // semi-automatic carbine in outline)
+        CARBINE => {
+            bx(&mut g, dark, (0.0, -0.07, 0.05), (0.034, 0.26, 0.05));
+            bx(&mut g, dark, (0.0, -0.24, 0.042), (0.04, 0.13, 0.048));
+            g.uv_fix = Some(steel);
+            g.prism(&(tr(0.0, -0.30, 0.055) * rx(std::f32::consts::PI)), 0.009, 0.009, 0.08, 8, true);
+            g.uv_fix = Some(dark);
+            g.cuboid_m(&(tr(0.0, -0.10, -0.03) * rx(-0.22)), v3(0.02, 0.035, 0.13), (1.0, 1.0, 1.0));
+            g.cuboid_m(&(tr(0.0, -0.075, -0.1) * rx(-0.5)), v3(0.02, 0.035, 0.06), (1.0, 1.0, 1.0));
+            bx(&mut g, steel, (0.0, -0.02, 0.09), (0.014, 0.03, 0.02));
+            bx(&mut g, steel, (0.0, -0.17, 0.08), (0.01, 0.01, 0.014));
+            // the stock's two rails and butt plate, slid out
+            bx(&mut g, steel, (0.016, 0.15, 0.05), (0.006, 0.2, 0.006));
+            bx(&mut g, steel, (-0.016, 0.15, 0.05), (0.006, 0.2, 0.006));
+            bx(&mut g, dark, (0.0, 0.255, 0.04), (0.04, 0.012, 0.08));
+            grip(&mut g, dark);
+        }
         // SMG: boxy receiver, short barrel, long straight magazine ahead of the grip, wire stock
         1 => {
             bx(&mut g, steel, (0.0, -0.08, 0.05), (0.036, 0.30, 0.055));
@@ -190,7 +232,7 @@ pub fn weapon_geo(w: usize) -> Geo {
 /// the line of fire and a height above it (pistol: beside the right hand).
 pub fn weapon_fore_hand(w: usize) -> (f32, f32) {
     match w {
-        1 => (0.15, -0.035),
+        1 | CARBINE => (0.15, -0.035),
         2 => (0.36, 0.0),
         3 => (0.26, -0.03),
         _ => (0.0, 0.0),

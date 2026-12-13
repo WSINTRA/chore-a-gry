@@ -309,6 +309,8 @@ pub struct Car {
     pub(crate) driver: Driver,
     pub(crate) ai: Option<Ai>,
     pub(crate) officers: u8,
+    /// Its tyres, if a stinger has holed them (`sim/tyres.rs`).
+    pub(crate) tyres: Tyres,
     pub(crate) wreck: bool,
     /// A burnt-out wreck with its wheels gone, up on bricks (`parking::KerbSpot::bricks`).
     pub(crate) bricks: bool,
@@ -1105,7 +1107,8 @@ impl Sim {
             }
             out.throttle = if vf < tgt { 1.0 } else if vf > tgt + 3.0 { -0.8 } else { 0.0 };
         }
-        if !gang && self.heat.level >= 3 && ai.see && d < 34.0 {
+        // (no shots from the cars by the rule `arms`: only the armed officers on foot fire)
+        if !gang && self.heat.level >= 3 && ai.see && d < 34.0 && !crate::compare::on(crate::compare::Rule::Arms) {
             ai.fire_cd -= dt;
             if ai.fire_cd <= 0.0 {
                 ai.fire_cd = 0.7 + self.rngs.police.range(0.0, 0.6);
@@ -1362,6 +1365,8 @@ impl Sim {
                 c.steer = 0.0;
                 c.hb = true;
             }
+            // (a stinger's spikes in its tyres: `sim/tyres.rs`)
+            Self::on_flat_tyres(c, dt);
             let (sh, ch) = (c.h.sin(), c.h.cos());
             let mut vf = c.vx * sh + c.vz * ch;
             let mut vl = -c.vx * ch + c.vz * sh;
@@ -1376,6 +1381,8 @@ impl Sim {
             let after_him = cops_bog && c.kind.is_cop() && c.ai.as_ref().is_some_and(|a| a.chase);
             c.soft = (moto || c.driver == Driver::Player || after_him) && super::moto::soft_ground(c.x, c.z);
             let max = if c.soft && !moto { max * super::moto::soft_car(c.kind) } else { max };
+            // (on tyres a stinger has holed, only what they let it make: `sim/tyres.rs`)
+            let max = max * c.tyres.speed();
             // (FARM HOOK: the tractor and the quad go their own ways: `sim/tractor.rs`, `sim/quad.rs`)
             // (and the site's dumper: `sim/dumper.rs`; and the horsebox: `sim/horsebox.rs`)
             // (and the mobility scooter: `sim/scooter.rs`)
@@ -1418,6 +1425,7 @@ impl Sim {
                 c.yaw_rate = c.steer * 2.4 * sf * if c.hb { 1.5 } else { 1.0 };
                 c.h += c.yaw_rate * dt;
             }
+            Self::flat_tyres_hold(c, &mut vf, &mut vl, max, dt);
             c.odo += vf * dt;
             c.vx = sh * vf - ch * vl;
             c.vz = ch * vf + sh * vl;

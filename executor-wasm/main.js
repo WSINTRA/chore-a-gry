@@ -349,6 +349,9 @@ class Sfx {
       case 'crash': this.burst(0.3, 1700, 0.7 * v, 'bandpass', 0.7); this.tone(130, 45, 0.18, 0.4 * v, 'square'); for (const f of [830, 1310, 2140]) this.tone(f, f * 0.96, 0.22, 0.07 * v, 'square'); this.burst(0.5, 4500, 0.2 * v, 'highpass', 1, 0.05); break
       case 'clank': for (const f of [640, 1010, 1730, 2480]) this.tone(f * (0.9 + Math.random() * 0.2), f * 0.9, 0.2, 0.09 * v, 'square'); this.burst(0.08, 2500, 0.3 * v, 'bandpass', 2); this.burst(0.12, 1800, 0.12 * v, 'bandpass', 2, 0.35); break
       case 'thud': this.tone(105, 40, 0.18, 0.6 * v); this.burst(0.12, 500, 0.35 * v); break
+      // the stinger (core/src/stinger.rs): the strip's links clattering out across the road, and
+      // at full the hiss of air out of the tyres it holed
+      case 'stinger': for (let i = 0; i < 5; i++) this.burst(0.05, 3200, 0.16 * v, 'bandpass', 2, i * 0.09); if (v >= 1) this.burst(1.4, 6000, 0.12, 'highpass', 1, 0.15); break
       // the fists (core/src/fight.rs): a punch that lands is a short smack of knuckles on a man,
       // over the thud; a blocked one only a dull knock on forearms, no crack
       case 'punch': this.burst(0.035, 2600, 0.42 * v, 'bandpass', 1.1); this.burst(0.06, 1100, 0.3 * v, 'bandpass', 1.4, 0.005); break

@@ -1,0 +1,115 @@
+# The police armed by the heat, and the stinger (the rule `arms`: core/src/truncheons.rs, core/src/sim/police.rs, core/src/stinger.rs, core/src/sim/tyres.rs; harness/docs/police.md; docs/research/uk-police-arms.md). On The Green by day the heat is stepped from one star to five. At each of one to four two bobbies are put down in front of him: they have their truncheons out, the nearer squares up to him and swings it, and nobody aims a gun (`cops_aiming`). At five the armed response team is sent and comes (`armed_officers`, from the cars the heat sends), in its own kit with carbines and a pistol, and they aim. Then on the long straight of Coast Road at three stars he drives flat out north: an officer is put on the verge ahead with a stinger, throws it across in front of him, he goes over it (or, the traffic in the way, the officer pulls it in for them: both are told), and his tyres go down over the next seconds while he drives on, slower, on his rims.
+hud off
+time 11
+dev god 1
+# --- one star: two bobbies, truncheons out
+tp -30 -45 0
+heat 1 120
+ped cop
+ped cop
+wait 0.5
+expect cops_truncheon >= 2
+watch ped 40 4.5 1.4
+shot heat1-truncheons-out
+until cops_squared >= 1 5
+wait 1.2
+shot heat1-squared-up
+expect cops_aiming == 0
+state heat1
+# --- two stars
+photo off
+tp -30 -45 0
+hp 100
+heat 2 120
+ped cop
+wait 1.5
+expect heat >= 2
+expect cops_aiming == 0
+watch ped 300 3.6 1.5
+burst heat2-swing 4 0.25
+state heat2
+# --- three stars
+photo off
+tp -30 -45 0
+hp 100
+heat 3 120
+ped cop
+wait 1.5
+expect heat >= 3
+expect cops_aiming == 0
+watch ped 60 3.8 1.4
+shot heat3-truncheon
+# --- four stars: the chopper up, and it does not shoot
+photo off
+tp -30 -45 0
+hp 100
+heat 4 120
+ped cop
+wait 2
+expect heat >= 4
+expect cops_aiming == 0
+orbit 160 9 4 1
+shot heat4-chopper-up
+state heat4
+# --- five stars: armed response comes
+orbit off
+tp -30 -45 0
+hp 100
+heat 5 120
+until armed_officers > 0 60
+wait 2
+state heat5-came
+ped swat
+ped swat 1
+wait 0.3
+watch ped 30 4 1.5
+shot heat5-armed-response
+wait 1.0
+expect cops_aiming >= 1
+photo off
+orbit 200 7 2 1.2
+shot heat5-aiming
+state heat5
+orbit off
+dev god 0
+# --- the stinger: Coast Road's long straight, three stars, flat out north
+dev noheat 1
+wait 1
+dev noheat 0
+tp 140 -2770 0
+hp 100
+spawn sedan
+mount
+until in_car == true 4
+cartp lane 140 -2770 -0.073
+wait 0.5
+heat 3 120
+key w down
+until stinger_lays > 0 25
+shot stinger-officer-on-verge
+state stinger-laid
+until stinger_out > 0.5 25 or stinger_pulls_for > 0
+shot stinger-thrown
+until stinger_hits > 0 15 or stinger_pulls_for > 0
+state stinger-on
+if stinger_hits > 0
+shot stinger-over-it
+expect tyres_holed >= 2
+wait 2
+shot stinger-behind
+wait 4
+state stinger-after
+expect tyres_flat > 0.4
+release
+until car_kmh < 3 15
+orbit 90 5.5 1.0 0.4
+shot stinger-tyres-down
+orbit 30 5 0.8 0.4
+shot stinger-tyres-down-front
+orbit off
+else
+state stinger-pulled-for-traffic
+expect stinger_hits_other == 0
+end
+expect stinger_hits_other == 0
+release

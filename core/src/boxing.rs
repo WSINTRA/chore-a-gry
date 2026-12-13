@@ -139,6 +139,20 @@ pub enum Style {
     Bystander,
     /// The player: his people are fighters and he has had to be one.
     Ladjo,
+    /// A police officer with his truncheon out (the rule `arms`, `truncheons.rs`): swings it
+    /// round and down from a little further off than a fist reaches (`STICK`), harder than a
+    /// fist, and knows to keep his guard up; no slips.
+    Constable,
+}
+
+/// How much further a truncheon reaches than a fist, metres (the officer's: `Style::Constable`).
+pub(crate) const STICK: f32 = 0.4;
+
+impl Style {
+    /// How much further than the book's reach his blows land, metres: a truncheon's `STICK`.
+    pub(crate) fn reach_more(self) -> f32 {
+        if self == Style::Constable { STICK } else { 0.0 }
+    }
 }
 
 /// What a kind of man is (the numbers: `tune::TUNE`).
@@ -177,6 +191,7 @@ impl Style {
             Style::Coward => t.coward,
             Style::Ladjo => t.ladjo,
             Style::Bystander => t.bystander,
+            Style::Constable => t.constable,
         }
     }
     pub fn from_key(s: &str) -> Option<Style> {
@@ -186,6 +201,7 @@ impl Style {
             "big" | "biglad" | "big-lad" => Style::BigLad,
             "coward" => Style::Coward,
             "bystander" => Style::Bystander,
+            "constable" => Style::Constable,
             _ => return None,
         })
     }
@@ -221,6 +237,10 @@ pub struct Fighter {
     /// He is fighting the player.
     pub(crate) hostile: bool,
     /// One of Mallone's (`gang.rs`).
+    /// A police officer with his truncheon, fighting to bring him in (`truncheons.rs`): the
+    /// lads' street-fight rules are not his (he does not walk off when the police come, nor
+    /// go through his pockets), and to hit him is a crime.
+    pub(crate) law: bool,
     pub(crate) gang: bool,
     /// A story scene's man in a street fight (`fight` stage): he came for him on purpose, so
     /// he gets up once if he has it in him and does not lose heart before he has had a go.
@@ -344,6 +364,7 @@ impl Fighter {
         Fighter {
             style,
             hostile: false,
+            law: false,
             gang: false,
             story: false,
             name: "",

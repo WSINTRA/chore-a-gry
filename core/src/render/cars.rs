@@ -158,12 +158,19 @@ pub(crate) fn car_frame(c: &Car) -> (V3, UnitQuaternion<f32>) {
 
 /// The model's place under `car_frame`: a quarter turn (its +x ahead), and a wreck that has been
 /// moved down on its flat tyres and not quite level (one still at the kerb is posed on its rims
-/// by `Car::rest`).
+/// by `Car::rest`); one whose tyres a stinger has holed sat down on them as far as they have
+/// gone, lower on the side that is further down (`sim/tyres.rs`).
 pub(crate) fn model_set(c: &Car, wheel_r: f32) -> (V3, UnitQuaternion<f32>) {
     let quarter = rot_y(-PI / 2.0);
     if c.wreck && c.rest.is_none() {
         let k = (c.id % 7) as f32 / 6.0 - 0.5;
         (v3(0.0, -0.3 * wheel_r, 0.0), quarter * rot_x(0.05 * k) * rot_z(0.025 - 0.03 * k))
+    } else if c.tyres.flat() > 0.0 {
+        // (the model's +z is its right: the left side lower tips it down on the left; the front
+        // lower, its nose down)
+        let d = c.tyres.down;
+        let nose = (d[0] + d[1] - d[2] - d[3]) * 0.5;
+        (v3(0.0, -0.34 * wheel_r * c.tyres.flat(), 0.0), quarter * rot_x(-0.07 * c.tyres.lean()) * rot_z(-0.03 * nose))
     } else {
         (V3::zeros(), quarter)
     }
@@ -198,6 +205,8 @@ pub(super) struct CarGfx {
     /// built in full, with wheels and doors that move; a car a long way off is three meshes
     pub(super) detail: bool,
     pub(super) wheel_r: f32,
+    /// how far down its tyres were when its frame was last set (`model_set`)
+    pub(super) sag: f32,
     pub(super) door_open: f32,
     pub(super) roof: f32,
     /// what the wheels and doors were last set to, so they are only touched when they move
@@ -384,7 +393,7 @@ impl Render {
             scene.link(h, root);
             h
         });
-        CarGfx { root, frame, wheels, doors, leaf, lights, lamps, rack, extras, radii, load: vec![], driver: None, wreck: c.wreck, stripped: c.stripped.is_some(), rested: c.rest.is_some(), detail, wheel_r: s.wheel_r, door_open: s.door_open, roof: s.roof, steer: 0.0, posed: (f32::MAX, 0.0), door: [0.0; 2], placed: false }
+        CarGfx { root, frame, wheels, doors, leaf, lights, lamps, rack, extras, radii, load: vec![], driver: None, wreck: c.wreck, stripped: c.stripped.is_some(), rested: c.rest.is_some(), detail, wheel_r: s.wheel_r, sag: 0.0, door_open: s.door_open, roof: s.roof, steer: 0.0, posed: (f32::MAX, 0.0), door: [0.0; 2], placed: false }
     }
 
     /// What a job has put on a vehicle: lots of scrap roped on the roof (the van's rack comes out
@@ -639,6 +648,13 @@ impl Render {
                 passenger = Some((frame, c.kind));
             }
             if !g.wreck {
+                // sat down on tyres a stinger has holed (`model_set`), as they go
+                let sag = c.tyres.flat();
+                if (sag - g.sag).abs() > 0.004 {
+                    g.sag = sag;
+                    let (at, turn) = model_set(c, g.wheel_r);
+                    scene.node(g.frame).set_position(at).set_rotation(turn);
+                }
                 roll_wheels(scene, g, c, show, dt);
                 if !g.extras.is_empty() {
                     if let Some(s) = self.car_surf.get(&c.kind) {

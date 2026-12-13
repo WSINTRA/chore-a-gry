@@ -63,6 +63,11 @@ pub(crate) fn all() -> Features {
         // the scooter races' routes, opened by the Pavement Proficiency (`races.rs`; the routes
         // themselves are the map's, `courses.rs`): its state is the feature's own
         Box::new(crate::races::Races::default()),
+        // the stinger thrown across the road ahead of his car in a chase (`stinger.rs`): its state
+        // kept with the world, its shell side here
+        Box::new(crate::stinger::Stingers),
+        // the police armed by the heat (`truncheons.rs`): its snapshot fields
+        Box::new(crate::truncheons::Arms),
         // (the dev menu's switches, `dev.rs`, come after all of these: `App::new` adds them)
     ]
 }
