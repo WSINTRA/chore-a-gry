@@ -1357,7 +1357,7 @@ fn pose_limbs(scene: &mut Scene, g: &HumanGfx, p: &Gait, m: &Motion, torso: &Tor
     // forward on it; the launcher's tube on the shoulder
     let held = g.guns.get(p.weapon).map_or(0, |w| w.0);
     let (gx, gy, gz, out) = match held {
-        1 | 2 => (-0.15, -0.075, 0.06, 0.30),
+        1 | 2 | crate::models::CARBINE => (-0.15, -0.075, 0.06, 0.30),
         3 => (-0.2, 0.0, 0.02, 0.24),
         _ => (-0.07, 0.045, 0.06, 0.5),
     };
@@ -1630,14 +1630,23 @@ pub(super) fn pose_ragdoll(scene: &mut Scene, g: &HumanGfx, rd: &Ragdoll, armed:
 
 impl Render {
     /// Person model `model` (`look::PEOPLE`), with the gun its row holds (the bobbies' pistol,
-    /// armed response's SMG).
+    /// armed response's SMG) and, for the police models, what else they may carry
+    /// (`truncheons::in_hand`): the bobbies' truncheon; armed response's carbine and pistol.
     pub(super) fn person(&mut self, model: usize) -> HumanSurf {
         let (mats, guns) = (&self.mats, &self.gun_surf);
         self.human_surf
             .entry(model)
             .or_insert_with(|| {
                 let held = crate::look::PEOPLE[model].gun.map(|w| (w, (guns[w].clone(), mats.solid)));
-                person_surf(meshgen::person_models(model), meshgen::person_bones(model), mats.tex[meshgen::person_tex(model)], held.into_iter().collect())
+                let more: &[usize] = if crate::look::BOBBIES.contains(&model) {
+                    &[crate::models::TRUNCHEON]
+                } else if model == crate::look::ARMED {
+                    &[crate::models::CARBINE, 0]
+                } else {
+                    &[]
+                };
+                let more = more.iter().map(|&w| (w, (guns.get(w).cloned().unwrap_or_else(|| crate::models::weapon_geo(w).build()), mats.solid)));
+                person_surf(meshgen::person_models(model), meshgen::person_bones(model), mats.tex[meshgen::person_tex(model)], held.into_iter().chain(more).collect())
             })
             .clone()
     }
@@ -1725,6 +1734,8 @@ impl Render {
                     let mut gait = Gait::on_foot(h.x, h.y.max(footing::at(h.x, h.z, Asker::Feet, Hint::at(h.y)).y), h.z, h.heading, h.phase, h.speed);
                     gait.aiming = h.aiming;
                     gait.armed = h.armed && h.kind != HKind::Ped;
+                    // (what an officer has out: the rule `arms`)
+                    gait.weapon = crate::truncheons::in_hand(h.kind, h.id);
                     gait.t = self.time + h.id as f32;
                     gait.dead = h.dead;
                     gait.near = (h.x - cam.x).hypot(h.z - cam.z) < crate::face::NEAR;

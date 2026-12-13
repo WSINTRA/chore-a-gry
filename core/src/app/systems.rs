@@ -36,6 +36,10 @@ const STEPS: &[&[(Phase, Step)]] = &[
     // (after the match's: his trap's held pace is handed on to the trap beside him)
     crate::trotshow::STEPS,
     crate::sim::scooter::STEPS,
+    // the officers up to him fight with their truncheons (the rule `arms`)
+    crate::truncheons::STEPS,
+    // the stinger thrown across the road ahead of his car in a chase
+    crate::stinger::STEPS,
 ];
 
 /// The features' prompts for the use key (`Sim::prompt`), each file's own list: the first that

@@ -1289,7 +1289,7 @@ mod tests {
 
     /// Running somebody down in anything he drives is a crime the police come to and know
     /// where to find him for (`Sim::reported`), sized by the harm: knocked down, heat 1; killed,
-    /// heat 2 (armed response); an officer killed, heat 3. And it pays him nothing: no cash
+    /// heat 2; an officer killed, heat 3. And it pays him nothing: no cash
     /// dropped by the dead, nothing for an officer. Stood down for a scene's beats, nothing is
     /// raised; a car nobody is driving is not his crime.
     #[test]

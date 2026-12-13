@@ -2,6 +2,7 @@
 //! officers on foot and their shooting, and the helicopter. Moved out of `sim.rs` as it was
 //! (AGILE.md 10.1).
 use super::*;
+use crate::compare::{self, Rule};
 
 /// Seconds the police know where he is after he has run somebody down and they got up again
 /// (`Sim::reported`): long enough for the cars sent from out of sight to find him (the first
@@ -9,6 +10,16 @@ use super::*;
 pub(crate) const REPORTED_HURT: f32 = 30.0;
 /// The same when he killed them.
 pub(crate) const REPORTED_KILLED: f32 = 60.0;
+
+/// By the rule `arms` (`compare.rs`): an officer on foot has his truncheon out within this of
+/// him, metres.
+pub(crate) const DRAWN: f32 = 18.0;
+
+/// By the rule `arms`: whether an officer of this kind fires at this heat. Only armed response,
+/// and only at five stars.
+pub(crate) fn fires(kind: HKind, level: u8) -> bool {
+    kind == HKind::Swat && level >= 5
+}
 
 #[derive(Default)]
 pub struct Heat {
@@ -98,7 +109,12 @@ impl Sim {
             self.heat.level = lvl;
             self.heat.points = self.heat.points.max(T[lvl as usize]);
             self.fx.push(Fx::Sound { name: "heat", vol: 1.0 });
-            let msg = ["", "HEAT x1 - MUSKRA'S CALLED", "HEAT x2 - ARMED RESPONSE", "HEAT x3 - EVERY PANDA IN TOWN", "HEAT x4 - CHOPPER UP", "HEAT x5 - RIOT VANS"][lvl as usize];
+            // (the police armed by the heat, the rule `arms`: the guns come only at five)
+            let msg = if crate::compare::on(crate::compare::Rule::Arms) {
+                ["", "HEAT x1 - MUSKRA'S CALLED", "HEAT x2 - TRUNCHEONS OUT", "HEAT x3 - EVERY PANDA IN TOWN", "HEAT x4 - CHOPPER UP", "HEAT x5 - ARMED RESPONSE"][lvl as usize]
+            } else {
+                ["", "HEAT x1 - MUSKRA'S CALLED", "HEAT x2 - ARMED RESPONSE", "HEAT x3 - EVERY PANDA IN TOWN", "HEAT x4 - CHOPPER UP", "HEAT x5 - RIOT VANS"][lvl as usize]
+            };
             self.fx.push(Fx::Toast(msg.to_string()));
         }
     }
@@ -171,8 +187,11 @@ impl Sim {
         if h.see {
             self.heat.seen = true;
         }
-        let armed = lvl >= 2;
-        h.armed = true;
+        // who carries what (`arms`): a pistol from two stars for every officer as before, or by
+        // the rule `arms` a gun only for armed response at five, a truncheon for the rest,
+        // drawn as he closes in (`truncheons.rs` has him fight with it when he is up to him)
+        let (armed, drawn) = if compare::on(Rule::Arms) { (fires(h.kind, lvl), h.kind == HKind::Swat || d < DRAWN) } else { (lvl >= 2, true) };
+        h.armed = drawn;
         let stop = if armed { if h.see { 13.0 } else { 0.0 } } else { 1.3 };
         h.stuck_t += dt;
         if h.stuck_t > 0.8 {
@@ -210,10 +229,22 @@ impl Sim {
                 self.cop_shoot(v3(h.x, h.y + 1.45, h.z), d, 1.0, if h.kind == HKind::Swat { 9.0 } else { 7.0 });
             }
         }
-        // arrest when cornered at low heat
+        // arrest when cornered at low heat (and by the rule `arms`, a man put down by an
+        // officer's truncheon: `floored_by_the_police`)
         if lvl == 1 && d < 2.4 && self.player.vx.hypot(self.player.vz) < 2.5 && self.player.rag.is_none() {
             self.heat.busting = true;
         }
+    }
+
+    /// By the rule `arms`: an officer's truncheon put him on the floor, and he is nicked, at
+    /// any heat (`fight.rs`, `player_down`, for a blow of a fighter of the law's:
+    /// `truncheons.rs`). Not for a fall of any other kind with the police about: a crash, a
+    /// fall from a bike, a blow of somebody else's are as they were.
+    pub(crate) fn floored_by_the_police(&mut self) {
+        if self.heat.level == 0 || self.player.dead || self.player.car.is_some() || !compare::on(Rule::Arms) {
+            return;
+        }
+        self.heat.busting = true;
     }
 
     pub(super) fn update_heli(&mut self, dt: f32) {
@@ -280,7 +311,8 @@ impl Sim {
             self.heat.seen = true;
         }
         hl.fire_cd -= dt;
-        if hl.fire_cd <= 0.0 && hd < 48.0 {
+        // (the police chopper watches and does not shoot: the rule `arms`)
+        if hl.fire_cd <= 0.0 && hd < 48.0 && !compare::on(Rule::Arms) {
             hl.fire_cd = if lvl >= 5 { 1.1 } else { 1.7 };
             let from = v3(hl.x, hl.y - 1.0, hl.z);
             let dist = (from - v3(px, ground_y(px, pz) + 1.0, pz)).norm();
@@ -296,11 +328,16 @@ impl Sim {
             return;
         }
         let active = self.cars.iter().filter(|c| !c.wreck && c.driver == Driver::Ai && c.ai.as_ref().map_or(false, |a| a.chase)).count();
-        let want = [0, 2, 3, 4, 5, 6][lvl];
+        let (px, pz) = (self.player.x, self.player.z);
+        // (at five, by the rule `arms`, armed response is sent whenever none is near him or out
+        // on foot: one car over the others' number if need be; a car of theirs lost in the
+        // streets far off does not keep them away)
+        let team_out = self.cars.iter().any(|c| c.kind == CarKind::Swat && !c.wreck && c.ai.as_ref().is_some_and(|a| a.chase && (a.see || (c.x - px).hypot(c.z - pz) < 120.0))) || self.humans.iter().any(|h| h.kind == HKind::Swat && !h.dead);
+        let team = lvl >= 5 && compare::on(Rule::Arms) && !team_out;
+        let want = [0, 2, 3, 4, 5, 6][lvl] + team as usize;
         if active >= want {
             return;
         }
-        let (px, pz) = (self.player.x, self.player.z);
         // a junction 90 to 210 m off, out of sight if one can be found
         let n = crate::roads::net();
         let mut cand: Vec<u32> = vec![];
@@ -340,7 +377,9 @@ impl Sim {
         let n2 = self.pick_next(&ai, true);
         ai.ni = n2.0;
         ai.nj = n2.1;
-        let kind = if lvl >= 5 && self.rngs.police.chance(0.45) { CarKind::Swat } else { CarKind::Police };
+        // (the dice are thrown as before whatever the team, so the rest of the chase goes as it did)
+        let roll = lvl >= 5 && self.rngs.police.chance(0.45);
+        let kind = if team || roll { CarKind::Swat } else { CarKind::Police };
         let (p, hd) = graph::leave(ai.fi as u32, ai.ti as u32, 10.0);
         let id = self.spawn_car(kind, p[0], p[1], hd, 0);
         let c = self.car_mut(id).unwrap();

@@ -1038,6 +1038,7 @@ impl Boxing {
         let downs = b.me.downs;
         let mut secs = 3.8;
         let mut robbed = false;
+        let mut nicked = false;
         match b.bout.as_mut().filter(|q| q.stage == BoutStage::Round) {
             Some(q) => {
                 q.stage = BoutStage::Count;
@@ -1045,9 +1046,16 @@ impl Boxing {
                 q.player_down = true;
                 secs = if downs >= 3 { 12.5 } else { 4.4 };
             }
-            None => robbed = downs >= 2,
+            // (the police do not go through his pockets: put down by an officer, he is nicked)
+            None => {
+                nicked = self.fighter(self.taken_by.0).is_some_and(|f| f.law);
+                robbed = downs >= 2 && !nicked;
+            }
         }
         sim.floor(Whom::Him, Floored { way: (dx, dz), secs, fell, clear: FALL_CLEAR - from });
+        if nicked {
+            sim.floored_by_the_police();
+        }
         sim.show(Fx::Sound { name: "thud", vol: 1.0 });
         if robbed {
             let took = (sim.him().cash / 10).clamp(0, 60);
@@ -1471,7 +1479,8 @@ impl Boxing {
             self.street_t = 0.0;
             return;
         }
-        let foes = sim.people().iter().filter(|h| !h.dead && h.rag.is_none() && (h.x - px).hypot(h.z - pz) < 12.0 && self.fighter(h.id).is_some_and(|f| f.hostile && !f.out && !f.leave)).count();
+        // (an officer with his truncheon is no street fight: `Fighter::law`)
+        let foes = sim.people().iter().filter(|h| !h.dead && h.rag.is_none() && (h.x - px).hypot(h.z - pz) < 12.0 && self.fighter(h.id).is_some_and(|f| f.hostile && !f.out && !f.leave && !f.law)).count();
         if foes > 0 && self.action < 5.0 {
             if self.street_t == 0.0 {
                 sim.scare(px, pz, 5.5);
@@ -1495,7 +1504,7 @@ impl Boxing {
             let law = sim.cars().iter().any(|c| c.kind.is_cop() && c.driver != crate::sim::Driver::None && (c.x - px).hypot(c.z - pz) < 45.0) || sim.people().iter().any(|h| h.kind != HKind::Ped && !h.dead && (h.x - px).hypot(h.z - pz) < 45.0);
             if law {
                 for h in sim.people().iter() {
-                    if let Some(f) = self.fighter_mut(h.id).filter(|f| f.hostile && !f.bout) {
+                    if let Some(f) = self.fighter_mut(h.id).filter(|f| f.hostile && !f.bout && !f.law) {
                         f.leave = true;
                     }
                 }
@@ -2430,7 +2439,10 @@ pub(crate) fn punch_lands(b: &mut Boxing, s: &mut Sim, by: Thrower, mv: Move) {
             let d = (px - hx).hypot(pz - hz);
             let off = wrap_angle((px - hx).atan2(pz - hz) - hh).abs();
             let Some(mut af) = b.take_fighter(id) else { return };
-            if !b.on_foot(s) || d > reach_of(mv) + t.slack || off > t.arc {
+            // (an officer's truncheon reaches further than a fist, and meets him as a fist
+            // would from that much nearer: `Style::reach_more`)
+            let stick = af.style.reach_more();
+            if !b.on_foot(s) || d > reach_of(mv) + t.slack + stick || off > t.arc {
                 af.whiff = side.miss_open();
                 let c = wear::cost(&af, mv);
                 wear::wear(&mut af, Worn::Missed(c));
@@ -2440,7 +2452,7 @@ pub(crate) fn punch_lands(b: &mut Boxing, s: &mut Sim, by: Thrower, mv: Move) {
                 }
                 return;
             }
-            let hit = land_at(&mut af, &mut b.me, mv, 1.0, side, met(mv, d, off));
+            let hit = land_at(&mut af, &mut b.me, mv, 1.0, side, met(mv, (d - stick).max(0.0), off));
             b.set_fighter(id, Some(af));
             if hit.clean.is_some() {
                 b.taken_by = (id, 0.0);
@@ -2580,6 +2592,10 @@ fn on_a_man(b: &mut Boxing, s: &mut Sim, i: usize, mut vf: Box<Fighter>, innocen
     if hit.knock > 0.0 {
         s.shove(Whom::Man(id), dx * hit.knock, dz * hit.knock);
         hit.rock(&mut vf, local_dir(dx, dz, s.people()[i].heading));
+    }
+    if vf.law && hit.clean.is_some() {
+        // an officer hit is a crime whatever he was doing (`truncheons.rs`)
+        s.crime(18.0, 2);
     }
     if innocent {
         // hitting somebody who was doing nothing to him is a crime, and the town hears of it
@@ -3123,7 +3139,11 @@ mod tests {
         for _ in 0..120 {
             s.step(&Input::default(), 1.0 / 60.0);
         }
-        assert!(s.people().iter().filter(|h| of(&s).fighter(h.id).is_some()).all(|h| of(&s).fighter(h.id).unwrap().leave || of(&s).fighter(h.id).unwrap().out || h.rag.is_some()), "the lads back off when the police arrive");
+        // (the officer, up to him, squares up to him with his truncheon by the rule `arms`,
+        // `truncheons.rs`: he is no lad to walk off)
+        let lads = |h: &&Human| of(&s).fighter(h.id).is_some_and(|f| !f.law);
+        assert!(s.people().iter().filter(lads).all(|h| of(&s).fighter(h.id).unwrap().leave || of(&s).fighter(h.id).unwrap().out || h.rag.is_some()), "the lads back off when the police arrive");
+        assert!(s.people().iter().filter(|h| h.kind == HKind::Cop).all(|h| of(&s).fighter(h.id).is_none_or(|f| f.law && !f.leave)), "and the officer does not");
     }
 
     /// Somebody in the street who was never in it, hit: he takes it (the reaction, the steps),

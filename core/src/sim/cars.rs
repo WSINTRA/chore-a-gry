@@ -309,6 +309,8 @@ pub struct Car {
     pub(crate) driver: Driver,
     pub(crate) ai: Option<Ai>,
     pub(crate) officers: u8,
+    /// Its tyres, if a stinger has holed them (`sim/tyres.rs`).
+    pub(crate) tyres: Tyres,
     pub(crate) wreck: bool,
     /// A burnt-out wreck with its wheels gone, up on bricks (`parking::KerbSpot::bricks`).
     pub(crate) bricks: bool,
@@ -425,6 +427,10 @@ pub struct Car {
     /// fresh wreck does, nor is it tidied away however far he goes, only when its owner sends it
     /// off or the town is let go of where it stands.
     pub(crate) kept: bool,
+    /// Its roof lights going while it stands with nobody in it: a police car its owner has
+    /// parked at a scene to be seen by (the stinger's, `stinger.rs`). Set by its owner, through
+    /// `Mine`; never by the simulation.
+    pub(crate) blues: bool,
 }
 
 /// The rules of a car stripped to be knocked about (`Car::stripped`), its owner's: what a knock
@@ -1053,11 +1059,17 @@ impl Sim {
             let err = wrap_angle((tx - cx).atan2(tz - cz) - ch);
             out.steer = (err * 2.5).clamp(-1.0, 1.0);
             let foot_cops = self.humans.iter().filter(|h| h.kind != HKind::Ped && !h.dead).count();
-            if ps < 4.0 && d < 15.0 {
+            // (by the rule `arms` armed response gets out from further back, and whoever else is
+            // about on foot: the only guns at five stars are theirs)
+            let team = self.cars[i].kind == CarKind::Swat && crate::compare::on(crate::compare::Rule::Arms);
+            if ps < 4.0 && d < if team { 28.0 } else { 15.0 } {
                 out.throttle = if vf > 1.0 { -1.0 } else { 0.0 };
-                if vf.abs() < 2.5 && foot_cops < 12 {
+                if vf.abs() < 2.5 && (foot_cops < 12 || team) {
                     out.deploy = true;
                 }
+            } else if team && ps < 4.0 && vf.abs() < 1.0 && (self.cars[i].stuck > 0.8 || self.cars[i].rev > 0.0) {
+                // (held up short of him, by railings or the cars about him: out from there)
+                out.deploy = true;
             } else {
                 out.throttle = if err.abs() > 1.2 && vf > 10.0 { -0.5 } else { 1.0 };
                 out.hb = err.abs() > 0.9 && vf > 14.0;
@@ -1105,7 +1117,8 @@ impl Sim {
             }
             out.throttle = if vf < tgt { 1.0 } else if vf > tgt + 3.0 { -0.8 } else { 0.0 };
         }
-        if !gang && self.heat.level >= 3 && ai.see && d < 34.0 {
+        // (no shots from the cars by the rule `arms`: only the armed officers on foot fire)
+        if !gang && self.heat.level >= 3 && ai.see && d < 34.0 && !crate::compare::on(crate::compare::Rule::Arms) {
             ai.fire_cd -= dt;
             if ai.fire_cd <= 0.0 {
                 ai.fire_cd = 0.7 + self.rngs.police.range(0.0, 0.6);
@@ -1362,6 +1375,8 @@ impl Sim {
                 c.steer = 0.0;
                 c.hb = true;
             }
+            // (a stinger's spikes in its tyres: `sim/tyres.rs`)
+            Self::on_flat_tyres(c, dt);
             let (sh, ch) = (c.h.sin(), c.h.cos());
             let mut vf = c.vx * sh + c.vz * ch;
             let mut vl = -c.vx * ch + c.vz * sh;
@@ -1376,6 +1391,8 @@ impl Sim {
             let after_him = cops_bog && c.kind.is_cop() && c.ai.as_ref().is_some_and(|a| a.chase);
             c.soft = (moto || c.driver == Driver::Player || after_him) && super::moto::soft_ground(c.x, c.z);
             let max = if c.soft && !moto { max * super::moto::soft_car(c.kind) } else { max };
+            // (on tyres a stinger has holed, only what they let it make: `sim/tyres.rs`)
+            let max = max * c.tyres.speed();
             // (FARM HOOK: the tractor and the quad go their own ways: `sim/tractor.rs`, `sim/quad.rs`)
             // (and the site's dumper: `sim/dumper.rs`; and the horsebox: `sim/horsebox.rs`)
             // (and the mobility scooter: `sim/scooter.rs`)
@@ -1418,6 +1435,7 @@ impl Sim {
                 c.yaw_rate = c.steer * 2.4 * sf * if c.hb { 1.5 } else { 1.0 };
                 c.h += c.yaw_rate * dt;
             }
+            Self::flat_tyres_hold(c, &mut vf, &mut vl, max, dt);
             c.odo += vf * dt;
             c.vx = sh * vf - ch * vl;
             c.vz = ch * vf + sh * vl;

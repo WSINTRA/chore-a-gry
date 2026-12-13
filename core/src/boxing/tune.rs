@@ -20,6 +20,8 @@ pub(crate) struct Tune {
     pub(crate) coward: StyleSpec,
     pub(crate) ladjo: StyleSpec,
     pub(crate) bystander: StyleSpec,
+    /// A police officer with his truncheon out (`Style::Constable`).
+    pub(crate) constable: StyleSpec,
     /// The rules of a punch arriving.
     pub(crate) rules: Rules,
     /// Who a punch reaches.
@@ -159,6 +161,7 @@ impl Tells {
             Boxer => Some(self.boxer),
             Brawler => Some(self.brawler),
             BigLad => Some(self.big_lad),
+            Constable => Some(self.brawler),
             Coward | Bystander | Ladjo => None,
         }
     }
@@ -202,6 +205,7 @@ impl React {
             BigLad => self.big_lad,
             Coward => self.coward,
             Bystander => self.bystander,
+            Constable => self.brawler,
         }
     }
 }
@@ -323,6 +327,9 @@ pub(crate) static TUNE: Tune = Tune {
     coward: StyleSpec { name: "coward", speed: 2.6, think: 0.3, range: 1.5, hurt: 1.3, power: 0.8, pace: 1.0, cost: 1.0, slip: 0.1, block: 0.6, ups: 0, look: Look::town(0, 0) },
     ladjo: StyleSpec { name: "ladjo", speed: 2.5, think: 0.2, range: 1.15, hurt: 0.8, power: 1.1, pace: 0.95, cost: 0.9, slip: 0.3, block: 0.4, ups: 2, look: Look::town(0, 0) },
     bystander: StyleSpec { name: "bystander", speed: 2.0, think: 0.5, range: 2.0, hurt: 1.6, power: 0.6, pace: 1.1, cost: 1.0, slip: 0.0, block: 0.2, ups: 0, look: Look::town(0, 0) },
+    // (the stick hurts more than a fist and is swung from further off; a trained man keeps his
+    // guard and does not slip, and comes on at a walk: he means to take him, not to box him)
+    constable: StyleSpec { name: "constable", speed: 2.4, think: 0.32, range: 1.3, hurt: 0.9, power: 1.35, pace: 1.05, cost: 0.9, slip: 0.0, block: 0.45, ups: 1, look: Look::Bobby(0) },
     rules: Rules {
         slipped_open: 0.42,
         shove_stagger: (0.3, 0.7),

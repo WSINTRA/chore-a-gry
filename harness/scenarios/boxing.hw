@@ -97,11 +97,17 @@ expect box_turns <= 2
 expect onlookers >= 1
 wait 4
 shot three-turns
-# somebody rings the police; when they come the lads walk off, and it is him they want
+# somebody rings the police; when they come the lads walk off, and it is him they want (by the
+# rule `arms` the officer up to him squares up to him with his truncheon: then he is the one
+# foe left, `truncheons.rs`)
 until heat >= 1 25
 ped cop
 wait 1.5
 shot police
 state police
+if cops_squared >= 1
+expect box_foes == 1
+else
 expect box_foes == 0
+end
 box auto off

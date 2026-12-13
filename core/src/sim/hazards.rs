@@ -309,7 +309,7 @@ impl Sim {
         // (nobody hurt or killed leaves him anything: no cash on the ground, nothing paid for
         // an officer)
         if by_player {
-            // run down: it is seen and rung in, and a death on the road brings armed response
+            // run down: it is seen and rung in, and a death on the road brings two stars
             let motor = how == Harm::Motor;
             if kind == HKind::Ped {
                 self.crime(8.0, 1);

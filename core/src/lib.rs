@@ -66,11 +66,15 @@ pub mod sim;
 /// The building site's people and its hours: workmen, the sales negotiator, the night watchman.
 mod site;
 pub mod stealth;
+/// The stinger: thrown across the road ahead of his car in a chase, its tyres let down.
+mod stinger;
 pub mod story;
 pub mod strays;
 /// The harness's show of a trotting match's animations without a match.
 mod trotshow;
 mod trotting;
+/// The police armed by the heat: truncheons to four stars, guns only at five.
+mod truncheons;
 /// His varder on The Green: its steps, doors and windows (going to bed, getting up).
 pub mod varder;
 pub mod weather;

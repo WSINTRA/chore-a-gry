@@ -253,6 +253,10 @@ fn attack(f: &mut Fighter, me: &Fighter, rng: &mut Rng, r: f32, d: f32) {
             Style::Brawler => {
                 if r < 0.45 { Move::Hook } else if r < 0.8 { Move::Cross } else if r < 0.9 { Move::Jab } else { Move::Shove }
             }
+            Style::Constable => {
+                // the truncheon: round from the side, down from above, a push to make room
+                if r < 0.55 { Move::Hook } else if r < 0.85 { Move::Cross } else { Move::Shove }
+            }
             Style::BigLad => {
                 if r < 0.4 { Move::Cross } else if r < 0.65 { Move::Hook } else if r < 0.9 { Move::Shove } else { Move::Body }
             }
@@ -262,7 +266,8 @@ fn attack(f: &mut Fighter, me: &Fighter, rng: &mut Rng, r: f32, d: f32) {
         }
     };
     // the brawler swings from a shade too far off; the others wait for the range
-    let slack = if f.style == Style::Brawler { 0.1 } else { -0.04 };
+    // (and a truncheon from as much further off as it reaches)
+    let slack = if f.style == Style::Brawler { 0.1 } else { -0.04 } + f.style.reach_more();
     if d <= pick.spec().reach + slack {
         f.throw(pick);
     } else if d <= Move::Jab.spec().reach - 0.04 && f.style != Style::BigLad {
