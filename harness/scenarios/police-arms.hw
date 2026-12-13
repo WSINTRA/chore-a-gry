@@ -18,6 +18,11 @@ expect cops_aiming == 0
 state heat1
 # --- two stars
 photo off
+# (put down by a truncheon and nicked, he comes back first: `collar`)
+dev noheat 1
+until dead == false 40
+wait 1
+dev noheat 0
 tp -30 -45 0
 hp 100
 heat 2 120
@@ -30,6 +35,11 @@ burst heat2-swing 4 0.25
 state heat2
 # --- three stars
 photo off
+# (put down by a truncheon and nicked, he comes back first: `collar`)
+dev noheat 1
+until dead == false 40
+wait 1
+dev noheat 0
 tp -30 -45 0
 hp 100
 heat 3 120
@@ -41,6 +51,11 @@ watch ped 60 3.8 1.4
 shot heat3-truncheon
 # --- four stars: the chopper up, and it does not shoot
 photo off
+# (put down by a truncheon and nicked, he comes back first: `collar`)
+dev noheat 1
+until dead == false 40
+wait 1
+dev noheat 0
 tp -30 -45 0
 hp 100
 heat 4 120
@@ -53,6 +68,10 @@ shot heat4-chopper-up
 state heat4
 # --- five stars: armed response comes
 orbit off
+dev noheat 1
+until dead == false 40
+wait 1
+dev noheat 0
 tp -30 -45 0
 hp 100
 heat 5 120
@@ -88,8 +107,15 @@ key w down
 until stinger_lays > 0 25
 shot stinger-officer-on-verge
 state stinger-laid
-until stinger_out > 0.5 25 or stinger_pulls_for > 0
+# (from the driver's camera: the officer on the verge at about 110 m; the strip across just
+# under 3 s out, when it has to be seen to be swerved; and a second before it)
+until stinger_dist < 110 25
+shot stinger-110m
+until stinger_out >= 1 25 or stinger_pulls_for > 0
 shot stinger-thrown
+state stinger-thrown
+until stinger_dist < 35 6 or stinger_pulls_for > 0
+shot stinger-1s-out
 until stinger_hits > 0 15 or stinger_pulls_for > 0
 state stinger-on
 if stinger_hits > 0

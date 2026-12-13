@@ -3,8 +3,8 @@
 //! as they close in on him (`sim::DRAWN`), and once one is up to him on foot he fights with it
 //! through the fight's own blows (`fight.rs`): a fighter of the style `Constable` (`boxing.rs`:
 //! the stick reaches `STICK` further than a fist and hurts more), marked `law` so that the
-//! street fight's rules for the lads are not his. A man put on the floor with an officer stood
-//! over him is nicked (`Sim::collar`). Nobody shoots below five stars; at five the armed
+//! street fight's rules for the lads are not his. A man his truncheon puts on the floor is
+//! nicked (`Sim::floored_by_the_police`). Nobody shoots below five stars; at five the armed
 //! response team comes in its own kit, with pistols and carbines, and only they fire
 //! (`sim/police.rs`).
 //!

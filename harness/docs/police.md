@@ -20,13 +20,14 @@ no truncheon fights and no stingers.
 | 4 | the same | 5 | up: watches, never shoots | yes |
 | 5 | the bobbies' truncheons, and armed response in its own kit (ballistic helmet, body armour, dark overalls) with carbines (one in three a pistol): only they fire | 6; the first sent is armed response's, then nearly half | watches | yes |
 
-A man down with an officer (on his feet) within 3.8 m is nicked (`Sim::collar`): a truncheon
-blow that puts him on the floor is the end of the run, unless he is up and away first.
+A truncheon blow that puts him on the floor nicks him (`Sim::floored_by_the_police`, from the
+fight's `player_down`): the end of the run. A fall of any other kind with the police about (a
+crash, off a bike, pulled from a car) is as it was.
 
 ## The stinger
 
 Laid at three stars and up while he drives anything with tyres but a mobility scooter (a
-motorbike too; a horse and trap is not hurt by it), faster than 10 m/s, at 110 to 170 m ahead on
+motorbike too; a horse and trap is not hurt by it), faster than 10 m/s, at 95 to 125 m ahead (within the 130 m an officer on foot is kept about him) on
 a straight bit of road his way, in his sight: an officer stood on the nearside verge with it
 folded at his feet. Thrown when he is 3 s off (30 to 90 m), in 0.6 s, from the kerb across all
 but 2.4 m of the carriageway (7.2 m at most); pulled back in 0.7 s once he is over it or gone

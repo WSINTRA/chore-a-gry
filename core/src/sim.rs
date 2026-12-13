@@ -708,7 +708,6 @@ impl Sim {
 
     /// The heat's bookkeeping: busted, or lost.
     fn step_heat(&mut self, dt: f32) {
-        self.collar();
         if self.heat.level > 0 && !self.player.dead {
             if self.heat.busting {
                 self.heat.bust_t += dt;

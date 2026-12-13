@@ -25,8 +25,9 @@ pub(crate) const HEAT: u8 = 3;
 /// He must be going this fast, m/s, for one to be laid ahead of him.
 const LAY_PACE: f32 = 10.0;
 /// How far ahead of him it is laid, metres (the nearest of these that is a straight stretch of
-/// road his way, in sight).
-const LAY_AHEAD: [f32; 5] = [140.0, 125.0, 155.0, 110.0, 170.0];
+/// road his way, in sight). Within the 130 m an officer on foot is kept about him (`Sim::step`'s
+/// tidy-up); at chase pace that is five seconds and more before he is on it.
+const LAY_AHEAD: [f32; 5] = [115.0, 105.0, 122.0, 95.0, 125.0];
 /// Seconds after one is taken up before the next is laid.
 const COOL: f32 = 25.0;
 /// It is thrown when he is this many seconds off, but never nearer than `THROW_NEAR` (a fair
@@ -48,8 +49,9 @@ const CLEAR_LEAD: f32 = 0.7;
 const CLEAR_NEAR: f32 = 6.0;
 /// Left down with him nowhere near it this long, seconds, it is pulled in.
 const DOWN_IDLE: f32 = 12.0;
-/// He has left it behind, this far off and going away: the officer goes.
-const LEAVE: f32 = 230.0;
+/// He has left it behind, this far off and going away: the officer goes (he would be gone from
+/// the town past 130 m anyway).
+const LEAVE: f32 = 125.0;
 
 /// Where it is in its throw.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -216,12 +218,18 @@ impl Stinger {
             if roads::dot(along, way).abs() < 0.8 || roads::dot(dir0, dir2) < 0.97 {
                 continue;
             }
+            // (his carriageway: a one-way road's traffic going his way, and him on it or its
+            // pavement, not the other carriageway of a dual road beside it)
+            let half = ed.class.half();
+            let beside = roads::dot(roads::sub([him.x, him.z], mid), roads::left(along));
+            if ed.oneway && roads::dot(dir, way) < 0.0 || beside.abs() > half + 3.5 {
+                continue;
+            }
             if !held && s.world().los_blocked(him.x, him.z, mid[0], mid[1]) {
                 continue;
             }
             // on the nearside: the left of the way he comes
             let left = roads::left(along);
-            let half = ed.class.half();
             let from = roads::add(mid, roads::mul(left, half));
             let across = roads::mul(left, -1.0);
             let len = (2.0 * half - GAP).clamp(2.5, LONGEST);
@@ -310,7 +318,9 @@ impl Stinger {
         let his = mine_car.and_then(|id| s.car(id)).and_then(|c| Self::coming(l, c)).filter(|(t, ..)| *t < f32::MAX);
         let gone = ha > 6.0;
         let far = (him.x - l.from[0]).hypot(him.z - l.from[1]);
-        let officer_up = l.officer.and_then(|m| s.person(m.id())).is_some_and(|h| !h.dead && h.rag.is_none());
+        let officer = l.officer.and_then(|m| s.person(m.id()));
+        let officer_up = officer.is_some_and(|h| !h.dead && h.rag.is_none());
+        let officer_gone = officer.is_none();
         match l.stage {
             Stage::Up => {
                 l.out = 0.0;
@@ -371,8 +381,9 @@ impl Stinger {
                 h.gesture = if matches!(stage, Stage::Throwing | Stage::Pulling | Stage::Down) { 5 } else { 0 };
             }
         }
-        // left behind: he is gone well past it, or far off
-        if !l.held && l.stage == Stage::Up && (gone && far > 60.0 || far > LEAVE) {
+        // left behind: he is gone well past it, or far off; or its officer is gone from the
+        // town (and it with him: nobody throws or pulls it)
+        if officer_gone || !l.held && l.stage == Stage::Up && (gone && far > 60.0 || far > LEAVE) {
             self.take_up(s);
         }
     }

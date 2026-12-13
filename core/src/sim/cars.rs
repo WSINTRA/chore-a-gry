@@ -1055,11 +1055,17 @@ impl Sim {
             let err = wrap_angle((tx - cx).atan2(tz - cz) - ch);
             out.steer = (err * 2.5).clamp(-1.0, 1.0);
             let foot_cops = self.humans.iter().filter(|h| h.kind != HKind::Ped && !h.dead).count();
-            if ps < 4.0 && d < 15.0 {
+            // (by the rule `arms` armed response gets out from further back, and whoever else is
+            // about on foot: the only guns at five stars are theirs)
+            let team = self.cars[i].kind == CarKind::Swat && crate::compare::on(crate::compare::Rule::Arms);
+            if ps < 4.0 && d < if team { 28.0 } else { 15.0 } {
                 out.throttle = if vf > 1.0 { -1.0 } else { 0.0 };
-                if vf.abs() < 2.5 && foot_cops < 12 {
+                if vf.abs() < 2.5 && (foot_cops < 12 || team) {
                     out.deploy = true;
                 }
+            } else if team && ps < 4.0 && vf.abs() < 1.0 && (self.cars[i].stuck > 0.8 || self.cars[i].rev > 0.0) {
+                // (held up short of him, by railings or the cars about him: out from there)
+                out.deploy = true;
             } else {
                 out.throttle = if err.abs() > 1.2 && vf > 10.0 { -0.5 } else { 1.0 };
                 out.hb = err.abs() > 0.9 && vf > 14.0;

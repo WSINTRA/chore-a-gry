@@ -41,8 +41,8 @@ fn strip(out: f32, verge: f32, folded: bool) -> Parts {
     };
     if folded {
         // stood folded at his feet: a short bundle of links
-        bx(g, CARRIER, (-0.15, 0.09, 0.0), (0.18, 0.18, 0.5));
-        bx(g, TAB, (-0.06, 0.12, 0.0), (0.02, 0.06, 0.18));
+        bx(g, CARRIER, (-0.15, 0.12, 0.0), (0.3, 0.24, 0.6));
+        bx(g, TAB, (-0.15, 0.245, 0.0), (0.26, 0.012, 0.5));
         return p;
     }
     let n = (out / LINK).ceil().max(1.0) as usize;
@@ -52,8 +52,9 @@ fn strip(out: f32, verge: f32, folded: bool) -> Parts {
         if len <= 0.02 {
             break;
         }
-        // the carrier bar along the middle
-        bx(g, CARRIER, (u + len * 0.5, 0.018, 0.0), (len, 0.036, 0.07));
+        // the carrier along the middle: wide and black on the grey road, to be seen by from
+        // far enough back to swerve (a real one is that wide, its links opened out)
+        bx(g, CARRIER, (u + len * 0.5, 0.02, 0.0), (len, 0.04, 0.3));
         // the scissor bars, crossed over it
         for sx in [-1.0f32, 1.0] {
             let a = sx * (0.28f32).atan2(len.max(0.1));
@@ -69,11 +70,11 @@ fn strip(out: f32, verge: f32, folded: bool) -> Parts {
             }
             for sz in [-1.0f32, 1.0] {
                 let z = sz * 0.14 * (1.0 - 2.0 * t).abs();
-                bx(g, STEEL, (x, 0.07, z), (0.012, 0.075, 0.012));
+                bx(g, STEEL, (x, 0.09, z), (0.016, 0.1, 0.016));
             }
         }
-        // a yellow tab on each link, to be seen by
-        bx(g, TAB, (u + 0.06, 0.045, 0.0), (0.07, 0.022, 0.2));
+        // a yellow tab right across each link, to be seen by: yellow and black down the road
+        bx(g, TAB, (u + len.min(LINK) * 0.25, 0.045, 0.0), (len.min(LINK) * 0.45, 0.012, 0.34));
     }
     // the cord: from its near end to his hand
     let (hx, hy) = (-verge + 0.3, 0.95);

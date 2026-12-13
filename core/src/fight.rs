@@ -1038,6 +1038,7 @@ impl Boxing {
         let downs = b.me.downs;
         let mut secs = 3.8;
         let mut robbed = false;
+        let mut nicked = false;
         match b.bout.as_mut().filter(|q| q.stage == BoutStage::Round) {
             Some(q) => {
                 q.stage = BoutStage::Count;
@@ -1046,9 +1047,15 @@ impl Boxing {
                 secs = if downs >= 3 { 12.5 } else { 4.4 };
             }
             // (the police do not go through his pockets: put down by an officer, he is nicked)
-            None => robbed = downs >= 2 && !self.fighter(self.taken_by.0).is_some_and(|f| f.law),
+            None => {
+                nicked = self.fighter(self.taken_by.0).is_some_and(|f| f.law);
+                robbed = downs >= 2 && !nicked;
+            }
         }
         sim.floor(Whom::Him, Floored { way: (dx, dz), secs, fell, clear: FALL_CLEAR - from });
+        if nicked {
+            sim.floored_by_the_police();
+        }
         sim.show(Fx::Sound { name: "thud", vol: 1.0 });
         if robbed {
             let took = (sim.him().cash / 10).clamp(0, 60);
