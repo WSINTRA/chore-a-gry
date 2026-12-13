@@ -181,7 +181,7 @@ impl CarKind {
     /// bars quicker than a wheel, a tractor's wheel heavy, a quad's bars quick.
     pub(crate) fn steer_rate(self) -> f32 {
         match self {
-            CarKind::Moto => moto::STEER_RATE,
+            CarKind::Moto => moto::steer_rate(),
             CarKind::Tractor => tractor::STEER_RATE,
             CarKind::Quad => quad::STEER_RATE,
             CarKind::Dumper => dumper::STEER_RATE,
