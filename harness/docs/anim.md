@@ -178,9 +178,88 @@ The report (`out/anim/report.md`) lists:
 - what is better;
 - what changed with no better way;
 - what is missing or new;
-- the worst numbers today ("Worst today").
+- the worst numbers today ("Worst today");
+- what to do about them ("Recommendations", below).
 
-"Worst today" ranks each measure by its value over where it starts to show. Those thresholds are `BAD` in `anim.mjs`; they are chosen, not measured, and they rank the findings, nothing else.
+"Worst today" ranks each measure by its value over where it starts to show. Those thresholds are `BAD` in `anim/recs.mjs`; they are chosen, not measured, and they rank the findings, nothing else.
+
+## Recommendations
+
+The report's last section turns the findings into advice, made from the run by
+`harness/anim/recs.mjs` (`recommend`). It changes no measure, tolerance or baseline: it only reads
+a run, so `node harness/anim.mjs --from out/anim/pose.txt` remakes it from a kept run in a second.
+Each recommendation gives:
+- **The player sees**: the finding in plain words ("a wheel goes 28.5 cm into the road").
+- **Measured**: the worst number and the others of the same group.
+- **Likely cause**: from the kind of measure, sharpened by what reading the owning code found.
+- **Where to look**: the files and functions that pose that action.
+- **Fix**, and **Copy**: a good pattern elsewhere in the game, where there is one.
+- **Size**: small, medium or large, and the exposure.
+
+The ten with the highest priority are written out; the rest are a line each in a table.
+
+**What counts.** A `lower` measure is a finding past its `BAD` line. A `near` measure that reads as
+wrong when there is too little of it (the lean into a turn, the rider's sway) is one under its
+`LOW` line, on the checks `LOW` names; one with none at all counts as `LOW_CAP` (4) times past it.
+A contact off by the same amount all the time (`STEADY`: its mean within 5% of its most, 1 cm or
+more) is an offset between the rig's point and the prop's, a finding at its line even under it,
+because it is a number to correct. A contact or hand goal off for only a frame or two (its mean
+under 0.3 of its most) is ranked by its mean: that is a blend taking the hand to a new target, not
+a gap. `IGNORE` leaves out what is not a fault (a jump's float).
+
+**Priority** is severity x exposure. Severity is 1 at the line and one more each time the value
+doubles past it (1 + log2 of value over line), so a 30x pop does not drown everything else.
+Exposure is how often a player sees the action (`EXPOSURE`): core 3 (standing, running, turning,
+riding the bike, getting in and driving a car), often 2 (jumps, rolls, the crouch, the mantle,
+punches, the bike's mount, the scooter, townspeople walking), sometimes 1 (the farm machines, the
+trap, the gun, being hit, sitting, carrying, the animals), rare 0.5 (gestures, swimming, the
+coursing dog).
+
+**Groups.** The findings are grouped by owner and the rule's family (pops and their jerk are one
+family, the feet another, the contacts another...), so one cause in one piece of code is one
+recommendation however many checks and measures show it. A group is told by its worst finding,
+a jerk only where nothing else in it shows (the jerk is the pop's third derivative; the pop says
+where). An owner can fold one family into another (`families`: the bike's wheel in a rise and its
+jump over it), put all its findings in one (`merge`: every number of the mantle comes from the one
+missing climb), and say which rules head its group (`head`).
+
+**The tables** (all in `harness/anim/recs.mjs`):
+
+| Table | What |
+| --- | --- |
+| `BAD` | measure -> where it starts to show (ranks "Worst today" too) |
+| `LOW`, `LOW_CAP` | `near` measure -> where too little starts to show, and on which checks |
+| `STEADY` | the contacts whose steady offset is a finding |
+| `IGNORE` | (checks, measure) that are not faults, and why |
+| `RULES` | measure -> family, what the player sees, the likely cause, the fix, the size, a pattern to copy, how it is ranked; first match wins |
+| `OWNERS` | check prefix -> the owning code (`look`: files and functions), what the actions are, exposure, and `notes` per rule: the cause found by reading that code, its fix, size and a pattern to copy |
+| `EXPOSURE` | exposure -> weight |
+
+The causes per measure:
+
+| Measure | Likely cause |
+| --- | --- |
+| `<mark>.*_pop` | a state boundary with no blend or transition |
+| `root_pop_cm` | the root placed from something that steps (the simulation's position, the ground at one point) |
+| `pose_pop_cm`, screen pops | a key or a weight that steps, an IK target that jumps |
+| `rot_pop_deg` | an unblended keyframe, an angle wrap, a two-bone solve whose twist flips |
+| `jerk_*` | a curve with a kink: a ramp switched on at full rate |
+| `foot_slide_*` | the stride or the cycle rate does not match the ground speed |
+| `hoof_slide_*` | the same, and nothing pins a planted foot (copy `beasts/hooves.rs`) |
+| `sink_cm`, `float_cm` | the soles not set on `footing::at` under them, or the wrong surface |
+| `wheel_*`, `hoof_wheel_*` | the machine stood on the ground under one point, not each wheel |
+| `knee_backward_deg` | an IK target out of reach, a degenerate solve, a keyed knee past range |
+| contacts (`grip`, `seat`, `peg`), `hand_goal` | offsets between the rig and the prop, a target out of reach or a frame late |
+| `lean_ratio`, `body_lean_ratio` | the posing does not read the turn rate |
+| `rider_sway_rms_deg` | no secondary motion on the machine |
+
+**Adding to it.** A new check needs its prefix in `OWNERS` (with the files and functions that pose
+it); a new measure with a `BAD` or `LOW` line needs a rule. `node --test harness/anim`
+(`anim/recs.test.mjs`) fails until they have one: it reads the checks from the baseline, the
+catalogue (`checks.rs`), the gestures and the screen layer, and checks every owner's files and
+functions are still there. A run that meets a check without an owner, or a finding without a rule,
+names it at the top of the section. When reading code shows why an action fails, write it as a
+note on its owner, so the next report says it.
 
 ### The first baseline (2026-12-13)
 
@@ -205,6 +284,15 @@ The worst of it then, for the author to judge in game (not fixed here):
 - the punches' forearms turning 90 to 127 degrees a frame faster in one frame (`rot_pop_deg`).
 
 A jump's `float_cm` is the jump itself (him off the ground for half a second), not a fault.
+
+## Commands
+
+None of its own: the pose layer drives the game headless with the commands in [game.md](game.md)
+(`tp`, `look`, `goto`, `moto`, `scooter`, `box` ...), and the screen layer the page's pause.
+
+## Snapshot fields
+
+None of its own: the screen layer reads the probe's `aq` ([animq.md](animq.md)).
 
 ## Relation to the movement-quality harness
 
