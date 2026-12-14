@@ -738,9 +738,9 @@ pub(crate) fn bow(f: &[Frame], out: &mut Vec<M>) {
 }
 
 /// A man carried along the ground with both feet on it (knocked back, or put down by a blow
-/// and carried off his feet with it; not a ragdoll's physics): the frames in which both his
-/// feet (heel or ball within 5 cm of the ground) glide over it at 1 m/s and more, as a board
-/// slides, seconds in all; and the fastest such glide, cm/s. A man knocked back steps, and one
+/// and carried off his feet with it; not a ragdoll's physics): the frames in which he goes at
+/// 1 m/s and more and both his feet (heel or ball within 3 cm of the ground) glide over it
+/// with him (each at 0.7 of his speed or more), as a board slides, seconds in all; and the fastest such glide, cm/s. A man knocked back steps, and one
 /// knocked down goes over his planted feet before the blow carries him off them.
 pub(crate) fn carried(f: &[Frame], out: &mut Vec<M>) {
     let (mut glide, mut fastest, mut at, mut seen) = (0usize, 0.0f32, String::new(), false);
@@ -751,12 +751,15 @@ pub(crate) fn carried(f: &[Frame], out: &mut Vec<M>) {
         }
         seen = true;
         let foot = |s: usize| {
-            let down = [HEEL[s], BALL[s]].iter().zip([b.ground[3 * s], b.ground[3 * s + 1]]).any(|(&i, g)| b.p[i].y - g < 0.05);
+            let down = [HEEL[s], BALL[s]].iter().zip([b.ground[3 * s], b.ground[3 * s + 1]]).any(|(&i, g)| b.p[i].y - g < 0.03);
             let v = [HEEL[s], BALL[s]].iter().map(|&i| (b.p[i] - a.p[i]).xz().norm() * HZ).fold(f32::MAX, f32::min);
             (down, v)
         };
         let ((d0, v0), (d1, v1)) = (foot(0), foot(1));
-        if d0 && d1 && v0 > 1.0 && v1 > 1.0 {
+        // (carried: going over 1 m/s, and both feet down going with him, not one planted under
+        // a step or a run)
+        let go = (b.root - a.root).xz().norm() * HZ;
+        if go > 1.0 && d0 && d1 && v0.min(v1) > 0.7 * go {
             glide += 1;
             if v0.min(v1) > fastest {
                 (fastest, at) = (v0.min(v1), format!("f{}", w[1].k));
