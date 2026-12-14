@@ -33,6 +33,24 @@ impl Sim {
         (self.cam.dist, self.cam.lift)
     }
 
+    /// The middle of his head, about: over his feet on foot (lower crouched), above his
+    /// shoulders along his trunk knocked down; none in a vehicle. How near the picture is taken
+    /// to it is the snapshot's `cam_head`.
+    pub(crate) fn head(&self) -> Option<V3> {
+        let p = &self.player;
+        if p.car.is_some() {
+            return None;
+        }
+        Some(match p.rag.as_ref() {
+            Some(rd) => {
+                let (chest, hips) = (rd.chest(), rd.hips());
+                let up = chest - hips;
+                chest + up / up.norm().max(1e-3) * 0.2
+            }
+            None => v3(p.x, p.y + if p.moves.crouch { 1.15 } else { 1.62 }, p.z),
+        })
+    }
+
     /// The camera is shaken at least this hard, dying away as any shake does.
     pub(crate) fn shake(&mut self, k: f32) {
         self.cam.shake = self.cam.shake.max(k);
@@ -150,6 +168,11 @@ pub(crate) fn chase(h: f32, speed: f32, rules: bool) -> f32 {
 /// little), and how close it may come to what it looks at.
 const CAM_R: f32 = 0.3;
 const CAM_MIN: f32 = 0.6;
+/// With the rule `crowdcam`: the room it wants clear of people behind what it looks at before it
+/// will look from no higher (else it goes up and over them), metres; and the least it looks down
+/// on him knocked down (radians: from lower it looked up from under his chin).
+const CROWD_ROOM: f32 = 2.2;
+const DOWN_PITCH: f32 = 0.3;
 
 impl Sim {
     pub(super) fn update_camera(&mut self, inp: &Input, dt: f32) {
@@ -193,7 +216,13 @@ impl Sim {
         } else {
             cam.framing = Framing::default();
         }
-        let (yaw, pitch, dist_was) = (cam.yaw, cam.pitch, cam.dist);
+        let crowd = crate::compare::on(crate::compare::Rule::Crowdcam);
+        let (yaw, mut pitch, dist_was) = (cam.yaw, cam.pitch, cam.dist);
+        if crowd && p.rag.is_some() && !in_car {
+            // (knocked down, it looks down on him: what it looks at is low over the ground, and
+            // a level camera sat on the grass under his chin)
+            pitch = pitch.max(DOWN_PITCH);
+        }
         // What it looks at on foot, for a camera `near` of its full distance from him (1: all
         // the way out): from his own point, ahead of him as far as there is room that way, and
         // over the shoulder as far as there is room beside him (against a wall on that side
@@ -248,25 +277,42 @@ impl Sim {
             // rose between the camera and him, and the camera, kept above the ground where it
             // stood, looked at him through the slope)
             let cast = |d: V3| self.world.cast_sphere(target, d, want, CAM_R).unwrap_or(want).min(ground_cast(target, d, want));
-            let need = [0.0f32, 0.3, 0.6, 0.9, 1.2].into_iter().find(|lift| cast(at((pitch + lift).min(1.45))) >= CAM_MIN).unwrap_or(0.0);
+            // (and of the people about: a constable walking him in stood in the lens. How far
+            // along `dir` it may go, up to `upto`, short of anyone standing in the way)
+            let people = |dir: V3, upto: f32| {
+                let mut dist = upto;
+                for h in self.humans.iter().filter(|h| !h.dead && h.rag.is_none()) {
+                    let rel = v3(h.x, 0.0, h.z) - v3(target.x, 0.0, target.z);
+                    let along = rel.x * dir.x + rel.z * dir.z;
+                    let flat = (dir.x * dir.x + dir.z * dir.z).max(1e-4);
+                    let t = along / flat;
+                    if t <= 0.3 || t >= dist {
+                        continue;
+                    }
+                    let p = target + dir * t;
+                    let gy = footing::at(h.x, h.z, Asker::Walker, Hint::NONE).y;
+                    if (p.x - h.x).hypot(p.z - h.z) < 0.35 + CAM_R && p.y < gy + 1.9 + CAM_R {
+                        dist = (t - 0.35 - CAM_R).max(CAM_MIN);
+                    }
+                }
+                dist
+            };
+            const LIFTS: [f32; 5] = [0.0, 0.3, 0.6, 0.9, 1.2];
+            let room = |lift: f32| cast(at((pitch + lift).min(1.45)));
+            // with the rule `crowdcam` people are not walls: it looks from as much higher as
+            // leaves `CROWD_ROOM` (or what the walls leave, if less) clear of them, up and over
+            // a crowd at his back; if no height does, from the highest the walls allow
+            let clear = |lift: f32| {
+                let r = room(lift);
+                r >= CAM_MIN && (!crowd || people(at((pitch + lift).min(1.45)), r) >= r.min(CROWD_ROOM))
+            };
+            let need = LIFTS.into_iter().find(|l| clear(*l)).or_else(|| if crowd { LIFTS.into_iter().rev().find(|l| room(*l) >= CAM_MIN) } else { None }).unwrap_or(0.0);
             let lift = if need >= lift_was { need } else { lift_was + (need - lift_was) * (1.5 * dt).min(1.0) };
             let dir = at((pitch + lift).min(1.45));
-            let mut dist = cast(dir).max(0.15);
-            // (and of the people about: a constable walking him in stood in the lens)
-            for h in self.humans.iter().filter(|h| !h.dead && h.rag.is_none()) {
-                let rel = v3(h.x, 0.0, h.z) - v3(target.x, 0.0, target.z);
-                let along = rel.x * dir.x + rel.z * dir.z;
-                let flat = (dir.x * dir.x + dir.z * dir.z).max(1e-4);
-                let t = along / flat;
-                if t <= 0.3 || t >= dist {
-                    continue;
-                }
-                let p = target + dir * t;
-                let gy = footing::at(h.x, h.z, Asker::Walker, Hint::NONE).y;
-                if (p.x - h.x).hypot(p.z - h.z) < 0.35 + CAM_R && p.y < gy + 1.9 + CAM_R {
-                    dist = (t - 0.35 - CAM_R).max(CAM_MIN);
-                }
-            }
+            // (people bring it in no nearer than `CROWD_ROOM` with the rule: there, it has gone
+            // up as far as it may, and is over their heads)
+            let w = cast(dir).max(0.15);
+            let dist = if crowd { people(dir, w).max(w.min(CROWD_ROOM)) } else { people(dir, w) };
             // (in at once, back out gently)
             let dist = if dist < dist_was || dist_was <= 0.0 { dist } else { dist_was + (dist - dist_was) * (2.5 * dt).min(1.0) };
             (lift, dir, dist)

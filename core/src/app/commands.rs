@@ -133,6 +133,7 @@ pub(crate) const COMMANDS: &[&str] = &[
     "blend",
     "bolt",
     "burn",
+    "camhead",
     "cap",
     "carhp",
     "cartp",
@@ -347,6 +348,7 @@ impl App {
                 s.knock_player(1.5);
             }
             "hp" => s.rig().him.hp = g(0, 100.0),
+            "camhead" => self.cam_head.1 = -1.0,
             "cash" => s.rig().him.cash = g(0, 0.0) as i64,
             "cartp" if a.len() >= 2 => cartp(s, word, &a),
             // hold parked cars' doors open and their wheels on lock, to look at them: `show 1 0.8`, `show off`
