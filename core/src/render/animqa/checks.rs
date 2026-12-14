@@ -534,10 +534,13 @@ pub(crate) fn all() -> Vec<Play> {
         ));
     }
     // (the right turn a play of its own from the same start: after the left turn a right one
-    // took him off the open ground into a wall, a knock that throws him off; started 60 m
-    // further up the road than the other rides, to stop short of what is 95 m down it)
+    // took him off the open ground into a wall, a knock that throws him off. Flat out for 4 s
+    // he is at 90 km/h and some 80 m on, and stops some 140 m on and 30 m to the side, so the
+    // ride starts on the open moor of Ashby Fields, heading west: nothing solid within 14 m of
+    // either turn's way. It started in the back gardens of Carr Lane Estate, through whose
+    // fences it rode to the rec until they were made solid, and then hit the first)
     let ride = |turn: u32| {
-        vec![Cmd("time 7.5"), Cmd("tp -672 85 3.1416"), Cmd("deserted"), Cmd("moto ride 0"), Wait(1.0), Begin, Mark("go"), Down(K_W), Wait(2.5), Mark("cruise"), Wait(1.5), Mark("turn"), Down(turn), Wait(1.2), Up(turn), Wait(0.6), Mark("brake"), Up(K_W), Down(K_S), Wait(2.0), Up(K_S), Mark("stopped"), Wait(1.5), Mark("end")]
+        vec![Cmd("time 7.5"), Cmd("tp -1310 1300 -1.5708"), Cmd("deserted"), Cmd("moto ride 0"), Wait(1.0), Begin, Mark("go"), Down(K_W), Wait(2.5), Mark("cruise"), Wait(1.5), Mark("turn"), Down(turn), Wait(1.2), Up(turn), Wait(0.6), Mark("brake"), Up(K_W), Down(K_S), Wait(2.0), Up(K_S), Mark("stopped"), Wait(1.5), Mark("end")]
     };
     p.push(play(
         "moto-ride",

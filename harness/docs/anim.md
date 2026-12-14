@@ -131,7 +131,7 @@ One play is a script on a fresh game; the checks are stretches of it between mar
   - `car.drive.*` at the wheel (pull away, steer, brake).
 - `moto.*`:
   - the mount from in front, the left and the right, and the dismount after each;
-  - pull away, cruise, a turn each way, braking, stopping with a foot down (the right turn is a play of its own from the same start: after the left turn, a right one ran him off the open ground into a wall, a knock that throws him off);
+  - pull away, cruise, a turn each way, braking, stopping with a foot down (the right turn is a play of its own from the same start: after the left turn, a right one ran him off the open ground into a wall, a knock that throws him off), on the open moor of Ashby Fields;
   - a weave, the rear-brake skid, a wheelie, the hop-off at walking pace;
   - a lad from the recs riding (`moto.npc.lad_riding`: the lads come on only out of his sight inside 110 m, so he is put 150 m off first, then 45 m off).
 - `scooter.*`:
