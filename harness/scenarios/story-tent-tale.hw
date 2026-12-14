@@ -1,0 +1,112 @@
+# Story scene tent-tale "The Woman and the Devil": played start to finish (made by the story pipeline from story/scenes/tent-tale.txt; do not edit)
+story reset
+story start tent-tale
+until story_scene == tent-tale 10
+wait 1.5
+# stage tale (cut 1)
+until story_mode == cut 10
+story seek 4.20
+wait 0.3
+story seek 4.20
+wait 0.9
+shot 01-tale-tale-01-wide-ladjo-abraham
+story seek 8.80
+wait 0.3
+story seek 8.80
+wait 0.9
+shot 01-tale-tale-02-medium-ladjo
+story seek 16.60
+wait 0.3
+story seek 16.60
+wait 0.9
+shot 01-tale-tale-03-mclose-abraham
+story seek 29.70
+wait 0.3
+story seek 29.70
+wait 0.9
+shot 01-tale-tale-04-medium-abraham
+story seek 37.30
+wait 0.3
+story seek 37.30
+wait 0.9
+shot 01-tale-tale-05-mclose-ladjo
+story seek 46.90
+wait 0.3
+story seek 46.90
+wait 0.9
+shot 01-tale-tale-06-close-abraham
+story seek 58.50
+wait 0.3
+story seek 58.50
+wait 0.9
+shot 01-tale-tale-07-full-fire
+story seek 68.80
+wait 0.3
+story seek 68.80
+wait 0.9
+shot 01-tale-tale-08-medium-abraham
+story seek 75.28
+wait 0.3
+story seek 75.28
+wait 0.9
+shot 01-tale-tale-09-mclose-ladjo
+story seek 91.20
+wait 0.3
+story seek 91.20
+wait 0.9
+shot 01-tale-tale-10-close-abraham
+story seek 102.60
+wait 0.3
+story seek 102.60
+wait 0.9
+shot 01-tale-tale-11-mclose-ladjo
+story seek 115.20
+wait 0.3
+story seek 115.20
+wait 0.9
+shot 01-tale-tale-12-close-abraham
+story seek 130.72
+wait 0.3
+story seek 130.72
+wait 0.9
+shot 01-tale-tale-13-full-fire
+story seek 141.88
+wait 0.3
+story seek 141.88
+wait 0.9
+shot 01-tale-tale-14-mclose-abraham
+story seek 148.68
+wait 0.3
+story seek 148.68
+wait 0.9
+shot 01-tale-tale-15-close-ladjo
+story seek 159.96
+wait 0.3
+story seek 159.96
+wait 0.9
+shot 01-tale-tale-16-medium-abraham
+story seek 168.12
+wait 0.3
+story seek 168.12
+wait 0.9
+shot 01-tale-tale-17-full-ladjo
+story seek 176.00
+wait 0.3
+story seek 176.00
+wait 0.9
+shot 01-tale-tale-18-close-abraham
+story seek 187.96
+wait 0.3
+story seek 187.96
+wait 0.9
+shot 01-tale-tale-19-wide-ladjo-abraham
+story play
+wait 0.4
+tap space
+until story_mode != cut 5
+# the scene is done and has left its mark
+until story_done ~ tent-tale 20
+wait 1.0
+shot 02-end
+expect story_flags ~ tale.told
+expect story_errors == 0

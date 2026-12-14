@@ -1,6 +1,6 @@
 VOICE: abraham-old (parts: The Puro, years on)
 Made by the story pipeline. Do not edit.
-80 takes, 80 recorded.
+96 takes, 80 recorded.
 
 take     01-out.n0
 scene    01-out "Out"
@@ -569,4 +569,120 @@ line     He never did get to his bed that night. Woke at the varder all the same
 romanes  varder = VAR-der (wagon)
 note     old Abraham, fond; a man who knew where he'd been
 file     voice/takes/days-night.dozed.opus  (recorded)
+
+take     tent-tale.01
+scene    tent-tale "The Woman and the Devil"
+speaker  The Puro, years on (narrator)
+line     Sit down, then. No, not there, that's the dog's. There.
+note     settling, the fire low, in no hurry
+file     voice/takes/tent-tale.01.wav  (not recorded yet)
+
+take     tent-tale.02
+scene    tent-tale "The Woman and the Devil"
+speaker  The Puro, years on (narrator)
+line     There was a woman once, a horse-dealer's wife, and she was the better dealer of the two. Everybody knew it but him.
+note     the start of a story he's told a hundred times
+file     voice/takes/tent-tale.02.wav  (not recorded yet)
+
+take     tent-tale.03
+scene    tent-tale "The Woman and the Devil"
+speaker  The Puro, years on (narrator)
+line     One night a stranger comes up the lane to their yog. Good coat, good boots, no mud on either. That's how she knew. A proper beng, that one. A right muller.
+romanes  yog = YOG, to rhyme with dog (fire; gun)
+romanes  beng = BENG, the e as in bed (devil; evil itself)
+romanes  muller = MULL-er (a deathly evil one)
+file     voice/takes/tent-tale.03.wav  (not recorded yet)
+
+take     tent-tale.04
+scene    tent-tale "The Woman and the Devil"
+speaker  The Puro, years on (narrator)
+line     'I've come for the best gry you've got,' he says, 'and I'll pay in gold.'
+romanes  gry = GRY, to rhyme with dry (horse)
+note     the {beng}'s voice put on, smooth, pleased with himself
+file     voice/takes/tent-tale.04.wav  (not recorded yet)
+
+take     tent-tale.05
+scene    tent-tale "The Woman and the Devil"
+speaker  The Puro, years on (narrator)
+line     And she says, 'Everybody pays in gold. What else have you got?'
+note     her voice: flat, not impressed
+file     voice/takes/tent-tale.05.wav  (not recorded yet)
+
+take     tent-tale.06
+scene    tent-tale "The Woman and the Devil"
+speaker  The Puro, years on (narrator)
+line     Now, the beng's not used to being haggled with. But he's not used to losing, either, so he sits down.
+romanes  beng = BENG, the e as in bed (devil; evil itself)
+note     aside, to the listener
+file     voice/takes/tent-tale.06.wav  (not recorded yet)
+
+take     tent-tale.07
+scene    tent-tale "The Woman and the Devil"
+speaker  The Puro, years on (narrator)
+line     She says, 'Three jobs. Do them before the fire's out and the horse is yours. Miss one, and you walk home.'
+file     voice/takes/tent-tale.07.wav  (not recorded yet)
+
+take     tent-tale.08
+scene    tent-tale "The Woman and the Devil"
+speaker  The Puro, years on (narrator)
+line     First she has him fetch pani from the beck in a sieve. He does it. He's the beng; he freezes it on the way.
+romanes  pani = PAH-nee (water)
+romanes  beng = BENG, the e as in bed (devil; evil itself)
+note     quicker, enjoying the list
+file     voice/takes/tent-tale.08.wav  (not recorded yet)
+
+take     tent-tale.09
+scene    tent-tale "The Woman and the Devil"
+speaker  The Puro, years on (narrator)
+line     Then she has him shoe the mare without the mare minding. He does that an' all. The mare liked him, which tells you something about mares.
+file     voice/takes/tent-tale.09.wav  (not recorded yet)
+
+take     tent-tale.10
+scene    tent-tale "The Woman and the Devil"
+speaker  The Puro, years on (narrator)
+line     Then she pulls one hair from her head. Black, and curled tight as a spring. And she says, 'Make that straight.'
+note     slower; this is the one
+file     voice/takes/tent-tale.10.wav  (not recorded yet)
+
+take     tent-tale.11
+scene    tent-tale "The Woman and the Devil"
+speaker  The Puro, years on (narrator)
+line     So he pulls it. Straight as a rule. He lets go, and it curls up again.
+file     voice/takes/tent-tale.11.wav  (not recorded yet)
+
+take     tent-tale.12
+scene    tent-tale "The Woman and the Devil"
+speaker  The Puro, years on (narrator)
+line     He wets it. Curls. He irons it on a hot horseshoe. Curls. He sits up all night with it, cursing, and the fire burns down to nothing.
+file     voice/takes/tent-tale.12.wav  (not recorded yet)
+
+take     tent-tale.13
+scene    tent-tale "The Woman and the Devil"
+speaker  The Puro, years on (narrator)
+line     And in the morning she's up, and the kettle's on, and the horse is still hers.
+note     a beat; then plainly
+file     voice/takes/tent-tale.13.wav  (not recorded yet)
+
+take     tent-tale.14
+scene    tent-tale "The Woman and the Devil"
+speaker  The Puro, years on (narrator)
+line     They say he's still at it somewhere. Still pulling that one hair. Never sell to a man in clean boots, chavo. And never bet against a woman who knows what she's worth.
+romanes  chavo = CHAV-o (boy, lad)
+note     the moral, said as if it's obvious
+file     voice/takes/tent-tale.14.wav  (not recorded yet)
+
+take     tent-tale.15
+scene    tent-tale "The Woman and the Devil"
+speaker  The Puro, years on (narrator)
+line     My mother told me that one. She said it was about the beng. My father always said it was about her.
+romanes  beng = BENG, the e as in bed (devil; evil itself)
+note     if the listener stays: a dry tag
+file     voice/takes/tent-tale.15.wav  (not recorded yet)
+
+take     tent-tale.16
+scene    tent-tale "The Woman and the Devil"
+speaker  The Puro, years on (narrator)
+line     Right. That's your lot. Put another stick on.
+note     getting up, done
+file     voice/takes/tent-tale.16.wav  (not recorded yet)
 

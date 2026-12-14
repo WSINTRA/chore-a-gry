@@ -244,3 +244,12 @@ file says which of these it stands in for):
   cast member has to stand somewhere, so he is put in his own office at the warehouse. Fixed
   when: `cast <id> voice` (in the scene, no model, no mark) is allowed and `08-the-ordeal` uses
   it; the take still plays (phone-filtered would be better still).
+- [ ] **S26 The tent tale, after the story** (`tent-tale.txt`, `story-tent-tale`; DRAFT lines for
+  the author, from the old `docs/story/tent-tale-draft.md`). Old Abraham (`narrator`, voice
+  `abraham-old`) tells "The Woman and the Devil" by the fire at Raven Gill at dusk, Ladjo sat on
+  the ground answering him (L1-L7); it follows on by itself after `12-the-papers`, like a scene
+  after the credits. Still to do: the author records the 23 takes (`voice/scripts/tent-tale.txt`)
+  and the cut is re-timed to them; decide whether the voice is old Abraham's over the picture
+  (his mouth does not move: S25) or the old man's at the fire (`abraham`: the take ids stay);
+  make it optional and repeatable, a prompt at the fire once the story is over (errands are
+  offered only in the days before the fair today, `director/days.rs`); look at its contact sheet.

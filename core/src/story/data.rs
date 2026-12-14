@@ -1346,6 +1346,8 @@ pub mod embedded {
         ("story/scenes/11-the-viaduct.txt", include_str!("../../../story/scenes/11-the-viaduct.txt")),
         ("story/scenes/12-home.txt", include_str!("../../../story/scenes/12-home.txt")),
         ("story/scenes/12-the-papers.txt", include_str!("../../../story/scenes/12-the-papers.txt")),
+        // after the story: old Abraham's tale by the fire (an easter egg)
+        ("story/scenes/tent-tale.txt", include_str!("../../../story/scenes/tent-tale.txt")),
         // the lads on the recs (scramblers.rs): lines said in passing, never played as a scene
         ("story/scenes/scramblers.txt", include_str!("../../../story/scenes/scramblers.txt")),
         // riding along beside somebody else's driver (ride.rs): their greetings, never played as a scene
