@@ -126,7 +126,7 @@ One play is a script on a fresh game; the checks are stretches of it between mar
 - `gun.*`: draw, aim and fire, holster, strafe.
 - `police.truncheon.*`: an officer put down in front of him at three stars, his truncheon drawn (`drawn`), squared up and swinging it (`squared`); one who runs after him (`chase`) and comes up to him (`arrive`).
 - `car.<kind>.get_in`, `.sat`, `.get_out`, for the hatch, sedan, van, sports, mini, jeep, pickup, police car, horsebox and bus:
-  - each from `goto round 0`, measured against the car (its seat, its doors, its wheels);
+  - each put down in front of him on open ground (`goto open 16`) and got into from `goto round 0`, measured against the car (its seat, its doors, its wheels); the bus is parked there by the check (`spawn bus` sends one along its route) and got into from `goto round 6`, beside its one door (its front is out of reach);
   - `car.carjack.get_in`, a driver at the wheel;
   - `car.drive.*` at the wheel (pull away, steer, brake).
 - `moto.*`:
