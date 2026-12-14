@@ -234,6 +234,9 @@ pub struct Aim {
     /// where it met him), in the same space: his trunk as a rod from the hips to the neck, the
     /// middle of his head, and his size against the thrower's (the rule `apart`: `Body`).
     pub(crate) body: Body,
+    /// His body as it was where the punch met him (or will): what a punch's end and a shove's
+    /// hands are kept out of, so that they do not chase a man it has knocked back.
+    pub(crate) met: Body,
 }
 
 /// The other man's body in the thrower's own space, for keeping out of it (the rule `apart`).
@@ -306,7 +309,7 @@ impl Aim {
         let mid = mine(him.ribs_mid());
         let flat = v3(-mid.x, 0.0, -mid.z);
         let ribs = mid + flat / flat.norm().max(1e-3) * (TRUNK_R * k);
-        Aim { head, ribs, w: w.clamp(0.0, 1.0), hunch: me.trunk.hunch, body: Body::of(me, him) }
+        Aim { head, ribs, w: w.clamp(0.0, 1.0), hunch: me.trunk.hunch, body: Body::of(me, him), met: Body::of(me, him) }
     }
 
     /// The same, with his body as he stands `now` (the punch's points as they were).

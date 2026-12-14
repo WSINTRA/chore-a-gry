@@ -46,9 +46,6 @@ pub const RING: f32 = 4.4;
 
 /// How far from the man who put him down a man's hips end up at the least, metres.
 const FALL_CLEAR: f32 = 1.45;
-/// How long he stays down put down in the street (the rule `stagger`), seconds: the fall, a
-/// moment on the floor, and getting to a knee (`ragdoll::fall::FALL`, `GET_UP`).
-const STREET_DOWN: f32 = 2.6;
 
 /// One frame of the hit-pause (at 60 a second, the fixed step's).
 pub(crate) const HITSTOP_FRAME: f32 = 1.0 / 60.0;
@@ -1039,9 +1036,7 @@ impl Boxing {
         let fell = fall_kind(&b.me);
         b.me.fell = Some(fell);
         let downs = b.me.downs;
-        // (the rule `stagger`: put down in the street he is up again soon, not kneeling on
-        // the ground for a long while; a bout's count is its own)
-        let mut secs = if compare::on(Rule::Stagger) { STREET_DOWN } else { 3.8 };
+        let mut secs = 3.8;
         let mut robbed = false;
         let mut nicked = false;
         match b.bout.as_mut().filter(|q| q.stage == BoutStage::Round) {

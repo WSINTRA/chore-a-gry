@@ -208,8 +208,7 @@ pub(crate) enum Rule {
     /// A blow taken is a short stagger back to the guard (`boxing.rs` `blow`, `pose`): a body
     /// shot folds him a little round it, the hand on that side to his ribs and the other kept
     /// up, not bowed over with both hands together at his belly; rocked, his hands stay half
-    /// up; put down in the street (not in a bout) he is up off the floor in 2.6 s, not 3.8
-    /// (`fight.rs` `player_down`); off, as before.
+    /// up; off, as before.
     Stagger,
     /// Two men fighting keep out of each other (`boxing.rs` `apart`): the hands and the head of
     /// a man punching or shoving go no further than the other man's body as he is drawn (his

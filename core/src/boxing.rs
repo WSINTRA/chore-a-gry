@@ -882,6 +882,18 @@ fn swing(f: &Fighter, mv: Move, a: &mut Lay, aim: Option<&aim::Aim>) {
     // where its hand ends, how much further he leans in to get it there, and how far that
     // carries his head (the hand of his guard goes with it, and stays off his chin)
     let (to, more, carry) = thrown_at(f, mv, a, aim);
+    // (with the rule `apart`, where it ends is out of him as he was where it met him, so the
+    // fist slows onto him on its way and is not stopped short at the last by `apart`)
+    let to = match aim.filter(|_| crate::compare::on(crate::compare::Rule::Apart)) {
+        Some(aim) if mv != Move::Shove => {
+            // (his figure let down by the knees, as the punch has him all the way out: the
+            // body shot dips him)
+            let dip = if mv == Move::Body { 0.17 } else { 0.0 };
+            let lift = v3(0.0, aim::drop(a.crouch + dip, f.stance), 0.0);
+            aim.met.out_of(to - lift, aim::FIST_R) + lift
+        }
+        _ => to,
+    };
     let u = f.mv_t / sp.hit;
     // a heavy punch: the wind-up first (`WIND_UP` of the way, the shoulder back, the weight
     // shifted, so that it can be read), then the hand goes out fast; the jab and the shove
@@ -995,14 +1007,10 @@ fn swing(f: &Fighter, mv: Move, a: &mut Lay, aim: Option<&aim::Aim>) {
     }
 }
 
-/// How far clear of the other man a man's own head is kept, metres; and how much more room
-/// the other man is given than the body worked out for him (`aim::Stood`) once the punch has
-/// met him (eased in over `ROOM_IN` s): he is drawn up to a few centimetres from it as the
-/// blow moves him (eased into a step, his head turned within what a neck does). At the
-/// punch's moment the fist is on him as worked out.
+/// How far clear of the other man a man's own head is kept, metres; and how much of the arm's
+/// reach a shove's hands go out to at most.
 const HEAD_CLEAR: f32 = 0.03;
-const ROOM: f32 = 0.03;
-const ROOM_IN: f32 = 0.05;
+const SHOVE_REACH: f32 = 0.86;
 
 /// A man punching or shoving kept out of the other man (`aim`'s `Body`, as he stands now; the
 /// rule `apart`): the lean in behind it cut back until his own head is clear of the other's
@@ -1013,16 +1021,15 @@ fn apart(f: &Fighter, a: &mut Lay, aim: &aim::Aim) {
     let lift = v3(0.0, aim::drop(a.crouch, f.stance), 0.0);
     let body = aim::Body { rod: (aim.body.rod.0 + lift, aim.body.rod.1 + lift), mid: aim.body.mid + lift, ..aim.body };
     let trunk = |lean: f32| aim::Trunk { lean, twist: a.twist, side: a.side, hunch: aim.hunch };
-    let room = f.mv.map_or(0.0, |mv| ROOM * smooth01((f.mv_t - mv.spec().hit) / ROOM_IN));
-    let r = aim::HEAD_R + HEAD_CLEAR + room;
+    let r = aim::HEAD_R + HEAD_CLEAR;
     for _ in 0..16 {
         if body.inside(aim::own_head(trunk(a.lean)), r).0 <= 0.0 || a.lean <= -0.1 {
             break;
         }
         a.lean -= 0.04;
     }
-    a.l = body.out_of(a.l, aim::FIST_R + room);
-    a.r = body.out_of(a.r, aim::FIST_R + room);
+    a.l = body.out_of(a.l, aim::FIST_R);
+    a.r = body.out_of(a.r, aim::FIST_R);
 }
 
 /// Where a shove's hands go (left, right, the figure's own space): with the rule `apart` and a
@@ -1033,11 +1040,12 @@ fn shove_to(f: &Fighter, a: &Lay, aim: Option<&aim::Aim>) -> (V3, V3) {
     let book = (v3(0.15, 1.30, 0.84), v3(-0.15, 1.30, 0.84));
     let Some(aim) = aim.filter(|a| a.w > 0.0 && crate::compare::on(crate::compare::Rule::Apart)) else { return book };
     let lift = v3(0.0, aim::drop(a.crouch, f.stance), 0.0);
-    let chest = aim.body.chest() + lift;
+    let chest = aim.met.chest() + lift;
     let side = v3(chest.z, 0.0, -chest.x).try_normalize(1e-4).unwrap_or(v3(1.0, 0.0, 0.0)) * 0.13;
     let trunk = aim::Trunk { lean: a.lean + 0.2, twist: a.twist + 0.26, side: a.side, hunch: aim.hunch };
-    // (each fist a fist short of his chest: on it)
-    let to = |k: usize, book: V3, at: V3| mix(book, aim::reach(book, Some(at), trunk.shoulder(k), aim::ARM), aim.w);
+    // (each fist a fist short of his chest: on it; a man out of reach is reached for with the
+    // elbows a touch bent, as a shove pushes, not snapped dead straight)
+    let to = |k: usize, book: V3, at: V3| mix(book, aim::reach(book, Some(at), trunk.shoulder(k), aim::ARM * SHOVE_REACH), aim.w);
     (to(0, book.0, chest + side), to(1, book.1, chest - side))
 }
 
