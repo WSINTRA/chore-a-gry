@@ -210,6 +210,17 @@ pub(super) fn leg_ik(d: V3) -> (f32, f32, f32) {
     (d.z.atan2(down) + at_hip, PI - at_knee, splay)
 }
 
+/// As `leg_ik`, for the left leg as a sat figure draws it: turned out at the hip by `TOE_OUT`
+/// before the knees go out, which carries a foot that is ahead of the hip out to the side.
+fn leg_to_peg(d: V3) -> (f32, f32, f32) {
+    let (sa, ca) = TOE_OUT.sin_cos();
+    let ahead = d.z / ca;
+    let (out, across) = (ahead * sa, d.x.hypot(d.y));
+    let down = -(across * across - out * out).max(0.0).sqrt();
+    let (th, kn, _) = leg_ik(v3(0.0, down, ahead));
+    (th, kn, d.x.atan2(-d.y) - out.atan2(-down))
+}
+
 fn mix3(a: (f32, f32, f32), b: (f32, f32, f32), w: f32) -> (f32, f32, f32) {
     (a.0 + (b.0 - a.0) * w, a.1 + (b.1 - a.1) * w, a.2 + (b.2 - a.2) * w)
 }
@@ -226,15 +237,11 @@ pub(super) fn rider_gait(s: &Astride, frame: Frame, lock: f32, pitch: f32, t: f3
     g.t = t;
     g.sit = [1.0, 1.0];
     g.seat = seat.y + off.y;
-    // the legs folded to the pegs: the thigh and knee that put the sole there from the hip
-    let peg = s.pegs[0];
-    let (ahead, down) = (peg.z - seat.z, seat.y - peg.y);
-    let d = ahead.hypot(down).clamp(0.2, KNEE + FOOT - 0.01);
-    let at_hip = ((KNEE * KNEE + d * d - FOOT * FOOT) / (2.0 * KNEE * d)).clamp(-1.0, 1.0).acos();
-    let at_knee = ((KNEE * KNEE + FOOT * FOOT - d * d) / (2.0 * KNEE * FOOT)).clamp(-1.0, 1.0).acos();
-    g.sit_legs = (ahead.atan2(down) + at_hip, PI - at_knee);
-    // knees out round the tank
-    g.splay = 0.17;
+    // the legs folded to the pegs: the thigh and knee that put the sole there from the hip, and
+    // the knees out round the tank as far as the pegs are out
+    let (th, kn, splay) = leg_to_peg(s.pegs[0] - v3(seat.x + HIP_X, seat.y, seat.z));
+    g.sit_legs = (th, kn);
+    g.splay = splay;
     g.duck = 0.40 - pitch * 0.8;
     // a foot down: reaching for the ground beside the bike, a little ahead of the hip
     if dab[0] + dab[1] > 0.01 {
@@ -242,9 +249,13 @@ pub(super) fn rider_gait(s: &Astride, frame: Frame, lock: f32, pitch: f32, t: f3
         let leg = |kx: usize| {
             let sx = if kx == 0 { 1.0 } else { -1.0 };
             let foot = v3(sx * 0.42, 0.02, seat.z + 0.16);
-            leg_ik(foot - hip - v3(sx * HIP_X, 0.0, 0.0))
+            let down = leg_ik(foot - hip - v3(sx * HIP_X, 0.0, 0.0));
+            // (as far as it is not put down, kept on its peg as his hips slide over)
+            let d = s.pegs[kx] - hip - v3(sx * HIP_X, 0.0, 0.0);
+            let (th, kn, sp) = leg_to_peg(v3(sx * d.x, d.y, d.z));
+            mix3((th, kn, sx * sp), down, smooth(dab[kx], 0.0, 1.0))
         };
-        g.legs = Some(([leg(0), leg(1)], [smooth(dab[0], 0.0, 1.0), smooth(dab[1], 0.0, 1.0)]));
+        g.legs = Some(([leg(0), leg(1)], [1.0, 1.0]));
     }
     // the grips, turned with the bars about the steering axis (in the vehicle's frame)
     let base = v3(g.x, g.seat - HIP_Y, g.z);
@@ -579,6 +590,24 @@ mod tests {
             let knee = rot_z(sp) * rot_x(-th) * v3(0.0, -KNEE, 0.0);
             let foot = knee + rot_z(sp) * rot_x(-th) * rot_x(kn) * v3(0.0, -FOOT, 0.0);
             assert!((foot - d).norm() < 0.01, "{d:?}: reached {foot:?}");
+        }
+    }
+
+    /// Sat astride a bike or a scooter, each sole is on its peg or the deck: the leg drawn as a
+    /// sat figure draws it (turned out at the hip, then the knee out) from the hip to the peg.
+    #[test]
+    fn the_soles_are_on_the_pegs() {
+        let mut rides = vec![("bike", moto_surf().astride())];
+        rides.extend(super::super::farmgfx::astride(CarKind::Scooter).map(|a| ("scooter", a)));
+        for (name, a) in rides {
+            let g = rider_gait(&a, (V3::zeros(), UnitQuaternion::identity()), 0.0, 0.0, 0.0, [0.0; 2], 0.0);
+            let (th, kn) = g.sit_legs;
+            for (kx, sx) in [(0, 1.0f32), (1, -1.0)] {
+                let q = rot_z(sx * g.splay) * rot_y(sx * TOE_OUT) * rot_x(-th);
+                let sole = v3(g.x + sx * HIP_X, g.seat, g.z) + q * (v3(0.0, -KNEE, 0.0) + rot_x(kn) * v3(0.0, -FOOT, 0.0));
+                let off = (sole - a.pegs[kx]).norm();
+                assert!(off < 0.002, "{name}, foot {kx}: {:.1} cm off its peg", off * 100.0);
+            }
         }
     }
 

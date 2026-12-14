@@ -284,6 +284,9 @@ pub(super) const BACK_TIP: [f32; 4] = [0.25, 0.25, 0.25, 0.25];
 
 pub(super) const PELVIS_LEAN: f32 = 0.4;
 
+/// (skeleton v2) How far each leg is turned out at the hip, toes out (radians).
+pub(super) const TOE_OUT: f32 = 0.06;
+
 /// The forward hunch the player carries: how far each piece of the back curls forward at rest
 /// (radians, most of it high in the back), and how far the shoulders come round with it. Each
 /// figure carries its own share of it (`HumanGfx::hunch`).
@@ -1374,7 +1377,7 @@ fn pose_limbs(scene: &mut Scene, g: &HumanGfx, p: &Gait, m: &Motion, torso: &Tor
                 // the leg hangs from the pelvis; turned in at the hip so the foot stays under the
                 // body as it sways, the toes a little out
                 let at = body_f.0 + body_f.1 * v3(sx * HIP_X, HIP_Y, 0.0);
-                let q = rot_z(splay[kx] - (at.x - sx * HIP_X) / (KNEE + FOOT)) * rot_y(sx * 0.06) * rot_x(-th);
+                let q = rot_z(splay[kx] - (at.x - sx * HIP_X) / (KNEE + FOOT)) * rot_y(sx * TOE_OUT) * rot_x(-th);
                 scene.node(g.leg[kx]).set_position(at).set_rotation(q);
                 scene.node(t.foot[kx]).set_rotation(rot_x(feet[kx].0));
                 scene.node(t.toe[kx]).set_rotation(rot_x(feet[kx].1));

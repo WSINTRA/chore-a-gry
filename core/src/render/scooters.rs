@@ -136,7 +136,6 @@ pub(super) fn scooter_gait(a: &Astride, frame: (V3, UnitQuaternion<f32>), steer:
     let lock = if crate::compare::on(crate::compare::Rule::Scootlife) { steer * TILLER } else { steer };
     let mut g = rider_gait(a, frame, lock, 0.0, t, [0.0; 2], 0.0);
     g.duck = 0.06;
-    g.splay = 0.08;
     g
 }
 
