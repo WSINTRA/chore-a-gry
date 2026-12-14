@@ -73,8 +73,8 @@ until job_stages >= 1 4
 expect at_board == false
 shot job-taken
 # the pause menu: Menu brings it up; down to the look speed, right raises it; on down past invert,
-# rumble and Set up controller to More controls, A opens them, B shuts them; down to Graphics; down
-# to the beta's row (Copy debug info, Credits: A opens the credits, B shuts them and the menu stays),
+# rumble and Set up controller to More controls, A opens them, B shuts them; down to Graphics, past
+# Hints, down to the beta's row (Copy debug info, Credits: A opens the credits, B shuts them and the menu stays),
 # down round to RESUME, A
 pad tap start
 expect menu_open == true
@@ -111,6 +111,9 @@ pad tap right
 expect quality == high
 pad tap right
 expect quality == high
+# the hints toggle sits after the graphics preset (2d753217)
+pad tap down
+expect pad_focus == hints
 pad tap down
 expect pad_focus == bcopy
 pad tap down

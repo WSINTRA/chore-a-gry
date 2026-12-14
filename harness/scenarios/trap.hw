@@ -43,8 +43,8 @@ burst trot-side 8 0.3
 orbit 60 6 1.6 1.1
 burst trot-front3q 3 0.35
 speed 1
-# canter while its wind lasts
-cartp -150 4 -1.571
+# canter while its wind lasts: on The Green, from its north-west corner across to the south-east, clear of the wagon
+cartp -66 -82 0.785
 key shift down
 wait 3.2
 expect gait == 3
