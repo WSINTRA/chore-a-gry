@@ -57,6 +57,8 @@ pub(crate) use cue::{CarCue, CarRole, CastCue, Cue, DriverCue, FightCue, GangCue
 mod way;
 mod rescue;
 pub use rescue::Rescues;
+mod response;
+pub(crate) use response::AT_HIM;
 mod trap_feel;
 pub(crate) use trap_feel::{BoxAct, BoxActs, Held, TrapFeel, TrapHeld};
 /// The dice, a stream for each subsystem.
@@ -755,6 +757,8 @@ impl Sim {
             } else if self.player.board.is_none() {
                 let (px, pz) = (self.player.x, self.player.z);
                 let near = self.cars.iter().enumerate().filter(|(_, c)| !c.wreck && c.burn < 0.0 && !c.unhitched).map(|(i, c)| ((c.x - px).hypot(c.z - pz), c.kind, i)).filter(|c| c.0 < 4.4).min_by(|a, b| a.0.total_cmp(&b.0));
+                // (the rule `cordon`: only for one he faces and is close to, not in a fight)
+                let near = near.filter(|c| !response::on() || self.prompt_for(c.2));
                 if let Some((_, kind, i)) = near {
                     self.prompt = match kind {
                         // somebody else's trap, with them on it: a ride, not a theft
@@ -882,6 +886,9 @@ pub(crate) const STEPS: &[(Phase, Step)] = &[
     (Phase::Contact, |s, _, _| s.humans_vs_cars()),
     // (`sim/carry.rs`: everybody set apart, before the props; the gear after them, `carry::STEPS`)
     (Phase::Settle, |s, _, dt| s.separate_humans(dt)),
+    // (`sim/response.rs`: police cars stood apart, and nobody of the police inside a vehicle)
+    (Phase::Settle, |s, _, _| s.police_cars_stand_clear()),
+    (Phase::Settle, |s, _, _| s.officers_clear_of_cars()),
     (Phase::Settle, |s, _, dt| s.update_props(dt)),
     (Phase::Hazards, |s, _, dt| s.update_heli(dt)),
     (Phase::Hazards, |s, _, dt| s.update_rockets(dt)),

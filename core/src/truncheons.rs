@@ -52,6 +52,14 @@ fn up_to_him(s: &mut Sim) {
             }
         }
     }
+    // (the rule `cordon`: no more than `sim::AT_HIM` square up to him, the nearest first; the
+    // rest keep the ring, `sim/response.rs`)
+    if compare::on(Rule::Cordon) {
+        let fighting = s.people().iter().filter(|h| !free_of.contains(&h.id) && crate::fight::of(s).fighter(h.id).is_some_and(|f| f.law && !f.out && !f.leave)).count();
+        let d = |id: u32| s.person(id).map_or(f32::MAX, |h| (h.x - him.x).hypot(h.z - him.z));
+        take.sort_by(|a, b| d(*a).total_cmp(&d(*b)));
+        take.truncate(crate::sim::AT_HIM.saturating_sub(fighting));
+    }
     if take.is_empty() && free_of.is_empty() {
         return;
     }
@@ -85,6 +93,90 @@ pub(crate) fn in_hand(kind: HKind, id: u32) -> usize {
     }
 }
 
+/// How the police about him stand, for the harness (`harness/docs/police.md`, scenario
+/// `cop-swarm`) and the tests: police vehicles near him, vehicles near him whose bodies are in each
+/// other, officers on foot near him, officers whose bodies are inside a vehicle, and of those near
+/// him the ones stood still doing nothing (not their turn at him, not aiming) and the ones at him.
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+pub(crate) struct Swarm {
+    /// Police vehicles (not wrecks) within `NEAR_CARS` of him.
+    pub(crate) cars: usize,
+    /// Pairs of vehicles within `NEAR_CARS` of him, one of them the police's, whose footprints
+    /// overlap.
+    pub(crate) overlap: usize,
+    /// Officers on foot (alive) within `NEAR_COPS` of him.
+    pub(crate) near: usize,
+    /// Officers on foot (alive, on their feet) whose body is inside the footprint of a vehicle
+    /// standing still (one on the move knocks them aside, or down).
+    pub(crate) in_cars: usize,
+    /// Of those within `NEAR_IDLE` of him, on their feet: stood still (under 0.25 m/s), not
+    /// having their turn at him and not aiming.
+    pub(crate) idle: usize,
+    /// Officers having their turn at him (fighters of the fight's, `law`, with the turn).
+    pub(crate) striking: usize,
+}
+
+/// What `Swarm` counts as near him, metres: vehicles, officers, the idle.
+pub(crate) const NEAR_CARS: f32 = 40.0;
+pub(crate) const NEAR_COPS: f32 = 30.0;
+pub(crate) const NEAR_IDLE: f32 = 20.0;
+
+/// Whether two vehicles' footprints (`sim::doors::footprint`, turned by their headings) overlap,
+/// by more than `slack` metres along every axis that could part them.
+pub(crate) fn bodies_meet(a: &crate::sim::Car, b: &crate::sim::Car, slack: f32) -> bool {
+    // (the corners of one in the other's frame, each way: separating axes)
+    let parts = |p: &crate::sim::Car, q: &crate::sim::Car| {
+        let fp = crate::sim::doors::footprint(p);
+        let fq = crate::sim::doors::footprint(q);
+        let (s, c) = q.h.sin_cos();
+        let corners = [(fq[0], fq[2]), (fq[1], fq[2]), (fq[0], fq[3]), (fq[1], fq[3])].map(|(r, f)| {
+            // (q's frame to the world, `Car::to_local` undone: right is (-cos, sin), ahead (sin, cos))
+            let (x, z) = (q.x - r * c + f * s, q.z + r * s + f * c);
+            p.to_local(x, z)
+        });
+        let (r0, r1) = corners.iter().fold((f32::MAX, f32::MIN), |m, k| (m.0.min(k.0), m.1.max(k.0)));
+        let (f0, f1) = corners.iter().fold((f32::MAX, f32::MIN), |m, k| (m.0.min(k.1), m.1.max(k.1)));
+        r1 < fp[0] + slack || r0 > fp[1] - slack || f1 < fp[2] + slack || f0 > fp[3] - slack
+    };
+    !parts(a, b) && !parts(b, a)
+}
+
+/// The police about him now (`Swarm`).
+pub(crate) fn swarm(s: &dyn Known) -> Swarm {
+    let him = s.him();
+    let near = |x: f32, z: f32, r: f32| (x - him.x).hypot(z - him.z) < r;
+    let cars: Vec<&crate::sim::Car> = s.cars().iter().filter(|c| !c.dead && near(c.x, c.z, NEAR_CARS) && !c.is_moto()).collect();
+    let mut w = Swarm { cars: cars.iter().filter(|c| c.kind.is_cop() && !c.wreck).count(), ..Default::default() };
+    for (k, a) in cars.iter().enumerate() {
+        for b in &cars[k + 1..] {
+            if (a.kind.is_cop() || b.kind.is_cop()) && a.upper == b.upper && bodies_meet(a, b, 0.05) {
+                w.overlap += 1;
+            }
+        }
+    }
+    let fight = crate::fight::of(s);
+    for h in s.people().iter().filter(|h| !h.dead && matches!(h.kind, HKind::Cop | HKind::Swat)) {
+        let d = (h.x - him.x).hypot(h.z - him.z);
+        if d < NEAR_COPS {
+            w.near += 1;
+        }
+        if h.rag.is_some() {
+            continue;
+        }
+        if s.cars().iter().any(|c| !c.dead && !c.is_moto() && c.speed() < 0.5 && (c.x - h.x).abs() < 4.0 && (c.z - h.z).abs() < 4.0 && crate::sim::doors::depth(c, h.x, h.z) > 0.05) {
+            w.in_cars += 1;
+        }
+        let turn = fight.fighter(h.id).is_some_and(|f| f.law && f.token);
+        if turn {
+            w.striking += 1;
+        }
+        if d < NEAR_IDLE && h.speed < 0.25 && !turn && !h.aiming {
+            w.idle += 1;
+        }
+    }
+    w
+}
+
 /// The shell's handle on it: its snapshot fields (no commands: the heat is the harness's
 /// `heat`, the officers its `ped cop`, `ped swat`, the rule `rule arms 0|1`).
 pub(crate) struct Arms;
@@ -95,12 +187,14 @@ impl crate::feature::Feature for Arms {
     }
 
     fn snapshot_keys(&self) -> &'static [&'static str] {
-        &["cops_truncheon", "cops_squared", "cops_aiming", "armed_officers"]
+        &["cops_truncheon", "cops_squared", "cops_aiming", "armed_officers", "cop_cars_near", "cop_cars_overlap", "cops_near", "cops_in_cars", "cops_idle", "cops_striking"]
     }
 
     /// `cops_truncheon`: officers on foot with a truncheon out (the rule `arms`); `cops_squared`:
     /// of those, squared up to him (fighters of the fight's, `law`); `cops_aiming`: officers on
-    /// foot aiming a gun at him; `armed_officers`: armed response on foot.
+    /// foot aiming a gun at him; `armed_officers`: armed response on foot. The rest are `Swarm`'s:
+    /// `cop_cars_near`, `cop_cars_overlap`, `cops_near`, `cops_in_cars`, `cops_idle`,
+    /// `cops_striking`.
     fn snapshot(&self, sim: &Sim, _story: &dyn crate::feature::StoryView) -> String {
         let live = || sim.people().iter().filter(|h| !h.dead && h.kind != HKind::Ped);
         let on = compare::on(Rule::Arms);
@@ -108,7 +202,11 @@ impl crate::feature::Feature for Arms {
         let squared = live().filter(|h| crate::fight::of(sim).fighter(h.id).is_some_and(|f| f.law)).count();
         let aiming = live().filter(|h| h.aiming).count();
         let armed = live().filter(|h| h.kind == HKind::Swat).count();
-        format!(",\"cops_truncheon\":{truncheon},\"cops_squared\":{squared},\"cops_aiming\":{aiming},\"armed_officers\":{armed}")
+        let w = swarm(sim);
+        format!(
+            ",\"cops_truncheon\":{truncheon},\"cops_squared\":{squared},\"cops_aiming\":{aiming},\"armed_officers\":{armed},\"cop_cars_near\":{},\"cop_cars_overlap\":{},\"cops_near\":{},\"cops_in_cars\":{},\"cops_idle\":{},\"cops_striking\":{}",
+            w.cars, w.overlap, w.near, w.in_cars, w.idle, w.striking
+        )
     }
 }
 
@@ -244,6 +342,89 @@ mod tests {
         // (he stands and takes it: a blow puts him down in the end, and the officer is by him)
         assert!(floored, "the blows put him on the floor");
         assert!(nicked, "put down with an officer over him, he is nicked");
+    }
+
+    /// Him stood still on The Green at `level` stars throwing a punch every 0.6 s for `secs`,
+    /// nothing hurting him and never nicked (the run would end: it is the police about him that
+    /// is looked at), the town as it is; the police about him once a second (`Swarm`), and the
+    /// prompt the use key shows each second.
+    pub(super) fn stand_and_fight(seed: u32, level: u8, secs: f32) -> Vec<(Swarm, &'static str)> {
+        let mut s = Sim::new(seed);
+        s.rig().him.x = -30.0;
+        s.rig().him.z = -45.0;
+        s.rig().him.y = ground_y(-30.0, -45.0);
+        s.step(&Input::default(), 1.0 / 60.0);
+        s.rig().vehicles.retain(|c| !c.kind.is_cop());
+        s.rig().people.retain(|h| h.kind == HKind::Ped);
+        s.asked.unhurt = true;
+        s.crime(0.0, level);
+        s.reported(600.0);
+        let mut out = vec![];
+        for f in 0..(secs * 60.0) as u32 {
+            let inp = Input { fire: f % 36 < 6, ..Default::default() };
+            s.step(&inp, 1.0 / 60.0);
+            s.heat.busting = false;
+            s.heat.bust_t = 0.0;
+            s.heat.told = s.heat.told.max(30.0);
+            if f % 60 == 59 {
+                out.push((swarm(&s), s.prompt));
+            }
+        }
+        out
+    }
+
+    /// Stood fighting the police on foot at four and five stars for a minute (two towns' dice),
+    /// the rule `cordon` on: no more police cars near him than the heat sends, none in another
+    /// vehicle's body, the officers near him kept to the heat's number, none inside a vehicle,
+    /// most of those near him moving or at him, and the use key's prompt never up.
+    #[test]
+    fn the_police_about_him_stay_few_apart_and_moving() {
+        for level in [4u8, 5] {
+            for seed in [7u32, 11] {
+                let r = stand_and_fight(seed, level, 60.0);
+                let at = |t: usize| format!("{level} stars, town {seed}, {}s: {:?}", t + 1, r[t]);
+                for (t, (w, p)) in r.iter().enumerate() {
+                    assert!(w.cars <= 7, "no more cars than the heat sends: {}", at(t));
+                    assert_eq!(w.overlap, 0, "no car in another's body: {}", at(t));
+                    assert!(w.near <= 10, "the officers kept to the heat's number: {}", at(t));
+                    assert_eq!(w.in_cars, 0, "nobody inside a car: {}", at(t));
+                    assert!(p.is_empty(), "no prompt to get in through the fight: {}", at(t));
+                }
+                let idle: usize = r.iter().map(|(w, _)| w.idle).sum();
+                let near: usize = r.iter().map(|(w, _)| w.near).sum();
+                assert!(near > 0 && (idle as f32) < 0.3 * near as f32, "most of them moving or at him ({level} stars, town {seed}): {idle} of {near}");
+                assert!(r.iter().any(|(w, _)| w.striking > 0), "somebody at him ({level} stars, town {seed})");
+            }
+        }
+    }
+
+    /// (a report, not a check: `cargo test -p chore_core --release swarm_report -- --ignored
+    /// --nocapture`) the police about him a second at a time, the rule `arms` on, at four and
+    /// five stars.
+    #[test]
+    #[ignore]
+    fn swarm_report() {
+        for cordon in [false, true] {
+        compare::set(Rule::Cordon, cordon);
+        for level in [4u8, 5] {
+            for seed in [7u32, 11] {
+                let r = stand_and_fight(seed, level, 90.0);
+                println!("cordon {cordon} level {level} seed {seed}");
+                for (t, (w, p)) in r.iter().enumerate() {
+                    println!("  {:>2}s cars {:>2} overlap {:>2} near {:>2} in_cars {:>2} idle {:>2} striking {} prompt {:?}", t + 1, w.cars, w.overlap, w.near, w.in_cars, w.idle, w.striking, p);
+                }
+                let n = r.len() as f32;
+                let sum = |f: fn(&Swarm) -> usize| r.iter().map(|(w, _)| f(w)).sum::<usize>() as f32 / n;
+                let max = |f: fn(&Swarm) -> usize| r.iter().map(|(w, _)| f(w)).max().unwrap_or(0);
+                println!(
+                    "  SUMMARY cordon {cordon} level {level} seed {seed}: cars mean {:.1} max {} | overlap mean {:.1} max {} | officers near mean {:.1} max {} | in cars mean {:.2} max {} | idle mean {:.1} ({:.0}% of near) | striking mean {:.1} | prompt up {}/{} s",
+                    sum(|w| w.cars), max(|w| w.cars), sum(|w| w.overlap), max(|w| w.overlap), sum(|w| w.near), max(|w| w.near), sum(|w| w.in_cars), max(|w| w.in_cars),
+                    sum(|w| w.idle), 100.0 * sum(|w| w.idle) / sum(|w| w.near).max(0.01), sum(|w| w.striking), r.iter().filter(|(_, p)| !p.is_empty()).count(), r.len()
+                );
+            }
+        }
+        }
+        compare::set(Rule::Cordon, true);
     }
 
     /// The rule off, the officers are as they were: a pistol out from two stars, and no
