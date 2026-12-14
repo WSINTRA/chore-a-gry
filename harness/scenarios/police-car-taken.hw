@@ -1,0 +1,24 @@
+# Taking a police car with nobody in it (its officers out on foot, or parked up), and the chase it brings (core/src/sim/people.rs `try_enter`, core/src/sim/police.rs `crime`, `dispatch`; harness/docs/police.md). On Coast Road's long open straight by day, no heat, an empty panda is put in front of him: he walks up and gets in with F, and that is two stars as taking it from its officers is (`heat`), called in. He sits in it: the cars the heat sends come out of the camera's view and are by him within the minute (`cop_cars_near`, his own counted: 2 or more), on the open road where no junction is behind anything from him as well as in the town.
+hud off
+time 11
+dev god 1
+tp 140 -2770 0
+wait 1
+expect heat == 0
+spawn police
+wait 0.5
+# (put 5 m along his heading, behind him as the camera has it: he steps back to it)
+key s down
+wait 0.7
+key s up
+tap f
+until in_car == true 8
+state taken
+expect heat >= 2
+shot taken
+until cop_cars_near >= 2 60
+state chased
+expect heat >= 1
+orbit 120 18 8 0.5
+shot chased
+orbit off

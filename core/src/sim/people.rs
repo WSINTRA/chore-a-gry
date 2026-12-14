@@ -600,14 +600,19 @@ impl Sim {
         let Some(i) = best else { return };
         // a trap somebody is driving is not his to take: he asks to get up beside them
         let ride = self.cars[i].gives_rides();
+        let cop = self.cars[i].kind.is_cop();
         if self.cars[i].driver == Driver::Ai && !ride {
-            let cop = self.cars[i].kind.is_cop();
             self.bail_out(i, true);
-            if cop {
-                self.crime(25.0, 2);
-            } else {
+            if !cop {
                 self.crime(10.0, 1);
             }
+        }
+        // a police car is the police's with nobody in it too (its officers out on foot, parked
+        // on the verge): taking it is as taking it from them, and it is missed and called in at
+        // once, so the cars sent find him though nobody is by him to see him go
+        if cop && !ride {
+            self.crime(25.0, 2);
+            self.reported(REPORTED_CAR);
         }
         if !ride {
             let c = &mut self.cars[i];

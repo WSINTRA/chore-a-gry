@@ -35,6 +35,13 @@ A truncheon blow that puts him on the floor nicks him (`Sim::floored_by_the_poli
 fight's `player_down`): the end of the run. A fall of any other kind with the police about (a
 crash, off a bike, pulled from a car) is as it was.
 
+Taking a police car (or armed response's) is two stars, whether its officers are in it (they
+are pulled out) or not (out on foot, or parked up): it is called in, so the police know where he
+is for 30 s (`REPORTED_CAR`). The cars the heat sends come on at a junction 90 to 210 m off, out
+of the camera's view, and behind something from him if one such is found; on the open road or
+the moor, where none is, from out of the camera's view all the same. Scenario
+`police-car-taken`.
+
 ## The stinger
 
 Laid at three stars and up while he drives anything with tyres but a mobility scooter (a
