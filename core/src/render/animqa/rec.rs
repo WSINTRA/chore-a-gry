@@ -157,6 +157,10 @@ pub(crate) struct Frame {
     pub(crate) seated: bool,
     pub(crate) rag: bool,
     pub(crate) cam: Camera,
+    /// the man he is closest to in a fight, drawn (`other`): the player's nearest man on his
+    /// feet within 2.5 m, a man's the player; what the two-figure measures go by
+    /// (`measure::clip`)
+    pub(crate) other: Option<Fig>,
 }
 
 /// A script played: its frames, its marks (name, frame), the waits that never came.
@@ -210,12 +214,16 @@ fn asks(a: &App, p: Probe) -> bool {
     }
 }
 
-/// The game for a check: fresh, fixed step, the heat off, him unhurt, late morning.
+/// The game for a check: fresh, fixed step, the heat off, him unhurt, late morning; and the
+/// rules `ANIMQA_RULES_OFF` names (`stagger,apart`) off, to measure as before a change.
 pub(crate) fn fresh() -> App {
     let mut a = App::new();
     a.fixed_step = true;
     for c in ["dev noheat 1", "dev god 1", "time 11"] {
         a.command(c);
+    }
+    for r in std::env::var("ANIMQA_RULES_OFF").unwrap_or_default().split(',').map(str::trim).filter(|r| !r.is_empty()) {
+        a.command(&format!("rule {r} 0"));
     }
     a
 }
@@ -337,6 +345,22 @@ fn figure<'a>(a: &'a App, who: Who, id: Option<u32>) -> Option<&'a HumanGfx> {
     }
 }
 
+/// The other man of a fight, for the two-figure measures: for the player the nearest man on
+/// his feet within 2.5 m of him (in a crowd, whoever he is up against just then), for a man
+/// the player.
+fn other<'a>(a: &'a App, who: Who, id: Option<u32>) -> Option<&'a HumanGfx> {
+    let him = a.sim.posing().him;
+    match who {
+        Who::Player => {
+            let d = |h: &crate::sim::Human| (h.x - him.x).hypot(h.z - him.z);
+            let h = a.sim.people().iter().filter(|h| !h.dead && h.rag.is_none() && d(h) < 2.5).min_by(|x, y| d(x).total_cmp(&d(y)))?;
+            a.render.humans.get(&h.id)
+        }
+        Who::Foe | Who::LastPed if id.is_some() && him.rag.is_none() && him.car.is_none() => Some(&a.render.player),
+        _ => None,
+    }
+}
+
 /// A figure's points and joints in the world (as the probe reads them: `animq::figure`).
 pub(crate) fn read_fig(scene: &Scene, g: &HumanGfx) -> Option<Fig> {
     let root = scene.get(g.root)?;
@@ -402,5 +426,6 @@ fn capture(a: &App, k: usize, who: Who, id: Option<u32>, prop: Prop, lock: &mut 
         _ => (V3::zeros(), false, false),
     };
     let prop = super::props::read(a, prop, id, lock);
-    Frame { k, fig, prop, sim_at, seated, rag, cam: a.camera() }
+    let other = other(a, who, id).and_then(|g| read_fig(&a.scene, g));
+    Frame { k, fig, prop, sim_at, seated, rag, cam: a.camera(), other }
 }

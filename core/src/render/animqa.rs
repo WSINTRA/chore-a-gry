@@ -93,6 +93,14 @@ fn measure_view(p: &Played, v: &View, who: Who) -> Vec<M> {
             measure::prop_ground(f, &mut out, "feet");
         }
     }
+    // (a fight: the two men against each other, a man bowed over by a blow, one knocked along)
+    if v.name.starts_with("fight.") && matches!(v.kind, Kind::Foot) {
+        measure::clip(f, &mut out);
+        measure::bow(f, &mut out);
+    }
+    if v.name.starts_with("fight.") && matches!(v.kind, Kind::Foot | Kind::Rag) {
+        measure::carried(f, &mut out);
+    }
     for e in v.edges {
         measure::edge(p, e, &mut out);
     }

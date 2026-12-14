@@ -1,0 +1,45 @@
+# Ladjo fighting a crowd of police on foot (the rule `arms`: core/src/truncheons.rs; the fight's poses core/src/boxing.rs, core/src/ragdoll/fall.rs): on The Green by day at two stars four bobbies are put down round him, they square up with their truncheons and he fights them by himself (`box auto`). Seen from the side: how he takes a blow (a short stagger back to his guard, not a bow with his hands together at his belly), his hands and head against the officer's body when he closes in or shoves (on him, not into him), and an officer knocked back stepping with his knees giving, not stiff-legged like a plank. `police-brawl.*` shots; the numbers are the animation audit's `fight.police.*` (harness/docs/anim.md)
+hud off
+time 11
+dev god 1
+tp -30 -45 0
+heat 2 300
+ped cop
+ped cop
+ped cop
+ped cop
+wait 0.3
+until cops_squared >= 2 5
+box auto on
+orbit 100 3.6 1.5 1.1
+wait 1
+shot crowd
+# a stretch of the fight at a third of the pace, a picture every so often
+speed 0.33
+burst brawl 24 0.1
+speed 1
+state brawl
+# a blow taken, slowed right down
+until box_taken >= 3 30
+speed 0.1
+box foe throw body
+burst struck 12 0.02
+speed 1
+wait 1.5
+# a shove at close range: both hands on the officer's chest
+box auto off
+box foe near 3 0.75
+wait 0.4
+speed 0.1
+tap v
+burst shove 10 0.02
+speed 1
+state shove
+# an officer knocked back and put down (off a straight punch, the way a blow does): slowed
+box foe near 0
+box lock
+speed 0.25
+box ko back
+burst officer-down 12 0.05
+speed 1
+state officer-down

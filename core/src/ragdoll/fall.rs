@@ -41,6 +41,9 @@ fn slide_for(kind: FallKind) -> f32 {
 }
 /// How long the fall itself takes.
 pub const FALL: f32 = 0.85;
+/// When the blow begins to carry his hips off his feet as he goes down, and when it has
+/// carried them all the way (the rule `planted`), seconds.
+const CARRY: (f32, f32) = (0.1, 0.9);
 
 /// The whole figure. Angles in radians; hands are in the level frame of where he lies (x his
 /// left, y up from the ground, z ahead, from the ground under his hips); everything else as
@@ -364,8 +367,14 @@ impl Fall {
         sample(&keys, g)
     }
 
-    /// How far along the blow's way his hips have gone.
+    /// How far along the blow's way his hips have gone: with the rule `planted` he goes over
+    /// his planted feet first and is carried off them as they go (eased in from `CARRY.0`
+    /// seconds, all of it by `CARRY.1`); off, fastest at the blow's own frame, the whole of
+    /// him sliding off upright before his knees had gone.
     fn slide(&self) -> f32 {
+        if crate::compare::on(crate::compare::Rule::Planted) {
+            return self.slide * smooth01(((self.age - CARRY.0) / (CARRY.1 - CARRY.0)).clamp(0.0, 1.0));
+        }
         self.slide * (1.0 - (-(self.age / FALL) * 3.2).exp())
     }
 

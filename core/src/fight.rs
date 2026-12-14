@@ -46,6 +46,9 @@ pub const RING: f32 = 4.4;
 
 /// How far from the man who put him down a man's hips end up at the least, metres.
 const FALL_CLEAR: f32 = 1.45;
+/// How long he stays down put down in the street (the rule `stagger`), seconds: the fall, a
+/// moment on the floor, and getting to a knee (`ragdoll::fall::FALL`, `GET_UP`).
+const STREET_DOWN: f32 = 2.6;
 
 /// One frame of the hit-pause (at 60 a second, the fixed step's).
 pub(crate) const HITSTOP_FRAME: f32 = 1.0 / 60.0;
@@ -1036,7 +1039,9 @@ impl Boxing {
         let fell = fall_kind(&b.me);
         b.me.fell = Some(fell);
         let downs = b.me.downs;
-        let mut secs = 3.8;
+        // (the rule `stagger`: put down in the street he is up again soon, not kneeling on
+        // the ground for a long while; a bout's count is its own)
+        let mut secs = if compare::on(Rule::Stagger) { STREET_DOWN } else { 3.8 };
         let mut robbed = false;
         let mut nicked = false;
         match b.bout.as_mut().filter(|q| q.stage == BoutStage::Round) {
@@ -2718,7 +2723,11 @@ pub(crate) fn aim_of_him(s: &Sim, t: f32, kept: &mut Aimed) -> Option<Aim> {
         };
     }
     let (him, w, _) = (*kept)?;
-    Some(Aim::of(&stood_him(s, t), &him, w))
+    let me = stood_him(s, t);
+    let aim = Aim::of(&me, &him, w);
+    // (his body as he stands now, to keep out of: the rule `apart`)
+    let now = man_in_front(b, s, reach_of(mv) + AIM_FADE.0).map(|i| stood_man(s, &s.people()[i], t + s.people()[i].id as f32));
+    Some(now.map_or(aim, |n| aim.now(&me, &n)))
 }
 
 /// Where the punch of the man `h` is thrown: at the player, if he is on his feet in front of
@@ -2738,7 +2747,9 @@ pub(crate) fn aim_of_man(s: &Sim, h: &Human, t: f32, kept: &mut Aimed) -> Option
         *k = (stood_him(s, t).on_the_knees_of(&k.0), k.1, true);
     }
     let (him, w, _) = (*kept)?;
-    Some(Aim::of(&stood_man(s, h, t + h.id as f32), &him, w))
+    let me = stood_man(s, h, t + h.id as f32);
+    // (the player as he stands now, to keep out of: the rule `apart`)
+    Some(Aim::of(&me, &him, w).now(&me, &stood_him(s, t)))
 }
 
 pub fn v3z() -> V3 {

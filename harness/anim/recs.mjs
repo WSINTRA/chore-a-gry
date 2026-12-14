@@ -25,6 +25,7 @@ export const BAD = {
   wheel_sink_cm: 2, wheel_float_cm: 3, hoof_wheel_sink_cm: 3, feet_sink_cm: 3, feet_float_cm: 5,
   drawn_off_max_cm: 25, facing_lag_max_deg: 40, screen_off_pct: 5,
   fig_pop_ratio: 4, frame_pop_ratio: 4, timeouts: 0.5, frames_off_step: 0.5,
+  clip_max_cm: 4, clip_frames_pct: 5, bow_max_deg: 35, bow_held_s: 0.4, hip_drop_cm: 15, carried_glide_s: 0.05, carried_glide_peak_cm_s: 100,
 }
 export const badOf = (x) => BAD[x.name] ?? (/\.(pose|root)_pop_cm$/.test(x.name) ? 4 : /\.rot_pop_deg$/.test(x.name) ? 12 : null)
 
