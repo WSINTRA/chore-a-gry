@@ -248,7 +248,7 @@ pub(crate) enum Rule {
     /// three steps however far, and the knockdown's carry fastest at its first frame.
     Planted,
     /// The use key's generic "Enter vehicle" prompt is learnt: once he has got into a vehicle
-    /// with F `firsts::LEARNT` times it is no longer shown (F works as ever; every other prompt
+    /// with F `firsts::LEARNT` times, or with the Hints switch off, it is no longer shown (F works as ever; every other prompt
     /// is shown as before: `firsts.rs`, `shown`). Off, always shown, as before.
     Learnt,
 }

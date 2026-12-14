@@ -182,6 +182,11 @@ fn the_enter_vehicle_prompt_goes_once_learnt() {
     // a new game: shown; that save taken in: not
     let mut b = by_a_car();
     assert_eq!(field(&b.hud_json(), "prompt"), crate::sim::ENTER_VEHICLE, "a new game");
+    // a new game with the Hints switch off: not shown from the start, and F still gets him in
+    b.command("firsts hints off");
+    assert_eq!(field(&b.hud_json(), "prompt"), "", "a new game with hints off");
+    assert_eq!(field(&b.snapshot_json(), "prompt"), crate::sim::ENTER_VEHICLE, "what F does, hints off");
+    b.command("firsts hints on");
     b.sim.extra_load(&kept);
     assert_eq!(field(&b.hud_json(), "prompt"), "", "after a reload of a game that has learnt it");
 }

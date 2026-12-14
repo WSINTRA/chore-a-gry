@@ -28,8 +28,8 @@ The use key's prompt is learnt too (rule `learnt`, `harness/docs/blend.md`): onc
 (`firsts::LEARNT`, saved as `fi=`, so it stays learnt over a reload) the HUD no longer shows the
 generic "Enter vehicle" (`firsts::shown`). F works as ever and the snapshot's `prompt` is still
 what F would do; the page's `pad_prompt` is `""` where the HUD shows none. Every other prompt (a
-trap's, a bike's, "Exit vehicle", a job's or the story's) is shown as before. The "Hints" switch
-does not change it.
+trap's, a bike's, "Exit vehicle", a job's or the story's) is shown as before. With the "Hints"
+switch off it is not shown at all.
 
 The page adds `toast_text` (the toast's words as shown, `""` when it has faded), `toast_last`
 (the last toast the game told, kept after it fades) and `big_text` (the big message's two lines

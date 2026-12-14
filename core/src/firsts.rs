@@ -84,9 +84,10 @@ pub(crate) const KEPT: Kept = Kept { key: "ft", save: |s| (of(s).told != 0).then
 pub(crate) const KEPT_IN: Kept = Kept { key: "fi", save: |s| (of(s).got_in != 0).then(|| of(s).got_in.to_string()), load: |s, v| mine(s).got_in = v.parse().unwrap_or(0) };
 
 /// The use key's prompt as the HUD shows it: the simulation's `prompt` (what F would do), but
-/// not the generic "Enter vehicle" once he has got in `LEARNT` times (the rule `learnt`).
+/// not the generic "Enter vehicle" once he has got in `LEARNT` times, nor with the page's Hints
+/// switch off (the rule `learnt`).
 pub(crate) fn shown(s: &dyn Known, prompt: &'static str) -> &'static str {
-    if prompt == crate::sim::ENTER_VEHICLE && of(s).got_in >= LEARNT && crate::compare::on(crate::compare::Rule::Learnt) {
+    if prompt == crate::sim::ENTER_VEHICLE && (of(s).got_in >= LEARNT || of(s).off) && crate::compare::on(crate::compare::Rule::Learnt) {
         ""
     } else {
         prompt
