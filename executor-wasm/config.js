@@ -30,7 +30,7 @@ export const CLOCK_MINUTES = 2
 // title screen's privacy line follows it (index.html, two lines; telemetry.js drawSwitch). `?stats=0`, the menu's switch,
 // Global Privacy Control and Do Not Track turn it off for a player; the harness only sends when
 // a run asks (`?stats=1`).
-export const STATS = false
+export const STATS = true
 export const STATS_URL = '/api/beacon'
 // Share of sessions whose minute ticks also carry the frame rate (0..1)
 export const STATS_PERF = 0.5
