@@ -5,6 +5,10 @@ use super::*;
 use super::response;
 use crate::compare::{self, Rule};
 
+/// The room about a junction a police car is sent from that must be out of the camera's view,
+/// metres: it comes on 10 m from it (`graph::leave`) and is itself some 5 m long.
+const SPAWN_SEEN: f32 = 14.0;
+
 /// Seconds the police know where he is after he has run somebody down and they got up again
 /// (`Sim::reported`): long enough for the cars sent from out of sight to find him (the first
 /// officer was on foot by him within 29 s at worst, `police_come_to_a_reported_crime_...`).
@@ -364,7 +368,7 @@ impl Sim {
         // (by their keys, not their numbers, `Net::nkey`)
         cand.sort_by_key(|k| (n.nkey(*k), *k));
         let mut pick = None;
-        for attempt in 0..14 {
+        for _ in 0..14 {
             if cand.is_empty() {
                 break;
             }
@@ -373,7 +377,9 @@ impl Sim {
             if self.cars.iter().any(|c| !c.asleep && (c.x - x).abs() < 10.0 && (c.z - z).abs() < 10.0) {
                 continue;
             }
-            if attempt < 9 && !self.world.los_blocked(x, z, px, pz) {
+            // (never where he or the camera can see it: a car does not pop into the road in front
+            // of him, any more than the traffic does, `Sim::in_sight`; none such, none sent yet)
+            if !self.world.los_blocked(x, z, px, pz) || self.in_sight(x, z, SPAWN_SEEN) {
                 continue;
             }
             pick = Some(k as i32);
@@ -394,6 +400,9 @@ impl Sim {
         let roll = lvl >= 5 && self.rngs.police.chance(0.45);
         let kind = if team || roll { CarKind::Swat } else { CarKind::Police };
         let (p, hd) = graph::leave(ai.fi as u32, ai.ti as u32, 10.0);
+        if !self.world.los_blocked(p[0], p[1], px, pz) || self.in_sight(p[0], p[1], 3.0) {
+            return;
+        }
         let id = self.spawn_car(kind, p[0], p[1], hd, 0);
         let c = self.car_mut(id).unwrap();
         c.driver = Driver::Ai;

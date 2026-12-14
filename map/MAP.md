@@ -384,7 +384,7 @@ the greens (`crowd::spots`).
   roundabout and something is moving through. Ordinary traffic keeps out of dead ends
   (`world::through_neighbors`) and is never started heading into one.
   People walk the pavements edge by edge and cross at junctions. The police come from a
-  junction 90 to 210 m off, out of sight if they can.
+  junction 90 to 210 m off, out of his sight and the camera's; with none such, none is sent yet.
 - **The bus** (`sim/bus.rs`): the 12 Circular is a named sequence of roads (High Street, Staithe
   Bank, Coast Road, Beckfoot Road, Beck Lane) joined into a loop of junctions, with seven stops
   placed on it by name; each stop has a shelter, a flag and a queue.

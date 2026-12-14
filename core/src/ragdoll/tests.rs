@@ -125,7 +125,7 @@ fn a_blow_wakes_a_settled_body_and_it_settles_again() {
 
 fn car(x: f32, z: f32, vx: f32) -> CarSnap {
     // a car along x (heading +x: sin 1, cos 0), its three circles 1.3 m apart, 0.9 m round
-    CarSnap { x, z, sh: 1.0, ch: 0.0, off: 1.3, rad: 0.9, vx, vz: 0.0, top: floor(x, z) + 2.2 }
+    CarSnap { x, z, sh: 1.0, ch: 0.0, off: 1.3, rad: 0.9, vx, vz: 0.0, top: floor(x, z) + 2.2, hl: 2.2, hw: 0.8 }
 }
 
 /// A body lying across a car's path: a parked car only holds it off its sides; one driving into

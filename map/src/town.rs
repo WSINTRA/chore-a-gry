@@ -1131,6 +1131,9 @@ impl Gen {
                 self.lifted(sb, |g| {
                     g.boxw(f, T_FENCE, sx, sz, sx + 2.0, sz + 1.8, 0.0, 2.0);
                     g.slab(f, T_FELT, sx - 0.1, sz - 0.1, sx + 2.1, sz + 1.9, 2.0);
+                    // solid: a car driven down the garden stops at it (it stood wedged in it);
+                    // what is seen past it is as it was (`garden_fence`)
+                    g.coll(f, sx, sz, sx + 2.0, sz + 1.8, 2.0, false);
                 });
             }
             if self.rng.chance(0.6) && back > 8.0 {
@@ -1140,7 +1143,7 @@ impl Gen {
             if k > 0 {
                 // the fence between the front gardens, and between the back gardens
                 self.boundary(f, 2, x0, -5.3, x0, 0.0, true);
-                self.boundary(f, 3, x0, D + 2.4, x0, D + back, false);
+                self.garden_fence(f, x0, D + 2.4, D + back);
             }
         }
         let side = if style == 0 { T_BRICK } else { T_PEBBLE };
@@ -1153,9 +1156,23 @@ impl Gen {
             self.chimney(f, x + 6.0 * (k as f32 - 1.0), D * 0.5, H + 1.9, H + 3.5, T_BRICK);
         }
         // the outer garden fences, down to the bottom of the gardens
-        self.boundary(f, 3, x, D, x, D + back, false);
-        self.boundary(f, 3, x + w, D, x + w, D + back, false);
+        self.garden_fence(f, x, D, D + back);
+        self.garden_fence(f, x + w, D, D + back);
         self.coll(f, x, 0.0, x + w, D, H + 2.5, true);
+    }
+
+    /// A tall fence down the side of a back garden at local `x`, from `z0` to `z1`: solid to a
+    /// car or a body (cars drove through the panels from garden to garden), but no change to
+    /// who sees whom across the gardens (no line of sight is cut by it, as before).
+    fn garden_fence(&mut self, f: &F, x: f32, z0: f32, z1: f32) {
+        self.boundary(f, 3, x, z0, x, z1, false);
+        // (in lengths of 8 m or less, each as high as the fence over the ground under it, as
+        // the fence is drawn)
+        let n = ((z1 - z0) / 8.0).ceil().max(1.0) as usize;
+        for k in 0..n {
+            let (a, b) = (z0 + (z1 - z0) * k as f32 / n as f32, z0 + (z1 - z0) * (k + 1) as f32 / n as f32);
+            self.gcoll(f, x - 0.04, a, x + 0.04, b, 1.9, false);
+        }
     }
 
     /// A row of lock-up garages behind a concrete apron, the doors facing the road: the

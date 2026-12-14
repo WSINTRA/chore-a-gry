@@ -105,6 +105,8 @@ mod traffic_tests;
 mod lip_tests;
 #[cfg(test)]
 mod camp_tests;
+#[cfg(test)]
+mod garden_tests;
 
 // ---------------------------------------------------------------------------------------------
 // Data
@@ -631,7 +633,7 @@ impl Sim {
     /// The ragdolls, his and theirs, and the townspeople and police.
     fn step_people(&mut self, dt: f32) {
         self.scream_cd -= dt;
-        let snaps: Vec<CarSnap> = self.cars.iter().map(|c| CarSnap { x: c.x, z: c.z, sh: c.h.sin(), ch: c.h.cos(), off: c.off, rad: c.rad, vx: c.vx, vz: c.vz, top: c.y() + 0.34 + c.kind.spec().h + 0.5 }).collect();
+        let snaps: Vec<CarSnap> = self.cars.iter().map(|c| CarSnap { x: c.x, z: c.z, sh: c.h.sin(), ch: c.h.cos(), off: c.off, rad: c.rad, vx: c.vx, vz: c.vz, top: c.y() + 0.34 + c.kind.spec().h + 0.5, hl: c.kind.spec().len * 0.5, hw: c.kind.spec().w * 0.5 }).collect();
         if let Some(mut rd) = self.player.rag.take() {
             rd.step(&self.world, &snaps, dt);
             let hp = rd.hips();
@@ -661,6 +663,10 @@ impl Sim {
             let mut h = std::mem::take(&mut self.humans[i]);
             h.hit_cd -= dt;
             if let Some(rd) = h.rag.as_mut() {
+                if rd.frozen && rd.under(&snaps) {
+                    // a vehicle come onto a body left lying puts it out from under it
+                    rd.frozen = false;
+                }
                 if !rd.frozen {
                     rd.step(&self.world, &snaps, dt);
                 }
