@@ -68,6 +68,9 @@ pub struct App {
     pub(crate) puppets: crate::puppets::Puppets,
     /// The last person put down by the harness's `ped` (`watch ped` follows them).
     pub(crate) last_ped: Option<u32>,
+    /// How near the picture is taken to his head, metres: this frame, and the least since the
+    /// start or the harness's `camhead` (-1 none: in a vehicle, or a harness or story camera).
+    pub(crate) cam_head: (f32, f32),
     /// The features wired in through `feature::Feature` (`app::features::all`).
     features: crate::feature::Features,
 }
@@ -107,6 +110,8 @@ pub const SNAPSHOT_KEYS: &[&str] = &[
     "mouth", "mouth_other", "lips", "lips_other",
     // App::ground_snapshot: the ground everything stands on is the ground drawn
     "ground_rescues", "ground_rescue", "far_gap", "cam_ground", "hoof_sink",
+    // App::cam_head_snapshot: how near the picture is taken to his head, now and at the least
+    "cam_head", "cam_head_min",
     // App::horsebox_snapshot: the nearest horsebox's ramp, the horses in a box, their hooves on a ramp
     "ramp", "boxed", "ramp_frames", "ramp_sink", "ramp_float",
     // App::board_snapshot: how far into vehicles he went getting in and out the last time (`sim/doors.rs`)
@@ -166,6 +171,13 @@ impl App {
             s.shot().pos.y - world::ground_y(s.shot().pos.x, s.shot().pos.z),
             self.render.hoof_sink,
         )
+    }
+
+    /// How near the picture is taken to the middle of his head (`Sim::head`), metres: this
+    /// frame, and the least since the start or `camhead` (-1 none yet: in a vehicle, or a
+    /// harness or story camera has the picture).
+    fn cam_head_snapshot(&self) -> String {
+        format!(",\"cam_head\":{:.2},\"cam_head_min\":{:.2}", self.cam_head.0, self.cam_head.1)
     }
 
     /// The horseboxes (`sim/horsebox.rs`, harness/docs/game.md): how far the ramp of the nearest
@@ -314,7 +326,7 @@ impl App {
             crate::daytime::clock_text(self.hour),
             self.story.day_hint().unwrap_or(""),
             crate::daytime::lamps_on(self.hour),
-            self.ground_snapshot() + &self.horsebox_snapshot() + &self.board_snapshot() + &self.police_snapshot() + &self.animq_snapshot() + &self.render.pickglow_snapshot(),
+            self.ground_snapshot() + &self.cam_head_snapshot() + &self.horsebox_snapshot() + &self.board_snapshot() + &self.police_snapshot() + &self.animq_snapshot() + &self.render.pickglow_snapshot(),
             self.blend_snapshot(),
             crate::animals::of(s).snapshot(s) + &crate::ride::snapshot(s),
             // the features' fields
@@ -506,7 +518,7 @@ impl App {
         let app = App {
             sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0,
             hour, day, gfx: vec![], photo: Photo::Off, snap_t: 0.0, wall_t: 0.0, frames: 0, fps: 0.0, fixed_step,
-            cap: Default::default(), clock: 0.0, story, puppets: Default::default(), last_ped: None, features
+            cap: Default::default(), clock: 0.0, story, puppets: Default::default(), last_ped: None, cam_head: (-1.0, -1.0), features
         };
         let names: Vec<String> = app.commands().iter().map(|c| format!("\"{c}\"")).collect();
         js::commands(&format!("[{}]", names.join(",")));
@@ -609,6 +621,14 @@ impl App {
         self.sim.frame(shot);
         // (what this frame shows is what "in sight" means until the next: `Sim::in_sight`)
         self.sim.view = Some((self.sim.shot().pos, self.sim.shot().target, self.sim.shot().fov));
+        // (how near the picture is to his head, when it is play's own)
+        self.cam_head.0 = match self.sim.head() {
+            Some(h) if self.photo_off() && self.story.camera.is_none() => (self.sim.shot().pos - h).norm(),
+            _ => -1.0,
+        };
+        if self.cam_head.0 >= 0.0 && (self.cam_head.1 < 0.0 || self.cam_head.0 < self.cam_head.1) {
+            self.cam_head.1 = self.cam_head.0;
+        }
         self.render.story_unarmed = self.story.control;
         self.render.varder_show = self.story.varder_shown();
         self.render.hand_back();

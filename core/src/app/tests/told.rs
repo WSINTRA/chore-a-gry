@@ -25,6 +25,7 @@ const SHELL: &[(&str, &[&str])] = &[
     ("shell_pops", &["pops", "pop_last", "people_pops"]),
     ("shell_faces", &["mouth", "mouth_other", "lips", "lips_other"]),
     ("shell_ground", &["ground_rescues", "ground_rescue", "far_gap", "cam_ground", "hoof_sink"]),
+    ("shell_camhead", &["cam_head", "cam_head_min"]),
     ("shell_horsebox", &["ramp", "boxed", "ramp_frames", "ramp_sink", "ramp_float"]),
     ("shell_board", &["board_in", "board_out", "board_by"]),
     ("shell_police", &["chasers", "heat_told", "cash_drops"]),

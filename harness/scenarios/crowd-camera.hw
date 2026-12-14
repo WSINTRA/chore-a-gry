@@ -1,0 +1,49 @@
+# The camera in a melee with the police on The Green (from the author's recording): three police cars
+# close round him, six officers, two stars; the camera swung round him through the fight, then he is
+# knocked down beside a car. The picture is never taken from nearer his head than `cam_head_min` allows:
+# no shot may show the back of his cap and neck filling the picture, or look up from under his chin
+dev god 1
+time 12
+place the green
+wait 3
+face 1.2
+spawn police
+face 3.3
+spawn police
+face 5.4
+spawn police
+face 0
+ped cop
+ped cop
+ped cop
+ped cop
+ped cop
+ped cop
+heat 2 60
+camhead
+wait 3
+shot melee-0
+mouse 300 0 1.5
+wait 0.5
+shot melee-1
+mouse 300 40 1.5
+wait 0.5
+shot melee-2
+mouse -500 -60 2
+wait 0.5
+shot melee-3
+wait 4
+shot melee-4
+expect cam_head_min >= 1.4
+camhead
+knock 3 0 2
+wait 0.6
+shot down-0
+mouse 400 0 1.5
+wait 0.3
+shot down-1
+mouse 400 -80 1.5
+wait 0.3
+shot down-2
+expect cam_head_min >= 1.4
+expect hp > 0

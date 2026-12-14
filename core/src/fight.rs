@@ -46,6 +46,14 @@ pub const RING: f32 = 4.4;
 
 /// How far from the man who put him down a man's hips end up at the least, metres.
 const FALL_CLEAR: f32 = 1.45;
+/// The fight camera in a crowd (the rule `crowdcam`): a man is in its way where its line passes
+/// lower than this over the ground (the top of a tall man's head, and the lens's reach), and with
+/// no heading clear it goes up by the least of these, metres, that clears one.
+const CROWD_OVER: f32 = 2.2;
+const CROWD_UP: [f32; 5] = [0.4, 0.8, 1.2, 1.6, 2.0];
+/// ... and it is never nearer the middle of his head than this, metres, where going up by one of
+/// those gives it the room (`Sim::head`).
+const HEAD_ROOM: f32 = 1.4;
 
 /// One frame of the hit-pause (at 60 a second, the fixed step's).
 pub(crate) const HITSTOP_FRAME: f32 = 1.0 / 60.0;
@@ -1901,7 +1909,10 @@ impl Boxing {
         // the one wanted, the clear one nearest where the camera already is; if none is clear,
         // the wanted one, come in short of whoever is in the way
         let tid = sim.people()[ti].id;
-        let blocker = |yaw: f32| -> Option<f32> {
+        // (with the rule `crowdcam` a man is in the way only where the line from what it looks
+        // at to a camera `high` up passes lower than the top of his head)
+        let crowded = compare::on(Rule::Crowdcam);
+        let blocker_at = |yaw: f32, high: f32| -> Option<f32> {
             let (dx, dz) = (-yaw.sin(), -yaw.cos());
             sim.people()
                 .iter()
@@ -1910,19 +1921,52 @@ impl Boxing {
                     let (rx, rz) = (h.x - mx, h.z - mz);
                     let along = rx * dx + rz * dz;
                     let across = (rx * dz - rz * dx).abs();
-                    (along > 0.4 && along < dist + 0.5 && across < 0.5).then_some(along)
+                    let under = !crowded || 1.22 + (high - 1.22) * along / dist < CROWD_OVER;
+                    (along > 0.4 && along < dist + 0.5 && across < 0.5 && under).then_some(along)
                 })
                 .min_by(|a, b| a.total_cmp(b))
         };
         let cur = if was <= 0.0 { want } else { self.cam_yaw };
-        let pick = [0.0f32, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35]
-            .iter().map(|o| want + o * if set.is_some() { 0.6 } else { 1.0 })
-            .filter(|y| blocker(*y).is_none()).min_by(|a, b| {
-                // (the ring-side camera: the clear one nearest the side-on heading, so that it
-                // is not held end on by the camera's own place)
-                let w = |y: f32| if ringside { wrap_angle(y - want).abs() } else { wrap_angle(y - cur).abs() + 0.3 * wrap_angle(y - want).abs() };
-                w(*a).total_cmp(&w(*b))
-            });
+        // (where the camera is at a heading and height, `dist` off what it looks at, short of
+        // anything solid)
+        let place = |yaw: f32, high: f32, dist: f32| {
+            let off = v3(-yaw.sin() * dist, high - 1.22, -yaw.cos() * dist);
+            let len = off.norm();
+            let dir = off / len;
+            let d = sim.world().cast_sphere(look, dir, len, 0.3).map_or(len, |t| (t - 0.05).max(0.7));
+            let mut pos = look + dir * d;
+            pos.y = pos.y.max(ground_y(pos.x, pos.z) + 0.35);
+            pos
+        };
+        let head = sim.head().filter(|_| crowded);
+        // (the clear heading nearest where it is, at a height; with `walls`, also one that
+        // nothing solid brings in to within `HEAD_ROOM` of his head)
+        let headings = |high: f32, walls: bool| {
+            [0.0f32, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35]
+                .iter().map(|o| want + o * if set.is_some() { 0.6 } else { 1.0 })
+                .filter(|y| blocker_at(*y, high).is_none())
+                .filter(|y| !walls || head.is_none_or(|h| (place(*y, high, dist) - h).norm() >= HEAD_ROOM))
+                .min_by(|a, b| {
+                    // (the ring-side camera: the clear one nearest the side-on heading, so that it
+                    // is not held end on by the camera's own place)
+                    let w = |y: f32| if ringside { wrap_angle(y - want).abs() } else { wrap_angle(y - cur).abs() + 0.3 * wrap_angle(y - want).abs() };
+                    w(*a).total_cmp(&w(*b))
+                })
+        };
+        // nowhere clear round them at its height: with the rule `crowdcam` it goes up over the
+        // heads of the crowd (`CROWD_UP`), the least that clears a heading (of people and walls
+        // both, else of people), rather than in to his head; else (or if no height clears one,
+        // from the highest) it comes in short of whoever is in the way
+        let mut high = high;
+        let mut pick = headings(high, false);
+        if crowded {
+            let ups = || std::iter::once(0.0).chain(CROWD_UP).map(|u| high + u);
+            match ups().find_map(|h| headings(h, true).map(|y| (h, y))).or_else(|| ups().find_map(|h| headings(h, false).map(|y| (h, y)))) {
+                Some((h, y)) => (high, pick) = (h, Some(y)),
+                None => (high, pick) = (high + CROWD_UP[CROWD_UP.len() - 1], None),
+            }
+        }
+        let blocker = |yaw: f32| blocker_at(yaw, high);
         let short = if pick.is_none() { blocker(want).map(|a| (a - 0.45).max(1.1)) } else { None };
         if ringside {
             // (its side given up only when the heading it wants has been blocked a second and
@@ -1943,12 +1987,18 @@ impl Boxing {
         };
         let yaw = b.cam_yaw;
         let dist = short.map_or(dist, |s| s.min(dist));
-        let off = v3(-yaw.sin() * dist, high - 1.22, -yaw.cos() * dist);
-        let len = off.norm();
-        let dir = off / len;
-        let d = sim.world().cast_sphere(look, dir, len, 0.3).map_or(len, |t| (t - 0.05).max(0.7));
-        let mut pos = look + dir * d;
-        pos.y = pos.y.max(ground_y(pos.x, pos.z) + 0.35);
+        let mut pos = place(yaw, high, dist);
+        // (with the rule `crowdcam`, brought in by something solid to within `HEAD_ROOM` of his
+        // head, as on its way round to the heading it has picked, it goes up over him, the least
+        // that gives it the room, instead)
+        if let Some(head) = head {
+            for u in CROWD_UP {
+                if (pos - head).norm() >= HEAD_ROOM {
+                    break;
+                }
+                pos = place(yaw, high + u, dist);
+            }
+        }
         // the blow: the nudge, and a small shake
         let shake = sim.looks().shake * 0.12;
         let t = sim.time * 47.0;
@@ -1961,7 +2011,20 @@ impl Boxing {
         sim.tilt(l.pitch + (0.2 - l.pitch) * (4.0 * dt).min(1.0));
         let e = k * k * (3.0 - 2.0 * k);
         let cam = sim.shot();
-        sim.frame(cam.aimed(cam.pos + (pos - cam.pos) * e, cam.target + (look + self.nudge * 0.5 + own * 0.5 - cam.target) * e));
+        // (with the rule `crowdcam` the eased picture goes round him, not through him: from the
+        // follow camera's side of him to the fight's the way straight between them passed
+        // through his head)
+        let eased = match head {
+            Some(head) => {
+                let (a, b) = (cam.pos - head, pos - head);
+                let (ra, rb) = (a.x.hypot(a.z), b.x.hypot(b.z));
+                let h = lerp_angle(a.x.atan2(a.z), b.x.atan2(b.z), e);
+                let r = ra + (rb - ra) * e;
+                head + v3(h.sin() * r, a.y + (b.y - a.y) * e, h.cos() * r)
+            }
+            None => cam.pos + (pos - cam.pos) * e,
+        };
+        sim.frame(cam.aimed(eased, cam.target + (look + self.nudge * 0.5 + own * 0.5 - cam.target) * e));
     }
 
     /// BOXING HOOK (`step`): the prompt at a venue.
