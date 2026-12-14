@@ -9,6 +9,7 @@
 //! bones again.
 use super::blend::on as blend_on;
 use super::{blend, pose_helpers, rot_x, rot_y, rot_z, set, smooth, HumanGfx};
+use crate::compare::{on as rule_on, Rule};
 use crate::gfx::Scene;
 use crate::math::v3;
 use crate::models::{FOOT, HIP_Y, KNEE, SHOULDER_X, SHOULDER_Y};
@@ -72,6 +73,53 @@ impl Pose {
 #[derive(Default)]
 pub(crate) struct MovesGfx {
     pose: Pose,
+    /// ROLLRISE: how long since the ball began to open at the end of a roll, while he comes up
+    /// out of it (`OPEN_T`).
+    open: Option<f32>,
+    /// ROLLRISE: from the opening until this layer has faded out on his feet: the trunk's and
+    /// the arms' places are taken over by the layer's weight, as their turns are, so that they
+    /// do not jump to the walk's own as the layer lets go.
+    rising: bool,
+    /// ROLLRISE: the shape he landed in as the roll out of a hard landing began, carried into
+    /// the ball over `ENTER_T`.
+    from: Option<Pose>,
+}
+
+/// ROLLRISE (the rule `rollrise`): the end of a roll, from the spin's end (`OPEN_U` of it) into
+/// whatever he does on his feet, is one eased opening this long: out of the ball through a
+/// rising crouch, the head last, so that he comes up over a fifth of a second and more into the
+/// run rather than springing to his full height in the roll's last five frames.
+const OPEN_U: f32 = 0.86;
+const OPEN_T: f32 = 0.36;
+/// ROLLRISE: and the start of the roll out of a hard landing, from the shape he landed in into
+/// the ball, on one eased curve this long: the ball's weight on the same curve, so that he goes
+/// down into it rather than being dropped into it in two frames. (Not a dodge roll's start:
+/// eased so, his feet stay down longer while the roll already carries him at full speed, and
+/// they skid: a dodge roll keeps its quick drop into the ball.)
+const ENTER_T: f32 = 0.16;
+
+/// ROLLRISE: half way up out of a roll: hips coming up over the feet, chest still forward,
+/// chin still down, arms coming off the shins.
+fn rising() -> Pose {
+    Pose { w: 1.0, lean: 0.7, twist: 0.0, th: [1.25, 1.15], kn: [1.85, 1.75], splay: [0.1, 0.1], sh: [0.55, 0.5], el: [0.9, 0.9], abd: [0.22, 0.22], nod: 0.35, air: 0.0 }
+}
+
+/// ROLLRISE: the opening `o` seconds in, from the ball to `end` (what he does on his feet):
+/// a curve through `rising`, eased at both ends, so his pose neither starts nor stops with a kick.
+fn opening(o: f32, end: &Pose) -> Pose {
+    let a = super::blend::smoother(o / OPEN_T);
+    let mid = rising();
+    tuck().mix(&mid, a).mix(&mid.mix(end, a), a)
+}
+
+/// The shape wanted on his feet: the walk and run as `pose_human` has them, or the sprint.
+fn on_feet(m: &crate::sim::moves::Moves, p: &Player) -> Pose {
+    let mut t = Pose::default();
+    if m.sprint_k > 0.01 {
+        t = sprint(p.phase);
+        t.w = 0.9 * m.sprint_k;
+    }
+    t
 }
 
 /// Knees to the chest, arms round the shins, head down: the ball he rolls in.
@@ -150,13 +198,15 @@ pub(crate) fn pose(scene: &mut Scene, g: &mut HumanGfx, st: &mut MovesGfx, p: &P
     let run = ((m.vx.hypot(m.vz) - 2.0) / 5.0).clamp(0.0, 1.0);
     // the ball of a roll: how far into it, which way it turns, how far round
     let (mut ball, mut spin, mut axis) = (0.0f32, 0.0f32, 0.0f32);
+    // ROLLRISE: still coming up out of a roll on his feet (anything else ends it)
+    let rise = rule_on(Rule::Rollrise);
+    st.open = st.open.filter(|_| rise && m.state == Move::Ground).map(|o| o + dt).filter(|o| *o < OPEN_T);
+    st.from = if rise && m.state == Move::RollOut { Some(st.from.unwrap_or(st.pose)) } else { None };
+    let entering = st.from.filter(|_| m.t < ENTER_T);
     let target = match m.state {
+        Move::Ground if st.open.is_some() => opening(st.open.unwrap_or(0.0), &on_feet(m, p)),
         Move::Ground | Move::Land => {
-            let mut t = Pose::default();
-            if m.sprint_k > 0.01 {
-                t = sprint(p.phase);
-                t.w = 0.9 * m.sprint_k;
-            }
+            let mut t = on_feet(m, p);
             if m.state == Move::Land {
                 let dur = 0.10 + 0.22 * m.impact;
                 let u = (m.t / dur).clamp(0.0, 1.0);
@@ -180,16 +230,31 @@ pub(crate) fn pose(scene: &mut Scene, g: &mut HumanGfx, st: &mut MovesGfx, p: &P
             ball = smooth(u, 0.0, 0.14) * (1.0 - smooth(u, 0.8, 1.0));
             spin = TAU * smooth(u, 0.05, 0.86);
             axis = m.side;
-            let mut t = tuck();
-            t.w = ball.max(smooth(u, 0.0, 0.06) * (1.0 - smooth(u, 0.86, 1.0)));
-            t
+            if let Some(from) = entering {
+                let e = super::blend::smoother(m.t / ENTER_T);
+                ball = e;
+                from.mix(&tuck(), e)
+            } else if rise && u >= OPEN_U {
+                let o = (u - OPEN_U) * dur;
+                st.open = Some(o);
+                opening(o, &on_feet(m, p))
+            } else {
+                let mut t = tuck();
+                t.w = ball.max(smooth(u, 0.0, 0.06) * (1.0 - smooth(u, 0.86, 1.0)));
+                t
+            }
         }
     };
-    // ease towards the shape wanted (fast: these are quick movements); a roll's ball is not eased
+    // ease towards the shape wanted (fast: these are quick movements); a roll's ball is not
+    // eased, nor the opening out of it
     let k = (dt * 22.0).min(1.0);
-    st.pose = st.pose.mix(&target, if matches!(m.state, Move::Roll | Move::RollOut) { k.max(0.6) } else { k });
+    // (ROLLRISE: going into the ball the curve is the ease)
+    let ease = if entering.is_some() { 1.0 } else if matches!(m.state, Move::Roll | Move::RollOut) || st.open.is_some() { k.max(0.6) } else { k };
+    st.pose = st.pose.mix(&target, ease);
     let s = st.pose;
+    st.rising = st.open.is_some() || st.rising && m.state == Move::Ground;
     if s.w < 0.002 && ball < 0.002 {
+        st.rising = false;
         return;
     }
     let w = s.w.clamp(0.0, 1.0);
@@ -213,11 +278,15 @@ pub(crate) fn pose(scene: &mut Scene, g: &mut HumanGfx, st: &mut MovesGfx, p: &P
     let hip = v3(0.0, HIP_Y, 0.0);
     let mine = rot_x(s.lean) * rot_y(s.twist);
     let qb = blend(scene.get(g.body).map_or(mine, |n| n.rot), mine, w);
-    set(scene, g.body, hip - qb * hip, qb);
+    // (ROLLRISE: rising, the trunk's and the arms' places as well as their turns are the
+    // layer's by its weight, so that nothing jumps to the walk's own as the layer lets go)
+    let by_w = |scene: &Scene, h, at: crate::math::V3| if st.rising { scene.get(h).map_or(at, |n| n.pos + (at - n.pos) * w) } else { at };
+    let at = by_w(scene, g.body, hip - qb * hip);
+    set(scene, g.body, at, qb);
     // arms, hung from the shoulders where the torso now has them
     for kx in 0..2 {
         let sx = if kx == 0 { 1.0 } else { -1.0 };
-        let sh = hip + qb * v3(sx * SHOULDER_X, SHOULDER_Y - HIP_Y, 0.0);
+        let sh = by_w(scene, g.arm[kx], hip + qb * v3(sx * SHOULDER_X, SHOULDER_Y - HIP_Y, 0.0));
         let mine = rot_y(s.twist) * rot_z(sx * s.abd[kx]) * rot_x(-s.sh[kx]);
         let cur = scene.get(g.arm[kx]).map_or(mine, |n| n.rot);
         scene.node(g.arm[kx]).set_position(sh).set_rotation(blend(cur, mine, w));
@@ -261,9 +330,9 @@ pub(crate) fn pose(scene: &mut Scene, g: &mut HumanGfx, st: &mut MovesGfx, p: &P
     set(scene, g.root, pos, rot);
     // opening out of the ball onto his feet: his soles are kept out of the ground as his hips
     // come up (they went 13 cm under it), here and through the blend out of the roll
-    if matches!(m.state, Move::Roll | Move::RollOut) && blend_on() {
+    if (matches!(m.state, Move::Roll | Move::RollOut) || st.open.is_some()) && blend_on() {
         g.keep_up = true;
-        if ball < 1.0 && spin > PI {
+        if ball < 1.0 && (spin > PI || st.open.is_some() || entering.is_some()) {
             super::feet_up(scene, g, y);
         }
     }
