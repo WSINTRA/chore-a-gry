@@ -37,7 +37,15 @@ pub struct Heat {
     pub(crate) told: f32,
     pub(crate) bust_t: f32,
     pub(crate) busting: bool,
+    /// Put on the floor by an officer (`floored_by_the_police`) and not up yet: while he lies
+    /// there with one of the police within `NICK_REACH` of him he is being nicked, each step
+    /// (`busting` is asked afresh every step; this is what keeps it asked for him).
+    pub(crate) floored: bool,
 }
+
+/// How near an officer on his feet must be to a man the police put on the floor to nick him,
+/// metres (the stick's fight is a step or two off; he slides a little as he falls).
+pub(crate) const NICK_REACH: f32 = 3.0;
 
 /// STORY HOOK: what is asked, from outside the simulation, of the town's answer to him, and
 /// stays asked until it is taken back (a cue, `sim/cue.rs`, is asked once). The first three
@@ -253,7 +261,23 @@ impl Sim {
         if self.heat.level == 0 || self.player.dead || self.player.car.is_some() || !compare::on(Rule::Arms) {
             return;
         }
+        self.heat.floored = true;
         self.heat.busting = true;
+    }
+
+    /// Each step (`step_heat`): still on the floor where the police put him, with an officer on
+    /// his feet by him, he is being nicked; up again (or out of it), the police must put him
+    /// down again for it.
+    pub(super) fn nick_floored(&mut self) {
+        let h = &mut self.heat;
+        h.floored &= h.level > 0 && !self.player.dead && self.player.rag.is_some() && self.player.car.is_none();
+        if !h.floored {
+            return;
+        }
+        let (px, pz) = (self.player.x, self.player.z);
+        if self.humans.iter().any(|o| matches!(o.kind, HKind::Cop | HKind::Swat) && !o.dead && o.rag.is_none() && (o.x - px).hypot(o.z - pz) < NICK_REACH) {
+            self.heat.busting = true;
+        }
     }
 
     pub(super) fn update_heli(&mut self, dt: f32) {
