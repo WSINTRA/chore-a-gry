@@ -285,6 +285,15 @@ The worst of it then, for the author to judge in game (not fixed here):
 
 A jump's `float_cm` is the jump itself (him off the ground for half a second), not a fault.
 
+## Commands
+
+None of its own: the pose layer drives the game headless with the commands in [game.md](game.md)
+(`tp`, `look`, `goto`, `moto`, `scooter`, `box` ...), and the screen layer the page's pause.
+
+## Snapshot fields
+
+None of its own: the screen layer reads the probe's `aq` ([animq.md](animq.md)).
+
 ## Relation to the movement-quality harness
 
 `node anim-quality.mjs` (docs/animq.md) plays a suite of on-foot and fight movements in the browser and scores them against human and game norms. Use it for the gait's realism, responsiveness and the shape of transitions.
