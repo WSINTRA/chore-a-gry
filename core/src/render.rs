@@ -80,6 +80,8 @@ mod tack;
 /// The match on a pub's outdoor screen (`garden.rs`).
 mod telly;
 mod traps;
+/// The tractor, the quad and the scooter in a turn: the machine rolls out, the rider leans in.
+mod turnroll;
 use traps::*;
 /// His varder's doors and lamp, him inside it, the marker at its steps (`crate::varder`).
 mod vardergfx;
@@ -343,6 +345,8 @@ pub struct Render {
     folk: folk::FolkGfx,
     /// the old lads' scooters under them (`render/scooters.rs`)
     scooters: scooters::ScooterGfx,
+    /// the tractor's, the quad's and the scooters' roll in a turn and their riders' lean (`render/turnroll.rs`)
+    turnroll: turnroll::TurnRolls,
     /// the match on the pubs' outdoor screens (`render/telly.rs`)
     telly: telly::TellyGfx,
     /// the soft clocks' hands and ants (`render/clocks.rs`)
@@ -654,6 +658,7 @@ impl Render {
             extra: Default::default(),
             folk: Default::default(),
             scooters: Default::default(),
+            turnroll: Default::default(),
             telly: Default::default(),
             clocks: Default::default(),
             pickglow: Default::default(),
