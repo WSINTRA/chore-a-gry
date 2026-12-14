@@ -5,7 +5,9 @@ use super::super::*;
 fn run(seed: u32, swing: f32, yaw: f32, on: bool) -> (f32, f32, Vec<String>) {
     let mut a = App::new();
     a.fixed_step = true;
-    for c in ["dev god 1", "time 12", &format!("seed {seed}"), &format!("rule crowdcam {}", on as u8), "place the green"] {
+    // (`dev nonick`: put down among them he is not nicked, so the melee and the knock at 20 s
+    // stay among the police on The Green)
+    for c in ["dev god 1", "dev nonick 1", "time 12", &format!("seed {seed}"), &format!("rule crowdcam {}", on as u8), "place the green"] {
         a.command(c);
     }
     for _ in 0..120 {

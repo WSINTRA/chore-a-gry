@@ -70,6 +70,9 @@ pub struct Asked {
     /// The police after him cross grass at their road pace, as they did before they were made
     /// to bog down in it as he does (`sim/cars.rs`): to compare the two in play.
     pub(crate) cops_fly_grass: bool,
+    /// Put down by the police he is not nicked for it (`nick_floored`): a test or harness run
+    /// that stages a melee with them to measure something else (`dev nonick`).
+    pub(crate) no_nick: bool,
 }
 
 #[derive(Default)]
@@ -269,8 +272,9 @@ impl Sim {
     /// his feet by him, he is being nicked; up again (or out of it), the police must put him
     /// down again for it.
     pub(super) fn nick_floored(&mut self) {
+        let no_nick = self.asked.no_nick;
         let h = &mut self.heat;
-        h.floored &= h.level > 0 && !self.player.dead && self.player.rag.is_some() && self.player.car.is_none();
+        h.floored &= !no_nick && h.level > 0 && !self.player.dead && self.player.rag.is_some() && self.player.car.is_none();
         if !h.floored {
             return;
         }

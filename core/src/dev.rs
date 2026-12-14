@@ -18,6 +18,8 @@ pub(crate) struct Dev {
     /// The police after him cross grass at their road pace, as they did before they were made
     /// to bog down in it as he does (`sim/cars.rs`): to compare the two in play.
     cops_fly_grass: bool,
+    /// Put down by the police, he is not nicked for it.
+    no_nick: bool,
 }
 
 impl Dev {
@@ -27,6 +29,7 @@ impl Dev {
         sim.asked.unhurt = self.god;
         sim.asked.no_police = self.no_heat;
         sim.asked.cops_fly_grass = self.cops_fly_grass;
+        sim.asked.no_nick = self.no_nick;
     }
 }
 
@@ -51,11 +54,14 @@ impl Feature for Dev {
                 }
             }
             "noheat" => self.no_heat = on,
+            // `dev nonick 1`: put down by the police he is not nicked for it (a melee staged to
+            // measure something else)
+            "nonick" => self.no_nick = on,
             // `dev copgrass 0`: the police after him are not slowed by grass (as before); `1`
             // (the game's way): they bog down in it as he does
             "copgrass" => self.cops_fly_grass = !on,
             "save" => s.progress.stale(),
-            _ => crate::js::error(&format!("dev: \"{line}\" (dev god|noheat|copgrass 1|0, dev save)")),
+            _ => crate::js::error(&format!("dev: \"{line}\" (dev god|noheat|copgrass|nonick 1|0, dev save)")),
         }
         self.hand(s);
     }
