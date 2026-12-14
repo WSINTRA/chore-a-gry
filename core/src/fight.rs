@@ -2781,7 +2781,11 @@ pub(crate) fn aim_of_him(s: &Sim, t: f32, kept: &mut Aimed) -> Option<Aim> {
         };
     }
     let (him, w, _) = (*kept)?;
-    Some(Aim::of(&stood_him(s, t), &him, w))
+    let me = stood_him(s, t);
+    let aim = Aim::of(&me, &him, w);
+    // (his body as he stands now, to keep out of: the rule `apart`)
+    let now = man_in_front(b, s, reach_of(mv) + AIM_FADE.0).map(|i| stood_man(s, &s.people()[i], t + s.people()[i].id as f32));
+    Some(now.map_or(aim, |n| aim.now(&me, &n)))
 }
 
 /// Where the punch of the man `h` is thrown: at the player, if he is on his feet in front of
@@ -2801,7 +2805,9 @@ pub(crate) fn aim_of_man(s: &Sim, h: &Human, t: f32, kept: &mut Aimed) -> Option
         *k = (stood_him(s, t).on_the_knees_of(&k.0), k.1, true);
     }
     let (him, w, _) = (*kept)?;
-    Some(Aim::of(&stood_man(s, h, t + h.id as f32), &him, w))
+    let me = stood_man(s, h, t + h.id as f32);
+    // (the player as he stands now, to keep out of: the rule `apart`)
+    Some(Aim::of(&me, &him, w).now(&me, &stood_him(s, t)))
 }
 
 pub fn v3z() -> V3 {

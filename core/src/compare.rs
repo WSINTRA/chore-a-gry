@@ -230,10 +230,27 @@ pub(crate) enum Rule {
     /// the use key's prompt is for a vehicle he faces and is close to, and not in a fight with
     /// the police. Off, as before.
     Cordon,
+    /// A blow taken is a short stagger back to the guard (`boxing.rs` `blow`, `pose`): a body
+    /// shot folds him a little round it, the hand on that side to his ribs and the other kept
+    /// up, not bowed over with both hands together at his belly; rocked, his hands stay half
+    /// up; off, as before.
+    Stagger,
+    /// Two men fighting keep out of each other (`boxing.rs` `apart`): the hands and the head of
+    /// a man punching or shoving go no further than the other man's body as he is drawn (his
+    /// trunk, his head), the lean in behind a punch is cut short of putting his head into the
+    /// other man, and a shove puts both hands on the man's chest as he stands, not a fixed
+    /// way out in front; off, as before.
+    Apart,
+    /// A man knocked back steps under it (`boxing.rs` `Fighter::shuffle`): a step for every
+    /// 0.32 m the blow carries him, up to five, so his feet keep up with him and never stretch
+    /// out stiff behind and before him; and a man put down by fists goes over his planted feet
+    /// before the blow carries him off them (`ragdoll/fall.rs` `Fall::slide`); off, two or
+    /// three steps however far, and the knockdown's carry fastest at its first frame.
+    Planted,
 }
 
 /// Each by the name the command, the page and the snapshot use.
-const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear), ("ring", Rule::Ring), ("lunge", Rule::Lunge), ("glance", Rule::Glance), ("neck", Rule::Neck), ("bottle", Rule::Bottle), ("hurt", Rule::Hurt), ("winded", Rule::Winded), ("doors", Rule::Doors), ("haunch", Rule::Haunch), ("keep", Rule::Keep), ("kept", Rule::Kept), ("trot", Rule::Trot), ("facegoal", Rule::Facegoal), ("cometo", Rule::Cometo), ("onhome", Rule::Onhome), ("match", Rule::Match), ("grid", Rule::Grid), ("tend", Rule::Tend), ("tended", Rule::Tended), ("drive", Rule::Drive), ("scooters", Rule::Scooters), ("scootlife", Rule::Scootlife), ("arms", Rule::Arms), ("motowheels", Rule::Motowheels), ("jumparms", Rule::Jumparms), ("punchroll", Rule::Punchroll), ("turnroll", Rule::Turnroll), ("mantle", Rule::Mantle), ("motolife", Rule::Motolife), ("motosteer", Rule::Motosteer), ("rollrise", Rule::Rollrise), ("truncheon", Rule::Truncheon), ("crowdcam", Rule::Crowdcam), ("cordon", Rule::Cordon)];
+const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear), ("ring", Rule::Ring), ("lunge", Rule::Lunge), ("glance", Rule::Glance), ("neck", Rule::Neck), ("bottle", Rule::Bottle), ("hurt", Rule::Hurt), ("winded", Rule::Winded), ("doors", Rule::Doors), ("haunch", Rule::Haunch), ("keep", Rule::Keep), ("kept", Rule::Kept), ("trot", Rule::Trot), ("facegoal", Rule::Facegoal), ("cometo", Rule::Cometo), ("onhome", Rule::Onhome), ("match", Rule::Match), ("grid", Rule::Grid), ("tend", Rule::Tend), ("tended", Rule::Tended), ("drive", Rule::Drive), ("scooters", Rule::Scooters), ("scootlife", Rule::Scootlife), ("arms", Rule::Arms), ("motowheels", Rule::Motowheels), ("jumparms", Rule::Jumparms), ("punchroll", Rule::Punchroll), ("turnroll", Rule::Turnroll), ("mantle", Rule::Mantle), ("motolife", Rule::Motolife), ("motosteer", Rule::Motosteer), ("rollrise", Rule::Rollrise), ("truncheon", Rule::Truncheon), ("crowdcam", Rule::Crowdcam), ("cordon", Rule::Cordon), ("stagger", Rule::Stagger), ("apart", Rule::Apart), ("planted", Rule::Planted)];
 
 thread_local! {
     /// A bit for each that is off.

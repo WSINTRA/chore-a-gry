@@ -204,6 +204,14 @@ impl Stood {
         self.world(hip + (self.trunk.on_chest(p3(BACK_AT[3])) - hip) * RIBS_UP)
     }
 
+    /// His trunk as a rod `TRUNK_R` thick, from his hips to where its round top comes to the
+    /// foot of his neck (not round his chin), in the world.
+    pub(crate) fn rod(&self) -> (V3, V3) {
+        let (hip, neck) = (v3(0.0, HIP_Y, 0.0), self.trunk.neck());
+        let top = neck - (neck - hip).normalize() * TRUNK_R;
+        (self.world(hip), self.world(top))
+    }
+
     /// A shoulder (0 his left, 1 his right), in the world.
     #[cfg(test)]
     pub(crate) fn shoulder(&self, k: usize) -> V3 {
@@ -222,6 +230,69 @@ pub struct Aim {
     pub(crate) ribs: V3,
     pub(crate) w: f32,
     pub(crate) hunch: f32,
+    /// His body as it is drawn now (after the punch's moment too, when `head` and `ribs` stay
+    /// where it met him), in the same space: his trunk as a rod from the hips to the neck, the
+    /// middle of his head, and his size against the thrower's (the rule `apart`: `Body`).
+    pub(crate) body: Body,
+    /// His body as it was where the punch met him (or will): what a punch's end and a shove's
+    /// hands are kept out of, so that they do not chase a man it has knocked back.
+    pub(crate) met: Body,
+}
+
+/// The other man's body in the thrower's own space, for keeping out of it (the rule `apart`).
+#[derive(Clone, Copy, Debug)]
+pub struct Body {
+    pub(crate) rod: (V3, V3),
+    pub(crate) mid: V3,
+    pub(crate) k: f32,
+}
+
+impl Body {
+    /// `him` in the space of `me` (see `Aim`).
+    pub(crate) fn of(me: &Stood, him: &Stood) -> Body {
+        let mine = |p: V3| ry(-me.heading) * (p - me.at) / me.size;
+        let (p, q) = him.rod();
+        Body { rod: (mine(p), mine(q)), mid: mine(him.head_mid()), k: him.size / me.size }
+    }
+
+    /// How far `c` is inside him, as a ball of radius `r` (metres; negative: clear of him by
+    /// that much), and the way out of him from the part of him it is in.
+    pub(crate) fn inside(&self, c: V3, r: f32) -> (f32, V3) {
+        let (p, q) = self.rod;
+        let pq = q - p;
+        let t = ((c - p).dot(&pq) / pq.norm_squared().max(1e-6)).clamp(0.0, 1.0);
+        let n = p + pq * t;
+        let out = |from: V3, d: V3| d.try_normalize(1e-4).unwrap_or_else(|| v3(-from.x, 0.0, -from.z).try_normalize(1e-4).unwrap_or(v3(0.0, 0.0, -1.0)));
+        let trunk = (TRUNK_R * self.k + r - (c - n).norm(), out(n, c - n));
+        let head = (HEAD_R * self.k + r - (c - self.mid).norm(), out(self.mid, c - self.mid));
+        if trunk.0 >= head.0 { trunk } else { head }
+    }
+
+    /// `c` put out of him, a ball of radius `r`, the shortest way (twice over: out of the trunk
+    /// may be into the head).
+    pub(crate) fn out_of(&self, mut c: V3, r: f32) -> V3 {
+        for _ in 0..2 {
+            let (d, way) = self.inside(c, r);
+            if d > 0.0 {
+                c += way * d;
+            }
+        }
+        c
+    }
+
+    /// The front of his chest, at the height of his armpits, on the side the thrower stands.
+    pub(crate) fn chest(&self) -> V3 {
+        let (p, q) = self.rod;
+        let c = p + (q - p) * 0.78;
+        let flat = v3(-c.x, 0.0, -c.z);
+        c + flat / flat.norm().max(1e-3) * (TRUNK_R * self.k)
+    }
+}
+
+/// The middle of a man's own head in his figure's own space, with his trunk held as `trunk`
+/// (the head kept near upright over the neck: `Stood::new`).
+pub(crate) fn own_head(trunk: Trunk) -> V3 {
+    trunk.neck() + p3(HEAD_MID)
 }
 
 impl Aim {
@@ -238,7 +309,12 @@ impl Aim {
         let mid = mine(him.ribs_mid());
         let flat = v3(-mid.x, 0.0, -mid.z);
         let ribs = mid + flat / flat.norm().max(1e-3) * (TRUNK_R * k);
-        Aim { head, ribs, w: w.clamp(0.0, 1.0), hunch: me.trunk.hunch }
+        Aim { head, ribs, w: w.clamp(0.0, 1.0), hunch: me.trunk.hunch, body: Body::of(me, him), met: Body::of(me, him) }
+    }
+
+    /// The same, with his body as he stands `now` (the punch's points as they were).
+    pub(crate) fn now(self, me: &Stood, now: &Stood) -> Aim {
+        Aim { body: Body::of(me, now), ..self }
     }
 }
 

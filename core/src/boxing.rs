@@ -225,6 +225,8 @@ fn step_beat(n: u8) -> (f32, f32) {
         (0.17, 0.15)
     }
 }
+/// How far a man knocked back is carried on each step of it (the rule `planted`), metres.
+const STEP_EACH: f32 = 0.32;
 /// The last of a shuffle, the feet settling back under him.
 const STEP_SETTLE: f32 = 0.15;
 /// Below this a man is tired: his punches are slower and softer, his hands drop.
@@ -534,8 +536,11 @@ impl Fighter {
 
     /// Knocked `d` metres along `dir` (his own frame), on `n` steps: his feet go with it (`pose`
     /// draws them; the simulation's knock moves him). Three steps make a stumble.
+    /// With the rule `planted` he takes a step for every `STEP_EACH` he is carried, up to five,
+    /// so that his feet keep up with him (off: two or three however far, and on a long knock
+    /// his legs stretched out stiff before and behind him as he slid).
     pub(crate) fn shuffle(&mut self, d: f32, dir: (f32, f32), n: u8) {
-        let n = n.clamp(1, 3);
+        let n = if crate::compare::on(crate::compare::Rule::Planted) { n.max((d.clamp(0.0, 1.4) / STEP_EACH).ceil() as u8).clamp(1, 5) } else { n.clamp(1, 3) };
         let (dur, gap) = step_beat(n);
         self.step_t = 0.0;
         self.step_n = n;
@@ -785,18 +790,22 @@ pub fn pose_aimed(f: &Fighter, t: f32, aim: Option<&aim::Aim>) -> Option<BoxPose
         l = mix(l, v3(0.44, 1.2, 0.2), k);
         r = mix(r, v3(-0.44, 1.16, 0.18), k);
     }
+    // (the rule `stagger`: rocked, he sways and his hands sag a little, kept up; off, they
+    // hang half down)
+    let short = crate::compare::on(crate::compare::Rule::Stagger);
     if f.stagger > 0.0 && f.stumble <= 0.0 {
         let k = smooth01(f.stagger / 0.4);
         lean += 0.1 * (t * 9.0).sin() * k - 0.05 * k;
         side += 0.13 * (t * 6.3).sin() * k;
-        crouch += 0.06 * k;
-        l.y -= 0.14 * k;
-        r.y -= 0.14 * k;
-        head.1 -= 0.12 * k;
+        crouch += if short { 0.035 } else { 0.06 } * k;
+        let sag = if short { 0.07 } else { 0.14 };
+        l.y -= sag * k;
+        r.y -= sag * k;
+        head.1 -= if short { 0.07 } else { 0.12 } * k;
     }
     // so far the guard and what he does with it, as much of it as his hands are up (a man
     // rocked has them half up); what is done to him goes on top of whatever he was doing
-    let g = s.max(if f.stagger > 0.0 { 0.55 } else { 0.0 });
+    let g = s.max(if f.stagger > 0.0 { if short { 0.85 } else { 0.55 } } else { 0.0 });
     let mut hands = [mix(v3(0.2, 0.9, 0.06), l, g), mix(v3(-0.2, 0.9, 0.06), r, g)];
     let mut w = [g, g];
     let (mut lean, mut twist, mut side, mut crouch) = (lean * g, twist * g, side * g, crouch * g);
@@ -891,6 +900,18 @@ fn swing(f: &Fighter, mv: Move, a: &mut Lay, aim: Option<&aim::Aim>) -> (f32, f3
     // where its hand ends, how much further he leans in to get it there, and how far that
     // carries his head (the hand of his guard goes with it, and stays off his chin)
     let (to, more, carry) = thrown_at(f, mv, a, aim);
+    // (with the rule `apart`, where it ends is out of him as he was where it met him, so the
+    // fist slows onto him on its way and is not stopped short at the last by `apart`)
+    let to = match aim.filter(|_| crate::compare::on(crate::compare::Rule::Apart)) {
+        Some(aim) if mv != Move::Shove => {
+            // (his figure let down by the knees, as the punch has him all the way out: the
+            // body shot dips him)
+            let dip = if mv == Move::Body { 0.17 } else { 0.0 };
+            let lift = v3(0.0, aim::drop(a.crouch + dip, f.stance), 0.0);
+            aim.met.out_of(to - lift, aim::FIST_R) + lift
+        }
+        _ => to,
+    };
     let u = f.mv_t / sp.hit;
     // a heavy punch: the wind-up first (`WIND_UP` of the way, the shoulder back, the weight
     // shifted, so that it can be read), then the hand goes out fast; the jab and the shove
@@ -948,8 +969,11 @@ fn swing(f: &Fighter, mv: Move, a: &mut Lay, aim: Option<&aim::Aim>) -> (f32, f3
             a.twist += 0.45 * ext - 0.2 * pre;
         }
         Move::Shove => {
-            a.l = mix(a.l, v3(0.15, 1.30, 0.84), ext) + v3(0.0, 0.0, -0.08) * pre;
-            a.r = mix(a.r, v3(-0.15, 1.30, 0.84), ext) + v3(0.0, 0.0, -0.08) * pre;
+            // (both hands on his chest: with the rule `apart` on the man's as he stands, if
+            // there is one, or as far as the arms go; else a fixed way out in front)
+            let (tl, tr) = shove_to(f, a, aim);
+            a.l = mix(a.l, tl, ext) + v3(0.0, 0.0, -0.08) * pre;
+            a.r = mix(a.r, tr, ext) + v3(0.0, 0.0, -0.08) * pre;
             a.twist += 0.26 * ext;
             a.lean += 0.2 * ext - 0.06 * pre;
         }
@@ -970,7 +994,8 @@ fn swing(f: &Fighter, mv: Move, a: &mut Lay, aim: Option<&aim::Aim>) -> (f32, f3
             Move::Shove => {}
         }
     }
-    if after >= 0.0 && f.landed != 0 {
+    let follow = after >= 0.0 && f.landed != 0;
+    if follow {
         // which hand, and which way the punch turns him
         let (hand, turn) = match mv {
             Move::Jab | Move::Hook => (Some(0), -1.0),
@@ -993,7 +1018,54 @@ fn swing(f: &Fighter, mv: Move, a: &mut Lay, aim: Option<&aim::Aim>) -> (f32, f3
             }
         }
     }
+    // (and kept out of him: the rule `apart`)
+    // (a punch that will miss too: it misses past him, not through him)
+    if let Some(aim) = aim.filter(|_| crate::compare::on(crate::compare::Rule::Apart)) {
+        apart(f, a, aim);
+    }
     (pre, ext)
+}
+
+/// How far clear of the other man a man's own head is kept, metres; and how much of the arm's
+/// reach a shove's hands go out to at most.
+const HEAD_CLEAR: f32 = 0.03;
+const SHOVE_REACH: f32 = 0.86;
+
+/// A man punching or shoving kept out of the other man (`aim`'s `Body`, as he stands now; the
+/// rule `apart`): the lean in behind it cut back until his own head is clear of the other's
+/// trunk and head, and each fist (a hand's goal is the middle of the fist: `aim::ARM`) put out
+/// onto the other's surface where it would go into him. A fist that lands is on him, not in
+/// him.
+fn apart(f: &Fighter, a: &mut Lay, aim: &aim::Aim) {
+    let lift = v3(0.0, aim::drop(a.crouch, f.stance), 0.0);
+    let body = aim::Body { rod: (aim.body.rod.0 + lift, aim.body.rod.1 + lift), mid: aim.body.mid + lift, ..aim.body };
+    let trunk = |lean: f32| aim::Trunk { lean, twist: a.twist, side: a.side, hunch: aim.hunch };
+    let r = aim::HEAD_R + HEAD_CLEAR;
+    for _ in 0..16 {
+        if body.inside(aim::own_head(trunk(a.lean)), r).0 <= 0.0 || a.lean <= -0.1 {
+            break;
+        }
+        a.lean -= 0.04;
+    }
+    a.l = body.out_of(a.l, aim::FIST_R);
+    a.r = body.out_of(a.r, aim::FIST_R);
+}
+
+/// Where a shove's hands go (left, right, the figure's own space): with the rule `apart` and a
+/// man to shove, flat on the front of his chest a hand's width either side of its middle, as
+/// far as the arms reach with the trunk as the shove leans it; else the book's, a fixed way
+/// out in front.
+fn shove_to(f: &Fighter, a: &Lay, aim: Option<&aim::Aim>) -> (V3, V3) {
+    let book = (v3(0.15, 1.30, 0.84), v3(-0.15, 1.30, 0.84));
+    let Some(aim) = aim.filter(|a| a.w > 0.0 && crate::compare::on(crate::compare::Rule::Apart)) else { return book };
+    let lift = v3(0.0, aim::drop(a.crouch, f.stance), 0.0);
+    let chest = aim.met.chest() + lift;
+    let side = v3(chest.z, 0.0, -chest.x).try_normalize(1e-4).unwrap_or(v3(1.0, 0.0, 0.0)) * 0.13;
+    let trunk = aim::Trunk { lean: a.lean + 0.2, twist: a.twist + 0.26, side: a.side, hunch: aim.hunch };
+    // (each fist a fist short of his chest: on it; a man out of reach is reached for with the
+    // elbows a touch bent, as a shove pushes, not snapped dead straight)
+    let to = |k: usize, book: V3, at: V3| mix(book, aim::reach(book, Some(at), trunk.shoulder(k), aim::ARM * SHOVE_REACH), aim.w);
+    (to(0, book.0, chest + side), to(1, book.1, chest - side))
 }
 
 /// Where each punch's hand ends in the book (the thrower's own space, whoever is in front of
@@ -1077,6 +1149,22 @@ fn blow(f: &Fighter, e: f32, o: &mut Took) {
             o.side += 0.12 * k;
             o.lean -= 0.03 * k;
             dh = [v3(0.18, -0.12, -0.1) * k, v3(0.04, 0.02, -0.04) * k];
+        }
+        Hit::Body if crate::compare::on(crate::compare::Rule::Stagger) => {
+            // folds a little round it, the breath driven out of him: the hand on the side it
+            // landed (a rear hand's, on his left) to his ribs, the other kept up by his chin,
+            // the knees given a little; however hard, no more than a man takes one and stays
+            // in it (the rule `stagger`: not bowed over, both hands together at his belly)
+            let c = (e * 1.2).min(1.0);
+            let k = k.min(1.2);
+            o.hands[0] = mix(o.hands[0], v3(0.15, 1.1, 0.14), c);
+            o.hands[1] = mix(o.hands[1], v3(-0.1, 1.36, 0.2), 0.5 * c);
+            o.lean += 0.1 * e + 0.14 * k;
+            o.crouch += 0.025 * e + 0.035 * k;
+            o.twist += 0.14 * k;
+            o.side += 0.05 * k;
+            o.snap = (0.0, -0.06 * e - 0.1 * k, 0.0);
+            o.w = [o.w[0].max(c), o.w[1].max(c)];
         }
         Hit::Body => {
             // folds at the waist round it, the hands drop to the belly, the knees go, the
@@ -1179,8 +1267,11 @@ mod tests {
                 assert!((p.hands[hand] - book.hands[hand]).norm() > 0.05, "{mv:?}: not where the book has it");
                 // (the other hand is the book's, but for being kept off his own head)
                 assert!((p.hands[1 - hand] - book.hands[1 - hand]).norm() < 0.09, "{mv:?}: the hand of his guard has gone from {:?} to {:?}", book.hands[1 - hand], p.hands[1 - hand]);
-                // one that will miss is the book's
+                // one that will miss is the book's (with the rule `apart` off: on, it is kept
+                // out of him too, `hands_and_head_stay_out_of_the_man_close_in`)
+                crate::compare::set(crate::compare::Rule::Apart, false);
                 let miss = pose_aimed(&f, 0.0, Some(&Aim { w: 0.0, ..aim })).unwrap();
+                crate::compare::set(crate::compare::Rule::Apart, true);
                 assert_eq!((miss.hands, miss.lean, miss.twist), (book.hands, book.lean, book.twist));
             }
             // out of the arm's reach it is reached for, leaning in, and no more
@@ -1198,6 +1289,54 @@ mod tests {
                 assert_eq!((x.hands, x.lean, x.twist), (y.hands, y.lean, y.twist), "{mv:?}: the wind-up is the book's");
             }
         }
+    }
+
+    /// Thrown at a man close in, a punch's fist and a shove's hands end on him, not in him, and
+    /// the thrower's head stays out of him however far in he leans (the rule `apart`); a shove
+    /// puts both hands on the front of his chest. Off, a shove at 0.72 m went through the front
+    /// of his chest and round his sides.
+    #[test]
+    fn hands_and_head_stay_out_of_the_man_close_in() {
+        use aim::{Aim, Body, Stood, Trunk, FIST_R};
+        let me = Stood::new(V3::zeros(), 0.0, 1.0, 1.0, None);
+        let guard = pose(&Fighter { stance: 1.0, ..Fighter::hostile(Style::Brawler) }, 0.0).unwrap();
+        let thrown = |mv: Move, d: f32| {
+            let mut f = Fighter::hostile(Style::Ladjo);
+            f.stance = 1.0;
+            assert!(f.throw(mv));
+            f.mv_t = mv.spec().hit;
+            f.mv_done = true;
+            let him = Stood::new(v3(0.0, 0.0, d), PI, 1.0, 0.5, Some(&guard));
+            let aim = Aim::of(&me, &him, 1.0);
+            let p = pose_aimed(&f, 0.0, Some(&aim)).unwrap();
+            let lift = v3(0.0, aim::drop(p.crouch, p.stance), 0.0);
+            (p, aim.body, lift)
+        };
+        let deep = |b: &Body, c: V3, r: f32| b.inside(c, r).0;
+        for mv in [Move::Jab, Move::Cross, Move::Hook, Move::Body, Move::Shove] {
+            for d in [0.55, 0.7, 0.85, 1.0] {
+                let (p, b, lift) = thrown(mv, d);
+                for k in 0..2 {
+                    let into = deep(&b, p.hands[k] - lift, FIST_R);
+                    assert!(into < 0.005, "{mv:?} at {d} m: fist {k} {into} m into him");
+                }
+                let head = aim::own_head(Trunk { lean: p.lean, twist: p.twist, side: p.side, hunch: 1.0 });
+                assert!(deep(&b, head - lift, aim::HEAD_R) < 0.005, "{mv:?} at {d} m: his head in the man's");
+            }
+        }
+        // a shove at 0.72 m: both hands on the front of his chest (flat across it, where the
+        // rod that stands for his trunk is round: up to 6 cm off the rod a hand's width aside)
+        let (p, b, lift) = thrown(Move::Shove, 0.72);
+        for k in 0..2 {
+            let gap = -deep(&b, p.hands[k] - lift, FIST_R);
+            assert!((-0.005..0.065).contains(&gap), "the shove's hand {k} is {gap} m off his chest");
+        }
+        assert!((p.hands[0] - p.hands[1]).x > 0.15, "a hand either side");
+        crate::compare::set(crate::compare::Rule::Apart, false);
+        let (p, b, lift) = thrown(Move::Shove, 0.72);
+        crate::compare::set(crate::compare::Rule::Apart, true);
+        assert!(p.hands[0].z - b.chest().z > 0.1, "off: the hands through the front of his chest, round his sides");
+        let _ = lift;
     }
 
     #[test]
@@ -1392,7 +1531,8 @@ mod tests {
 
     /// A blow shows at once (50 ms) and goes over 250 to 450 ms; each its own way: the jab
     /// snaps the head back, the cross turns head and shoulders to his right and flails the
-    /// right arm, the hook the same to his left, the body shot folds him with his hands down,
+    /// right arm, the hook the same to his left, the body shot folds him a little, a hand to his
+    /// ribs (the rule `stagger`; off, bowed over with both hands down),
     /// a blocked one leaves the head where it was; and the harder it was, and the more tired
     /// and worn he is, the more it shows.
     #[test]
@@ -1421,8 +1561,17 @@ mod tests {
         assert!(cross.snap.0 < -0.3 && cross.twist > rest.twist + 0.2 && cross.hands[1].x < rest.hands[1].x - 0.1, "the cross: to his right, the right arm out");
         let hook = peak(Hit::Hook, 1.0);
         assert!(hook.snap.0 > 0.3 && hook.twist < rest.twist - 0.2 && hook.hands[0].x > rest.hands[0].x + 0.1, "the hook: to his left, the left arm out");
+        // the body shot: folded a little round it, the hand on that side to his ribs and the
+        // other kept up, however hard (the rule `stagger`); off, bowed over, both hands down
+        for pow in [1.0, 1.9] {
+            let body = peak(Hit::Body, pow);
+            assert!(body.lean > rest.lean + 0.15 && body.lean < rest.lean + 0.4 && body.crouch > rest.crouch + 0.03 && body.crouch < rest.crouch + 0.1, "the body shot at {pow}: folded a little, {} from {}", body.lean, rest.lean);
+            assert!(body.hands[0].y < rest.hands[0].y - 0.15 && body.hands[1].y > rest.hands[1].y - 0.12, "the body shot at {pow}: his left hand to his ribs, the right kept up: {:?} from {:?}", body.hands, rest.hands);
+        }
+        crate::compare::set(crate::compare::Rule::Stagger, false);
         let body = peak(Hit::Body, 1.0);
-        assert!(body.lean > rest.lean + 0.3 && body.crouch > rest.crouch + 0.05 && body.hands[0].y < rest.hands[0].y - 0.2 && body.hands[1].y < rest.hands[1].y - 0.3, "the body shot: folded, hands down");
+        crate::compare::set(crate::compare::Rule::Stagger, true);
+        assert!(body.lean > rest.lean + 0.3 && body.crouch > rest.crouch + 0.05 && body.hands[0].y < rest.hands[0].y - 0.2 && body.hands[1].y < rest.hands[1].y - 0.3, "the body shot, the rule off: folded, hands down");
         let block = peak(Hit::Block, 1.0);
         assert!(block.snap.0.abs() < 0.01 && block.snap.1 <= 0.0 && block.hands[0].z < rest.hands[0].z - 0.05, "blocked: the arms jolted, no head snap");
         // harder, and on a tired man with a worn guard, shows more

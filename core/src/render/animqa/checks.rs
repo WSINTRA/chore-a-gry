@@ -397,6 +397,30 @@ pub(crate) fn all() -> Vec<Play> {
         Prop::None,
         vec![v("fight.footwork.in_out", "in", "round", Foot), v("fight.footwork.circle", "round", "guard", Foot), v("fight.footwork.circle_guarded", "guard", "end", Foot)],
     ));
+    // a crowd of police on foot (the rule `arms`: truncheons at two stars), on The Green: he
+    // fights them by himself (`box auto`); measured him, then an officer, then close in on one
+    let police = |n: usize, more: Vec<Step>| -> Vec<Step> {
+        let mut s = vec![Cmd("tp -30 -45 0"), Cmd("look 0 0.28"), Wait(1.0), Cmd("dev noheat 0"), Cmd("heat 2 300")];
+        s.extend(std::iter::repeat_n(Cmd("ped cop"), n));
+        s.push(Wait(0.6));
+        wrap(s, more)
+    };
+    p.push(play("police-crowd", police(4, vec![Cmd("box auto on"), Mark("brawl"), Wait(16.0)]), Who::Player, Prop::None, vec![v("fight.police.crowd", "brawl", "end", Foot)]));
+    p.push(play("police-officer", police(1, vec![Cmd("box auto on"), Mark("brawl"), Wait(12.0)]), Who::Foe, Prop::None, vec![v("fight.police.officer", "brawl", "end", Foot)]));
+    p.push(play(
+        "police-close",
+        police(1, vec![Cmd("box lock"), Cmd("box foe near 6 0.72"), Wait(0.6), Mark("shove"), Tap(K_SHOVE), Wait(1.2), Cmd("box foe near 6 0.72"), Wait(0.5), Mark("body"), Down(K_SHIFT | K_ALT), Wait(0.1), Up(K_SHIFT | K_ALT), Wait(1.2)]),
+        Who::Player,
+        Prop::None,
+        vec![View { edges: &["shove"], ..v("fight.police.shove_close", "shove", "body", Foot) }, View { edges: &["body"], ..v("fight.police.body_close", "body", "end", Foot) }],
+    ));
+    p.push(play(
+        "police-down",
+        police(1, vec![Cmd("box lock"), Cmd("box foe near 6"), Wait(0.8), Mark("ko"), Cmd("box ko back"), Wait(1.5)]),
+        Who::Foe,
+        Prop::None,
+        vec![View { edges: &["ko"], ..v("fight.police.officer_down", "ko", "end", Rag) }],
+    ));
     p.push(play(
         "knockdown",
         green(vec![Mark("knock"), Cmd("knock 3 0 2"), UntilP(Probe::Ragdoll, 2.0), Mark("down"), UntilP(Probe::Afoot, 12.0), Mark("up"), Wait(2.5)]),

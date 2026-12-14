@@ -727,3 +727,112 @@ pub(crate) fn edge(p: &Played, mark: &str, out: &mut Vec<M>) {
         }
     }
 }
+
+/// Two men of a fight through each other (`Frame::other`, two-figure): the head (a ball of
+/// `aim::HEAD_R` about its middle) and each fist (a ball of `aim::FIST_R` about the forearm's
+/// end, `wrist_*`: where a punch's goal is, `aim::ARM`, and the probe's fist) of either man against the other's trunk (a rod from the pelvis to the neck,
+/// `aim::TRUNK_R` thick, its round top at the foot of his neck) and head: how deep the deepest went, cm, and the share of the frames
+/// with the two together that have any of it past 2 cm (a fist on a man is at his surface).
+pub(crate) fn clip(f: &[Frame], out: &mut Vec<M>) {
+    use crate::boxing::aim::{FIST_R, HEAD_R, TRUNK_R};
+    let (mut worst, mut at, mut n, mut deep) = (0.0f32, String::new(), 0usize, 0usize);
+    for x in f {
+        let (Some(a), Some(b)) = (&x.fig, &x.other) else { continue };
+        if !a.shown || !b.shown {
+            continue;
+        }
+        n += 1;
+        let mut most = 0.0f32;
+        for (me, him, who) in [(a, b, "his"), (b, a, "other's")] {
+            // (the rod's round top comes to the foot of his neck, not round his chin)
+            let (p, q) = (him.p[PELVIS], him.p[NECK_P]);
+            let q = q - (q - p).normalize() * TRUNK_R * him.scale;
+            for (i, r, part) in [(HEAD, HEAD_R, "head"), (WRIST[0], FIST_R, "fist_l"), (WRIST[1], FIST_R, "fist_r")] {
+                let c = me.p[i];
+                let in_trunk = TRUNK_R * him.scale + r * me.scale - seg_dist(c, c, p, q);
+                let in_head = HEAD_R * him.scale + r * me.scale - (c - him.p[HEAD]).norm();
+                let d = in_trunk.max(in_head) * 100.0;
+                most = most.max(d);
+                if d > worst {
+                    (worst, at) = (d, format!("f{} {who} {part} in {}", x.k, if in_trunk >= in_head { "trunk" } else { "head" }));
+                }
+            }
+        }
+        deep += (most > 2.0) as usize;
+    }
+    if n == 0 {
+        return;
+    }
+    out.push(m("clip_max_cm", worst.max(0.0), "cm", Better::Lower, at));
+    out.push(m("clip_frames_pct", deep as f32 / n as f32 * 100.0, "%", Better::Lower, ""));
+}
+
+/// A man bowed over on his feet (not on the floor): the trunk's lean off
+/// the upright (pelvis to neck), the most, degrees; the longest stretch it stays past 25°,
+/// seconds; and the most his hips come down from their height at the window's first frame, cm.
+/// A blow taken is a short stagger that comes back to the guard; a bow held is the fault.
+pub(crate) fn bow(f: &[Frame], out: &mut Vec<M>) {
+    let (mut worst, mut at, mut run, mut longest, mut lat, mut drop, mut dat) = (0.0f32, String::new(), 0usize, 0usize, String::new(), 0.0f32, String::new());
+    let mut hip0: Option<f32> = None;
+    for x in f {
+        let Some(g) = x.fig.as_ref().filter(|g| g.shown && !worldly(g)) else { continue };
+        if x.rag || x.seated {
+            run = 0;
+            continue;
+        }
+        let up = g.p[NECK_P] - g.p[PELVIS];
+        let lean = (up.y / up.norm().max(1e-4)).clamp(-1.0, 1.0).acos().to_degrees();
+        if lean > worst {
+            (worst, at) = (lean, format!("f{}", x.k));
+        }
+        run = if lean > 25.0 { run + 1 } else { 0 };
+        if run > longest {
+            (longest, lat) = (run, format!("to f{}", x.k));
+        }
+        let ground = g.ground.iter().cloned().fold(f32::MIN, f32::max);
+        let hip = g.p[PELVIS].y - ground;
+        let h0 = *hip0.get_or_insert(hip);
+        if (h0 - hip) * 100.0 > drop {
+            (drop, dat) = ((h0 - hip) * 100.0, format!("f{}", x.k));
+        }
+    }
+    out.push(m("bow_max_deg", worst, "deg", Better::Lower, at));
+    out.push(m("bow_held_s", longest as f32 / HZ, "s", Better::Lower, lat));
+    out.push(m("hip_drop_cm", drop, "cm", Better::Lower, dat));
+}
+
+/// A man carried along the ground with both feet on it (knocked back, or put down by a blow
+/// and carried off his feet with it; not a ragdoll's physics): the frames in which he goes at
+/// 1 m/s and more and both his feet (heel or ball within 3 cm of the ground) glide over it
+/// with him (each at 0.7 of his speed or more), as a board slides, seconds in all; and the fastest such glide, cm/s. A man knocked back steps, and one
+/// knocked down goes over his planted feet before the blow carries him off them.
+pub(crate) fn carried(f: &[Frame], out: &mut Vec<M>) {
+    let (mut glide, mut fastest, mut at, mut seen) = (0usize, 0.0f32, String::new(), false);
+    for w in f.windows(2) {
+        let (Some(a), Some(b)) = (&w[0].fig, &w[1].fig) else { continue };
+        if w[1].seated || worldly(b) || worldly(a) || !a.shown || !b.shown {
+            continue;
+        }
+        seen = true;
+        let foot = |s: usize| {
+            let down = [HEEL[s], BALL[s]].iter().zip([b.ground[3 * s], b.ground[3 * s + 1]]).any(|(&i, g)| b.p[i].y - g < 0.03);
+            let v = [HEEL[s], BALL[s]].iter().map(|&i| (b.p[i] - a.p[i]).xz().norm() * HZ).fold(f32::MAX, f32::min);
+            (down, v)
+        };
+        let ((d0, v0), (d1, v1)) = (foot(0), foot(1));
+        // (carried: going over 1 m/s, and both feet down going with him, not one planted under
+        // a step or a run)
+        let go = (b.root - a.root).xz().norm() * HZ;
+        if go > 1.0 && d0 && d1 && v0.min(v1) > 0.7 * go {
+            glide += 1;
+            if v0.min(v1) > fastest {
+                (fastest, at) = (v0.min(v1), format!("f{}", w[1].k));
+            }
+        }
+    }
+    if !seen {
+        return;
+    }
+    out.push(m("carried_glide_s", glide as f32 / HZ, "s", Better::Lower, ""));
+    out.push(m("carried_glide_peak_cm_s", fastest * 100.0, "cm/s", Better::Lower, at));
+}

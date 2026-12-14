@@ -74,6 +74,9 @@ Every figure is measured by the first group below; the other groups are added by
 | `foot_slide_cm_s`, `foot_slide_peak_cm_s` | Feet (`Foot`, `Still`, `Rag`, `Board` when afoot). A heel or ball within 3 cm of the ground, and not swinging forward against the hips (a swinging foot that skims low is in its swing, not planted), is planted. This is how far a planted one drifts across it, in cm per second planted, and the fastest drift. |
 | `sink_cm`, `float_cm` | The deepest a sole goes into the ground. Float is the most the lowest sole stays off the ground over any half second: a figure that never touches down floats. |
 | `drawn_off_max_cm`, `_mean_cm` | The figure drawn against where the simulation has him (afoot). |
+| `clip_max_cm`, `clip_frames_pct` | Two fighters through each other (`fight.*` afoot, with the other man of the fight recorded). Each man's head (a ball of `aim::HEAD_R`) and each fist (a ball of `aim::FIST_R` about the forearm's end) against the other's trunk (a rod `aim::TRUNK_R` thick from pelvis to the foot of the neck) and head: the deepest, cm, and the share of frames deeper than 2 cm. |
+| `bow_max_deg`, `bow_held_s`, `hip_drop_cm` | A man on his feet bowed over (`fight.*` afoot): the most his trunk (pelvis to neck) leans off upright, the longest it stays over 25 degrees, and the most his hips come down from where they were at the start. |
+| `carried_glide_s`, `carried_glide_peak_cm_s` | Carried on stiff legs (`fight.*` afoot and ragdoll): how long he goes over 1 m/s with both feet on the ground (within 3 cm) gliding with him (each at 0.7 of his speed or more), and the fastest. |
 | `facing_lag_mean_deg`, `_max_deg` | The way the figure faces against the way it goes, above 1 m/s. |
 | `grip_l`, `grip_r`, `seat`, `peg_l`, `peg_r` `_max_cm`, `_mean_cm` | Contacts held while riding (`Ride`): the wrists against the grips as drawn, the hips against the seat, and the shin's end under the ankle (what the legs are posed to put down) against the peg or the deck. A foot put down at a stop counts as off the peg, so it is in today's baseline. |
 | `wheel_sink_cm`, `wheel_float_cm` | Its wheels against the surface under them. `float` is the least height of the lowest wheel held over a third of a second. |
@@ -118,7 +121,8 @@ One play is a script on a fresh game; the checks are stretches of it between mar
   - hit by each punch;
   - an NPC throwing each (`fight.npc.throws.*`, measuring him);
   - footwork in and out and round him, bare and guarded;
-  - knocked down and the get-up, his and a man's.
+  - knocked down and the get-up, his and a man's;
+  - the police with truncheons (`fight.police.*`): him in a crowd of four, an officer fighting him, a shove and a body shot at 0.72 m, and an officer knocked down.
 - `gun.*`: draw, aim and fire, holster, strafe.
 - `police.truncheon.*`: an officer put down in front of him at three stars, his truncheon drawn (`drawn`), squared up and swinging it (`squared`); one who runs after him (`chase`) and comes up to him (`arrive`).
 - `car.<kind>.get_in`, `.sat`, `.get_out`, for the hatch, sedan, van, sports, mini, jeep, pickup, police car, horsebox and bus:
