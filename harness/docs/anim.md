@@ -193,8 +193,11 @@ height; every captured frame was exactly 1/60 s of game time.
 The worst of it then, for the author to judge in game (not fixed here):
 - the mantle onto a wall and onto a car roof: the pelvis jumps 87 cm and 79 cm in one frame (a
   hand 103 cm), a snap rather than a climb;
-- the bike's rear wheel 28 cm into a rise on the road at about (-672, 35), and bike and rider
-  jumping 21 cm in a frame over it (`moto.cruise`);
+- the bike's rear wheel 28 cm into the bank of Whinney Gill at about (-672, 35), and bike and
+  rider jumping 21 cm in a frame over it (`moto.cruise`). No road is there: the ride goes north
+  over open grass in Carr Lane Estate and crosses the gill's natural channel, a bank of about 1
+  in 2.4 down to its bed. That is fair terrain, not a map fault, and the map is left as it is;
+  every road that crosses a beck goes over on a small bridge;
 - the jumps' and rolls' peaks of jerk (the hands and head at the take-off and the roll's end);
 - the mount from in front: the right leg folded heel to hip, the ankle 10 cm from the hip, as it
   goes over (`knee_backward_deg` reads it as 179: the knee bent past its range);
