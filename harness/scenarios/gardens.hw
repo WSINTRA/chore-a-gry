@@ -1,0 +1,72 @@
+# Back gardens (core/src/sim/garden_tests.rs): a block of council semis off the avenues of Whinney Garth Estate, its gardens running west from the backs of the houses. A panda car driven across the gardens stops at the fence between two of them (it went through the panels and on across the row); driven down a garden, it stops at the shed (it stood wedged in it, its roof level with the bonnet); a car blown up in a garden throws him at a panda parked across it: he lies clear of the car and the fences (an officer lay with half his body in a bonnet), and knocked back against the house he lies clear of its wall (he lay half in it). The wreck stands on its wheels on the grass.
+hud off
+time 12
+hp 9000
+deserted
+dev noheat 1
+# --- across the gardens, south, at the fence between the first two (local x = 6, z = -30.4)
+tp 70 -40 0
+spawn police
+mount
+until in_car == true 4
+cartp 58.2 -33.4 0.018
+wait 0.5
+photo 63.5 3.2 -36 57 0.3 -30.5
+key w down
+wait 2.5
+key w up
+wait 0.5
+state fence
+expect z < -31.5
+shot fence-stopped
+photo 58.6 6 -27.5 58.2 0.3 -31.5
+shot fence-stopped-above
+photo off
+# --- down the next garden, west, at its shed (its middle at 54.0, -29.0)
+cartp 57.9 -29.0 -1.553
+wait 0.5
+key w down
+wait 2.5
+key w up
+wait 0.5
+state shed
+expect x > 56.4
+photo 58.5 1.6 -26.3 54.2 1.0 -29.0
+shot shed-stopped
+photo 61.5 4.5 -29.0 54.0 0.6 -29.0
+shot shed-stopped-behind
+photo off
+# --- a blast in the first garden: the panda parked across the lawn, him stood between it and
+# a saloon set alight: the blast throws him at the panda
+cartp 61.5 -33.46 0.018
+wait 0.5
+tp 59.7 -33.43 -1.553
+spawn sedan
+wait 0.3
+tp 58.5 -33.41 -1.553
+ignite 54.65 -33.34
+photo 59.55 1.8 -31.36 61.5 0.4 -33.4
+until ragdoll == true 6
+wait 0.9
+shot blast-thrown-at-the-panda
+wait 0.6
+state blast
+shot blast-down-by-the-panda
+photo 60.5 6 -33.4 56 0 -33.4
+shot blast-from-above
+photo 57.6 0.7 -35.6 54.65 0.4 -33.34
+shot blast-wreck-low
+photo off
+# --- knocked back against the back wall of the next house (local x 9, the wall at local z 7.5)
+tp 63.31 -27.49 -1.553
+wait 1
+photo 59.64 1.5 -26.0 63.7 0.3 -27.5
+knock 7 0 1.5
+wait 0.8
+state knocked
+shot knocked-at-the-house
+wait 0.8
+shot knocked-at-the-house-later
+photo 61.0 3.5 -29.5 63.7 0.2 -27.5
+shot knocked-at-the-house-above
+photo off
