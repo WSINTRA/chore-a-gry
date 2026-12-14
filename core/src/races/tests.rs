@@ -95,3 +95,37 @@ fn every_route_takes_as_long_as_its_kind_should() {
     let bad = courses::out_of_band(top);
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
+
+/// The routes open with the Pavement Proficiency passed, at any grade and without `races
+/// unlock`, and stay open over a save and a reload; `races lock` still shuts them (nothing of
+/// them left in the town) and `races unlock` opens them again.
+#[test]
+fn open_once_the_proficiency_is_passed_and_the_harness_can_still_shut_them() {
+    let mut s = Sim::new(7);
+    let mut f = Races::default();
+    let props = s.props().len();
+    assert_eq!(field(&f.fields(&s), "race_unlocked"), "false", "shut before a pass");
+    // a plain Pass: the run's end at a time slower than every old lad's
+    let mut p = crate::proficiency::Proficiency::default();
+    crate::proficiency::finish_at(&mut p, &mut s, crate::proficiency::Grade::Pass);
+    assert!(passed_proficiency(&s));
+    assert_eq!(field(&f.fields(&s), "race_unlocked"), "true", "open after a plain Pass");
+    cmd(&mut f, &mut s, "race route show green");
+    assert_eq!(field(&f.fields(&s), "race_route"), "green");
+    assert_eq!(field(&f.fields(&s), "race_refused"), "0");
+    // over a save and a reload
+    let kept = s.extra_save();
+    let mut b = Sim::new(7);
+    b.extra_load(&kept);
+    assert_eq!(field(&Races::default().fields(&b), "race_unlocked"), "true", "open after a reload: {kept}");
+    // the harness shuts them, passed or not: the route taken up, a new one refused
+    cmd(&mut f, &mut s, "races lock");
+    frame(&mut f, &mut s);
+    assert_eq!(field(&f.fields(&s), "race_unlocked"), "false");
+    assert_eq!(s.props().len(), props, "nothing of them left");
+    cmd(&mut f, &mut s, "race route show green");
+    assert_eq!(field(&f.fields(&s), "race_route"), "none");
+    assert_eq!(field(&f.fields(&s), "race_refused"), "1");
+    cmd(&mut f, &mut s, "races unlock");
+    assert_eq!(field(&f.fields(&s), "race_unlocked"), "true");
+}

@@ -9,8 +9,9 @@ route ridden end to end). The race itself (rivals, a start, prizes) is not built
 ## Who may ride them
 
 The routes are open once he has passed the Pavement Proficiency, at any grade
-(`races::passed_proficiency`, which answers `false` until `core/src/proficiency.rs` is on main
-and is then one line: `crate::proficiency::passed(sim)`), or once the harness has opened them.
+(`races::passed_proficiency`, one line: `crate::proficiency::passed(sim)`, kept over a save as
+`pp=1`), or once the harness has opened them. The harness's `races unlock` and `races lock` are
+an override for testing: either holds, passed or not, until the other is given.
 Shut, nothing of them is in the town and a route asked for is refused (a toast, `race_refused`).
 Open, nothing appears until a route is shown, and then only that route's gates.
 
@@ -18,8 +19,8 @@ Open, nothing appears until a route is shown, and then only that route's gates.
 
 | Command | Meaning |
 | --- | --- |
-| `races unlock` | opens the routes, as passing the Proficiency does |
-| `races lock` | shuts them again (only what the harness opened: a pass stays a pass), and takes down any route shown |
+| `races unlock` | opens the routes, as passing the Proficiency does (passed or not) |
+| `races lock` | shuts them, passed or not (an override for testing: the pass itself is kept), and takes down any route shown |
 | `race route list` | a toast of every route: its name, key, length, expected time at the scooter's top speed, difficulty (`race_list` has the keys) |
 | `race route show <key>` | that route shown: a pair of cones across the pavement at each checkpoint, a double gate at the start and at a sprint's finish; any other route's taken up |
 | `race route drive <key>` | shown, and him on a scooter at its start facing along it, and the bot riding it: along the line, waiting for anybody just ahead of him and for a vehicle on the move at a crossing, backing off when stood still against something, every checkpoint in order, every lap, to the finish |

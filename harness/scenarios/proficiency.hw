@@ -1,4 +1,4 @@
-# The Pavement Proficiency (core/src/proficiency.rs, harness/docs/proficiency.md): the cone course laid on open ground, a clean run by the bot (no cone down, stopped in the box), a sloppy one straight down the slalom (cones charged, no Distinction), F at the finish for another go, and with the course taken up the scooter is the scooter (near its top speed, stopped at once off the throttle).
+# The Pavement Proficiency (core/src/proficiency.rs, harness/docs/proficiency.md): the cone course laid on open ground, a clean run by the bot (no cone down, stopped in the box), a sloppy one straight down the slalom (cones charged, no Distinction), F at the finish for another go, the pass opening the scooter race routes (no `races unlock`), and with the course taken up the scooter is the scooter (near its top speed, stopped at once off the throttle).
 hud on
 time 11
 # (by the paved square on The Front: hard, open ground; `prof set` finds room for it there)
@@ -12,6 +12,7 @@ state set
 expect prof == idle
 expect scoot_on == true
 expect prof_cones == 0
+expect race_unlocked == false
 shot course
 orbit 200 14 9 0
 wait 0.3
@@ -34,6 +35,9 @@ expect prof_time > 30
 expect prof_time < 70
 expect prof_grade != ""
 expect prof_best > 0
+# (a pass, at any grade: the race routes are open, and the first pass says so)
+expect race_unlocked == true
+expect toast_last ~ THE PAVEMENT RACE ROUTES ARE NOW OPEN
 shot card-clean
 # --- again (F at the finish), cutting the slalom: cones go down and are charged
 tap f
@@ -64,3 +68,10 @@ expect scoot_mph > 7
 key w up
 wait 1.2
 expect scoot_mph < 0.5
+# --- passed: a race route is let be shown, with no `races unlock`
+race route show highstreet
+wait 0.3
+expect race_route == highstreet
+expect race_refused == 0
+expect race_markers >= 10
+race route hide

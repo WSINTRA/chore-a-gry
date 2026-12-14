@@ -5,12 +5,12 @@
 //!
 //! The routes are open once he has passed the Pavement Proficiency, at any grade
 //! (`passed_proficiency`, the one question asked of the test), or once the harness has opened
-//! them (`races unlock`). Until then nothing of them is in the town; after, nothing is either
+//! them (`races unlock`; `races lock` shuts them, passed or not, for testing). Until then nothing of them is in the town; after, nothing is either
 //! until one is chosen (`race route show <key>`): then that one route's checkpoints are marked
 //! by pairs of cones across the pavement, and only that one's (a few dozen props at most).
 //!
 //! The state is the feature's own (`Races`, held by the shell's list): whether the harness has
-//! opened them, the route shown and its cones, and the bot.
+//! opened or shut them, the route shown and its cones, and the bot.
 use crate::courses::{self, Course, Laid};
 use crate::feature::{Cx, Feature, StoryView};
 use crate::footing::{self, Asker, Hint, Kind as Foot};
@@ -19,12 +19,9 @@ use crate::roads::{add, mul, P};
 use crate::sim::{scooter, CarKind, Cue, Input, Known, PropCue, Reply, Sim};
 use crate::world::PropKind;
 
-/// Has he passed the Pavement Proficiency, at any grade? The proficiency test's own answer
-/// (`core/src/proficiency.rs`, on its own branch): until it is on main nothing passes it, and
-/// only the harness's `races unlock` opens the routes. When it is, this is the one line to
-/// change: `crate::proficiency::passed(sim)`.
-fn passed_proficiency(_sim: &Sim) -> bool {
-    false
+/// Has he passed the Pavement Proficiency, at any grade? The proficiency test's own answer.
+fn passed_proficiency(sim: &Sim) -> bool {
+    crate::proficiency::passed(sim)
 }
 
 /// How far either side of the line a gate's cones stand, at most and at least, metres.
@@ -86,8 +83,8 @@ struct Shown {
 /// The feature: the routes opened or not, the one shown, the bot.
 #[derive(Default)]
 pub(crate) struct Races {
-    /// The harness opened them (`races unlock`).
-    opened: bool,
+    /// The harness opened them (`races unlock`) or shut them (`races lock`), over the pass.
+    forced: Option<bool>,
     shown: Option<Shown>,
     bot: Bot,
     /// The next checkpoint to pass, of `Shown::cps`.
@@ -109,7 +106,7 @@ pub(crate) struct Races {
 impl Races {
     /// The routes are open to him.
     fn open(&self, sim: &Sim) -> bool {
-        self.opened || passed_proficiency(sim)
+        self.forced.unwrap_or_else(|| passed_proficiency(sim))
     }
 
     /// Route `k` shown: its cones put down (any other route's taken up).
@@ -197,10 +194,10 @@ impl Races {
                     if !self.open(sim) {
                         crate::js::toast("The pavement races are open");
                     }
-                    self.opened = true;
+                    self.forced = Some(true);
                 }
                 Some("lock") => {
-                    self.opened = false;
+                    self.forced = Some(false);
                     if !self.open(sim) {
                         self.hide(sim);
                     }

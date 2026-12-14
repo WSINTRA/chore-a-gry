@@ -15,13 +15,15 @@
 //! `Spec`, never written here), lent (brought by `bring_car`, nobody's, no heat); the loose
 //! horses are kept off it while a run is on (`TownCue::KeepClear`). The whistle is a flash on the
 //! page and the count's beep; the clock's start and stop the click. No officer, no barks, no
-//! art, nothing saved.
+//! art. One thing is saved: that he has passed, at any grade (`passed`, `KEPT`: `pp=`), which
+//! opens the scooter races (`races.rs`); the first pass says so (`OPENED`).
 //!
 //! Its state is its own (`Proficiency`, held by the shell's list); it ticks in `after_story`, as
-//! the eggs do, and takes the keys in `input` (F at the finish; the bot's pedals).
+//! the eggs do, and takes the keys in `input` (F at the finish; the bot's pedals). The pass is
+//! kept with the world (`sim::Parts`, as `firsts.rs`), so that a save and the races can read it.
 use crate::feature::{Cx, Feature, Page, StoryView};
 use crate::math::{hash, wrap_angle};
-use crate::sim::{Car, CarKind, Cue, Fx, Input, Known, Mine, PropCue, Sim, TownCue};
+use crate::sim::{Car, CarKind, Cue, Fx, Input, Kept, Known, Mine, PropCue, Sim, TownCue};
 use crate::world::PropKind;
 
 // ---- the course, in its own frame: `r` metres to the right of the way in, `f` metres ahead
@@ -469,6 +471,21 @@ pub(crate) struct Proficiency {
     clear: bool,
 }
 
+/// He has passed, at any grade (kept with the world, `sim::Parts`; saved: `pp=`).
+#[derive(Default)]
+struct Passed(bool);
+
+/// Has he passed the Pavement Proficiency, at any grade, this game or a saved one?
+pub(crate) fn passed(sim: &Sim) -> bool {
+    sim.parts().get::<Passed>().is_some_and(|p| p.0)
+}
+
+/// The pass in a save (`app::systems::KEPT`): `pp=1`, only once he has passed.
+pub(crate) const KEPT: Kept = Kept { key: "pp", save: |s| passed(s).then(|| "1".to_string()), load: |s, v| s.parts.own::<Passed>().0 = v == "1" };
+
+/// What the first pass tells him (the HUD's toast, over the card).
+pub(crate) const OPENED: &str = "CERTIFICATE ISSUED: THE PAVEMENT RACE ROUTES ARE NOW OPEN TO YOU";
+
 /// The prompt for F at the finish.
 const AGAIN: &str = "Have another go";
 
@@ -791,6 +808,12 @@ impl Proficiency {
         self.grade = Some(g);
         s.show(Fx::Sound { name: "click", vol: 1.0 });
         s.show(Fx::Sound { name: if g == Grade::Distinction { "discover" } else { "coin" }, vol: 0.9 });
+        // (any grade is a pass: the first is kept, saved soon, and opens the races)
+        if !passed(s) {
+            s.parts.own::<Passed>().0 = true;
+            s.progress.stale();
+            s.show(Fx::Toast(OPENED.into()));
+        }
     }
 
     /// The time shown: the clock and what has been charged so far, or the card's.
@@ -923,6 +946,21 @@ impl Feature for Proficiency {
     fn hud(&mut self, cx: &mut Cx, page: &mut Page) {
         self.panel(cx.sim, page);
     }
+}
+
+/// A run's end as `tick` comes to it, at a time the card grades `g` (stopped in the box), for
+/// the tests here and other features' (the races').
+#[cfg(test)]
+pub(crate) fn finish_at(p: &mut Proficiency, s: &mut Sim, g: Grade) {
+    let lads = p.card();
+    p.clock = match g {
+        Grade::Distinction => lads[0] - 1.0,
+        Grade::Merit => lads[1] - 0.5,
+        Grade::Pass => lads[2] + 60.0,
+    };
+    p.stop = Some(0.0);
+    p.finish(s);
+    assert_eq!(p.grade, Some(g), "a time of {} against {lads:?}", p.clock);
 }
 
 #[cfg(test)]

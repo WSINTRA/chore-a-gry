@@ -203,7 +203,7 @@ The scooter's handling is not touched. The do-no-harm check is that `scooter.hw`
    - the old lads waiting with dry barks (a `barks` scene; the author records the voice-overs, with scripts left per character as `voice-scripts` says);
    - the old lad's lent scooter as the way in;
    - the Pass, Merit and Distinction card.
-2. **Best times saved** through `KEPT`.
+2. **Best times saved** through `KEPT`. (The pass itself is saved: `pp=1`, which opens the scooter race routes, `core/src/races.rs`, with a toast the first time.)
 3. **Heats:** two old lads run the same course alongside him as scooter cars on a fixed line. That is a dual slalom, with rival styles borrowed from `trotting/rival.rs`. It makes the time trial a race on a closed course, which is far safer than idea 1's pavements.
 4. **Variants:** a dusk course with the scooters' lamps, a wet course in the rain (`weather.rs`), and a "Grand Final" course on The Green on fair day.
 5. **Only then, if the author wants a full race:** the Pension Day Handicap, reusing the heats' rival driving. Questions for the author first:
