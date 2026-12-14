@@ -367,8 +367,9 @@ impl App {
             // the speedo, in mph as a 1998 British car's was (the sim runs in m/s)
             car.map_or(0.0, |c| c.speed() * MPH),
             car.map_or(0.0, |c| (c.hp / c.kind.spec().hp * 100.0).max(0.0)),
-            // (no F prompt while a cut scene or a conversation has him: F moves the talk on)
-            crate::json::string(&if self.story.control { String::new() } else { self.story.swap_hud(s.prompt) }),
+            // (no F prompt while a cut scene or a conversation has him: F moves the talk on; nor
+            // "Enter vehicle" once it is learnt: `firsts::shown`)
+            crate::json::string(&if self.story.control { String::new() } else { self.story.swap_hud(crate::firsts::shown(s, s.prompt)) }),
             crate::json::string(&s.district.to_string()),
             p.x,
             p.z,

@@ -230,10 +230,14 @@ pub(crate) enum Rule {
     /// the use key's prompt is for a vehicle he faces and is close to, and not in a fight with
     /// the police. Off, as before.
     Cordon,
+    /// The use key's generic "Enter vehicle" prompt is learnt: once he has got into a vehicle
+    /// with F `firsts::LEARNT` times it is no longer shown (F works as ever; every other prompt
+    /// is shown as before: `firsts.rs`, `shown`). Off, always shown, as before.
+    Learnt,
 }
 
 /// Each by the name the command, the page and the snapshot use.
-const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear), ("ring", Rule::Ring), ("lunge", Rule::Lunge), ("glance", Rule::Glance), ("neck", Rule::Neck), ("bottle", Rule::Bottle), ("hurt", Rule::Hurt), ("winded", Rule::Winded), ("doors", Rule::Doors), ("haunch", Rule::Haunch), ("keep", Rule::Keep), ("kept", Rule::Kept), ("trot", Rule::Trot), ("facegoal", Rule::Facegoal), ("cometo", Rule::Cometo), ("onhome", Rule::Onhome), ("match", Rule::Match), ("grid", Rule::Grid), ("tend", Rule::Tend), ("tended", Rule::Tended), ("drive", Rule::Drive), ("scooters", Rule::Scooters), ("scootlife", Rule::Scootlife), ("arms", Rule::Arms), ("motowheels", Rule::Motowheels), ("jumparms", Rule::Jumparms), ("punchroll", Rule::Punchroll), ("turnroll", Rule::Turnroll), ("mantle", Rule::Mantle), ("motolife", Rule::Motolife), ("motosteer", Rule::Motosteer), ("rollrise", Rule::Rollrise), ("truncheon", Rule::Truncheon), ("crowdcam", Rule::Crowdcam), ("cordon", Rule::Cordon)];
+const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear), ("ring", Rule::Ring), ("lunge", Rule::Lunge), ("glance", Rule::Glance), ("neck", Rule::Neck), ("bottle", Rule::Bottle), ("hurt", Rule::Hurt), ("winded", Rule::Winded), ("doors", Rule::Doors), ("haunch", Rule::Haunch), ("keep", Rule::Keep), ("kept", Rule::Kept), ("trot", Rule::Trot), ("facegoal", Rule::Facegoal), ("cometo", Rule::Cometo), ("onhome", Rule::Onhome), ("match", Rule::Match), ("grid", Rule::Grid), ("tend", Rule::Tend), ("tended", Rule::Tended), ("drive", Rule::Drive), ("scooters", Rule::Scooters), ("scootlife", Rule::Scootlife), ("arms", Rule::Arms), ("motowheels", Rule::Motowheels), ("jumparms", Rule::Jumparms), ("punchroll", Rule::Punchroll), ("turnroll", Rule::Turnroll), ("mantle", Rule::Mantle), ("motolife", Rule::Motolife), ("motosteer", Rule::Motosteer), ("rollrise", Rule::Rollrise), ("truncheon", Rule::Truncheon), ("crowdcam", Rule::Crowdcam), ("cordon", Rule::Cordon), ("learnt", Rule::Learnt)];
 
 thread_local! {
     /// A bit for each that is off.
