@@ -16,7 +16,7 @@
 ## Snapshot fields
 
 The moveset on foot (`core/src/sim/moves.rs`, posed by `core/src/render/moves.rs`; scenario
-`moves`): `move` (`ground crouch air land roll rollout`, `""` in a vehicle, getting in, or a
+`moves`): `move` (`ground crouch air land roll rollout climb`; `climb`: the half second getting up onto a wall or a car he jumped at, `on` changing at its end; `""` in a vehicle, getting in, or a
 ragdoll), `stamina` (0..1, breath for sprinting) and `blown` (ran it out: a slower sprint until a
 third is back), `air_h` (feet above the ground under him), `jump_peak` (the last jump's highest
 point above where he took off), `land` (how the last landing went: `land rollout fall`), `on`

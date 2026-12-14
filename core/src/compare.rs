@@ -184,9 +184,10 @@ pub(crate) enum Rule {
     /// (`render/turnroll.rs`; the scooter's rider by `render/scooters.rs` `LEAN_IN`); off,
     /// upright on their wheels and the rider leaned as before.
     Turnroll,
-    /// Getting up onto a wall or a car's roof is drawn as a climb: hands to the edge and planted,
-    /// pressed up with his chest over it, a foot onto the top and stood up, over 0.45 s
-    /// (`render/mantle.rs`); off, drawn on top at once.
+    /// Getting up onto a wall or a car's roof is a climb of 0.5 s: carried up and over onto it
+    /// (the keys do not move him; hurt, knocked or the top gone, he drops), hands to the edge
+    /// and planted, pressed up with his chest over it, a foot onto the top and stood up
+    /// (`sim/mantle.rs`, `render/mantle.rs`); off, on top in one step, as before.
     Mantle,
     /// A bike's rider sits to what it does: leans a touch further into a turn than the bike,
     /// tucked in, his head into it and nearer level, braced back by the pull and thrown forward

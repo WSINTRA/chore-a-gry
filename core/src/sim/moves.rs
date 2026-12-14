@@ -78,6 +78,8 @@ pub enum Move {
     Roll,
     /// A forward roll out of a hard or fast landing.
     RollOut,
+    /// MANTLE: getting up onto a wall or a car's roof (`Moves::climb`, `sim/mantle.rs`).
+    Climb,
 }
 
 impl Move {
@@ -89,6 +91,7 @@ impl Move {
             Move::Land => "land",
             Move::Roll => "roll",
             Move::RollOut => "rollout",
+            Move::Climb => "climb",
         }
     }
 }
@@ -151,6 +154,8 @@ pub struct Moves {
     /// as the last step of it left it (anything else that turns him ends it). A sharp turn takes
     /// a third of a second now: the keys let go part way, he finishes it.
     facing: Option<(f32, f32)>,
+    /// MANTLE: the climb up onto a top under way (`Move::Climb`).
+    pub(crate) climb: Option<super::mantle::Mantle>,
 }
 
 /// The fastest his whole body turns to face the way he is going, radians a second (520
@@ -220,6 +225,7 @@ impl Default for Moves {
             last_xz: (0.0, 0.0),
             turn: 0.0,
             facing: None,
+            climb: None,
         }
     }
 }
@@ -521,6 +527,11 @@ fn move_state(p: &mut Player, want: (f32, f32), hs: f32, st: &Steer, dt: f32) ->
                 }
             }
         }
+        Move::Climb => {
+            // MANTLE: the climb carries him (`foot_climb`); the keys do not
+            m.vx = 0.0;
+            m.vz = 0.0;
+        }
         Move::RollOut => {
             let k = (-1.2 * dt).exp();
             m.vx *= k;
@@ -709,8 +720,8 @@ impl Sim {
             let v = (self.player.moves.vx, self.player.moves.vz);
             (self.player.moves.vx, self.player.moves.vz) = self.systems.fight.edge(self, v);
         }
-        let (ox, oz, want) = self.foot_slide(dt);
-        let (fall, splash) = self.foot_vertical(want, dt, &mut sound);
+        let (ox, oz, want) = if self.player.moves.state == Move::Climb { (self.player.x, self.player.z, (self.player.x, self.player.z)) } else { self.foot_slide(dt) };
+        let (fall, splash) = if self.player.moves.state == Move::Climb { self.foot_climb(&mut sound) } else { self.foot_vertical(want, dt, &mut sound) };
         self.foot_gait(ox, oz, box_frame, &st, dt);
         self.foot_effects(splash, sound, fall);
     }
@@ -831,6 +842,20 @@ impl Sim {
             foot = self.footing(x, z, y0 + STEP);
         }
         let p = &mut self.player;
+        if let (Some((qx, qz)), true) = (mantle, crate::compare::on(crate::compare::Rule::Mantle)) {
+            // MANTLE: he takes hold of the top and climbs up onto it over `CLIMB_T`
+            // (`foot_climb`), from where he is; what speed he had goes into the climb
+            let m = &mut p.moves;
+            m.climb = Some(super::mantle::Mantle::new(v3(x, y, z), v3(qx, foot.0, qz), vy, (foot.1, foot.2), p.hp, p.kx.hypot(p.kz)));
+            m.state = Move::Climb;
+            m.t = 0.0;
+            m.vx = 0.0;
+            m.vz = 0.0;
+            m.peak_y = m.peak_y.max(y);
+            p.y = y;
+            p.vy = 0.0;
+            return (None, false);
+        }
         if let Some((qx, qz)) = mantle {
             // climbing up takes what speed he had: he arrives on top, not across it
             p.x = qx;
@@ -875,6 +900,43 @@ impl Sim {
         (fall, splash)
     }
 
+    /// MANTLE: a step of the climb up onto a top (`sim/mantle.rs`): carried along the way up,
+    /// stood on top at its end (a landing, as soft as can be). Hurt or knocked, or the top no
+    /// longer there (a car driven off), he lets go and drops from where he is. Returns as
+    /// `foot_vertical` does.
+    fn foot_climb(&mut self, sound: &mut Option<(&'static str, f32)>) -> (Option<f32>, bool) {
+        let Some(c) = self.player.moves.climb else {
+            self.player.moves.state = Move::Air;
+            return (None, false);
+        };
+        let top = self.footing(c.to.x, c.to.z, c.to.y + 0.05);
+        let p = &mut self.player;
+        let m = &mut p.moves;
+        let knock = p.kx.hypot(p.kz);
+        let hit = p.hp < c.hp || knock > c.knock + 0.3 || p.rag.is_some();
+        let gone = (top.0 - c.to.y).abs() > 0.08 || (top.1, top.2) != c.on;
+        if hit || gone {
+            m.climb = None;
+            m.state = Move::Air;
+            m.t = 0.0;
+            m.takeoff_y = p.y;
+            m.peak_y = p.y;
+            p.vy = 0.0;
+            return (None, false);
+        }
+        m.climb = Some(super::mantle::Mantle { hp: p.hp, knock, ..c });
+        let u = m.t / super::mantle::CLIMB_T;
+        if u < 1.0 {
+            let at = c.at(u);
+            (p.x, p.y, p.z, p.vy) = (at.x, at.y, at.z, 0.0);
+            return (None, false);
+        }
+        (p.x, p.y, p.z, p.vy) = (c.to.x, top.0, c.to.z, 0.0);
+        m.climb = None;
+        m.peak_y = m.peak_y.max(p.y);
+        (land(p, 0.0, top, sound), false)
+    }
+
     /// His speed over the ground, which way he faces, the walk cycle, the sprint's lean and the
     /// camera's widening, and his footsteps.
     fn foot_gait(&mut self, ox: f32, oz: f32, box_frame: Option<f32>, st: &Steer, dt: f32) {
@@ -890,7 +952,7 @@ impl Sim {
         let mut turn = 0.0;
         let facing = m.facing.take().filter(|f| f.1 == p.heading).map(|f| f.0);
         match m.state {
-            Move::Roll | Move::RollOut => {}
+            Move::Roll | Move::RollOut | Move::Climb => {}
             Move::Air => {
                 if hs > 1.0 && p.aim_t <= 0.0 {
                     p.heading = lerp_angle(p.heading, m.vx.atan2(m.vz), 4.0 * dt);
@@ -1389,6 +1451,48 @@ mod tests {
         jump_until_down(&mut s);
         run(&mut s, Input::default(), 0.6);
         assert_eq!(s.player.moves.on, 1, "not up on the wall: {} m up", s.player.y - ground_y(s.player.x, s.player.z));
+    }
+
+    /// MANTLE: up onto a garden wall as the `moves` scenario does (walked at, Space when it is a
+    /// metre ahead and held with W until he takes hold of the top, then nothing pressed) at 60 Hz, with the rule `mantle` on or off: the most his feet, the
+    /// camera's target and the camera change velocity in a frame from the frame before he takes
+    /// hold (cm), how long he climbs, and what he ends up on.
+    fn onto_wall(on: bool) -> ([f32; 3], f32, u8) {
+        let (x, z) = open_spot();
+        crate::compare::set(crate::compare::Rule::Mantle, on);
+        let mut s = alone(x - 4.0, z);
+        put_wall(&mut s, x, z, 0.95);
+        let (walk, go, idle, dt) = (Input { fwd: 1.0, ..Default::default() }, Input { fwd: 1.0, jump: true, ..Default::default() }, Input::default(), 1.0 / 60.0);
+        let (mut track, mut from, mut climbed, mut jumped) = (Vec::new(), None, 0.0, false);
+        for k in 0..240 {
+            let held = from.is_some() || s.player.moves.on != 0;
+            jumped |= s.ahead(10.0) < 1.0;
+            s.humans.clear();
+            s.step(if held { &idle } else if jumped { &go } else { &walk }, dt);
+            let p = &s.player;
+            if from.is_none() && (p.moves.state == Move::Climb || p.moves.on != 0) {
+                from = Some(k.max(2) - 2);
+            }
+            climbed += if p.moves.state == Move::Climb { dt } else { 0.0 };
+            track.push([v3(p.x, p.y, p.z), s.cam.target, s.cam.pos]);
+        }
+        crate::compare::set(crate::compare::Rule::Mantle, true);
+        let from = from.expect("he never got onto the wall");
+        let pops = std::array::from_fn(|i| track[from..].windows(3).map(|w| (w[2][i] - w[1][i] * 2.0 + w[0][i]).norm() * 100.0).fold(0.0, f32::max));
+        (pops, climbed, s.player.moves.on)
+    }
+
+    /// Getting up onto a wall is a climb of `CLIMB_T` that ends stood on it, with no jump in
+    /// him or in the camera; with the rule `mantle` off, he is on top at once, as before.
+    #[test]
+    fn getting_onto_a_wall_is_a_climb_with_no_jump_in_him_or_the_camera() {
+        let (new, climbed, on) = onto_wall(true);
+        let (old, was, on_was) = onto_wall(false);
+        eprintln!("pops (cm a frame a frame: feet, camera target, camera): climb {new:?} in {climbed:.3} s; snap {old:?}");
+        assert_eq!((on, on_was), (1, 1), "not up on the wall");
+        assert!((climbed - super::super::mantle::CLIMB_T).abs() < 0.02 && was == 0.0, "climbed {climbed} s (rule off {was} s)");
+        assert!(new[0] < 15.0 && new[0] < old[0] / 3.0, "his feet jump {} cm in a frame ({} before)", new[0], old[0]);
+        assert!(new[1] < old[1] && new[2] < old[2], "the camera jumps: {new:?} against {old:?}");
     }
 
     #[test]
