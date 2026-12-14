@@ -144,12 +144,52 @@ pub(crate) const POSES: &[(Pass, Pose)] = &[(Pass::Street, |r, cx| {
 /// its side, by as much as rests what sticks out furthest on that side (a grip, a peg, the
 /// exhaust) on the ground (`down_lift`).
 pub(crate) fn moto_frame(c: &Car, rear: f32, lean: f32) -> Frame {
-    let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &c.footing().normal()).unwrap_or_else(UnitQuaternion::identity);
-    let base = tilt * rot_y(c.h) * rot_z(-lean);
+    let (stood, y) = if crate::compare::on(crate::compare::Rule::Motowheels) {
+        on_wheels(c)
+    } else {
+        (UnitQuaternion::rotation_between(&Vector3::y(), &c.footing().normal()).unwrap_or_else(UnitQuaternion::identity) * rot_y(c.h), c.footing().y)
+    };
+    let base = stood * rot_z(-lean);
     let q = base * rot_x(-c.pitch);
     let back = v3(0.0, 0.0, rear);
-    let at = v3(c.x, c.footing().y + down_lift(c.lean > 0.0) * c.down, c.z) + base * back - q * back;
+    let at = v3(c.x, y + down_lift(c.lean > 0.0) * c.down, c.z) + base * back - q * back;
     (at, q)
+}
+
+/// How far ahead of the bike's middle its front tyre touches the ground, and its back tyre
+/// (negative), metres: the wheels' hubs in the model, once.
+fn wheel_z() -> [f32; 2] {
+    static Z: std::sync::OnceLock<[f32; 2]> = std::sync::OnceLock::new();
+    *Z.get_or_init(|| {
+        let models = meshgen::car_models(CarKind::Moto as usize);
+        let x = |name: &str, or: f32| models.iter().find(|m| m.name == name).map_or(or, |m| m.pivot.x);
+        [x("wheel_f", 0.74), x("wheel_r", -0.74)]
+    })
+}
+
+/// A bike stood on its two tyres (the rule `motowheels`): its heading, pitched by the line from
+/// what its back tyre stands on to what its front one does, and across by the slope under its
+/// middle; and the height of that line under its middle. (Stood on the slope under its middle,
+/// sampled 1.5 m either way, a tyre went into the bank of a dip as long as the bike, and where
+/// that slope gave way to the step rule (`Footing::normal`) it was stood level in one frame.)
+fn on_wheels(c: &Car) -> (UnitQuaternion<f32>, f32) {
+    let [zf, zr] = wheel_z();
+    let hint = Hint::on(c.upper.into());
+    let ahead = Vector3::new(c.h.sin(), 0.0, c.h.cos());
+    let ground = |d: f32| footing::at(c.x + ahead.x * d, c.z + ahead.z * d, Asker::Wheel, hint).y;
+    // (the tyres touch nearer the middle across the ground the steeper the bike is pitched)
+    let (mut sin, mut yf, mut yr) = (0.0f32, 0.0, 0.0);
+    for _ in 0..2 {
+        let cos = (1.0 - sin * sin).sqrt();
+        (yf, yr) = (ground(zf * cos), ground(zr * cos));
+        sin = ((yf - yr) / (zf - zr)).clamp(-0.8, 0.8);
+    }
+    let fwd = ahead * (1.0 - sin * sin).sqrt() + Vector3::y() * sin;
+    let n = c.footing().normal();
+    let up = (n - fwd * n.dot(&fwd)).normalize();
+    let left = up.cross(&fwd);
+    let q = UnitQuaternion::from_rotation_matrix(&Rotation3::from_matrix_unchecked(Matrix3::from_columns(&[left, up, fwd])));
+    (q, yr + (yf - yr) * -zr / (zf - zr))
 }
 
 /// The model's every point in the vehicle's frame (x to its left, y up, z ahead), the bars
@@ -605,6 +645,46 @@ mod tests {
         // upright it is not lifted
         let c = Car { kind: CarKind::Moto, ..Default::default() };
         assert!((moto_frame(&c, -rear.abs(), 0.0).0.y - c.footing().y).abs() < 1e-6);
+    }
+
+    /// Ridden south through the dip at (-672, 35) (the audit's `moto.cruise`: Whinney Gill's
+    /// channel, its banks one in 2.4 meeting its bed at a crease), 0.4 m a frame as there, both
+    /// tyres stay on what they stand on, and the bike's height changes its pace in a frame by no
+    /// more than its tyre over a crease carries to its middle: no jump of its own (printed, with
+    /// the rule `motowheels` off as well).
+    #[test]
+    fn a_bike_goes_through_the_dip_on_both_tyres() {
+        let [zf, zr] = wheel_z();
+        let ride = || {
+            let (mut sink, mut pop, mut ys, mut gs) = (0.0f32, 0.0f32, vec![], vec![]);
+            let mut z = 50.0;
+            while z > 20.0 {
+                gs.push(footing::at(-672.0, z, Asker::Feet, Hint::NONE).y);
+                let c = Car { kind: CarKind::Moto, x: -672.0, z, h: PI, ..Default::default() };
+                let (at, q) = moto_frame(&c, zr, 0.0);
+                for w in [zf, zr] {
+                    let p = at + q * v3(0.0, 0.0, w);
+                    sink = sink.max(footing::at(p.x, p.z, Asker::Feet, Hint::NONE).y - p.y);
+                }
+                ys.push(at.y);
+                z -= 0.4;
+            }
+            for w in ys.windows(3) {
+                pop = pop.max((w[2] - 2.0 * w[1] + w[0]).abs());
+            }
+            let crease = gs.windows(3).map(|w| (w[2] - 2.0 * w[1] + w[0]).abs()).fold(0.0f32, f32::max);
+            (sink, pop, crease)
+        };
+        crate::compare::set(crate::compare::Rule::Motowheels, false);
+        let old = ride();
+        crate::compare::set(crate::compare::Rule::Motowheels, true);
+        let (sink, pop, crease) = ride();
+        eprintln!("through the dip: a tyre {:.1} cm into the ground (was {:.1}), the height's pop {:.1} cm a frame (was {:.1}; the ground's crease {:.1})", sink * 100.0, old.0 * 100.0, pop * 100.0, old.1 * 100.0, crease * 100.0);
+        assert!(crease > 0.1, "the dip is not there: its crease {:.1} cm", crease * 100.0);
+        assert!(sink < 0.02, "a tyre {:.1} cm into the ground", sink * 100.0);
+        // (a tyre carries a crease under it to the middle by its share of the wheelbase)
+        let share = zf.max(-zr) / (zf - zr);
+        assert!(pop < crease * share + 0.005, "the bike's height jumps {:.1} cm in a frame (a tyre over the crease: {:.1})", pop * 100.0, crease * share * 100.0);
     }
 
     /// Getting on from either side, the rider ends exactly as he rides; the two sides are each
