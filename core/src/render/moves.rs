@@ -89,8 +89,8 @@ pub(crate) struct MovesGfx {
     /// the arms' places are taken over by the layer's weight, as their turns are, so that they
     /// do not jump to the walk's own as the layer lets go.
     rising: bool,
-    /// ROLLRISE: the shape he landed in as the roll out of a hard landing began, carried into
-    /// the ball over `ENTER_T`.
+    /// ROLLRISE: the shape he was in as the roll (or the roll out of a landing) began, carried
+    /// into the ball over `ENTER_T`.
     from: Option<Pose>,
 }
 
@@ -148,11 +148,11 @@ impl Swing {
 /// run rather than springing to his full height in the roll's last five frames.
 const OPEN_U: f32 = 0.86;
 const OPEN_T: f32 = 0.36;
-/// ROLLRISE: and the start of the roll out of a hard landing, from the shape he landed in into
-/// the ball, on one eased curve this long: the ball's weight on the same curve, so that he goes
-/// down into it rather than being dropped into it in two frames. (Not a dodge roll's start:
-/// eased so, his feet stay down longer while the roll already carries him at full speed, and
-/// they skid: a dodge roll keeps its quick drop into the ball.)
+/// ROLLRISE: and the start of one (a dodge roll, or the roll out of a hard landing), from the
+/// shape he was in into the ball, on one eased curve this long: the ball's weight on the same
+/// curve, so that he goes down into it rather than being dropped into it in two frames. (A
+/// dodge roll gathers its speed over the same time, `sim/moves.rs` `ROLL_LAUNCH_T`, so that his
+/// feet, down a little longer, do not skid.)
 const ENTER_T: f32 = 0.16;
 
 /// ROLLRISE: half way up out of a roll: hips coming up over the feet, chest still forward,
@@ -325,7 +325,7 @@ pub(crate) fn pose(scene: &mut Scene, g: &mut HumanGfx, st: &mut MovesGfx, p: &P
     // ROLLRISE: still coming up out of a roll on his feet (anything else ends it)
     let rise = rule_on(Rule::Rollrise);
     st.open = st.open.filter(|_| rise && m.state == Move::Ground).map(|o| o + dt).filter(|o| *o < OPEN_T);
-    st.from = if rise && m.state == Move::RollOut { Some(st.from.unwrap_or(st.pose)) } else { None };
+    st.from = if rise && matches!(m.state, Move::Roll | Move::RollOut) { Some(st.from.unwrap_or(st.pose)) } else { None };
     let entering = st.from.filter(|_| m.t < ENTER_T);
     let target = match m.state {
         Move::Ground if st.open.is_some() => opening(st.open.unwrap_or(0.0), &on_feet(m, p)),
