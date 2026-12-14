@@ -18,6 +18,8 @@ pub(super) struct ScooterGfx {
     under: HashMap<u32, (CarGfx, f32)>,
     life: HashMap<u32, Life>,
     his: Option<(u32, Life)>,
+    /// each old lad's scooter rolled out of his turn (`turnroll`), by his id
+    roll: HashMap<u32, super::turnroll::Sit>,
 }
 
 // How a rider sits to what his scooter does (`Life`; the rule `scootlife` turns it all off).
@@ -27,6 +29,12 @@ pub(super) struct ScooterGfx {
 /// most).
 pub(super) const LEAN: f32 = 0.028;
 pub(super) const LEAN_MOST: f32 = 0.14;
+/// The same for the player with the rule `turnroll` (`render/turnroll.rs`): leaned in enough to
+/// read against the scooter's own roll out of the turn (the chest's tilt shows over the hips as
+/// a little over half of itself; more than this and his hands, already at full stretch on the
+/// tiller in a turn, snap as the arm straightens).
+pub(super) const LEAN_IN: f32 = 0.042;
+pub(super) const LEAN_IN_MOST: f32 = 0.17;
 /// Pulling away: the chest braced back, radians for each m/s^2 of its pull, and at most.
 pub(super) const BRACE: f32 = 0.022;
 pub(super) const BRACE_MOST: f32 = 0.07;
@@ -83,6 +91,9 @@ pub(super) struct Life {
     /// known (an old lad's: from how he turns).
     pub(super) lock: f32,
     sway: Sway,
+    /// Leans in as `LEAN_IN` has it with the rule `turnroll` on (the player's: an old lad's
+    /// swerves round folk keep `LEAN`).
+    pub(super) leans_in: bool,
 }
 
 impl Life {
@@ -98,7 +109,8 @@ impl Life {
         self.feel += (acc - self.feel) * (FEEL_RATE * dt).min(1.0);
         let speed = fwd.abs();
         // (into the turn as hard as the turn puts it across him, the speed ahead times the turn)
-        let lean = (LEAN * fwd * turn).clamp(-LEAN_MOST, LEAN_MOST);
+        let (k, most) = if self.leans_in && super::turnroll::on() { (LEAN_IN, LEAN_IN_MOST) } else { (LEAN, LEAN_MOST) };
+        let lean = (k * fwd * turn).clamp(-most, most);
         let pitch = if self.feel >= 0.0 { -(BRACE * self.feel).min(BRACE_MOST) } else { (-PITCH * self.feel).min(PITCH_MOST) };
         blend::spring(&mut self.tilt.0, &mut self.tilt.1, lean, BODY_OMEGA, dt);
         blend::spring(&mut self.duck.0, &mut self.duck.1, pitch, BODY_OMEGA, dt);
@@ -154,6 +166,19 @@ impl ScooterGfx {
             return;
         }
         let Some(a) = astride(CarKind::Scooter) else { return };
+        // (TURNROLL: his scooter rolled out of his turn, and he with it, by his turn eased:
+        // `render/turnroll.rs`; an old lad's heading is uneven from frame to frame as he goes
+        // round folk)
+        let roll = if super::turnroll::on() {
+            let r = self.roll.entry(h.id).or_default();
+            let turn = if dt > 0.0 { crate::math::wrap_angle(h.heading - r.heading.unwrap_or(h.heading)) / dt } else { 0.0 };
+            r.heading = Some(h.heading);
+            let eased = r.ease_turn(turn, dt);
+            r.step(&super::turnroll::SCOOTER, h.speed, eased, dt).0
+        } else {
+            self.roll.clear();
+            0.0
+        };
         let life = crate::compare::on(crate::compare::Rule::Scootlife).then(|| {
             let l = self.life.entry(h.id).or_default();
             let turn = if dt > 0.0 { crate::math::wrap_angle(h.heading - l.heading.unwrap_or(h.heading)) / dt } else { 0.0 };
@@ -165,7 +190,8 @@ impl ScooterGfx {
             l.lock += (want - l.lock) * (dt * 8.0).min(1.0);
             (s, l.lock)
         });
-        let mut g = scooter_gait(&a, rider_frame(h, gait.y), life.map_or(0.0, |l| l.1), gait.t);
+        let frame = super::turnroll::rolled(rider_frame(h, gait.y), roll);
+        let mut g = scooter_gait(&a, frame, life.map_or(0.0, |l| l.1), gait.t);
         (g.perf, g.near, g.fast, g.look) = (gait.perf, gait.near, gait.fast, gait.look);
         g.perf.look = gait.perf.look;
         if let Some((s, _)) = life {
@@ -182,7 +208,7 @@ impl ScooterGfx {
             return;
         };
         if self.his.is_none_or(|h| h.0 != c.id) {
-            self.his = Some((c.id, Life::default()));
+            self.his = Some((c.id, Life { leans_in: true, ..Default::default() }));
         }
         let l = &mut self.his.as_mut().unwrap().1;
         let s = l.step(c.fwd(), c.yaw_rate, c.odo, t, dt);
@@ -214,7 +240,8 @@ impl Render {
                 let g = self.build_car(scene, &c, detail);
                 self.scooters.under.insert(h.id, (g, odo));
             }
-            let frame = rider_frame(h, y);
+            let roll = self.scooters.roll.get(&h.id).filter(|_| super::turnroll::on()).map_or(0.0, |r| r.roll());
+            let frame = super::turnroll::rolled(rider_frame(h, y), roll);
             let s = self.car_surf.get(&CarKind::Scooter).cloned();
             let u = self.scooters.under.get_mut(&h.id).unwrap();
             u.1 = odo;
@@ -222,11 +249,13 @@ impl Render {
             if detail {
                 roll_wheels(scene, &mut u.0, &c, None, dt);
                 if let Some(s) = s {
+                    super::turnroll::keep_wheels(scene, &u.0, &s, roll);
                     pose_parts(scene, &u.0, &s, &c);
                 }
             }
         }
         self.scooters.life.retain(|k, _| seen.contains(k));
+        self.scooters.roll.retain(|k, _| seen.contains(k));
         let gone: Vec<u32> = self.scooters.under.keys().filter(|k| !seen.contains(k)).copied().collect();
         for k in gone {
             if let Some((g, _)) = self.scooters.under.remove(&k) {
@@ -264,11 +293,12 @@ mod tests {
     }
 
     /// A scooter run by its own drive (`scooter::drive`), throttle and tiller held for `secs`
-    /// each in turn: what the rider's body does at each frame, with the scooter's speed.
+    /// each in turn: what the rider's body does at each frame, with the scooter's speed (the
+    /// player's, leaning in as `LEAN_IN` has it).
     fn ride(legs: &[(f32, f32, f32)]) -> Vec<(Sway, f32)> {
         let dt = 1.0 / 60.0;
         let mut c = Car { kind: CarKind::Scooter, hp: scooter::SPEC.hp, driver: Driver::Player, burn: -1.0, ..Default::default() };
-        let (mut l, mut vf, mut odo, mut t, mut out) = (Life::default(), 0.0f32, 0.0f32, 0.0f32, vec![]);
+        let (mut l, mut vf, mut odo, mut t, mut out) = (Life { leans_in: true, ..Default::default() }, 0.0f32, 0.0f32, 0.0f32, vec![]);
         for &(th, steer, secs) in legs {
             c.steer = steer;
             for _ in 0..(secs / dt) as usize {
@@ -298,14 +328,15 @@ mod tests {
 
     /// Into a turn he leans to the inside, his head with it, the more the faster it goes round
     /// (left positive, as the tiller and the turn: to his left in a left turn), never past
-    /// `LEAN_MOST`; and his hands go round with the tiller as far as it turns.
+    /// `LEAN_IN_MOST` (the rule `turnroll` on, as it is unless turned off); and his hands go
+    /// round with the tiller as far as it turns.
     #[test]
     fn into_a_turn_he_leans_to_the_inside() {
         for side in [1.0f32, -1.0] {
             let run = ride(&[(1.0, 0.0, 6.0), (1.0, side, 2.0)]);
             let (s, v) = *run.last().unwrap();
             assert!(v > 7.0, "{v} m/s");
-            assert!(s.tilt * side > 0.08 && s.tilt.abs() <= LEAN_MOST + 1e-4, "side {side}: leaned {:.3}", s.tilt);
+            assert!(s.tilt * side > 0.08 && s.tilt.abs() <= LEAN_IN_MOST + 1e-4, "side {side}: leaned {:.3}", s.tilt);
             assert!(s.look.0 * side > 0.1, "side {side}: head {:.3}", s.look.0);
             // (slower round the same tiller: less of a lean)
             let slow = ride(&[(0.3, side, 3.0)]);

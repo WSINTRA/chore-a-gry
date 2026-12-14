@@ -634,7 +634,8 @@ impl Render {
             if still && self.cars[&c.id].placed {
                 continue;
             }
-            let frame = car_frame(c);
+            // (TURNROLL: the tractor, the quad and the scooter rolled out of a turn: `render/turnroll.rs`)
+            let frame = self.turnroll.frame(c, car_frame(c), dt);
             self.traffic_driver(scene, c, near);
             let show = self.show.filter(|_| c.driver == Driver::None);
             let time = self.time;
@@ -656,6 +657,9 @@ impl Render {
                     scene.node(g.frame).set_position(at).set_rotation(turn);
                 }
                 roll_wheels(scene, g, c, show, dt);
+                if let Some(s) = self.car_surf.get(&c.kind).filter(|_| super::turnroll::feel(c.kind).is_some()) {
+                    super::turnroll::keep_wheels(scene, g, s, self.turnroll.roll(c.id));
+                }
                 if !g.extras.is_empty() {
                     if let Some(s) = self.car_surf.get(&c.kind) {
                         farmgfx::pose_parts(scene, g, s, c);
@@ -678,6 +682,7 @@ impl Render {
             self.sync_load(scene, c, &load);
         }
         self.drop_gone(scene, &seen);
+        self.turnroll.keep(&seen);
         Seats { seat, in_car, passenger, ride }
     }
 

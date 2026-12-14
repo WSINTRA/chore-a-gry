@@ -2014,6 +2014,10 @@ impl Render {
             if kind == CarKind::Scooter {
                 self.scooters.ride_his(&mut gait, sim.his_car(), self.time, dt);
             }
+            // (TURNROLL: into the turn on the tractor and the quad: `render/turnroll.rs`)
+            if let Some(c) = sim.his_car().filter(|c| matches!(c.kind, CarKind::Tractor | CarKind::Quad) && super::turnroll::on()) {
+                gait.tilt += self.turnroll.lean(c.id);
+            }
             gait.grip = [crate::gesture::H_REINS; 2];
             gait.perf = Perform { gesture: 0, pose: 0, ..sim.posing().him.perf };
             gait.near = self.cam_near(frame.0);

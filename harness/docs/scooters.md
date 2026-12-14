@@ -62,6 +62,12 @@ The constants at the top of `render/scooters.rs` (`LEAN`, `BRACE`, `PITCH`, `HEA
 `GLANCE`, `BUMP` and their limits) tune it; the rule `scootlife` (`rule scootlife 0`, the page's
 `?scootlife=0`, the dev menu's switch) turns it all off, sat still on it as before.
 
+In a turn the scooter itself rolls a little out of it on its springs (about 3 degrees a g, 2 at
+most), and the player on his leans in harder than an old lad does against that (`LEAN_IN`, at
+most 0.17 rad): the rule `turnroll` (`core/src/render/turnroll.rs`, with the tractor and the
+quad; `rule turnroll 0`, `?turnroll=0`) turns both off, upright on its wheels and leaned in by
+`LEAN` as before.
+
 ## The scooter
 
 `CarKind::Scooter`, the last kind (nothing renumbers): a Class 3 pavement scooter with its
