@@ -18,13 +18,15 @@ pub use mount::*;
 mod thrown;
 pub(crate) use thrown::Unseated;
 
-/// How fast the player's bars follow the keys (a share of full lock a second; a car's wheel 5).
-pub(crate) const STEER_RATE: f32 = 9.0;
+/// How fast the player's bars follow the keys (a share of full lock a second; a car's wheel 5;
+/// 9 before the rule `motosteer`).
+pub(crate) const STEER_RATE: f32 = 12.0;
 /// Top speed, m/s (about 68 mph), and the pull off the line, m/s^2.
 pub(crate) const MOTO_MAX: f32 = 30.5;
 pub(crate) const MOTO_ACC: f32 = 13.0;
-/// As far over as it leans, radians (about 49 degrees).
-pub const LEAN_MAX: f32 = 0.85;
+/// As far over as the player leans it, radians (about 53 degrees; 49, 0.85, before the rule
+/// `motosteer`, and still the lads').
+pub const LEAN_MAX: f32 = 0.93;
 /// How far up its front comes on purpose (Shift), radians, and by itself opened up from slow.
 pub const WHEELIE_MAX: f32 = 0.55;
 const WHEELIE_SELF: f32 = 0.13;
@@ -42,11 +44,18 @@ pub const THROW: f32 = 7.0;
 /// its tyres sideways at speed, m/s^2 (on tarmac; grass gives less).
 const TURN_R: f32 = 1.8;
 const GRIP: f32 = 10.5;
+/// The player's bike asks more of them at low and middling speeds (`GRIP_SLOW` up to `GRIP_V0`
+/// m/s, about 27 mph, easing to `GRIP` by `GRIP_V1`, about 49 mph): a tighter turn about town,
+/// the same at speed. (Before the rule `motosteer`, and still the lads', `GRIP` throughout.)
+const GRIP_SLOW: f32 = 13.0;
+const GRIP_V0: f32 = 12.0;
+const GRIP_V1: f32 = 22.0;
 /// The lean: how briskly it goes over (its natural frequency, rad/s, and damping: a little give
-/// as it settles) and the fastest it rolls, rad/s.
-const LEAN_W: f32 = 16.0;
+/// as it settles) and the fastest it rolls, rad/s (the player's; 16 and 6 before the rule
+/// `motosteer`, and still the lads').
+const LEAN_W: f32 = 19.0;
 const LEAN_Z: f32 = 0.72;
-const ROLL_RATE: f32 = 6.0;
+const ROLL_RATE: f32 = 7.5;
 /// The bars at full lock, radians (about 33 degrees), and the wheelbase, metres.
 pub const LOCK_MAX: f32 = 0.58;
 const WHEELBASE: f32 = 1.476;
@@ -55,6 +64,38 @@ pub const SOFT_MOTO: f32 = 0.92;
 const SOFT_MOTO_DRAG: f32 = 0.10;
 /// The drag on a car in the grass (a share of its speed a second).
 pub(crate) const SOFT_DRAG: f32 = 0.6;
+
+/// What the rule `motosteer` (`compare::Rule::Motosteer`) changes in how the player's bike
+/// answers the bars: the most asked of the tyres at low speed, m/s^2, the most it leans and how
+/// briskly, as above.
+#[derive(Clone, Copy)]
+struct Handling {
+    grip_slow: f32,
+    lean_max: f32,
+    lean_w: f32,
+    roll_rate: f32,
+}
+
+/// The player's, quicker into a turn and tighter at low and middling speeds.
+const QUICK: Handling = Handling { grip_slow: GRIP_SLOW, lean_max: LEAN_MAX, lean_w: LEAN_W, roll_rate: ROLL_RATE };
+/// As it was before `motosteer`: the lads' always, the player's with it off.
+const WAS: Handling = Handling { grip_slow: GRIP, lean_max: 0.85, lean_w: 16.0, roll_rate: 6.0 };
+
+impl Handling {
+    /// The bike's: the player's by the rule, anybody else's as it was.
+    fn of(c: &Car) -> Handling {
+        if c.driver == Driver::Player && crate::compare::on(crate::compare::Rule::Motosteer) { QUICK } else { WAS }
+    }
+    /// The most asked of the tyres sideways at `v` m/s, on tarmac.
+    fn grip(self, v: f32) -> f32 {
+        self.grip_slow + (GRIP - self.grip_slow) * smooth01((v - GRIP_V0) / (GRIP_V1 - GRIP_V0))
+    }
+}
+
+/// How fast the player's bars follow the keys: `STEER_RATE`, or 9 with `motosteer` off.
+pub(crate) fn steer_rate() -> f32 {
+    if crate::compare::on(crate::compare::Rule::Motosteer) { STEER_RATE } else { 9.0 }
+}
 
 /// How much of its top speed a car keeps on grass, a field or the moor: a 4x4 most of it.
 pub fn soft_car(kind: CarKind) -> f32 {
@@ -104,6 +145,7 @@ pub(crate) fn ride(c: &mut Car, th: f32, mut vf: f32, mut vl: f32, sand: bool, d
         return (vf, vl);
     }
     let ridden = c.driver != Driver::None;
+    let hd = Handling::of(c);
     let th = if ridden { th } else { 0.0 };
     let grip: f32 = if sand { 0.6 } else if c.soft { 0.8 } else { 1.0 };
     let max = sp.max * (1.0 + c.boost) * if c.hp < 15.0 { 0.6 } else { 1.0 } * if c.soft { SOFT_MOTO } else { 1.0 } * if sand { 0.7 } else { 1.0 };
@@ -132,7 +174,7 @@ pub(crate) fn ride(c: &mut Car, th: f32, mut vf: f32, mut vl: f32, sand: bool, d
     // speed (no harder than the tyres hold); up on its back wheel it hardly steers
     let v = vf.abs();
     let dir = if vf < 0.0 { -1.0 } else { 1.0 };
-    let most = (v / TURN_R).min(GRIP * grip / v.max(0.1));
+    let most = (v / TURN_R).min(hd.grip(v) * grip / v.max(0.1));
     let up = 1.0 - (c.pitch / WHEELIE_MAX).clamp(0.0, 1.0) * 0.7;
     let want = c.steer * most * dir * up;
     // the back stepping out: round a turn on the rear brake, or (the player) opened up on loose
@@ -150,10 +192,10 @@ pub(crate) fn ride(c: &mut Car, th: f32, mut vf: f32, mut vl: f32, sand: bool, d
         c.lean += (STAND_LEAN * (1.0 - c.held_up) - c.lean) * (8.0 * dt).min(1.0);
         c.lean_v = 0.0;
     } else {
-        let lean = (v * want / 9.81).atan().clamp(-LEAN_MAX, LEAN_MAX);
-        let acc = LEAN_W * LEAN_W * (lean - c.lean) - 2.0 * LEAN_Z * LEAN_W * c.lean_v;
-        c.lean_v = (c.lean_v + acc * dt).clamp(-ROLL_RATE, ROLL_RATE);
-        c.lean = (c.lean + c.lean_v * dt).clamp(-LEAN_MAX, LEAN_MAX);
+        let lean = (v * want / 9.81).atan().clamp(-hd.lean_max, hd.lean_max);
+        let acc = hd.lean_w * hd.lean_w * (lean - c.lean) - 2.0 * LEAN_Z * hd.lean_w * c.lean_v;
+        c.lean_v = (c.lean_v + acc * dt).clamp(-hd.roll_rate, hd.roll_rate);
+        c.lean = (c.lean + c.lean_v * dt).clamp(-hd.lean_max, hd.lean_max);
     }
     c.held_up = (c.held_up - dt * 3.0).max(0.0);
     // the turn: as the bars ask at walking pace, from the lean at speed (a lean of `a` at `v`
@@ -382,6 +424,120 @@ mod tests {
             true
         });
         println!("lean to 90% of {:.0} deg at 60 km/h: {at:.2} s", settled.to_degrees());
+    }
+
+    /// How a vehicle answers the stick at a held speed (`v` m/s, kept by hand each step), on the
+    /// road, ridden or driven by the player: full over from straight (the bars or wheel coming
+    /// round at its own rate), held for 4 s, then let go for 2 s. Returns (the turn it settles
+    /// to, rad/s; the time to 63% and to 90% of it; the time after letting go for the turn to
+    /// fall to a tenth of it; the most the turn overshoots, a share), from `Sim::car_physics`.
+    fn answer(kind: CarKind, v: f32) -> (f32, f32, f32, f32, f32) {
+        let mut s = Sim::new(5);
+        s.spawn_t = 1.0e9;
+        s.dispatch_t = 1.0e9;
+        s.stand(ROAD.0, ROAD.1, 0.0);
+        s.cars.clear();
+        s.humans.clear();
+        let id = s.spawn_car(kind, ROAD.0, ROAD.1, 0.0, 0);
+        let i = s.car_index(id).unwrap();
+        (s.cars[i].driver, s.cars[i].hb, s.cars[i].pristine) = (Driver::Player, false, false);
+        let mut trace = Vec::new();
+        for n in 0..360 {
+            let c = &mut s.cars[i];
+            let target = if n < 240 { 1.0 } else { 0.0 };
+            let rate = c.kind.steer_rate();
+            c.steer += (target - c.steer).clamp(-rate * DT, rate * DT);
+            c.throttle = 0.3;
+            (c.vx, c.vz) = (c.h.sin() * v, c.h.cos() * v);
+            s.car_physics(i, DT);
+            let c = &mut s.cars[i];
+            (c.x, c.z) = ROAD;
+            trace.push(c.yaw_rate);
+        }
+        let ss = trace[239];
+        let at = |k: f32| (trace.iter().position(|w| *w >= ss * k).unwrap_or(999) + 1) as f32 * DT;
+        let back = (trace[240..].iter().position(|w| w.abs() <= ss.abs() * 0.1).unwrap_or(999) + 1) as f32 * DT;
+        let over = trace[..240].iter().fold(0.0f32, |a, w| a.max(*w)) / ss - 1.0;
+        (ss, at(0.63), at(0.9), back, over)
+    }
+
+    /// The rule `motosteer`: the player's bike answers the bars at least 10% sooner (to 63% and
+    /// to 90% of its turn) at 15, 30 and 50 mph, straightens no slower, and turns at least
+    /// 15% tighter at 15 and 30 mph; at 50 mph its turn is as it was (within 2%), with no
+    /// overshoot at any speed. Off, it answers as before (the numbers `steer_numbers` printed
+    /// before the change).
+    #[test]
+    fn motosteer_answers_quicker_and_tighter() {
+        use crate::compare::{set, Rule};
+        for mph in [15.0f32, 30.0, 50.0] {
+            let v = mph * 0.44704;
+            set(Rule::Motosteer, false);
+            let was = answer(CarKind::Moto, v);
+            set(Rule::Motosteer, true);
+            let now = answer(CarKind::Moto, v);
+            let msg = format!("{mph} mph: (turn, 63%, 90%, straight, overshoot) now {now:?}, was {was:?}");
+            assert!(now.1 <= was.1 * 0.9 && now.2 <= was.2 * 0.9 && now.3 <= was.3 + 1e-3, "slow to answer: {msg}");
+            assert!(now.4 < 0.03, "overshoots: {msg}");
+            if mph < 40.0 {
+                assert!(now.0 >= was.0 * 1.15, "not tighter: {msg}");
+            } else {
+                assert!((now.0 / was.0 - 1.0).abs() < 0.02, "at speed it turns as it did: {msg}");
+            }
+        }
+        set(Rule::Motosteer, false);
+        let was = answer(CarKind::Moto, 30.0 * 0.44704);
+        set(Rule::Motosteer, true);
+        assert!((was.0 - 0.78).abs() < 0.01 && (was.1 - 0.20).abs() < 0.02, "off, at 30 mph as before (0.78 rad/s, 63% in 0.20 s): {was:?}");
+    }
+
+    /// At 50 mph, weaved hard left and right (the keys, 0.6 s each way) and then let go, the
+    /// player's bike leans no further than its steady turn asks, its turn stays the lean's, and
+    /// it comes upright without rocking back past it: quick, not twitchy.
+    #[test]
+    fn at_speed_it_weaves_and_settles_without_wobble() {
+        let v = 50.0 * 0.44704;
+        let settled = hold(v, 1.0, STEER_RATE, 3.0, |_, _| true).lean;
+        let mut c = bike(false);
+        c.vz = v;
+        let (mut vf, mut vl) = (v, 0.0);
+        let (mut most, mut crossings, mut last) = (0.0f32, 0, 0.0f32);
+        for n in 0..300 {
+            let t = n as f32 * DT;
+            let target = if t < 2.4 { if ((t / 0.6) as i32) % 2 == 0 { 1.0 } else { -1.0 } } else { 0.0 };
+            c.steer += (target - c.steer).clamp(-STEER_RATE * DT, STEER_RATE * DT);
+            (vf, vl) = ride(&mut c, ((v - vf) * 2.0).clamp(-0.3, 1.0), vf, vl, false, DT);
+            let (sh, ch) = (c.h.sin(), c.h.cos());
+            (c.vx, c.vz) = (sh * vf - ch * vl, ch * vf + sh * vl);
+            most = most.max(c.lean.abs());
+            if t > 2.4 + 0.1 {
+                if c.lean != 0.0 && last != 0.0 && c.lean.signum() != last.signum() && c.lean.abs() > 0.01 {
+                    crossings += 1;
+                }
+                last = c.lean;
+            } else {
+                last = c.lean;
+            }
+        }
+        assert!(most <= settled * 1.05, "leaned {:.1} deg weaving against {:.1} steady", most.to_degrees(), settled.to_degrees());
+        assert!(crossings == 0 && c.lean.abs() < 0.01 && c.yaw_rate.abs() < 0.01, "let go: lean {:.3}, turn {:.3}, rocked past upright {crossings} times", c.lean, c.yaw_rate);
+    }
+
+    /// The answer to the stick measured, the bike against a hatchback, at 15, 30 and 50 mph:
+    /// the turn it settles to at full over and its radius, the time to 63% and 90% of that
+    /// turn, the time to straighten after letting go, and the overshoot. `cargo test -p
+    /// chore_core --release steer_numbers -- --ignored --nocapture` prints them.
+    #[test]
+    #[ignore]
+    fn steer_numbers() {
+        use crate::compare::{set, Rule};
+        for (kind, rule) in [(CarKind::Moto, false), (CarKind::Moto, true), (CarKind::Hatch, true)] {
+            set(Rule::Motosteer, rule);
+            for mph in [15.0f32, 30.0, 50.0] {
+                let v = mph * 0.44704;
+                let (ss, t63, t90, back, over) = answer(kind, v);
+                println!("{kind:?} (motosteer {}) {mph} mph: turn {ss:.2} rad/s, radius {:.1} m, 63% {t63:.2} s, 90% {t90:.2} s, straight {back:.2} s, overshoot {:.0}%", rule as u8, v / ss, over * 100.0);
+            }
+        }
     }
 
     /// Off the road is soft (The Green's grass, Hare Ings' pasture); the road is not.

@@ -24,7 +24,7 @@ Part of the harness's reference: `harness/README.md`. Scenarios `scramblers` (th
 ## Snapshot fields
 
 The bike he is on: `moto_on` (he is on one), `moto_kmh`, `moto_lean` (degrees leaned over, positive
-to its left: a left turn; at most 49), `moto_wheelie` (degrees its front is up), `moto_soft` (on
+to its left: a left turn; at most 53 for his bike, 49 for the lads' or with the rule `motosteer` off), `moto_wheelie` (degrees its front is up), `moto_soft` (on
 grass, a field or the moor: `sim::moto::soft_ground`, `town::hard_ground`), `moto_thrown` (times he
 has been thrown off one), `moto_lock` (degrees the bars are turned, positive to its left: up to
 33 stood or at walking pace, a few at speed).
@@ -55,6 +55,16 @@ knocked off their bikes since the start), `scram_angry` (of those, up and coming
 `scram_bark` (the key of the last line a lad shouted, in the `barks` scene
 `story/scenes/scramblers.txt`), `scram_barks` (lines shouted since the start; `story_bark` is the
 line being said), and `scram_pops` (lads taken away within 80 m where the camera could see: stays 0).
+
+## Handling
+
+How the player's bike answers the bars is `sim/moto.rs` (`STEER_RATE`, `LEAN_MAX`, `GRIP_SLOW`,
+`GRIP_V0`, `GRIP_V1`, `LEAN_W`, `ROLL_RATE`). The rule `motosteer` (`rule motosteer 0`, the
+page's `?motosteer=0`, the dev menu's switch) puts it back as it was: off, at 30 mph full over it
+turns 0.78 rad/s (a 17 m radius) and reaches 63% of that in 0.20 s; on, 0.96 rad/s (14 m) in
+0.17 s; at 50 mph the same turn either way, reached sooner. The lads' bikes are always as before.
+Measured against a hatchback: `cargo test -p chore_core --release steer_numbers -- --ignored
+--nocapture`.
 
 ## Getting on and off
 
