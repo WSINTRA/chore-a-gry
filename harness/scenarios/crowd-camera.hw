@@ -3,6 +3,8 @@
 # knocked down beside a car. The picture is never taken from nearer his head than `cam_head_min` allows:
 # no shot may show the back of his cap and neck filling the picture, or look up from under his chin
 dev god 1
+# (put down among the police he is not nicked: the melee stays on The Green, as the core test)
+dev nonick 1
 time 12
 place the green
 wait 3
