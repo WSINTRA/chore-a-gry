@@ -414,6 +414,24 @@ pub(crate) fn all() -> Vec<Play> {
         Prop::None,
         vec![View { edges: &["ko"], ..v("fight.npc.knocked_down", "ko", "rise", Rag) }, View { settle: Some("rise"), ..v("fight.npc.get_up", "rise", "end", Rag) }],
     ));
+    // the police's truncheons (the rule `arms`, `truncheons.rs`): an officer put down in front
+    // of him at three stars, his truncheon drawn, squaring up and swinging it; and one who has
+    // to run after him first, then comes up to him
+    let heat = || vec![Cmd("tp -40 -30 0"), Cmd("look 0 0.28"), Wait(1.0), Cmd("dev noheat 0"), Cmd("heat 3 120"), Wait(0.3), Cmd("ped cop"), Wait(0.1)];
+    p.push(play(
+        "truncheon",
+        wrap(heat(), vec![Mark("drawn"), Until("cops_squared", ">=", "1", 6.0), Mark("squared"), Wait(6.0)]),
+        Who::LastPed,
+        Prop::None,
+        vec![v("police.truncheon.squared", "squared", "end", Foot), v("police.truncheon.drawn", "drawn", "end", Foot)],
+    ));
+    p.push(play(
+        "truncheon-chase",
+        wrap(heat(), vec![Mark("run"), Cmd("tp -40 -30 3.1416"), Down(RUN), Wait(3.0), Up(RUN), Mark("arrive"), Wait(4.0)]),
+        Who::LastPed,
+        Prop::None,
+        vec![v("police.truncheon.chase", "run", "arrive", Foot), v("police.truncheon.arrive", "arrive", "end", Foot)],
+    ));
     p.push(play(
         "gun",
         green(vec![Cmd("box gun 1"), Wait(0.4), Mark("draw"), Cmd("weapon 0"), Wait(1.3), Mark("aim"), Down(K_FIRE), Wait(0.5), Up(K_FIRE), Wait(2.2), Mark("holster"), Tap(K_HOLSTER), Wait(1.4)]),

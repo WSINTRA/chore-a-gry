@@ -13,6 +13,7 @@
 //! the picture (`in_hand`).
 use crate::boxing::{Fighter, Style};
 use crate::compare::{self, Rule};
+use crate::math::{v3, V3};
 use crate::sim::{HKind, Known, Phase, Sim, Step};
 
 /// An officer this near him, on foot, squares up to him with his truncheon, metres.
@@ -83,6 +84,73 @@ pub(crate) fn in_hand(kind: HKind, id: u32) -> usize {
         HKind::Swat => 1,
         _ => 0,
     }
+}
+
+/// The officer's ready stance with his truncheon out, squared up (the rule `truncheon`; the
+/// fight's `boxing::pose` asks for it of a `Style::Constable`): his free left hand an open guard
+/// in front of his chest, his right fist raised by his shoulder and out from it, so that the
+/// stick (`READY`) goes up and back over his shoulder clear of his head and helmet. Holding
+/// his guard up tight (`block`) both hands come up in front of his brow with the stick across
+/// them. In his own space (feet at the origin, +x his left, +z ahead), left then right.
+pub(crate) fn guard(block: bool) -> (V3, V3) {
+    if block {
+        (v3(0.13, 1.5, 0.36), v3(-0.17, 1.5, 0.36))
+    } else {
+        (v3(0.15, 1.22, 0.36), v3(-0.3, 1.33, 0.05))
+    }
+}
+
+/// The way the truncheon points from his fist, in his own space, squared up: up, out to his
+/// right and back over the shoulder (`guard`), and further back as a blow is wound up.
+fn ready() -> V3 {
+    v3(-0.4, 0.55, -0.72).normalize()
+}
+
+fn wound() -> V3 {
+    v3(-0.3, 0.62, -0.75).normalize()
+}
+
+/// The blow's end: out ahead of him and down at the man.
+fn strike() -> V3 {
+    v3(0.05, -0.45, 0.89).normalize()
+}
+
+/// Across in front of him, from his right fist to his left hand and a little ahead, so that it
+/// lies over that hand's palm in front of its wrist (a block, a push).
+fn across() -> V3 {
+    v3(1.0, 0.05, 0.25).normalize()
+}
+
+/// Out ahead of him, up and to his right: the way the stick goes from over his shoulder to
+/// across his hands, so that it comes forward and round and never back over his head.
+fn ahead() -> V3 {
+    v3(-0.3, 0.3, 0.9).normalize()
+}
+
+/// Between two ways (normalised as they go: the blow comes round the side, not through him).
+fn turn_to(a: V3, b: V3, k: f32) -> V3 {
+    (a + (b - a) * k).try_normalize(1e-4).unwrap_or(b)
+}
+
+/// The way his truncheon points squared up (`guard`), with `mv` on its way: `pre` how far it is
+/// wound up, `ext` how far it has gone out (`boxing::swing`). The right hand's blows swing it
+/// from over the shoulder round and down at him; the push and the block hold it across both
+/// hands; the left hand's leave it where it was.
+pub(crate) fn stick(mv: Option<crate::boxing::Move>, pre: f32, ext: f32, block: bool) -> V3 {
+    use crate::boxing::Move;
+    let rest = if block { across() } else { ready() };
+    match mv {
+        Some(Move::Cross | Move::Body) => turn_to(turn_to(rest, wound(), pre), strike(), crate::math::smooth01(ext)),
+        Some(Move::Shove) => turn_to(turn_to(rest, ahead(), (2.0 * ext).min(1.0)), across(), (2.0 * ext - 1.0).max(0.0)),
+        _ => rest,
+    }
+}
+
+/// How the truncheon lies across his fist when it is not squared up to anybody: out of the
+/// thumb side, forward and down, and a little out from his leg, in his right forearm's own
+/// frame (`render/people.rs`: the forearm along -y, the thumb side +z, his left +x).
+pub(crate) fn carried() -> V3 {
+    v3(-0.3, -0.55, 0.75).normalize()
 }
 
 /// The shell's handle on it: its snapshot fields (no commands: the heat is the harness's

@@ -122,6 +122,11 @@ pub(crate) struct Fig {
     pub(crate) ground: [f32; 6],
     /// where posing meant each hand to be (the world) and how strongly
     pub(crate) goal: [(V3, f32); 2],
+    /// a police truncheon in his hand, drawn: its butt and its tip in the world
+    pub(crate) stick: Option<[V3; 2]>,
+    /// the axis of his head and whatever is on it (a custodian helmet's crown), in the world:
+    /// from the jaw to under the top of the crown (`measure::stick`)
+    pub(crate) crown: [V3; 2],
 }
 
 /// The thing ridden or the animal, drawn: named points in the world, and its frame.
@@ -387,7 +392,14 @@ pub(crate) fn read_fig(scene: &Scene, g: &HumanGfx) -> Option<Fig> {
         joints.push(("head", q(h)));
     }
     let goal = std::array::from_fn(|k| (rs(g.hands_at.goal[k].0), g.hands_at.goal[k].1));
-    Some(Fig { root: root.pos, rot: root.rot, scale: root.scale.x, shown: root.visible, p, joints, ground, goal })
+    // (the truncheon's shaft runs from its butt by the heel of the hand to its tip, along -y of
+    // its node: `models::weapon_geo`)
+    let stick = g.guns.iter().find(|(w, h)| *w == crate::models::TRUNCHEON && scene.get(*h).is_some_and(|n| n.visible)).map(|(_, h)| [w(*h, v3(0.0, 0.05, 0.0)), w(*h, v3(0.0, -0.342, 0.0))]);
+    let crown = match g.head {
+        Some(h) => [w(h, v3(0.0, 0.08, 0.0)), w(h, v3(0.0, 0.21, 0.0))],
+        None => [p[HEAD] - v3(0.0, 0.02, 0.0), p[HEAD] + v3(0.0, 0.11, 0.0)],
+    };
+    Some(Fig { root: root.pos, rot: root.rot, scale: root.scale.x, shown: root.visible, p, joints, ground, goal, stick, crown })
 }
 
 fn capture(a: &App, k: usize, who: Who, id: Option<u32>, prop: Prop, lock: &mut Option<u32>) -> Frame {

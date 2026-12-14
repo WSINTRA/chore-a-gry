@@ -377,6 +377,70 @@ pub(crate) fn seg_dist(p1: V3, q1: V3, p2: V3, q2: V3) -> f32 {
     ((p1 + d1 * s) - (p2 + d2 * t)).norm()
 }
 
+/// The radius of a truncheon's shaft, of the head with its helmet about `Fig::crown`, of the
+/// trunk about the pelvis-to-neck rod (as `wrist_in_trunk_cm`), of a thigh, a shin and an arm,
+/// metres at the figure's own size.
+const STICK_R: f32 = 0.018;
+const CROWN_R: f32 = 0.125;
+const TRUNK_R: f32 = 0.13;
+const THIGH_R: f32 = 0.075;
+const SHIN_R: f32 = 0.055;
+const ARM_R: f32 = 0.05;
+
+/// A police truncheon held by the figure (`Fig::stick`): how deep its shaft goes into his own
+/// head and helmet, his trunk, his legs and his other arm (cm, the deepest frame), the least
+/// room it leaves his head (cm, negative inside), and the share of the frames it was drawn in.
+pub(crate) fn stick(f: &[Frame], out: &mut Vec<M>) {
+    let g = figs(f);
+    if !g.iter().any(|x| x.1.stick.is_some()) {
+        return;
+    }
+    let (mut head, mut hat) = (0.0f32, String::new());
+    let (mut clear, mut cat) = (f32::MAX, String::new());
+    let (mut trunk, mut tat) = (0.0f32, String::new());
+    let (mut legs, mut lat) = (0.0f32, String::new());
+    let (mut arm, mut aat) = (0.0f32, String::new());
+    let mut shown = 0usize;
+    for (k, x) in &g {
+        let Some([a, b]) = x.stick else { continue };
+        shown += 1;
+        let s = x.scale;
+        let room = (seg_dist(a, b, x.crown[0], x.crown[1]) - (CROWN_R + STICK_R) * s) * 100.0;
+        if room < clear {
+            (clear, cat) = (room, format!("f{k}"));
+        }
+        if -room > head {
+            (head, hat) = (-room, format!("f{k}"));
+        }
+        let d = ((TRUNK_R + STICK_R) * s - seg_dist(a, b, x.p[PELVIS], x.p[NECK_P])) * 100.0;
+        if d > trunk {
+            (trunk, tat) = (d, format!("f{k}"));
+        }
+        for sd in 0..2 {
+            let side = ["l", "r"][sd];
+            for (name, p, q, r) in [("thigh", HIP[sd], KNEE_P[sd], THIGH_R), ("shin", KNEE_P[sd], ANKLE[sd], SHIN_R)] {
+                let d = ((r + STICK_R) * s - seg_dist(a, b, x.p[p], x.p[q])) * 100.0;
+                if d > legs {
+                    (legs, lat) = (d, format!("f{k} {name}_{side}"));
+                }
+            }
+        }
+        // (his other arm: the left; the truncheon is in his right hand)
+        for (name, p, q) in [("upper_l", SHOULDER[0], ELBOW_P[0]), ("fore_l", ELBOW_P[0], WRIST[0])] {
+            let d = ((ARM_R + STICK_R) * s - seg_dist(a, b, x.p[p], x.p[q])) * 100.0;
+            if d > arm {
+                (arm, aat) = (d, format!("f{k} {name}"));
+            }
+        }
+    }
+    out.push(m("stick_shown_pct", shown as f32 / g.len().max(1) as f32 * 100.0, "%", Better::Near(1.0), ""));
+    out.push(m("stick_in_head_cm", head, "cm", Better::Lower, hat));
+    out.push(m("stick_head_room_cm", if clear == f32::MAX { 0.0 } else { clear }, "cm", Better::Higher, cat));
+    out.push(m("stick_in_trunk_cm", trunk, "cm", Better::Lower, tat));
+    out.push(m("stick_in_legs_cm", legs, "cm", Better::Lower, lat));
+    out.push(m("stick_in_arm_cm", arm, "cm", Better::Lower, aat));
+}
+
 /// The hands where posing meant them (`HandsAt`: the reins, the bars, a door's handle, a
 /// gesture's hands), while it meant them altogether (weight 0.9 or more): the wrist's middle of
 /// the hand against its goal, cm, the most and the mean.

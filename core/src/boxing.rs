@@ -7,6 +7,7 @@
 //!
 //! Fists never kill: a punch adds to a man's `daze` and never touches his health. A man whose
 //! daze reaches 1 goes down (the ragdoll), stays down a while, and gets up later.
+use crate::compare::{self, Rule};
 use crate::math::{mix, smooth01};
 use crate::math::{V3, v3};
 use crate::ragdoll::fall;
@@ -681,6 +682,10 @@ pub struct BoxPose {
     /// The legs as a pose of their own (thigh forward, knee bend, thigh out, for left and right)
     /// and how much of them, over what the stance makes of them: on the floor, getting up.
     pub(crate) legs: Option<([(f32, f32, f32); 2], f32)>,
+    /// The way a police officer's truncheon points from his right fist, in his own space
+    /// (`truncheons::stick`, the rule `truncheon`): for as much of it as `w[1]`. None for
+    /// anybody else.
+    pub(crate) stick: Option<V3>,
 }
 
 const NO_FEET: [(f32, f32, f32); 2] = [(0.0, 0.0, 0.0); 2];
@@ -708,6 +713,12 @@ pub fn pose_aimed(f: &Fighter, t: f32, aim: Option<&aim::Aim>) -> Option<BoxPose
     let drop = 0.13 * tired;
     let mut l = v3(0.13, 1.34 - drop + bob, 0.40);
     let mut r = v3(-0.11, 1.41 - drop - bob * 0.5, 0.24);
+    // (an officer with his truncheon out: his own ready stance, `truncheons::guard`)
+    let law = f.style == Style::Constable && compare::on(Rule::Truncheon);
+    if law {
+        let (gl, gr) = crate::truncheons::guard(false);
+        (l, r) = (gl + v3(0.0, bob - drop, 0.0), gr + v3(0.0, -drop - bob * 0.5, 0.0));
+    }
     let (mut lean, mut twist, mut side, mut crouch) = (0.07 + 0.06 * tired + 0.05 * tired * (0.5 + 0.5 * breath), -0.26, 0.0, 0.035 + 0.02 * tired);
     let mut head = (0.2, -0.04 - 0.05 * tired);
     // a worn guard: the hands sit lower and wider, and lower still held up tight
@@ -718,6 +729,10 @@ pub fn pose_aimed(f: &Fighter, t: f32, aim: Option<&aim::Aim>) -> Option<BoxPose
         let shake = 0.012 * worn * (t * 13.0).sin();
         l = v3(0.075 + 0.06 * worn, 1.50 - 0.16 * worn + shake, 0.25 - 0.04 * worn);
         r = v3(-0.075 - 0.06 * worn, 1.50 - 0.16 * worn - shake, 0.23 - 0.04 * worn);
+        if law {
+            let (gl, gr) = crate::truncheons::guard(true);
+            (l, r) = (gl + v3(0.0, shake - 0.16 * worn, 0.0), gr + v3(0.0, -shake - 0.16 * worn, 0.0));
+        }
         lean += 0.07;
         crouch += 0.03;
         head.1 -= 0.14;
@@ -737,11 +752,13 @@ pub fn pose_aimed(f: &Fighter, t: f32, aim: Option<&aim::Aim>) -> Option<BoxPose
         r.y -= 0.08 * dazed;
         crouch += 0.03 * dazed;
     }
+    let (mut pre, mut ext) = (0.0, 0.0);
     if let Some(mv) = f.mv {
         let mut a = Lay { l, r, lean, twist, side, crouch };
-        swing(f, mv, &mut a, aim);
+        (pre, ext) = swing(f, mv, &mut a, aim);
         Lay { l, r, lean, twist, side, crouch } = a;
     }
+    let stick = law.then(|| crate::truncheons::stick(f.mv, pre, ext, f.block));
     if f.slip != 0 {
         let k = (f.slip_t / SLIP * PI).sin().max(0.0);
         match f.slip {
@@ -852,7 +869,7 @@ pub fn pose_aimed(f: &Fighter, t: f32, aim: Option<&aim::Aim>) -> Option<BoxPose
     }
     // (however hard and from wherever, within what a neck does)
     let snap = (snap.0.clamp(-0.9, 0.9), snap.1.clamp(-0.6, 0.6), snap.2.clamp(-0.35, 0.35));
-    Some(BoxPose { hands, w, lean, twist, side, crouch, stance, head, snap, feet: f.feet(), legs })
+    Some(BoxPose { hands, w, lean, twist, side, crouch, stance, head, snap, feet: f.feet(), legs, stick })
 }
 
 /// The guard and what he does with it, as `pose` builds them up: where the hands are (left,
@@ -867,8 +884,9 @@ struct Lay {
 }
 
 /// A punch or a shove thrown (`pose`): the wind-up, the hand going out and coming back, and one
-/// that landed staying on him or knocked back off a guard.
-fn swing(f: &Fighter, mv: Move, a: &mut Lay, aim: Option<&aim::Aim>) {
+/// that landed staying on him or knocked back off a guard. Returns how far it is wound up and
+/// how far out.
+fn swing(f: &Fighter, mv: Move, a: &mut Lay, aim: Option<&aim::Aim>) -> (f32, f32) {
     let sp = mv.spec();
     // where its hand ends, how much further he leans in to get it there, and how far that
     // carries his head (the hand of his guard goes with it, and stays off his chin)
@@ -975,6 +993,7 @@ fn swing(f: &Fighter, mv: Move, a: &mut Lay, aim: Option<&aim::Aim>) {
             }
         }
     }
+    (pre, ext)
 }
 
 /// Where each punch's hand ends in the book (the thrower's own space, whoever is in front of
@@ -1099,14 +1118,14 @@ fn blow(f: &Fighter, e: f32, o: &mut Took) {
 /// (`render::pose_human` tips the whole of him as the body says, `Gait::floor`).
 pub fn body_pose(b: &fall::Body) -> BoxPose {
     let hip = b.hip_height();
-    BoxPose { hands: [b.hand_local(0, hip), b.hand_local(1, hip)], w: [b.hw; 2], lean: b.lean, twist: b.twist, side: b.side, crouch: 0.0, stance: 0.0, head: b.head, snap: (0.0, 0.0, 0.0), feet: NO_FEET, legs: Some((b.legs, 1.0)) }
+    BoxPose { hands: [b.hand_local(0, hip), b.hand_local(1, hip)], w: [b.hw; 2], lean: b.lean, twist: b.twist, side: b.side, crouch: 0.0, stance: 0.0, head: b.head, snap: (0.0, 0.0, 0.0), feet: NO_FEET, legs: Some((b.legs, 1.0)), stick: None }
 }
 
 /// A lookout with a phone to his ear (`gang.rs`): the right hand up by the head, the other in
 /// a pocket, turned a little away.
 pub fn phone_pose(t: f32) -> BoxPose {
     let nod = 0.02 * (t * 2.3).sin();
-    BoxPose { hands: [v3(0.2, 0.86, 0.06), v3(-0.19, 1.58 + nod, 0.08)], w: [0.8, 1.0], lean: 0.03, twist: 0.12, side: 0.0, crouch: 0.0, stance: 0.0, head: (-0.25, -0.05), snap: (0.0, 0.0, 0.0), feet: NO_FEET, legs: None }
+    BoxPose { hands: [v3(0.2, 0.86, 0.06), v3(-0.19, 1.58 + nod, 0.08)], w: [0.8, 1.0], lean: 0.03, twist: 0.12, side: 0.0, crouch: 0.0, stance: 0.0, head: (-0.25, -0.05), snap: (0.0, 0.0, 0.0), feet: NO_FEET, legs: None, stick: None }
 }
 
 #[cfg(test)]
