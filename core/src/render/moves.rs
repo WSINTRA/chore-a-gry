@@ -10,8 +10,8 @@
 use super::blend::on as blend_on;
 use super::{blend, pose_helpers, rot_x, rot_y, rot_z, set, smooth, HumanGfx};
 use crate::gfx::Scene;
-use crate::math::v3;
-use crate::models::{FOOT, HIP_Y, KNEE, SHOULDER_X, SHOULDER_Y};
+use crate::math::{v3, V3};
+use crate::models::{ELBOW, FOOT, HAND, HIP_Y, KNEE, SHOULDER_X, SHOULDER_Y};
 use crate::sim::moves::{Move, CROUCH_T, ROLLOUT_T, ROLL_T};
 use crate::sim::Player;
 use nalgebra::UnitQuaternion;
@@ -72,6 +72,9 @@ impl Pose {
 #[derive(Default)]
 pub(crate) struct MovesGfx {
     pose: Pose,
+    /// MANTLE: a climb onto a top under way, and the pose he was in when it started.
+    mantle: super::mantle::Watch,
+    climb_from: Pose,
 }
 
 /// Knees to the chest, arms round the shins, head down: the ball he rolls in.
@@ -124,10 +127,41 @@ fn air(vy: f32, run: f32) -> Pose {
     Pose::sum(&[(rise, up), (top * 1.4, tucked), (fall, down)])
 }
 
+/// MANTLE: the climb's shape `u` of the way through (`render/mantle.rs`): chest down over the
+/// edge, the leading knee brought up (by `step`, how far under the top he is) to put the foot on
+/// top, the other leg hanging, looking down at where he puts it. The arms are the hands' reach.
+fn climb(u: f32, step: f32) -> Pose {
+    let knee = step * smooth(u, 0.15, 0.5) * (1.0 - 0.5 * smooth(u, 0.6, 0.95));
+    let lean = 1.0 - 0.65 * smooth(u, 0.45, 0.95);
+    Pose { w: 1.0, lean, twist: 0.0, th: [0.2 + 1.3 * knee, 0.15 + 0.2 * knee], kn: [0.4 + 1.8 * knee, 0.35 + 0.3 * knee], splay: [0.08, 0.08], sh: [0.9, 0.9], el: [0.3, 0.3], abd: [0.15, 0.15], nod: 0.3, air: 1.0 }
+}
+
 /// Taking a landing: knees and hips give, arms forward, by how hard it was.
 fn land(impact: f32) -> Pose {
     let d = 0.35 + 0.65 * impact;
     Pose { w: 1.0, lean: 0.6 * d, th: [1.05 * d, 0.95 * d], kn: [2.0 * d, 1.9 * d], splay: [0.1, 0.1], sh: [0.7 * d, 0.6 * d], el: [0.8 * d, 0.8 * d], abd: [0.35 * d, 0.35 * d], nod: -0.1, air: 0.0, ..Default::default() }
+}
+
+/// MANTLE: his hands to the edge of the top and planted on it, the arms reaching from where the
+/// shoulders are drawn (`root`: the figure's root as set), the elbows back.
+fn climb_hands(scene: &mut Scene, g: &mut HumanGfx, c: &super::mantle::Climb, root: (V3, UnitQuaternion<f32>), heading: f32) {
+    let (at, hw) = c.hands(heading);
+    if hw < 0.001 {
+        return;
+    }
+    let size = g.scale.max(1e-3);
+    for kx in 0..2 {
+        let sx = if kx == 0 { 1.0 } else { -1.0 };
+        let target = root.1.inverse() * (at[kx] - root.0) / size;
+        let sh = scene.get(g.arm[kx]).map_or(v3(sx * SHOULDER_X, SHOULDER_Y, 0.0), |n| n.pos);
+        let (qu, qf) = super::reach(sh, target, ELBOW, HAND, v3(sx * 0.5, 0.2, -1.0), v3(0.0, 0.3, 1.0));
+        let cur = scene.get(g.arm[kx]).map_or(qu, |n| n.rot);
+        scene.node(g.arm[kx]).set_rotation(blend(cur, qu, hw));
+        let mine = qu.inverse() * qf;
+        let cur = scene.get(g.fore[kx]).map_or(mine, |n| n.rot);
+        scene.node(g.fore[kx]).set_rotation(blend(cur, mine, hw));
+        g.hands_at.goal[kx] = (target, hw);
+    }
 }
 
 /// Where a figure's feet would be with these leg angles, as the root's height above the lowest
@@ -147,6 +181,7 @@ fn stand_lift(p: &Pose) -> f32 {
 /// where his feet are and his heading, as `pose_human` was given them.
 pub(crate) fn pose(scene: &mut Scene, g: &mut HumanGfx, st: &mut MovesGfx, p: &Player, at: (f32, f32, f32, f32), dt: f32) {
     let m = &p.moves;
+    let climbing = super::mantle::watch(&mut st.mantle, p, dt);
     let run = ((m.vx.hypot(m.vz) - 2.0) / 5.0).clamp(0.0, 1.0);
     // the ball of a roll: how far into it, which way it turns, how far round
     let (mut ball, mut spin, mut axis) = (0.0f32, 0.0f32, 0.0f32);
@@ -187,9 +222,18 @@ pub(crate) fn pose(scene: &mut Scene, g: &mut HumanGfx, st: &mut MovesGfx, p: &P
     };
     // ease towards the shape wanted (fast: these are quick movements); a roll's ball is not eased
     let k = (dt * 22.0).min(1.0);
+    let was = st.pose;
     st.pose = st.pose.mix(&target, if matches!(m.state, Move::Roll | Move::RollOut) { k.max(0.6) } else { k });
-    let s = st.pose;
-    if s.w < 0.002 && ball < 0.002 {
+    let mut s = st.pose;
+    if let Some(c) = climbing {
+        // MANTLE: from the pose he was in (the last frame's: this one's target is a landing's),
+        // into the climb's, and let go into the moves' own
+        if c.fresh {
+            st.climb_from = was;
+        }
+        s = st.climb_from.mix(&climb(c.u(), c.step()), c.onto()).mix(&st.pose, 1.0 - c.hold());
+    }
+    if s.w < 0.002 && ball < 0.002 && climbing.is_none() {
         return;
     }
     let w = s.w.clamp(0.0, 1.0);
@@ -236,6 +280,9 @@ pub(crate) fn pose(scene: &mut Scene, g: &mut HumanGfx, st: &mut MovesGfx, p: &P
 
     // the root: on his feet, carried at the hips in the air, or turned round the middle of the ball
     let (cur_p, cur_q) = scene.get(g.root).map_or((v3(x, y, z), rot_y(heading)), |n| (n.pos, n.rot));
+    // (MANTLE: drawn where the climb has got to, not on top where the simulation put him)
+    let off = climbing.map_or(V3::zeros(), |c| c.offset());
+    let (cur_p, (x, y, z)) = (cur_p + off, (x + off.x, y + off.y, z + off.z));
     let lift = stand_lift(&s) * (1.0 - s.air) + 0.04 * s.air;
     let plain = v3(x, y + lift * size, z);
     let face = rot_y(heading);
@@ -259,6 +306,9 @@ pub(crate) fn pose(scene: &mut Scene, g: &mut HumanGfx, st: &mut MovesGfx, p: &P
         rot = blend(rot, q, ball);
     }
     set(scene, g.root, pos, rot);
+    if let Some(c) = climbing {
+        climb_hands(scene, g, &c, (pos, rot), heading);
+    }
     // opening out of the ball onto his feet: his soles are kept out of the ground as his hips
     // come up (they went 13 cm under it), here and through the blend out of the roll
     if matches!(m.state, Move::Roll | Move::RollOut) && blend_on() {

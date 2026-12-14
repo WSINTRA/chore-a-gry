@@ -57,6 +57,8 @@ mod folk;
 mod held;
 mod lights;
 use lights::*;
+/// MANTLE: getting up onto a wall or a car's roof drawn as a climb (`render/mantle.rs`).
+mod mantle;
 /// SCRAMBLERS: the bikes and the lads riding them (`scramblers.rs`).
 mod motos;
 /// MOVES: the player's body for the sprint, jumps and rolls (`render/moves.rs`).
