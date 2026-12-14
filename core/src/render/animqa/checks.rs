@@ -487,11 +487,15 @@ pub(crate) fn all() -> Vec<Play> {
         ("horsebox", "car.horsebox.get_in", "car.horsebox.get_out", "car.horsebox.sat"),
         ("bus", "car.bus.get_in", "car.bus.get_out", "car.bus.sat"),
     ] {
-        let spawn: &'static str = Box::leak(format!("spawn {kind}").into_boxed_str());
+        // (`spawn bus` sends a bus along its route to the stop nearest him, out of sight, and
+        // this measured him getting into whatever car stood nearest: the bus is parked in front
+        // of him as `spawn` puts the others. 9 m long, it is out of F's reach from before its
+        // front, so he stands off its nearside, the side of its one door)
+        let (spawn, round) = if kind == "bus" { (Rig(park_a_bus), "goto round 6") } else { (Cmd(Box::leak(format!("spawn {kind}").into_boxed_str())), "goto round 0") };
         p.push(play(
             Box::leak(format!("car-{kind}").into_boxed_str()),
             wrap(
-                vec![Cmd("time 12"), Cmd("goto open 16"), Wait(0.5), Cmd(spawn), Wait(0.5), Cmd("goto round 0"), Wait(1.0)],
+                vec![Cmd("time 12"), Cmd("goto open 16"), Wait(0.5), spawn, Wait(0.5), Cmd(round), Wait(1.0)],
                 vec![Mark("in"), Tap(K_USE), UntilP(Probe::Seated, 8.0), Mark("seated"), Wait(1.5), Mark("out"), Tap(K_USE), UntilP(Probe::Afoot, 8.0), Mark("afoot"), Wait(1.5)],
             ),
             Who::Player,
@@ -534,10 +538,13 @@ pub(crate) fn all() -> Vec<Play> {
         ));
     }
     // (the right turn a play of its own from the same start: after the left turn a right one
-    // took him off the open ground into a wall, a knock that throws him off; started 60 m
-    // further up the road than the other rides, to stop short of what is 95 m down it)
+    // took him off the open ground into a wall, a knock that throws him off. Flat out for 4 s
+    // he is at 90 km/h and some 80 m on, and stops some 140 m on and 30 m to the side, so the
+    // ride starts on the open moor of Ashby Fields, heading west: nothing solid within 14 m of
+    // either turn's way. It started in the back gardens of Carr Lane Estate, through whose
+    // fences it rode to the rec until they were made solid, and then hit the first)
     let ride = |turn: u32| {
-        vec![Cmd("time 7.5"), Cmd("tp -672 85 3.1416"), Cmd("deserted"), Cmd("moto ride 0"), Wait(1.0), Begin, Mark("go"), Down(K_W), Wait(2.5), Mark("cruise"), Wait(1.5), Mark("turn"), Down(turn), Wait(1.2), Up(turn), Wait(0.6), Mark("brake"), Up(K_W), Down(K_S), Wait(2.0), Up(K_S), Mark("stopped"), Wait(1.5), Mark("end")]
+        vec![Cmd("time 7.5"), Cmd("tp -1310 1300 -1.5708"), Cmd("deserted"), Cmd("moto ride 0"), Wait(1.0), Begin, Mark("go"), Down(K_W), Wait(2.5), Mark("cruise"), Wait(1.5), Mark("turn"), Down(turn), Wait(1.2), Up(turn), Wait(0.6), Mark("brake"), Up(K_W), Down(K_S), Wait(2.0), Up(K_S), Mark("stopped"), Wait(1.5), Mark("end")]
     };
     p.push(play(
         "moto-ride",
@@ -776,6 +783,13 @@ pub(crate) fn all() -> Vec<Play> {
         vec![v("animal.sheep.graze", "graze", "walk", Animal), v("animal.sheep.walk", "walk", "end", Animal)],
     ));
     p
+}
+
+/// A bus stood 5 m in front of him with nobody in it, turned as `spawn` turns a car.
+fn park_a_bus(a: &mut App) {
+    use crate::sim::Known;
+    let h = a.sim.him();
+    a.sim.spawn_car(crate::sim::CarKind::Bus, h.x + h.heading.sin() * 5.0, h.z + h.heading.cos() * 5.0, h.heading + 1.2, crate::sim::bus::BUS_COLOR);
 }
 
 /// A driver at the wheel of the car nearest him (a carjack: he pulls him out).
