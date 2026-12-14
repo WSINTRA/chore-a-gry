@@ -38,6 +38,10 @@ pub(crate) const AIR_ACCEL: f32 = 5.0;
 pub const ROLL_T: f32 = 0.62;
 pub(crate) const ROLL_V: f32 = 7.6;
 pub(crate) const ROLL_DODGE_T: f32 = 0.45;
+/// ROLLRISE (the rule `rollrise`): a dodge roll gathers its speed from what he was doing over
+/// this long, eased, rather than being at it on its first frame; the rest of it goes that much
+/// quicker (`Moves::roll_gain`), so that it covers as much ground in the same time.
+const ROLL_LAUNCH_T: f32 = 0.12;
 /// Chance of a shot finding him while the dodge lasts, as a fraction of the usual.
 pub(crate) const ROLL_HIT: f32 = 0.2;
 /// Rolling out of a hard landing.
@@ -109,6 +113,10 @@ pub struct Moves {
     pub(crate) side: f32,
     carry: (f32, f32),
     roll_from: (f32, f32),
+    /// ROLLRISE: his ground velocity as the roll began, and how much quicker than the roll's
+    /// own the rest of it goes to make up what the launch from that velocity gives away.
+    launch: (f32, f32),
+    roll_gain: f32,
     /// Metres the last roll covered.
     pub(crate) roll_dist: f32,
     /// The jump: where he took off, the highest the feet got, and the last one's peak above
@@ -191,6 +199,8 @@ impl Default for Moves {
             side: 0.0,
             carry: (0.0, 0.0),
             roll_from: (0.0, 0.0),
+            launch: (0.0, 0.0),
+            roll_gain: 1.0,
             roll_dist: 0.0,
             takeoff_y: 0.0,
             peak_y: 0.0,
@@ -373,6 +383,8 @@ fn start_move(p: &mut Player, roll: u8, jump_now: bool, hs: f32, st: &Steer) -> 
             m.rdx *= v / ROLL_V;
             m.rdz *= v / ROLL_V;
         }
+        m.launch = (m.vx, m.vz);
+        m.roll_gain = roll_gain(m);
     } else if grounded && (jump_now || p.vy > 0.5) && (m.state == Move::Ground || m.t > 0.05 || p.vy > 0.5) {
         if p.vy > 0.5 {
             // thrown up (a blast): straight into the air
@@ -385,6 +397,56 @@ fn start_move(p: &mut Player, roll: u8, jump_now: bool, hs: f32, st: &Steer) -> 
         m.t = 0.0;
     }
     sound
+}
+
+/// A dodge roll's own ground velocity `t` seconds into it: fast at first, slowing to about half,
+/// with the run-up it carries on with.
+fn roll_own(m: &Moves, t: f32) -> (f32, f32) {
+    let u = (t / ROLL_T).min(1.0);
+    let s = ROLL_V * (1.0 - 0.55 * u);
+    let carry = 1.0 - 0.5 * u;
+    (m.rdx * s + m.carry.0 * carry, m.rdz * s + m.carry.1 * carry)
+}
+
+/// How far into gathering the roll's speed from his launch velocity (ROLLRISE), 0..1: eased
+/// both ends (1 at once with the rule off).
+fn roll_launch(t: f32) -> f32 {
+    if !crate::compare::on(crate::compare::Rule::Rollrise) {
+        return 1.0;
+    }
+    let u = (t / ROLL_LAUNCH_T).clamp(0.0, 1.0);
+    u * u * u * (u * (u * 6.0 - 15.0) + 10.0)
+}
+
+/// A dodge roll's ground velocity `t` seconds into it: from his launch velocity into the roll's
+/// own (`roll_gain` times it) over `ROLL_LAUNCH_T`.
+fn roll_velocity(m: &Moves, t: f32) -> (f32, f32) {
+    let (k, (ox, oz)) = (roll_launch(t), roll_own(m, t));
+    let g = m.roll_gain;
+    (m.launch.0 + (ox * g - m.launch.0) * k, m.launch.1 + (oz * g - m.launch.1) * k)
+}
+
+/// How much quicker than its own the roll goes (`Moves::roll_gain`), so that from his launch
+/// velocity it covers as much ground along its way as the roll at its own speed from the first
+/// frame: the distance along the roll's line, summed over its time a frame at a time.
+fn roll_gain(m: &Moves) -> f32 {
+    const N: usize = 120;
+    let dt = ROLL_T / N as f32;
+    let (own, mut want, mut launch, mut ramped) = (roll_own(m, 0.0), 0.0, 0.0, 0.0);
+    let n = own.0.hypot(own.1).max(1e-3);
+    let along = |v: (f32, f32)| (v.0 * own.0 + v.1 * own.1) / n;
+    for i in 0..N {
+        let t = (i as f32 + 0.5) * dt;
+        let (k, o) = (roll_launch(t), along(roll_own(m, t)));
+        want += o * dt;
+        launch += along(m.launch) * (1.0 - k) * dt;
+        ramped += o * k * dt;
+    }
+    if ramped > 1e-3 {
+        ((want - launch) / ramped).clamp(1.0, 1.6)
+    } else {
+        1.0
+    }
 }
 
 /// His ground velocity in the state he is in, and the state's end. `want`: the velocity the keys
@@ -446,11 +508,7 @@ fn move_state(p: &mut Player, want: (f32, f32), hs: f32, st: &Steer, dt: f32) ->
             }
         }
         Move::Roll => {
-            let u = (m.t / ROLL_T).min(1.0);
-            let s = ROLL_V * (1.0 - 0.55 * u);
-            let carry = 1.0 - 0.5 * u;
-            m.vx = m.rdx * s + m.carry.0 * carry;
-            m.vz = m.rdz * s + m.carry.1 * carry;
+            (m.vx, m.vz) = roll_velocity(m, m.t);
             if m.t >= ROLL_T {
                 m.roll_dist = (p.x - m.roll_from.0).hypot(p.z - m.roll_from.1);
                 m.state = Move::Ground;
@@ -1476,6 +1534,41 @@ mod tests {
                 down |= s.player.rag.is_some();
             }
             assert_eq!(down, !roll, "rolled: {roll}, knocked down: {down}");
+        }
+    }
+
+    /// ROLLRISE: a dodge roll gathers its speed from what he was doing over its first frames
+    /// (from a stand, its first frame is not at the roll's full speed) and covers as much
+    /// ground, within 5 %, in the same time as the roll at full speed from its first frame
+    /// (the rule `rollrise` off), from a stand, to the side, and out of a run.
+    #[test]
+    fn a_roll_gathers_its_speed_and_goes_as_far_in_the_same_time() {
+        let (x, z) = open_spot();
+        for (what, fwd, roll) in [("stand, ahead", 0.0, 4), ("stand, right", 0.0, 2), ("run, ahead", 1.0, 4), ("run, left", 1.0, 1)] {
+            let mut got = [(0.0f32, 0.0f32, 0.0f32); 2];
+            for (k, on) in [false, true].into_iter().enumerate() {
+                crate::compare::set(crate::compare::Rule::Rollrise, on);
+                let mut s = alone(x, z);
+                run(&mut s, Input::default(), 0.2);
+                run(&mut s, Input { fwd, ..Default::default() }, 1.0);
+                run(&mut s, Input { fwd, roll, ..Default::default() }, 1.0 / 120.0);
+                assert_eq!(s.player.moves.state, Move::Roll, "{what}: no roll");
+                let first = s.player.moves.vx.hypot(s.player.moves.vz);
+                let mut secs = 1.0 / 120.0;
+                while s.player.moves.state == Move::Roll && secs < 2.0 {
+                    run(&mut s, Input { fwd, ..Default::default() }, 1.0 / 120.0);
+                    secs += 1.0 / 120.0;
+                }
+                got[k] = (s.player.moves.roll_dist, secs, first);
+            }
+            crate::compare::set(crate::compare::Rule::Rollrise, true);
+            let ((d0, t0, v0), (d1, t1, v1)) = (got[0], got[1]);
+            assert!((d1 - d0).abs() < 0.05 * d0, "{what}: the roll went {d1:.2} m, {d0:.2} m as before");
+            assert!((t1 - t0).abs() < 0.02, "{what}: the roll took {t1:.3} s, {t0:.3} s as before");
+            if fwd == 0.0 {
+                assert!(v0 > 7.0 && v1 < 0.5 * v0, "{what}: his first frame's speed {v1:.2} m/s ({v0:.2} as before)");
+            }
+            eprintln!("{what}: {d0:.2} m -> {d1:.2} m in {t0:.3} s -> {t1:.3} s, first frame {v0:.2} -> {v1:.2} m/s");
         }
     }
 

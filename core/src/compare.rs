@@ -165,11 +165,13 @@ pub(crate) enum Rule {
     /// off, the police as before: every officer's pistol out from two stars, shots from the
     /// cars from three and from the chopper, no stingers.
     Arms,
-    /// The end of a roll (and of the roll out of a hard landing) opens out of the ball through a
-    /// rising crouch into the run over 0.36 s, eased at both ends, the head coming up last, and
-    /// the roll out of a hard landing goes down into the ball from the shape he landed in over
-    /// 0.16 s (`render/moves.rs`, `opening`); off, he springs from the ball to his full height in
-    /// the roll's last five frames, and drops into it from a landing in two.
+    /// A dodge roll gathers its speed from what he was doing over 0.12 s and goes that much
+    /// quicker after, as far in the same time (`sim/moves.rs`, `ROLL_LAUNCH_T`); a roll (and the
+    /// roll out of a hard landing) goes down into the ball from the shape he was in over 0.16 s,
+    /// and its end opens out of the ball through a rising crouch into the run over 0.36 s, each
+    /// eased at both ends, the head coming up last (`render/moves.rs`, `opening`); off, the roll
+    /// is at full speed on its first frame, he drops into the ball in two frames and springs from
+    /// it to his full height in the roll's last five.
     Rollrise,
 }
 
