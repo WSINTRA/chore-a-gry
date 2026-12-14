@@ -48,9 +48,6 @@ place camp "The Camp, Raven Gill"
 mark fire      camp  centre  -7.9  -4.3
 mark abseat    camp  centre  -5.6  -5.8
 mark stand     camp  centre  -6.9  -2.3
-# east of the fire, looking past the old man on his bale at the milk crates and the framed
-# photograph on them (camp.rs: about -9.2 -9.1), which stand a little to his side in the picture
-mark photocam  camp  centre  -1.9  -4.6
 
 cast abraham at abseat face stand pose sit-bale gesture mug face warm
 prop bale bale at abseat
@@ -91,6 +88,10 @@ dialogue tale
 
 # ------------------------------------------------------------------ the tale by the fire
 #
+# The old man's shots at `angle -60` have the milk crates and the framed photograph on them
+# (camp.rs, about -9.2 -9.1) behind him.
+# Ladjo, sat on the ground, is framed `full`: the story's camera aims at a standing man's middle
+# for him whatever his pose, so a tighter shot loses his head under the picture.
 # Staged as 04's telling is: the old man's face and hands, the fire, and Ladjo listening, slow
 # shots, no cutaways. The voice is old Abraham's (narrator), so what the old man at the fire does
 # with his face and hands is given here. The times are guesses until the takes are recorded
@@ -103,10 +104,10 @@ cut tale
   1    line 01
   4.6  gesture abraham point
   5.6  pose ladjo sit-ground
-  7    shot 3 medium on ladjo angle 20 lens 60
+  7    shot 3 full on ladjo angle 25 lens 50
   7.1  look ladjo ahead
   7.3  line L1
-  10   shot 11 mclose on abraham from photocam lens 60
+  10   shot 11 mclose on abraham angle -60 lens 60
   10   look ladjo auto
   10.2 face abraham warm
   10.2 gesture abraham explain
@@ -114,7 +115,7 @@ cut tale
   21   shot 14.5 medium on abraham angle 15 lens 50 push 0.4
   21.2 gesture abraham mug
   21.2 line 03
-  35.5 shot 3 mclose on ladjo angle 25 lens 60
+  35.5 shot 3 full on ladjo angle -25 lens 60
   35.7 line L2
   38.5 shot 14 close on abraham angle 10 lens 85 push 0.3
   38.6 face abraham amused
@@ -125,10 +126,10 @@ cut tale
   52.5 shot 10 full on fire angle 30 lens 35 height 1.2
   52.6 face abraham amused
   52.6 line 06
-  62.5 shot 10.5 medium on abraham from photocam lens 50
+  62.5 shot 10.5 medium on abraham angle -60 lens 50
   62.6 hand abraham open
   62.6 line 07
-  73   shot 3.8 mclose on ladjo angle 20 lens 60
+  73   shot 3.8 full on ladjo angle 25 lens 60
   73   hand abraham auto
   73.2 line L3
   76.8 shot 24 close on abraham angle -15 lens 85 push 0.3
@@ -136,7 +137,7 @@ cut tale
   77   gesture abraham explain
   77   line 08
   88.5 line 09
-  100.8 shot 3 mclose on ladjo angle 25 lens 60
+  100.8 shot 3 full on ladjo angle -25 lens 60
   101  line L4
   103.8 shot 19 close on abraham angle 0 lens 100 push 0.3
   104  face abraham neutral
@@ -152,9 +153,9 @@ cut tale
   137.5 face abraham warm
   137.5 gesture abraham mug
   137.5 line 13
-  145.8 shot 4.8 close on ladjo angle 20 lens 85
+  145.8 shot 4.8 full on ladjo angle 15 lens 85
   146  line L5
-  150.6 shot 15.6 medium on abraham from photocam lens 50 push 0.5
+  150.6 shot 15.6 medium on abraham angle -60 lens 50 push 0.5
   150.8 face abraham amused
   150.8 line 14
   158  gesture abraham point

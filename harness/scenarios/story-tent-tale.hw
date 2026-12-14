@@ -14,7 +14,7 @@ story seek 8.80
 wait 0.3
 story seek 8.80
 wait 0.9
-shot 01-tale-tale-02-medium-ladjo
+shot 01-tale-tale-02-full-ladjo
 story seek 16.60
 wait 0.3
 story seek 16.60
@@ -29,7 +29,7 @@ story seek 37.30
 wait 0.3
 story seek 37.30
 wait 0.9
-shot 01-tale-tale-05-mclose-ladjo
+shot 01-tale-tale-05-full-ladjo
 story seek 46.90
 wait 0.3
 story seek 46.90
@@ -49,7 +49,7 @@ story seek 75.28
 wait 0.3
 story seek 75.28
 wait 0.9
-shot 01-tale-tale-09-mclose-ladjo
+shot 01-tale-tale-09-full-ladjo
 story seek 91.20
 wait 0.3
 story seek 91.20
@@ -59,7 +59,7 @@ story seek 102.60
 wait 0.3
 story seek 102.60
 wait 0.9
-shot 01-tale-tale-11-mclose-ladjo
+shot 01-tale-tale-11-full-ladjo
 story seek 115.20
 wait 0.3
 story seek 115.20
@@ -79,7 +79,7 @@ story seek 148.68
 wait 0.3
 story seek 148.68
 wait 0.9
-shot 01-tale-tale-15-close-ladjo
+shot 01-tale-tale-15-full-ladjo
 story seek 159.96
 wait 0.3
 story seek 159.96
