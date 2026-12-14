@@ -72,8 +72,8 @@ impl Pose {
 #[derive(Default)]
 pub(crate) struct MovesGfx {
     pose: Pose,
-    /// MANTLE: a climb onto a top under way, and the pose he was in when it started.
-    mantle: super::mantle::Watch,
+    /// MANTLE: whether he was climbing at the last frame, and the pose he was in when it started.
+    climbing: bool,
     climb_from: Pose,
 }
 
@@ -132,7 +132,7 @@ fn air(vy: f32, run: f32) -> Pose {
 /// top, the other leg hanging, looking down at where he puts it. The arms are the hands' reach.
 fn climb(u: f32, step: f32) -> Pose {
     let knee = step * smooth(u, 0.15, 0.5) * (1.0 - 0.5 * smooth(u, 0.6, 0.95));
-    let lean = 1.0 - 0.65 * smooth(u, 0.45, 0.95);
+    let lean = 1.2 - 0.85 * smooth(u, 0.45, 0.95);
     Pose { w: 1.0, lean, twist: 0.0, th: [0.2 + 1.3 * knee, 0.15 + 0.2 * knee], kn: [0.4 + 1.8 * knee, 0.35 + 0.3 * knee], splay: [0.08, 0.08], sh: [0.9, 0.9], el: [0.3, 0.3], abd: [0.15, 0.15], nod: 0.3, air: 1.0 }
 }
 
@@ -181,7 +181,7 @@ fn stand_lift(p: &Pose) -> f32 {
 /// where his feet are and his heading, as `pose_human` was given them.
 pub(crate) fn pose(scene: &mut Scene, g: &mut HumanGfx, st: &mut MovesGfx, p: &Player, at: (f32, f32, f32, f32), dt: f32) {
     let m = &p.moves;
-    let climbing = super::mantle::watch(&mut st.mantle, p, dt);
+    let climbing = super::mantle::of(p);
     let run = ((m.vx.hypot(m.vz) - 2.0) / 5.0).clamp(0.0, 1.0);
     // the ball of a roll: how far into it, which way it turns, how far round
     let (mut ball, mut spin, mut axis) = (0.0f32, 0.0f32, 0.0f32);
@@ -209,6 +209,8 @@ pub(crate) fn pose(scene: &mut Scene, g: &mut HumanGfx, st: &mut MovesGfx, p: &P
             c
         }
         Move::Air => air(p.vy, run),
+        // (MANTLE: the climb's own shape is laid over this below; it lets go into standing)
+        Move::Climb => Pose::default(),
         Move::Roll | Move::RollOut => {
             let dur = if m.state == Move::Roll { ROLL_T } else { ROLLOUT_T };
             let u = (m.t / dur).clamp(0.0, 1.0);
@@ -228,11 +230,12 @@ pub(crate) fn pose(scene: &mut Scene, g: &mut HumanGfx, st: &mut MovesGfx, p: &P
     if let Some(c) = climbing {
         // MANTLE: from the pose he was in (the last frame's: this one's target is a landing's),
         // into the climb's, and let go into the moves' own
-        if c.fresh {
+        if !st.climbing {
             st.climb_from = was;
         }
         s = st.climb_from.mix(&climb(c.u(), c.step()), c.onto()).mix(&st.pose, 1.0 - c.hold());
     }
+    st.climbing = climbing.is_some();
     if s.w < 0.002 && ball < 0.002 && climbing.is_none() {
         return;
     }
@@ -280,9 +283,6 @@ pub(crate) fn pose(scene: &mut Scene, g: &mut HumanGfx, st: &mut MovesGfx, p: &P
 
     // the root: on his feet, carried at the hips in the air, or turned round the middle of the ball
     let (cur_p, cur_q) = scene.get(g.root).map_or((v3(x, y, z), rot_y(heading)), |n| (n.pos, n.rot));
-    // (MANTLE: drawn where the climb has got to, not on top where the simulation put him)
-    let off = climbing.map_or(V3::zeros(), |c| c.offset());
-    let (cur_p, (x, y, z)) = (cur_p + off, (x + off.x, y + off.y, z + off.z));
     let lift = stand_lift(&s) * (1.0 - s.air) + 0.04 * s.air;
     let plain = v3(x, y + lift * size, z);
     let face = rot_y(heading);

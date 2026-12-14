@@ -41,6 +41,8 @@ pub mod tractor;
 pub mod trailer;
 /// MOVES: sprint, high jump and dodge rolls on foot.
 pub mod moves;
+/// MANTLE: the climb up onto a wall or a car's roof, in its own time.
+pub mod mantle;
 /// CARRY: room for the pram, the trolley, the shopping and the busker's case.
 pub mod carry;
 pub use carry::{case_at, gear_at, Capsule, Give};

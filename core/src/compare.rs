@@ -165,9 +165,10 @@ pub(crate) enum Rule {
     /// off, the police as before: every officer's pistol out from two stars, shots from the
     /// cars from three and from the chopper, no stingers.
     Arms,
-    /// Getting up onto a wall or a car's roof is drawn as a climb: hands to the edge and planted,
-    /// pressed up with his chest over it, a foot onto the top and stood up, over 0.45 s
-    /// (`render/mantle.rs`); off, drawn on top at once.
+    /// Getting up onto a wall or a car's roof is a climb of 0.5 s: carried up and over onto it
+    /// (the keys do not move him; hurt, knocked or the top gone, he drops), hands to the edge
+    /// and planted, pressed up with his chest over it, a foot onto the top and stood up
+    /// (`sim/mantle.rs`, `render/mantle.rs`); off, on top in one step, as before.
     Mantle,
 }
 
