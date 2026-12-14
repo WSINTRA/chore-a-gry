@@ -1,4 +1,10 @@
 armed_officers	0:0
+cop_cars_near	0:0
+cop_cars_overlap	0:0
 cops_aiming	0:0
+cops_idle	0:0	200:1	201:0
+cops_in_cars	0:0	262:1	265:0
+cops_near	0:0	200:1	330:0
 cops_squared	0:0
+cops_striking	0:0
 cops_truncheon	0:0	263:1	331:0

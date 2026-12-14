@@ -1,0 +1,168 @@
+# The police answer to a fight on foot at four and five stars (the rule `cordon`, core/src/sim/response.rs; harness/docs/police.md). He stands on The Green by day, nothing hurting him, throwing a punch a second for 40 s while the heat brings the police: no more cars than the heat's number and none in another's body (`cop_cars_near`, `cop_cars_overlap`), the officers kept to the heat's number (`cops_near`), nobody inside a car (`cops_in_cars`), a few at him and the rest moving round him (`cops_striking`, `cops_idle`), and the use key's prompt not up through the fight (`prompt`). Being put down by a truncheon nicks him: the scenario records it (`nicked`).
+time 11
+dev god 1
+tp -30 -45 0
+wait 1
+heat 4 600
+wait 1
+fire 0.12
+wait 0.88
+fire 0.12
+wait 0.88
+state t02
+fire 0.12
+wait 0.88
+fire 0.12
+wait 0.88
+state t04
+fire 0.12
+wait 0.88
+if dead == true
+state nicked
+end
+fire 0.12
+wait 0.88
+state t06
+fire 0.12
+wait 0.88
+fire 0.12
+wait 0.88
+state t08
+fire 0.12
+wait 0.88
+fire 0.12
+wait 0.88
+state t10
+hud on
+shot play-10
+hud off
+orbit 150 24 12 0.5
+shot wide-10
+orbit 35 11 3.2 1
+shot close-10
+orbit off
+hud on
+if dead == true
+state nicked
+end
+fire 0.12
+wait 0.88
+fire 0.12
+wait 0.88
+state t12
+fire 0.12
+wait 0.88
+fire 0.12
+wait 0.88
+state t14
+fire 0.12
+wait 0.88
+if dead == true
+state nicked
+end
+fire 0.12
+wait 0.88
+state t16
+fire 0.12
+wait 0.88
+fire 0.12
+wait 0.88
+state t18
+fire 0.12
+wait 0.88
+heat 5 600
+fire 0.12
+wait 0.88
+state t20
+hud on
+shot play-20
+hud off
+orbit 150 24 12 0.5
+shot wide-20
+orbit 35 11 3.2 1
+shot close-20
+orbit off
+hud on
+if dead == true
+state nicked
+end
+fire 0.12
+wait 0.88
+fire 0.12
+wait 0.88
+state t22
+fire 0.12
+wait 0.88
+fire 0.12
+wait 0.88
+state t24
+fire 0.12
+wait 0.88
+if dead == true
+state nicked
+end
+fire 0.12
+wait 0.88
+state t26
+fire 0.12
+wait 0.88
+fire 0.12
+wait 0.88
+state t28
+fire 0.12
+wait 0.88
+fire 0.12
+wait 0.88
+state t30
+hud on
+shot play-30
+hud off
+orbit 150 24 12 0.5
+shot wide-30
+orbit 35 11 3.2 1
+shot close-30
+orbit off
+hud on
+if dead == true
+state nicked
+end
+fire 0.12
+wait 0.88
+fire 0.12
+wait 0.88
+state t32
+fire 0.12
+wait 0.88
+fire 0.12
+wait 0.88
+state t34
+fire 0.12
+wait 0.88
+if dead == true
+state nicked
+end
+fire 0.12
+wait 0.88
+state t36
+fire 0.12
+wait 0.88
+fire 0.12
+wait 0.88
+state t38
+fire 0.12
+wait 0.88
+fire 0.12
+wait 0.88
+state t40
+hud on
+shot play-40
+hud off
+orbit 150 24 12 0.5
+shot wide-40
+orbit 35 11 3.2 1
+shot close-40
+orbit off
+hud on
+if dead == true
+state nicked
+end

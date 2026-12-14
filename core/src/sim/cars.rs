@@ -867,10 +867,19 @@ impl Sim {
         };
         let (lx, lz) = (h.cos(), -h.sin());
         if cop {
+            let mut put = vec![];
             for k in 0..n.max(1) {
                 let side = if k % 2 == 0 { 1.0 } else { -1.0 };
                 let back = (k / 2) as f32 * 1.4;
-                let idx = self.spawn_human(if swat { HKind::Swat } else { HKind::Cop }, x + lx * 1.9 * side - h.sin() * back, z + lz * 1.9 * side - h.cos() * back);
+                let (mut ox, mut oz) = (x + lx * 1.9 * side - h.sin() * back, z + lz * 1.9 * side - h.cos() * back);
+                // (the rule `cordon`: out where there is room, not into the next car's door)
+                if super::response::on() {
+                    if let Some(p) = self.room_beside(i, k as usize, &put) {
+                        (ox, oz) = p;
+                    }
+                    put.push((ox, oz));
+                }
+                let idx = self.spawn_human(if swat { HKind::Swat } else { HKind::Cop }, ox, oz);
                 self.humans[idx].armed = true;
             }
         } else {
@@ -1062,7 +1071,10 @@ impl Sim {
             // (by the rule `arms` armed response gets out from further back, and whoever else is
             // about on foot: the only guns at five stars are theirs)
             let team = self.cars[i].kind == CarKind::Swat && crate::compare::on(crate::compare::Rule::Arms);
-            if ps < 4.0 && d < if team { 28.0 } else { 15.0 } {
+            if ps < 4.0 && self.player.car.is_none() && super::response::on() {
+                // (the rule `cordon`: it comes up slowing and stops clear: `sim/response.rs`)
+                (out.throttle, out.steer, out.hb, out.deploy) = self.pull_up(i, d, out.steer, team);
+            } else if ps < 4.0 && d < if team { 28.0 } else { 15.0 } {
                 out.throttle = if vf > 1.0 { -1.0 } else { 0.0 };
                 if vf.abs() < 2.5 && (foot_cops < 12 || team) {
                     out.deploy = true;
@@ -1116,6 +1128,12 @@ impl Sim {
                 tgt = tgt.min(9.0);
             }
             out.throttle = if vf < tgt { 1.0 } else if vf > tgt + 3.0 { -0.8 } else { 0.0 };
+        }
+        // (the rule `cordon`: close to him on foot, it does not drive into what is in its way)
+        if !gang && d < 60.0 && ps < 4.0 && self.player.car.is_none() && !out.deploy && super::response::on() {
+            if let Some((t, s, hb)) = self.give_way_near_him(i, vf, d) {
+                (out.throttle, out.steer, out.hb) = (t, s, hb);
+            }
         }
         // (no shots from the cars by the rule `arms`: only the armed officers on foot fire)
         if !gang && self.heat.level >= 3 && ai.see && d < 34.0 && !crate::compare::on(crate::compare::Rule::Arms) {
@@ -1524,7 +1542,8 @@ impl Sim {
                 if (ca.x - cb.x).abs() > reach || (ca.z - cb.z).abs() > reach {
                     continue;
                 }
-                if ca.speed() < 0.05 && cb.speed() < 0.05 {
+                // (the rule `cordon`: a police car stood in another is still put out of it)
+                if ca.speed() < 0.05 && cb.speed() < 0.05 && !((ca.kind.is_cop() || cb.kind.is_cop()) && super::response::on()) {
                     continue;
                 }
                 let (sa, cha, sb, chb) = (ca.h.sin(), ca.h.cos(), cb.h.sin(), cb.h.cos());

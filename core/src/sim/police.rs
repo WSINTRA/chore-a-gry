@@ -2,6 +2,7 @@
 //! officers on foot and their shooting, and the helicopter. Moved out of `sim.rs` as it was
 //! (AGILE.md 10.1).
 use super::*;
+use super::response;
 use crate::compare::{self, Rule};
 
 /// Seconds the police know where he is after he has run somebody down and they got up again
@@ -192,6 +193,10 @@ impl Sim {
         // drawn as he closes in (`truncheons.rs` has him fight with it when he is up to him)
         let (armed, drawn) = if compare::on(Rule::Arms) { (fires(h.kind, lvl), h.kind == HKind::Swat || d < DRAWN) } else { (lvl >= 2, true) };
         h.armed = drawn;
+        // (the rule `cordon`: past the first few up to him, a truncheon keeps the ring)
+        if !armed && h.kind == HKind::Cop && self.player.car.is_none() && response::on() && self.cordon(h, d, dt) {
+            return;
+        }
         let stop = if armed { if h.see { 13.0 } else { 0.0 } } else { 1.3 };
         h.stuck_t += dt;
         if h.stuck_t > 0.8 {
@@ -335,7 +340,15 @@ impl Sim {
         let team_out = self.cars.iter().any(|c| c.kind == CarKind::Swat && !c.wreck && c.ai.as_ref().is_some_and(|a| a.chase && (a.see || (c.x - px).hypot(c.z - pz) < 120.0))) || self.humans.iter().any(|h| h.kind == HKind::Swat && !h.dead);
         let team = lvl >= 5 && compare::on(Rule::Arms) && !team_out;
         let want = [0, 2, 3, 4, 5, 6][lvl] + team as usize;
-        if active >= want {
+        // (the rule `cordon`, `sim/response.rs`: the cars stood by him count, no car is sent
+        // once the heat's officers are out near him, and the extras out of sight go)
+        let active = if response::on() {
+            self.trim_response(want);
+            self.response_cars()
+        } else {
+            active
+        };
+        if active >= want || (response::on() && !team && !self.may_deploy(false, 0)) {
             return;
         }
         // a junction 90 to 210 m off, out of sight if one can be found
