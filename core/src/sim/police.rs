@@ -15,6 +15,8 @@ const SPAWN_SEEN: f32 = 14.0;
 pub(crate) const REPORTED_HURT: f32 = 30.0;
 /// The same when he killed them.
 pub(crate) const REPORTED_KILLED: f32 = 60.0;
+/// The same after he has taken a police car (`Sim::try_enter`): it is missed and called in.
+pub(crate) const REPORTED_CAR: f32 = 30.0;
 
 /// By the rule `arms` (`compare.rs`): an officer on foot has his truncheon out within this of
 /// him, metres.
@@ -383,7 +385,7 @@ impl Sim {
         if active >= want || (response::on() && !team && !self.may_deploy(false, 0)) {
             return;
         }
-        // a junction 90 to 210 m off, out of sight if one can be found
+        // a junction 90 to 210 m off, out of sight (else a road, `road_in`)
         let n = crate::roads::net();
         let mut cand: Vec<u32> = vec![];
         n.nodes_near(px, pz, 210.0, |k| {
@@ -413,24 +415,36 @@ impl Sim {
             pick = Some(k as i32);
             break;
         }
-        let Some(i) = pick else { return };
-        let mut ai = Ai { chase: true, fi: i, fj: 0, ti: i, tj: 0, ..Default::default() };
-        let t = self.pick_next(&ai, true);
-        ai.ti = t.0;
-        ai.tj = t.1;
-        if ai.ti == ai.fi {
-            return;
-        }
-        let n2 = self.pick_next(&ai, true);
-        ai.ni = n2.0;
-        ai.nj = n2.1;
-        // (the dice are thrown as before whatever the team, so the rest of the chase goes as it did)
-        let roll = lvl >= 5 && self.rngs.police.chance(0.45);
+        // (the dice for armed response are thrown as before whatever the team, so the rest of the
+        // chase goes as it did)
+        let (ai, p, hd, roll) = match pick {
+            Some(i) => {
+                let mut ai = Ai { chase: true, fi: i, fj: 0, ti: i, tj: 0, ..Default::default() };
+                let t = self.pick_next(&ai, true);
+                ai.ti = t.0;
+                ai.tj = t.1;
+                if ai.ti == ai.fi {
+                    return;
+                }
+                let n2 = self.pick_next(&ai, true);
+                ai.ni = n2.0;
+                ai.nj = n2.1;
+                let roll = lvl >= 5 && self.rngs.police.chance(0.45);
+                let (p, hd) = graph::leave(ai.fi as u32, ai.ti as u32, 10.0);
+                if !self.world.los_blocked(p[0], p[1], px, pz) || self.in_sight(p[0], p[1], 3.0) {
+                    return;
+                }
+                (ai, p, hd, roll)
+            }
+            // (no junction hidden from him and the camera: on a long open road the only ones near
+            // may be in the picture. Then out of the camera's view along a road, as the traffic
+            // comes on, `road_in`)
+            None => match self.road_in() {
+                Some((ai, p, hd)) => (ai, p, hd, lvl >= 5 && self.rngs.police.chance(0.45)),
+                None => return,
+            },
+        };
         let kind = if team || roll { CarKind::Swat } else { CarKind::Police };
-        let (p, hd) = graph::leave(ai.fi as u32, ai.ti as u32, 10.0);
-        if !self.world.los_blocked(p[0], p[1], px, pz) || self.in_sight(p[0], p[1], 3.0) {
-            return;
-        }
         let id = self.spawn_car(kind, p[0], p[1], hd, 0);
         let c = self.car_mut(id).unwrap();
         c.driver = Driver::Ai;
@@ -440,5 +454,48 @@ impl Sim {
         c.vx = hd.sin() * 15.0;
         c.vz = hd.cos() * 15.0;
         c.ai = Some(ai);
+    }
+
+    /// Where a police car sent after him comes on when no junction will do (`dispatch`): a lane
+    /// of a road the traffic uses, 90 to 210 m from him and out of the camera's view, as the
+    /// traffic comes on (`Sim::in_sight`), facing the way along it that brings it nearer him.
+    /// The car's way on, where and which way it faces; none such found, `None`.
+    fn road_in(&mut self) -> Option<(Ai, [f32; 2], f32)> {
+        let n = crate::roads::net();
+        let (px, pz) = (self.player.x, self.player.z);
+        // (by their keys, not their numbers, `Net::ekey`)
+        let mut near = n.edges_in(px - 210.0, pz - 210.0, px + 210.0, pz + 210.0);
+        near.retain(|e| {
+            let ed = &n.edges[*e as usize];
+            ed.class.traffic() && !ed.unadopted && ed.len - ed.ta - ed.tb >= 24.0 && !self.closed_edge(*e)
+        });
+        near.sort_by_key(|e| (n.ekey(*e), *e));
+        for _ in 0..14 {
+            if near.is_empty() {
+                return None;
+            }
+            let e = near[self.rngs.police.idx(near.len())];
+            let ed = &n.edges[e as usize];
+            let s = self.rngs.police.range(ed.ta + 8.0, ed.len - ed.tb - 8.0);
+            let off = |q: [f32; 2]| (q[0] - px).hypot(q[1] - pz);
+            let fwd = off(ed.at(s + 5.0).0) < off(ed.at(s - 5.0).0);
+            if ed.oneway && !fwd {
+                continue;
+            }
+            let (p, hd) = n.lane(e, s, fwd);
+            if !(90.0..=210.0).contains(&off(p)) || self.in_sight(p[0], p[1], SPAWN_SEEN) {
+                continue;
+            }
+            if self.cars.iter().any(|c| !c.asleep && (c.x - p[0]).abs() < 12.0 && (c.z - p[1]).abs() < 12.0) {
+                continue;
+            }
+            let (from, to) = if fwd { (ed.a, ed.b) } else { (ed.b, ed.a) };
+            let mut ai = Ai { chase: true, fi: from as i32, fj: 0, ti: to as i32, tj: 0, ..Default::default() };
+            let next = self.pick_next(&ai, true);
+            ai.ni = next.0;
+            ai.nj = next.1;
+            return Some((ai, p, hd));
+        }
+        None
     }
 }

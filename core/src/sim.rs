@@ -107,6 +107,8 @@ mod lip_tests;
 mod camp_tests;
 #[cfg(test)]
 mod garden_tests;
+#[cfg(test)]
+mod police_tests;
 
 // ---------------------------------------------------------------------------------------------
 // Data

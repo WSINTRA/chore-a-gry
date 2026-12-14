@@ -3,6 +3,7 @@
 use crate::sun::sun_at;
 use super::*;
 
+mod chase;
 mod crowdcam;
 mod feel;
 mod firsts;
