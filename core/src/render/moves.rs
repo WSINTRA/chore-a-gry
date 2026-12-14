@@ -9,6 +9,7 @@
 //! bones again.
 use super::blend::on as blend_on;
 use super::{blend, pose_helpers, rot_x, rot_y, rot_z, set, smooth, HumanGfx};
+use crate::compare::{self, Rule};
 use crate::gfx::Scene;
 use crate::math::v3;
 use crate::models::{FOOT, HIP_Y, KNEE, SHOULDER_X, SHOULDER_Y};
@@ -72,6 +73,60 @@ impl Pose {
 #[derive(Default)]
 pub(crate) struct MovesGfx {
     pose: Pose,
+    /// the arms as drawn last frame and how fast they went, the state they were drawn for, and
+    /// the swing under way (`Swing`)
+    arms: Arms,
+    arms_v: Arms,
+    state: Move,
+    swing: Option<Swing>,
+}
+
+/// The arms of a `Pose` (shoulders, elbows, out from the side, both sides) and its weight over
+/// the walk.
+#[derive(Clone, Copy, Default, Debug)]
+struct Arms([f32; 7]);
+
+impl Arms {
+    fn of(p: &Pose) -> Arms {
+        Arms([p.sh[0], p.sh[1], p.el[0], p.el[1], p.abd[0], p.abd[1], p.w])
+    }
+    fn put(&self, p: &mut Pose) {
+        let a = self.0;
+        (p.sh, p.el, p.abd, p.w) = ([a[0], a[1]], [a[2], a[3]], [a[4], a[5]], a[6]);
+    }
+}
+
+/// How long the arms take to swing up at take-off, or down at the landing.
+const SWING_T: f32 = 0.22;
+
+/// The arms at a take-off or a landing (rule `jumparms`): the shape eased towards changes all at
+/// once there (from the crouch, arms back, to flung up; from reaching down for the ground to
+/// taking the landing), and eased at once they whipped round in a frame. Instead they go, over
+/// `SWING_T`, from where they were and as fast as they went to where the ease has them, on a
+/// curve that starts at their speed and arrives at the ease's with no kick at either end. An
+/// event: it starts at the change and is over in `SWING_T` (or ends sooner at a roll).
+#[derive(Clone, Copy, Debug)]
+struct Swing {
+    t: f32,
+    from: Arms,
+    vel: Arms,
+}
+
+impl Swing {
+    /// The arms `t` into the swing, towards `to` (quintic Hermite: from `from` at `vel`, to `to`
+    /// at no speed of its own and no acceleration at either end).
+    fn at(&self, to: &Arms) -> Arms {
+        let u = (self.t / SWING_T).clamp(0.0, 1.0);
+        let (u3, u4, u5) = (u * u * u, u * u * u * u, u * u * u * u * u);
+        let h0 = 1.0 - 10.0 * u3 + 15.0 * u4 - 6.0 * u5;
+        let h1 = u - 6.0 * u3 + 8.0 * u4 - 3.0 * u5;
+        let h5 = 10.0 * u3 - 15.0 * u4 + 6.0 * u5;
+        let mut out = Arms::default();
+        for i in 0..7 {
+            out.0[i] = self.from.0[i] * h0 + self.vel.0[i] * SWING_T * h1 + to.0[i] * h5;
+        }
+        out
+    }
 }
 
 /// Knees to the chest, arms round the shins, head down: the ball he rolls in.
@@ -143,6 +198,41 @@ fn stand_lift(p: &Pose) -> f32 {
     -(HIP_Y + low)
 }
 
+/// The pose to draw this frame: the eased one, with the arms on their swing at a take-off or a
+/// landing (`Swing`); and what the next frame needs to know of the arms.
+fn swing(st: &mut MovesGfx, state: Move, dt: f32) -> Pose {
+    let mut s = st.pose;
+    let was = std::mem::replace(&mut st.state, state);
+    if !compare::on(Rule::Jumparms) {
+        st.swing = None;
+    } else {
+        // (a landing while the take-off's swing is still going, as up onto a wall: that swing
+        // carries on to the landing's shape, rather than flinging the arms on at its speed)
+        let going = st.swing.is_some() && state == Move::Land;
+        if was != state && matches!(state, Move::Air | Move::Land) && !going {
+            st.swing = Some(Swing { t: 0.0, from: st.arms, vel: st.arms_v });
+        } else if !matches!(state, Move::Air | Move::Land | Move::Ground) {
+            st.swing = None;
+        }
+        if let Some(sw) = &mut st.swing {
+            sw.t += dt;
+            if sw.t >= SWING_T {
+                st.swing = None;
+            } else {
+                sw.at(&Arms::of(&s)).put(&mut s);
+            }
+        }
+    }
+    let now = Arms::of(&s);
+    if dt > 1e-4 {
+        for i in 0..7 {
+            st.arms_v.0[i] = (now.0[i] - st.arms.0[i]) / dt;
+        }
+    }
+    st.arms = now;
+    s
+}
+
 /// Poses the player for the moves (MOVES HOOK from `Render::sync`, after `pose_human`). `at`:
 /// where his feet are and his heading, as `pose_human` was given them.
 pub(crate) fn pose(scene: &mut Scene, g: &mut HumanGfx, st: &mut MovesGfx, p: &Player, at: (f32, f32, f32, f32), dt: f32) {
@@ -188,7 +278,7 @@ pub(crate) fn pose(scene: &mut Scene, g: &mut HumanGfx, st: &mut MovesGfx, p: &P
     // ease towards the shape wanted (fast: these are quick movements); a roll's ball is not eased
     let k = (dt * 22.0).min(1.0);
     st.pose = st.pose.mix(&target, if matches!(m.state, Move::Roll | Move::RollOut) { k.max(0.6) } else { k });
-    let s = st.pose;
+    let s = swing(st, m.state, dt);
     if s.w < 0.002 && ball < 0.002 {
         return;
     }
@@ -268,4 +358,50 @@ pub(crate) fn pose(scene: &mut Scene, g: &mut HumanGfx, st: &mut MovesGfx, p: &P
         }
     }
     pose_helpers(scene, g);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Plays the moves' ease and swing through a stand jump (crouch, take-off, air, landing, back
+    /// on his feet) at 60 frames a second; the left shoulder as drawn each frame.
+    fn shoulder(rule: bool) -> Vec<f32> {
+        compare::set(Rule::Jumparms, rule);
+        let mut st = MovesGfx::default();
+        let dt = 1.0 / 60.0;
+        let mut out = vec![];
+        for f in 0..120 {
+            let (state, target) = match f {
+                0..10 => (Move::Ground, Pose::default()),
+                10..17 => (Move::Crouch, crouch(0.0)),
+                17..60 => (Move::Air, air(6.5 - 9.8 * (f - 17) as f32 * dt, 0.0)),
+                60..75 => (Move::Land, land(0.5)),
+                _ => (Move::Ground, Pose::default()),
+            };
+            st.pose = st.pose.mix(&target, (dt * 22.0).min(1.0));
+            out.push(swing(&mut st, state, dt).sh[0]);
+        }
+        compare::set(Rule::Jumparms, true);
+        out
+    }
+
+    /// The largest change of the shoulder's turn in one frame over the last (rad a frame a frame).
+    fn kick(a: &[f32]) -> f32 {
+        a.windows(3).map(|w| (w[2] - 2.0 * w[1] + w[0]).abs()).fold(0.0, f32::max)
+    }
+
+    #[test]
+    fn the_arms_swing_up_at_take_off_rather_than_whip_round() {
+        let (old, new) = (shoulder(false), shoulder(true));
+        // as it was: flung from the crouch to over his head in a frame or two
+        assert!(kick(&old) > 0.8, "the old take-off kicks {}", kick(&old));
+        assert!(kick(&new) < 0.3, "the swing kicks {} rad a frame a frame", kick(&new));
+        // and they do get up over his head, nearly as high as they were flung
+        let top = |a: &[f32]| a[17..60].iter().copied().fold(f32::MIN, f32::max);
+        assert!(top(&new) > 0.9 * top(&old), "arms up to {} (were flung to {})", top(&new), top(&old));
+        // before the jump and once it is over, nothing changes
+        assert_eq!(old[..17], new[..17]);
+        assert_eq!(old[100..], new[100..]);
+    }
 }
