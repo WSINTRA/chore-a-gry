@@ -9,7 +9,9 @@
 //! is first asked for. The simulation has no field and no method named for the feature, and
 //! cannot see into what it keeps; the feature's file is the only one that can name the type.
 //!
-//!     fn rides(s: &mut Sim) -> &mut Rides { s.parts.own() }
+//! ```ignore
+//! fn rides(s: &mut Sim) -> &mut Rides { s.parts.own() }
+//! ```
 //!
 //! A feature with more than a line or two to do takes its state out for as long as it works
 //! on it beside the simulation, and puts it back (`lend`, `back`: `scramblers.rs`'s `with`):

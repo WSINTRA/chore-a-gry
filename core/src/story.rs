@@ -481,6 +481,49 @@ cut look
         assert!(w.iter().any(|i| !i.error && i.file == sc.file && i.msg.contains(&format!("cuts off the take of {} ", lines[0].1))), "{:?}", w);
     }
 
+    /// Clears what the pipeline wrote before it writes again, so that the generated places hold
+    /// nothing but what the story makes: the voice scripts' folder, and each
+    /// `harness/scenarios/story-*.hw` that says it was made by the pipeline (`gen::is_made`); a
+    /// scenario written by hand under the same prefix (`story-actions.hw`) is kept.
+    fn clear_made(root: &std::path::Path) {
+        use std::fs;
+        let _ = fs::remove_dir_all(root.join("voice/scripts"));
+        for e in fs::read_dir(root.join("harness/scenarios")).unwrap().flatten() {
+            let n = e.file_name().to_string_lossy().to_string();
+            if n.starts_with("story-") && n.ends_with(".hw") && fs::read_to_string(e.path()).is_ok_and(|t| gen::is_made(&t)) {
+                fs::remove_file(e.path()).unwrap();
+            }
+        }
+    }
+
+    /// The pipeline's clearing keeps a hand-written `story-*.hw` (the real `story-actions.hw`)
+    /// and every other scenario, and takes away the ones it made (as `gen::scenario` writes them)
+    /// and the voice scripts.
+    #[test]
+    fn clearing_keeps_hand_written_scenarios() {
+        use std::fs;
+        let root = std::env::temp_dir().join(format!("chore-story-clear-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("harness/scenarios")).unwrap();
+        fs::create_dir_all(root.join("voice/scripts")).unwrap();
+        fs::write(root.join("voice/scripts/01-out.txt"), "a script\n").unwrap();
+        let actions = include_str!("../../harness/scenarios/story-actions.hw");
+        fs::write(root.join("harness/scenarios/story-actions.hw"), actions).unwrap();
+        fs::write(root.join("harness/scenarios/smoke.hw"), "# not the story's\n").unwrap();
+        let story = data::story();
+        let sc = &story.scenes[0];
+        let made = format!("story-{}.hw", sc.id);
+        fs::write(root.join("harness/scenarios").join(&made), gen::scenario(story, sc)).unwrap();
+        clear_made(&root);
+        let left = |n: &str| root.join("harness/scenarios").join(n).exists();
+        assert!(left("story-actions.hw"), "the hand-written story-actions.hw was deleted");
+        assert_eq!(fs::read_to_string(root.join("harness/scenarios/story-actions.hw")).unwrap(), actions);
+        assert!(left("smoke.hw"));
+        assert!(!left(&made), "{made}, made by the pipeline, was not cleared");
+        assert!(!root.join("voice/scripts").exists());
+        let _ = fs::remove_dir_all(&root);
+    }
+
     /// Steps (a), (c) and (d) on the story files on disk: check them, and if they are clean,
     /// write the voice scripts, the manifest and the scenarios; and the facts the status table
     /// needs into harness/out/story/. Fails (non-zero exit) on any error, listing each with its
@@ -542,14 +585,7 @@ cut look
         if errors > 0 {
             panic!("{} errors in the story files: nothing was generated", errors);
         }
-        // the generated folders hold nothing but what the story makes
-        let _ = fs::remove_dir_all(root.join("voice/scripts"));
-        for e in fs::read_dir(root.join("harness/scenarios")).unwrap().flatten() {
-            let n = e.file_name().to_string_lossy().to_string();
-            if n.starts_with("story-") && n.ends_with(".hw") {
-                fs::remove_file(e.path()).unwrap();
-            }
-        }
+        clear_made(&root);
         let outputs = gen::outputs(&story, &takes, &music);
         for (p, text) in &outputs {
             let full = root.join(p);

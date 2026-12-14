@@ -237,13 +237,23 @@ fn slug(s: &str) -> String {
     s.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).collect::<String>().split('-').filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-")
 }
 
+/// What the first line of every scenario the pipeline writes says, and the only sign it goes by
+/// when it clears away the ones it wrote before: a `story-*.hw` written by hand (`story-actions.hw`)
+/// does not say it, and is left alone.
+pub const MADE: &str = "(made by the story pipeline from ";
+
+/// Whether a scenario's text is one the pipeline wrote (`MADE` in its first line).
+pub fn is_made(text: &str) -> bool {
+    text.lines().next().is_some_and(|l| l.starts_with('#') && l.contains(MADE))
+}
+
 /// `harness/scenarios/story-<scene>.hw`: plays the scene from its start to its end with scripted
 /// input, takes a shot of every cut-scene shot and every stage, and checks that the scene is done
 /// and its flags and words are set.
 pub fn scenario(story: &Story, sc: &Scene) -> String {
     let (path, flags, learned) = default_path(sc);
     let mut o = String::new();
-    let _ = writeln!(o, "# Story scene {} \"{}\": played start to finish (made by the story pipeline from {}; do not edit)", sc.id, sc.title, sc.file);
+    let _ = writeln!(o, "# Story scene {} \"{}\": played start to finish {MADE}{}; do not edit)", sc.id, sc.title, sc.file);
     let _ = writeln!(o, "story reset");
     // RECORD HOOK: a scene of the Gazette's pages plays a whole run's worth (six pages)
     if sc.stages.iter().any(|st| st.start.iter().chain(&st.then).any(|e| *e == Effect::Gazette)) {
