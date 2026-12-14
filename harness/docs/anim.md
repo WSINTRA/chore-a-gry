@@ -212,3 +212,11 @@ A jump's `float_cm` is the jump itself (him off the ground for half a second), n
 `node anim-quality.mjs` (docs/animq.md) plays a suite of on-foot and fight movements in the browser and scores them against human and game norms. Use it for the gait's realism, responsiveness and the shape of transitions.
 
 This audit instead covers every action, vehicles and animals included. It runs headless in a couple of minutes, keeps a per-measure baseline with tolerances from measured noise, and reports better, worse or unchanged. The two share the probe's idea of reading the figures as drawn.
+
+## Commands
+
+none: the audit drives the game with the commands of the other pages (`checks.rs`).
+
+## Snapshot fields
+
+none: it reads the scene and the simulation directly (`rec.rs`), and waits on the fields of the other pages.
