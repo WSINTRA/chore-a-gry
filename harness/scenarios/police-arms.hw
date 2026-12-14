@@ -2,6 +2,8 @@
 hud off
 time 11
 dev god 1
+# (put down by a bobby at five stars he is not nicked: the steps wait on the armed team, not an arrest)
+dev nonick 1
 # --- one star: two bobbies, truncheons out
 tp -30 -45 0
 heat 1 120
@@ -91,6 +93,7 @@ shot heat5-aiming
 state heat5
 orbit off
 dev god 0
+dev nonick 0
 # --- the stinger: Coast Road's long straight, three stars, flat out north
 dev noheat 1
 wait 1
