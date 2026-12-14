@@ -121,3 +121,67 @@ fn the_mouse_is_told_for_a_near_place_behind_him_only() {
     }
     assert!(!field(&a.snapshot_json(), "firsts").contains("look"), "{}", field(&a.snapshot_json(), "firsts"));
 }
+
+/// Plays frames for up to `secs`; whether `done` came.
+fn until(a: &mut App, secs: f32, done: impl Fn(&App) -> bool) -> bool {
+    for _ in 0..(secs / FIXED_DT) as usize {
+        a.frame(FIXED_DT);
+        if done(a) {
+            return true;
+        }
+    }
+    false
+}
+
+/// A day's open ground with a sedan in it, and him stood off its driver's door.
+fn by_a_car() -> App {
+    let mut a = App::new();
+    a.fixed_step = true;
+    for c in ["dev noheat 1", "dev god 1", "time 12", "goto open 16", "spawn sedan"] {
+        a.command(c);
+    }
+    until(&mut a, 1.0, |_| false);
+    a.command("goto round 2");
+    until(&mut a, 0.5, |_| false);
+    a
+}
+
+/// The use key's "Enter vehicle" is shown by a car for his first `LEARNT` times in with F and
+/// not after (the rule `learnt`): F still gets him in, the snapshot's `prompt` is still what F
+/// would do, and the count is saved (`fi=`) and taken back. With the rule off it is shown.
+#[test]
+fn the_enter_vehicle_prompt_goes_once_learnt() {
+    let mut a = by_a_car();
+    for n in 0..=crate::firsts::LEARNT {
+        a.command("goto round 2");
+        until(&mut a, 0.5, |_| false);
+        let (snap, hud) = (a.snapshot_json(), a.hud_json());
+        assert_eq!(field(&snap, "prompt"), crate::sim::ENTER_VEHICLE, "what F would do, time {n}: {snap}");
+        assert_eq!(field(&snap, "firsts_in"), n.to_string());
+        let shown = if n < crate::firsts::LEARNT { crate::sim::ENTER_VEHICLE } else { "" };
+        assert_eq!(field(&hud, "prompt"), shown, "the HUD's prompt before time {n} in");
+        a.pressed |= js::K_USE;
+        assert!(until(&mut a, 8.0, |a| a.sim.him().car.is_some()), "F got him in, time {n}");
+        until(&mut a, 1.0, |_| false);
+        a.pressed |= js::K_USE;
+        assert!(until(&mut a, 8.0, |a| a.sim.him().car.is_none() && !a.sim.him().boarding), "F got him out, time {n}");
+        until(&mut a, 0.5, |_| false);
+    }
+    let n = crate::firsts::LEARNT + 1;
+    assert_eq!(field(&a.snapshot_json(), "firsts_in"), n.to_string());
+    let kept = a.sim.extra_save();
+    assert!(kept.contains(&format!("fi={n}")), "{kept}");
+    // by the car again: not shown, unless the rule is off
+    a.command("goto round 2");
+    until(&mut a, 0.5, |_| false);
+    assert_eq!(field(&a.hud_json(), "prompt"), "");
+    crate::compare::set(crate::compare::Rule::Learnt, false);
+    let off = field(&a.hud_json(), "prompt");
+    crate::compare::set(crate::compare::Rule::Learnt, true);
+    assert_eq!(off, crate::sim::ENTER_VEHICLE, "with the rule off");
+    // a new game: shown; that save taken in: not
+    let mut b = by_a_car();
+    assert_eq!(field(&b.hud_json(), "prompt"), crate::sim::ENTER_VEHICLE, "a new game");
+    b.sim.extra_load(&kept);
+    assert_eq!(field(&b.hud_json(), "prompt"), "", "after a reload of a game that has learnt it");
+}

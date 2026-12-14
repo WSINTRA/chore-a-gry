@@ -8,7 +8,10 @@
 //!   `BEHIND` seconds while he is on foot.
 //!
 //! F at a parked car is not told here: its own prompt says it as he passes every car, and the
-//! author left the cars takeable on the walk home (question 7) without asking for more.
+//! author left the cars takeable on the walk home (question 7) without asking for more. That
+//! prompt, "Enter vehicle", is learnt in its turn: once he has got into a vehicle with F
+//! `LEARNT` times it is no longer shown (the rule `learnt`; `shown`). F works as ever, the
+//! simulation's `prompt` (what F would do) is unchanged, and every other prompt is shown as before.
 //!
 //! What has been told is saved with the game (`KEPT`: `ft=`, only once something has), so that
 //! after a reload nothing is told twice. The page's "Hints" switch turns them off (first-ten.md
@@ -27,6 +30,9 @@ pub(crate) const BEHIND: f32 = 3.0;
 const BEHIND_ANGLE: f32 = 1.92;
 /// The map is told this many seconds into the first long way, not the frame it comes up.
 const MAP_AFTER: f32 = 2.0;
+/// Got into a vehicle with F this many times, the use key is learnt: the generic "Enter vehicle"
+/// prompt is shown no more (the rule `learnt`).
+pub(crate) const LEARNT: u32 = 3;
 
 /// The controls told, a bit each, and what each says (the HUD's own words; `gp.words` on the
 /// page puts the pad's button in place of the key).
@@ -54,6 +60,10 @@ pub(crate) struct Firsts {
     last_t: f32,
     /// The page's switch is off (not saved: the page keeps it, and says so at every start).
     off: bool,
+    /// The times he has got into a vehicle with F, this game (saved: `fi=`), and whether he was
+    /// on his way in last frame.
+    pub(crate) got_in: u32,
+    getting_in: bool,
 }
 
 /// What has been told, to read (nothing yet: an empty one).
@@ -69,6 +79,19 @@ fn mine(s: &mut Sim) -> &mut Firsts {
 /// What has been told, in a save (`app::systems::KEPT`): `ft=`, only once something has been
 /// (a game without is saved as it always was).
 pub(crate) const KEPT: Kept = Kept { key: "ft", save: |s| (of(s).told != 0).then(|| of(s).told.to_string()), load: |s, v| mine(s).told = v.parse().unwrap_or(0) };
+
+/// The times he has got into a vehicle with F, in a save: `fi=`, only once he has.
+pub(crate) const KEPT_IN: Kept = Kept { key: "fi", save: |s| (of(s).got_in != 0).then(|| of(s).got_in.to_string()), load: |s, v| mine(s).got_in = v.parse().unwrap_or(0) };
+
+/// The use key's prompt as the HUD shows it: the simulation's `prompt` (what F would do), but
+/// not the generic "Enter vehicle" once he has got in `LEARNT` times (the rule `learnt`).
+pub(crate) fn shown(s: &dyn Known, prompt: &'static str) -> &'static str {
+    if prompt == crate::sim::ENTER_VEHICLE && of(s).got_in >= LEARNT && crate::compare::on(crate::compare::Rule::Learnt) {
+        ""
+    } else {
+        prompt
+    }
+}
 
 impl Firsts {
     /// One frame: what is going on, and a control told if this is its moment.
@@ -112,7 +135,7 @@ impl Feature for Teach {
     }
 
     /// `firsts reset`: nothing has been told (as a new game); `firsts hints on|off`: the page's
-    /// switch.
+    /// switch; `firsts in <n>`: he has got into a vehicle with F `n` times.
     fn command(&mut self, cx: &mut Cx, _line: &str, args: &[&str]) {
         match args {
             ["reset", ..] => {
@@ -120,20 +143,22 @@ impl Feature for Teach {
                 *mine(cx.sim) = Firsts { off, ..Firsts::default() };
             }
             ["hints", v, ..] => mine(cx.sim).off = matches!(*v, "off" | "0"),
+            ["in", n, ..] => mine(cx.sim).got_in = n.parse().unwrap_or(0),
             _ => {}
         }
     }
 
     fn snapshot_keys(&self) -> &'static [&'static str] {
-        &["firsts", "first_hint", "firsts_new", "hints"]
+        &["firsts", "first_hint", "firsts_new", "hints", "firsts_in"]
     }
 
     /// `firsts`: the controls told this game (`map,run,look`); `first_hint`: the last told;
-    /// `firsts_new`: how many were told in this visit (not saved); `hints`: the page's switch.
+    /// `firsts_new`: how many were told in this visit (not saved); `hints`: the page's switch;
+    /// `firsts_in`: the times he has got into a vehicle with F.
     fn snapshot(&self, sim: &Sim, _story: &dyn StoryView) -> String {
         let f = of(sim);
         let told: Vec<&str> = HINTS.iter().filter(|h| f.told & h.0 != 0).map(|h| h.1).collect();
-        format!(",\"firsts\":\"{}\",\"first_hint\":\"{}\",\"firsts_new\":{},\"hints\":{}", told.join(","), f.last.replace('"', "'"), f.new, !f.off)
+        format!(",\"firsts\":\"{}\",\"first_hint\":\"{}\",\"firsts_new\":{},\"hints\":{},\"firsts_in\":{}", told.join(","), f.last.replace('"', "'"), f.new, !f.off, f.got_in)
     }
 
     fn after_story(&mut self, cx: &mut Cx) {
@@ -141,6 +166,17 @@ impl Feature for Teach {
         let mut f = sim.parts.lend::<Firsts>();
         let dt = (sim.time - f.last_t).clamp(0.0, 0.1);
         f.last_t = sim.time;
+        // (got in: on his way in with F last frame, sat in it now; a vehicle a scene or a
+        // command puts him in is not counted)
+        let him = sim.him();
+        if f.getting_in && him.car.is_some() {
+            f.got_in = f.got_in.saturating_add(1);
+            if f.got_in <= LEARNT {
+                // (saved soon: the count, and the prompt learnt, kept over a reload)
+                sim.progress.stale();
+            }
+        }
+        f.getting_in = him.boarding && him.car.is_none();
         if !f.off {
             if let Some(bit) = f.look(sim, story, dt) {
                 let say = HINTS.iter().find(|h| h.0 == bit).map_or("", |h| h.2);

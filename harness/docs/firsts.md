@@ -13,13 +13,23 @@ saved (`ft=`), so a reload tells nothing again. The page's "Hints" switch on the
 | --- | --- |
 | `firsts reset` | nothing has been told this game, as a new game (`core/src/firsts.rs`) |
 | `firsts hints on\|off` | the page's "Hints" switch: off, nothing is told (the page sends it at start and when it is pressed) |
+| `firsts in <n>` | he has got into a vehicle with F `n` times (`0`: the "Enter vehicle" prompt is shown again) |
 
 ## Snapshot fields
 
 The controls told (`firsts::Teach`, `core/src/firsts.rs`): `firsts` (those told this game, of
 `map run look`, joined by commas), `first_hint` (the words of the last one told in this visit,
 `""` none), `firsts_new` (how many were told in this visit: 0 after a reload that has told them
-already), `hints` (the page's switch: `true` on).
+already), `hints` (the page's switch: `true` on), `firsts_in` (the times he has got into a
+vehicle with F this game: on his way in by F one frame, sat in it the next; a vehicle a scene or a
+command seats him in is not counted).
+
+The use key's prompt is learnt too (rule `learnt`, `harness/docs/blend.md`): once `firsts_in` is 3
+(`firsts::LEARNT`, saved as `fi=`, so it stays learnt over a reload) the HUD no longer shows the
+generic "Enter vehicle" (`firsts::shown`). F works as ever and the snapshot's `prompt` is still
+what F would do; the page's `pad_prompt` is `""` where the HUD shows none. Every other prompt (a
+trap's, a bike's, "Exit vehicle", a job's or the story's) is shown as before. The "Hints" switch
+does not change it.
 
 The page adds `toast_text` (the toast's words as shown, `""` when it has faded), `toast_last`
 (the last toast the game told, kept after it fades) and `big_text` (the big message's two lines

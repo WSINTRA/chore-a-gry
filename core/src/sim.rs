@@ -783,7 +783,7 @@ impl Sim {
                         CarKind::Quad => "Get on the quad",
                         CarKind::Dumper => "Get up on the dumper",
                         CarKind::Scooter => "Get on the scooter",
-                        _ => "Enter vehicle",
+                        _ => ENTER_VEHICLE,
                     };
                 }
                 // the features' (a fight to be had, a shop door ...): the first that has one
@@ -880,6 +880,10 @@ pub(crate) type Step = fn(&mut Sim, &Input, f32);
 
 /// A feature's prompt for the use key, if it has one now (`Systems::prompts`).
 pub(crate) type Prompt = fn(&mut Sim) -> Option<&'static str>;
+
+/// The use key's prompt by a motor he could get into (the HUD stops showing it once he has
+/// learnt it: `firsts::shown`).
+pub(crate) const ENTER_VEHICLE: &str = "Enter vehicle";
 
 /// A feature's turn at the use key when he presses it on foot: whether it took it
 /// (`Systems::uses`).
