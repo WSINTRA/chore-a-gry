@@ -75,9 +75,9 @@ round him. With `cordon` on (`rule cordon 0|1`, the page's `?cordon=0`, the dev 
   waiting their turn beside him); the rest keep a ring 6 to 8.5 m off, each at his own radius,
   walking round him (each his own way, for a while) and keeping apart, facing him, until one of
   the four is down.
-- The use key's prompt is for a vehicle whose body is within 1.6 m of him and in front of him,
-  and is not up while he is squared up to a man or an officer is within 5 m of him (F still gets
-  him into the nearest vehicle, as before).
+- The use key's prompt for a vehicle is not up while he is squared up to a man or, with any
+  heat, an officer is within 5 m of him (F still gets him into the nearest vehicle, as before).
+  Out of a fight with the police it is as before the rule: up for the vehicle F would take.
 
 `swarm_report` (`cargo test -p chore_core --release swarm_report -- --ignored --nocapture`)
 prints the counts below a second at a time for 90 s, at four and five stars, with the rule off

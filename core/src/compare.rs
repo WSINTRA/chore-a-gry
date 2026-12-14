@@ -227,8 +227,8 @@ pub(crate) enum Rule {
     /// a car coming up stops clear of the others and of people, its officers get out where there
     /// is room and nobody stands inside a vehicle; four at the most square up to him (two at a
     /// time at him, as the fight has it) and the rest keep a ring further off, moving round him;
-    /// the use key's prompt is for a vehicle he faces and is close to, and not in a fight with
-    /// the police. Off, as before.
+    /// the use key's prompt for a vehicle is not up in a fight with the police (elsewhere it is
+    /// what F does, as before). Off, as before.
     Cordon,
     /// A blow taken is a short stagger back to the guard (`boxing.rs` `blow`, `pose`): a body
     /// shot folds him a little round it, the hand on that side to his ribs and the other kept
