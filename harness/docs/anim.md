@@ -88,6 +88,7 @@ Every figure is measured by the first group below; the other groups are added by
 | `driven` | 1 when the script reached its marks and there were frames to measure; 0 says what was missing. |
 | `timeouts` | Waits in the play that never came (named in the line). The play goes on, so its checks may measure something else than they say: a non-zero count is the first thing to look at. |
 | `body_lean_ratio`, `body_lean_max_deg` | `Ride`: the rider's own lean against the turn (as `lean_ratio`, of his figure), beside the machine's. |
+| `stick_in_head_cm`, `stick_head_room_cm`, `stick_in_trunk_cm`, `stick_in_legs_cm`, `stick_in_arm_cm`, `stick_shown_pct` | A police truncheon in the figure's right hand (any check where one is drawn): how deep its shaft (1.8 cm thick, butt to tip) goes into his own head and helmet (a rod from the jaw to under the crown, 12.5 cm thick), his trunk (as `wrist_in_trunk_cm`), his thighs and shins, and his other arm, at the deepest frame; the least room it leaves his head (negative: inside); and the share of frames it was drawn in. |
 
 None of these is tuned to make today's animation look good. The baseline records today's numbers,
 warts and all, and the tolerances come from the noise and the unit, not from the values.
@@ -119,6 +120,7 @@ One play is a script on a fresh game; the checks are stretches of it between mar
   - footwork in and out and round him, bare and guarded;
   - knocked down and the get-up, his and a man's.
 - `gun.*`: draw, aim and fire, holster, strafe.
+- `police.truncheon.*`: an officer put down in front of him at three stars, his truncheon drawn (`drawn`), squared up and swinging it (`squared`); one who runs after him (`chase`) and comes up to him (`arrive`).
 - `car.<kind>.get_in`, `.sat`, `.get_out`, for the hatch, sedan, van, sports, mini, jeep, pickup, police car, horsebox and bus:
   - each from `goto round 0`, measured against the car (its seat, its doors, its wheels);
   - `car.carjack.get_in`, a driver at the wheel;
@@ -149,7 +151,6 @@ One play is a script on a fresh game; the checks are stretches of it between mar
 ### Not covered
 
 - **A walk.** Natively only the binary keys reach the game; the part-stick walk is the browser's `pad stick`. The townspeople's walk (`npc.walker`) and the crouch-walk stand in.
-- **The police truncheon.** It is not on main: it is only on the unmerged `police-arms` branch.
 - **An arrest, being hauled out of a car, and the carjack's pull.** These have no animation in the game: an instant `exit_car`, and a driver put beside the car.
 - **Being tipped off a scooter.** It is a ragdoll and is covered by the ragdoll checks.
 - **Lip sync to the recorded takes.** It needs the page's audio clock (`harness/mouth.mjs` measures it).
@@ -316,3 +317,11 @@ None of its own: the screen layer reads the probe's `aq` ([animq.md](animq.md)).
 `node anim-quality.mjs` (docs/animq.md) plays a suite of on-foot and fight movements in the browser and scores them against human and game norms. Use it for the gait's realism, responsiveness and the shape of transitions.
 
 This audit instead covers every action, vehicles and animals included. It runs headless in a couple of minutes, keeps a per-measure baseline with tolerances from measured noise, and reports better, worse or unchanged. The two share the probe's idea of reading the figures as drawn.
+
+## Commands
+
+none: the audit drives the game with the commands of the other pages (`checks.rs`).
+
+## Snapshot fields
+
+none: it reads the scene and the simulation directly (`rec.rs`), and waits on the fields of the other pages.

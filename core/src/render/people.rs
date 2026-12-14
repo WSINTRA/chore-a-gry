@@ -1479,7 +1479,18 @@ fn pose_limbs(scene: &mut Scene, g: &HumanGfx, p: &Gait, m: &Motion, torso: &Tor
         // may turn it about the forearm (`pose_fingers` below)
         let gq = if kx == 1 && aim > 0.001 { blend(id, (ua * fa).inverse() * limb_frame(dir, up), aim) } else { id };
         if kx == 1 {
-            scene.node(g.gun).set_rotation(gq);
+            // (an officer's truncheon is held across his fist, not along his forearm as a
+            // gun's barrel: the rule `truncheon`, `hold_truncheon`)
+            let stick = g.guns.iter().find(|w| w.0 == crate::models::TRUNCHEON && held == w.0).map(|w| w.1);
+            match stick.filter(|_| !p.dead && aim <= 0.001 && crate::compare::on(crate::compare::Rule::Truncheon)) {
+                Some(h) => hold_truncheon(scene, g.gun, h, ua * fa, p.boxing.and_then(|b| b.stick.map(|d| (d, b.w[1])))),
+                None => {
+                    scene.node(g.gun).set_rotation(gq);
+                    if let Some(h) = stick {
+                        scene.node(h).set_position(V3::zeros());
+                    }
+                }
+            }
         }
         wrist_q[kx] = gq;
         if p.dead {
@@ -1487,6 +1498,30 @@ fn pose_limbs(scene: &mut Scene, g: &HumanGfx, p: &Gait, m: &Motion, torso: &Tor
         }
     }
     (wrist_q, goal)
+}
+
+/// The middle of the fist about which a truncheon is held, in the forearm's frame from the wrist
+/// (`HumanGfx::gun`, where a gun's grip sits).
+const FIST: (f32, f32, f32) = (0.0, -0.08, 0.0);
+
+/// An officer's truncheon in his right fist (the rule `truncheon`): turned in the hand from the
+/// forearm's line (`models::weapon_geo` makes it as a barrel along it) to lie across the fist
+/// as a stick is held, out of the thumb side (`truncheons::carried`), or, squared up, the way
+/// the fight points it (`squared`: the way in his own space, for as much of it as the weight),
+/// and set so that it passes through the middle of the fist. `fore` is the forearm's turn in
+/// his own space; `gun` the hand's pivot for what it holds, `stick` the truncheon's node on it.
+fn hold_truncheon(scene: &mut Scene, gun: H, stick: H, fore: UnitQuaternion<f32>, squared: Option<(V3, f32)>) {
+    let carried = fore * crate::truncheons::carried();
+    let want = match squared {
+        Some((d, w)) => (carried + (d - carried) * w.clamp(0.0, 1.0)).try_normalize(1e-4).unwrap_or(d),
+        None => carried,
+    };
+    // the least turn from the forearm's line to that (never back up the arm: across it instead)
+    let along = fore * v3(0.0, -1.0, 0.0);
+    let q = UnitQuaternion::rotation_between(&along, &want).unwrap_or_else(|| UnitQuaternion::from_axis_angle(&(fore * Vector3::x_axis()), PI));
+    let r = fore.inverse() * q * fore;
+    scene.node(gun).set_rotation(r);
+    scene.node(stick).set_position(r.inverse() * v3(FIST.0, FIST.1, FIST.2));
 }
 
 /// The furthest a fighter's head turns off his chest, radians (75°: a neck goes about 80;
@@ -1787,7 +1822,8 @@ impl Render {
                     // BOXING HOOK: squared up, punching, hit, getting up; a lookout on his phone
                     if let Some(b) = crate::fight::human_pose(h, crate::fight::of(sim).fighter(h.id), crate::gang::of(sim).signal(h.id), gait.t, crate::fight::aim_of_man(sim, h, self.time, &mut g.aimed)).filter(|_| !h.dead) {
                         gait.boxing = Some(b);
-                        gait.grip = [crate::gesture::H_FIST; 2];
+                        // (an officer with his truncheon squared up: his free hand an open guard)
+                        gait.grip = if b.stick.is_some() { [crate::gesture::H_OPEN, crate::gesture::H_FIST] } else { [crate::gesture::H_FIST; 2] };
                         gait.hands = Some((b.hands, b.w));
                     } else if gait.near && gait.perf.look.is_none() && !h.actor && !h.dead && h.speed < 2.0 && sim.posing().him.car.is_none() {
                         // somebody in the street looks at the player as he comes close

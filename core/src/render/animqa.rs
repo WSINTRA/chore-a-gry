@@ -50,6 +50,8 @@ fn measure_view(p: &Played, v: &View, who: Who) -> Vec<M> {
         measure::hand_goals(f, &mut out);
         measure::screen(f, &mut out);
         measure::liveliness(f, &mut out);
+        // (a police truncheon in his hand: clear of himself)
+        measure::stick(f, &mut out);
     }
     let afoot: Vec<rec::Frame> = f.iter().filter(|x| !x.seated && !x.rag).cloned().collect();
     match v.kind {
@@ -130,15 +132,16 @@ fn run(play: &Play, only: &[String]) -> Vec<(&'static str, Vec<M>)> {
 
 /// A check's frames as text: `ANIMQA_DUMP=<check>` writes `<out dir>/frames-<check>.tsv`, a
 /// frame a line: the frame, the root, then each of `rec::POINTS` (x y z) and the ground under
-/// the six sole points, then the prop's points.
+/// the six sole points, then the prop's points, then a truncheon's butt and tip.
 fn dump(p: &Played, v: &View) {
-    let mut t = format!("k\troot\t{}\tground\tprop\n", rec::POINTS.join("\t"));
+    let mut t = format!("k\troot\t{}\tground\tprop\tstick\n", rec::POINTS.join("\t"));
     for x in measure::window(p, v.from, v.to) {
         let Some(g) = &x.fig else { continue };
         let xyz = |q: V3| format!("{:.4} {:.4} {:.4}", q.x, q.y, q.z);
         let pts: Vec<String> = g.p.iter().map(|q| xyz(*q)).collect();
         let prop = x.prop.as_ref().map_or(String::new(), |pr| pr.pts.iter().filter(|q| !q.0.starts_with("part:")).map(|q| format!("{}={}", q.0, xyz(q.1))).collect::<Vec<_>>().join(" "));
-        t.push_str(&format!("{}\t{}\t{}\t{:?}\t{prop}\n", x.k, xyz(g.root), pts.join("\t"), g.ground));
+        let stick = g.stick.map_or(String::new(), |[a, b]| format!("{} {}", xyz(a), xyz(b)));
+        t.push_str(&format!("{}\t{}\t{}\t{:?}\t{prop}\t{stick}\n", x.k, xyz(g.root), pts.join("\t"), g.ground));
     }
     let out = std::env::var("ANIMQA_OUT").unwrap_or_else(|_| "../harness/out/anim/pose.txt".into());
     let dir = std::path::Path::new(&out).parent().map(|d| d.to_path_buf()).unwrap_or_default();
