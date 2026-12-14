@@ -3,7 +3,7 @@
 // rough size and a priority. It is all tables, read by `recommend`:
 //
 //   BAD       the value at which a `lower` measure starts to show (ranks "Worst today" too)
-//   LOW       the value under which a `near` measure starts to show as too little (lean, sway)
+//   LOW       where a `near` measure starts to show: too little, or outside a band (lean, sway)
 //   IGNORE    findings that are not faults (a jump's float is the jump)
 //   RULES     measure -> what the player sees, the likely cause, the fix, the size
 //   OWNERS    check prefix -> the code that poses it, how often a player sees it, and notes that
@@ -11,7 +11,7 @@
 //   EXPOSURE  how often a player sees an owner's actions, as a weight
 //
 // None of it changes a measure, a tolerance or the baseline: it only reads a run. A new check
-// needs a line in OWNERS and a new measure with a BAD or LOW needs a rule: `node --test
+// needs a line in OWNERS and a new measure with a BAD or LOW line needs a rule: `node --test
 // harness/anim` fails until they have one, and the report names any it meets without.
 
 // ---------------------------------------------------------------- where it starts to show
@@ -28,18 +28,33 @@ export const BAD = {
 }
 export const badOf = (x) => BAD[x.name] ?? (/\.(pose|root)_pop_cm$/.test(x.name) ? 4 : /\.rot_pop_deg$/.test(x.name) ? 12 : null)
 
-// `near` measures that read as wrong when there is too little of them, and on which checks:
-// under `lo` it starts to show. `checks` keeps a lean to the checks that turn (a cruise's lean
-// ratio over a few wobbles says nothing).
+// How the `near` measures are judged, and on which checks (the first line whose `measure` and
+// `checks` match): under `lo` it starts to show as too little; with a `hi` too, outside the
+// band from `lo` to `hi` (too little or too much). `also` keeps a lean to the checks that turn
+// (a cruise's lean ratio over a few wobbles says nothing).
+//
+// A bike leans to balance its turn (a lean ratio of 1). A four-wheeler (the tractor, the quad,
+// the mobility scooter; the dumper too, when it has checks) does not: it rolls a little out of
+// the turn on its springs, and what reads is its rider leaning into it, a little.
 const TURNS = /(\.turn\.|\.weave$|\.ride$|\.drive$|\.npc\.rider$|\.npc\.lad_riding$)/
-export const LOW = {
-  // the machine's own lean, only where it should lean like a bike
-  lean_ratio: { lo: 0.5, checks: /^moto\./, also: TURNS },
-  // the rider's lean into the turn: every machine
-  body_lean_ratio: { lo: 0.3, checks: /^(moto|scooter|farm)\./, also: TURNS },
+export const FOUR_WHEELS = /^(scooter\.|farm\.|npc\.folk\.scooter_rider$)/
+export const LOW = [
+  // the machine's own roll: a four-wheeler's a little out of the turn
+  { measure: 'lean_ratio', checks: FOUR_WHEELS, also: TURNS, lo: -0.12, hi: -0.05 },
+  // the rider's lean into the turn on a four-wheeler: a little
+  { measure: 'body_lean_ratio', checks: FOUR_WHEELS, also: TURNS, lo: 0.1, hi: 0.3 },
+  // the bike's own lean, and its rider's
+  { measure: 'lean_ratio', checks: /^moto\./, also: TURNS, lo: 0.5 },
+  { measure: 'body_lean_ratio', checks: /^moto\./, also: TURNS, lo: 0.3 },
   // his own movement on it: anything ridden but sat still
-  rider_sway_rms_deg: { lo: 0.3, checks: /^(moto|scooter|farm|npc\.folk\.scooter_rider)/, not: /\.sat_still$/ },
-}
+  { measure: 'rider_sway_rms_deg', checks: /^(moto|scooter|farm|npc\.folk\.scooter_rider)/, not: /\.sat_still$/, lo: 0.3 },
+]
+export const lowOf = (x) => LOW.find((l) => l.measure === x.name && l.checks.test(x.check) && (!l.also || l.also.test(x.check)) && !(l.not && l.not.test(x.check))) || null
+// how far outside its band a `near` measure is, as "times past its line": one-sided, the line
+// over the value; with a band, 1 at its edge and one more each band's width past it
+const lowRatio = (l, v) => (l.hi == null
+  ? Math.min(LOW_CAP, l.lo / Math.max(v, l.lo / LOW_CAP))
+  : v < l.lo ? Math.min(LOW_CAP, 1 + (l.lo - v) / (l.hi - l.lo)) : v > l.hi ? Math.min(LOW_CAP, 1 + (v - l.hi) / (l.hi - l.lo)) : 0)
 // a `near` measure with none of it at all counts as this many times past its line
 export const LOW_CAP = 4
 
@@ -217,12 +232,22 @@ export const RULES = [
     fix: 'frame the action (`Rule::Camera`)',
   },
   {
-    id: 'lean', family: 'lean', measure: /^(lean_ratio|body_lean_ratio)$/, size: 'medium',
-    sees: (x, c) => (x.name === 'lean_ratio'
+    // the rider's lean: the lean finding on every machine (a four-wheeler's headline)
+    id: 'lean', family: 'lean', measure: /^body_lean_ratio$/, size: 'medium',
+    sees: (x, c) => `${x.low?.hi != null && x.value > x.low.hi ? 'he throws himself into the turn like a bike rider' : 'he sits bolt upright through the turn'}: his lean is ${f(x.value)}x what the turn needs${x.low?.hi != null ? ` (a rider on four wheels leans in by ${x.low.lo} to ${x.low.hi})` : ''}; the machine's ${f(c.get('lean_ratio') ?? 0)}x`,
+    cause: 'the posing does not read the turn rate: nothing leans the rider by v x turn rate',
+    fix: 'lean him into the turn by a share of atan(v w / g), on a spring so he goes over and comes back without a kink',
+  },
+  {
+    // the machine's own lean (or roll): a bike's to balance, a four-wheeler's a little out
+    id: 'machine-lean', family: 'lean', measure: /^lean_ratio$/, size: 'medium',
+    sees: (x) => (x.low?.hi == null
       ? `the machine leans ${f(x.value)}x what the turn needs: it goes round bolt upright`
-      : `he sits bolt upright through the turn: his lean is ${f(x.value)}x what the turn needs (the machine's ${f(c.get('lean_ratio') ?? 0)}x)`),
-    cause: 'the posing does not read the turn rate: nothing leans the machine or the rider by v x turn rate',
-    fix: 'lean into the turn by atan(v w / g), on a spring so it goes over and comes back without a kink',
+      : x.value > 0 ? `the machine leans into the turn like a bike (${f(x.value)}x), where four wheels roll a little out of it (${x.low.lo} to ${x.low.hi})`
+        : x.value > x.low.hi ? `the machine stays bolt upright through the turn (${f(x.value)}x), where four wheels roll a little out of it (${x.low.lo} to ${x.low.hi})`
+          : `the machine rolls out of the turn too far (${f(x.value)}x, ${x.low.lo} to ${x.low.hi} expected)`),
+    cause: 'the machine\'s lean does not follow the turn: nothing leans it by v x turn rate',
+    fix: 'lean it into the turn by atan(v w / g) on a spring (a bike), or roll it a little out by the same pull (four wheels)',
   },
   {
     id: 'sway', family: 'sway', measure: /^rider_sway_rms_deg$/, size: 'medium',
@@ -367,17 +392,22 @@ export const OWNERS = [
   },
   {
     id: 'scooter', prefixes: ['scooter.', 'npc.folk.scooter_rider'], exposure: 'often', what: 'riding a mobility scooter',
-    look: [['core/src/render/scooters.rs', 'scooter_gait', 'sway', 'sync_scooters'], ['core/src/render/motos.rs', 'rider_gait']],
+    // (on four wheels the rider's lean and his sway are one finding, told by his lean)
+    families: { sway: 'lean' }, head: ['lean', 'sway', 'machine-lean'],
+    look: [['core/src/render/scooters.rs', 'scooter_gait', 'sway', 'sync_scooters', 'rider_frame'], ['core/src/render/motos.rs', 'rider_gait']],
     notes: {
-      lean: { cause: 'a four-wheeler should not lean like a bike: the scooter rolls a little out of the turn on its springs (`sim/cars.rs` `c.roll`), which is right; what reads is the rider leaning in, and `Life` leans him only a little (`LEAN`, `LEAN_MOST`)', fix: 'lean him further into the turn (`LEAN`) with his head into it', size: 'small', copy: BIKE_LEAN },
+      lean: { cause: 'a four-wheeler should not lean like a bike; what reads is the rider leaning in a little, and `Life` leans him less than that (`LEAN`, `LEAN_MOST`), and an old lad on his own scooter hardly at all', fix: 'lean him further into the turn (`LEAN`) with his head into it, to 0.1 to 0.3 of what a bike rider would', size: 'small', copy: BIKE_LEAN },
+      'machine-lean': { cause: 'the scooter he rides is a car: `sim/cars.rs` rolls it by its sideways slip (`c.roll` toward `vl * 0.02`, at most 0.12 rad), not by the turn\'s pull (v x turn rate), so one that grips hardly rolls (`car_frame` draws it); an old lad\'s own scooter is drawn by `sync_scooters` turned by his heading alone (`rider_frame`), with no roll at all', fix: 'roll it out of the turn by the pull, about 0.05 to 0.12 of atan(v w / g), on a spring, in both', size: 'small' },
       contact: { cause: 'the rider is posed to the scooter\'s `Astride` by `motos::rider_gait`; `Life`\'s lean and pitch (`sway`) move the hips and chest but not the hands\' and feet\'s targets with them' },
     },
   },
   {
     id: 'farm', prefixes: ['farm.'], exposure: 'sometimes', what: 'the tractor and the quad',
+    families: { sway: 'lean' }, head: ['lean', 'sway', 'machine-lean'],
     look: [['core/src/render/farmgfx.rs', 'quad_gait', 'tractor_gait', 'farm_rider'], ['core/src/render/motos.rs', 'rider_gait'], ['core/src/render/cars.rs', 'car_frame']],
     notes: {
-      lean: { cause: 'a four-wheeler should not lean like a bike: the machine rolls a little out on its springs (`sim/cars.rs` `c.roll`), which is right; but its rider is posed by `motos::rider_gait` (`quad_gait`, `tractor_gait`) with no lean of his own, so he rolls out with it', fix: 'lean the rider into the turn (`g.tilt`) by the turn rate, on a spring', copy: `${SCOOT_LIFE}; ${BIKE_LEAN}` },
+      lean: { cause: 'a four-wheeler should not lean like a bike, but its rider should lean in a little; he is posed by `motos::rider_gait` (`quad_gait`, `tractor_gait`) with no lean of his own, so he rolls out with the machine', fix: 'lean the rider into the turn (`g.tilt`) by 0.1 to 0.3 of atan(v w / g), on a spring', copy: `${SCOOT_LIFE}; ${BIKE_LEAN}` },
+      'machine-lean': { cause: '`sim/cars.rs` rolls a four-wheeler by its sideways slip (`c.roll` toward `vl * 0.02`, at most 0.12 rad), not by the turn\'s pull (v x turn rate): a slow machine that grips hardly slips, so it hardly rolls, and `car_frame` draws that roll', fix: 'roll it out of the turn by the pull, about 0.05 to 0.12 of atan(v w / g), on a spring', size: 'small' },
       sway: { cause: '`quad_gait` and `tractor_gait` are `motos::rider_gait` with a different duck and splay: nothing moves him with the machine', copy: SCOOT_LIFE },
       contact: { cause: 'the feet go to `Astride::pegs` (the footplates, the foot rests) through `motos::rider_gait`\'s fold, which is worked out for the bike\'s seat-to-peg reach; the same all the time, it is an offset between the `Astride` numbers (`farmgfx::astride`) and the model' },
     },
@@ -443,10 +473,8 @@ export function findings(run) {
     const rule = ruleOf(x.name)
     const ctx = { get: (n) => byCheck.get(x.check)?.get(n) }
     if (bad) ratio = (rule?.rank ? rule.rank(x, ctx) : x.value) / bad
-    const low = x.better === 'near' && LOW[x.name]
-    if (low && low.checks.test(x.check) && (!low.also || low.also.test(x.check)) && !(low.not && low.not.test(x.check))) {
-      ratio = Math.min(LOW_CAP, low.lo / Math.max(x.value, low.lo / LOW_CAP))
-    }
+    const low = x.better === 'near' ? lowOf(x) : null
+    if (low) ratio = lowRatio(low, x.value)
     let steady = false
     if (!(ratio > 1) && STEADY.measure.test(x.name)) {
       const mean = ctx.get(x.name.replace(/_max_cm$/, '_mean_cm'))
@@ -455,7 +483,7 @@ export function findings(run) {
     if (ratio == null || !(ratio > 1 || steady)) continue
     const owner = ownerOf(x.check)
     const weight = owner ? EXPOSURE[owner.exposure] : EXPOSURE.sometimes
-    out.push({ ...x, ratio, steady, sev: severity(ratio), priority: severity(ratio) * weight, owner, rule, ctx })
+    out.push({ ...x, ratio, steady, low, sev: severity(ratio), priority: severity(ratio) * weight, owner, rule, ctx })
   }
   return out.sort((a, b) => b.priority - a.priority)
 }
@@ -493,11 +521,16 @@ export function recommend(run, { top = 10, rest = Infinity } = {}) {
       `### ${i + 1}. ${g.owner?.what ?? w.check}: ${g.cause} (priority ${g.priority.toFixed(1)}, ${note.size || g.rule.size})`,
       '',
       `- **The player sees:** ${g.rule.sees(w, w.ctx)}, in \`${w.check}\`${checks.length > 1 ? ` and ${checks.length - 1} more check${checks.length > 2 ? 's' : ''}` : ''}.`,
-      `- **Measured:** ${line(w)} ${w.unit}, ${w.steady ? `the same all the time (an offset; under where it starts to show, ${badOf(w)})` : `${f(w.ratio)}x ${w.better === 'near' ? `too little (starts to show under ${LOW[w.name].lo})` : `where it starts to show (${badOf(w)})`}`}${others.length ? `; also ${others.slice(0, 5).map(line).join('; ')}${others.length > 5 ? `; and ${others.length - 5} more` : ''}` : ''}.`,
+      `- **Measured:** ${line(w)} ${w.unit}, ${w.steady ? `the same all the time (an offset; under where it starts to show, ${badOf(w)})` : `${f(w.ratio)}x ${w.low ? (w.low.hi == null ? `too little (starts to show under ${w.low.lo})` : `outside the expected ${w.low.lo} to ${w.low.hi} (${w.value < w.low.lo ? 'too little' : 'too much'})`) : `where it starts to show (${badOf(w)})`}`}${others.length ? `; also ${others.slice(0, 5).map(line).join('; ')}${others.length > 5 ? `; and ${others.length - 5} more` : ''}` : ''}.`,
       `- **Likely cause:** ${note.cause || g.rule.cause}.`,
       `- **Where to look:** ${g.owner ? lookAt(g.owner) : 'no owner: add one to `OWNERS` in harness/anim/recs.mjs'}.`,
       `- **Fix:** ${note.fix || g.rule.fix}.`,
       copy ? `- **Copy:** ${copy}.` : null,
+      // (a lean group told by the rider's lean: the machine's own roll, where it is off too)
+      g.rule.id === 'lean' && g.items.some((x) => x.rule.id === 'machine-lean') ? (() => {
+        const m = g.items.find((x) => x.rule.id === 'machine-lean'), n = g.owner?.notes?.['machine-lean'] || {}
+        return `- **The machine:** ${m.rule.sees(m, m.ctx)} (\`${m.check}\`). ${n.cause || m.rule.cause}. Fix: ${n.fix || m.rule.fix}.`
+      })() : null,
       `- **Size:** ${note.size || g.rule.size}. **Exposure:** ${g.owner?.exposure ?? 'sometimes'} (${g.owner?.what ?? '?'}).`,
       '',
     ].filter((l) => l != null).join('\n')
