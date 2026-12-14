@@ -663,9 +663,10 @@ pub(super) struct Floor {
 }
 
 /// BOXING HOOK: a man put down by fists, as `ragdoll::fall` has him `left` seconds before he
-/// may be up: going down, lying there, getting up onto a knee.
-pub(super) fn floor_gait(f: &crate::ragdoll::fall::Fall, left: f32, t: f32) -> Gait {
-    let body = f.body(left);
+/// may be up: going down, lying there, getting up onto a knee; going down from `from` when his
+/// guard was not the boxer's (`Fall::body_from`).
+pub(super) fn floor_gait(f: &crate::ragdoll::fall::Fall, left: f32, t: f32, from: Option<&crate::ragdoll::fall::Body>) -> Gait {
+    let body = f.body_from(left, from);
     let (x, z) = f.hips_at(&body);
     let mut g = Gait::on_foot(x, footing::at(x, z, Asker::Feet, Hint::NONE).y, z, f.heading, 0.0, 0.0);
     g.t = t;
@@ -1796,7 +1797,9 @@ impl Render {
                     match rd.script.as_ref().filter(|_| !h.dead) {
                         // BOXING HOOK: put down by fists, drawn as a pose
                         Some(f) => {
-                            let mut gait = floor_gait(f, rd.t, self.time + h.id as f32);
+                            // (an officer goes down from his truncheon's stance)
+                            let from = crate::truncheons::floored_from(crate::fight::of(sim).fighter(h.id));
+                            let mut gait = floor_gait(f, rd.t, self.time + h.id as f32, from.as_ref());
                             gait.fast = fall_fast(f, fight_fast(crate::fight::of(sim).fighter(h.id)));
                             guard_follow(g, &mut gait, dt);
                             gait.near = (h.x - cam.x).hypot(h.z - cam.z) < crate::face::NEAR;
@@ -2074,7 +2077,7 @@ impl Render {
             match p.rag.as_ref() {
                 // BOXING HOOK: put down by fists, drawn as a pose
                 Some(rd) if rd.script.is_some() && !p.dead => {
-                    let mut gait = floor_gait(rd.script.as_ref().unwrap(), rd.t, self.time);
+                    let mut gait = floor_gait(rd.script.as_ref().unwrap(), rd.t, self.time, None);
                     gait.fast = fall_fast(rd.script.as_ref().unwrap(), player_fast(sim));
                     guard_follow(&mut self.player, &mut gait, dt);
                     gait.near = self.cam_near(v3(p.x, p.y, p.z));

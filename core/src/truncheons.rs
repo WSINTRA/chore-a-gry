@@ -96,16 +96,29 @@ pub(crate) fn in_hand(kind: HKind, id: u32) -> usize {
 
 /// The officer's ready stance with his truncheon out, squared up (the rule `truncheon`; the
 /// fight's `boxing::pose` asks for it of a `Style::Constable`): his free left hand an open guard
-/// in front of his chest, his right fist raised by his shoulder and out from it, so that the
-/// stick (`READY`) goes up and back over his shoulder clear of his head and helmet. Holding
+/// in front of his chest, his right fist raised by his shoulder, out from it and a forearm's
+/// width ahead of it, so that the stick (`READY`) goes up and back over his shoulder clear of
+/// his head and helmet. (Not tucked in beside the shoulder: there the arm is folded so tight
+/// that the shoulder's own sway in the fight, and a blow's wind-up, swing the line from the
+/// shoulder to the fist right round, and the arm's solve flips the elbow over in a frame.) Holding
 /// his guard up tight (`block`) both hands come up in front of his brow with the stick across
 /// them. In his own space (feet at the origin, +x his left, +z ahead), left then right.
 pub(crate) fn guard(block: bool) -> (V3, V3) {
     if block {
         (v3(0.13, 1.5, 0.36), v3(-0.17, 1.5, 0.36))
     } else {
-        (v3(0.15, 1.22, 0.36), v3(-0.3, 1.33, 0.05))
+        (v3(0.15, 1.22, 0.36), v3(-0.33, 1.34, 0.2))
     }
+}
+
+/// What an officer put down by fists goes down from (`ragdoll::fall::Fall::body_from`): his
+/// truncheon's ready stance (`guard`) as he stood in it, not the boxer's guard the fall's first
+/// key has, which his right arm snapped to on the blow's frame. None for anybody else, or with
+/// the rule `truncheon` off.
+pub(crate) fn floored_from(f: Option<&Fighter>) -> Option<crate::ragdoll::fall::Body> {
+    let f = f.filter(|f| f.style == Style::Constable && compare::on(Rule::Truncheon))?;
+    let (l, r) = guard(f.block);
+    Some(crate::ragdoll::fall::stand_with([l, r]))
 }
 
 /// The way the truncheon points from his fist, in his own space, squared up: up, out to his
@@ -512,5 +525,34 @@ mod tests {
         compare::set(Rule::Arms, true);
         assert!(aimed && !fought);
         assert_eq!(in_hand(HKind::Cop, id), 1);
+    }
+
+    /// An officer's truncheon stance keeps his right fist out from his shoulder (folded in
+    /// beside it the arm's solve flipped the elbow over in a frame as the shoulder swayed), and
+    /// knocked down he goes down from it, not from the boxer's guard (his right arm snapped
+    /// 27 cm to it on the blow's frame); anybody else, or with the rule `truncheon` off, from
+    /// the boxer's.
+    #[test]
+    fn an_officer_squares_up_and_goes_down_from_his_own_stance() {
+        use crate::models::{SHOULDER_X, SHOULDER_Y};
+        let (_, r) = guard(false);
+        let off = r - v3(-SHOULDER_X, SHOULDER_Y, 0.0);
+        assert!(off.norm() > 0.2 && off.z > 0.15, "the fist {off:?} off his shoulder");
+        let mut f = Fighter::hostile(Style::Constable);
+        f.stance = 1.0;
+        let stood = crate::boxing::pose(&f, 0.0).unwrap();
+        let fall = crate::ragdoll::fall::Fall::new(crate::ragdoll::fall::FallKind::Back, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0);
+        let first = |from: Option<&crate::ragdoll::fall::Body>| crate::boxing::body_pose(&fall.body_from(9.0, from)).hands;
+        let from = floored_from(Some(&f));
+        for k in 0..2 {
+            let d = (first(from.as_ref())[k] - stood.hands[k]).norm();
+            assert!(d < 0.03, "hand {k}: the fall starts {d} m from his stance");
+        }
+        assert!((first(None)[1] - stood.hands[1]).norm() > 0.15, "the boxer's guard is not his");
+        assert!(floored_from(Some(&Fighter::hostile(Style::Brawler))).is_none());
+        compare::set(Rule::Truncheon, false);
+        let off = floored_from(Some(&f));
+        compare::set(Rule::Truncheon, true);
+        assert!(off.is_none());
     }
 }

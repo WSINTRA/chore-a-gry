@@ -14,10 +14,11 @@ How the truncheon is held is the rule `truncheon` (`?truncheon=0`, the dev menu'
 truncheon held clear of the head"; `core/src/truncheons.rs` `guard`, `stick`, `carried`, and
 `render/people.rs` `hold_truncheon`). It lies across the fist out of the thumb side, not along
 the forearm as a gun's barrel: carried, down, forward and out from his leg; squared up, his
-right fist by his shoulder with the stick up and back over it clear of his head and helmet, his
-left hand an open guard in front; a blow swings it from there round and down at him; a block or
-a push holds it across both hands. Off, it is along the forearm in the boxer's guard, up through
-his face. The animation audit's `police.truncheon.*` checks measure its room from his head,
+right fist by his shoulder, out and a little ahead of it, with the stick up and back over it
+clear of his head and helmet, his left hand an open guard in front; a blow swings it from there
+round and down at him; a block or a push holds it across both hands; knocked down, he goes down
+from that stance (`truncheons::floored_from`), not the boxer's guard. Off, it is along the
+forearm in the boxer's guard, up through his face. The animation audit's `police.truncheon.*` checks measure its room from his head,
 trunk, legs and other arm (`stick_*`, harness/docs/anim.md).
 
 ## The heat, as it plays

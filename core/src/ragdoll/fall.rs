@@ -186,6 +186,15 @@ pub fn stand() -> Body {
     b
 }
 
+/// `stand`, the hands in a guard of his own (`hands` in the standing figure's space, as
+/// `boxing::pose` has them; lowered as `stand` lowers its own).
+pub fn stand_with(hands: [V3; 2]) -> Body {
+    let mut b = stand();
+    let drop = HIP_Y - b.hip_height();
+    b.hands = hands.map(|h| h - v3(0.0, drop, 0.0));
+    b
+}
+
 /// On one knee (the right), the left foot planted in front, his left hand on that knee: the
 /// moment between the floor and his feet.
 pub fn kneel() -> Body {
@@ -353,7 +362,17 @@ impl Fall {
 
     /// The figure, `left` seconds before he may be up off the floor.
     pub fn body(&self, left: f32) -> Body {
-        let mut d = sample(&down_keys(self.kind), self.age);
+        self.body_from(left, None)
+    }
+
+    /// `body`, going down from `from` (his guard as he stood when the blow came: an officer's
+    /// with his truncheon, `truncheons::floored_from`) rather than the boxer's (`stand`).
+    pub fn body_from(&self, left: f32, from: Option<&Body>) -> Body {
+        let mut keys = down_keys(self.kind);
+        if let Some(b) = from {
+            keys[0].2 = *b;
+        }
+        let mut d = sample(&keys, self.age);
         // lying there: he breathes, hard
         let lying = smooth01((self.age - FALL) / 0.4);
         d.lean += 0.025 * lying * (self.age * 2.6).sin();
