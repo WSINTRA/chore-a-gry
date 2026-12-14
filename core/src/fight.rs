@@ -3125,6 +3125,8 @@ mod tests {
         let mut most = 0;
         let mut turns = std::collections::HashSet::new();
         let mut waiting: Vec<f32> = vec![];
+        // (the frame each man last had the turn: one stepping back from it is not yet waiting)
+        let mut held = std::collections::HashMap::new();
         for f in 0..(30 * 60) {
             let mut inp = Input::default();
             inp.jump = true;
@@ -3135,11 +3137,15 @@ mod tests {
             with(&mut s, |b, s| s.rig().people.retain(|h| b.fighter(h.id).is_some()));
             let holders: Vec<u32> = s.people().iter().filter(|h| of(&s).fighter(h.id).is_some_and(|f| f.token && f.hostile && !f.out)).map(|h| h.id).collect();
             most = most.max(holders.len());
+            for id in &holders {
+                held.insert(*id, f);
+            }
             turns.extend(holders);
             // the others stand off: how far the men waiting their turn are, over the last 3 s
             if f >= 27 * 60 {
                 let (px, pz) = (s.him().x, s.him().z);
-                for h in s.people().iter().filter(|h| of(&s).fighter(h.id).is_some_and(|f| !f.token)) {
+                let stepping_back = |id: u32| held.get(&id).is_some_and(|t| f - t < 15);
+                for h in s.people().iter().filter(|h| of(&s).fighter(h.id).is_some_and(|f| !f.token) && !stepping_back(h.id)) {
                     waiting.push((h.x - px).hypot(h.z - pz));
                 }
             }
@@ -3147,7 +3153,8 @@ mod tests {
         assert_eq!(most, 1, "three men: one comes in at a time");
         assert!(turns.len() >= 2, "and the turn goes round: {} of them had it", turns.len());
         // (one whose turn has just ended may still be stepping back: over three seconds, not at
-        // one instant, which put a man stepping back at 1.9 m as the traffic about drew otherwise)
+        // one instant, which put a man stepping back at 1.9 m as the traffic about drew otherwise;
+        // and the nearest leaves out a man's first quarter second after his turn)
         let mean = waiting.iter().sum::<f32>() / waiting.len().max(1) as f32;
         let near = waiting.iter().fold(f32::MAX, |a, b| a.min(*b));
         assert!(mean > 2.2 && near > 1.0, "the waiting men keep their distance: {mean} on average, {near} at the nearest");
