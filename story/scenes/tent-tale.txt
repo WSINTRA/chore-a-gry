@@ -1,0 +1,175 @@
+# The tent tale, "The Woman and the Devil": an easter egg once the story is over. Old Abraham, the
+# narrator's voice (`narrator`, voice abraham-old), tells one of the old tales by the fire at the
+# camp at Raven Gill, at dusk, to whoever sits down for it. Ladjo sits down to listen and answers
+# him now and then, as dry as he is with the old man in 04, the {puro} he calls him there.
+#
+# An original retelling of a traditional tale type (a Romani woman who outwits the devil). It uses
+# none of the words, scenes or translation of the Kecskemétfilm *Cigánymesék* episode, which stays
+# its own; only the old shape of the story is shared, as tellers always have.
+#
+# Checked against docs/STORY.md:
+# - Rule 1: she is specific, funny and proud, and it is a story told by a fire, never plot
+#   machinery: nothing in the game turns on it, no fortune-telling.
+# - Rule 5: Romanes only from story/words.txt (marked {like this}). The devil is the {beng}, and
+#   once a right {muller} (a deathly evil), both the author's words, confirmed 2026-12-12 ("He was
+#   a proper beng that one, a right muller") and added to the list. Also {yog} fire, {gry} horse,
+#   {pani} water, {chavo} lad, {puro} old man.
+# - No slurs, nobody's people the butt of it. The joke is on the devil.
+#
+# DRAFT: every line here is a first draft for the author to revise. About 2 minutes 30 spoken;
+# 16 takes for old Abraham, 7 for Ladjo (L1 to L7).
+#
+# The draft (once docs/story/tent-tale-draft.md) imagined a tent; the game has none, so it is staged
+# at the old man's fire at Raven Gill, by his framed photograph on the milk crates
+# (map/src/town/camp.rs), the old man on his bale as in 12-home and 12-the-papers.
+#
+# Old Abraham is heard, not seen (the narrator, STORY.md section 2: whether the frame is ever
+# shown is the author's open question), so the voice is his telling over the picture of the old
+# man at the fire; his face and hands are given on the timeline, and his mouth does not move. Were
+# the tale to be the old man of the story instead, change the speaker of the sixteen lines to
+# `abraham`: the take ids stay the same.
+#
+# It follows on by itself once the story is over (after 12-the-papers, under a dip to the evening),
+# like a scene after the credits; Space skips it, and nothing waits on it. Optional and repeatable
+# it is not yet: errands are offered only in the days before the fair (director/days.rs).
+
+scene tent-tale
+title "The Woman and the Devil"
+act 3
+beat 12
+draft
+needs 12-the-papers
+time 21.0
+start stand teleport
+
+place camp "The Camp, Raven Gill"
+
+# round the fire, as in 12-home and 12-the-papers (centre <east> <south>)
+mark fire      camp  centre  -7.9  -4.3
+mark abseat    camp  centre  -5.6  -5.8
+mark stand     camp  centre  -6.9  -2.3
+
+cast abraham at abseat face stand pose sit-bale gesture mug face warm
+prop bale bale at abseat
+
+# ------------------------------------------------------------------ stages
+
+stage tale cut tale
+  start burn fire 400 low
+
+done flag tale.told
+
+# ------------------------------------------------------------------ dialogue
+
+dialogue tale
+  say 01 narrator "Sit down, then. No, not there, that's the dog's. There." note "settling, the fire low, in no hurry"
+  say L1 ladjo "There's no dog, {puro}." note "looking round; dry" face neutral
+  say 02 narrator "There was a woman once, a horse-dealer's wife, and she was the better dealer of the two. Everybody knew it but him." note "the start of a story he's told a hundred times"
+  say 03 narrator "One night a stranger comes up the lane to their {yog}. Good coat, good boots, no mud on either. That's how she knew. A proper {beng}, that one. A right {muller}."
+  say L2 ladjo "From his boots?" note "not sure whether he is being had" face wary
+  say 04 narrator "'I've come for the best {gry} you've got,' he says, 'and I'll pay in gold.'" note "the {beng}'s voice put on, smooth, pleased with himself"
+  say 05 narrator "And she says, 'Everybody pays in gold. What else have you got?'" note "her voice: flat, not impressed"
+  say 06 narrator "Now, the {beng}'s not used to being haggled with. But he's not used to losing, either, so he sits down." note "aside, to the listener"
+  say 07 narrator "She says, 'Three jobs. Do them before the fire's out and the horse is yours. Miss one, and you walk home.'"
+  say L3 ladjo "She was never selling that {gry}." note "leaning in despite himself" face amused
+  say 08 narrator "First she has him fetch {pani} from the beck in a sieve. He does it. He's the {beng}; he freezes it on the way." note "quicker, enjoying the list"
+  say 09 narrator "Then she has him shoe the mare without the mare minding. He does that an' all. The mare liked him, which tells you something about mares."
+  say L4 ladjo "Mares have no taste." note "dry" face neutral
+  say 10 narrator "Then she pulls one hair from her head. Black, and curled tight as a spring. And she says, 'Make that straight.'" note "slower; this is the one"
+  say 11 narrator "So he pulls it. Straight as a rule. He lets go, and it curls up again."
+  say 12 narrator "He wets it. Curls. He irons it on a hot horseshoe. Curls. He sits up all night with it, cursing, and the fire burns down to nothing."
+  say 13 narrator "And in the morning she's up, and the kettle's on, and the horse is still hers." note "a beat; then plainly"
+  say L5 ladjo "She knew he'd never do the last one." note "quiet; he has got it" face warm
+  say 14 narrator "They say he's still at it somewhere. Still pulling that one hair. Never sell to a man in clean boots, {chavo}. And never bet against a woman who knows what she's worth." note "the moral, said as if it's obvious"
+  say L6 ladjo "...Mine are muddy." note "glancing down at his own feet, checking" face neutral
+  say 15 narrator "My mother told me that one. She said it was about the {beng}. My father always said it was about her." note "if the listener stays: a dry tag"
+  say 16 narrator "Right. That's your lot. Put another stick on." note "getting up, done"
+  say L7 ladjo "Tell us another, then." note "settling back, not getting up" face warm
+
+# ------------------------------------------------------------------ the tale by the fire
+#
+# The old man's shots at `angle -60` have the milk crates and the framed photograph on them
+# (camp.rs, about -9.2 -9.1) behind him.
+# Ladjo, sat on the ground, is framed `full`: the story's camera aims at a standing man's middle
+# for him whatever his pose, so a tighter shot loses his head under the picture.
+# Staged as 04's telling is: the old man's face and hands, the fire, and Ladjo listening, slow
+# shots, no cutaways. The voice is old Abraham's (narrator), so what the old man at the fire does
+# with his face and hands is given here. The times are guesses until the takes are recorded
+# (step (a) warns when a line would start while the one before is still being said).
+
+cut tale
+  0    face ladjo abraham
+  0    look abraham ladjo
+  0    shot 7 wide on ladjo+abraham angle 30 lens 35 height 1.7
+  1    line 01
+  4.6  gesture abraham point
+  5.6  pose ladjo sit-ground
+  7    shot 3 full on ladjo angle 25 lens 50
+  7.1  look ladjo ahead
+  7.3  line L1
+  10   shot 11 mclose on abraham angle -60 lens 60
+  10   look ladjo auto
+  10.2 face abraham warm
+  10.2 gesture abraham explain
+  10.2 line 02
+  21   shot 14.5 medium on abraham angle 15 lens 50 push 0.4
+  21.2 gesture abraham mug
+  21.2 line 03
+  35.5 shot 3 full on ladjo angle -25 lens 60
+  35.7 line L2
+  38.5 shot 14 close on abraham angle 10 lens 85 push 0.3
+  38.6 face abraham amused
+  38.6 gesture abraham explain
+  38.6 line 04
+  46.2 face abraham neutral
+  46.2 line 05
+  52.5 shot 10 full on fire angle 30 lens 35 height 1.2
+  52.6 face abraham amused
+  52.6 line 06
+  62.5 shot 10.5 medium on abraham angle -60 lens 50
+  62.6 hand abraham open
+  62.6 line 07
+  73   shot 3.8 full on ladjo angle 25 lens 60
+  73   hand abraham auto
+  73.2 line L3
+  76.8 shot 24 close on abraham angle -15 lens 85 push 0.3
+  77   face abraham amused
+  77   gesture abraham explain
+  77   line 08
+  88.5 line 09
+  100.8 shot 3 full on ladjo angle -25 lens 60
+  101  line L4
+  103.8 shot 19 close on abraham angle 0 lens 100 push 0.3
+  104  face abraham neutral
+  104  hand abraham point
+  104  line 10
+  114.3 hand abraham auto
+  114.3 line 11
+  122.8 shot 13.2 full on fire angle -40 lens 35 height 1.4
+  122.8 look abraham fire
+  123  line 12
+  136  shot 9.8 mclose on abraham angle 20 lens 60
+  136  look abraham ladjo
+  137.5 face abraham warm
+  137.5 gesture abraham mug
+  137.5 line 13
+  145.8 shot 4.8 full on ladjo angle 15 lens 85
+  146  line L5
+  150.6 shot 15.6 medium on abraham angle -60 lens 50 push 0.5
+  150.8 face abraham amused
+  150.8 line 14
+  158  gesture abraham point
+  166.2 shot 3.2 full on ladjo angle 30 lens 35
+  166.4 line L6
+  169.4 shot 11 close on abraham angle -15 lens 85
+  169.8 face abraham warm
+  169.8 gesture abraham mug
+  169.8 line 15
+  180.4 shot 12.6 wide on ladjo+abraham angle 30 lens 35 height 1.6
+  180.6 line 16
+  182  pose abraham stand
+  185.5 line L7
+  188.5 face abraham amused
+  189  pose abraham sit-bale
+  190  fade out 3
+  193  end

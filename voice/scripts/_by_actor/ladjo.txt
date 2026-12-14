@@ -1,6 +1,6 @@
 VOICE: ladjo (parts: Ladjo)
 Made by the story pipeline. Do not edit.
-76 takes, 76 recorded.
+83 takes, 76 recorded.
 
 take     01-out.l1
 scene    01-out "Out"
@@ -536,4 +536,55 @@ scene    days-wed "An evening with Abraham"
 speaker  Ladjo (ladjo)
 line     Who taught you that?
 file     voice/takes/days-wed.w4.opus  (recorded)
+
+take     tent-tale.L1
+scene    tent-tale "The Woman and the Devil"
+speaker  Ladjo (ladjo)
+line     There's no dog, puro.
+romanes  puro = POO-ro (old; the old man)
+note     looking round; dry
+file     voice/takes/tent-tale.L1.wav  (not recorded yet)
+
+take     tent-tale.L2
+scene    tent-tale "The Woman and the Devil"
+speaker  Ladjo (ladjo)
+line     From his boots?
+note     not sure whether he is being had
+file     voice/takes/tent-tale.L2.wav  (not recorded yet)
+
+take     tent-tale.L3
+scene    tent-tale "The Woman and the Devil"
+speaker  Ladjo (ladjo)
+line     She was never selling that gry.
+romanes  gry = GRY, to rhyme with dry (horse)
+note     leaning in despite himself
+file     voice/takes/tent-tale.L3.wav  (not recorded yet)
+
+take     tent-tale.L4
+scene    tent-tale "The Woman and the Devil"
+speaker  Ladjo (ladjo)
+line     Mares have no taste.
+note     dry
+file     voice/takes/tent-tale.L4.wav  (not recorded yet)
+
+take     tent-tale.L5
+scene    tent-tale "The Woman and the Devil"
+speaker  Ladjo (ladjo)
+line     She knew he'd never do the last one.
+note     quiet; he has got it
+file     voice/takes/tent-tale.L5.wav  (not recorded yet)
+
+take     tent-tale.L6
+scene    tent-tale "The Woman and the Devil"
+speaker  Ladjo (ladjo)
+line     ...Mine are muddy.
+note     glancing down at his own feet, checking
+file     voice/takes/tent-tale.L6.wav  (not recorded yet)
+
+take     tent-tale.L7
+scene    tent-tale "The Woman and the Devil"
+speaker  Ladjo (ladjo)
+line     Tell us another, then.
+note     settling back, not getting up
+file     voice/takes/tent-tale.L7.wav  (not recorded yet)
 
