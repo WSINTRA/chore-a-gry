@@ -125,6 +125,8 @@ pub(crate) struct Motos {
     board: Option<(u32, Frame, Frame)>,
     /// The bike he rides: his feet put down, and his hips slid over towards the one down.
     player_dab: ([f32; 2], f32),
+    /// How the riders sit to what their bikes do (`render/motolife.rs`).
+    pub(super) life: super::motolife::MotoLife,
 }
 
 /// The bikes' posing (`render::POSING`): with the street, after the cars have said where the
@@ -466,10 +468,12 @@ impl Render {
             }
             if let Some((_, d)) = g.rider.as_mut() {
                 let mut gait = rider_gait(&s.astride(), frame, g.lock, c.pitch, self.time + c.id as f32, g.dab, slide);
+                m.life.lad(&mut gait, c, self.time + c.id as f32, dt);
                 gait.near = near < crate::face::NEAR;
                 pose_human(scene, d, &gait, dt);
             }
         }
+        m.life.keep(&seen);
         let gone: Vec<u32> = m.bikes.keys().filter(|k| !seen.contains(k)).copied().collect();
         for k in gone {
             if let Some(g) = m.bikes.remove(&k) {

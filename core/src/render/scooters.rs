@@ -55,6 +55,29 @@ pub(super) const BUMP_NOD: f32 = 2.5;
 /// his hands go round with.
 pub(super) const TILLER: f32 = 0.52;
 
+/// What a rider's body does for each thing his machine does (`Life::step_by`): the scooter's
+/// (`SCOOTER`, the constants above) and the bike's (`render/motolife.rs`). Each is the constant
+/// of the same name above, in its units.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Tune {
+    pub(super) lean: f32,
+    pub(super) lean_most: f32,
+    pub(super) brace: f32,
+    pub(super) brace_most: f32,
+    pub(super) pitch: f32,
+    pub(super) pitch_most: f32,
+    pub(super) head_into: f32,
+    pub(super) head_most: f32,
+    pub(super) glance: f32,
+    pub(super) bump: f32,
+    pub(super) bump_nod: f32,
+    /// The ground's two waves under the wheels, radians a metre rolled (the flags': 9.1, 23.7).
+    pub(super) bump_k: (f32, f32),
+}
+
+/// The scooter's rider.
+pub(super) const SCOOTER: Tune = Tune { lean: LEAN, lean_most: LEAN_MOST, brace: BRACE, brace_most: BRACE_MOST, pitch: PITCH, pitch_most: PITCH_MOST, head_into: HEAD_INTO, head_most: HEAD_MOST, glance: GLANCE, bump: BUMP, bump_nod: BUMP_NOD, bump_k: (9.1, 23.7) };
+
 /// How he sits on top of the plain seat (`scooter_gait`), this frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct Sway {
@@ -90,6 +113,11 @@ impl Life {
     /// positive), `odo` metres rolled, at the clock `t` (a rider's own: each looks about at his
     /// own times). Nothing at all while it stands and has stood.
     pub(super) fn step(&mut self, fwd: f32, turn: f32, odo: f32, t: f32, dt: f32) -> Sway {
+        self.step_by(&SCOOTER, fwd, turn, odo, t, dt)
+    }
+
+    /// `step`, for a rider whose body does as `k` says (the bike's: `render/motolife.rs`).
+    pub(super) fn step_by(&mut self, k: &Tune, fwd: f32, turn: f32, odo: f32, t: f32, dt: f32) -> Sway {
         if dt <= 0.0 {
             return self.sway;
         }
@@ -98,21 +126,21 @@ impl Life {
         self.feel += (acc - self.feel) * (FEEL_RATE * dt).min(1.0);
         let speed = fwd.abs();
         // (into the turn as hard as the turn puts it across him, the speed ahead times the turn)
-        let lean = (LEAN * fwd * turn).clamp(-LEAN_MOST, LEAN_MOST);
-        let pitch = if self.feel >= 0.0 { -(BRACE * self.feel).min(BRACE_MOST) } else { (-PITCH * self.feel).min(PITCH_MOST) };
+        let lean = (k.lean * fwd * turn).clamp(-k.lean_most, k.lean_most);
+        let pitch = if self.feel >= 0.0 { -(k.brace * self.feel).min(k.brace_most) } else { (-k.pitch * self.feel).min(k.pitch_most) };
         blend::spring(&mut self.tilt.0, &mut self.tilt.1, lean, BODY_OMEGA, dt);
         blend::spring(&mut self.duck.0, &mut self.duck.1, pitch, BODY_OMEGA, dt);
         // the head: into the turn, or cruising straight, now and then a look about
-        let into = (HEAD_INTO * turn * fwd.signum()).clamp(-HEAD_MOST, HEAD_MOST);
+        let into = (k.head_into * turn * fwd.signum()).clamp(-k.head_most, k.head_most);
         let cruise = smooth(speed, 1.0, 2.0) * (1.0 - smooth(turn.abs(), 0.05, 0.2));
-        let k = (t / GLANCE_EVERY).floor();
-        let u = t - k * GLANCE_EVERY;
-        let side = if crate::math::hash(k as i32, 3, 4127) % 2 == 0 { 1.0 } else { -1.0 };
-        let glance = if u < GLANCE_FOR { GLANCE * side * (u / GLANCE_FOR * PI).sin() } else { 0.0 };
+        let n = (t / GLANCE_EVERY).floor();
+        let u = t - n * GLANCE_EVERY;
+        let side = if crate::math::hash(n as i32, 3, 4127) % 2 == 0 { 1.0 } else { -1.0 };
+        let glance = if u < GLANCE_FOR { k.glance * side * (u / GLANCE_FOR * PI).sin() } else { 0.0 };
         blend::spring(&mut self.look.0, &mut self.look.1, into + glance * cruise, HEAD_OMEGA, dt);
         // the flags under the small hard wheels: by the ground covered, so the same at every frame rate
-        let bob = BUMP * smooth(speed, 0.0, 3.6) * (0.6 * (odo * 9.1).sin() + 0.4 * (odo * 23.7 + 1.3).sin());
-        self.sway = Sway { tilt: self.tilt.0, duck: self.duck.0 + bob * BUMP_NOD, look: (self.look.0, 0.0), bob };
+        let bob = k.bump * smooth(speed, 0.0, 3.6) * (0.6 * (odo * k.bump_k.0).sin() + 0.4 * (odo * k.bump_k.1 + 1.3).sin());
+        self.sway = Sway { tilt: self.tilt.0, duck: self.duck.0 + bob * k.bump_nod, look: (self.look.0, 0.0), bob };
         self.sway
     }
 }

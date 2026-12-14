@@ -58,6 +58,7 @@ mod held;
 mod lights;
 use lights::*;
 /// SCRAMBLERS: the bikes and the lads riding them (`scramblers.rs`).
+mod motolife;
 mod motos;
 /// MOVES: the player's body for the sprint, jumps and rolls (`render/moves.rs`).
 mod moves;

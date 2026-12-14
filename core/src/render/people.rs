@@ -642,6 +642,9 @@ pub(super) struct Gait {
     /// The chest leaned to his left, radians, over the hips (a scooter's rider into a turn:
     /// `render/scooters.rs`).
     pub(super) tilt: f32,
+    /// The head tipped to his left, radians, on top of the chest (a bike's rider keeping his
+    /// head nearer level than the bike: `render/motolife.rs`).
+    pub(super) head_roll: f32,
 }
 
 /// How a man on the floor is turned and how high his hips are (`floor_gait`).
@@ -680,7 +683,7 @@ impl Gait {
             t: 0.0, sit: [0.0; 2], seat: 0.0, rise: 0.0, duck: 0.0, hands: None, weapon: 0, drive: 0.0, shrink: 1.0,
             frame: None, sit_legs: (1.36, 1.28), perf: Default::default(), grip: [crate::gesture::H_RELAXED; 2],
             near: false, boxing: None, sneak: 0.0, floor: None, splay: 0.0, legs: None, fast: blend::Mask::NONE,
-            turning: 0.0, tilt: 0.0
+            turning: 0.0, tilt: 0.0, head_roll: 0.0
         }
     }
 }
@@ -1523,7 +1526,7 @@ fn pose_head(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, h: H, m: &Motion, to
         let r0 = f.x.atan2(f.z);
         yaw = wrap_angle_euclid(r0 + yaw).clamp(-NECK_TURN, NECK_TURN) - r0;
     }
-    let q = rot_y(yaw) * rot_x(-g.look.1 - snap.1 - lean * 0.8 + nod) * rot_z(-0.10 * aim + act.head.2 + snap.2) * rot_y(-0.10 * aim);
+    let q = rot_y(yaw) * rot_x(-g.look.1 - snap.1 - lean * 0.8 + nod) * rot_z(-0.10 * aim + act.head.2 + snap.2 - p.head_roll) * rot_y(-0.10 * aim);
     // (that is the turn on a trunk of one piece; the head hangs from whatever the chest is)
     scene.node(h).set_rotation(torso.chest_f.1.inverse() * torso.head_ref * q);
     gaze
@@ -1973,6 +1976,10 @@ impl Render {
             // (SCOOTERS: sat to what his scooter does: `render/scooters.rs`)
             if kind == CarKind::Scooter {
                 self.scooters.ride_his(&mut gait, sim.his_car(), self.time, dt);
+            }
+            // (sat to what his bike does: `render/motolife.rs`)
+            if kind == CarKind::Moto {
+                self.motos.life.ride_his(&mut gait, sim.his_car(), self.time, dt);
             }
             gait.grip = [crate::gesture::H_REINS; 2];
             gait.perf = Perform { gesture: 0, pose: 0, ..sim.posing().him.perf };
