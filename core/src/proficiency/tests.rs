@@ -1,5 +1,5 @@
 //! The Pavement Proficiency: the scoring, the course's own line, a clean run and a sloppy one by
-//! the bot, and the page's spot.
+//! the bot, the pass kept and saved, and the page's spot.
 use super::*;
 
 const DT: f32 = 1.0 / 60.0;
@@ -117,7 +117,9 @@ fn ride(s: &mut Sim, p: &mut Proficiency, line: Line) -> f32 {
 fn the_bot_rides_it_clean_and_sloppy() {
     let (mut s, mut p) = course();
     assert_eq!(p.phase, Phase::Idle);
+    assert!(!passed(&s), "not passed before a run");
     ride(&mut s, &mut p, Line::Clean);
+    assert!(passed(&s), "passed by the bot's clean run");
     let clean = p.result;
     eprintln!("clean: {:.2} s (clock {:.2}), stop {:?}, lads {:?}", clean, p.clock, p.stop, p.card());
     assert_eq!(p.charged.len(), 0, "cones down: {:?}", p.charged);
@@ -158,4 +160,33 @@ fn the_camp_spot_fits() {
     s.rig().vehicles.clear();
     let fit = fits(&s, x, z, h);
     assert!(fit.is_some_and(|f| f > 0.9), "{fit:?} at {CAMP:?}");
+}
+
+/// A run finished at any grade, a plain Pass too, is a pass: kept, told once (`OPENED`), saved
+/// (`pp=1`) and taken back by a new game from that save; a game with no pass saves none.
+#[test]
+fn a_pass_at_any_grade_is_kept_told_once_and_saved() {
+    for g in [Grade::Distinction, Grade::Merit, Grade::Pass] {
+        let mut s = Sim::new(7);
+        let mut p = Proficiency::default();
+        assert!(!passed(&s));
+        assert!(!s.extra_save().contains("pp="), "nothing saved before a pass: {}", s.extra_save());
+        s.take_shown();
+        finish_at(&mut p, &mut s, g);
+        assert!(passed(&s), "{g:?} is a pass");
+        let told = |s: &Sim| s.shown().iter().filter(|f| matches!(f, Fx::Toast(t) if t == OPENED)).count();
+        assert_eq!(told(&s), 1, "the first pass says the routes are open");
+        // again: still passed, not told twice
+        s.take_shown();
+        finish_at(&mut p, &mut s, g);
+        assert!(passed(&s));
+        assert_eq!(told(&s), 0, "told once");
+        // saved, and a new game from that save has passed
+        let kept = s.extra_save();
+        assert!(kept.contains("pp=1"), "{kept}");
+        let mut b = Sim::new(7);
+        assert!(!passed(&b), "a new game has not");
+        b.extra_load(&kept);
+        assert!(passed(&b), "taken back from the save: {kept}");
+    }
 }

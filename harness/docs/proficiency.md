@@ -30,7 +30,10 @@ The stop is out by how far outside the box he came to rest, plus how far he ran 
 (run 8 m past the box and it is judged there); every whole 0.5 m out costs 1 s. Through the finish
 (after the stop) the clock stops. The card: the time (clock, cones, stop), his best this session,
 and three old lads' times: Distinction beats the best of them, Merit the middle one, anything else
-is a Pass. No fail. F within 16 m of the finish (the prompt says "Have another go"): the cones stood up again, him at the start on a
+is a Pass. No fail. The first run through the finish, at any grade, is a pass: kept for the
+game and saved with it (`pp=1`, `proficiency::KEPT`), it opens the scooter race routes
+(`races.md`; `proficiency::passed`), and a toast says so once: "CERTIFICATE ISSUED: THE PAVEMENT
+RACE ROUTES ARE NOW OPEN TO YOU". F within 16 m of the finish (the prompt says "Have another go"): the cones stood up again, him at the start on a
 scooter, the clock at nothing.
 
 The old lads' times (Wilf, Cyril, Stan) are made from the course's own best line at the
@@ -66,4 +69,5 @@ The page's panel `prof` (only while a course is laid): `on ph time cones pen pen
 
 Unit tests: `cargo test -p chore_core --release --lib proficiency` (the penalties, the stop's
 judgement, the grades and the lads' times at two top speeds, the line clear of the cones, a clean
-and a sloppy run by the bot with F for another go, the page's spot fits).
+and a sloppy run by the bot with F for another go, the page's spot fits, a pass at every grade
+kept, told once, saved and taken back).

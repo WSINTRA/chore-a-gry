@@ -141,6 +141,7 @@ const KEPT: &[Kept] = &[
     crate::cob::KEPT,
     crate::firsts::KEPT,
     crate::firsts::KEPT_IN,
+    crate::proficiency::KEPT,
 ];
 
 /// What else he loses when he goes down or is nicked, said in the message (`sim::Lost`,
