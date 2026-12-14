@@ -778,6 +778,41 @@ pub(super) fn reach(s: V3, t: V3, l1: f32, l2: f32, pole: V3, front: V3) -> (Uni
     (limb_frame((e - s).normalize(), front), limb_frame((t - e).normalize(), front))
 }
 
+/// `reach`, each bone rolled about its length by the elbow's hinge (across the plane of
+/// shoulder, elbow and hand), not towards a `front`: the forearm turns only by its bend, and
+/// nothing flips round as it passes through that front's line, as a punch's fist goes out from
+/// the guard (the rule `punchroll`; its old snap: 90 to 127° in a frame).
+pub(super) fn reach_bent(s: V3, t: V3, l1: f32, l2: f32, pole: V3) -> (UnitQuaternion<f32>, UnitQuaternion<f32>) {
+    let d = t - s;
+    let dist = d.norm().clamp(0.05, l1 + l2 - 0.002);
+    let n = d.try_normalize(1e-5).unwrap_or_else(|| v3(0.0, 0.0, 1.0));
+    let a = (l1 * l1 - l2 * l2 + dist * dist) / (2.0 * dist);
+    let h = (l1 * l1 - a * a).max(0.0).sqrt();
+    // (the elbow where `reach` puts it)
+    let off = pole - n * pole.dot(&n);
+    let pp = off.try_normalize(1e-5).unwrap_or_else(|| v3(0.0, -1.0, 0.0));
+    let e = s + n * a + pp * h;
+    let t = s + n * dist;
+    // (the hinge: +x of a limb at rest, about which an elbow pointing back bends the forearm
+    // forward; both bones lie across it. With the arm's line near the pole's the pole says
+    // little of which way the elbow goes, and a straight arm (a hand pushed on the floor to get
+    // up) would flip its roll with it: there the hinge is eased towards an elbow straight out to
+    // its side, where nothing is put)
+    let out = v3(pole.x.signum(), 0.0, 0.0);
+    let ease = (1.0 - off.norm() / (HINGE_SURE * pole.norm())).max(0.0);
+    let hinge = n.cross(&(off / pole.norm() + (out - n * out.dot(&n)) * ease));
+    let frame = |down: V3| {
+        let y = -down;
+        let z = hinge.cross(&y).try_normalize(1e-5).unwrap_or_else(|| v3(0.0, 0.0, 1.0));
+        UnitQuaternion::from_rotation_matrix(&Rotation3::from_matrix_unchecked(Matrix3::from_columns(&[y.cross(&z), y, z])))
+    };
+    (frame((e - s).normalize()), frame((t - e).normalize()))
+}
+
+/// How far off the arm's line the pole must be (the sine of the angle between them) for
+/// `reach_bent`'s hinge to go by the pole alone.
+const HINGE_SURE: f32 = 0.35;
+
 /// Where a seated figure's hand targets are in the world.
 pub(super) fn hand_world(g: &Gait, targets: &[V3; 2]) -> [V3; 2] {
     let q = rot_y(g.heading);
@@ -1424,7 +1459,9 @@ fn pose_limbs(scene: &mut Scene, g: &HumanGfx, p: &Gait, m: &Motion, torso: &Tor
         if let Some((targets, w)) = hands_want.as_ref() {
             if w[kx] > 0.001 {
                 let pole = elbows.map_or(v3(sx * 0.7, -1.0, -0.25), |e| e[kx]);
-                let (qu, qf) = reach(sh, targets[kx], ELBOW, HAND, pole, v3(0.0, 0.3, 1.0));
+                // (a fighter's: rolled by the elbow's bend, so the fist turns smoothly out and
+                // back: the rule `punchroll`)
+                let (qu, qf) = if p.boxing.is_some() && crate::compare::on(crate::compare::Rule::Punchroll) { reach_bent(sh, targets[kx], ELBOW, HAND, pole) } else { reach(sh, targets[kx], ELBOW, HAND, pole, v3(0.0, 0.3, 1.0)) };
                 ua = blend(ua, qu, w[kx]);
                 fa = blend(fa, qu.inverse() * qf, w[kx]);
                 goal[kx] = (targets[kx], w[kx]);

@@ -165,10 +165,15 @@ pub(crate) enum Rule {
     /// off, the police as before: every officer's pistol out from two stars, shots from the
     /// cars from three and from the chopper, no stingers.
     Arms,
+    /// A fighter's arms (his, a man's, an officer's with his truncheon) are rolled about their
+    /// length by the elbow's bend, so the forearm turns smoothly as a punch goes out from the
+    /// guard and back (`render/people.rs` `reach_bent`); off, rolled towards a fixed front, the
+    /// forearm flipping round in a frame (90 to 127°) as it passes that front's line.
+    Punchroll,
 }
 
 /// Each by the name the command, the page and the snapshot use.
-const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear), ("ring", Rule::Ring), ("lunge", Rule::Lunge), ("glance", Rule::Glance), ("neck", Rule::Neck), ("bottle", Rule::Bottle), ("hurt", Rule::Hurt), ("winded", Rule::Winded), ("doors", Rule::Doors), ("haunch", Rule::Haunch), ("keep", Rule::Keep), ("kept", Rule::Kept), ("trot", Rule::Trot), ("facegoal", Rule::Facegoal), ("cometo", Rule::Cometo), ("onhome", Rule::Onhome), ("match", Rule::Match), ("grid", Rule::Grid), ("tend", Rule::Tend), ("tended", Rule::Tended), ("drive", Rule::Drive), ("scooters", Rule::Scooters), ("scootlife", Rule::Scootlife), ("arms", Rule::Arms)];
+const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear), ("ring", Rule::Ring), ("lunge", Rule::Lunge), ("glance", Rule::Glance), ("neck", Rule::Neck), ("bottle", Rule::Bottle), ("hurt", Rule::Hurt), ("winded", Rule::Winded), ("doors", Rule::Doors), ("haunch", Rule::Haunch), ("keep", Rule::Keep), ("kept", Rule::Kept), ("trot", Rule::Trot), ("facegoal", Rule::Facegoal), ("cometo", Rule::Cometo), ("onhome", Rule::Onhome), ("match", Rule::Match), ("grid", Rule::Grid), ("tend", Rule::Tend), ("tended", Rule::Tended), ("drive", Rule::Drive), ("scooters", Rule::Scooters), ("scootlife", Rule::Scootlife), ("arms", Rule::Arms), ("punchroll", Rule::Punchroll)];
 
 thread_local! {
     /// A bit for each that is off.
