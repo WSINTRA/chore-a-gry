@@ -95,6 +95,19 @@ down. Measured (`cargo test -p chore_core --release handling_numbers -- --ignore
 | tightest circle at 30 km/h | 16.1 m | 13.2 m |
 | lean to 90% at 60 km/h (from the key) | 0.63 s | 0.22 s |
 
+## The rider's body
+
+Whoever rides one, the player and the lads, sits to what it does (`core/src/render/motolife.rs`,
+on the scooter rider's `Life`, `render/scooters.rs`, with the bike's numbers): into a turn a touch
+further in than the bike leans (its speed times its turn, about 6 degrees at its hardest) and
+tucked in over the tank, his head into the turn and kept nearer level than the bike; braced back
+pulling hard away and thrown forward by the brake; jogged a few millimetres by the road (by the
+ground covered: no draw from the game's random numbers); cruising straight, a look about now and
+then; his shoulders and head going a little with the bars. A lad has all of it at 0.6. Stood still
+nothing of it moves him. The constants at the top of `motolife.rs` (`RIDE`, `TUCK`, `HEAD_LEVEL`,
+`WEAVE`, `LAD`) tune it; the rule `motolife` (`rule motolife 0`, the page's `?motolife=0`, the dev
+menu's switch) turns it all off, sat still on it as before.
+
 ## How they behave
 
 Bikes are never in the traffic. Five are left about the town (`DUMPS`), each put on the nearest
