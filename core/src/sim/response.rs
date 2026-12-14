@@ -352,27 +352,11 @@ impl Sim {
         true
     }
 
-    /// Whether the use key's prompt is for car `i` (the rule `cordon`): a vehicle whose body is
-    /// within a long step of him and in front of him, and no fight with the police on (his hands
-    /// up to a man, or an officer at arm's length).
-    pub(super) fn prompt_for(&self, i: usize) -> bool {
-        let c = &self.cars[i];
+    /// Whether he is in a fight with the police (the rule `cordon`: no use key's prompt for a
+    /// vehicle then): his hands up to a man, or an officer at arm's length while he has heat.
+    pub(super) fn in_police_fight(&self) -> bool {
         let (px, pz) = (self.player.x, self.player.z);
-        if self.systems.fight.frame(self).is_some() {
-            return false;
-        }
-        if self.heat.level > 0 && self.humans.iter().any(|h| matches!(h.kind, HKind::Cop | HKind::Swat) && !h.dead && h.rag.is_none() && (h.x - px).hypot(h.z - pz) < 5.0) {
-            return false;
-        }
-        // the nearest point of its body
-        let fp = doors::footprint(c);
-        let (r, f) = c.to_local(px, pz);
-        let (nr, nf) = (r.clamp(fp[0], fp[1]), f.clamp(fp[2], fp[3]));
-        let (s, co) = c.h.sin_cos();
-        let (nx, nz) = (c.x - nr * co + nf * s, c.z + nr * s + nf * co);
-        let (dx, dz) = (nx - px, nz - pz);
-        let gap = dx.hypot(dz);
-        gap < 1.6 && (gap < 0.3 || wrap_angle(dx.atan2(dz) - self.player.heading).abs() < 1.2)
+        self.systems.fight.frame(self).is_some() || (self.heat.level > 0 && self.humans.iter().any(|h| matches!(h.kind, HKind::Cop | HKind::Swat) && !h.dead && h.rag.is_none() && (h.x - px).hypot(h.z - pz) < 5.0))
     }
 }
 
@@ -392,5 +376,49 @@ mod tests {
         assert!(!boxes_meet((0.0, 0.0, 0.0), fp, (3.2, 0.5, std::f32::consts::FRAC_PI_2), fp));
         // corner to corner at 45 degrees: their circles would say they meet, their bodies not
         assert!(!boxes_meet((0.0, 0.0, 0.0), fp, (2.4, 4.4, 0.785), fp));
+    }
+
+    /// Out of a fight with the police, the rule `cordon` on, the use key's prompt is up exactly
+    /// when F would put him into a vehicle, whichever way he faces and wherever he stands about
+    /// it: 2 m off a car's side with his back to it, the prompt is up and F gets him in.
+    #[test]
+    fn the_prompt_is_what_f_does_out_of_a_fight() {
+        assert!(on(), "the rule `cordon` is on by default");
+        let mut s = Sim::new(5);
+        s.cars.clear();
+        s.humans.clear();
+        s.spawn_t = 1.0e9;
+        let (x, z) = (s.player.x, s.player.z);
+        let car = s.spawn_car(CarKind::Hatch, x, z, 0.0, 0xffffff);
+        let i = s.car_index(car).unwrap();
+        let (mut up, mut tried) = (0, 0);
+        for k in 0..24 {
+            for rad in [2.0f32, 2.9, 3.6, 4.2, 4.6] {
+                for face in 0..4 {
+                    let ang = k as f32 / 24.0 * std::f32::consts::TAU;
+                    let (px, pz) = (x + ang.sin() * rad, z + ang.cos() * rad);
+                    s.player.board = None;
+                    s.player.car = None;
+                    (s.player.x, s.player.z, s.player.y) = (px, pz, ground_y(px, pz));
+                    s.player.heading = face as f32 * std::f32::consts::FRAC_PI_2;
+                    s.step_prompts();
+                    let prompt = s.prompt;
+                    s.try_enter();
+                    let enters = s.player.board.is_some();
+                    assert_eq!(prompt == "Enter vehicle", enters, "at ({:.1}, {:.1}) facing {face}: prompt {prompt:?}, F gets him in: {enters}", px - x, pz - z);
+                    tried += 1;
+                    up += enters as usize;
+                }
+            }
+        }
+        assert!(up > 0 && up < tried, "some places by the car and some too far: {up} of {tried}");
+        // 2 m off its side, his back to it: the prompt is up, as before the rule
+        s.player.board = None;
+        let fp = doors::footprint(&s.cars[i]);
+        let (px, pz) = s.cars[i].local(fp[1] + 2.0, 0.0);
+        let away = (px - x).atan2(pz - z);
+        (s.player.x, s.player.z, s.player.y, s.player.heading) = (px, pz, ground_y(px, pz), away);
+        s.step_prompts();
+        assert_eq!(s.prompt, "Enter vehicle");
     }
 }
