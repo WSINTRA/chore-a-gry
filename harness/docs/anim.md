@@ -198,14 +198,27 @@ Each recommendation gives:
 
 The ten with the highest priority are written out; the rest are a line each in a table.
 
-**What counts.** A `lower` measure is a finding past its `BAD` line. A `near` measure that reads as
-wrong when there is too little of it (the lean into a turn, the rider's sway) is one under its
-`LOW` line, on the checks `LOW` names; one with none at all counts as `LOW_CAP` (4) times past it.
+**What counts.** A `lower` measure is a finding past its `BAD` line. A `near` measure (the lean
+into a turn, the rider's sway) is judged by the first line of `LOW` for its measure and check: one
+with only `lo` is a finding under it (none at all counts as `LOW_CAP`, 4, times past it); one with
+`lo` and `hi` is a finding outside that band, 1 at its edge and one more each band's width past it
+(at most 4).
 A contact off by the same amount all the time (`STEADY`: its mean within 5% of its most, 1 cm or
 more) is an offset between the rig's point and the prop's, a finding at its line even under it,
 because it is a number to correct. A contact or hand goal off for only a frame or two (its mean
 under 0.3 of its most) is ranked by its mean: that is a blend taking the hand to a new target, not
 a gap. `IGNORE` leaves out what is not a fault (a jump's float).
+
+**Leaning on two wheels and on four.** A bike leans to balance its turn: its `lean_ratio` is
+judged against 1 (a finding under 0.5) and its rider's `body_lean_ratio` under 0.3. A four-wheeler
+(`FOUR_WHEELS`: the tractor, the quad, the mobility scooter, the old lad on his; the dumper too
+when it has checks) does not lean like that. Its machine rolls a little out of the turn on its
+springs, so its `lean_ratio` is expected at -0.12 to -0.05; upright, or leaning in, is a finding.
+What reads on four wheels is the rider leaning in, a little: his `body_lean_ratio` is expected at
+0.1 to 0.3, under it stiff, over it thrown in like a bike rider. On four wheels the rider's lean,
+his sway and the machine's roll are one recommendation (the owner's `families` and `head`), told
+by the rider's lean. These are how findings are judged and ranked only: the measures, their
+tolerances and the baseline are as they were.
 
 **Priority** is severity x exposure. Severity is 1 at the line and one more each time the value
 doubles past it (1 + log2 of value over line), so a 30x pop does not drown everything else.
@@ -228,7 +241,7 @@ missing climb), and say which rules head its group (`head`).
 | Table | What |
 | --- | --- |
 | `BAD` | measure -> where it starts to show (ranks "Worst today" too) |
-| `LOW`, `LOW_CAP` | `near` measure -> where too little starts to show, and on which checks |
+| `LOW`, `LOW_CAP`, `FOUR_WHEELS` | `near` measure and checks -> where it starts to show: too little, or outside a band |
 | `STEADY` | the contacts whose steady offset is a finding |
 | `IGNORE` | (checks, measure) that are not faults, and why |
 | `RULES` | measure -> family, what the player sees, the likely cause, the fix, the size, a pattern to copy, how it is ranked; first match wins |
@@ -250,7 +263,8 @@ The causes per measure:
 | `wheel_*`, `hoof_wheel_*` | the machine stood on the ground under one point, not each wheel |
 | `knee_backward_deg` | an IK target out of reach, a degenerate solve, a keyed knee past range |
 | contacts (`grip`, `seat`, `peg`), `hand_goal` | offsets between the rig and the prop, a target out of reach or a frame late |
-| `lean_ratio`, `body_lean_ratio` | the posing does not read the turn rate |
+| `body_lean_ratio` | the posing does not lean the rider by the turn rate (on four wheels: too little or too much) |
+| `lean_ratio` | the machine's lean does not follow the turn (a bike's to balance; on four wheels a little roll out) |
 | `rider_sway_rms_deg` | no secondary motion on the machine |
 
 **Adding to it.** A new check needs its prefix in `OWNERS` (with the files and functions that pose

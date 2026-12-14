@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { BAD, LOW, STEADY, RULES, OWNERS, EXPOSURE, ownerOf, ruleOf, findings, recommend } from './recs.mjs'
+import { BAD, LOW, STEADY, RULES, OWNERS, EXPOSURE, FOUR_WHEELS, ownerOf, ruleOf, lowOf, findings, recommend } from './recs.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.join(HERE, '../..')
@@ -32,7 +32,7 @@ test('every check has an owner', () => {
 })
 
 test('every measure that can be a finding has a rule', () => {
-  const names = [...Object.keys(BAD), ...Object.keys(LOW), 'jump.pose_pop_cm', 'up.root_pop_cm', 'go.rot_pop_deg', 'peg_l_max_cm', 'hand_goal_max_cm']
+  const names = [...Object.keys(BAD), ...LOW.map((l) => l.measure), 'jump.pose_pop_cm', 'up.root_pop_cm', 'go.rot_pop_deg', 'peg_l_max_cm', 'hand_goal_max_cm']
   const none = names.filter((n) => !ruleOf(n))
   assert.deepEqual(none, [], `no rule in RULES for: ${none.join(', ')}`)
   for (const r of RULES) {
@@ -96,4 +96,38 @@ test('findings: ranked by severity and exposure; near measures by too little; no
 test('a check without an owner is named in the report', () => {
   const run = new Map([['zip.new pose_pop_cm', { check: 'zip.new', name: 'pose_pop_cm', value: 40, unit: 'cm', better: 'lower', at: '' }]])
   assert.match(recommend(run), /Checks with no owner.*zip\.new/)
+})
+
+test('four wheels: the rider leans in a little and the machine rolls a little out; the bike as it was', () => {
+  const run = new Map()
+  const put = (check, name, value) => run.set(`${check} ${name}`, { check, name, value, unit: 'x', better: 'near', at: '' })
+  // inside the bands: no finding
+  put('farm.quad.ride', 'lean_ratio', -0.08)
+  put('farm.quad.ride', 'body_lean_ratio', 0.2)
+  put('farm.quad.ride', 'rider_sway_rms_deg', 1.0)
+  // the tractor upright, its rider rolling out with it, stiff on it
+  put('farm.tractor.drive', 'lean_ratio', -0.02)
+  put('farm.tractor.drive', 'body_lean_ratio', -0.02)
+  put('farm.tractor.drive', 'rider_sway_rms_deg', 0)
+  // a scooter rider thrown in like a bike's
+  put('scooter.turn.left', 'body_lean_ratio', 0.5)
+  // the bike: balanced is 1, its line 0.5; a four-wheeler's band would call 0.86 too much
+  put('moto.turn.left', 'lean_ratio', 0.86)
+  put('moto.turn.right', 'lean_ratio', 0.25)
+  const keys = findings(run).map((x) => `${x.check} ${x.name} ${x.ratio.toFixed(2)}`).sort()
+  assert.deepEqual(keys, [
+    'farm.tractor.drive body_lean_ratio 1.60', // 0.12 under 0.1, the band 0.2 wide
+    'farm.tractor.drive lean_ratio 1.43', // 0.03 over -0.05, the band 0.07 wide
+    'farm.tractor.drive rider_sway_rms_deg 4.00',
+    'moto.turn.right lean_ratio 2.00', // 0.5 / 0.25, as before
+    'scooter.turn.left body_lean_ratio 2.00', // 0.2 over 0.3
+  ])
+  assert.equal(lowOf({ check: 'farm.quad.ride', name: 'lean_ratio' }).hi, -0.05)
+  assert.equal(lowOf({ check: 'moto.turn.left', name: 'lean_ratio' }).lo, 0.5)
+  assert.ok(FOUR_WHEELS.test('npc.folk.scooter_rider') && !FOUR_WHEELS.test('moto.cruise'))
+  // one group for the tractor, told by the rider's lean
+  const md = recommend(run)
+  assert.match(md, /### \d\. the tractor and the quad: lean .*\n\n- \*\*The player sees:\*\* he sits bolt upright through the turn: his lean is -0.02x/)
+  assert.match(md, /a rider on four wheels leans in by 0.1 to 0.3/)
+  assert.match(md, /he throws himself into the turn like a bike rider/)
 })
