@@ -376,15 +376,22 @@ pub(crate) fn pose(scene: &mut Scene, g: &mut HumanGfx, st: &mut MovesGfx, p: &P
     // (ROLLRISE: going into the ball the curve is the ease)
     let ease = if entering.is_some() { 1.0 } else if matches!(m.state, Move::Roll | Move::RollOut) || st.open.is_some() { k.max(0.6) } else { k };
     st.pose = st.pose.mix(&target, ease);
+    // (the arms as drawn last frame: a climb starts from them, not from the ease's own, which a
+    // jump's swing had not reached)
+    let drawn_arms = st.arms;
     let mut s = swing(st, m.state, dt);
     st.rising = st.open.is_some() || st.rising && m.state == Move::Ground;
     if let Some(c) = climbing {
         // MANTLE: from the pose he was in (the last frame's: this one's target is a landing's),
         // into the climb's, and let go into the moves' own
         if c.fresh {
-            st.climb_from = was;
+            let mut from = was;
+            drawn_arms.put(&mut from);
+            st.climb_from = from;
         }
         s = st.climb_from.mix(&climb(c.u(), c.step()), c.onto()).mix(&s, 1.0 - c.hold());
+        // (and what is drawn is what a swing after it starts from)
+        st.arms = Arms::of(&s);
     }
     if s.w < 0.002 && ball < 0.002 && climbing.is_none() {
         st.rising = false;
