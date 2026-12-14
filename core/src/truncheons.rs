@@ -402,7 +402,8 @@ mod tests {
                 taken = b.taken;
                 last = b.last.clone();
             }
-            nicked |= s.heat.bust_t > 0.0;
+            // (taken: out of the game with the arrest's clock run out, not only begun)
+            nicked |= s.him().dead && s.heat.bust_t > 1.3;
         });
         assert!(squared, "the officer squares up to him with his truncheon");
         assert!(taken > 0, "a truncheon blow lands on him");
@@ -410,6 +411,40 @@ mod tests {
         // (he stands and takes it: a blow puts him down in the end, and the officer is by him)
         assert!(floored, "the blows put him on the floor");
         assert!(nicked, "put down with an officer over him, he is nicked");
+    }
+
+    /// Steps `secs` seconds with nothing pressed; whether he was nicked in them (the arrest's
+    /// message, `Sim::end_run`).
+    fn nicked_within(s: &mut Sim, secs: f32) -> bool {
+        let mut nicked = false;
+        for _ in 0..(secs * 60.0) as u32 {
+            s.step(&Input::default(), 1.0 / 60.0);
+            s.rig().vehicles.clear();
+            nicked |= s.take_shown().iter().any(|f| matches!(f, crate::sim::Fx::Big(h, _) if h == "NICKED"));
+        }
+        nicked
+    }
+
+    /// Put on the floor by the police at two stars with an officer stood over him, he is
+    /// nicked while he lies there (the arrest's clock runs on past its 1.3 s, not asked for one
+    /// step and forgotten). Put down by anything else with the officer as near, or by the
+    /// police with none of them near, he is not.
+    #[test]
+    fn put_down_by_the_police_he_is_nicked() {
+        let floored = |officer: bool, by_police: bool| {
+            let mut s = sim(2);
+            if officer {
+                s.spawn_human(HKind::Cop, -30.0, -43.5);
+            }
+            s.knock_player(3.8);
+            if by_police {
+                s.floored_by_the_police();
+            }
+            nicked_within(&mut s, 3.0)
+        };
+        assert!(floored(true, true), "put down by the police with an officer by him, he is nicked");
+        assert!(!floored(true, false), "put down by something else, the officer by him does not nick him for it");
+        assert!(!floored(false, true), "put down by the police with none of them near, he is not nicked");
     }
 
     /// Him stood still on The Green at `level` stars throwing a punch every 0.6 s for `secs`,
