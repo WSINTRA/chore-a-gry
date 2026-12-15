@@ -194,3 +194,11 @@ author has judged his running fine, so they wait until asked.
 - [ ] **AQ103 The townsfolk with their things: jerk.** Priority 1.4, size small. Worst: `npc.folk.postie` jerk_peak 3898 f130 foot_l (+1). Look at `render/folk.rs` `hold_folk`.
 - [ ] **AQ104 The police officers (owner unknown until AQ0): sink.** Priority 1.3, size medium. Worst: `fight.police.body_close` sink_cm 2.55 f14 ball_r.
 - [ ] **AQ105 The gestures and story actions: wrist in.** Priority 1.0, size small. Worst: `act.feet` wrist_in_trunk_cm 3.94 f81 wrist_r (+1). Look at `gesture.rs` `body`.
+- [ ] **AQ106 The audit's numbers depend on which checks ran before.** `map/src/footing.rs` keeps
+  thread-local caches (`LAYS`, `KEPT`), so a play's measures change with the plays run before it
+  on the same thread: `moto.brake` `jerk_peak` is 301 with `--only 'moto.*'` and 318 with
+  `--only 'car.van.*,moto.brake'` or a full run, on the same code (found by AQ7, 2026-12-15), and
+  the last digits of the `car.*` lines move in a bless. `harness/docs/anim.md` says `--only`, order
+  and threads change no number. Fixed: each play starts from cleared footing caches (or the caches
+  hold nothing a play can see), and a full run, `--only 'moto.*'` and `--only
+  'car.van.*,moto.brake'` give the same `moto.brake` numbers to the digit. Size small.
