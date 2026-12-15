@@ -2043,9 +2043,8 @@ impl Render {
         } else if let Some((frame, kind, steer)) = in_car {
             // at the wheel: in the seat, hands on the wheel, glancing where the camera looks
             // (astride a bike, hands on the grips: `render/motos.rs`)
-            let pitch = sim.his_car().map_or(0.0, |c| c.pitch);
             let mut gait = match kind {
-                CarKind::Moto => self.player_on_moto(frame, steer, pitch).unwrap_or_else(|| seated_gait(seat_local(kind), Some(steer), frame, self.time)),
+                CarKind::Moto => self.player_on_moto(frame, steer).unwrap_or_else(|| seated_gait(seat_local(kind), Some(steer), frame, self.time)),
                 // (FARM HOOK: up on the tractor, astride the quad: `render/farmgfx.rs`)
                 CarKind::Tractor | CarKind::Quad | CarKind::Dumper | CarKind::Scooter => self.farm_rider(kind, frame, steer),
                 _ => seated_gait(seat_local(kind), Some(steer), frame, self.time),
