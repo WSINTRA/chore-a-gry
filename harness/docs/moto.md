@@ -118,6 +118,17 @@ nothing of it moves him. The constants at the top of `motolife.rs` (`RIDE`, `TUC
 `WEAVE`, `LAD`) tune it; the rule `motolife` (`rule motolife 0`, the page's `?motolife=0`, the dev
 menu's switch) turns it all off, sat still on it as before.
 
+The bike as drawn eases what the simulation starts and stops in a frame (the rule `motohead`,
+`core/src/render/motos.rs` `Drawn`): its lean (a spring whose roll is cut off at the most it rolls),
+its front going up and coming down (at a set rate), a foot put down and his hips slid over to it,
+and the lie of the ground under it each follow on a critically damped spring, the lean about a
+tenth of a second behind; up on its back wheel it is pitched by the slope under that tyre, not
+by what is under the front one in the air; and where the ground creases its body gives a few
+centimetres on its springs and comes back, its tyres staying on the ground. His head, a metre and
+more over the tyres, was kicked by each of those corners (the audit's head `jerk_peak` up to
+32,000 m/s^3); now it is carried. The handling is the simulation's as ever. `?motohead=0` (or `rule motohead 0`)
+draws it exactly as the simulation has it, as before.
+
 ## How they behave
 
 Bikes are never in the traffic. Five are left about the town (`DUMPS`), each put on the nearest

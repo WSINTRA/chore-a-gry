@@ -114,6 +114,133 @@ struct MotoGfx {
     stand_k: f32,
     /// each foot (left, right) put down off its peg, 0..1
     dab: [f32; 2],
+    /// its lean, its front's pitch and each foot's put down as drawn, eased (`Drawn`)
+    drawn: Drawn,
+}
+
+/// What the rule `motohead` eases of a bike as drawn, each on a critically damped spring (value,
+/// rate). The simulation's lean (`Car::lean`) goes over on a spring whose rate is cut off at the
+/// most it rolls, and its front (`Car::pitch`) goes up and comes down at a set rate, each started
+/// and stopped in a frame; a foot was put down, and his hips slid over to it, as a first-order lag
+/// from a step; and the ground it stands on creases (its height's rise, the slope under its back
+/// tyre up on that wheel and the ground's lie across, each changing in a frame): each a kink in
+/// the curve that his head, a metre and more above the tyres, took as a kick (the audit's
+/// `jerk_peak` on the head, 5,000 to 32,000 m/s^3 in `moto.*`). Drawn after them on springs (its
+/// height on its own: `ride`) the bike's handling is the simulation's as ever; only the picture
+/// is eased. Off, drawn as the simulation has it, the feet on the lag as before.
+#[derive(Clone, Copy, Default)]
+struct Drawn {
+    lean: (f32, f32),
+    pitch: (f32, f32),
+    dab: [(f32, f32); 2],
+    /// his hips slid over towards a foot put down at a stop (+ its left), 0..1 of the way
+    slide: (f32, f32),
+    /// the slope under its back tyre (`rear_slope`), which pitches it up on its back wheel, and
+    /// the ground's normal under it across (x, z), which stands it
+    slope: (f32, f32),
+    normal: [(f32, f32); 2],
+    /// its height on its springs: where it is, how fast it rises and how fast that changes
+    /// (`Drawn::ride`), and the height its tyres would hold it at the frame before
+    body: (f32, f32, f32),
+    held_at: Option<f32>,
+    /// whether it has been drawn yet (the first frame takes the simulation's as it is)
+    set: bool,
+}
+
+/// How briskly the drawn lean, pitch and feet follow (`blend::spring`'s stiffness: most of the
+/// way in about `4 / it` seconds, lagging a steady roll by `2 / it`). The lean is the stiffest,
+/// lagging the turn it makes by about a tenth of a second; the front's set rate is eased a
+/// little more; the feet as quickly as the lag they replace (7 a second) put them down. A lad's
+/// bike (his steering all or nothing, `scramblers.rs`) is eased a little more.
+const LEAN_OMEGA: f32 = 22.0;
+const LAD_LEAN_OMEGA: f32 = 16.0;
+const PITCH_OMEGA: f32 = 16.0;
+const DAB_OMEGA: f32 = 14.0;
+/// The ground under it as it stands on it: the slope under its back tyre up on that wheel, and
+/// the ground's lie across (`Under`).
+const SLOPE_OMEGA: f32 = 12.0;
+/// Its springs (`Drawn::ride`): how briskly its height follows what its tyres stand on.
+const BODY_OMEGA: f32 = 20.0;
+
+impl Drawn {
+    /// One frame of the bike `c` towards the simulation's lean and pitch, the feet asked for
+    /// (`dab`) and how far it is stood still (`still`: stopped on a foot it leans a little onto
+    /// it and he slides over to it). With the rule off, the simulation's as it is and the feet on
+    /// their lag, the slide by how still it is that frame, as before; the same while nobody
+    /// rides it or somebody is getting on or off it (`held`: the mount is posed to the bike as
+    /// the simulation has it), from where each springs off at rest once it is ridden.
+    fn step(&mut self, c: &Car, dab: [f32; 2], still: f32, held: bool, dt: f32) {
+        if !crate::compare::on(crate::compare::Rule::Motohead) || !self.set || held {
+            for k in 0..2 {
+                self.dab[k].0 += (dab[k] - self.dab[k].0) * (dt * 7.0).min(1.0);
+                self.dab[k].1 = 0.0;
+            }
+            let slide = (self.dab[0].0 - self.dab[1].0) * still;
+            (self.lean, self.pitch, self.slide, self.set) = ((c.lean + slide * 0.14, 0.0), (c.pitch, 0.0), (slide, 0.0), true);
+            // (what is under it is asked only with the rule on, and the slope under its back
+            // tyre only while it is ridden: it pitches nothing until it is up on that wheel)
+            if crate::compare::on(crate::compare::Rule::Motohead) {
+                let n = c.footing().normal();
+                (self.slope, self.normal) = ((0.0, 0.0), [(n.x, 0.0), (n.z, 0.0)]);
+            }
+            self.held_at = None;
+            return;
+        }
+        blend::spring(&mut self.slope.0, &mut self.slope.1, rear_slope(c), SLOPE_OMEGA, dt);
+        let n = c.footing().normal();
+        for (k, to) in [n.x, n.z].into_iter().enumerate() {
+            blend::spring(&mut self.normal[k].0, &mut self.normal[k].1, to, SLOPE_OMEGA, dt);
+        }
+        // (the slide and the lean onto the foot go by the feet asked for, each on its spring:
+        // taken from the feet as drawn times how still it is, the hips went over in the three
+        // frames it takes to pull away past walking pace)
+        blend::spring(&mut self.slide.0, &mut self.slide.1, (dab[0] - dab[1]) * still, DAB_OMEGA, dt);
+        let omega = if c.driver == Driver::Ai { LAD_LEAN_OMEGA } else { LEAN_OMEGA };
+        blend::spring(&mut self.lean.0, &mut self.lean.1, c.lean + self.slide.0 * 0.14, omega, dt);
+        blend::spring(&mut self.pitch.0, &mut self.pitch.1, c.pitch, PITCH_OMEGA, dt);
+        for k in 0..2 {
+            blend::spring(&mut self.dab[k].0, &mut self.dab[k].1, dab[k], DAB_OMEGA, dt);
+        }
+    }
+
+    /// What it stands on as drawn.
+    fn under(&self) -> Under {
+        let (x, z) = (self.normal[0].0, self.normal[1].0);
+        Under { slope: self.slope.0, normal: Vector3::new(x, (1.0 - x * x - z * z).max(0.04).sqrt(), z) }
+    }
+
+    /// Its body on its springs: the height `y` its tyres hold it at this frame, and how far
+    /// under that it is drawn (metres; its tyres stay where they are). It follows that height
+    /// and its rise exactly up and down a steady slope and over a hump, and where the ground
+    /// creases (the rise changing in a frame) it gives and comes back, as its forks and shock
+    /// would, its rise eased and never kicked: a third-order follower (all three poles at
+    /// `BODY_OMEGA`, its rise and height fed forward: none of a steady slope's lag), stepped four
+    /// times a frame. With the rule off, while held, and on the first frame, none.
+    fn ride(&mut self, y: f32, held: bool, dt: f32) -> f32 {
+        let rise = self.held_at.map_or(0.0, |was| (y - was) / dt.max(1e-4));
+        if !crate::compare::on(crate::compare::Rule::Motohead) || held || self.held_at.is_none() || dt <= 0.0 {
+            self.body = (y, rise, 0.0);
+            self.held_at = Some(y);
+            return 0.0;
+        }
+        let w = BODY_OMEGA;
+        let n = 4;
+        let h = dt / n as f32;
+        let (mut p, mut v, mut a) = self.body;
+        let was = self.held_at.unwrap();
+        for i in 0..n {
+            // (the height asked at the start of the step, along the frame's straight line, as
+            // the body's own is: taken at its end, it lagged a steady slope by its rise a step)
+            let t = was + (y - was) * i as f32 / n as f32;
+            let j = w * w * w * (t - p) + 3.0 * w * w * (rise - v) - 3.0 * w * a;
+            a += j * h;
+            v += a * h;
+            p += v * h;
+        }
+        self.body = (p, v, a);
+        self.held_at = Some(y);
+        y - p
+    }
 }
 
 #[derive(Default)]
@@ -123,8 +250,9 @@ pub(crate) struct Motos {
     /// The bike the player is getting on or off: its id, its frame as drawn, and the same stood
     /// upright on the ground (`mount_gait`).
     board: Option<(u32, Frame, Frame)>,
-    /// The bike he rides: his feet put down, and his hips slid over towards the one down.
-    player_dab: ([f32; 2], f32),
+    /// The bike he rides: his feet put down, his hips slid over towards the one down, and its
+    /// front's pitch as drawn.
+    player_dab: ([f32; 2], f32, f32),
     /// How the riders sit to what their bikes do (`render/motolife.rs`).
     pub(super) life: super::motolife::MotoLife,
 }
@@ -141,18 +269,19 @@ pub(crate) const POSES: &[(Pass, Pose)] = &[(Pass::Street, |r, cx| {
 
 /// Where a bike stands and how it is turned (+z ahead, +x its left, as `car_frame`): on the
 /// slope under it, leaned over by `lean` (`Car::lean`, and as drawn a little more towards a foot
-/// put down) about the line its tyres touch the ground along, its front up by `Car::pitch` about
-/// the back tyre (`rear` ahead of the middle, negative), and lifted a little as it goes down on
+/// put down) about the line its tyres touch the ground along, its front up by `pitch` (`Car::pitch`
+/// as drawn: `Drawn`; up on its back wheel, pitched about it by the slope `under` it, `on_wheels`,
+/// as drawn or with `None` as it is) about the back tyre (`rear` ahead of the middle, negative), and lifted a little as it goes down on
 /// its side, by as much as rests what sticks out furthest on that side (a grip, a peg, the
 /// exhaust) on the ground (`down_lift`).
-pub(crate) fn moto_frame(c: &Car, rear: f32, lean: f32) -> Frame {
+pub(crate) fn moto_frame(c: &Car, rear: f32, lean: f32, pitch: f32, under: Option<Under>) -> Frame {
     let (stood, y) = if crate::compare::on(crate::compare::Rule::Motowheels) {
-        on_wheels(c)
+        on_wheels(c, pitch, under.unwrap_or_else(|| Under::of(c)))
     } else {
         (UnitQuaternion::rotation_between(&Vector3::y(), &c.footing().normal()).unwrap_or_else(UnitQuaternion::identity) * rot_y(c.h), c.footing().y)
     };
     let base = stood * rot_z(-lean);
-    let q = base * rot_x(-c.pitch);
+    let q = base * rot_x(-pitch);
     let back = v3(0.0, 0.0, rear);
     let at = v3(c.x, y + down_lift(c.lean > 0.0) * c.down, c.z) + base * back - q * back;
     (at, q)
@@ -174,7 +303,12 @@ fn wheel_z() -> [f32; 2] {
 /// middle; and the height of that line under its middle. (Stood on the slope under its middle,
 /// sampled 1.5 m either way, a tyre went into the bank of a dip as long as the bike, and where
 /// that slope gave way to the step rule (`Footing::normal`) it was stood level in one frame.)
-fn on_wheels(c: &Car) -> (UnitQuaternion<f32>, f32) {
+/// Up on its back wheel by `pitch` (with the rule `motohead`), what is under the front tyre in
+/// the air no longer pitches it: it is pitched about its back tyre by the slope under that tyre
+/// (`Under`, as drawn: `Drawn`), so a crease under either tyre turns it over a few frames and
+/// not in one. Across, it is stood by the ground's normal in `Under` (as drawn, a facet's edge
+/// under it does not roll it in a frame).
+fn on_wheels(c: &Car, pitch: f32, under: Under) -> (UnitQuaternion<f32>, f32) {
     let [zf, zr] = wheel_z();
     let hint = Hint::on(c.upper.into());
     let ahead = Vector3::new(c.h.sin(), 0.0, c.h.cos());
@@ -186,12 +320,43 @@ fn on_wheels(c: &Car) -> (UnitQuaternion<f32>, f32) {
         (yf, yr) = (ground(zf * cos), ground(zr * cos));
         sin = ((yf - yr) / (zf - zr)).clamp(-0.8, 0.8);
     }
+    let up = if crate::compare::on(crate::compare::Rule::Motohead) { smooth(pitch, 0.02, 0.12) } else { 0.0 };
+    if up > 0.0 {
+        let slope = under.slope;
+        sin += ((slope / (1.0 + slope * slope).sqrt()).clamp(-0.8, 0.8) - sin) * up;
+        yf = yr + sin * (zf - zr);
+    }
     let fwd = ahead * (1.0 - sin * sin).sqrt() + Vector3::y() * sin;
-    let n = c.footing().normal();
+    let n = under.normal;
     let up = (n - fwd * n.dot(&fwd)).normalize();
     let left = up.cross(&fwd);
     let q = UnitQuaternion::from_rotation_matrix(&Rotation3::from_matrix_unchecked(Matrix3::from_columns(&[left, up, fwd])));
     (q, yr + (yf - yr) * -zr / (zf - zr))
+}
+
+/// Up on its back wheel, the ground under the back tyre is taken this far either side of it
+/// (metres: half the wheelbase) for the slope it stands on (`on_wheels`).
+const REAR_SLOPE: f32 = 0.74;
+
+/// What a bike stands on as it is drawn (`on_wheels`): the slope (rise over run) under its back
+/// tyre, over `REAR_SLOPE` either side of it, and the ground's normal under its middle.
+#[derive(Clone, Copy)]
+pub(crate) struct Under {
+    slope: f32,
+    normal: Vector3<f32>,
+}
+
+impl Under {
+    fn of(c: &Car) -> Under {
+        Under { slope: rear_slope(c), normal: c.footing().normal() }
+    }
+}
+
+fn rear_slope(c: &Car) -> f32 {
+    let zr = wheel_z()[1];
+    let hint = Hint::on(c.upper.into());
+    let ground = |d: f32| footing::at(c.x + c.h.sin() * d, c.z + c.h.cos() * d, Asker::Wheel, hint).y;
+    (ground(zr + REAR_SLOPE) - ground(zr - REAR_SLOPE)) / (2.0 * REAR_SLOPE)
 }
 
 /// The model's every point in the vehicle's frame (x to its left, y up, z ahead), the bars
@@ -532,18 +697,24 @@ impl Render {
             } else {
                 [0.0, 0.0]
             };
-            for k in 0..2 {
-                g.dab[k] += (dab[k] - g.dab[k]) * (dt * 7.0).min(1.0);
-            }
-            // stopped with a foot down it leans a little onto it, and he slides over to it
+            // stopped with a foot down it leans a little onto it, and he slides over to it (the
+            // lean and the pitch as drawn: `Drawn`)
             let still = 1.0 - smooth(v, 0.2, 0.9);
-            let slide = (g.dab[0] - g.dab[1]) * still;
+            let boarding = board.as_ref().is_some_and(|b| b.car == c.id);
+            g.drawn.step(c, dab, still, boarding || c.driver == Driver::None, dt);
+            g.dab = g.drawn.dab.map(|d| d.0.clamp(0.0, 1.0));
+            let (lean, pitch, slide) = (g.drawn.lean.0, g.drawn.pitch.0, g.drawn.slide.0.clamp(-1.0, 1.0));
             let rear = -s.wheels[1].1.x;
-            let mut frame = moto_frame(c, -rear.abs(), c.lean + slide * 0.14);
-            // getting on or off it: the suspension gives as he lands
+            let under = crate::compare::on(crate::compare::Rule::Motohead).then(|| g.drawn.under());
+            let mut frame = moto_frame(c, -rear.abs(), lean, pitch, under);
+            // getting on or off it: the suspension gives as he lands; ridden, as the ground under
+            // it creases (`Drawn::ride`: straight down, which its tyres take up along its own up,
+            // so that it is not carried along or across as it gives leaned over or pitched up)
             let mine = board.filter(|b| b.car == c.id).and_then(|b| b.moto.map(|(mt, u)| (mt, u, b.leaving, b.stage)));
+            let give = g.drawn.ride(frame.0.y, boarding || !ridden, dt);
             let dip = mine.filter(|x| x.3 != BoardStage::Approach).map_or(0.0, |(mt, u, leaving, _)| mount_dip(mt, leaving, u));
-            frame.0 -= frame.1 * v3(0.0, dip, 0.0);
+            frame.0 -= frame.1 * v3(0.0, dip, 0.0) + v3(0.0, give, 0.0);
+            let dip = dip + give / (frame.1 * Vector3::y()).y.max(0.5);
             set(scene, g.root, frame.0, frame.1);
             // the bars: as far round as the bike says (`Car::lock`)
             g.lock += (c.lock - g.lock) * (dt * 14.0).min(1.0);
@@ -573,14 +744,14 @@ impl Render {
             scene.node(g.stand).set_rotation(stand_rot(g.stand_k));
             if mount == Mount::Astride(c.id) {
                 seat = Some((frame, CarKind::Moto, g.lock));
-                m.player_dab = (g.dab, slide);
+                m.player_dab = (g.dab, slide, pitch);
             }
             if mine.is_some() {
                 let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &c.footing().normal()).unwrap_or_else(UnitQuaternion::identity);
                 m.board = Some((c.id, frame, (v3(c.x, c.footing().y, c.z), tilt * rot_y(c.h))));
             }
             if let Some((_, d)) = g.rider.as_mut() {
-                let mut gait = rider_gait(&s.astride(), frame, g.lock, c.pitch, self.time + c.id as f32, g.dab, slide);
+                let mut gait = rider_gait(&s.astride(), frame, g.lock, pitch, self.time + c.id as f32, g.dab, slide);
                 m.life.lad(&mut gait, c, self.time + c.id as f32, dt);
                 gait.near = near < crate::face::NEAR;
                 pose_human(scene, d, &gait, dt);
@@ -601,9 +772,9 @@ impl Render {
     }
 
     /// The player on a bike: astride it (`rider_gait`), glancing where the camera looks.
-    pub(super) fn player_on_moto(&self, frame: Frame, lock: f32, pitch: f32) -> Option<Gait> {
+    pub(super) fn player_on_moto(&self, frame: Frame, lock: f32) -> Option<Gait> {
         let s = self.motos.surf.as_ref()?;
-        let (dab, slide) = self.motos.player_dab;
+        let (dab, slide, pitch) = self.motos.player_dab;
         Some(rider_gait(&s.astride(), frame, lock, pitch, self.time, dab, slide))
     }
 
@@ -649,7 +820,7 @@ fn build_moto(scene: &mut Scene, s: &MotoSurf, c: &Car) -> MotoGfx {
     let k = if c.driver == Driver::None && c.down <= 0.0 { 1.0 } else { 0.0 };
     scene.node(stand).set_position(stand_at()).set_rotation(stand_rot(k));
     scene.link(stand, model);
-    MotoGfx { root, fork, wheels: [front, back], stand, rider: None, lock: 0.0, stand_k: k, dab: [0.0; 2] }
+    MotoGfx { root, fork, wheels: [front, back], stand, rider: None, lock: 0.0, stand_k: k, dab: [0.0; 2], drawn: Drawn::default() }
 }
 
 /// For the animation audit (`render/animqa`, test builds only): a bike as drawn, read only: its
@@ -727,7 +898,7 @@ mod tests {
         let rear = -moto_surf().wheels[1].1.x;
         for side in [1.0f32, -1.0] {
             let c = Car { kind: CarKind::Moto, lean: side * crate::sim::moto::DOWN_LEAN, down: 1.0, ..Default::default() };
-            let (at, q) = moto_frame(&c, -rear.abs(), c.lean);
+            let (at, q) = moto_frame(&c, -rear.abs(), c.lean, c.pitch, None);
             // (above the ground under it, which may slope)
             let (f, n) = (c.footing(), c.footing().normal());
             let low = pts.iter().map(|p| n.dot(&(at + q * p - v3(c.x, f.y, c.z)))).fold(f32::MAX, f32::min);
@@ -739,7 +910,7 @@ mod tests {
         }
         // upright it is not lifted
         let c = Car { kind: CarKind::Moto, ..Default::default() };
-        assert!((moto_frame(&c, -rear.abs(), 0.0).0.y - c.footing().y).abs() < 1e-6);
+        assert!((moto_frame(&c, -rear.abs(), 0.0, 0.0, None).0.y - c.footing().y).abs() < 1e-6);
     }
 
     /// Ridden south through the dip at (-672, 35) (the audit's `moto.cruise`: Whinney Gill's
@@ -756,7 +927,7 @@ mod tests {
             while z > 20.0 {
                 gs.push(footing::at(-672.0, z, Asker::Feet, Hint::NONE).y);
                 let c = Car { kind: CarKind::Moto, x: -672.0, z, h: PI, ..Default::default() };
-                let (at, q) = moto_frame(&c, zr, 0.0);
+                let (at, q) = moto_frame(&c, zr, 0.0, 0.0, None);
                 for w in [zf, zr] {
                     let p = at + q * v3(0.0, 0.0, w);
                     sink = sink.max(footing::at(p.x, p.z, Asker::Feet, Hint::NONE).y - p.y);
@@ -780,6 +951,60 @@ mod tests {
         // (a tyre carries a crease under it to the middle by its share of the wheelbase)
         let share = zf.max(-zr) / (zf - zr);
         assert!(pop < crease * share + 0.005, "the bike's height jumps {:.1} cm in a frame (a tyre over the crease: {:.1})", pop * 100.0, crease * share * 100.0);
+    }
+
+    /// The bike as drawn (`Drawn`, the rule `motohead`): its front put up at the simulation's
+    /// set rate and dropped at another, and its height over a crease in the ground (its rise
+    /// changing 1.5 m/s in a frame), are followed with no kick (the third difference, at a head
+    /// 1.3 m from the back tyre, under the audit's line, 3000 m/s^3), up a steady slope with no
+    /// give left, and its body gives no more than 8 cm; with the rule off, it is drawn as the
+    /// simulation has it.
+    #[test]
+    fn a_bike_is_drawn_with_no_kick() {
+        let dt = 1.0 / 60.0;
+        let jerk = |v: &[f32]| v.windows(4).map(|w| ((w[3] - 3.0 * w[2] + 3.0 * w[1] - w[0]) / (dt * dt * dt)).abs()).fold(0.0f32, f32::max);
+        // (the simulation's front: up at 2.2 rad/s to 0.55, held, down at 4 rad/s)
+        let mut sim = vec![0.0f32; 20];
+        while *sim.last().unwrap() < 0.55 {
+            sim.push((sim.last().unwrap() + 2.2 * dt).min(0.55));
+        }
+        sim.extend([0.55; 30]);
+        while *sim.last().unwrap() > 0.0 {
+            sim.push((sim.last().unwrap() - 4.0 * dt).max(0.0));
+        }
+        sim.extend([0.0; 60]);
+        let run = |on: bool| {
+            crate::compare::set(crate::compare::Rule::Motohead, on);
+            let mut d = Drawn::default();
+            let mut c = Car { kind: CarKind::Moto, driver: Driver::Player, ..Default::default() };
+            sim.iter().map(|&p| {
+                c.pitch = p;
+                d.step(&c, [0.0; 2], 0.0, false, dt);
+                d.pitch.0
+            }).collect::<Vec<f32>>()
+        };
+        let (eased, raw) = (run(true), run(false));
+        assert!(raw.iter().zip(&sim).all(|(a, b)| a == b), "off: drawn as the simulation has it");
+        let (je, jr) = (jerk(&eased) * 1.3, jerk(&raw) * 1.3);
+        eprintln!("the front up and down: {je:.0} m/s^3 at the head (as the simulation has it {jr:.0})");
+        assert!(je < 3000.0 && jr > 10_000.0);
+        // (its height: level, up a slope of 0.1 at 15 m/s, over a crease to 0.2, held)
+        let mut ys = vec![0.0f32];
+        for i in 0..240 {
+            let rise = if i < 30 { 0.0 } else if i < 120 { 1.5 } else { 3.0 };
+            ys.push(ys.last().unwrap() + rise * dt);
+        }
+        crate::compare::set(crate::compare::Rule::Motohead, true);
+        let mut d = Drawn::default();
+        let drawn: Vec<(f32, f32)> = ys.iter().map(|&y| {
+            let g = d.ride(y, false, dt);
+            (y - g, g)
+        }).collect();
+        let body: Vec<f32> = drawn.iter().map(|x| x.0).collect();
+        let most = drawn.iter().map(|x| x.1.abs()).fold(0.0f32, f32::max);
+        let (jb, jy) = (jerk(&body), jerk(&ys));
+        eprintln!("over a crease: {jb:.0} m/s^3 (its tyres {jy:.0}), gives {:.1} cm at most, {:.2} cm left at the end", most * 100.0, drawn.last().unwrap().1 * 100.0);
+        assert!(jb < 1500.0 && jy > 5000.0 && most < 0.08 && drawn.last().unwrap().1.abs() < 0.002 && drawn[115].1.abs() < 0.002);
     }
 
     /// Getting on from either side, the rider ends exactly as he rides; the two sides are each

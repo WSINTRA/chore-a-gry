@@ -70,7 +70,7 @@ author has judged his running fine, so they wait until asked.
   Where to look: `core/src/render/moves.rs` (`pose`, `air`, `land`, `crouch`).
   Fix: make the leg's swing follow speed over cycle rate so a planted foot stands still, or pin a planted foot (foot IK to where it came down, as the hooves are).
   *Parked: the author judged his running fine (2026-12-14) and left the foot-slide fix (branch `anim-fix-footslide`) out; take it up only if they ask.*
-- [ ] **AQ7 Riding the bike: jerk.** Priority 13.3, size small.
+- [x] **AQ7 Riding the bike: jerk.** Priority 13.3, size small. *Done (branch `aq7-bikehead`, rule `motohead`): the bike as drawn eases what the simulation starts and stops in a frame (its lean's clamped roll, the front's set-rate rise and drop, the foot put down and the hips' slide, and the ground's creases: a few cm of give on its springs, a wheelie pitched by the slope under the back tyre); the head's `jerk_peak` 5,400 to 32,000 -> 770 to 2,000 m/s3 on every riding check. AQ23 (sway in a straight pull-away) and AQ25 (the left foot put down at a stop, counted as off its peg) are other causes, left.*
   The player sees: his head is kicked rather than moved (32321 m/s3) (f197 head), in `moto.npc.lad_riding` and 6 more checks.
   Measured: `moto.npc.lad_riding` jerk_peak 32321 f197 head m/s3, 10.8x where it starts to show (3000); also `moto.wheelie` jerk_peak 25776 f112 head; `moto.pull_away` jerk_peak 19010 f1 head; `moto.rear_brake_skid` jerk_peak 6291 f92 head; `moto.turn.right` jerk_peak 5505 f76 head; `moto.weave` jerk_peak 5491 f113 head; and 1 more.
   Likely cause: a curve with a kink: a ramp switched on or off at full rate, a key whose speed steps, a state's pose taken over in one frame on a joint left sharp (`fast`).
