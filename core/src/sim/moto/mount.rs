@@ -243,7 +243,7 @@ pub(crate) fn board_on(s: &mut Sim, i: usize, r0: f32, f0: f32) {
         let (path, n, len) = path_to((r0, f0), spot, side, SIDE_SPOT.0 + 0.12, sp.len / 2.0 + 0.55, sp.len / 2.0);
         (Way::Side, side, path, n, len)
     };
-    s.player.board = Some(Board { car: id, leaving: false, t: 0.0, total: 0.0, path, n, len, side, how: How::Bike(m), latch: false });
+    s.player.board = Some(Board { car: id, leaving: false, t: 0.0, total: 0.0, path, n, len, side, how: How::Bike(m), latch: false, spin: 0.0 });
     s.player.kx = 0.0;
     s.player.kz = 0.0;
     let c = &s.cars[i];
@@ -270,7 +270,7 @@ pub(crate) fn board_off(s: &mut Sim, i: usize, speed: f32) {
     let mut path = [(seat.0, seat.1); 4];
     path[1] = (side * SIDE_SPOT.0, SIDE_SPOT.1);
     let len = (path[1].0 - path[0].0).hypot(path[1].1 - path[0].1);
-    s.player.board = Some(Board { car: id, leaving: true, t: 0.0, total: 0.0, path, n: 2, len, side, how: How::Bike(m), latch: false });
+    s.player.board = Some(Board { car: id, leaving: true, t: 0.0, total: 0.0, path, n: 2, len, side, how: How::Bike(m), latch: false, spin: 0.0 });
     let (x, z) = s.cars[i].local(seat.0, seat.1);
     let p = &mut s.player;
     p.x = x;

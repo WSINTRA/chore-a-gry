@@ -129,9 +129,9 @@ fn measure_view(p: &Played, v: &View, who: Who) -> Vec<M> {
 fn run(play: &Play, only: &[String]) -> Vec<(&'static str, Vec<M>)> {
     let mut a = rec::fresh();
     let p = rec::play(&mut a, &play.steps, play.who, play.prop);
-    // `ANIMQA_DUMP=<check>`: every frame of its window as numbers, to look into one
+    // `ANIMQA_DUMP=<check>[,<check>...]`: every frame of its window as numbers, to look into one
     if let Ok(d) = std::env::var("ANIMQA_DUMP") {
-        for v in play.views.iter().filter(|v| v.name == d) {
+        for v in play.views.iter().filter(|v| d.split(',').any(|n| n.trim() == v.name)) {
             dump(&p, v);
         }
     }
@@ -140,16 +140,18 @@ fn run(play: &Play, only: &[String]) -> Vec<(&'static str, Vec<M>)> {
 
 /// A check's frames as text: `ANIMQA_DUMP=<check>` writes `<out dir>/frames-<check>.tsv`, a
 /// frame a line: the frame, the root, then each of `rec::POINTS` (x y z) and the ground under
-/// the six sole points, then the prop's points, then a truncheon's butt and tip.
+/// the six sole points, then the prop's points, then a truncheon's butt and tip, then each
+/// hand's goal (x y z weight), then where the simulation has him.
 fn dump(p: &Played, v: &View) {
-    let mut t = format!("k\troot\t{}\tground\tprop\tstick\n", rec::POINTS.join("\t"));
+    let mut t = format!("k\troot\t{}\tground\tprop\tstick\tgoal_l\tgoal_r\tsim\n", rec::POINTS.join("\t"));
     for x in measure::window(p, v.from, v.to) {
         let Some(g) = &x.fig else { continue };
         let xyz = |q: V3| format!("{:.4} {:.4} {:.4}", q.x, q.y, q.z);
         let pts: Vec<String> = g.p.iter().map(|q| xyz(*q)).collect();
         let prop = x.prop.as_ref().map_or(String::new(), |pr| pr.pts.iter().filter(|q| !q.0.starts_with("part:")).map(|q| format!("{}={}", q.0, xyz(q.1))).collect::<Vec<_>>().join(" "));
         let stick = g.stick.map_or(String::new(), |[a, b]| format!("{} {}", xyz(a), xyz(b)));
-        t.push_str(&format!("{}\t{}\t{}\t{:?}\t{prop}\t{stick}\n", x.k, xyz(g.root), pts.join("\t"), g.ground));
+        let goal = g.goal.map(|(q, w)| format!("{} {w:.3}", xyz(q)));
+        t.push_str(&format!("{}\t{}\t{}\t{:?}\t{prop}\t{stick}\t{}\t{}\t{}\n", x.k, xyz(g.root), pts.join("\t"), g.ground, goal[0], goal[1], xyz(x.sim_at)));
     }
     let out = std::env::var("ANIMQA_OUT").unwrap_or_else(|_| "../harness/out/anim/pose.txt".into());
     let dir = std::path::Path::new(&out).parent().map(|d| d.to_path_buf()).unwrap_or_default();
