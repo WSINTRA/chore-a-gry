@@ -1891,7 +1891,7 @@ impl Render {
                 gait.near = (r.x - cam.x).hypot(r.z - cam.z) < crate::face::NEAR;
                 match (r.state, car) {
                     (RiderState::Seated, Some(c)) if c.kind != CarKind::Trap => {
-                        gait = seated_gait(passenger_local(c.kind), None, car_frame(c), self.time);
+                        gait = seated_gait(passenger_local(c.kind), None, self.kerbs.drawn(c), self.time);
                     }
                     (RiderState::Seated, Some(c)) => {
                         // on the box of a trap, beside the driver
@@ -2064,6 +2064,8 @@ impl Render {
             if kind == CarKind::Moto {
                 self.motos.life.ride_his(&mut gait, sim.his_car(), self.time, dt);
             }
+            // (sat to what his car does: `render/drivelife.rs`)
+            self.drivelife.drive_his(&mut gait, sim.his_car().filter(|c| c.kind.motor_car()), self.time, dt);
             gait.grip = [crate::gesture::H_REINS; 2];
             gait.perf = Perform { gesture: 0, pose: 0, ..sim.posing().him.perf };
             gait.near = self.cam_near(frame.0);

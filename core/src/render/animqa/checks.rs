@@ -514,15 +514,27 @@ pub(crate) fn all() -> Vec<Play> {
         Prop::Car,
         vec![View { edges: &["in", "seated"], spans: &[("in", "seated", "get_in")], ..v("car.carjack.get_in", "in", "end", Board) }],
     ));
+    // (pulling away down the street from where the nearest car stood; the turn and the brake a
+    // play of their own on open ground, a hatch put down on the flat field west of Cold Keld,
+    // heading east with nothing solid within some 70 m of its way. After this pull away, flat
+    // out for 3 s to some 45 m/s, the turn ran into the walls at the street's end: the car
+    // stopped dead in a frame and thrown back, measured as his steering)
     p.push(play(
         "drive",
+        wrap(vec![Cmd("tp -71.6 16 0"), Wait(0.5), Cmd("mount"), Wait(1.0)], vec![Mark("go"), Down(K_W), Wait(3.0), Mark("left")]),
+        Who::Player,
+        Prop::Car,
+        vec![v("car.drive.pull_away", "go", "left", Seated)],
+    ));
+    p.push(play(
+        "drive-turn",
         wrap(
-            vec![Cmd("tp -71.6 16 0"), Wait(0.5), Cmd("mount"), Wait(1.0)],
-            vec![Mark("go"), Down(K_W), Wait(3.0), Mark("left"), Down(K_A), Wait(1.5), Up(K_A), Mark("right"), Down(K_D), Wait(1.5), Up(K_D), Mark("brake"), Up(K_W), Down(K_S), Wait(1.5), Up(K_S), Wait(1.0)],
+            vec![Cmd("tp -787 970.3 0.3708"), Wait(0.5), Cmd("spawn hatch"), Wait(0.5), Cmd("mount"), Wait(1.0)],
+            vec![Down(K_W), Wait(3.0), Mark("left"), Down(K_A), Wait(1.5), Up(K_A), Mark("right"), Down(K_D), Wait(1.5), Up(K_D), Mark("brake"), Up(K_W), Down(K_S), Wait(1.5), Up(K_S), Wait(1.0)],
         ),
         Who::Player,
         Prop::Car,
-        vec![v("car.drive.pull_away", "go", "left", Seated), v("car.drive.steer", "left", "brake", Seated), v("car.drive.brake", "brake", "end", Seated)],
+        vec![v("car.drive.steer", "left", "brake", Seated), v("car.drive.brake", "brake", "end", Seated)],
     ));
     // ---------------------------------------------------------------- the scrambler
     for (side, at, on, off) in [("front", "moto at 0.1 2.9", "moto.mount.front", "moto.dismount.after_front"), ("left", "moto at -1.4 0.2", "moto.mount.left", "moto.dismount.after_left"), ("right", "moto at 1.4 -0.1", "moto.mount.right", "moto.dismount.after_right")] {
