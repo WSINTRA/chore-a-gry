@@ -461,7 +461,7 @@ export const OWNERS = [
     id: 'bike-mount', prefixes: ['moto.mount', 'moto.dismount', 'moto.hop_off'], exposure: 'often', what: 'getting on and off the bike',
     look: [['core/src/render/motos.rs', 'mount_gait', 'leg_ik', 'mount_dip'], ['core/src/sim/moto/mount.rs']],
     notes: {
-      knee: { cause: 'over the bars from in front (`mount_gait`, `Way::Front`) the legs are keyed outright: the `tuck` track bends the knee 2.2 to 2.4 rad (126 to 137 degrees) with the thigh 1.7 to 1.9 rad forward, heel to hip, at 0.42 to 0.56 of the way', fix: 'bend the knee less in the `tuck` keys and get the height from the hips (the hop) instead', size: 'small' },
+      knee: { cause: 'over the bars from in front (`mount_gait`, `Way::Front`) the keys bend the knee 2.4 rad at most; a fold past that is the blending (`blend.rs` `Inertia`): a quick keyed move is a jump every frame, each restarting the blend from the last drawn and carried on the way it went (the rule `frontmount` draws it as posed instead)', fix: 'draw a quick keyed move as posed (`Gait::fast`) and keep its targets reachable', size: 'small' },
     },
   },
   {

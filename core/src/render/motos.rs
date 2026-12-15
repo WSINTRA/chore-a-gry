@@ -263,6 +263,38 @@ fn leg_to_peg(d: V3) -> (f32, f32, f32) {
     (th, kn, d.x.atan2(-d.y) - out.atan2(-down))
 }
 
+/// A hand's place `d` from its shoulder kept within the arm's reach and off the shoulder, eased
+/// in from either side (as it is from 0.45 m to 0.85 of the arm's length): over the bars the
+/// hands go from the number board, out of reach ahead of him and then below him as he hops, up
+/// past his shoulders and out, and onto the grips (`Gait::arm_room`).
+pub(super) fn arm_eased(d: V3) -> V3 {
+    let l = d.norm().max(1e-4);
+    let ease = |x: f32, from: f32, to: f32| to + (from - to) * (-(x - from).abs() / (from - to).abs()).exp();
+    let (near, far) = (0.45, (ELBOW + HAND) * 0.85);
+    let out = if l < near {
+        ease(l, near, 0.38)
+    } else if l > far {
+        ease(l, far, (ELBOW + HAND) * 0.95)
+    } else {
+        l
+    };
+    d * (out / l)
+}
+
+/// `d` brought in to a leg's reach smoothly: as it is to `EASE` of the reach, beyond that
+/// eased towards the full length and never past it, so a foot coming into reach bends the knee
+/// from straight without a kick.
+fn reach_eased(d: V3) -> V3 {
+    const EASE: f32 = 0.92;
+    let (most, l) = (KNEE + FOOT - 0.01, d.norm());
+    let a = most * EASE;
+    if l <= a {
+        return d;
+    }
+    let w = most - a;
+    d * ((a + w * (1.0 - (-(l - a) / w).exp())) / l)
+}
+
 fn mix3(a: (f32, f32, f32), b: (f32, f32, f32), w: f32) -> (f32, f32, f32) {
     (a.0 + (b.0 - a.0) * w, a.1 + (b.1 - a.1) * w, a.2 + (b.2 - a.2) * w)
 }
@@ -335,10 +367,14 @@ pub(super) fn mount_gait(s: &MotoSurf, fb: Frame, fu: Frame, m: Way, leaving: bo
     g.look = (0.0, -0.12);
     let rq = rot_y(heading);
     let root = v3(hip.x, hip.y - HIP_Y, hip.z);
+    let soft = m == Way::Front && crate::compare::on(crate::compare::Rule::Frontmount);
     let leg = |kx: usize, foot: V3| {
         let sx = if kx == 0 { 1.0 } else { -1.0 };
         let joint = hip + rq * v3(sx * HIP_X, 0.0, 0.0);
-        leg_ik(rq.inverse() * (foot - joint))
+        let d = rq.inverse() * (foot - joint);
+        // (over the bars, drawn as posed: a foot out of reach eased in to it, not held at the
+        // leg's full length until in reach, which kicked the knee in a frame as it came in)
+        leg_ik(if soft { reach_eased(d) } else { d })
     };
     let grip = |k: usize| on_bike(turned(s, lock, s.bars[k]));
     let peg = |k: usize| on_bike(s.pegs[k]);
@@ -357,6 +393,7 @@ pub(super) fn mount_gait(s: &MotoSurf, fb: Frame, fu: Frame, m: Way, leaving: bo
             let fr = on_ground(v3(0.0, 0.0, one(on, &[(0.10, [1.64]), (0.21, [1.24])]))) + lat(-1.0) + lift(0.10, 0.21, 0.12);
             let ground = [leg(0, fl), leg(1, fr)];
             let tuck = track(on, &[(0.42, [1.7, 2.2, 0.08]), (0.56, [1.9, 2.4, 0.10]), (0.68, [1.5, 1.9, 0.30]), (0.78, [1.3, 1.6, 0.25])]);
+            duck = one(on, &[(0.0, [0.08]), (0.1, [0.3]), (0.21, [0.7]), (0.30, [0.75]), (0.45, [0.55]), (0.58, [0.2]), (0.72, [-0.12]), (0.84, [0.3]), (1.0, [rider.duck])]);
             let (w1, w2) = (smooth(on, 0.28, 0.42), smooth(on, 0.76, 0.90));
             for kx in 0..2 {
                 let sx = if kx == 0 { 1.0 } else { -1.0 };
@@ -365,13 +402,21 @@ pub(super) fn mount_gait(s: &MotoSurf, fb: Frame, fu: Frame, m: Way, leaving: bo
                 // grips as he lands
                 let board = on_bike(turned(s, lock, s.board[kx]));
                 let wide = root + rq * v3(sx * 0.55, 1.45, 0.05);
-                let p = board + (wide - board) * smooth(on, 0.50, 0.62);
-                hands[kx] = p + (grip(kx) - p) * smooth(on, 0.72, 0.86);
+                hands[kx] = if soft {
+                    // (drawn as posed: let go a little sooner and flung out round his side, kept
+                    // off his shoulder on the way; drawn straight up past it, the elbow turned
+                    // over in a frame)
+                    let k = smooth(on, 0.44, 0.66);
+                    let p = board + (wide - board) * k + rq * v3(sx * 0.3 * (k * PI).sin(), 0.0, 0.0);
+                    p + (grip(kx) - p) * smooth(on, 0.68, 0.90)
+                } else {
+                    let p = board + (wide - board) * smooth(on, 0.50, 0.62);
+                    p + (grip(kx) - p) * smooth(on, 0.72, 0.86)
+                };
             }
             lw = 1.0 - smooth(on, 0.9, 1.0);
-            hw = smooth(on, 0.06, 0.18);
+            hw = if soft { smooth(on, 0.02, 0.28) } else { smooth(on, 0.06, 0.18) };
             grips = if on > 0.8 { [H_REINS; 2] } else { [H_OPEN; 2] };
-            duck = one(on, &[(0.0, [0.08]), (0.1, [0.3]), (0.21, [0.7]), (0.30, [0.75]), (0.45, [0.55]), (0.58, [0.2]), (0.72, [-0.12]), (0.84, [0.3]), (1.0, [rider.duck])]);
         }
         Way::Side | Way::Hop => {
             // the side he stands on (its left +x); the leg on that side steps up onto its peg,
@@ -401,6 +446,23 @@ pub(super) fn mount_gait(s: &MotoSurf, fb: Frame, fu: Frame, m: Way, leaving: bo
             grips = g2;
             duck = one(on, &[(0.0, [0.05]), (0.12, [0.3]), (0.48, [0.45]), (0.64, [0.35]), (0.80, [0.25]), (1.0, [rider.duck])]);
         }
+    }
+    // over the bars the legs and arms move quickly on purpose (the step, the hop, the tuck, the
+    // hands flung out): drawn as posed past the first frames. Blended, every frame of it was a
+    // jump that started the blend again from the last drawn, carried on the way it was going:
+    // his right knee folded heel to hip as he went over (`compare::Rule::Frontmount`)
+    if soft && (0.06..0.92).contains(&on) {
+        g.fast = blend::Mask::LOWER | blend::Mask::UPPER;
+    }
+    if soft {
+        // (the elbows back as he pushes down on the board and flings his hands out, not down
+        // and out: with a hand straight down below the shoulder an elbow pointed down along
+        // the arm turned over in a frame; down and out again as he takes the grips)
+        let back = smooth(on, 0.08, 0.24) * (1.0 - smooth(on, 0.80, 0.94));
+        g.poles = Some([1.0, -1.0].map(|sx| v3(sx * 0.7, -1.0, -0.25) + (v3(sx * 0.5, -0.3, -1.0) - v3(sx * 0.7, -1.0, -0.25)) * back));
+        // (the hands kept within reach and off the shoulders, as he goes onto the grips as
+        // they were, to end as he rides)
+        g.arm_room = 1.0 - smooth(on, 0.84, 0.92);
     }
     g.legs = Some((legs, [lw, lw]));
     g.hands = Some((hands.map(|p| rq.inverse() * (p - root)), [hw, hw]));
@@ -741,6 +803,35 @@ mod tests {
             assert!((l.x + r.x).abs() < 1e-3 && (l.seat - r.seat).abs() < 1e-3, "at {u}: hips {} {}", l.x, r.x);
             let (ll, rl) = (l.legs.unwrap().0, r.legs.unwrap().0);
             assert!((ll[0].0 - rl[1].0).abs() < 1e-3 && (ll[0].1 - rl[1].1).abs() < 1e-3 && (ll[0].2 + rl[1].2).abs() < 1e-3, "at {u}: legs {ll:?} {rl:?}");
+        }
+    }
+
+    /// The most a knee's turn a frame may change from one frame to the next over the bars,
+    /// radians (as asked, 57 frames: 0.27 today; a foot held at the leg's full length until in
+    /// reach kicked it 0.45).
+    const KICK: f32 = 0.32;
+
+    /// Over the bars (the rule `frontmount`), the legs as asked fold no further than a knee
+    /// does, and a foot coming into reach bends its knee without a kick.
+    #[test]
+    fn over_the_bars_the_knees_bend_smoothly_and_within_range() {
+        let s = moto_surf();
+        let f: Frame = (V3::zeros(), UnitQuaternion::identity());
+        let n = 57;
+        let knees: Vec<[f32; 2]> = (0..=n)
+            .map(|i| {
+                let u = i as f32 / n as f32;
+                let h = hips(Way::Front, false, -1.0, [s.seat.x, s.seat.y, s.seat.z], u).1;
+                let legs = mount_gait(&s, f, f, Way::Front, false, -1.0, u, h, 0.0, 0.0).legs.unwrap().0;
+                [legs[0].1, legs[1].1]
+            })
+            .collect();
+        for (i, w) in knees.windows(3).enumerate() {
+            for k in 0..2 {
+                assert!(w[1][k] < 2.45, "at {i}: the knee bent {:.2}", w[1][k]);
+                let kick = (w[2][k] - 2.0 * w[1][k] + w[0][k]).abs();
+                assert!(kick < KICK, "at {i}: the knee's turn changed {kick:.2} in a frame");
+            }
         }
     }
 }

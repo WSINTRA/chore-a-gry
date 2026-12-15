@@ -648,6 +648,12 @@ pub(super) struct Gait {
     /// The head tipped to his left, radians, on top of the chest (a bike's rider keeping his
     /// head nearer level than the bike: `render/motolife.rs`).
     pub(super) head_roll: f32,
+    /// Which way each elbow points (in the figure's space, as `hands`) while `hands` has the
+    /// hands; none, the usual down, out and a little back (over a bike's bars: `render/motos.rs`).
+    pub(super) poles: Option<[V3; 2]>,
+    /// How far each hand that `hands` has is kept within the arm's reach and off the shoulder
+    /// (`render/motos.rs` `arm_eased`), 0..1: over a bike's bars.
+    pub(super) arm_room: f32,
 }
 
 /// How a man on the floor is turned and how high his hips are (`floor_gait`).
@@ -687,7 +693,7 @@ impl Gait {
             t: 0.0, sit: [0.0; 2], seat: 0.0, rise: 0.0, duck: 0.0, hands: None, weapon: 0, drive: 0.0, shrink: 1.0,
             frame: None, sit_legs: (1.36, 1.28), perf: Default::default(), grip: [crate::gesture::H_RELAXED; 2],
             near: false, boxing: None, sneak: 0.0, floor: None, splay: 0.0, legs: None, fast: blend::Mask::NONE,
-            turning: 0.0, tilt: 0.0, head_roll: 0.0
+            turning: 0.0, tilt: 0.0, head_roll: 0.0, poles: None, arm_room: 0.0
         }
     }
 }
@@ -1390,7 +1396,7 @@ fn pose_limbs(scene: &mut Scene, g: &HumanGfx, p: &Gait, m: &Motion, torso: &Tor
     // (a gun drawn or put away: the right hand to the hip on his right, where it is carried)
     let holster = (to_hip > 1e-3).then(|| ([v3(0.2, 0.9, 0.06), v3(-0.2, HIP_Y - 0.02, -0.03)], [0.0, to_hip]));
     let hands_want = p.hands.or(act_hands).or(holster);
-    let elbows = act.elbows.filter(|_| p.hands.is_none()).map(|e| if act.chest { e.map(|v| chest_f.1 * v) } else { e });
+    let elbows = act.elbows.filter(|_| p.hands.is_none()).map(|e| if act.chest { e.map(|v| chest_f.1 * v) } else { e }).or(p.poles.filter(|_| p.hands.is_some()));
 
     // aim: both hands meet on the pistol, pushed out along the line of fire
     let dir = v3(0.0, p.elev.sin(), p.elev.cos());
@@ -1468,10 +1474,13 @@ fn pose_limbs(scene: &mut Scene, g: &HumanGfx, p: &Gait, m: &Motion, torso: &Tor
                 let pole = elbows.map_or(v3(sx * 0.7, -1.0, -0.25), |e| e[kx]);
                 // (a fighter's: rolled by the elbow's bend, so the fist turns smoothly out and
                 // back: the rule `punchroll`)
-                let (qu, qf) = if p.boxing.is_some() && crate::compare::on(crate::compare::Rule::Punchroll) { reach_bent(sh, targets[kx], ELBOW, HAND, pole) } else { reach(sh, targets[kx], ELBOW, HAND, pole, v3(0.0, 0.3, 1.0)) };
+                // (kept within the arm's reach and off the shoulder, as far as asked: over a
+                // bike's bars, `render/motos.rs`)
+                let target = if p.arm_room > 0.0 { targets[kx] + (sh + super::motos::arm_eased(targets[kx] - sh) - targets[kx]) * p.arm_room } else { targets[kx] };
+                let (qu, qf) = if p.boxing.is_some() && crate::compare::on(crate::compare::Rule::Punchroll) { reach_bent(sh, target, ELBOW, HAND, pole) } else { reach(sh, target, ELBOW, HAND, pole, v3(0.0, 0.3, 1.0)) };
                 ua = blend(ua, qu, w[kx]);
                 fa = blend(fa, qu.inverse() * qf, w[kx]);
-                goal[kx] = (targets[kx], w[kx]);
+                goal[kx] = (target, w[kx]);
             }
         }
         scene.node(g.arm[kx]).set_position(sh).set_rotation(if p.dead { id } else { ua });
