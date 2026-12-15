@@ -27,16 +27,19 @@ pub(super) fn seated_gait(seat: (f32, f32, f32), wheel: Option<f32>, frame: (V3,
     g.shrink = SEAT_SCALE;
     g.t = t;
     g.hands = Some(match wheel {
-        // ten to two on the wheel, which turns under them
-        Some(a) => {
-            let (c, r) = (v3(0.0, HIP_Y + 0.27, 0.43), 0.165);
-            let at = |side: f32| c + v3(side * r * (a * 1.6).cos(), -side * r * (a * 1.6).sin() + 0.05, 0.0);
-            ([at(1.0), at(-1.0)], [1.0, 1.0])
-        }
+        Some(a) => (wheel_hands(a), [1.0, 1.0]),
         // hands in the lap
         None => ([v3(0.1, HIP_Y + 0.12, 0.2), v3(-0.1, HIP_Y + 0.12, 0.2)], [1.0, 1.0]),
     });
     g
+}
+
+/// Ten to two on a car's wheel, which turns under them (`steer`): where the hands are in the
+/// figure's own space at the wheel (`seated_gait`) and as he gets in and out (`board_pose`).
+fn wheel_hands(steer: f32) -> [V3; 2] {
+    let (c, r) = (v3(0.0, HIP_Y + 0.27, 0.43), 0.165);
+    let at = |side: f32| c + v3(side * r * (steer * 1.6).cos(), -side * r * (steer * 1.6).sin() + 0.05, 0.0);
+    [at(1.0), at(-1.0)]
 }
 
 pub(super) struct HumanGfx {
@@ -847,7 +850,14 @@ pub(crate) fn blend(a: UnitQuaternion<f32>, b: UnitQuaternion<f32>, t: f32) -> U
 /// is at (`Sim::update_board` moves him; this is what his body does meanwhile). A car: a hand to
 /// the door handle, then he ducks, folds and slides across onto the seat; a trap: hands to the
 /// rail, a foot up on the step, up and round onto the box. Leaving is the same run backwards.
-pub(super) fn board_pose(g: &mut Gait, b: &BoardView) {
+/// `eased` (the player at a car's door, with the rule `boardease`): on the way round to the door
+/// he is left running as on his feet, so that his run is drawn as any other is; into the driver's
+/// seat his hands go to the wheel as he settles and come off it as he gets up, as `seated_gait`
+/// has them there.
+pub(super) fn board_pose(g: &mut Gait, b: &BoardView, eased: bool) {
+    if eased && b.stage == BoardStage::Approach {
+        return;
+    }
     let e = |x: f32| smooth(x, 0.0, 1.0);
     // 0 = stood at the door, 1 = in the seat
     let (reach, seated) = match b.stage {
@@ -884,14 +894,36 @@ pub(super) fn board_pose(g: &mut Gait, b: &BoardView) {
         let settle = e((seated - 0.45) / 0.55);
         g.drive = settle;
         g.shrink = 1.0 + (SEAT_SCALE - 1.0) * settle;
+        if eased {
+            // (looking about as he does at the wheel by the time he is sat, `sync_player`)
+            g.look = (g.look.0 + (g.look.0.clamp(-1.2, 1.2) - g.look.0) * settle, g.look.1 * (1.0 - settle));
+        }
         // the inside leg goes in first
         g.sit[near] = e(seated / 0.6);
         // head and shoulders under the roof rail on the way through
-        g.duck = 0.55 * (seated.min(1.0) * PI).sin().powf(0.8) - SEAT_RECLINE * settle;
+        // (eased: taken up and let go without a snap, at the door and as he sits back)
+        let duck = (seated.min(1.0) * PI).sin().powf(0.8) * if eased { e(seated / 0.25) * e((1.0 - seated) / 0.25) } else { 1.0 };
+        g.duck = 0.55 * duck - SEAT_RECLINE * settle;
         let handle = v3(sx * 0.12, HIP_Y + 0.16, 0.40);
         let mut w = [0.0, 0.0];
         w[near] = reach;
-        g.hands = Some(([handle, handle], w));
+        let mut at = [handle, handle];
+        // (to the wheel from the handle as he settles; off it as he gets up)
+        let grab = match b.stage {
+            _ if !eased => 0.0,
+            BoardStage::In => e((b.k - 0.55) / 0.45),
+            BoardStage::Out => 1.0 - e(b.k),
+            _ => 0.0,
+        };
+        if grab > 0.0 {
+            let on = wheel_hands(0.0);
+            at = on;
+            at[near] = handle + (on[near] - handle) * (grab / (grab + reach));
+            w = [grab, grab];
+            // (held all along from the one to the other, never weaker than either)
+            w[near] = reach + grab - reach * grab;
+        }
+        g.hands = Some((at, w));
     }
 }
 
@@ -1118,7 +1150,8 @@ pub(super) fn pose_figure(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32
     // acting (`gesture.rs`): what a gesture asks of the hands, head and shoulders, and the small
     // movement of somebody stood or sat still: breath, and the weight going from foot to foot
     let sat = p.sit[0].min(p.sit[1]);
-    let free = (1.0 - aim) * if p.dead || p.frame.is_some() { 0.0 } else { 1.0 };
+    // (getting into a seat, `boardease`: let go as he settles, as at the wheel, where it is none)
+    let free = (1.0 - aim) * if p.dead || p.frame.is_some() { 0.0 } else if crate::compare::on(crate::compare::Rule::Boardease) { 1.0 - p.drive } else { 1.0 };
     let still = (1.0 - walk) * free;
     // the gesture is taken up and let go over a third of a second or so, never all at once: one
     // asked for on the move waits for him to be still unless it is one done walking; one let go
@@ -1910,7 +1943,7 @@ impl Render {
                     }
                     (RiderState::Reach | RiderState::In, Some(c)) => {
                         let stage = if r.state == RiderState::Reach { BoardStage::Reach } else { BoardStage::In };
-                        board_pose(&mut gait, &BoardView { car: c.id, stage, k: r.k, trap: c.kind == CarKind::Trap, side: -1.0, seat_y: seat_local(c.kind).2, moto: None, leaving: false });
+                        board_pose(&mut gait, &BoardView { car: c.id, stage, k: r.k, trap: c.kind == CarKind::Trap, side: -1.0, seat_y: seat_local(c.kind).2, moto: None, leaving: false }, false);
                     }
                     _ => {}
                 }
@@ -2157,8 +2190,18 @@ impl Render {
             gait.perf.gesture = 0;
         }
         if let Some(b) = board {
-            board_pose(&mut gait, &b);
+            let eased = !b.trap && b.moto.is_none() && crate::compare::on(crate::compare::Rule::Boardease);
+            board_pose(&mut gait, &b, eased);
             gait.grip = [crate::gesture::H_OPEN; 2];
+            // (`boardease`: as he settles, drawn where he will be sat, `seated_gait` in the car's
+            // frame, tipped as it stands, not where the simulation has the seat on the level)
+            if let Some(c) = sim.posing().vehicles.iter().find(|c| c.id == b.car).filter(|_| eased && gait.drive > 0.0) {
+                let ((o, q), s) = (car_frame(c), seat_local(c.kind));
+                let lift = gait.seat - HIP_Y * self.player.scale * gait.shrink;
+                let (x, z) = c.local(s.0, s.1);
+                let off = o + q * v3(-s.0, lift, s.1) - v3(x, gait.y + lift, z);
+                (gait.x, gait.y, gait.z) = (gait.x + off.x * gait.drive, gait.y + off.y * gait.drive, gait.z + off.z * gait.drive);
+            }
         }
         // STORY HOOK: an action (`act`, gesture.rs): the whole body, and his head on
         // what he is doing, not where the camera looks

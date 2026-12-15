@@ -51,7 +51,8 @@ author has judged his running fine, so they wait until asked.
   Where to look: `core/src/render/people.rs` (`pose_figure`, `leg_angles`); `core/src/sim/people.rs` (`gait_rate`); `core/src/render/moves.rs` (`sprint`).
   Fix: make the leg's swing follow speed over cycle rate so a planted foot stands still, or pin a planted foot (foot IK to where it came down, as the hooves are).
   *Parked: the author judged his running fine (2026-12-14) and left the foot-slide fix (branch `anim-fix-footslide`) out; take it up only if they ask.*
-- [ ] **AQ4 Getting in and out of a car: pose pop.** Priority 16.5, size medium.
+- [x] **AQ4 Getting in and out of a car: pose pop.** Priority 16.5, size medium.
+  *Done (rule `boardease`, branch `aq4-board`): the run to the door eased up and down and its corners rounded (`update_board`), the turn on a spring, the hands taken to the wheel through the In stage and off it through the Out, the duck eased; worst get_in pop 20.4 -> 11.0 cm, jerk 67592 -> 17884; get_out 4.9 -> 2.5 cm; sat 3.3 -> 0.02. What is left in get_in is the 6 m/s run's own footfalls (AQ5).*
   The player sees: his left foot snaps 20.4 cm in one frame (f38 sole_l), in `car.bus.get_in` and 20 more checks.
   Measured: `car.bus.get_in` pose_pop_cm 20.4 f38 sole_l cm, 5.11x where it starts to show (4); also `car.hatch.get_in` jerk_peak 67592 f40 foot_l; `car.horsebox.get_in` jerk_peak 63108 f14 hand_l; `car.van.get_in` jerk_peak 62152 f14 hand_l; `car.bus.get_in` jerk_peak 61134 f5 hand_l; `car.jeep.get_in` jerk_peak 60739 f13 hand_l; and 112 more.
   Likely cause: `board_pose` shapes him by the stage and its `k` (the hand to the handle, the fold, the duck, `SEAT_SINK`, drawn `SEAT_SCALE` smaller as he settles), but where he is comes from the simulation (`Sim::update_board`), so a pop at a stage's start (`in.root_pop_cm`) is his root moved there; the inside leg is folded by its own curve (`g.sit[near]`) ahead of the other.
@@ -105,7 +106,8 @@ author has judged his running fine, so they wait until asked.
 - [ ] **AQ14 The rolls: slide.** Priority 11.2, size medium. Worst: `foot.roll.run` foot_slide_cm_s 197 (+7). Look at `render/moves.rs` `pose`. *Parked: the author judged his running fine (2026-12-14) and left the foot-slide fix (branch `anim-fix-footslide`) out; take it up only if they ask.*
 - [x] **AQ15 Getting on and off the bike: hand goal.** Priority 11.0, size small. Done with AQ10 (same cause, rule `frontmount`): 90.5 cm to 5.7 (mean 29.1 to 0.07, a blend's tail at the hands' first frames on the board, so no longer a finding). Worst: `moto.mount.front` hand_goal_max_cm 90.5 f21 hand_l. Look at `render/motos.rs` `mount_gait`.
 - [ ] **AQ16 Getting on and off the bike: pose pop.** Priority 10.9, size medium. Worst: `moto.dismount.after_front` pose_pop_cm 19.9 f38 hand_l (+43). Look at `render/motos.rs` `mount_gait`.
-- [ ] **AQ17 Getting in and out of a car: knee.** Priority 10.7, size small. Worst: `car.hatch.get_in` knee_backward_deg 29.5 f40 knee_l (+10). Look at `render/people.rs` `board_pose`.
+- [x] **AQ17 Getting in and out of a car: knee.** Priority 10.7, size small. Worst: `car.hatch.get_in` knee_backward_deg 29.5 f40 knee_l (+10). Look at `render/people.rs` `board_pose`.
+  *Done with AQ4 (`boardease`): the knee bent back where the blend's inertia broke into the run and the sudden stop, not the fold; 29.5 -> 0.*
 - [ ] **AQ18 The crouch and the crouch-walk: pose pop.** Priority 9.9, size medium. Worst: `foot.crouch.run_off` pose_pop_cm 12.1 f10 hand_r (+11). Look at `render/people.rs` `pose_figure`.
 - [ ] **AQ19 The jumps: pose pop.** Priority 9.7, size medium. Worst: `foot.jump.sprint_rollout` pose_pop_cm 16.0 f2 sole_r (+11). Look at `render/moves.rs` `pose`.
 - [ ] **AQ20 The rolls: pose pop.** Priority 9.6, size medium. Worst: `foot.roll.stand` pose_pop_cm 15.3 f3 sole_l (+15). Look at `render/moves.rs` `pose`.
@@ -150,7 +152,8 @@ author has judged his running fine, so they wait until asked.
 - [ ] **AQ59 The police officers (owner unknown until AQ0): slide.** Priority 4.2, size medium. Worst: `police.truncheon.drawn` foot_slide_cm_s 72.2 (+1).
 - [ ] **AQ60 Getting on and off the scooter, the farm machines and the trap: slide.** Priority 4.1, size medium. Worst: `farm.quad.get_off` foot_slide_cm_s 69.1 (+3). Look at `render/people.rs` `board_pose`.
 - [ ] **AQ61 Sitting down and getting up: sink.** Priority 3.7, size medium. Worst: `foot.sit.up` sink_cm 13.4 f13 ball_r (+3). Look at `render/people.rs` `seat_fade`.
-- [ ] **AQ62 Getting in and out of a car: hand goal.** Priority 3.7, size small. Worst: `car.carjack.get_in` hand_goal_max_cm 54.7 f85 hand_l. Look at `render/people.rs` `board_pose`.
+- [x] **AQ62 Getting in and out of a car: hand goal.** Priority 3.7, size small. Worst: `car.carjack.get_in` hand_goal_max_cm 54.7 f85 hand_l. Look at `render/people.rs` `board_pose`.
+  *Done with AQ4 (`boardease`): the seated gait put the hands on the wheel at full weight in one frame; now they go there through the In stage; 56.5 -> 5.7 cm.*
 - [ ] **AQ63 The townsfolk with their things: slide.** Priority 3.7, size medium. Worst: `npc.folk.postie` foot_slide_cm_s 51.4 (+7). Look at `render/folk.rs` `hold_folk`.
 - [ ] **AQ64 The police officers (owner unknown until AQ0): pose pop.** Priority 3.6, size medium. Worst: `fight.police.body_close` pose_pop_cm 8.96 f10 elbow_r (+4).
 - [ ] **AQ65 Swimming and out by a ladder: pose pop.** Priority 3.5, size medium. Worst: `foot.swim.in_and_along` pose_pop_cm 50.4 f86 hand_l (+9). Look at `render/people.rs` `player_on_foot`.

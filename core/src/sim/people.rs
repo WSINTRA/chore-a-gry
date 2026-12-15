@@ -30,6 +30,18 @@ pub(crate) const BOARD_CLEAR: f32 = 0.2;
 /// How fast he moves round to the door, m/s.
 pub(crate) const BOARD_RUN: f32 = 6.0;
 
+/// (the rule `boardease`, by a car's door) How long he takes to get going on the way round to
+/// the door and to pull up at it, s: never from standing to the run, or from the run to
+/// standing, in a frame. The way round takes half of the two longer, at the same pace between.
+const BOARD_UP: f32 = 0.2;
+const BOARD_DOWN: f32 = 0.3;
+/// (`boardease`) How far either side of where he is the way round is averaged, m: he runs round
+/// its corners rather than turning on them in a frame.
+const BOARD_ROUND: f32 = 0.4;
+/// (`boardease`) How stiff his turns are (`Board::turn`), rad/s: all of a turn is taken up and
+/// let go in about half a second, never more than a few degrees a frame quicker or slower.
+const BOARD_SPIN: f32 = 10.0;
+
 #[derive(Clone, Debug)]
 pub struct Board {
     pub(crate) car: u32,
@@ -47,6 +59,8 @@ pub struct Board {
     /// The way of it: by a door, up at a step, up beside a driver, onto a bike.
     pub(crate) how: How,
     pub(crate) latch: bool,
+    /// How fast he is turning, rad/s (`boardease`: his heading on a spring, not snapped round).
+    pub(crate) spin: f32,
 }
 
 /// How he gets into or onto a vehicle, and out of or off it: what the sequence's times, its
@@ -136,7 +150,10 @@ impl Mount {
 
 impl Board {
     pub(super) fn walk_t(&self) -> f32 {
-        (self.len / BOARD_RUN).max(0.08)
+        // (`boardease`: and the time it takes to get going and to pull up, at the same pace
+        // between)
+        let ramp = if self.how == How::Door && crate::compare::on(crate::compare::Rule::Boardease) { 0.5 * (BOARD_UP + BOARD_DOWN) } else { 0.0 };
+        (self.len / BOARD_RUN).max(0.08) + ramp
     }
     pub(super) fn reach_t(&self) -> f32 {
         self.how.bike().map_or(BOARD_REACH, |m| m.reach_t())
@@ -181,6 +198,82 @@ impl Board {
     pub(crate) fn duration(&self) -> f32 {
         if self.leaving { self.out_t() + self.clear_t() } else { self.walk_t() + self.reach_t() + self.in_t() }
     }
+    /// (`boardease`) How far along the way round he is at `k` of its time, as a share of `len`,
+    /// and his speed then as a share of `len / walk_t()`: from standing up to the run over
+    /// `BOARD_UP` and down to standing at the door over `BOARD_DOWN` (his speed eased,
+    /// `smooth01`), and at the run's pace between.
+    pub(super) fn run_at(&self, k: f32) -> (f32, f32) {
+        let (up, down) = self.ramps();
+        let top = 1.0 / (1.0 - 0.5 * (up + down));
+        // (`smooth01` and how far it has gone, its integral)
+        let ramp = |x: f32| x * x * (3.0 - 2.0 * x);
+        let gone = |x: f32| x * x * x - 0.5 * x * x * x * x;
+        let k = k.clamp(0.0, 1.0);
+        if k < up {
+            (top * up * gone(k / up), top * ramp(k / up))
+        } else if k > 1.0 - down {
+            (1.0 - top * down * gone((1.0 - k) / down), top * ramp((1.0 - k) / down))
+        } else {
+            (top * (k - 0.5 * up), top)
+        }
+    }
+
+    /// (`boardease`) The shares of the way round's time spent getting going and pulling up.
+    pub(super) fn ramps(&self) -> (f32, f32) {
+        let (up, down) = (BOARD_UP / self.walk_t(), BOARD_DOWN / self.walk_t());
+        let over = (up + down).max(1.0);
+        (up / over, down / over)
+    }
+
+    /// (`boardease`) `along`, the way averaged over `BOARD_ROUND` either side (less near its
+    /// ends, so that it still starts where he stood and ends at the door): its corners rounded, and not cut.
+    pub(super) fn along_round(&self, d: f32) -> ((f32, f32), (f32, f32)) {
+        let w = BOARD_ROUND.min(d).min(self.len - d);
+        if w < 1e-3 {
+            return self.along(d);
+        }
+        const N: usize = 16;
+        let (mut at, mut dir) = ((0.0, 0.0), (0.0, 0.0));
+        for i in 0..=N {
+            let (p, q) = self.along(d - w + 2.0 * w * i as f32 / N as f32);
+            at = (at.0 + p.0, at.1 + p.1);
+            dir = (dir.0 + q.0, dir.1 + q.1);
+        }
+        let n = (N + 1) as f32;
+        let l = dir.0.hypot(dir.1).max(1e-5);
+        let (mut x, mut z) = (at.0 / n, at.1 / n);
+        // (the average cuts inside each corner, by a quarter of the window times the change of
+        // direction there, and the way may go as close by the vehicle as his body allows: so the
+        // corner is put back out by as much, fading off over the window on a cosine so that
+        // his speed still changes smoothly)
+        let mut s = 0.0;
+        for k in 1..self.n.saturating_sub(1) {
+            let (p, c, q) = (self.path[k - 1], self.path[k], self.path[k + 1]);
+            let (li, lo) = ((c.0 - p.0).hypot(c.1 - p.1), (q.0 - c.0).hypot(q.1 - c.1));
+            s += li;
+            if li < 1e-4 || lo < 1e-4 {
+                continue;
+            }
+            let wc = BOARD_ROUND.min(s).min(self.len - s);
+            let off = d - s;
+            if wc < 1e-3 || off.abs() >= wc {
+                continue;
+            }
+            let (a, b) = (((c.0 - p.0) / li, (c.1 - p.1) / li), ((q.0 - c.0) / lo, (q.1 - c.1) / lo));
+            let f = 0.25 * wc * 0.5 * (1.0 + (std::f32::consts::PI * off / wc).cos());
+            (x, z) = (x + (a.0 - b.0) * f, z + (a.1 - b.1) * f);
+        }
+        ((x, z), (dir.0 / l, dir.1 / l))
+    }
+
+    /// (`boardease`) His heading turned towards `to` on a critically damped spring of `rate`
+    /// (rad/s), so that he takes up a turn and lets it go rather than starting it at full speed.
+    pub(super) fn turn(&mut self, from: f32, to: f32, rate: f32, dt: f32) -> f32 {
+        let off = wrap_angle(to - from);
+        self.spin += (rate * rate * off - 2.0 * rate * self.spin) * dt;
+        from + self.spin * dt
+    }
+
     /// Point at a distance along the path, and the direction of travel there (right, forward).
     pub(super) fn along(&self, d: f32) -> ((f32, f32), (f32, f32)) {
         let mut left = d.max(0.0);
@@ -645,7 +738,7 @@ impl Sim {
             return;
         }
         self.through_from(i);
-        self.player.board = Some(Board { car: id, leaving: false, t: 0.0, total: 0.0, path, n, len, side, how: if ride { How::Beside } else if trap { How::Step } else { How::Door }, latch: false });
+        self.player.board = Some(Board { car: id, leaving: false, t: 0.0, total: 0.0, path, n, len, side, how: if ride { How::Beside } else if trap { How::Step } else { How::Door }, latch: false, spin: 0.0 });
         self.player.kx = 0.0;
         self.player.kz = 0.0;
     }
@@ -783,7 +876,7 @@ impl Sim {
         path[1] = (door.0 + side * 0.12, door.1);
         let len = (path[1].0 - path[0].0).hypot(path[1].1 - path[0].1);
         let trap = kind.climbed();
-        self.player.board = Some(Board { car: id, leaving: true, t: 0.0, total: 0.0, path, n: 2, len, side, how: if trap { How::Step } else { How::Door }, latch: false });
+        self.player.board = Some(Board { car: id, leaving: true, t: 0.0, total: 0.0, path, n: 2, len, side, how: if trap { How::Step } else { How::Door }, latch: false, spin: 0.0 });
         let (x, z) = self.cars[i].local(seat.0, seat.1);
         self.player.x = x;
         self.player.z = z;
@@ -867,42 +960,68 @@ impl Sim {
         let facing = ch + b.side * PI / 2.0;
         // (on or off a bike, past the walk round to it, his hips where `sim/moto/mount.rs` says)
         let moto = b.how.bike().filter(|_| stage != BoardStage::Approach).map(|m| moto::board_step(self, i, &mut b, m, dt));
-        let (local, heading, speed) = if let Some((at, h)) = moto { (at, h, 0.0) } else { match stage {
-            BoardStage::Approach => {
-                let (pt, dir) = b.along(b.len * k);
-                // direction of travel in the world
-                let (sh, c2) = (ch.sin(), ch.cos());
-                let (wx, wz) = (dir.1 * sh - dir.0 * c2, dir.1 * c2 + dir.0 * sh);
-                (pt, lerp_angle(self.player.heading, wx.atan2(wz), 14.0 * dt), BOARD_RUN.min(b.len / b.walk_t()))
-            }
-            BoardStage::Reach => {
-                if !b.latch {
-                    b.latch = true;
-                    self.fx.push(Fx::Sound { name: if b.how.climbed() { "creak" } else { "latch" }, vol: 0.6 });
+        // (the rule `boardease`, by a car's door: the run round eased at both ends and round its
+        // corners, his turns on a spring; off, as before)
+        let eased = b.how == How::Door && crate::compare::on(crate::compare::Rule::Boardease);
+        // where he faces at the handle
+        let at_handle = if b.how.climbed() { ch + b.side * 0.9 } else { facing - b.side * 0.5 };
+        let (local, heading, speed) = if let Some((at, h)) = moto { (at, h, 0.0) } else {
+            // where he is, which way he turns and how quickly (rad/s), how fast he goes
+            let (local, to, rate, speed) = match stage {
+                BoardStage::Approach if eased => {
+                    let (d, v) = b.run_at(k);
+                    let (pt, dir) = b.along_round(b.len * d);
+                    let (sh, c2) = (ch.sin(), ch.cos());
+                    let (wx, wz) = (dir.1 * sh - dir.0 * c2, dir.1 * c2 + dir.0 * sh);
+                    // (turning to the handle as he pulls up)
+                    let r = b.ramps().1;
+                    let to = lerp_angle(wx.atan2(wz), at_handle, smooth01((k - (1.0 - r)) / r));
+                    (pt, to, 14.0, v * b.len / b.walk_t())
                 }
-                (b.path[b.n - 1], lerp_angle(self.player.heading, if b.how.climbed() { ch + b.side * 0.9 } else { facing - b.side * 0.5 }, 16.0 * dt), 0.0)
-            }
-            BoardStage::In => {
-                let d = b.path[b.n - 1];
-                // sideways first, then settle; a trap is climbed: up at the step, then across
-                let kx = if b.how.climbed() { smooth01((k - 0.4) / 0.6) } else { ease };
-                ((d.0 + (seat.0 - d.0) * kx, d.1 + (seat.1 - d.1) * kx), lerp_angle(self.player.heading, ch, (if b.how.climbed() { 5.0 } else { 9.0 }) * dt), 0.0)
-            }
-            BoardStage::Out => {
-                let d = b.path[1];
-                let kx = if b.how.climbed() { smooth01(k / 0.6) } else { ease };
-                ((seat.0 + (d.0 - seat.0) * kx, seat.1 + (d.1 - seat.1) * kx), lerp_angle(self.player.heading, ch - b.side * 0.5, 6.0 * dt), 0.0)
-            }
-            BoardStage::Clear => {
-                if !b.latch {
-                    b.latch = true;
-                    if !b.how.climbed() {
-                        self.fx.push(Fx::Sound { name: "door", vol: 0.8 });
+                BoardStage::Approach => {
+                    let (pt, dir) = b.along(b.len * k);
+                    // direction of travel in the world
+                    let (sh, c2) = (ch.sin(), ch.cos());
+                    let (wx, wz) = (dir.1 * sh - dir.0 * c2, dir.1 * c2 + dir.0 * sh);
+                    (pt, wx.atan2(wz), 14.0, BOARD_RUN.min(b.len / b.walk_t()))
+                }
+                BoardStage::Reach => {
+                    if !b.latch {
+                        b.latch = true;
+                        self.fx.push(Fx::Sound { name: if b.how.climbed() { "creak" } else { "latch" }, vol: 0.6 });
                     }
+                    (b.path[b.n - 1], at_handle, 16.0, 0.0)
                 }
-                (b.path[1], lerp_angle(self.player.heading, ch - b.side * 0.25, 8.0 * dt), 0.0)
-            }
-        } };
+                BoardStage::In => {
+                    let d = b.path[b.n - 1];
+                    // sideways first, then settle; a trap is climbed: up at the step, then across
+                    let kx = if b.how.climbed() { smooth01((k - 0.4) / 0.6) } else { ease };
+                    // (eased: round to the front as he goes across, not all at once at the door)
+                    let to = if eased { lerp_angle(at_handle, ch, smooth01(k / 0.6)) } else { ch };
+                    ((d.0 + (seat.0 - d.0) * kx, d.1 + (seat.1 - d.1) * kx), to, if b.how.climbed() { 5.0 } else { 9.0 }, 0.0)
+                }
+                BoardStage::Out => {
+                    let d = b.path[1];
+                    let kx = if b.how.climbed() { smooth01(k / 0.6) } else { ease };
+                    ((seat.0 + (d.0 - seat.0) * kx, seat.1 + (d.1 - seat.1) * kx), ch - b.side * 0.5, 6.0, 0.0)
+                }
+                BoardStage::Clear => {
+                    if !b.latch {
+                        b.latch = true;
+                        if !b.how.climbed() {
+                            self.fx.push(Fx::Sound { name: "door", vol: 0.8 });
+                        }
+                    }
+                    (b.path[1], ch - b.side * 0.25, 8.0, 0.0)
+                }
+            };
+            let h = self.player.heading;
+            let heading = if eased { b.turn(h, to, BOARD_SPIN, dt) } else { lerp_angle(h, to, rate * dt) };
+            // (sat, he faces the way the seat does: what the spring has still to turn is taken
+            // up over the second half of the way across, not left to the frame he sits)
+            let heading = if eased && stage == BoardStage::In { lerp_angle(heading, ch, smooth01((k - 0.5) / 0.5)) } else { heading };
+            (local, heading, speed)
+        };
         let (x, z) = self.cars[i].local(local.0, local.1);
         // (beside the vehicle on its own level: up on a bridge's deck he gets out onto the deck,
         // not onto the road 6.6 m under it)
