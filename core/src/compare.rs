@@ -251,10 +251,18 @@ pub(crate) enum Rule {
     /// with F `firsts::LEARNT` times, or with the Hints switch off, it is no longer shown (F works as ever; every other prompt
     /// is shown as before: `firsts.rs`, `shown`). Off, always shown, as before.
     Learnt,
+    /// Over a bike's bars from in front, his legs and arms are drawn as posed (`render/motos.rs`
+    /// `mount_gait`): the step, the hop, the tuck and the hands flung out are quick on purpose,
+    /// so they start no blend; a foot out of reach is eased into it, the hands are kept within
+    /// reach and off his shoulders (`Gait::arm_room`), flung out round his side, and his elbows
+    /// point back as he pushes on the number board. Off, as before: each frame of it started a
+    /// blend again from the last drawn, carried on past what was asked, folded his right knee
+    /// heel to hip over the bars and left his hands up to 90 cm off where they were meant.
+    Frontmount,
 }
 
 /// Each by the name the command, the page and the snapshot use.
-const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear), ("ring", Rule::Ring), ("lunge", Rule::Lunge), ("glance", Rule::Glance), ("neck", Rule::Neck), ("bottle", Rule::Bottle), ("hurt", Rule::Hurt), ("winded", Rule::Winded), ("doors", Rule::Doors), ("haunch", Rule::Haunch), ("keep", Rule::Keep), ("kept", Rule::Kept), ("trot", Rule::Trot), ("facegoal", Rule::Facegoal), ("cometo", Rule::Cometo), ("onhome", Rule::Onhome), ("match", Rule::Match), ("grid", Rule::Grid), ("tend", Rule::Tend), ("tended", Rule::Tended), ("drive", Rule::Drive), ("scooters", Rule::Scooters), ("scootlife", Rule::Scootlife), ("arms", Rule::Arms), ("motowheels", Rule::Motowheels), ("jumparms", Rule::Jumparms), ("punchroll", Rule::Punchroll), ("turnroll", Rule::Turnroll), ("mantle", Rule::Mantle), ("motolife", Rule::Motolife), ("motosteer", Rule::Motosteer), ("rollrise", Rule::Rollrise), ("truncheon", Rule::Truncheon), ("crowdcam", Rule::Crowdcam), ("cordon", Rule::Cordon), ("stagger", Rule::Stagger), ("apart", Rule::Apart), ("planted", Rule::Planted), ("learnt", Rule::Learnt)];
+const NAMES: &[(&str, Rule)] = &[("plant", Rule::Plant), ("turn", Rule::Turn), ("camera", Rule::Camera), ("wind", Rule::Wind), ("buffer", Rule::Buffer), ("aim", Rule::Aim), ("react", Rule::React), ("tells", Rule::Tells), ("weight", Rule::Weight), ("ringcam", Rule::Ringcam), ("wear", Rule::Wear), ("ring", Rule::Ring), ("lunge", Rule::Lunge), ("glance", Rule::Glance), ("neck", Rule::Neck), ("bottle", Rule::Bottle), ("hurt", Rule::Hurt), ("winded", Rule::Winded), ("doors", Rule::Doors), ("haunch", Rule::Haunch), ("keep", Rule::Keep), ("kept", Rule::Kept), ("trot", Rule::Trot), ("facegoal", Rule::Facegoal), ("cometo", Rule::Cometo), ("onhome", Rule::Onhome), ("match", Rule::Match), ("grid", Rule::Grid), ("tend", Rule::Tend), ("tended", Rule::Tended), ("drive", Rule::Drive), ("scooters", Rule::Scooters), ("scootlife", Rule::Scootlife), ("arms", Rule::Arms), ("motowheels", Rule::Motowheels), ("jumparms", Rule::Jumparms), ("punchroll", Rule::Punchroll), ("turnroll", Rule::Turnroll), ("mantle", Rule::Mantle), ("motolife", Rule::Motolife), ("motosteer", Rule::Motosteer), ("rollrise", Rule::Rollrise), ("truncheon", Rule::Truncheon), ("crowdcam", Rule::Crowdcam), ("cordon", Rule::Cordon), ("stagger", Rule::Stagger), ("apart", Rule::Apart), ("planted", Rule::Planted), ("learnt", Rule::Learnt), ("frontmount", Rule::Frontmount)];
 
 thread_local! {
     /// A bit for each that is off.

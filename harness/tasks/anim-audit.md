@@ -88,7 +88,7 @@ author has judged his running fine, so they wait until asked.
   Where to look: `core/src/sim/moves.rs` (`foot_vertical`); `core/src/render/moves.rs` (`pose`).
   Fix: a climb: in the simulation take him up over 0.4 to 0.6 s, and pose it in `render/moves.rs` (hands to the top, a knee up, the hips over).
   Note: the climb was given real time (rule `mantle`) before this run; the 12 cm pop at f6 is what remains: check the cause text against today's `foot_vertical` first.
-- [ ] **AQ10 Getting on and off the bike: knee.** Priority 12.3, size small.
+- [x] **AQ10 Getting on and off the bike: knee.** Priority 12.3, size small. Done (branch `aq10-mountknee`, rule `frontmount`): the keyed tuck (2.4 rad at most) was not the fold; the blend restarted every frame over the bars and carried the knee on to 179. The front mount is now drawn as posed (`mount_gait`: legs and arms `fast`), a foot out of reach eased into it, the hands kept within reach and off the shoulder with the elbows back; knee 179 to 0.
   The player sees: a knee folds past what a knee does (179 degrees) (f36 knee_r), in `moto.mount.front`.
   Measured: `moto.mount.front` knee_backward_deg 179 f36 knee_r deg, 35.8x where it starts to show (5).
   Likely cause: over the bars from in front (`mount_gait`, `Way::Front`) the legs are keyed outright: the `tuck` track bends the knee 2.2 to 2.4 rad (126 to 137 degrees) with the thigh 1.7 to 1.9 rad forward, heel to hip, at 0.42 to 0.56 of the way.
@@ -102,7 +102,7 @@ author has judged his running fine, so they wait until asked.
 - [ ] **AQ12 His punches, guard and footwork: pose pop.** Priority 11.9, size medium. Worst: `fight.punch.hook` pose_pop_cm 33.4 f13 hand_l (+31). Look at `boxing.rs` `pose_aimed`.
 - [ ] **AQ13 His punches, guard and footwork: slide.** Priority 11.7, size medium. Worst: `fight.footwork.circle` foot_slide_cm_s 232 (+16). Look at `boxing.rs` `pose_aimed`.
 - [ ] **AQ14 The rolls: slide.** Priority 11.2, size medium. Worst: `foot.roll.run` foot_slide_cm_s 197 (+7). Look at `render/moves.rs` `pose`. *Parked: the author judged his running fine (2026-12-14) and left the foot-slide fix (branch `anim-fix-footslide`) out; take it up only if they ask.*
-- [ ] **AQ15 Getting on and off the bike: hand goal.** Priority 11.0, size small. Worst: `moto.mount.front` hand_goal_max_cm 90.5 f21 hand_l. Look at `render/motos.rs` `mount_gait`.
+- [x] **AQ15 Getting on and off the bike: hand goal.** Priority 11.0, size small. Done with AQ10 (same cause, rule `frontmount`): 90.5 cm to 5.7 (mean 29.1 to 0.07, a blend's tail at the hands' first frames on the board, so no longer a finding). Worst: `moto.mount.front` hand_goal_max_cm 90.5 f21 hand_l. Look at `render/motos.rs` `mount_gait`.
 - [ ] **AQ16 Getting on and off the bike: pose pop.** Priority 10.9, size medium. Worst: `moto.dismount.after_front` pose_pop_cm 19.9 f38 hand_l (+43). Look at `render/motos.rs` `mount_gait`.
 - [ ] **AQ17 Getting in and out of a car: knee.** Priority 10.7, size small. Worst: `car.hatch.get_in` knee_backward_deg 29.5 f40 knee_l (+10). Look at `render/people.rs` `board_pose`.
 - [ ] **AQ18 The crouch and the crouch-walk: pose pop.** Priority 9.9, size medium. Worst: `foot.crouch.run_off` pose_pop_cm 12.1 f10 hand_r (+11). Look at `render/people.rs` `pose_figure`.
