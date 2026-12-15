@@ -66,6 +66,10 @@ test('the longest prefix owns a check, and a screen check is its pose check\'s',
   assert.equal(ownerOf('car.hatch.sat').id, 'seated')
   assert.equal(ownerOf('car.hatch.get_in').id, 'board')
   assert.equal(ownerOf('screen.moto.turn.left').id, 'bike')
+  assert.equal(ownerOf('police.truncheon.chase').id, 'police-chase')
+  assert.equal(ownerOf('police.truncheon.arrive').id, 'police')
+  assert.equal(ownerOf('fight.police.officer_down').id, 'police-down')
+  assert.equal(ownerOf('fight.police.officer').id, 'police')
   assert.equal(ownerOf('nothing.like.it'), null)
 })
 

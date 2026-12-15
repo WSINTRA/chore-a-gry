@@ -18,7 +18,7 @@ author has judged his running fine, so they wait until asked.
 
 ## Housekeeping
 
-- [ ] **AQ0 Give the police checks an owner, and the new measures a rule.** The audit has no
+- [x] **AQ0 Give the police checks an owner, and the new measures a rule.** The audit has no
   owner for `fight.police.crowd`, `fight.police.officer`, `fight.police.shove_close`,
   `fight.police.body_close`, `fight.police.officer_down`, `police.truncheon.squared`,
   `police.truncheon.drawn`, `police.truncheon.chase`, `police.truncheon.arrive` (their groups show
@@ -27,6 +27,7 @@ author has judged his running fine, so they wait until asked.
   posed in `core/src/truncheons.rs` and `core/src/boxing.rs`). Fixed: the report lists no checks
   without an owner and no measures without a rule. Size small. Do first: it names the code for
   the "?" tasks.
+  *Done: owners `police-fight` (him against officers: `boxing.rs`, `fight.rs` `box_auto`), `police` (the officer squared up: `truncheons.rs`, `boxing.rs`, `fight.rs` `fighter_update`), `police-chase` (`sim/police.rs` `cop_update`), `police-down` (`floor_gait`, `truncheons::floored_from`); rules `apart` (clip), `bow` (bow, hip drop; a slip's duck is not a fault, `IGNORE`), `glide` (carried glide).*
 
 ## The top ten
 - [ ] **AQ1 Turning on the spot and on the move: slide.** Priority 20.2, size large.

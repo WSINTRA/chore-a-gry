@@ -69,6 +69,7 @@ export const IGNORE = [
   { checks: /^foot\.(jump|roll)\./, measure: /^float_cm$/, why: 'a jump or a roll is off the ground by design' },
   { checks: /^foot\.(swim|ladder)\./, measure: /^(float_cm|sink_cm)$/, why: 'in the water there is no ground under him' },
   { checks: /^foot\.mantle\./, measure: /^float_cm$/, why: 'the jump at the wall' },
+  { checks: /^fight\.slip$/, measure: /^hip_drop_cm$/, why: 'a slip with no side to it is a duck (`boxing.rs` `pose_aimed`, `f.slip` 3: `crouch` + 0.3): the hips come down by design' },
 ]
 
 // ---------------------------------------------------------------- exposure
@@ -256,6 +257,42 @@ export const RULES = [
     cause: 'no secondary motion: the rider is posed rigidly in the machine\'s frame',
     fix: 'add a layer that sways him with the machine\'s lean, pull, brake and bumps, on springs (and a glance about now and then)',
   },
+  {
+    // two men of a fight through each other (`measure::clip`): a head or a fist in the other's
+    // trunk or head; 2 cm is a fist on him, at his surface, so from 4 it is in him
+    id: 'apart', family: 'apart', measure: /^clip_(max_cm|frames_pct)$/, size: 'medium',
+    sees: (x, c) => {
+      const max = x.name === 'clip_max_cm' ? x.value : c.get('clip_max_cm')
+      const m = /^f\d+ (his|other's) (head|fist_l|fist_r) in (trunk|head)$/.exec(x.at || '')
+      const what = m ? `${m[1] === 'his' ? 'his' : 'the other man\'s'} ${{ head: 'head', fist_l: 'left fist', fist_r: 'right fist' }[m[2]]} goes into the ${m[1] === 'his' ? 'other man\'s' : 'his'} ${m[3]}` : 'the two men go through each other'
+      return x.name === 'clip_max_cm'
+        ? `${what}, ${f(x.value)} cm deep${x.at ? ` (${/^f\d+/.exec(x.at)[0]})` : ''}`
+        : `the two men are through each other ${f(x.value)}% of the time they are together${max != null ? ` (${f(max)} cm at the deepest)` : ''}`
+    },
+    cause: 'the heads and fists are kept out of the other man only by `boxing.rs` `apart` (the rule `apart`) against `aim::Body`, the man the blow is aimed at as he stood when it was taken (`fight.rs` `aim_of_him`, `aim_of_man`): between blows there is no aim and nothing keeps them apart, a man beside the one aimed at is not looked at, and a body moved after the aim (a lunge, a knock, the other man walking in) goes into a pose that was clear of where he was',
+    fix: 'see who goes into whom at the frame given (`ANIMQA_DUMP=<check>`); keep the men apart where they are moved (the fight\'s footwork, `fight.rs` `fighter_update`: no nearer than their trunks allow), and apply `apart` against the man in front whether or not a blow is thrown',
+  },
+  {
+    // bowed over on his feet (`measure::bow`): the trunk's lean off upright, how long it stays
+    // past 25 degrees, and how far the hips come down from where he started
+    id: 'bow', family: 'bow', measure: /^(bow_max_deg|bow_held_s|hip_drop_cm)$/, size: 'medium',
+    sees: (x) => (x.name === 'bow_max_deg' ? `he bends over at the waist ${f(x.value)} degrees${where(x)}`
+      : x.name === 'bow_held_s' ? `he stays bowed over for ${f(x.value)} s${x.at ? ` (${x.at})` : ''}`
+        : `his hips sink ${f(x.value)} cm from where he stood${where(x)}: his knees give`),
+    cause: 'the fight\'s trunk and knees are sums held as long as what asked for them (`boxing.rs` `pose_aimed`: the guard\'s `lean` and `crouch`, and on top the block\'s, a daze\'s, a stagger\'s, a blow\'s and a punch\'s lean in behind it, `swing`), drawn by `people::pose_figure` (`crouch` as a knee bend, the hips straight down): where several come at once, or a stagger or a daze lasts, he is left bent over or sunk on his knees',
+    fix: 'cap the sum of the lean and the crouch at a fighting stance\'s and bring each back as its cause ends (a stagger\'s and a blow\'s ease out); a man hit low stays on his feet and comes back up to his guard',
+  },
+  {
+    // carried on stiff legs (`measure::carried`): both feet on the ground going along with him
+    // at 0.7 of his speed or more while he goes over 1 m/s; 100 cm/s is a skate anybody sees
+    id: 'glide', family: 'glide', measure: /^carried_glide(_s|_peak_cm_s)$/, size: 'medium',
+    sees: (x, c) => (x.name === 'carried_glide_s'
+      ? `he is carried along on both feet, sliding with him like a board, for ${f(x.value)} s${c.get('carried_glide_peak_cm_s') != null ? ` (at up to ${f(c.get('carried_glide_peak_cm_s'))} cm/s)` : ''}`
+      : `he is carried along on both feet, sliding with him like a board, at ${f(x.value)} cm/s${where(x)}`),
+    cause: 'the body is moved by something that does not step: a knock (the simulation\'s `kx`, `kz`: a blow\'s push, the lunge behind a punch, `Rule::Lunge`) or the fight\'s footwork (`fight.rs` `fighter_turn`: in and out, and a strafe at 0.7 of his speed to the side) carry him while the legs keep the stance (`boxing::BoxPose::feet` steps only for a knock it was told of, `Fighter::shuffle`), so both feet go with him',
+    fix: 'step: whatever carries him over about 1 m/s starts a shuffle (`Fighter::shuffle`) or the gait\'s stride, so one foot is planted and the other goes out ahead; or pin the planted feet and let the legs reach to them',
+    copy: '`boxing.rs` `Fighter::shuffle` and `feet` (the rule `planted`): a man knocked back steps as far as the knock takes him, a foot at a time',
+  },
 ]
 
 // ---------------------------------------------------------------- check prefix -> code
@@ -342,6 +379,42 @@ export const OWNERS = [
   {
     id: 'hit', prefixes: ['fight.hit_by', 'fight.npc.throws'], exposure: 'sometimes', what: 'taking a punch, a man throwing one',
     look: [['core/src/boxing.rs', 'pose_aimed', 'blow', 'swing'], ['core/src/render/people.rs', 'pose_limbs', 'reach']],
+  },
+  {
+    // (him, fighting officers: `fight.police.crowd` four of them by himself, `box auto`; the two
+    // close ones his shove and body shot into one; the other man recorded is the officer)
+    id: 'police-fight', prefixes: ['fight.police.crowd', 'fight.police.shove_close', 'fight.police.body_close'], exposure: 'often', what: 'his fight with the police',
+    look: [['core/src/boxing.rs', 'pose_aimed', 'swing', 'apart', 'shove_to'], ['core/src/fight.rs', 'box_auto', 'aim_of_him'], ['core/src/render/people.rs', 'player_on_foot', 'pose_limbs', 'fight_fast']],
+    notes: {
+      // (read from `ANIMQA_DUMP=fight.police.crowd`, 2026-12-15: his root is at the world's
+      // origin from f695 to the end)
+      ...Object.fromEntries(['hand-goal', 'slide'].map((r) => [r, {
+        cause: 'in `fight.police.crowd` not a fault of his: the officers\' truncheons put him on the floor and he is nicked (`Sim::floored_by_the_police`; `step_heat` ends the run 1.3 s on, `end_run(true)`), and at f695 the run is over, his root is put at the world\'s origin and his figure left where he fell, 57 m from it; the play goes on recording to the end, so the hands\' goal (`measure::hand_goals`, read against that root: 5749 cm) and the heel\'s jump in that frame (1670 cm/s) are of the ended run',
+        fix: 'fix the play first (`core/src/render/animqa/checks.rs`, `police-crowd`): end its window where he is nicked, or keep him from being nicked there (`dev nonick 1`); then read what is left',
+        size: 'small',
+      }])),
+      apart: { cause: 'his fists and head, and an officer\'s, are kept out of the other man only while a blow is thrown and only against the man it is aimed at (`fight.rs` `aim_of_him`, `man_in_front`; `aim_of_man` for an officer\'s; `boxing.rs` `apart`), and a shove\'s hands go flat on the man\'s chest a fist short of it (`shove_to`) as he stood when the aim was taken: an officer walking in on him (`fight.rs` `fighter_turn`, at up to 3.7 m/s), a blow\'s knock or one beside the one aimed at is not kept out' },
+    },
+  },
+  {
+    // (an officer: squared up to him with his truncheon out, `police.truncheon.*` the last one
+    // put down, `fight.police.officer` the one he fights)
+    id: 'police', prefixes: ['fight.police.officer', 'police.truncheon'], exposure: 'often', what: 'the police officers with their truncheons',
+    look: [['core/src/truncheons.rs', 'up_to_him', 'guard', 'stick'], ['core/src/boxing.rs', 'pose_aimed', 'swing'], ['core/src/fight.rs', 'fighter_update', 'fighter_turn'], ['core/src/render/people.rs', 'sync_humans', 'hold_truncheon', 'pose_limbs', 'leg_angles']],
+    notes: {
+      slide: { cause: 'squared up, an officer is moved by the fight (`fight.rs` `fighter_update`: round to his place in the circle at up to 3.7 m/s; `fighter_turn`: in and out, and a strafe at 0.7 to the side) through `Sim::move_human`, whose phase runs the forward stride (`gait_rate`), while `fighter_update` keeps him turned to the man: a strafe or a circle swings the legs fore and aft while he goes sideways, and the fight\'s crouch (`BoxPose::crouch`) shortens them', fix: 'square up on a side-step: while the fight moves him, step the feet along the way he goes in his own frame (a shuffle, `Fighter::shuffle`), not the gait\'s stride' },
+      glide: { cause: 'the knock behind a blow and the lunge behind his swing (`Rule::Lunge`, `h.kx`, `h.kz`) move an officer in `Sim::move_human` without counting in his speed, so his legs neither stride nor step and both feet go with him' },
+    },
+  },
+  {
+    id: 'police-chase', prefixes: ['police.truncheon.chase'], exposure: 'often', what: 'an officer running after him',
+    look: [['core/src/sim/police.rs', 'cop_update'], ['core/src/render/people.rs', 'sync_humans', 'pose_figure', 'leg_angles', 'hold_truncheon'], ['core/src/sim/people.rs', 'gait_rate']],
+    notes: { slide: GAIT.slide },
+  },
+  {
+    // (an officer put down by fists, drawn as the fall's pose, not a ragdoll's physics)
+    id: 'police-down', prefixes: ['fight.police.officer_down'], exposure: 'sometimes', what: 'an officer put down by his fists',
+    look: [['core/src/render/people.rs', 'floor_gait', 'sync_humans', 'fall_fast'], ['core/src/truncheons.rs', 'floored_from'], ['core/src/ragdoll/fall.rs', 'body_from', 'stand_with']],
   },
   {
     id: 'floor', prefixes: ['fight.knocked_down', 'fight.get_up', 'fight.npc.knocked_down', 'fight.npc.get_up'], exposure: 'sometimes', what: 'knocked down and getting up',
