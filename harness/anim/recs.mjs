@@ -438,9 +438,9 @@ export const OWNERS = [
   },
   {
     id: 'seated', prefixes: ['car.hatch.sat', 'car.sedan.sat', 'car.van.sat', 'car.sports.sat', 'car.mini.sat', 'car.jeep.sat', 'car.pickup.sat', 'car.police.sat', 'car.horsebox.sat', 'car.bus.sat', 'car.drive'], exposure: 'core', what: 'sat at the wheel',
-    look: [['core/src/render/people.rs', 'seated_gait', 'sync_player'], ['core/src/render/cars.rs', 'car_frame']],
+    look: [['core/src/render/people.rs', 'seated_gait', 'sync_player'], ['core/src/render/cars.rs', 'car_frame'], ['core/src/render/kerbspring.rs', 'frame'], ['core/src/render/drivelife.rs', 'drive_his']],
     notes: Object.fromEntries(['root-pop', 'jerk'].map((r) => [r, {
-      cause: 'the driver is fixed in the car\'s frame (`seated_gait`), so his root goes exactly as the car does: a pop here is the car\'s own movement (in `car.drive.steer` at f36 the car, at 28 cm a frame, stops dead against something and comes back 8 cm), and nothing in him gives',
+      cause: 'his root goes exactly as the car does (`seated_gait` in the car\'s frame), so a pop here is the car\'s own movement: a knock (the drive used to run into the walls at a street\'s end), or its lift by the kerbs under its tyres (on springs with the rule `kerbspring`: `render/kerbspring.rs`); his head and trunk sit to its pull, brake and turn (`render/drivelife.rs`, the rule `drivelife`)',
       fix: 'first see whether the play runs into something (`core/src/render/animqa/checks.rs`); if a knock should read, give his body a spring against the car\'s acceleration (the head and trunk thrown and coming back)',
       copy: '`render/scooters.rs` `Life`: braced against the pull, pitched by the brake (`BRACE`, `PITCH`)',
     }])),

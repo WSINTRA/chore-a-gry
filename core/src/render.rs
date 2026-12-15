@@ -42,6 +42,8 @@ mod derby;
 mod doors;
 /// A trap's driver by his pace and effort (the rule `drive`).
 pub(crate) mod drive;
+/// The player at the wheel sits to what his car does (the rule `drivelife`).
+mod drivelife;
 // the three eggs' things (`eggs.rs`): clock trees, the mushrooms, the bag, the Genie's funnel
 mod eggs;
 mod far;
@@ -55,6 +57,8 @@ pub mod fightgfx;
 mod folk;
 /// The notes and the cap in the hands of a trotting match's gestures.
 mod held;
+/// A car up and down a kerb on its springs (the rule `kerbspring`).
+mod kerbspring;
 mod lights;
 use lights::*;
 /// MANTLE: getting up onto a wall or a car's roof drawn as a climb (`render/mantle.rs`).
@@ -350,6 +354,8 @@ pub struct Render {
     scooters: scooters::ScooterGfx,
     /// the tractor's, the quad's and the scooters' roll in a turn and their riders' lean (`render/turnroll.rs`)
     turnroll: turnroll::TurnRolls,
+    /// the cars' lift by the kerbs under them, on their springs (`render/kerbspring.rs`)
+    kerbs: kerbspring::KerbSprings,
     /// the match on the pubs' outdoor screens (`render/telly.rs`)
     telly: telly::TellyGfx,
     /// the soft clocks' hands and ants (`render/clocks.rs`)
@@ -368,6 +374,8 @@ pub struct Render {
     stinger: stingergfx::StingerGfx,
     /// SCRAMBLERS: the bikes and their riders (`render/motos.rs`).
     motos: motos::Motos,
+    /// The player's body at the wheel of a car (`render/drivelife.rs`).
+    drivelife: drivelife::DriveLife,
     /// His varder's doors and lamp (`render/vardergfx.rs`), and what the story says of them
     /// this frame (set by the app before `sync`).
     varder: vardergfx::VarderGfx,
@@ -662,6 +670,7 @@ impl Render {
             folk: Default::default(),
             scooters: Default::default(),
             turnroll: Default::default(),
+            kerbs: Default::default(),
             telly: Default::default(),
             clocks: Default::default(),
             pickglow: Default::default(),
@@ -671,6 +680,7 @@ impl Render {
             strays: Default::default(),
             stinger: Default::default(),
             motos: Default::default(),
+            drivelife: Default::default(),
             varder: Default::default(),
             varder_show: Default::default(),
             eggs: Default::default(),

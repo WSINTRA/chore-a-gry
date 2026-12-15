@@ -147,9 +147,13 @@ pub(super) fn car_surf(kind: CarKind) -> CarSurf {
 /// up a verge's kerb; a wreck at the kerb down on its rims). One left at the kerb and one
 /// driven stand by the same rule: it does not move when somebody starts it.
 pub(crate) fn car_frame(c: &Car) -> (V3, UnitQuaternion<f32>) {
+    car_frame_lifted(c, c.lift())
+}
+
+/// `car_frame` with the kerbs' `lift` given (as drawn on its springs: `render/kerbspring.rs`).
+pub(super) fn car_frame_lifted(c: &Car, lift: crate::sim::parking::Rest) -> (V3, UnitQuaternion<f32>) {
     let f = c.footing();
     let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &f.normal()).unwrap_or_else(UnitQuaternion::identity);
-    let lift = c.lift();
     if lift == Default::default() {
         return (v3(c.x, f.road(), c.z), tilt * rot_y(c.h) * rot_z(c.roll));
     }
@@ -635,7 +639,7 @@ impl Render {
                 continue;
             }
             // (TURNROLL: the tractor, the quad and the scooter rolled out of a turn: `render/turnroll.rs`)
-            let frame = self.turnroll.frame(c, car_frame(c), dt);
+            let frame = self.turnroll.frame(c, self.kerbs.frame(c, dt), dt);
             self.traffic_driver(scene, c, near);
             let show = self.show.filter(|_| c.driver == Driver::None);
             let time = self.time;
@@ -683,6 +687,7 @@ impl Render {
         }
         self.drop_gone(scene, &seen);
         self.turnroll.keep(&seen);
+        self.kerbs.keep(&seen);
         Seats { seat, in_car, passenger, ride }
     }
 

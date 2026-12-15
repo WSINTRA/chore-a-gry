@@ -128,7 +128,7 @@ One play is a script on a fresh game; the checks are stretches of it between mar
 - `car.<kind>.get_in`, `.sat`, `.get_out`, for the hatch, sedan, van, sports, mini, jeep, pickup, police car, horsebox and bus:
   - each put down in front of him on open ground (`goto open 16`) and got into from `goto round 0`, measured against the car (its seat, its doors, its wheels); the bus is parked there by the check (`spawn bus` sends one along its route) and got into from `goto round 6`, beside its one door (its front is out of reach);
   - `car.carjack.get_in`, a driver at the wheel;
-  - `car.drive.*` at the wheel (pull away, steer, brake).
+  - `car.drive.*` at the wheel: pulling away down a street from the nearest car; steering left and right and braking a hatch on the open field west of Cold Keld (from the street, the turn ran into the walls at its end: a crash measured as his steering).
 - `moto.*`:
   - the mount from in front, the left and the right, and the dismount after each;
   - pull away, cruise, a turn each way, braking, stopping with a foot down (the right turn is a play of its own from the same start: after the left turn, a right one ran him off the open ground into a wall, a knock that throws him off), on the open moor of Ashby Fields;
