@@ -398,9 +398,11 @@ pub(crate) fn all() -> Vec<Play> {
         vec![v("fight.footwork.in_out", "in", "round", Foot), v("fight.footwork.circle", "round", "guard", Foot), v("fight.footwork.circle_guarded", "guard", "end", Foot)],
     ));
     // a crowd of police on foot (the rule `arms`: truncheons at two stars), on The Green: he
-    // fights them by himself (`box auto`); measured him, then an officer, then close in on one
+    // fights them by himself (`box auto`); measured him, then an officer, then close in on one.
+    // Put down he is not nicked (`dev nonick`): the arrest would end the run mid-play and leave
+    // him at the world's origin for the rest of the window, measured as a hand and heel fault
     let police = |n: usize, more: Vec<Step>| -> Vec<Step> {
-        let mut s = vec![Cmd("tp -30 -45 0"), Cmd("look 0 0.28"), Wait(1.0), Cmd("dev noheat 0"), Cmd("heat 2 300")];
+        let mut s = vec![Cmd("tp -30 -45 0"), Cmd("look 0 0.28"), Wait(1.0), Cmd("dev noheat 0"), Cmd("dev nonick 1"), Cmd("heat 2 300")];
         s.extend(std::iter::repeat_n(Cmd("ped cop"), n));
         s.push(Wait(0.6));
         wrap(s, more)
