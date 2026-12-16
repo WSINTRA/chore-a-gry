@@ -1,0 +1,41 @@
+{
+  "v": 1,
+  "sid": "q7Z2mX0bYk4uTn1a",
+  "seq": 0,
+  "ver": "beta1+a1b2c3d",
+  "t": 0,
+  "evs": [
+    {
+      "k": "start",
+      "t": 0,
+      "tel": "2",
+      "src": {
+        "s": null,
+        "m": null,
+        "c": null,
+        "ct": null,
+        "ref": "www.linkedin.com",
+        "app": "linkedin"
+      },
+      "dev": {
+        "kind": "phone",
+        "os": "iOS",
+        "br": "Safari",
+        "brv": "26",
+        "scr": "m",
+        "dpr": "3",
+        "touch": true,
+        "lang": "en"
+      },
+      "q": {
+        "level": "low",
+        "from": "phone"
+      },
+      "ret": false,
+      "perf": false,
+      "nav": "reload",
+      "prev": "wasm",
+      "prev_p": 40
+    }
+  ]
+}

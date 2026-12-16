@@ -9,6 +9,15 @@
       "k": "end",
       "t": 0,
       "why": "pagehide",
+      "stage": "play",
+      "p": 100,
+      "ms": {
+        "pre": 1830,
+        "mod": 2900,
+        "wasm": 4020,
+        "assets": 14100
+      },
+      "title_s": 6,
       "play_s": 1650,
       "bucket": "15-30",
       "scenes": 3,
@@ -18,7 +27,14 @@
       ],
       "errs": {
         "9f3c21aa": 3
-      }
+      },
+      "q": "high",
+      "mode": "trap",
+      "district": "Old Town",
+      "heat": 2,
+      "stage_id": "05-b.3",
+      "input": "pad",
+      "since_fail_s": 42
     }
   ]
 }

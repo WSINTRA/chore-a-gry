@@ -12,7 +12,8 @@
       "vendor": "apple",
       "arch": "metal-3",
       "fallback": false,
-      "short": []
+      "short": [],
+      "ms": 42
     }
   ]
 }

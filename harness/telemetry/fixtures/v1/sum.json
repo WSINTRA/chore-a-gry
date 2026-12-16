@@ -1,0 +1,26 @@
+{
+  "v": 1,
+  "sid": "q7Z2mX0bYk4uTn1a",
+  "seq": 0,
+  "ver": "beta1+a1b2c3d",
+  "t": 0,
+  "evs": [
+    {
+      "k": "sum",
+      "t": 0,
+      "stage": "wasm",
+      "p": 44,
+      "ms": {
+        "pre": 390,
+        "mod": 2100,
+        "wasm": 3900
+      },
+      "play_s": 0,
+      "bucket": "0",
+      "scenes": 0,
+      "eggs": [],
+      "errs": {},
+      "q": "low"
+    }
+  ]
+}

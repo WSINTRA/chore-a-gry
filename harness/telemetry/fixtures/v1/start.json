@@ -8,11 +8,7 @@
     {
       "k": "start",
       "t": 0,
-      "build": {
-        "beta": 1,
-        "hash": "a1b2c3d",
-        "dirty": false
-      },
+      "tel": "2",
       "src": {
         "s": "instagram",
         "m": "social",
@@ -25,9 +21,9 @@
         "kind": "phone",
         "os": "iOS",
         "br": "Safari",
-        "brv": 26,
+        "brv": "26",
         "scr": "m",
-        "dpr": 3,
+        "dpr": "3",
         "touch": true,
         "lang": "en"
       },
@@ -36,7 +32,8 @@
         "from": "phone"
       },
       "ret": false,
-      "wd": false
+      "perf": true,
+      "nav": "navigate"
     }
   ]
 }

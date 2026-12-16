@@ -10,13 +10,25 @@
       "t": 0,
       "act": 58,
       "q": "high",
-      "in_car": true,
+      "mode": "car",
+      "district": "Old Town",
       "scene": "02-a",
+      "rec": {
+        "hurt": 2,
+        "ch": 1
+      },
       "fps": {
         "p50": 59,
         "p10": 48,
         "min": 31
-      }
+      },
+      "ft": {
+        "p95": 16,
+        "p99": 17,
+        "o50": 4,
+        "o100": 1
+      },
+      "mem": 512
     }
   ]
 }

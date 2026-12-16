@@ -26,6 +26,10 @@ const errors = []
 // listeners for the errors as they come (telemetry.js), each called with (kind, text): kind is
 // console, panic, error, rejection, gpu or lost; empty while the stats are off
 export const errorTaps = []
+// listeners for the "can't run it" page's buttons (telemetry.js), each called with what was
+// pressed: copy, feedback or reload
+export const uxTaps = []
+const ux = (what) => { for (const f of uxTaps) { try { f(what) } catch (e) { /* never in the way */ } } }
 const tap = (kind, text) => { for (const f of errorTaps) { try { f(kind, String(text)) } catch (e) { /* never in the way */ } } }
 const note = (s) => {
   const line = String(s).split('\n').filter((l) => l.trim() && !/^\s+at |^Stack:|^\s*$/.test(l)).slice(0, 3).join(' | ').slice(0, 320)
@@ -107,7 +111,7 @@ export const NEEDS = {
 }
 
 // what this browser gave: the adapter the check asked for, and the game's own adapter and device
-export const gpu = { has: 'gpu' in navigator && !!navigator.gpu, adapter: null, device: null, game: null, lost: '' }
+export const gpu = { has: 'gpu' in navigator && !!navigator.gpu, adapter: null, device: null, game: null, lost: '', checkMs: null }
 const LIMIT_KEYS = Object.keys(NEEDS.limits)
 // (true while the check below asks for its own adapter, so that it is not taken for the game's)
 let checking = false
@@ -141,22 +145,30 @@ if (gpu.has && window.GPU && window.GPUAdapter) {
 
 const within = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`no answer in ${ms / 1000} s`)), ms))])
 // Whether this browser can run the game: resolves null when it can, else what is wrong
-// ({ why: 'nogpu' | 'noadapter' | 'short', detail }). `?unsupported=nogpu|noadapter|short|panic`
-// shows the page as if it were so (to look at it, in any browser).
+// ({ why: 'nogpu' | 'noadapter' | 'short', sub, ms, detail }: `sub` how, for the stats: `missing`
+// (no navigator.gpu), `null` (requestAdapter gave none), `threw`, `timeout` (no answer in 15 s),
+// `short`, `sim` (pretended); `ms` how long requestAdapter took, also kept in `gpu.checkMs`).
+// `?unsupported=nogpu|noadapter|short|panic` shows the page as if it were so (to look at it, in
+// any browser).
 export async function preflight() {
   const sim = params.get('unsupported')
   if (sim === 'panic') { setTimeout(() => console.error('panicked at src/lib.rs:1:1:\na pretend panic (?unsupported=panic)'), 1500); return null }
-  if (sim === 'nogpu' || !gpu.has) return { why: 'nogpu' }
+  if (sim === 'nogpu') return { why: 'nogpu', sub: 'sim' }
+  if (!gpu.has) return { why: 'nogpu', sub: 'missing' }
   let adapter = null
   checking = true
-  try { adapter = await within(navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }), 15000) } catch (e) { return { why: 'noadapter', detail: show(e) } } finally { checking = false }
-  if (!adapter || sim === 'noadapter') return { why: 'noadapter' }
+  const t0 = performance.now()
+  const took = () => (gpu.checkMs = Math.round(performance.now() - t0))
+  try { adapter = await within(navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }), 15000) } catch (e) { const timeout = /no answer in/.test(show(e)); return { why: 'noadapter', sub: timeout ? 'timeout' : 'threw', ms: took(), detail: show(e) } } finally { checking = false }
+  took()
+  if (sim === 'noadapter') return { why: 'noadapter', sub: 'sim', ms: gpu.checkMs }
+  if (!adapter) return { why: 'noadapter', sub: 'null', ms: gpu.checkMs }
   gpu.adapter = describe(adapter)
   const short = []
   for (const f of NEEDS.features) if (!adapter.features.has(f)) short.push(`the feature ${f}`)
   for (const [k, v] of Object.entries(NEEDS.limits)) if (!(adapter.limits[k] >= v)) short.push(`${k} ${adapter.limits[k]} (needs ${v})`)
   if (sim === 'short') short.push('maxStorageTexturesPerShaderStage 4 (needs 6) [pretend: ?unsupported=short]')
-  return short.length ? { why: 'short', detail: short.join(', ') } : null
+  return short.length ? { why: 'short', sub: sim === 'short' ? 'sim' : 'short', ms: gpu.checkMs, detail: short.join(', ') } : null
 }
 
 // ---------------------------------------------------------------- the "cannot run it" page
@@ -226,9 +238,10 @@ export function unsupported(r) {
   // (the version may come in after the page is up: the check does not wait for it)
   versionReady.then(() => { page.querySelector('.uver').textContent = version.text })
   hookFeedback(page.querySelector('[data-do=feedback]'))
-  page.querySelector('[data-do=copy]').addEventListener('click', (e) => copyDebug(e.currentTarget))
+  page.querySelector('[data-do=feedback]').addEventListener('click', () => ux('feedback'))
+  page.querySelector('[data-do=copy]').addEventListener('click', (e) => { ux('copy'); copyDebug(e.currentTarget) })
   const rl = page.querySelector('[data-do=reload]')
-  if (rl) rl.addEventListener('click', () => location.reload())
+  if (rl) rl.addEventListener('click', () => { ux('reload'); location.reload() })
   const menu = $('menu')
   if (menu) menu.style.display = 'none'
   if (document.pointerLockElement) document.exitPointerLock()
@@ -346,6 +359,14 @@ const summary = (s) => {
   const get = (k) => saveGet(s, k)
   const done = get('sd') ? get('sd').split('|').length : 0
   return `£${Number(get('cash') || 0).toLocaleString()}, ${get('done') || 0} jobs done, ${done} story scene${done === 1 ? '' : 's'} done`
+}
+// How far a save has got, as numbers (for the stats' `play`): story scenes done, jobs done, rep;
+// null with no readable save
+export function saveDepth() {
+  const s = readSave()
+  if (!s || checkSave(s)) return null
+  const get = (k) => saveGet(s, k)
+  return { scenes: get('sd') ? get('sd').split('|').length : 0, jobs: Number(get('done')) || 0, rep: Number(get('rep')) || 0 }
 }
 // Where a save is in the story, in words: the scene's title and the stage's objective
 // (`sx=`, story/director.rs `Director::save_note`), "" for a save from before it or out of a scene

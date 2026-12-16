@@ -2059,6 +2059,7 @@ const hints = (() => {
     on = !on
     try { localStorage.setItem(HINTS_KEY, on ? 'on' : 'off') } catch (e) { /* for this visit only */ }
     draw(); tell()
+    telemetry.setting('hints', on ? 'off' : 'on', on ? 'on' : 'off')
   })
   draw()
   if (!on) tell()
@@ -2097,6 +2098,7 @@ window.__hwClient = CLIENT
 let loaded
 const whenLoaded = new Promise((resolve) => { loaded = resolve })
 window.hw.loading = (p) => {
+  telemetry.progress(p)
   if (p < 0) { $('go').classList.remove('loading'); $('go').textContent = 'FAILED TO LOAD'; return }
   $('go').textContent = 'LOADING\u2026 ' + Math.round(Math.min(1, p) * 100) + '%'
   $('go').style.setProperty('--load', Math.round(Math.min(1, p) * 100) + '%')
@@ -2108,13 +2110,13 @@ const NO_WEBGPU = 'THIS BROWSER HAS NO WEBGPU'
 // first whether this browser can run it at all (beta.js: WebGPU, an adapter, what the game
 // needs of it); if not, a page that says so in place of the big download
 // (the stats, if on, count the visit now and time each step: telemetry.js)
-telemetry.begin({ hasSave: () => beta.hasSave(SAVE_KEY), menuOpen: () => $('menu').style.display !== 'none' })
+telemetry.begin({ hasSave: () => beta.hasSave(SAVE_KEY), menuOpen: () => $('menu').style.display !== 'none', input: () => inputNow() })
 const moduleGame = beta.preflight()
   .then((no) => { telemetry.mark('pre'); telemetry.gpuChecked(no); if (no) { beta.unsupported(no); throw new Error(NO_WEBGPU) } return import('./pkg-webgpu/chore_client.js') })
   .then(async ({ default: init, boot, main, set_quality }) => {
       telemetry.mark('mod')
-      await init()
-      telemetry.mark('wasm')
+      const wasm = await init()
+      telemetry.mark('wasm', wasm)
       // (before boot: the preset the game starts on)
       quality.attach(set_quality)
       $('go').classList.add('loading')
@@ -2152,7 +2154,9 @@ async function start() {
   if (!AUTO && !gp.byPad()) { if (mobile.handheld) gp.play(); else lockPointer() }
 }
 // the first PLAY for the stats: a new game or a saved one, and what he plays with
-function played() { telemetry.play(beta.hasSave(SAVE_KEY) ? 'continue' : 'new', gp.byPad() ? 'pad' : mobile.handheld ? 'touch' : 'mouse') }
+function played() { telemetry.play(beta.hasSave(SAVE_KEY) ? 'continue' : 'new', inputNow()) }
+// what he plays with now (for the stats)
+function inputNow() { return gp.byPad() ? 'pad' : mobile.handheld ? 'touch' : 'mouse' }
 // The pointer lock refused (Chrome refuses it for about a second after Esc let it go, so a quick
 // CLICK TO RESUME; or the browser will not give it): the menu is put back up, not left hidden
 // over a game that does not run without the lock

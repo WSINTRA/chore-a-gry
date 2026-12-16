@@ -215,10 +215,19 @@ async function runScenario(browser, base, name, steps, size, query = '', device 
           // the anonymous stats: a stand-in for the site's /api/beacon (`page stub telemetry`: 204,
           // `down`: 503 every time), the bodies kept in the report; a batch now (`page stats
           // flush`, not waiting 30 s); the page left for a blank one, as a player closing the tab
-          // (`page leave`: its last beacon goes; no step that asks the game can follow)
+          // (`page leave`: its last beacon goes; no step that asks the game can follow); the page
+          // hidden and shown again, as a player switching tabs or apps (`page hide`, `page show`:
+          // the document says hidden and its visibilitychange is fired; the browser keeps drawing)
           // (put in before the page was opened: its first beacons go while it loads)
           else if (a[0] === 'stub' && a[1] === 'telemetry') { /* done above */ }
           else if (a[0] === 'stats' && a[1] === 'flush') { await page.evaluate(() => window.__cagStats && window.__cagStats.flush()); await page.waitForTimeout(300) }
+          else if (a[0] === 'hide' || a[0] === 'show') {
+            await page.evaluate((hidden) => {
+              if (hidden) { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); Object.defineProperty(document, 'hidden', { value: true, configurable: true }) } else { delete document.visibilityState; delete document.hidden }
+              document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+            }, a[0] === 'hide')
+            await page.waitForTimeout(300)
+          }
           else if (a[0] === 'leave') { report.left = await snap(); await page.goto('about:blank'); await page.waitForTimeout(1500); left = true }
           else if (a[0] === 'stub' && a[1] === 'feedback') {
             report.feedback = []
@@ -233,7 +242,7 @@ async function runScenario(browser, base, name, steps, size, query = '', device 
               return json(201, { ok: true })
             })
           }
-          else throw new Error(`page ${a[0]}: key <code>, click <selector>, ready, type <text>, stub feedback, stub telemetry [down], stats flush or leave`)
+          else throw new Error(`page ${a[0]}: key <code>, click <selector>, ready, type <text>, stub feedback, stub telemetry [down], stats flush, hide, show or leave`)
           break
         }
         case 'radio': await call('radio', a[0], a[1]); await page.waitForTimeout(150); break

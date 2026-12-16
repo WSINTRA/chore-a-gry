@@ -14,7 +14,10 @@
       "fallback": false,
       "short": [
         "maxStorageTexturesPerShaderStage"
-      ]
+      ],
+      "why": "short",
+      "ms": 12,
+      "webgl": "hw"
     }
   ]
 }

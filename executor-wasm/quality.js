@@ -38,9 +38,13 @@ export function attach(setQuality) {
   toGame(quality.level)
 }
 
+// listeners for a change of preset by the player (telemetry.js), each called with (from, to)
+export const changes = []
 export function setLevel(l) {
   if (!LEVELS.includes(l) || l === quality.level) return
+  const was = quality.level
   quality.level = l
+  for (const f of changes) { try { f(was, l) } catch (e) { /* never in the way */ } }
   quality.from = 'menu'
   try { localStorage.setItem(KEY, l) } catch (e) { /* private mode: for this visit only */ }
   if (toGame) toGame(l)

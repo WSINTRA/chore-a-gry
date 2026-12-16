@@ -148,8 +148,10 @@ if (command === 'probe') {
   const report = { browser: browserName, checks: [] }
   const check = (what, ok, detail = '') => { report.checks.push({ what, ok, detail }); if (!ok) failed = true; console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${detail ? ' (' + String(detail).slice(0, 200) + ')' : ''}`) }
   // a new context each time (its own localStorage), with an optional script run before the page's
-  const open = async (query = '', { init, save, size = { width: w, height: h } } = {}) => {
+  // `beacons`: an array the page's anonymous stats are kept in (a stand-in for /api/beacon, 204)
+  const open = async (query = '', { init, save, size = { width: w, height: h }, beacons } = {}) => {
     const ctx = await browser.newContext({ viewport: size, acceptDownloads: true })
+    if (beacons) await ctx.route('**/api/beacon', (route) => { try { beacons.push(JSON.parse(route.request().postData() || '')) } catch (e) { beacons.push({ unreadable: true }) } return route.fulfill({ status: 204 }) })
     if (save !== undefined) await ctx.addInitScript(([k, v]) => { if (!sessionStorage.getItem('__seeded')) { sessionStorage.setItem('__seeded', '1'); localStorage.setItem(k, v) } }, [SAVE_KEY, save])
     if (init) await ctx.addInitScript(init)
     const page = await ctx.newPage()
@@ -240,15 +242,20 @@ if (command === 'probe') {
     check('the choice is kept: the next visit starts on low', /Quality: low \(chosen before\)/.test(await page.evaluate(() => window.__beta.debugText())))
     await ctx.close()
   }
-  // a browser that cannot run it: no navigator.gpu, no adapter, an adapter that fails, a short one
+  // a browser that cannot run it: no navigator.gpu, no adapter, an adapter that fails, a short one;
+  // and what its stats say (the gpu event's outcome and how; the copy button as `ux`; the visit so
+  // far, sent as the page is hidden, stopped at the check: what a page left goes as `end`, but a
+  // beacon sent as a page goes is out of Playwright's reach in Chromium). The stats are on here as on the site
+  // (`?stats=internal`: the address has no ?auto, so it is not a harness run).
   const cannot = [
-    ['nogpu', '', () => { Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined, configurable: true }) }, /can.t run Chore-A-Gry/],
-    ['noadapter', '', () => { if (window.GPU) GPU.prototype.requestAdapter = async () => null }, /No graphics card/],
-    ['adapter-fails', '', () => { if (window.GPU) GPU.prototype.requestAdapter = () => Promise.reject(new Error('pretend failure')) }, /No graphics card/],
-    ['short', '?unsupported=short', null, /a little short/],
+    ['nogpu', '?stats=internal', () => { Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined, configurable: true }) }, /can.t run Chore-A-Gry/, ['nogpu', 'missing']],
+    ['noadapter', '?stats=internal', () => { if (window.GPU) GPU.prototype.requestAdapter = async () => null }, /No graphics card/, ['noadapter', 'null']],
+    ['adapter-fails', '?stats=internal', () => { if (window.GPU) GPU.prototype.requestAdapter = () => Promise.reject(new Error('pretend failure')) }, /No graphics card/, ['noadapter', 'threw']],
+    ['short', '?unsupported=short&stats=internal', null, /a little short/, ['short', 'sim']],
   ]
-  for (const [name, query, init, want] of cannot) {
-    const { ctx, page, errs, wasm } = await open(query, { init })
+  for (const [name, query, init, want, [outcome, how]] of cannot) {
+    const beacons = []
+    const { ctx, page, errs, wasm } = await open(query, { init, beacons })
     const ok = await page.waitForSelector('#unsup', { timeout: 30000 }).then(() => true, () => false)
     await page.waitForTimeout(400)
     await shot(page, 'unsupported-' + name)
@@ -263,6 +270,16 @@ if (command === 'probe') {
       await page.waitForTimeout(300)
       await shot(page, 'unsupported-nogpu-phone')
     }
+    await page.click('#unsup [data-do=copy]').catch(() => {})
+    await page.waitForTimeout(300)
+    await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange', { bubbles: true })) })
+    await page.waitForTimeout(500)
+    const evs = beacons.flatMap((b) => b.evs || [])
+    const gpu = evs.find((e) => e.k === 'gpu') || {}
+    const sum = evs.find((e) => e.k === 'sum') || {}
+    check(`${name}: the stats say ${outcome} (${how}), with WebGL's class and how long the check took`, gpu.ok === outcome && gpu.why === how && ['hw', 'sw', 'none'].includes(gpu.webgl) && (outcome === 'nogpu' || typeof gpu.ms === 'number'), JSON.stringify(gpu))
+    check(`${name}: the copy button counted, and the visit so far says it stopped at the check`, evs.some((e) => e.k === 'ux' && e.what === 'copy') && sum.stage === 'page' && sum.stop === outcome, JSON.stringify(sum))
+    check(`${name}: every batch filed as the author's own (wd), the visit marked internal`, beacons.length > 0 && beacons.every((b) => b.evs && b.evs[0].wd === true) && evs.some((e) => e.k === 'start' && e.int === true), `${beacons.length} batches`)
     await ctx.close()
   }
   // the game stopping while it runs (a pretend panic)

@@ -9,7 +9,14 @@
       "k": "play",
       "t": 0,
       "how": "continue",
-      "input": "mouse"
+      "input": "mouse",
+      "sv": {
+        "scenes": 3,
+        "jobs": 12,
+        "rep": 40
+      },
+      "since": "2",
+      "since_pre": true
     }
   ]
 }
